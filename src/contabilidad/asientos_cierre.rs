@@ -378,6 +378,18 @@ pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn E
     Ok(())
 }
 
+pub fn emitir(path: &Path, sequence: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let sequence = number(sequence, 3, "sequence")?;
+    let rules: Vec<_> = read(path)?
+        .into_iter()
+        .filter(|rule| rule.sequence == sequence)
+        .collect();
+    if rules.is_empty() {
+        return Err(format!("closing sequence {sequence} not found").into());
+    }
+    write(&rules, out)
+}
+
 pub fn agregar(
     path: &Path,
     accounts_path: &Path,
