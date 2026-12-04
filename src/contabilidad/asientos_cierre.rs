@@ -201,9 +201,12 @@ fn validate_accounts(
     Ok(())
 }
 
-fn dbf_records(path: &Path) -> Result<(csv::StringRecord, Vec<csv::StringRecord>), Box<dyn Error>> {
+fn dbf_records(
+    path: &Path,
+    encoding: &str,
+) -> Result<(csv::StringRecord, Vec<csv::StringRecord>), Box<dyn Error>> {
     let mut data = Vec::new();
-    crate::export::export(path, "cp1252", &mut data)?;
+    crate::export::export(path, encoding, &mut data)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
     let records = reader.records().collect::<Result<Vec<_>, _>>()?;
@@ -219,12 +222,13 @@ fn active_record(row: &csv::StringRecord, deleted: usize) -> Result<bool, Box<dy
 }
 
 pub fn importar(
+    encoding: &str,
     header_path: &Path,
     detail_path: &Path,
     accounts_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let (header_fields, headers) = dbf_records(header_path)?;
+    let (header_fields, headers) = dbf_records(header_path, encoding)?;
     let header_deleted = crate::vouchers::column(&header_fields, "_deleted")?;
     let sequence = crate::vouchers::column(&header_fields, "CC_ASTO")?;
     let description = crate::vouchers::column(&header_fields, "CC_DESCRI")?;
@@ -246,7 +250,7 @@ pub fn importar(
         }
     }
 
-    let (detail_fields, details) = dbf_records(detail_path)?;
+    let (detail_fields, details) = dbf_records(detail_path, encoding)?;
     let detail_deleted = crate::vouchers::column(&detail_fields, "_deleted")?;
     let detail_sequence = crate::vouchers::column(&detail_fields, "CI_ASTO")?;
     let rule_id = crate::vouchers::column(&detail_fields, "CI_SECU")?;
