@@ -4,10 +4,18 @@ use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 pub fn summarize(details: &Path, accounts: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let details = fs::read(details)?;
     let accounts = fs::read(accounts)?;
+    summarize_bytes(&details, &accounts, out)
+}
+
+pub fn summarize_bytes(
+    details: &[u8],
+    accounts: &[u8],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     if !vouchers::check_bytes(&details, &accounts, std::io::sink())? {
         return Err("unbalanced voucher; run check-vouchers for details".into());
     }
-    let mut reader = csv::Reader::from_reader(details.as_slice());
+    let mut reader = csv::Reader::from_reader(details);
     let h = reader.headers()?.clone();
     let account = column(&h, "DCUENTA")?;
     let currency = column(&h, "DCODMON")?;

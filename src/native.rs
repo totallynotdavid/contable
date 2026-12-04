@@ -1,0 +1,144 @@
+use crate::{
+    movements,
+    vouchers::{self, column, deleted},
+};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+pub fn run(
+    journal: &Path,
+    accounts: &Path,
+    totals: bool,
+    out: impl Write,
+) -> Result<bool, Box<dyn Error>> {
+    let accounts = fs::read(accounts)?;
+    let journal = fs::read(journal)?;
+    let legacy_accounts = translate_accounts(&accounts)?;
+    let legacy_journal = translate_journal(&journal)?;
+    if totals {
+        movements::summarize_bytes(&legacy_journal, &legacy_accounts, out)?;
+        Ok(true)
+    } else {
+        vouchers::check_bytes(&legacy_journal, &legacy_accounts, out)
+    }
+}
+
+fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let mut out = csv::Writer::from_writer(Vec::new());
+    out.write_record(["_deleted", "PCUENTA"])?;
+    for row in reader.records() {
+        let row = row?;
+        if row[code].is_empty() || row[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        out.write_record(["false", &row[code]])?;
+    }
+    Ok(out.into_inner()?)
+}
+
+fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let cols: Vec<usize> = [
+        "date",
+        "subjournal",
+        "voucher",
+        "currency",
+        "account",
+        "side",
+        "amount",
+    ]
+    .iter()
+    .map(|name| column(&headers, name))
+    .collect::<Result<_, _>>()?;
+    let mut out = csv::Writer::from_writer(Vec::new());
+    out.write_record([
+        "_deleted", "DSUBDIA", "DCOMPRO", "DCODMON", "DCUENTA", "DDH", "DIMPORT",
+    ])?;
+    let mut dates = HashMap::new();
+    for (i, row) in reader.records().enumerate() {
+        let row = row?;
+        let date = &row[cols[0]];
+        if !valid_date(date) {
+            return Err(format!("row {}: invalid date", i + 2).into());
+        }
+        let key = (&row[cols[1]], &row[cols[2]]);
+        if dates
+            .insert((key.0.to_owned(), key.1.to_owned()), date.to_owned())
+            .is_some_and(|old| old != date)
+        {
+            return Err(format!("row {}: voucher has different dates", i + 2).into());
+        }
+        out.write_record([
+            "false",
+            &row[cols[1]],
+            &row[cols[2]],
+            &row[cols[3]],
+            &row[cols[4]],
+            &row[cols[5]],
+            &row[cols[6]],
+        ])?;
+    }
+    Ok(out.into_inner()?)
+}
+
+fn valid_date(value: &str) -> bool {
+    let b = value.as_bytes();
+    if b.len() != 10
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || !b
+            .iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    {
+        return false;
+    }
+    let year = value[0..4].parse::<u32>().unwrap();
+    let month = value[5..7].parse::<u32>().unwrap();
+    let day = value[8..10].parse::<u32>().unwrap();
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    };
+    year > 0 && day > 0 && day <= days
+}
+
+pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "PCUENTA")?;
+    let name = column(&headers, "PDESCRI")?;
+    let is_deleted = column(&headers, "_deleted")?;
+    let mut writer = csv::Writer::from_writer(out);
+    let mut codes = HashSet::new();
+    writer.write_record(["code", "name"])?;
+    for row in reader.records() {
+        let row = row?;
+        if deleted(&row[is_deleted])? {
+            continue;
+        }
+        if row[code].is_empty() || row[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !codes.insert(row[code].to_owned()) {
+            return Err(format!("duplicate account {}", &row[code]).into());
+        }
+        writer.write_record([&row[code], &row[name]])?;
+    }
+    writer.flush()?;
+    Ok(())
+}

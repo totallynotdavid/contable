@@ -1,5 +1,6 @@
 mod export;
 mod movements;
+mod native;
 mod raw;
 mod vouchers;
 
@@ -85,6 +86,21 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 
 fn main() {
     let args: Vec<_> = env::args_os().collect();
+    if args.len() == 4 && (args[1] == "journal-check" || args[1] == "journal-totals") {
+        match native::run(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            args[1] == "journal-totals",
+            io::stdout().lock(),
+        ) {
+            Ok(true) => return,
+            Ok(false) => std::process::exit(1),
+            Err(error) => {
+                eprintln!("contable: {error}");
+                std::process::exit(2);
+            }
+        }
+    }
     if args.len() == 4 && args[1] == "check-vouchers" {
         match vouchers::check(
             Path::new(&args[2]),
@@ -99,7 +115,9 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 4 && args[1] == "account-totals" {
+    let result = if args.len() == 3 && args[1] == "import-accounts" {
+        native::import_accounts(Path::new(&args[2]), io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "account-totals" {
         movements::summarize(
             Path::new(&args[2]),
             Path::new(&args[3]),
@@ -117,7 +135,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv"
+            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv"
         );
         std::process::exit(2);
     };
