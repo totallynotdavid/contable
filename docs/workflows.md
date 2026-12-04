@@ -60,8 +60,7 @@ contable conciliacion rubros importar CTG.csv > reconciliation-categories.csv
 
 The native columns are `code,name`. The import keeps nondeleted rows where
 `TCOD=16` and rejects duplicate category codes. It provides the manual's fixed
-category catalog; it does not match bank statements or assign categories to
-movements.
+category catalog; it does not assign categories to movements.
 
 Import and maintain bank accounts from the exported `PCU` table:
 
@@ -100,6 +99,53 @@ Report order is optional; use `-` when it is unset. The current journal has no
 bank account code field, so deletion cannot check cheque voucher references.
 Commands write a new CSV and leave inputs unchanged. Imported historical rows
 remain readable even when their native number or report order is blank.
+
+Register bank statement headers and movements as separate CSVs, then check
+them against the bank-account and Table 15 catalogs:
+
+```csv
+bank,number,start_date,end_date,balance_date,charges,credits,opening_balance
+011,000001,2024-12-31,2024-12-31,2024-12-31,,,1000.00
+011,000101,2025-01-01,2025-01-31,2025-01-31,75.25,300.00,
+```
+
+```csv
+bank,statement,item,date,reference,document_type,document_number,amount
+011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.25
+011,000101,2,2025-01-10,Comisión,ND,AB-1,25.00
+011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00
+```
+
+```sh
+contable conciliacion estados verificar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  > statement-check.csv
+```
+
+The statement columns are
+`bank,number,start_date,end_date,balance_date,charges,credits,opening_balance`.
+Initial statement numbers run from `000001` to `000099`; set equal start and
+end dates, leave charges and credits blank, enter the bank's opening balance,
+and do not add movements. Monthly statement numbers start at `000100`. Monthly
+dates must cover one full calendar month, and `balance_date` must equal
+`end_date`. Enter the bank's charge and credit totals and leave
+`opening_balance` blank. Currency comes from the bank-account CSV.
+
+Movement item numbers are positive and unique within a statement. Movement
+dates must fall inside the statement period. Only Table 15 types `EN`, `CH`,
+`NA`, `ND`, `XA`, and `XC` are accepted. `D` types add to credits and `H`
+types add to charges. Cheque document numbers contain the last four digits.
+Amounts must be positive with at most two decimal places. The check report
+shows stored opening balances, header totals, movement totals and differences.
+It exits with status 1 when a monthly total differs and status 2 for invalid
+input.
+
+This validates statement registration only. It does not calculate the legacy
+monthly final balance, accumulate accounting bank movements, match entries,
+apply Table 16 categories, or perform reconciliation. The manual says the
+legacy program calculates the final balance but does not specify the formula;
+no formula is inferred here. The supplied bank-statement DBFs contain no rows,
+so historical result parity is unavailable.
 
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
