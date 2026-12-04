@@ -6,6 +6,7 @@ pub mod centros_costo;
 pub mod comprobantes;
 pub mod conciliacion;
 pub mod consolidacion;
+pub mod cuentas_bancos;
 pub mod documentos_pendientes;
 pub mod libro_mayor;
 pub mod numeracion_comprobantes;
