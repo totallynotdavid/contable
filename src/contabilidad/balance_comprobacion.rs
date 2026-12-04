@@ -1,9 +1,9 @@
 use crate::{
-    contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas},
+    contabilidad::{consolidacion, periodos, plan_de_cuentas},
     vouchers::{cents, column, money},
 };
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, HashMap},
     error::Error,
     fs,
     io::Write,
@@ -39,16 +39,13 @@ pub fn emitir(
     periodos::validar_consolidado(periods, month)?;
     let filters = normalize_filters(filters)?;
     let journal_data = fs::read(journal)?;
-    let states_data = fs::read(states)?;
     let account_data = fs::read(accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let account_names = account_names(&account_data)?;
-    verificar_meses(
+    consolidacion::verificar_meses_hasta(
         periods,
         states,
-        &states_data,
         journal,
-        &journal_data,
         accounts,
         rates,
         month,
@@ -58,62 +55,6 @@ pub fn emitir(
     )?;
     let totals = acumular(&journal_data, month)?;
     escribir(totals, &account_names, &account_settings, filters, out)
-}
-
-fn verificar_meses(
-    periods: &Path,
-    states: &Path,
-    states_data: &[u8],
-    journal: &Path,
-    journal_data: &[u8],
-    accounts: &Path,
-    rates: &Path,
-    month: &str,
-    cost_centers: Option<&Path>,
-    annexes: Option<&Path>,
-    document_types: Option<&Path>,
-) -> Result<(), Box<dyn Error>> {
-    comprobantes::translate_journal(journal_data)?;
-    let mut reader = csv::Reader::from_reader(journal_data);
-    let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
-    let mut months = BTreeSet::new();
-    for row in reader.records() {
-        let row = row?;
-        let row_month = &row[date][..7];
-        if row_month <= month {
-            months.insert(row_month.to_owned());
-        }
-    }
-    let mut state_reader = csv::Reader::from_reader(states_data);
-    let state_headers = state_reader.headers()?.clone();
-    let state_date = column(&state_headers, "date")?;
-    for row in state_reader.records() {
-        let row = row?;
-        let voucher_date = &row[state_date];
-        if !comprobantes::valid_date(voucher_date) {
-            return Err("invalid voucher status date".into());
-        }
-        let row_month = &voucher_date[..7];
-        if row_month <= month {
-            months.insert(row_month.to_owned());
-        }
-    }
-    for row_month in months {
-        periodos::validar_consolidado(periods, &row_month)?;
-        consolidacion::verificar_con_referencias(
-            states,
-            journal,
-            accounts,
-            rates,
-            &row_month,
-            cost_centers,
-            annexes,
-            document_types,
-            std::io::sink(),
-        )?;
-    }
-    Ok(())
 }
 
 fn acumular(
