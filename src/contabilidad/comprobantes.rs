@@ -166,16 +166,17 @@ pub fn agregar(
     accounts: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    guardar(journal, voucher, accounts, false, out)
+    guardar(journal, voucher, accounts, false, None, out)
 }
 
 pub fn modificar(
+    states: &Path,
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    guardar(journal, voucher, accounts, true, out)
+    guardar(journal, voucher, accounts, true, Some(states), out)
 }
 
 fn guardar(
@@ -183,6 +184,7 @@ fn guardar(
     voucher: &Path,
     accounts: &Path,
     replace: bool,
+    states: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
@@ -216,6 +218,15 @@ fn guardar(
     if !exists && replace {
         return Err("voucher not found".into());
     }
+    if replace {
+        validate_edit_status(
+            states.ok_or("status CSV required to modify a voucher")?,
+            key.0,
+            key.1,
+            &headers,
+            &voucher_rows,
+        )?;
+    }
     let mut merged = csv::Writer::from_writer(Vec::new());
     merged.write_record(&headers)?;
     for row in journal_rows
@@ -234,6 +245,58 @@ fn guardar(
     }
     let mut out = out;
     out.write_all(&merged)?;
+    Ok(())
+}
+
+fn validate_edit_status(
+    states: &Path,
+    subjournal: &str,
+    voucher: &str,
+    voucher_headers: &csv::StringRecord,
+    voucher_rows: &[csv::StringRecord],
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(states)?;
+    let headers = reader.headers()?.clone();
+    let sub = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let status = column(&headers, "status")?;
+    let hash = column(&headers, "finalized_hash")?;
+    let status_date = column(&headers, "date")?;
+    let voucher_date = column(voucher_headers, "date")?;
+    let mut seen = HashSet::new();
+    let mut selected = None;
+    for row in reader.records() {
+        let row = row?;
+        let key = (row[sub].to_owned(), row[number].to_owned());
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !matches!(&row[status], "P" | "F")
+            || !valid_date(&row[status_date])
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if !seen.insert(key.clone()) {
+            return Err("duplicate voucher status".into());
+        }
+        if (key.0.as_str(), key.1.as_str()) == (subjournal, voucher) {
+            selected = Some((
+                row[status].to_owned(),
+                row[hash].to_owned(),
+                row[status_date].to_owned(),
+            ));
+        }
+    }
+    let (status, hash, status_date) = selected.ok_or("voucher status not found")?;
+    if status != "P" {
+        return Err("finalized voucher must be reopened before modification".into());
+    }
+    if !hash.is_empty() {
+        return Err("pending voucher has a finalized hash".into());
+    }
+    let date = &voucher_rows[0][voucher_date];
+    if !valid_date(date) || &status_date != date {
+        return Err("voucher date must match its status date".into());
+    }
     Ok(())
 }
 

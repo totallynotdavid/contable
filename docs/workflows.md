@@ -138,18 +138,22 @@ The summary groups the supplied lines by account and currency after checking
 that each voucher balances. Net movement is debit less credit. It does not add
 opening balances or determine which vouchers are posted.
 
-Replace an existing voucher with corrected lines:
+Replace an existing pending voucher with corrected lines:
 
 ```sh
-contable comprobantes modificar journal.csv voucher.csv accounts.csv > journal-new.csv
+contable comprobantes modificar states.csv journal.csv voucher.csv accounts.csv > journal-new.csv
 ```
 
-The replacement must use the same subjournal and voucher number, contain one
-currency, and balance. The command validates the resulting journal and leaves
-the input unchanged. It does not check posting status.
+The status file must contain the voucher as pending (`P`), with a blank
+`finalized_hash` and a `date` matching the replacement lines. A finalized voucher
+must be reopened first. The replacement must use the same subjournal and voucher
+number, contain one currency, and balance. The command validates the resulting
+journal and leaves the input unchanged. For a new voucher, add its pending
+header row to `states.csv` as part of preparing the inputs; `comprobantes agregar`
+does not yet write the header file.
 
 Finalize a pending voucher using a status CSV with columns
-`subjournal,voucher,status,finalized_hash`:
+`date,subjournal,voucher,status,finalized_hash`:
 
 ```sh
 contable comprobantes finalizar states.csv journal.csv accounts.csv 01 000001 > states-new.csv
@@ -157,9 +161,8 @@ contable comprobantes finalizar states.csv journal.csv accounts.csv 01 000001 > 
 
 The selected voucher must be pending (`P`), have valid accounts and dates, and
 balance. The new status is finalized (`F`) and stores a hash of the voucher
-details. The command leaves the input files unchanged. Voucher editing, removal,
-and ledger commands do not yet consult the status file; monthly consolidation
-is not implemented.
+details. The command leaves the input files unchanged. The date column is
+required for monthly checks and voucher editing.
 
 Look up or remove a voucher by subjournal and voucher number:
 
@@ -168,8 +171,11 @@ contable comprobantes consultar journal.csv 01 000001
 contable comprobantes eliminar journal.csv 01 000001 > journal-new.csv
 ```
 
-Removal writes the remaining rows to a new file and does not check posting
-status. Write output to a different file from the input.
+Removal writes the remaining detail rows to a new file. The manual allows
+removing pending or finalized vouchers before the month closes. This command
+does not yet check whether the month is closed or remove the matching header
+from `states.csv`; update that file too so it has no orphan status row. Write
+output to a different file from the input.
 
 Check the prerequisites for monthly consolidation:
 

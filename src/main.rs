@@ -155,11 +155,12 @@ fn main() {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 6 && args[1] == "comprobantes" && args[2] == "modificar" {
+    } else if args.len() == 7 && args[1] == "comprobantes" && args[2] == "modificar" {
         contabilidad::comprobantes::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
+            Path::new(&args[6]),
             io::stdout().lock(),
         )
     } else if args.len() == 6 && args[1] == "comprobantes" && args[2] == "consultar" {
@@ -242,7 +243,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable comprobantes reabrir STATES SUBJOURNAL VOUCHER | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio consultar RATES DATE CURRENCY | contable consolidacion verificar STATES JOURNAL ACCOUNTS YYYY-MM | contable comprobantes finalizar STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER | contable comprobantes modificar JOURNAL VOUCHER ACCOUNTS | contable comprobantes consultar|eliminar JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar JOURNAL.csv VOUCHER.csv ACCOUNTS.csv | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
+            "usage: contable comprobantes reabrir STATES SUBJOURNAL VOUCHER | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio consultar RATES DATE CURRENCY | contable consolidacion verificar STATES JOURNAL ACCOUNTS YYYY-MM | contable comprobantes finalizar STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER | contable comprobantes modificar STATES JOURNAL VOUCHER ACCOUNTS | contable comprobantes consultar|eliminar JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar JOURNAL.csv VOUCHER.csv ACCOUNTS.csv | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
         );
         std::process::exit(2);
     };
