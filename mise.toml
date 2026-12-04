@@ -1,0 +1,6 @@
+[tools]
+rust = "1.100.0"
+typst = "0.15.1"
+
+[tasks.check]
+run = ["cargo fmt --check", "cargo test --locked"]
