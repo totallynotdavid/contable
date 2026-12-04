@@ -18,6 +18,15 @@ pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error
     Err(format!("accounting month {month} has not been consolidated").into())
 }
 
+pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
+    validar_mes(month)?;
+    let periods = leer(path)?;
+    if periods.get(month).is_some_and(|status| status == "D") {
+        return Ok(());
+    }
+    Err(format!("accounting month {month} is not definitively consolidated").into())
+}
+
 fn require_open(periods: &BTreeMap<String, String>, month: &str) -> Result<(), Box<dyn Error>> {
     if let Some(closed_through) = ultimo_cierre(periods)
         && month <= closed_through
