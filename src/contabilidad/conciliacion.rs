@@ -1,0 +1,48 @@
+use crate::vouchers::{column, deleted};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    io::Write,
+    path::Path,
+};
+
+const HEADERS: [&str; 2] = ["code", "name"];
+
+pub fn importar_rubros(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("empty or duplicate legacy column".into());
+    }
+    let is_deleted = column(&headers, "_deleted")?;
+    let table = column(&headers, "TCOD")?;
+    let code = column(&headers, "TCLAVE")?;
+    let name = column(&headers, "TDESCRI")?;
+    let mut rubros = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if deleted(&row[is_deleted])? || row.get(table) != Some("16") {
+            continue;
+        }
+        let row_number = index + 2;
+        let code = row[code].trim().to_owned();
+        let name = row[name].trim().to_owned();
+        if code.is_empty() || name.is_empty() {
+            return Err(format!("row {row_number}: invalid reconciliation category").into());
+        }
+        if rubros.insert(code.clone(), name).is_some() {
+            return Err(format!("duplicate reconciliation category {code}").into());
+        }
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(HEADERS)?;
+    for (code, name) in rubros {
+        writer.write_record([code, name])?;
+    }
+    writer.flush()?;
+    Ok(())
+}

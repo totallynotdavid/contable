@@ -4,6 +4,7 @@ pub mod asientos_cierre;
 pub mod balance_comprobacion;
 pub mod centros_costo;
 pub mod comprobantes;
+pub mod conciliacion;
 pub mod consolidacion;
 pub mod documentos_pendientes;
 pub mod libro_mayor;
