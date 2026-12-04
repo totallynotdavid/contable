@@ -390,6 +390,7 @@ sequence,rule,description,voucher,operation,account,target_account
 ```
 
 ```sh
+contable asientos-cierre importar CCI01.DBF CID01.dbf > closing.csv
 contable asientos-cierre agregar closing.csv accounts.csv \
   001 01 "Transferir ventas" 001 T 70X 801101 > closing-new.csv
 contable asientos-cierre listar closing-new.csv
@@ -399,6 +400,7 @@ contable asientos-cierre eliminar closing-updated.csv 1 > closing-deleted.csv
 ```
 
 Sequence and voucher numbers use three digits. Rule numbers use two digits.
+Descriptions allow up to 50 characters, matching the legacy CCI header field.
 Each sequence can have multiple rules; its description, voucher number and
 operation must match across those rows. A voucher number belongs to one
 sequence. Operations are `T` (transfer), `S` (clear) and `X` (omit). `T`
@@ -407,6 +409,12 @@ operations. Each source pattern must match at least one posting account. A `T`
 target must be a posting account. The supplied table uses a final `X` as a
 prefix pattern, such as `70X`; the native table keeps this pattern.
 
+`importar` reads active rows from the legacy `CCI` header and `CID` detail
+tables, ignores logically deleted rows, and writes native rules from active
+detail rows. It omits header sequences with no active details, including the
+manual closing entries. It decodes legacy text as CP1252. Add an accounts CSV
+to validate source and target references. Without one, the importer preserves
+source rules even when the current chart does not contain those accounts.
 `listar` adds a one-based `row` column. Use that row for modify and delete.
-These commands write CSV to standard output and leave their inputs unchanged.
+The commands write CSV to standard output and leave their inputs unchanged.
 They maintain the closing rules but do not generate closing vouchers.

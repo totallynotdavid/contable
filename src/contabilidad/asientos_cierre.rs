@@ -61,10 +61,10 @@ fn validate_rule(rule: &ClosingRule) -> Result<(), Box<dyn Error>> {
         return Err("rule must be a two-digit number from 01 to 99".into());
     }
     if rule.description.is_empty()
-        || rule.description.chars().count() > 32
+        || rule.description.chars().count() > 50
         || rule.description.contains(['\n', '\r'])
     {
-        return Err("description must contain 1 to 32 characters on one line".into());
+        return Err("description must contain 1 to 50 characters on one line".into());
     }
     if rule.voucher.len() != 3
         || !rule.voucher.bytes().all(|byte| byte.is_ascii_digit())
@@ -199,6 +199,89 @@ fn validate_accounts(
         }
     }
     Ok(())
+}
+
+fn dbf_records(path: &Path) -> Result<(csv::StringRecord, Vec<csv::StringRecord>), Box<dyn Error>> {
+    let mut data = Vec::new();
+    crate::export::export(path, "cp1252", &mut data)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let records = reader.records().collect::<Result<Vec<_>, _>>()?;
+    Ok((headers, records))
+}
+
+fn active_record(row: &csv::StringRecord, deleted: usize) -> Result<bool, Box<dyn Error>> {
+    match &row[deleted] {
+        "false" => Ok(true),
+        "true" => Ok(false),
+        _ => Err("invalid DBF deletion marker".into()),
+    }
+}
+
+pub fn importar(
+    header_path: &Path,
+    detail_path: &Path,
+    accounts_path: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (header_fields, headers) = dbf_records(header_path)?;
+    let header_deleted = crate::vouchers::column(&header_fields, "_deleted")?;
+    let sequence = crate::vouchers::column(&header_fields, "CC_ASTO")?;
+    let description = crate::vouchers::column(&header_fields, "CC_DESCRI")?;
+    let voucher = crate::vouchers::column(&header_fields, "CC_COMPRO")?;
+    let mut metadata = HashMap::new();
+    for (index, row) in headers.iter().enumerate() {
+        if !active_record(row, header_deleted)
+            .map_err(|error| format!("header row {}: {error}", index + 2))?
+        {
+            continue;
+        }
+        let sequence = number(&row[sequence], 3, "sequence")?;
+        let value = (
+            row[description].to_owned(),
+            number(&row[voucher], 3, "voucher")?,
+        );
+        if metadata.insert(sequence.clone(), value).is_some() {
+            return Err(format!("duplicate closing sequence {sequence}").into());
+        }
+    }
+
+    let (detail_fields, details) = dbf_records(detail_path)?;
+    let detail_deleted = crate::vouchers::column(&detail_fields, "_deleted")?;
+    let detail_sequence = crate::vouchers::column(&detail_fields, "CI_ASTO")?;
+    let rule_id = crate::vouchers::column(&detail_fields, "CI_SECU")?;
+    let operation = crate::vouchers::column(&detail_fields, "CI_FORMA")?;
+    let account = crate::vouchers::column(&detail_fields, "CI_CUENTA")?;
+    let target = crate::vouchers::column(&detail_fields, "CI_CTATRA")?;
+    let mut rules = Vec::new();
+    for (index, row) in details.iter().enumerate() {
+        if !active_record(row, detail_deleted)
+            .map_err(|error| format!("detail row {}: {error}", index + 2))?
+        {
+            continue;
+        }
+        let sequence = number(&row[detail_sequence], 3, "sequence")?;
+        let (description, voucher) = metadata.get(&sequence).ok_or_else(|| {
+            format!("active closing detail references unknown sequence {sequence}")
+        })?;
+        let rule = normalize_rule(
+            &sequence,
+            &row[rule_id],
+            description,
+            voucher,
+            &row[operation],
+            &row[account],
+            &row[target],
+        )
+        .map_err(|error| format!("detail row {}: {error}", index + 2))?;
+        rules.push(rule);
+    }
+    validate_unique(&rules)?;
+    sort_rules(&mut rules);
+    if let Some(accounts_path) = accounts_path {
+        validate_accounts(&rules, &load_accounts(accounts_path)?)?;
+    }
+    write(&rules, out)
 }
 
 fn normalize_rule(
