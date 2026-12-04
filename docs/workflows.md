@@ -50,7 +50,7 @@ when present, `memo` rows. Concatenate the decoded header, records in ordinal
 order, and trailer to reconstruct the DBF; the decoded memo row is the DBT.
 The readable export and the raw archive serve different purposes.
 
-Generate a chart of accounts from an exported `CPL` table with Typst:
+Generate a chart of accounts from a native accounts CSV or an exported `CPL` table with Typst:
 
 ```sh
 typst compile --root / --input data=/tmp/accounts.csv --input start=101 --input end=101102 reports/plan-de-cuentas.typ /tmp/plan.pdf

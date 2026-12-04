@@ -8,19 +8,23 @@
   if positions.len() != 1 { panic("Expected one CSV column named " + name) }
   positions.first().first()
 }
-#let code = index("PCUENTA")
-#let description = index("PDESCRI")
-#let deleted = index("_deleted")
+#let native = headings.contains("code") and headings.contains("name")
+#let code = index(if native { "code" } else { "PCUENTA" })
+#let description = index(if native { "name" } else { "PDESCRI" })
+#let deleted = if native { none } else { index("_deleted") }
 #let start = sys.inputs.at("start", default: "")
 #let end = sys.inputs.at("end", default: "")
 #if end != "" and start > end { panic("start must not be after end") }
 #let accounts = rows.slice(1).filter(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
-  if row.at(deleted) != "true" and row.at(deleted) != "false" {
-    panic("Invalid _deleted value")
+  let active = if deleted == none { true } else {
+    if row.at(deleted) != "true" and row.at(deleted) != "false" {
+      panic("Invalid _deleted value")
+    }
+    row.at(deleted) == "false"
   }
   let number = row.at(code)
-  row.at(deleted) == "false" and (start == "" or number >= start) and (end == "" or number <= end)
+  active and (start == "" or number >= start) and (end == "" or number <= end)
 }).sorted(key: row => row.at(code))
 #set document(title: "Plan de cuentas")
 #set page(numbering: "1")
