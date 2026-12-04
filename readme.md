@@ -1,7 +1,7 @@
 # Contable
 
 Contable is a Rust tool for inspecting Concar DBF schemas and exporting records
-to CSV. It does not yet implement accounting.
+to CSV and generating a chart of accounts with Typst.
 
 ```sh
 cargo install --path .
@@ -25,3 +25,13 @@ fields. Choose `cp1252` or `cp850` for each table; the supplied DBFs do not
 identify their encoding. Numeric values remain text. Character field padding
 and numeric and date whitespace are removed. A failed export can leave partial
 CSV output, so check the command's exit status before using it.
+
+Generate a chart of accounts from an exported `CPL` table with Typst:
+
+```sh
+typst compile --root / --input data=/tmp/accounts.csv --input start=101 --input end=101102 reports/plan-de-cuentas.typ /tmp/plan.pdf
+```
+
+The report excludes deleted rows and sorts account codes as text. The range is
+inclusive; omit `start` or `end` for an open bound. `data` is an absolute path
+under the root passed to Typst.
