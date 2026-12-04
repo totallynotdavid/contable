@@ -31,9 +31,16 @@ entries.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
-settings for cost-center requirements, manual or automatic registration, and
-fixed debit and credit destinations. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
-enforces those settings when users add or edit vouchers.
+settings for balance levels, annex types, document references, due dates,
+reference currency, cost-center requirements, manual or automatic registration,
+and fixed debit and credit destinations. It maps the corresponding `CPL`
+fields to native columns and preserves unmapped fields as `legacy_*`. The
+`configurar-control` command checks annex type codes against the catalog owned
+by [anexos.rs](../src/contabilidad/anexos.rs).
+[comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
+manual-registration settings when users add or edit vouchers. Chart loading
+checks fixed destination references. Voucher rows do not yet use the stored
+annex, document, due-date, or reference-currency settings.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
 and preserves unmapped legacy columns. It validates annex types, keys, names,

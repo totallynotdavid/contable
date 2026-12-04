@@ -105,6 +105,10 @@ fn read_types(path: &Path) -> Result<Types, Box<dyn Error>> {
     parse_types(&fs::read(path)?)
 }
 
+pub(crate) fn contains_type(path: &Path, code: &str) -> Result<bool, Box<dyn Error>> {
+    Ok(read_types(path)?.contains_key(code))
+}
+
 fn write_types(types: Types, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(TYPE_HEADERS)?;
