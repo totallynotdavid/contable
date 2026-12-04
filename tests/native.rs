@@ -20,7 +20,7 @@ fn imports_accounts_and_checks_a_native_journal() {
     let journal = dir.join("journal.csv");
     fs::write(
         &old,
-        "_deleted,PCUENTA,PDESCRI,PVTIPCTA\nfalse,101,Caja,A\nfalse,201,Pasivo,P\ntrue,999,Borrada,X\n",
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL\nfalse,101,Caja,A,1\nfalse,201,Pasivo,P,2\ntrue,999,Borrada,X,3\n",
     )
     .unwrap();
     let command = |name: &str, paths: &[&std::path::Path]| {
@@ -30,6 +30,15 @@ fn imports_accounts_and_checks_a_native_journal() {
     };
     let imported = command("import-accounts", &[&old]);
     assert!(imported.status.success());
+    let mut imported_csv = csv::Reader::from_reader(imported.stdout.as_slice());
+    assert_eq!(
+        imported_csv.headers().unwrap(),
+        &csv::StringRecord::from(vec!["code", "name", "type", "legacy_PVNIVEL"])
+    );
+    assert_eq!(
+        imported_csv.records().next().unwrap().unwrap(),
+        csv::StringRecord::from(vec!["101", "Caja", "A", "1"])
+    );
     fs::write(&accounts, imported.stdout).unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
     fs::write(

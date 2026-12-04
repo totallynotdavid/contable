@@ -76,8 +76,9 @@ To import account codes and names from an exported Concar chart:
 contable import-accounts legacy-accounts.csv > accounts.csv
 ```
 
-This imports only codes, names and account types. Keep the original data and raw archive for
-the remaining account settings.
+The import maps code, name and type to native columns. It retains the other
+legacy fields as `legacy_` columns, but Contable does not yet enforce those
+settings. Keep the original data and raw archive.
 
 Export one table using its character encoding:
 
