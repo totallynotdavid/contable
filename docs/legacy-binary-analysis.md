@@ -8,8 +8,11 @@ and 2026.05 e-CONCAR PRO payload. The original executables were not run.
 `CTMENUW.exe` and `E-CONCAR.PRO.exe` are PE32/i386 files. Their visible import
 tables contain only `kernel32!lstrcpy` and `comctl32!InitCommonControls`. Both
 have no CLR runtime header or PE debug directory. Their executable sections
-have blank or randomized names. Those are signs of a protected or packed image,
-but they do not identify a specific protector. ILSpy 9.1.0.7988 reports
+have blank or randomized names. CTMENUW's two-import layout matches the
+Themida/WinLicense 1.XX–2.XX import-layout predicate in the current
+[Detect It Easy NFD parity rule](https://github.com/horsicq/Detect-It-Easy/blob/master/db/PE/protector_NFD_parity_N-Z.8.sg#L538-L593).
+Treat this as a signature match, not proof of the exact protector version or
+the original build format. ILSpy 9.1.0.7988 reports
 `PE file does not contain any managed metadata` for both executables.
 
 The e-CONCAR payload also contains `E-CONCAR.PRO.pdb`. LLVM 21 reads it as a
@@ -80,4 +83,7 @@ analyzed samples:
 
 No original executable was executed. Static decompilation has not recovered
 the main accounting core or the bodies of the PDB-listed e-CONCAR forms. Those
-remain open reverse-engineering and porting work.
+remain open reverse-engineering and porting work. The import layout and
+protected sections do not expose enough code for source-level recovery from the
+visible PE image; they do not establish whether the original core used VB6
+P-Code or native code.

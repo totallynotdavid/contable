@@ -34,27 +34,34 @@ pub(crate) fn validate_account_types(
     accounts: &[u8],
     journal: &[u8],
 ) -> Result<(), Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(accounts);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let kind = column(&headers, "type")?;
-    let mut types = HashMap::new();
-    for row in reader.records() {
-        let row = row?;
-        if types
-            .insert(row[code].to_owned(), row[kind].to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {}", &row[code]).into());
-        }
-    }
+    validate_account_entries(accounts, journal, EntrySource::Existing)
+}
+
+fn validate_manual_entries(accounts: &[u8], voucher: &[u8]) -> Result<(), Box<dyn Error>> {
+    validate_account_entries(accounts, voucher, EntrySource::Manual)
+}
+
+#[derive(Clone, Copy)]
+enum EntrySource {
+    Existing,
+    Manual,
+}
+
+fn validate_account_entries(
+    accounts: &[u8],
+    journal: &[u8],
+    source: EntrySource,
+) -> Result<(), Box<dyn Error>> {
+    let accounts_by_code = super::plan_de_cuentas::load_account_settings(accounts)?;
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
     let account = column(&headers, "account")?;
+    let cost_center = headers.iter().position(|name| name == "cost_center");
     for (i, row) in reader.records().enumerate() {
         let row = row?;
         let code = &row[account];
-        match types.get(code).map(String::as_str) {
+        let settings = accounts_by_code.get(code);
+        match settings.map(|account| account.kind.as_str()) {
             Some("A" | "P" | "G" | "V" | "O") => (),
             Some("X") => {
                 return Err(
@@ -67,6 +74,17 @@ pub(crate) fn validate_account_types(
                 );
             }
             None => return Err(format!("row {}: unknown account {code}", i + 2).into()),
+        }
+        let settings = settings.unwrap();
+        if settings.requires_cost_center
+            && cost_center
+                .map(|index| row[index].is_empty())
+                .unwrap_or(true)
+        {
+            return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
+        }
+        if matches!(source, EntrySource::Manual) && settings.registration_mode == "A" {
+            return Err(format!("row {}: account {code} is automatic", i + 2).into());
         }
     }
     Ok(())
@@ -256,6 +274,7 @@ fn guardar(
             &voucher_rows,
         )?;
     }
+    validate_manual_entries(&account_data, &voucher_data)?;
     let mut merged = csv::Writer::from_writer(Vec::new());
     merged.write_record(&headers)?;
     for row in journal_rows
