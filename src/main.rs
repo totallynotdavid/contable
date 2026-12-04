@@ -308,11 +308,55 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 6 && args[1] == "centros-costo" && args[2] == "eliminar" {
+    } else if args.len() == 7 && args[1] == "centros-costo" && args[2] == "eliminar" {
         contabilidad::centros_costo::eliminar(
             Path::new(&args[3]),
             Path::new(&args[4]),
-            &args[5].to_string_lossy(),
+            (args[5] != "-").then(|| Path::new(&args[5])),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if (args.len() == 6 || args.len() == 7)
+        && args[1] == "transferencias"
+        && args[2] == "listar"
+    {
+        contabilidad::transferencias::consultar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args
+                .get(6)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10 && args[1] == "transferencias" && args[2] == "agregar" {
+        contabilidad::transferencias::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11 && args[1] == "transferencias" && args[2] == "modificar" {
+        contabilidad::transferencias::modificar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "transferencias" && args[2] == "eliminar" {
+        contabilidad::transferencias::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "import-accounts" {
@@ -335,7 +379,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio consultar RATES DATE CURRENCY | contable consolidacion verificar STATES JOURNAL ACCOUNTS YYYY-MM [COST_CENTERS] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS YYYY-MM [COST_CENTERS] | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS [COST_CENTERS] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | contable comprobantes eliminar PERIODS JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv [COST_CENTERS] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTERS.csv [QUERY] | contable centros-costo agregar COST_CENTERS.csv CODE NAME | contable centros-costo modificar COST_CENTERS.csv CODE NAME | contable centros-costo eliminar COST_CENTERS.csv JOURNAL.csv CODE | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] | contable journal-totals JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS]"
+            "usage: contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio consultar RATES DATE CURRENCY | contable consolidacion verificar STATES JOURNAL ACCOUNTS YYYY-MM [COST_CENTERS] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS YYYY-MM [COST_CENTERS] | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS [COST_CENTERS] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | contable comprobantes eliminar PERIODS JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv [COST_CENTERS] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTERS.csv [QUERY] | contable centros-costo agregar COST_CENTERS.csv CODE NAME | contable centros-costo modificar COST_CENTERS.csv CODE NAME | contable centros-costo eliminar COST_CENTERS.csv JOURNAL.csv TRANSFERS.csv|- CODE | contable transferencias listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | contable transferencias agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT CREDIT FACTOR | contable transferencias modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT CREDIT FACTOR | contable transferencias eliminar TRANSFERS.csv ROW | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] | contable journal-totals JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS]"
         );
         std::process::exit(2);
     };
