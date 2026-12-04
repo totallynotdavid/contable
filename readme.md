@@ -16,4 +16,5 @@ contable journal-check journal.csv accounts.csv
 - Import Concar account codes and names and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.
 
-See the [workflows](docs/workflows.md) for CSV formats and migration commands.
+See the [workflows](docs/workflows.md) for CSV formats and migration commands,
+and the [architecture](docs/architecture.md) for the code map.

@@ -1,7 +1,6 @@
+mod contabilidad;
 mod export;
-mod ledger;
 mod movements;
-mod native;
 mod raw;
 mod vouchers;
 
@@ -88,7 +87,7 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 fn main() {
     let args: Vec<_> = env::args_os().collect();
     if args.len() == 4 && (args[1] == "journal-check" || args[1] == "journal-totals") {
-        match native::run(
+        match contabilidad::comprobantes::run(
             Path::new(&args[2]),
             Path::new(&args[3]),
             args[1] == "journal-totals",
@@ -117,13 +116,13 @@ fn main() {
         }
     }
     let result = if args.len() == 4 && args[1] == "journal-ledger" {
-        ledger::render(
+        contabilidad::libro_mayor::render(
             Path::new(&args[2]),
             Path::new(&args[3]),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "import-accounts" {
-        native::import_accounts(Path::new(&args[2]), io::stdout().lock())
+        contabilidad::plan_de_cuentas::import_accounts(Path::new(&args[2]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "account-totals" {
         movements::summarize(
             Path::new(&args[2]),
