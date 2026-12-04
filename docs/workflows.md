@@ -270,30 +270,32 @@ to a different file from the input.
 Check the prerequisites for monthly consolidation:
 
 ```sh
-contable consolidacion verificar states.csv journal.csv accounts.csv 2024-03
+contable consolidacion verificar states.csv journal.csv accounts.csv rates.csv 2024-03
 ```
 
-Append `centers.csv` when the journal contains cost-center codes.
+Append `centers.csv` when the journal contains cost-center codes. `rates.csv`
+must contain a `US` rate dated on the first day of the month.
 
 For this check, `states.csv` also requires a `date` column. The command checks
 that every voucher header in the month is finalized and has matching details,
 that every detail has a matching header and date, the vouchers balance, and the
-details match their finalized hashes. It does not update account balances or
-generate automatic postings.
+details match their finalized hashes. It also requires the first-day `US` rate
+for the month. It does not update account balances or generate automatic
+postings.
 
 Run a preview or definitive month close after the check passes:
 
 ```sh
-contable consolidacion previo periods.csv states.csv journal.csv accounts.csv 2024-03 > periods-preview.csv
-contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv 2024-03 > periods-closed.csv
+contable consolidacion previo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 > periods-preview.csv
+contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 > periods-closed.csv
 ```
 
 Append `centers.csv` when the journal contains cost-center codes.
 
-Both commands verify every voucher and balance first. `previo` records `P` and
-leaves the month open. `definitivo` records `D` and closes it. These commands
-record period state. Account balance updates and automatic destination entries
-remain open work.
+Both commands verify the rate and every voucher before recording period state.
+`previo` records `P` and leaves the month open. `definitivo` records `D` and
+closes it. Account balance updates and automatic destination entries remain
+open work.
 
 Reopen a closed month before reopening or writing vouchers in it:
 
