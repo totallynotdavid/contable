@@ -6,6 +6,58 @@ journal entries. Optional columns configure `requires_cost_center`
 (`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`, and
 `credit_destination`. Missing values default to `false`, `M`, and no destination.
 
+Import the annex types from Table 07 and the annex identities from the exported
+`CTG` and `CAN` tables:
+
+```csv
+code,name
+```
+
+```sh
+contable export cp1252 /data/CTG01.DBF > CTG.csv
+contable anexos tipos importar CTG.csv > annex-types.csv
+contable export cp1252 /data/CAN01.DBF > CAN.csv
+contable anexos importar CAN.csv annex-types.csv > annexes.csv
+```
+
+Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
+`SIN ANEXO` and cannot be assigned to an annex record. Add a new type with
+`contable anexos tipos agregar annex-types.csv CODE NAME > annex-types-new.csv`.
+The manual says users can add types and should not modify existing ones; native
+type editing and deletion are not implemented.
+
+The native annex columns are `type,code,name,reference,ruc,currency,status`.
+Codes are unique within their type and can contain up to 18 characters; names
+up to 40; references up to 50; and RUC values up to 18. RUC values remain text
+because the sample includes nonnumeric foreign IDs. Currency is `MN`, `US`, or
+`-` for empty. Status is `V` (current) or `A` (annulled). Manual section 4.2.1
+requires RUC for clients and suppliers. The supplied data has three generic
+records without RUC (`C/0000`, `C/0001`, `P/0000`); those remain allowed.
+
+`importar` skips logically deleted DBF rows. It keeps all unmapped `CAN` fields
+as `legacy_*` CSV columns, including audit and retention fields whose meaning
+is not established by the manual. Imported rows with blank RUC remain readable;
+new and modified rows use the manual validation rules. The imports read the
+CSV produced by `contable export`, not the original DBF directly.
+
+Maintain the native annex CSV against the imported type catalog:
+
+```sh
+contable anexos agregar annexes.csv annex-types.csv C 20100000001 "Cliente de prueba" - 20100000001 MN V > annexes-new.csv
+contable anexos listar annexes-new.csv annex-types.csv prueba
+contable anexos modificar annexes-new.csv annex-types.csv 2 C 20100000001 "Cliente de prueba S.A." - 20100000001 MN V > annexes-updated.csv
+contable anexos eliminar annexes-updated.csv annex-types.csv 1 > annexes-deleted.csv
+```
+
+`listar` adds a one-based `row` column sorted by type and code. Use that row for
+modify and delete. Commands write CSV to standard output and leave their inputs
+unchanged. Deletion is a native command; the manual's maintenance description
+does not establish legacy deletion behavior. The native file does not yet store
+document type, person type, domestic or foreign status, or personal and address
+details from the `CAO` supplement table. Journal entries do not yet reference
+annexes, so deletion cannot check journal references. The §4.2.2 printed annex
+report is also not implemented yet.
+
 Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional
 `cost_center` column when needed. Dates use `YYYY-MM-DD`. Each voucher uses one
