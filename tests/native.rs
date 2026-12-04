@@ -359,14 +359,23 @@ fn configures_account_destinations_and_manual_entry_rules() {
     let unknown_center = add(&cost_center, &voucher);
     assert!(!unknown_center.status.success());
     assert!(String::from_utf8_lossy(&unknown_center.stderr).contains("unknown cost center 999"));
-    fs::write(&voucher, details_with_center).unwrap();
+    fs::write(&voucher, &details_with_center).unwrap();
     let allowed = add(&cost_center, &voucher);
     assert!(
         allowed.status.success(),
         "{}",
         String::from_utf8_lossy(&allowed.stderr)
     );
-    let configured = configure(&cost_center, "false", "A", "-", "-");
+    let center_on_unconfigured_account = details_with_center.replace(",201,,H,", ",201,010,H,");
+    fs::write(&voucher, center_on_unconfigured_account).unwrap();
+    let rejected = add(&cost_center, &voucher);
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr)
+            .contains("account 201 is not configured for cost centers")
+    );
+    fs::write(&voucher, &details_with_center).unwrap();
+    let configured = configure(&cost_center, "true", "A", "-", "-");
     assert!(configured.status.success());
     fs::write(&automatic, configured.stdout).unwrap();
     let blocked = add(&automatic, &voucher);
@@ -499,6 +508,11 @@ fn manages_cost_centers_and_protects_journal_references() {
     assert!(!duplicate.status.success());
     let long_code = call("agregar", &["1234567", "Largo"]);
     assert!(!long_code.status.success());
+    let long_name = "x".repeat(61);
+    let long_name_add = call("agregar", &["030", &long_name]);
+    assert!(!long_name_add.status.success());
+    let long_name_modify = call("modificar", &["010", &long_name]);
+    assert!(!long_name_modify.status.success());
 
     let referenced = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["centros-costo", "eliminar"])
