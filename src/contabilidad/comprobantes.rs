@@ -134,7 +134,7 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     Ok(out.into_inner()?)
 }
 
-fn valid_date(value: &str) -> bool {
+pub(crate) fn valid_date(value: &str) -> bool {
     let b = value.as_bytes();
     if b.len() != 10
         || b[4] != b'-'
@@ -306,6 +306,12 @@ pub fn finalizar(
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
     let status = column(&headers, "status")?;
+    let date = if headers.iter().any(|name| name == "date") {
+        Some(column(&headers, "date")?)
+    } else {
+        None
+    };
+    let mut selected_date = None;
     let mut keys = HashSet::new();
     let mut rows = Vec::new();
     let mut found = false;
@@ -324,6 +330,12 @@ pub fn finalizar(
                 return Err("voucher is not pending".into());
             }
             found = true;
+            if let Some(date) = date {
+                if !valid_date(&row[date]) {
+                    return Err("invalid voucher status date".into());
+                }
+                selected_date = Some(row[date].to_owned());
+            }
             fields[status] = "F".to_owned();
         }
         rows.push(fields);
@@ -333,6 +345,15 @@ pub fn finalizar(
     }
     let mut selected = Vec::new();
     consultar(journal, subjournal, voucher, &mut selected)?;
+    if let Some(expected) = selected_date {
+        let mut reader = csv::Reader::from_reader(selected.as_slice());
+        let date = column(reader.headers()?, "date")?;
+        for row in reader.records() {
+            if row?[date] != expected {
+                return Err("voucher status date does not match details".into());
+            }
+        }
+    }
     let account_data = fs::read(accounts)?;
     let chart = translate_accounts(&account_data)?;
     let details = translate_journal(&selected)?;

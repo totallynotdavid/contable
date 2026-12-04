@@ -169,3 +169,14 @@ contable comprobantes eliminar journal.csv 01 000001 > journal-new.csv
 
 Removal writes the remaining rows to a new file and does not check posting
 status. Write output to a different file from the input.
+
+Check the prerequisites for monthly consolidation:
+
+```sh
+contable consolidacion verificar states.csv journal.csv accounts.csv 2024-03
+```
+
+For this check, `states.csv` also requires a `date` column. The command checks
+that every voucher header in the month is finalized and has matching details,
+that every detail has a matching header and date, and that the vouchers balance.
+It does not perform consolidation or generate automatic postings.
