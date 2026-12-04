@@ -14,6 +14,7 @@ contable journal-check journal.csv accounts.csv
 
 - Enter vouchers, check each currency independently, and summarize movements.
 - Emit cumulative account balances through a consolidated month.
+- Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.
 

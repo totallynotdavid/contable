@@ -61,6 +61,44 @@ The native columns are `code,name`. The import keeps nondeleted rows where
 category catalog; it does not match bank statements or assign categories to
 movements.
 
+Import and maintain bank accounts from the exported `PCU` table:
+
+```sh
+contable export cp1252 /data/PCU01.DBF > PCU01.csv
+contable cuentas-bancos importar PCU01.csv > bank-accounts.csv
+contable cuentas-bancos listar bank-accounts.csv
+```
+
+The native columns are
+`code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account`.
+The importer maps `CT_CNUMCTA`, `CT_CDESCTA`, `CT_CCODMON`, `CT_CENTFIN`,
+`CT_CTIPCTA`, and `CT_CCUENTA`. It preserves every other source column with a
+`legacy_` prefix. The supplied PCU sample puts `llenar aqui numero cta` in
+`CT_CNOMBAN`, so the importer does not guess which legacy fields hold the bank
+name, account number, or report order. Those native columns import blank.
+Complete them before using the records for cheque vouchers or reports.
+
+Create, update, and delete bank account records by account code:
+
+```sh
+contable cuentas-bancos agregar bank-accounts.csv accounts.csv 011 \
+  "Cuenta corriente soles" "Banco de Crédito" 00123456 MN 002 1 - 10401 \
+  > bank-accounts-new.csv
+contable cuentas-bancos modificar bank-accounts-new.csv accounts.csv 011 \
+  "Cuenta corriente soles" "Banco de Crédito" 00123456 MN 002 1 - 10401 \
+  > bank-accounts-updated.csv
+contable cuentas-bancos eliminar bank-accounts-updated.csv 011 \
+  > bank-accounts-deleted.csv
+```
+
+New and modified records require a code of one to eight letters or digits,
+description, bank name, account number, currency (`MN` or `US`), financial
+entity, report account type, and a posting account in the supplied chart.
+Report order is optional; use `-` when it is unset. The current journal has no
+bank account code field, so deletion cannot check cheque voucher references.
+Commands write a new CSV and leave inputs unchanged. Imported historical rows
+remain readable even when their native number or report order is blank.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
