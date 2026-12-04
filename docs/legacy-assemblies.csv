@@ -1,0 +1,14 @@
+assembly,managed_metadata,ilspy_status,decompiled_csharp_files,assembly_references,native_module_references
+E-CONCAR.PRO.exe,False,no_managed_metadata,0,,
+RSC4NET.dll,True,decompiled,14,mscorlib|System|Microsoft.VisualBasic|System.Data|System.Core,c4dll.dll
+RS.SD.Entidades.dll,True,decompiled,5,mscorlib,
+RS.SD.LogicaNegocio.dll,True,decompiled,4,mscorlib|RS.SD.Entidades|RS.SD.Servicio,
+RS.SD.Servicio.dll,True,decompiled,12,mscorlib|System|System.ServiceModel|RS.SD.Entidades|System.Xml,
+RS.NUGET.SunatConsultaCpe.dll,True,decompiled,292,mscorlib|System|System.Net.Http|System.Xml|System.Core|System.Numerics|System.Xml.Linq|System.Runtime.Serialization|System.Data,
+RSLIB.dll,True,decompiled,8,mscorlib|Microsoft.VisualBasic|System.Data|System.Windows.Forms|System.Drawing|System,
+RSLIB2.dll,False,no_managed_metadata,0,,
+RSTYPECB.dll,False,no_managed_metadata,0,,
+RSUTIL.dll,True,decompiled,43,mscorlib|Microsoft.VisualBasic|System.Xml.Linq|System.Windows.Forms|System|RSLIB|System.Data|itextsharp|System.Drawing|System.Core|System.Windows.Forms|System.Data|mscorlib|mscorlib|System.ComponentModel.DataAnnotations,shell32.dll|kernel32
+RSUtils.UserControls.dll,True,decompiled,38,mscorlib|Microsoft.VisualBasic|System.Windows.Forms|System.Xml.Linq|System|System.Drawing|System.Design|System.Data|System.Core,user32
+RSVISOR_NET.dll,True,decompiled,10,mscorlib|Microsoft.VisualBasic|System.Xml.Linq|System.Windows.Forms|System|RSVISOR|System.Core|System.Drawing,
+RSVISOR_WS.dll,True,decompiled,12,mscorlib|System.ServiceModel|System|Microsoft.Web.Services3|System.Xml|System.Xml,
