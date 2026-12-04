@@ -457,8 +457,16 @@ account,name,type,currency,debit,credit,debit_balance,credit_balance
 Debit and credit are cumulative totals through the requested month. The balance
 columns split the net amount by side. The command derives these values from the
 journal on each run and leaves its inputs unchanged. Each currency appears in
-a separate row. The command does not emit subtotal rows, and there is no Typst
-template for this report.
+a separate row. The command does not emit subtotal rows. Render the CSV as a
+PDF with Typst:
+
+```sh
+typst compile --root / --input data=/tmp/balances.csv \
+  --input month=2024-03 reports/balance-comprobacion.typ /tmp/balance.pdf
+```
+
+The template preserves CSV row order, displays the consolidated month, and
+handles an empty report.
 
 ## Document and annex balances
 
