@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
+    fs,
     io::Write,
     path::Path,
 };
@@ -8,7 +9,17 @@ use std::{
 type Group = (String, String, String);
 
 pub fn check(details: &Path, accounts: &Path, out: impl Write) -> Result<bool, Box<dyn Error>> {
-    let mut account_reader = csv::Reader::from_path(accounts)?;
+    let details = fs::read(details)?;
+    let accounts = fs::read(accounts)?;
+    check_bytes(&details, &accounts, out)
+}
+
+pub fn check_bytes(
+    details: &[u8],
+    accounts: &[u8],
+    out: impl Write,
+) -> Result<bool, Box<dyn Error>> {
+    let mut account_reader = csv::Reader::from_reader(accounts);
     let ah = account_reader.headers()?.clone();
     let account_code = column(&ah, "PCUENTA")?;
     let account_deleted = column(&ah, "_deleted")?;
@@ -23,7 +34,7 @@ pub fn check(details: &Path, accounts: &Path, out: impl Write) -> Result<bool, B
             return Err(format!("duplicate account {code}").into());
         }
     }
-    let mut reader = csv::Reader::from_path(details)?;
+    let mut reader = csv::Reader::from_reader(details);
     let h = reader.headers()?.clone();
     let sub = column(&h, "DSUBDIA")?;
     let voucher = column(&h, "DCOMPRO")?;
@@ -87,7 +98,7 @@ pub fn check(details: &Path, accounts: &Path, out: impl Write) -> Result<bool, B
     Ok(balanced)
 }
 
-fn column(headers: &csv::StringRecord, name: &str) -> Result<usize, Box<dyn Error>> {
+pub(crate) fn column(headers: &csv::StringRecord, name: &str) -> Result<usize, Box<dyn Error>> {
     let matches: Vec<_> = headers
         .iter()
         .enumerate()
@@ -105,14 +116,14 @@ fn required<'a>(value: &'a str, name: &str) -> Result<&'a str, Box<dyn Error>> {
         Ok(value)
     }
 }
-fn deleted(value: &str) -> Result<bool, Box<dyn Error>> {
+pub(crate) fn deleted(value: &str) -> Result<bool, Box<dyn Error>> {
     match value {
         "true" => Ok(true),
         "false" => Ok(false),
         _ => Err("invalid _deleted value".into()),
     }
 }
-fn cents(value: &str) -> Result<i128, &'static str> {
+pub(crate) fn cents(value: &str) -> Result<i128, &'static str> {
     let (negative, unsigned) = match value.strip_prefix('-') {
         Some(s) => (true, s),
         None => (false, value),
@@ -142,7 +153,7 @@ fn cents(value: &str) -> Result<i128, &'static str> {
         Ok(result)
     }
 }
-fn money(value: i128) -> String {
+pub(crate) fn money(value: i128) -> String {
     let magnitude = value.unsigned_abs();
     format!(
         "{}{}.{:02}",

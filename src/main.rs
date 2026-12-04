@@ -1,4 +1,5 @@
 mod export;
+mod movements;
 mod raw;
 mod vouchers;
 
@@ -98,7 +99,13 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 3 && args[1] == "inventory" {
+    let result = if args.len() == 4 && args[1] == "account-totals" {
+        movements::summarize(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 3 && args[1] == "inventory" {
         inventory(Path::new(&args[2]), &mut io::stdout().lock())
     } else if args.len() == 3 && args[1] == "export-raw" {
         raw::export(Path::new(&args[2]), io::stdout().lock())
@@ -110,7 +117,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv"
+            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv"
         );
         std::process::exit(2);
     };

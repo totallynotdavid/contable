@@ -60,3 +60,13 @@ two-decimal units. Exit status 0 means all groups balance, 1 means at least one
 does not, and 2 means the input could not be checked. The command checks neither
 voucher status nor exchange conversion, tax, account settings or other posting
 rules. An empty details file is not considered a successful check.
+
+Summarize movements from the same inputs:
+
+```sh
+contable account-totals details.csv accounts.csv > movements.csv
+```
+
+The summary groups the supplied lines by account and currency after checking
+that each voucher balances. Net movement is debit less credit. It does not add
+opening balances or determine which vouchers are posted.

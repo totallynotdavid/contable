@@ -43,11 +43,36 @@ fn checks_vouchers_with_exact_decimal_totals() {
             .unwrap()
             .contains("01,000001,01,0.30,0.30,0.00")
     );
+    let summarize = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .arg("account-totals")
+            .arg(&details)
+            .arg(&accounts)
+            .output()
+            .unwrap()
+    };
+    let totals = summarize();
+    assert!(
+        totals.status.success(),
+        "{}",
+        String::from_utf8_lossy(&totals.stderr)
+    );
+    let totals = String::from_utf8(totals.stdout).unwrap();
+    assert!(totals.contains("101,01,0.30,0.00,0.30"));
+    assert!(totals.contains("201,01,0.00,0.30,-0.30"));
     fs::write(
         &details,
         format!("{header}false,01,000001,01,101,D,0.10\nfalse,01,000001,02,201,H,0.10\n"),
     )
     .unwrap();
+    let result = summarize();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("unbalanced voucher")
+    );
     let result = run();
     assert_eq!(result.status.code(), Some(1));
     let output = String::from_utf8(result.stdout).unwrap();
