@@ -256,6 +256,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
     let automatic = dir.join("accounts-automatic.csv");
     let journal = dir.join("journal.csv");
     let periods = dir.join("periods.csv");
+    let centers = dir.join("centers.csv");
     let voucher = dir.join("voucher.csv");
     fs::write(
         &accounts,
@@ -332,20 +333,32 @@ fn configures_account_destinations_and_manual_entry_rules() {
     .unwrap();
     fs::write(&voucher, details).unwrap();
     let add = |chart: &Path, voucher_path: &Path| {
-        Command::new(env!("CARGO_BIN_EXE_contable"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+        command
             .args(["comprobantes", "agregar"])
             .arg(&periods)
             .arg(&journal)
             .arg(voucher_path)
-            .arg(chart)
-            .output()
-            .unwrap()
+            .arg(chart);
+        if centers.exists() {
+            command.arg(&centers);
+        }
+        command.output().unwrap()
     };
     let missing_center = add(&cost_center, &voucher);
     assert!(!missing_center.status.success());
     assert!(String::from_utf8_lossy(&missing_center.stderr).contains("requires a cost center"));
 
     let details_with_center = details.replace(",101,,D,", ",101,010,D,");
+    fs::write(&voucher, &details_with_center).unwrap();
+    let missing_table = add(&cost_center, &voucher);
+    assert!(!missing_table.status.success());
+    assert!(String::from_utf8_lossy(&missing_table.stderr).contains("cost center CSV is required"));
+    fs::write(&centers, "code,name\n010,Administración\n").unwrap();
+    fs::write(&voucher, details.replace(",101,,D,", ",101,999,D,")).unwrap();
+    let unknown_center = add(&cost_center, &voucher);
+    assert!(!unknown_center.status.success());
+    assert!(String::from_utf8_lossy(&unknown_center.stderr).contains("unknown cost center 999"));
     fs::write(&voucher, details_with_center).unwrap();
     let allowed = add(&cost_center, &voucher);
     assert!(
@@ -374,6 +387,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
         .arg(&journal)
         .arg(&voucher)
         .arg(&automatic)
+        .arg(&centers)
         .output()
         .unwrap();
     assert!(!edit_blocked.status.success());
@@ -382,6 +396,129 @@ fn configures_account_destinations_and_manual_entry_rules() {
         "{}",
         String::from_utf8_lossy(&edit_blocked.stderr)
     );
+
+    let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&cost_center)
+        .args(["01", "1"])
+        .arg(&centers)
+        .output()
+        .unwrap();
+    assert!(
+        finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized.stderr)
+    );
+    let finalized_states = dir.join("states-final.csv");
+    fs::write(&finalized_states, &finalized.stdout).unwrap();
+    let missing_table = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "verificar"])
+        .arg(&finalized_states)
+        .arg(&journal)
+        .arg(&cost_center)
+        .arg("2024-03")
+        .output()
+        .unwrap();
+    assert!(!missing_table.status.success());
+    assert!(String::from_utf8_lossy(&missing_table.stderr).contains("cost center CSV is required"));
+    let verified = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "verificar"])
+        .arg(&finalized_states)
+        .arg(&journal)
+        .arg(&cost_center)
+        .arg("2024-03")
+        .arg(&centers)
+        .output()
+        .unwrap();
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+    let closed = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "definitivo"])
+        .arg(&periods)
+        .arg(&finalized_states)
+        .arg(&journal)
+        .arg(&cost_center)
+        .arg("2024-03")
+        .arg(&centers)
+        .output()
+        .unwrap();
+    assert!(closed.status.success());
+    assert!(String::from_utf8_lossy(&closed.stdout).contains("2024-03,D"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn manages_cost_centers_and_protects_journal_references() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-centers-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let centers = dir.join("centers.csv");
+    let journal = dir.join("journal.csv");
+    fs::write(&centers, "code,name\n010,Administración\n").unwrap();
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,cost_center,side,amount\n2024-03-01,01,1,PEN,101,010,D,10.00\n",
+    )
+    .unwrap();
+    let call = |action: &str, args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["centros-costo", action])
+            .arg(&centers)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let added = call("agregar", &["020", "Almacén"]);
+    assert!(added.status.success());
+    assert!(String::from_utf8_lossy(&added.stdout).contains("020,Almacén"));
+    assert_eq!(
+        fs::read_to_string(&centers).unwrap(),
+        "code,name\n010,Administración\n"
+    );
+    fs::write(&centers, &added.stdout).unwrap();
+    let listed = call("listar", &["almac"]);
+    assert!(listed.status.success());
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("020,Almacén"));
+    let modified = call("modificar", &["020", "Depósito"]);
+    assert!(modified.status.success());
+    assert!(String::from_utf8_lossy(&modified.stdout).contains("020,Depósito"));
+    fs::write(&centers, &modified.stdout).unwrap();
+    let duplicate = call("agregar", &["010", "Duplicado"]);
+    assert!(!duplicate.status.success());
+    let long_code = call("agregar", &["1234567", "Largo"]);
+    assert!(!long_code.status.success());
+
+    let referenced = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["centros-costo", "eliminar"])
+        .arg(&centers)
+        .arg(&journal)
+        .arg("010")
+        .output()
+        .unwrap();
+    assert!(!referenced.status.success());
+    assert!(String::from_utf8_lossy(&referenced.stderr).contains("used by the journal"));
+
+    let unreferenced = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["centros-costo", "eliminar"])
+        .arg(&centers)
+        .arg(&journal)
+        .arg("020")
+        .output()
+        .unwrap();
+    assert!(unreferenced.status.success());
+    assert!(!String::from_utf8_lossy(&unreferenced.stdout).contains("020,"));
     fs::remove_dir_all(dir).unwrap();
 }
 
