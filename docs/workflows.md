@@ -45,9 +45,11 @@ Import document types from Tables 06 and 15 in the same `CTG` export:
 contable tipos-documento importar CTG.csv > document-types.csv
 ```
 
-The native columns are `table,code,name`. Import keeps active rows where
+The native columns are `table,code,name,side`. Import keeps active rows where
 `TCOD=06` or `TCOD=15`; document type codes are unique within each table.
-Voucher validation uses Table 15 when the account has
+Table 15 stores `D` or `H` in the last nonblank character of `TDESCRI`; the
+importer separates it into `side`. Table 06 rows have an empty side. Voucher
+validation uses Table 15 when the account has
 `bank_reconciliation=S`, and Table 06 otherwise.
 
 Import the reconciliation categories from Table 16 in the same `CTG` export:

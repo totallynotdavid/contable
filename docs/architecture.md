@@ -47,7 +47,8 @@ manual-registration settings when users add or edit vouchers. Its
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and document references against the native annex and
 document type catalogs. [tipos_documento.rs](../src/contabilidad/tipos_documento.rs)
-imports active Table 06 and Table 15 rows from the exported `CTG` table. Chart
+imports active Table 06 and Table 15 rows from the exported `CTG` table. It
+separates Table 15's debit/credit side from its fixed-width description. Chart
 loading checks fixed destination references. `PVCONBAN` selects Table 15 for
 document type validation; other accounts use Table 06. Reference currency is
 stored in the chart, but voucher conversion is not implemented.
