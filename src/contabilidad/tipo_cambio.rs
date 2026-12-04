@@ -120,6 +120,21 @@ pub fn consultar(
     write_rates(out, found)
 }
 
+pub fn emitir(path: &Path, date: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    if !valid_date(date) {
+        return Err("invalid date".into());
+    }
+    let mut found: Vec<_> = rates(path)?
+        .into_iter()
+        .filter(|rate| rate.0 == date)
+        .collect();
+    if found.is_empty() {
+        return Err("exchange rates not found for date".into());
+    }
+    found.sort_by(|left, right| left.1.cmp(&right.1));
+    write_rates(out, found)
+}
+
 pub fn agregar(
     path: &Path,
     date: &str,
