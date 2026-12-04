@@ -20,7 +20,7 @@ fn imports_accounts_and_checks_a_native_journal() {
     let journal = dir.join("journal.csv");
     fs::write(
         &old,
-        "_deleted,PCUENTA,PDESCRI\nfalse,101,Caja\nfalse,201,Pasivo\ntrue,999,Borrada\n",
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA\nfalse,101,Caja,A\nfalse,201,Pasivo,P\ntrue,999,Borrada,X\n",
     )
     .unwrap();
     let command = |name: &str, paths: &[&std::path::Path]| {
@@ -50,6 +50,22 @@ fn imports_accounts_and_checks_a_native_journal() {
     let text = String::from_utf8(result.stdout).unwrap();
     assert!(text.contains("101,PEN,100.10,0.00,100.10"));
     assert!(text.contains("201,PEN,0.00,100.10,-100.10"));
+    fs::write(
+        &journal,
+        format!(
+            "{header}2024-02-29,01,000001,PEN,101,D,100.10\n2024-02-29,01,000001,PEN,201,H,100.10\n"
+        ),
+    )
+    .unwrap();
+    fs::write(&accounts, "code,name,type\n101,Caja,X\n201,Pasivo,P\n").unwrap();
+    let result = command("journal-check", &[&journal, &accounts]);
+    assert_eq!(result.status.code(), Some(2));
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("title account 101")
+    );
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     fs::write(
         &journal,
         format!("{header}2023-02-29,01,000001,PEN,101,D,100.10\n"),
@@ -85,7 +101,7 @@ fn ledger_orders_and_accumulates_by_account_and_currency() {
     fs::create_dir(&dir).unwrap();
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
-    fs::write(&accounts, "code,name\n101,Caja\n201,Pasivo\n").unwrap();
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     fs::write(&journal, "date,subjournal,voucher,currency,account,side,amount\n2024-03-02,01,2,PEN,101,H,3.50\n2024-03-02,01,2,PEN,201,D,3.50\n2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n").unwrap();
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_contable"))

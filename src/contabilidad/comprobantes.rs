@@ -14,12 +14,55 @@ pub fn run(
     let journal = fs::read(journal)?;
     let legacy_accounts = translate_accounts(&accounts)?;
     let legacy_journal = translate_journal(&journal)?;
+    validate_account_types(&accounts, &journal)?;
     if totals {
         movements::summarize_bytes(&legacy_journal, &legacy_accounts, out)?;
         Ok(true)
     } else {
         vouchers::check_bytes(&legacy_journal, &legacy_accounts, out)
     }
+}
+
+pub(crate) fn validate_account_types(
+    accounts: &[u8],
+    journal: &[u8],
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(accounts);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let kind = column(&headers, "type")?;
+    let mut types = HashMap::new();
+    for row in reader.records() {
+        let row = row?;
+        if types
+            .insert(row[code].to_owned(), row[kind].to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate account {}", &row[code]).into());
+        }
+    }
+    let mut reader = csv::Reader::from_reader(journal);
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "account")?;
+    for (i, row) in reader.records().enumerate() {
+        let row = row?;
+        let code = &row[account];
+        match types.get(code).map(String::as_str) {
+            Some("A" | "P" | "G" | "V" | "O") => (),
+            Some("X") => {
+                return Err(
+                    format!("row {}: title account {code} cannot receive entries", i + 2).into(),
+                );
+            }
+            Some(_) => {
+                return Err(
+                    format!("row {}: missing or invalid account type for {code}", i + 2).into(),
+                );
+            }
+            None => return Err(format!("row {}: unknown account {code}", i + 2).into()),
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {

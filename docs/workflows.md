@@ -1,6 +1,7 @@
 # Workflows
 
-Create a chart of accounts as CSV with columns `code,name`. Create a journal
+Create a chart of accounts as CSV with columns `code,name,type`. Account type is `A`, `P`, `G`, `V`, `O`, or `X`;
+`X` is a title account and cannot receive journal entries. Create a journal
 with columns `date,subjournal,voucher,currency,account,side,amount`. Dates use
 `YYYY-MM-DD`. Each voucher uses one date within a subjournal. Side is `D` or
 `+` for debit, and `H` or `-` for credit. Amounts have at most two decimal
@@ -40,7 +41,7 @@ To import account codes and names from an exported Concar chart:
 contable import-accounts legacy-accounts.csv > accounts.csv
 ```
 
-This imports only codes and names. Keep the original data and raw archive for
+This imports only codes, names and account types. Keep the original data and raw archive for
 the remaining account settings.
 
 Export one table using its character encoding:

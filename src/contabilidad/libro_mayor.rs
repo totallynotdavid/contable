@@ -9,6 +9,7 @@ pub fn render(journal: &Path, accounts: &Path, out: impl Write) -> Result<(), Bo
     let accounts = fs::read(accounts)?;
     let details = comprobantes::translate_journal(&journal)?;
     let chart = comprobantes::translate_accounts(&accounts)?;
+    comprobantes::validate_account_types(&accounts, &journal)?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());
     }

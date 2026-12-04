@@ -13,7 +13,7 @@ contable journal-check journal.csv accounts.csv
 ```
 
 - Check voucher balances and summarize account movements.
-- Import Concar account codes and names and preserve legacy DBF data.
+- Import Concar account codes, names and types and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.
 
 See the [workflows](docs/workflows.md) for CSV formats and migration commands,
