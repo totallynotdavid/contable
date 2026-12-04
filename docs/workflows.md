@@ -136,3 +136,13 @@ contable account-totals details.csv accounts.csv > movements.csv
 The summary groups the supplied lines by account and currency after checking
 that each voucher balances. Net movement is debit less credit. It does not add
 opening balances or determine which vouchers are posted.
+
+Look up or remove a voucher by subjournal and voucher number:
+
+```sh
+contable comprobantes consultar journal.csv 01 000001
+contable comprobantes eliminar journal.csv 01 000001 > journal-new.csv
+```
+
+Removal writes the remaining rows to a new file and does not check posting
+status. Write output to a different file from the input.

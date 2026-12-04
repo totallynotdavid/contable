@@ -204,3 +204,59 @@ pub fn agregar(
     out.write_all(&merged)?;
     Ok(())
 }
+
+pub fn consultar(
+    journal: &Path,
+    subjournal: &str,
+    voucher: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    seleccionar(journal, subjournal, voucher, true, out)
+}
+
+pub fn eliminar(
+    journal: &Path,
+    subjournal: &str,
+    voucher: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    seleccionar(journal, subjournal, voucher, false, out)
+}
+
+fn seleccionar(
+    journal: &Path,
+    subjournal: &str,
+    voucher: &str,
+    include: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if subjournal.is_empty() || voucher.is_empty() {
+        return Err("subjournal and voucher are required".into());
+    }
+    let mut reader = csv::Reader::from_path(journal)?;
+    let headers = reader.headers()?.clone();
+    let sub = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let mut matches = 0usize;
+    let mut rows = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        let matched = &row[sub] == subjournal && &row[number] == voucher;
+        if matched {
+            matches += 1;
+        }
+        if matched == include {
+            rows.push(row);
+        }
+    }
+    if matches == 0 {
+        return Err("voucher not found".into());
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}

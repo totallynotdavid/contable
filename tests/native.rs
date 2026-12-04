@@ -350,3 +350,42 @@ fn mantiene_cuentas_y_protege_referencias() {
     assert_eq!(fs::read_to_string(&accounts).unwrap(), original);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn consulta_y_elimina_comprobante_por_subdiario() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-consulta-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let journal = dir.join("journal.csv");
+    let original = "subjournal,voucher,account\n01,001,101\n01,001,201\n02,001,301\n";
+    fs::write(&journal, original).unwrap();
+    let run = |action: &str, sub: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", action])
+            .arg(&journal)
+            .args([sub, "001"])
+            .output()
+            .unwrap()
+    };
+    let result = run("consultar", "01");
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(
+        text.contains("01,001,101") && text.contains("01,001,201") && !text.contains("02,001,301")
+    );
+    let result = run("eliminar", "01");
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(!text.contains("01,001,") && text.contains("02,001,301"));
+    assert_eq!(fs::read_to_string(&journal).unwrap(), original);
+    let result = run("eliminar", "03");
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    fs::remove_dir_all(dir).unwrap();
+}
