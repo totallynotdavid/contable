@@ -13,6 +13,7 @@ contable journal-check journal.csv accounts.csv
 ```
 
 - Check voucher balances and summarize account movements.
+- Emit cumulative account balances through a consolidated month.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.
 
