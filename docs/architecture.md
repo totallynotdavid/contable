@@ -12,6 +12,16 @@ ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
 
+[periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
+monthly consolidation state. `P` records a preview and leaves the month open;
+`D` records a definitive close and closes that month and earlier months.
+The file has at most one `D` row, which marks the latest closed month. Reopening
+a month moves that boundary to the previous month and drops preview rows.
+`consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
+the `D` boundary; `reabrir` moves the boundary back. `periodos::validar_abierto`
+blocks voucher changes through that boundary. These commands do not update
+account balances or generate automatic destination entries.
+
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. [export.rs](../src/export.rs)
 exports legacy tables and [raw.rs](../src/raw.rs) preserves their original

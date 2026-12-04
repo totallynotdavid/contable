@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::comprobantes,
+    contabilidad::{comprobantes, periodos},
     vouchers::{self, column},
 };
 use std::{
@@ -122,4 +122,44 @@ pub fn verificar(
     }
     writer.flush()?;
     Ok(())
+}
+
+pub fn previo(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    consolidar(periods, states, journal, accounts, month, "P", out)
+}
+
+pub fn definitivo(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    consolidar(periods, states, journal, accounts, month, "D", out)
+}
+
+fn consolidar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    status: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    periodos::validar_abierto(periods, month)?;
+    verificar(states, journal, accounts, month, std::io::sink())?;
+    periodos::registrar(periods, month, status, out)
+}
+
+pub fn reabrir(periods: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    periodos::reabrir(periods, month, out)
 }

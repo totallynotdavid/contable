@@ -250,9 +250,11 @@ fn agrega_comprobante_validado_sin_modificar_entradas() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
     let voucher = dir.join("voucher.csv");
+    fs::write(&periods, "month,status\n").unwrap();
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
     fs::write(&journal, header).unwrap();
@@ -264,6 +266,7 @@ fn agrega_comprobante_validado_sin_modificar_entradas() {
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", "agregar"])
+            .arg(&periods)
             .arg(&journal)
             .arg(&voucher)
             .arg(&accounts)
@@ -372,12 +375,15 @@ fn consulta_y_elimina_comprobante_por_subdiario() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
     let journal = dir.join("journal.csv");
-    let original = "subjournal,voucher,account\n01,001,101\n01,001,201\n02,001,301\n";
+    let original = "date,subjournal,voucher,account\n2024-03-01,01,001,101\n2024-03-01,01,001,201\n2024-03-01,02,001,301\n";
+    fs::write(&periods, "month,status\n").unwrap();
     fs::write(&journal, original).unwrap();
     let run = |action: &str, sub: &str| {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", action])
+            .args((action == "eliminar").then_some(periods.as_path()))
             .arg(&journal)
             .args([sub, "001"])
             .output()
@@ -411,11 +417,13 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
     let accounts = dir.join("accounts.csv");
     let states = dir.join("states.csv");
     let journal = dir.join("journal.csv");
     let replacement = dir.join("replacement.csv");
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    fs::write(&periods, "month,status\n").unwrap();
     fs::write(
         &states,
         "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,P,\n2024-03-02,01,2,P,\n",
@@ -434,6 +442,7 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", "modificar"])
+            .arg(&periods)
             .arg(&states)
             .arg(&journal)
             .arg(&replacement)
@@ -493,12 +502,14 @@ fn finalized_voucher_must_be_reopened_before_modification() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
     let accounts = dir.join("accounts.csv");
     let states = dir.join("states.csv");
     let pending = dir.join("states-pending.csv");
     let journal = dir.join("journal.csv");
     let replacement = dir.join("replacement.csv");
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    fs::write(&periods, "month,status\n").unwrap();
     fs::write(
         &states,
         "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,F,old-hash\n",
@@ -510,6 +521,7 @@ fn finalized_voucher_must_be_reopened_before_modification() {
     let modify = |state_path: &Path| {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", "modificar"])
+            .arg(&periods)
             .arg(state_path)
             .arg(&journal)
             .arg(&replacement)
@@ -527,6 +539,7 @@ fn finalized_voucher_must_be_reopened_before_modification() {
     );
     let reopened = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "reabrir"])
+        .arg(&periods)
         .arg(&states)
         .args(["01", "1"])
         .output()
@@ -562,10 +575,12 @@ fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
-    let original = "subjournal,voucher,status,finalized_hash\n01,1,P,\n01,2,F,old\n";
+    let original = "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,P,\n2024-03-02,01,2,F,old\n";
+    fs::write(&periods, "month,status\n").unwrap();
     fs::write(&states, original).unwrap();
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -577,6 +592,7 @@ fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
     let run = |id: &str| {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", "finalizar"])
+            .arg(&periods)
             .arg(&states)
             .arg(&journal)
             .arg(&accounts)
@@ -640,10 +656,12 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    fs::write(&periods, "month,status\n").unwrap();
     let head = "date,subjournal,voucher,currency,account,side,amount\n";
     fs::write(
         &journal,
@@ -660,13 +678,30 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
             .output()
             .unwrap()
     };
+    let close = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["consolidacion", "definitivo"])
+            .arg(&periods)
+            .arg(&states)
+            .arg(&journal)
+            .arg(&accounts)
+            .arg("2024-03")
+            .output()
+            .unwrap()
+    };
     fs::write(
         &states,
         "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,P,\n",
     )
     .unwrap();
+    let blocked_close = close();
+    assert!(!blocked_close.status.success());
+    assert!(blocked_close.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&blocked_close.stderr).contains("pending voucher 01/1"));
+    assert_eq!(fs::read_to_string(&periods).unwrap(), "month,status\n");
     let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "finalizar"])
+        .arg(&periods)
         .arg(&states)
         .arg(&journal)
         .arg(&accounts)
@@ -720,6 +755,7 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
     );
     let reopened = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "reabrir"])
+        .arg(&periods)
         .arg(&states)
         .args(["01", "1"])
         .output()
@@ -728,6 +764,7 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
     fs::write(&states, reopened.stdout).unwrap();
     let finalized_again = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "finalizar"])
+        .arg(&periods)
         .arg(&states)
         .arg(&journal)
         .arg(&accounts)
@@ -737,5 +774,227 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
     assert!(finalized_again.status.success());
     fs::write(&states, finalized_again.stdout).unwrap();
     assert!(run().status.success());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-close-month-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
+    let states = dir.join("states.csv");
+    let pending = dir.join("states-pending.csv");
+    let pending_closed = dir.join("states-pending-closed.csv");
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    let replacement = dir.join("replacement.csv");
+    let new_voucher = dir.join("new-voucher.csv");
+    fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,P,\n",
+    )
+    .unwrap();
+    let header = "date,subjournal,voucher,currency,account,side,amount\n";
+    let voucher =
+        format!("{header}2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n");
+    fs::write(&journal, &voucher).unwrap();
+    fs::write(
+        &replacement,
+        format!("{header}2024-03-01,01,1,PEN,101,D,11.00\n2024-03-01,01,1,PEN,201,H,11.00\n"),
+    )
+    .unwrap();
+    fs::write(
+        &new_voucher,
+        format!("{header}2024-03-02,01,2,PEN,101,D,5.00\n2024-03-02,01,2,PEN,201,H,5.00\n"),
+    )
+    .unwrap();
+
+    let finalize = |state_path: &Path, journal_path: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "finalizar"])
+            .arg(&periods)
+            .arg(state_path)
+            .arg(journal_path)
+            .arg(&accounts)
+            .args(["01", "1"])
+            .output()
+            .unwrap()
+    };
+    let consolidate = |mode: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["consolidacion", mode])
+            .arg(&periods)
+            .arg(&states)
+            .arg(&journal)
+            .arg(&accounts)
+            .arg("2024-03")
+            .output()
+            .unwrap()
+    };
+    let add = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "agregar"])
+            .arg(&periods)
+            .arg(&journal)
+            .arg(&new_voucher)
+            .arg(&accounts)
+            .output()
+            .unwrap()
+    };
+
+    let finalized = finalize(&states, &journal);
+    assert!(
+        finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized.stderr)
+    );
+    fs::write(&states, finalized.stdout).unwrap();
+    let reopened_before_close = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "reabrir"])
+        .arg(&periods)
+        .arg(&states)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(reopened_before_close.status.success());
+    fs::write(&pending_closed, reopened_before_close.stdout).unwrap();
+
+    let preview = consolidate("previo");
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(preview.stdout.clone()).unwrap(),
+        "month,status\n2024-03,P\n"
+    );
+    assert_eq!(fs::read_to_string(&periods).unwrap(), "month,status\n");
+    fs::write(&periods, preview.stdout).unwrap();
+    assert!(add().status.success());
+
+    let definitive = consolidate("definitivo");
+    assert!(
+        definitive.status.success(),
+        "{}",
+        String::from_utf8_lossy(&definitive.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(definitive.stdout.clone()).unwrap(),
+        "month,status\n2024-03,D\n"
+    );
+    fs::write(&periods, "month,status\n2024-03,D\n2024-04,P\n").unwrap();
+
+    let closed_add = add();
+    assert!(!closed_add.status.success());
+    assert!(
+        String::from_utf8_lossy(&closed_add.stderr).contains("accounting month 2024-03 is closed")
+    );
+    let closed_finalize = finalize(&pending_closed, &journal);
+    assert!(!closed_finalize.status.success());
+    assert!(closed_finalize.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&closed_finalize.stderr).contains("is closed"));
+    let closed_modify = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "modificar"])
+        .arg(&periods)
+        .arg(&pending_closed)
+        .arg(&journal)
+        .arg(&replacement)
+        .arg(&accounts)
+        .output()
+        .unwrap();
+    assert!(!closed_modify.status.success());
+    assert!(String::from_utf8_lossy(&closed_modify.stderr).contains("is closed"));
+    let closed_delete = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "eliminar"])
+        .arg(&periods)
+        .arg(&journal)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(!closed_delete.status.success());
+    assert!(String::from_utf8_lossy(&closed_delete.stderr).contains("is closed"));
+    let closed_reopen_voucher = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "reabrir"])
+        .arg(&periods)
+        .arg(&states)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(!closed_reopen_voucher.status.success());
+    assert!(String::from_utf8_lossy(&closed_reopen_voucher.stderr).contains("is closed"));
+
+    let reopened_month = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "reabrir"])
+        .arg(&periods)
+        .arg("2024-03")
+        .output()
+        .unwrap();
+    assert!(
+        reopened_month.status.success(),
+        "{}",
+        String::from_utf8_lossy(&reopened_month.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&reopened_month.stdout),
+        "month,status\n2024-02,D\n"
+    );
+    fs::write(&periods, reopened_month.stdout).unwrap();
+    fs::write(
+        &new_voucher,
+        format!("{header}2024-02-02,01,2,PEN,101,D,5.00\n2024-02-02,01,2,PEN,201,H,5.00\n"),
+    )
+    .unwrap();
+    let closed_prior_month = add();
+    assert!(!closed_prior_month.status.success());
+    assert!(
+        String::from_utf8_lossy(&closed_prior_month.stderr)
+            .contains("accounting month 2024-02 is closed")
+    );
+
+    let reopened_voucher = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "reabrir"])
+        .arg(&periods)
+        .arg(&states)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(
+        reopened_voucher.status.success(),
+        "{}",
+        String::from_utf8_lossy(&reopened_voucher.stderr)
+    );
+    fs::write(&pending, reopened_voucher.stdout).unwrap();
+    let modified = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "modificar"])
+        .arg(&periods)
+        .arg(&pending)
+        .arg(&journal)
+        .arg(&replacement)
+        .arg(&accounts)
+        .output()
+        .unwrap();
+    assert!(
+        modified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&modified.stderr)
+    );
+    let updated_journal = dir.join("journal-updated.csv");
+    fs::write(&updated_journal, modified.stdout).unwrap();
+    let finalized_again = finalize(&pending, &updated_journal);
+    assert!(
+        finalized_again.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized_again.stderr)
+    );
     fs::remove_dir_all(dir).unwrap();
 }
