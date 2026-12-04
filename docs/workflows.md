@@ -31,9 +31,10 @@ contable plan-cuentas eliminar accounts.csv journal.csv 101103 > accounts-new.cs
 ```
 
 The supplied journal is checked for account references. A referenced account
-cannot be deleted or changed to type `X`. The commands only check that journal;
-include every journal that can reference the chart in the supplied file. Write
-the output to a different file from the inputs.
+cannot be deleted or changed to type `X`. An account with posting settings also
+cannot be changed to type `X`. The commands only check that journal; include
+every journal that can reference the chart in the supplied file. Write the
+output to a different file from the inputs.
 
 Configure fixed destinations, cost-center requirements, and manual registration
 mode:
