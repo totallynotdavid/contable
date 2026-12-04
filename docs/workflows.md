@@ -51,18 +51,30 @@ date, preserving input order for lines on the same date. Running movement starts
 at zero. Include an opening voucher when needed; the command does not select
 posted vouchers or produce a SUNAT statutory ledger.
 
-Add one balanced voucher to a journal:
+Create the monthly state file with columns `month,status` and no rows:
+
+```csv
+month,status
+```
+
+`P` marks a month as previewed and still open. `D` marks the latest definitive
+close. That month and all earlier months are closed. Commands read state files
+and write updated CSV to standard output; keep the input file unchanged until
+the new file is ready.
+
+Add one balanced voucher to an open month:
 
 ```sh
-contable comprobantes agregar journal.csv voucher.csv accounts.csv > journal-new.csv
+contable comprobantes agregar periods.csv journal.csv voucher.csv accounts.csv > journal-new.csv
 ```
 
 The voucher CSV has the same columns, in the same order, as the journal. It
 must contain one voucher and one currency. The command rejects an existing
-voucher number in the same subjournal and validates the combined journal.
-Write to a different file: shell redirection to the input would erase it before
-the command reads it. This operation does not model posting status or currency
-conversion.
+voucher number in the same subjournal, rejects dates in closed months, and
+validates the combined journal. Write to a different file: shell redirection to
+the input would erase it before the command reads it. Add the voucher's pending
+header row to `states.csv` separately; the command does not write that file.
+Voucher currency conversion is not implemented.
 
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
@@ -141,41 +153,39 @@ opening balances or determine which vouchers are posted.
 Replace an existing pending voucher with corrected lines:
 
 ```sh
-contable comprobantes modificar states.csv journal.csv voucher.csv accounts.csv > journal-new.csv
+contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv accounts.csv > journal-new.csv
 ```
 
 The status file must contain the voucher as pending (`P`), with a blank
 `finalized_hash` and a `date` matching the replacement lines. A finalized voucher
-must be reopened first. The replacement must use the same subjournal and voucher
-number, contain one currency, and balance. The command validates the resulting
-journal and leaves the input unchanged. For a new voucher, add its pending
-header row to `states.csv` as part of preparing the inputs; `comprobantes agregar`
-does not yet write the header file.
+must be reopened first. The month must also be open. The replacement must use
+the same subjournal and voucher number, contain one currency, and balance. The
+command validates the resulting journal and leaves the input unchanged.
 
 Finalize a pending voucher using a status CSV with columns
 `date,subjournal,voucher,status,finalized_hash`:
 
 ```sh
-contable comprobantes finalizar states.csv journal.csv accounts.csv 01 000001 > states-new.csv
+contable comprobantes finalizar periods.csv states.csv journal.csv accounts.csv 01 000001 > states-new.csv
 ```
 
 The selected voucher must be pending (`P`), have valid accounts and dates, and
 balance. The new status is finalized (`F`) and stores a hash of the voucher
-details. The command leaves the input files unchanged. The date column is
-required for monthly checks and voucher editing.
+details. The command leaves the input files unchanged, requires a `date` column,
+and rejects vouchers in closed months.
 
 Look up or remove a voucher by subjournal and voucher number:
 
 ```sh
 contable comprobantes consultar journal.csv 01 000001
-contable comprobantes eliminar journal.csv 01 000001 > journal-new.csv
+contable comprobantes eliminar periods.csv journal.csv 01 000001 > journal-new.csv
 ```
 
-Removal writes the remaining detail rows to a new file. The manual allows
-removing pending or finalized vouchers before the month closes. This command
-does not yet check whether the month is closed or remove the matching header
-from `states.csv`; update that file too so it has no orphan status row. Write
-output to a different file from the input.
+Removal writes the remaining detail rows to a new file and refuses vouchers in
+closed months. The manual allows removing pending or finalized vouchers before
+the month closes. This command does not remove the matching header from
+`states.csv`; update that file too so it has no orphan status row. Write output
+to a different file from the input.
 
 Check the prerequisites for monthly consolidation:
 
@@ -186,18 +196,42 @@ contable consolidacion verificar states.csv journal.csv accounts.csv 2024-03
 For this check, `states.csv` also requires a `date` column. The command checks
 that every voucher header in the month is finalized and has matching details,
 that every detail has a matching header and date, the vouchers balance, and the
-details match their finalized hashes. It does not perform consolidation or
+details match their finalized hashes. It does not update account balances or
 generate automatic postings.
 
-Reopen a finalized voucher before finalizing its changed details:
+Run a preview or definitive month close after the check passes:
 
 ```sh
-contable comprobantes reabrir states.csv 01 000001 > states-pending.csv
+contable consolidacion previo periods.csv states.csv journal.csv accounts.csv 2024-03 > periods-preview.csv
+contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv 2024-03 > periods-closed.csv
 ```
 
-The operation sets its status to `P` and clears its finalized hash. To migrate
-an older status CSV, add the `finalized_hash` column, reopen each finalized
-voucher, and finalize it again against its current details.
+Both commands verify every voucher and balance first. `previo` records `P` and
+leaves the month open. `definitivo` records `D` and closes it. These commands
+record period state. Account balance updates and automatic destination entries
+remain open work.
+
+Reopen a closed month before reopening or writing vouchers in it:
+
+```sh
+contable consolidacion reabrir periods.csv 2024-03 > periods-open.csv
+```
+
+Reopening moves the `D` boundary to the previous month and drops preview rows
+for the selected and later months. The manual sets the latest consolidation
+date to the last day of the previous month. The CSV state stores that boundary
+as a month.
+
+After reopening the month, reopen a finalized voucher before editing it:
+
+```sh
+contable comprobantes reabrir periods-open.csv states.csv 01 000001 > states-pending.csv
+```
+
+The operation sets its status to `P` and clears its finalized hash. It rejects
+vouchers in closed months. To migrate an older status CSV, add the
+`finalized_hash` column, reopen each finalized voucher, and finalize it again
+against its current details.
 
 Record or look up a daily exchange rate in a CSV with columns
 `date,currency,buy,sell`:
