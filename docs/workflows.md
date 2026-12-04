@@ -63,10 +63,11 @@ contable centros-costo modificar centers-new.csv 010 "Operaciones" > centers-upd
 contable centros-costo eliminar centers.csv journal.csv 010 > centers-new.csv
 ```
 
-Codes contain one to six ASCII letters or digits. A center used by a journal
-cannot be deleted. The delete command checks only the supplied journal; combine
-all relevant years in that file before deleting. Cost-center commands write a
-new CSV and leave their input unchanged.
+Codes contain one to six ASCII letters or digits. Names contain up to 60
+characters. A center used by a journal cannot be deleted. The delete command
+checks only the supplied journal; combine all relevant years in that file
+before deleting. Cost-center commands write a new CSV and leave their input
+unchanged.
 
 Look up accounts by code or name. Omit the search term to list all accounts:
 
@@ -117,7 +118,7 @@ voucher number in the same subjournal, rejects dates in closed months, and
 validates the combined journal. Write to a different file: shell redirection to
 the input would erase it before the command reads it. Add the voucher's pending
 header row to `states.csv` separately; the command does not write that file.
-A nonblank `cost_center` is required when its account has
+`cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
 cost-center CSV. Pass that file as the optional final argument to voucher add or
 modify, finalization, journal checks, journal ledger, and consolidation commands
