@@ -22,8 +22,11 @@ the `D` boundary; `reabrir` moves the boundary back. `periodos::validar_abierto`
 blocks voucher changes through that boundary. The consolidation path checks the
 rate table through [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before
 it writes period state. That module owns rate lookup and daily rate reporting.
-These commands do not update account balances or generate automatic
-destination entries.
+[balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
+the contributing months and derives account balances from finalized journal
+rows on demand. It writes a cumulative CSV for the requested month and does not
+store a separate balance table. The consolidation commands do not generate
+automatic destination entries.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart

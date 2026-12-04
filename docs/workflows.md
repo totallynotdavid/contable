@@ -294,8 +294,36 @@ Append `centers.csv` when the journal contains cost-center codes.
 
 Both commands verify the rate and every voucher before recording period state.
 `previo` records `P` and leaves the month open. `definitivo` records `D` and
-closes it. Account balance updates and automatic destination entries remain
-open work.
+closes it. Neither command stores account balances or generates automatic
+destination entries.
+
+Emit cumulative analytical balances through a consolidated month:
+
+```sh
+contable balance-comprobacion periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 > balances.csv
+```
+
+Append `centers.csv` when the journal contains cost-center codes. The command
+checks each month with journal or voucher-state rows through the requested
+month. It applies the same first-day `US` rate and finalized-voucher checks as
+consolidation. The requested month must be previewed or at or before the latest
+definitive month.
+
+The CSV contains one row per account and currency with journal activity through
+the requested month. For example:
+
+```csv
+account,name,type,currency,debit,credit,debit_balance,credit_balance
+101,Cash,A,MN,140.00,0.00,140.00,0.00
+201,Liability,P,MN,0.00,100.00,0.00,100.00
+```
+
+Debit and credit are cumulative totals through the requested month. The balance
+columns split the net amount by side. The command derives these values from the
+journal on each run and leaves its inputs unchanged. Each currency appears in
+a separate row. The command has no account-range or subtotal filters, and there
+is no Typst template for this report.
 
 Reopen a closed month before reopening or writing vouchers in it:
 
