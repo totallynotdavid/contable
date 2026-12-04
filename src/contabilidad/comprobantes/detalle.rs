@@ -149,7 +149,7 @@ fn validate_annex(
 
     let Some(code) = code.filter(|code| !code.is_empty()) else {
         return Ok(());
-    }
+    };
     let annexes = annexes.ok_or_else(|| format!("{field} requires an annex CSV"))?;
     if !annexes.contains(&(annex_type.to_owned(), code.to_owned())) {
         return Err(format!("row {row_number}: unknown {field} {annex_type}/{code}").into());
