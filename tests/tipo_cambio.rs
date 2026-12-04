@@ -40,11 +40,29 @@ fn mantiene_tipos_de_cambio() {
     assert!(!non_month_end.status.success());
     let month_end = call("agregar", &["2024-02-29", "UZ", "3.70", "3.80"]);
     assert!(month_end.status.success());
+    let month_output = String::from_utf8(month_end.stdout).unwrap();
+    assert!(month_output.contains("2024-02-29,UZ,3.70,3.80"));
+    let month_rates = dir.join("month-rates.csv");
+    fs::write(&month_rates, &month_output).unwrap();
+    let emitted = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["tipo-cambio", "emitir"])
+        .arg(&month_rates)
+        .arg("2024-02-29")
+        .output()
+        .unwrap();
+    assert!(emitted.status.success());
+    let emitted = String::from_utf8(emitted.stdout).unwrap();
+    assert!(emitted.contains("2024-02-29,US,3.7123456,3.7600000"));
+    assert!(emitted.contains("2024-02-29,UZ,3.70,3.80"));
+    assert!(!emitted.contains("2024-02-28"));
+    let no_rates = call("emitir", &["2024-03-01"]);
+    assert!(!no_rates.status.success());
     assert!(
-        String::from_utf8(month_end.stdout)
-            .unwrap()
-            .contains("2024-02-29,UZ,3.70,3.80")
+        String::from_utf8_lossy(&no_rates.stderr).contains("exchange rates not found for date")
     );
+    let invalid_report = call("emitir", &["2023-02-29"]);
+    assert!(!invalid_report.status.success());
+    assert!(String::from_utf8_lossy(&invalid_report.stderr).contains("invalid date"));
     let found = call("consultar", &["2024-02-29", "US"]);
     assert!(found.status.success());
     assert!(
