@@ -26,6 +26,17 @@ identify their encoding. Numeric values remain text. Character field padding
 and numeric and date whitespace are removed. A failed export can leave partial
 CSV output, so check the command's exit status before using it.
 
+Archive a table without choosing an encoding:
+
+```sh
+contable export-raw /path/to/Concar80/CTTABE.DBF > archive.csv
+```
+
+The archive stores hexadecimal bytes in `header`, `record`, `trailer`, and,
+when present, `memo` rows. Concatenate the decoded header, records in ordinal
+order, and trailer to reconstruct the DBF; the decoded memo row is the DBT.
+The readable export and the raw archive serve different purposes.
+
 Generate a chart of accounts from an exported `CPL` table with Typst:
 
 ```sh

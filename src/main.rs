@@ -1,4 +1,5 @@
 mod export;
+mod raw;
 
 use std::{
     env, fs,
@@ -84,6 +85,8 @@ fn main() {
     let args: Vec<_> = env::args_os().collect();
     let result = if args.len() == 3 && args[1] == "inventory" {
         inventory(Path::new(&args[2]), &mut io::stdout().lock())
+    } else if args.len() == 3 && args[1] == "export-raw" {
+        raw::export(Path::new(&args[2]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "export" {
         export::export(
             Path::new(&args[3]),
@@ -92,7 +95,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf"
+            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf"
         );
         std::process::exit(2);
     };

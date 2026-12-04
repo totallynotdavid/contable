@@ -54,5 +54,37 @@ fn exports_records_and_memos_through_cli() {
         reader.records().next().unwrap().unwrap(),
         csv::StringRecord::from(vec!["true", "a,é", "hello, memo"])
     );
+    let archive = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .arg("export-raw")
+        .arg(&table)
+        .output()
+        .unwrap();
+    assert!(
+        archive.status.success(),
+        "{}",
+        String::from_utf8_lossy(&archive.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(archive.stdout.as_slice());
+    let mut reconstructed = Vec::new();
+    let mut reconstructed_memo = Vec::new();
+    for row in reader.records() {
+        let row = row.unwrap();
+        let hex = &row[2];
+        let decoded: Vec<u8> = hex
+            .as_bytes()
+            .chunks_exact(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        if &row[0] == "memo" {
+            reconstructed_memo = decoded;
+        } else {
+            reconstructed.extend(decoded);
+        }
+    }
+    assert_eq!(reconstructed, fs::read(&table).unwrap());
+    assert_eq!(
+        reconstructed_memo,
+        fs::read(dir.join("sample.DBT")).unwrap()
+    );
     fs::remove_dir_all(dir).unwrap();
 }

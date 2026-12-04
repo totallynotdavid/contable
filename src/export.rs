@@ -29,28 +29,7 @@ pub fn export(path: &Path, encoding: &str, out: impl Write) -> Result<(), Box<dy
         if data[0] != 0x83 {
             return Err("unsupported memo format".into());
         }
-        let stem = path
-            .file_stem()
-            .ok_or("missing table name")?
-            .to_string_lossy();
-        let dir = path.parent().unwrap_or(Path::new("."));
-        let mut matches = Vec::new();
-        for entry in fs::read_dir(dir)? {
-            let candidate = entry?.path();
-            if candidate
-                .file_stem()
-                .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(&stem))
-                && candidate
-                    .extension()
-                    .is_some_and(|s| s.eq_ignore_ascii_case("dbt"))
-            {
-                matches.push(candidate);
-            }
-        }
-        if matches.len() != 1 {
-            return Err("expected exactly one matching DBT memo file".into());
-        }
-        Some(fs::read(&matches[0])?)
+        Some(read_memo(path)?)
     } else {
         None
     };
@@ -107,4 +86,29 @@ fn memo_value<'a>(pointer: &[u8], memo: &'a [u8]) -> Result<&'a [u8], Box<dyn Er
         .position(|b| *b == 0x1a)
         .ok_or("unterminated memo")?;
     Ok(&bytes[..end])
+}
+
+pub fn read_memo(path: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
+    let stem = path
+        .file_stem()
+        .ok_or("missing table name")?
+        .to_string_lossy();
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let mut matches = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let candidate = entry?.path();
+        if candidate
+            .file_stem()
+            .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(&stem))
+            && candidate
+                .extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case("dbt"))
+        {
+            matches.push(candidate);
+        }
+    }
+    if matches.len() != 1 {
+        return Err("expected exactly one matching DBT memo file".into());
+    }
+    Ok(fs::read(&matches[0])?)
 }
