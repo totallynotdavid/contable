@@ -1,0 +1,119 @@
+use std::{
+    env, fs,
+    io::{self, Write},
+    path::Path,
+};
+
+fn inventory(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn std::error::Error>> {
+    let mut files: Vec<_> = fs::read_dir(path)?
+        .map(|e| e.map(|e| e.path()))
+        .collect::<Result<_, _>>()?;
+    files.sort();
+    writeln!(out, "table,records,field,type,width,decimals")?;
+    for file in files
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dbf")))
+    {
+        let bytes = fs::read(file)?;
+        let rows = fields(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        let name = file.file_name().unwrap().to_string_lossy();
+        let count = u32::from_le_bytes(bytes[4..8].try_into()?);
+        for (field, kind, width, decimals) in rows {
+            writeln!(
+                out,
+                "{},{},{},{},{},{}",
+                csv(&name),
+                count,
+                csv(&field),
+                csv(&kind.to_string()),
+                width,
+                decimals
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn csv(s: &str) -> String {
+    format!("\"{}\"", s.replace('"', "\"\""))
+}
+
+type Field = (String, char, u8, u8);
+fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
+    if bytes.len() < 33 {
+        return Err("truncated DBF header");
+    }
+    let header_len = u16::from_le_bytes([bytes[8], bytes[9]]) as usize;
+    let record_len = u16::from_le_bytes([bytes[10], bytes[11]]) as usize;
+    if header_len > bytes.len() || header_len < 33 {
+        return Err("invalid DBF header length");
+    }
+    let mut result = Vec::new();
+    let mut pos = 32;
+    let mut width = 1usize;
+    while pos < header_len && bytes[pos] != 0x0d {
+        if pos + 32 > header_len {
+            return Err("truncated field descriptor");
+        }
+        let raw = &bytes[pos..pos + 11];
+        let end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+        let name = std::str::from_utf8(&raw[..end])
+            .map_err(|_| "non-ASCII field name")?
+            .to_owned();
+        let kind = bytes[pos + 11];
+        if !kind.is_ascii_graphic() {
+            return Err("invalid field type");
+        }
+        let size = bytes[pos + 16];
+        width += size as usize;
+        result.push((name, kind as char, size, bytes[pos + 17]));
+        pos += 32;
+    }
+    if pos >= header_len || bytes[pos] != 0x0d {
+        return Err("missing field terminator");
+    }
+    if width != record_len {
+        return Err("record length does not match fields");
+    }
+    Ok(result)
+}
+
+fn main() {
+    let args: Vec<_> = env::args_os().collect();
+    if args.len() != 3 || args[1] != "inventory" {
+        eprintln!("usage: contable inventory DBF_DIRECTORY");
+        std::process::exit(2);
+    }
+    if let Err(error) = inventory(Path::new(&args[2]), &mut io::stdout().lock()) {
+        if error
+            .downcast_ref::<io::Error>()
+            .is_some_and(|e| e.kind() == io::ErrorKind::BrokenPipe)
+        {
+            return;
+        }
+        eprintln!("contable: {error}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn parses_descriptor_and_rejects_bad_record_length() {
+        let mut dbf = vec![0; 65];
+        dbf[8..10].copy_from_slice(&65u16.to_le_bytes());
+        dbf[10..12].copy_from_slice(&11u16.to_le_bytes());
+        dbf[32..36].copy_from_slice(b"CODE");
+        dbf[43] = b'C';
+        dbf[48] = 10;
+        dbf[64] = 13;
+        assert_eq!(fields(&dbf).unwrap(), vec![("CODE".into(), 'C', 10, 0)]);
+        dbf[10] = 12;
+        assert!(fields(&dbf).is_err());
+    }
+    #[test]
+    fn quotes_csv() {
+        assert_eq!(csv("a,\"b"), "\"a,\"\"b\"");
+    }
+}
