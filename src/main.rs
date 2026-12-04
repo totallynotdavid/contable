@@ -1,3 +1,5 @@
+mod export;
+
 use std::{
     env, fs,
     io::{self, Write},
@@ -80,11 +82,21 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 
 fn main() {
     let args: Vec<_> = env::args_os().collect();
-    if args.len() != 3 || args[1] != "inventory" {
-        eprintln!("usage: contable inventory DBF_DIRECTORY");
+    let result = if args.len() == 3 && args[1] == "inventory" {
+        inventory(Path::new(&args[2]), &mut io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "export" {
+        export::export(
+            Path::new(&args[3]),
+            &args[2].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else {
+        eprintln!(
+            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf"
+        );
         std::process::exit(2);
-    }
-    if let Err(error) = inventory(Path::new(&args[2]), &mut io::stdout().lock()) {
+    };
+    if let Err(error) = result {
         if error
             .downcast_ref::<io::Error>()
             .is_some_and(|e| e.kind() == io::ErrorKind::BrokenPipe)
