@@ -1,11 +1,17 @@
 # Workflows
 
-Create a chart of accounts as CSV with columns `code,name,type`. Account type is `A`, `P`, `G`, `V`, `O`, or `X`;
-`X` is a title account and cannot receive journal entries. Create a journal
-with columns `date,subjournal,voucher,currency,account,side,amount`. Dates use
-`YYYY-MM-DD`. Each voucher uses one date within a subjournal. Side is `D` or
-`+` for debit, and `H` or `-` for credit. Amounts have at most two decimal
-places. Keep each company and accounting year in separate files.
+Create a chart of accounts as CSV with columns `code,name,type`. Account type is
+`A`, `P`, `G`, `V`, `O`, or `X`; `X` is a title account and cannot receive
+journal entries. Optional columns configure `requires_cost_center`
+(`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`, and
+`credit_destination`. Missing values default to `false`, `M`, and no destination.
+
+Create a journal with columns
+`date,subjournal,voucher,currency,account,side,amount`. Add the optional
+`cost_center` column when needed. Dates use `YYYY-MM-DD`. Each voucher uses one
+date within a subjournal. Side is `D` or `+` for debit, and `H` or `-` for
+credit. Amounts have at most two decimal places. Keep each company and
+accounting year in separate files.
 
 Create an account by writing a new chart file:
 
@@ -28,6 +34,20 @@ The supplied journal is checked for account references. A referenced account
 cannot be deleted or changed to type `X`. The commands only check that journal;
 include every journal that can reference the chart in the supplied file. Write
 the output to a different file from the inputs.
+
+Configure fixed destinations, cost-center requirements, and manual registration
+mode:
+
+```sh
+contable plan-cuentas configurar accounts.csv 601101 true M - - > accounts-new.csv
+contable plan-cuentas configurar accounts.csv 601101 false M 921101 791101 > accounts-new.csv
+```
+
+The command adds missing settings columns and preserves existing chart fields.
+Use `-` for an empty destination. Destination codes must exist and cannot be
+title accounts or the source account itself. An account cannot require a cost
+center and have fixed destinations at the same time. A destination account
+cannot be deleted or changed to a title account.
 
 Look up accounts by code or name. Omit the search term to list all accounts:
 
@@ -74,7 +94,11 @@ voucher number in the same subjournal, rejects dates in closed months, and
 validates the combined journal. Write to a different file: shell redirection to
 the input would erase it before the command reads it. Add the voucher's pending
 header row to `states.csv` separately; the command does not write that file.
-Voucher currency conversion is not implemented.
+A nonblank `cost_center` is required when its account has
+`requires_cost_center=true`. Accounts with `registration_mode=A` cannot be
+entered manually by add or modify commands. Fixed destinations are validated as
+chart references; automatic destination entries and voucher currency
+conversion are not implemented.
 
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
@@ -89,8 +113,10 @@ contable import-accounts legacy-accounts.csv > accounts.csv
 ```
 
 The import maps code, name and type to native columns. It retains the other
-legacy fields as `legacy_` columns, but Contable does not yet enforce those
-settings. Keep the original data and raw archive.
+legacy fields as `legacy_` columns. Configure the native account-entry settings
+explicitly with `plan-cuentas configurar`; automatic destination postings and
+the cost-center transfer table are not implemented. Keep the original data and
+raw archive.
 
 Export one table using its character encoding:
 
