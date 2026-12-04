@@ -240,6 +240,142 @@ fn agrega_cuenta_sin_sobrescribir_el_plan() {
 }
 
 #[test]
+fn configures_account_destinations_and_manual_entry_rules() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-account-settings-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let fixed = dir.join("accounts-fixed.csv");
+    let cost_center = dir.join("accounts-cost-center.csv");
+    let automatic = dir.join("accounts-automatic.csv");
+    let journal = dir.join("journal.csv");
+    let periods = dir.join("periods.csv");
+    let voucher = dir.join("voucher.csv");
+    fs::write(
+        &accounts,
+        "code,name,type\n101,Costo,G\n201,Inventario,A\n301,Transferencia,P\n401,Titulo,X\n",
+    )
+    .unwrap();
+    fs::write(&periods, "month,status\n").unwrap();
+    let configure = |input: &Path, required: &str, mode: &str, debit: &str, credit: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["plan-cuentas", "configurar"])
+            .arg(input)
+            .args(["101", required, mode, debit, credit])
+            .output()
+            .unwrap()
+    };
+    let configured = configure(&accounts, "false", "M", "201", "301");
+    assert!(
+        configured.status.success(),
+        "{}",
+        String::from_utf8_lossy(&configured.stderr)
+    );
+    fs::write(&fixed, &configured.stdout).unwrap();
+    let configured_csv = String::from_utf8(configured.stdout).unwrap();
+    assert!(
+        configured_csv.contains(
+            "requires_cost_center,registration_mode,debit_destination,credit_destination"
+        )
+    );
+    assert!(configured_csv.contains("101,Costo,G,false,M,201,301"));
+
+    let conflict = configure(&fixed, "true", "M", "201", "301");
+    assert!(!conflict.status.success());
+    assert!(String::from_utf8_lossy(&conflict.stderr).contains("cannot require a cost center"));
+    let title_destination = configure(&fixed, "false", "M", "401", "-");
+    assert!(!title_destination.status.success());
+    assert!(String::from_utf8_lossy(&title_destination.stderr).contains("title destination"));
+    let self_destination = configure(&fixed, "false", "M", "101", "-");
+    assert!(!self_destination.status.success());
+    assert!(String::from_utf8_lossy(&self_destination.stderr).contains("own destination"));
+
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,side,amount\n",
+    )
+    .unwrap();
+    let delete_destination = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["plan-cuentas", "eliminar"])
+        .arg(&fixed)
+        .arg(&journal)
+        .arg("201")
+        .output()
+        .unwrap();
+    assert!(!delete_destination.status.success());
+    assert!(String::from_utf8_lossy(&delete_destination.stderr).contains("referenced account"));
+
+    let configured = configure(&fixed, "true", "M", "-", "-");
+    assert!(configured.status.success());
+    fs::write(&cost_center, configured.stdout).unwrap();
+    let details = "date,subjournal,voucher,currency,account,cost_center,side,amount\n2024-03-01,01,1,PEN,101,,D,10.00\n2024-03-01,01,1,PEN,201,,H,10.00\n";
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,cost_center,side,amount\n",
+    )
+    .unwrap();
+    fs::write(&voucher, details).unwrap();
+    let add = |chart: &Path, voucher_path: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "agregar"])
+            .arg(&periods)
+            .arg(&journal)
+            .arg(voucher_path)
+            .arg(chart)
+            .output()
+            .unwrap()
+    };
+    let missing_center = add(&cost_center, &voucher);
+    assert!(!missing_center.status.success());
+    assert!(String::from_utf8_lossy(&missing_center.stderr).contains("requires a cost center"));
+
+    let details_with_center = details.replace(",101,,D,", ",101,010,D,");
+    fs::write(&voucher, details_with_center).unwrap();
+    let allowed = add(&cost_center, &voucher);
+    assert!(
+        allowed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&allowed.stderr)
+    );
+    let configured = configure(&cost_center, "false", "A", "-", "-");
+    assert!(configured.status.success());
+    fs::write(&automatic, configured.stdout).unwrap();
+    let blocked = add(&automatic, &voucher);
+    assert!(!blocked.status.success());
+    assert!(String::from_utf8_lossy(&blocked.stderr).contains("account 101 is automatic"));
+    fs::write(&journal, &allowed.stdout).unwrap();
+
+    let states = dir.join("states.csv");
+    fs::write(
+        &states,
+        "subjournal,voucher,status,date,finalized_hash\n01,1,P,2024-03-01,\n",
+    )
+    .unwrap();
+    let edit_blocked = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "modificar"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&voucher)
+        .arg(&automatic)
+        .output()
+        .unwrap();
+    assert!(!edit_blocked.status.success());
+    assert!(
+        String::from_utf8_lossy(&edit_blocked.stderr).contains("account 101 is automatic"),
+        "{}",
+        String::from_utf8_lossy(&edit_blocked.stderr)
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn agrega_comprobante_validado_sin_modificar_entradas() {
     let dir = std::env::temp_dir().join(format!(
         "contable-comprobante-{}-{}",
