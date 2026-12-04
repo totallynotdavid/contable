@@ -95,6 +95,15 @@ fn read(path: &Path) -> Result<BankAccounts, Box<dyn Error>> {
     parse(&fs::read(path)?)
 }
 
+pub(crate) fn load_currencies(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let accounts = read(path)?;
+    Ok(accounts
+        .rows
+        .into_iter()
+        .map(|(code, account)| (code, account.values[4].clone()))
+        .collect())
+}
+
 fn validate_code(code: &str) -> Result<(), Box<dyn Error>> {
     if code.is_empty() || code.len() > 8 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err("bank account code must contain one to eight letters or digits".into());
