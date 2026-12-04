@@ -1,3 +1,4 @@
+pub mod asientos_apertura;
 pub mod asientos_cierre;
 pub mod balance_comprobacion;
 pub mod centros_costo;

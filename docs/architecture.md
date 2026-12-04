@@ -37,6 +37,11 @@ enforces those settings when users add or edit vouchers.
 [asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) imports legacy
 CCI/CID closing tables and owns the native year-end closing-rule CSV, checking
 its account references against the chart.
+[asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
+documented prerequisites for an opening entry. It checks the prior December
+consolidation and voucher integrity, account-code continuity, and an open target
+month, then emits the date and reserved subjournal without creating a voucher
+or deriving opening balances.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
