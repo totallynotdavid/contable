@@ -62,8 +62,10 @@ the selected month's bank-ledger rows from validated journal CSV, using the
 configured bank ledger account and Table 15 side. It emits a CSV instead of
 persisting legacy reconciliation state; currency conversion and ambiguous
 bank-to-ledger mappings remain unsupported. Its `proceso` child compares one
-validated bank statement with those accounting movements. It cancels only
-mutually unique matches and leaves duplicates pending. For non-cheques it uses
+validated bank statement with those accounting movements. It first applies the
+optional manual-pairs CSV, after checking each pair's selectors, uniqueness,
+amount and side. It then runs the automatic matcher on the remaining
+movements, cancels only mutually unique matches and leaves duplicates pending. For non-cheques it uses
 document date, a native choice because the manual does not identify which
 accounting date field the legacy matcher reads. It also requires debit/credit
 side equality. Preliminary/definitive state, carry-forward, and Table 16

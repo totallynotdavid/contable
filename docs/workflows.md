@@ -184,10 +184,40 @@ contable conciliacion comparar \
 
 The command verifies the statement headers and movement totals before matching.
 It reports one row for each matched pair and pending rows for movements that
-remain on either side. A unique match is `CANCELADO`; unmatched and ambiguous
-rows are `PENDIENTE`. `match_result` is `COINCIDE`, `SIN_COINCIDENCIA`, or
-`AMBIGUO`. Ambiguous candidates stay pending because the manual gives no
-tie-breaking rule.
+remain on either side. A matched pair is `CANCELADO`; unmatched and ambiguous
+rows are `PENDIENTE`. `match_result` is `MANUAL`, `COINCIDE`,
+`SIN_COINCIDENCIA`, or `AMBIGUO`. Ambiguous candidates stay pending because the
+manual gives no tie-breaking rule.
+
+To reconcile pairs that the automatic matcher leaves pending, pass a
+manual-pairs CSV as the last argument. Use `-` or omit it for automatic matching
+only.
+
+```sh
+contable conciliacion comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 manual-pairs.csv \
+  > reconciliation-preview.csv
+```
+
+```csv
+bank,statement,statement_item,accounting_subjournal,accounting_voucher,accounting_sequence
+011,000101,1,01,000002,0001
+```
+
+Each row pairs one statement movement with one accounting movement. `bank` and
+`statement` must equal the selected statement. `statement_item` must match an
+`item` of that statement's movements. The three accounting columns must match
+the `subjournal`, `voucher`, and `sequence` of exactly one accounting movement
+of that bank in the statement month. A statement item or accounting movement
+can appear in only one row. The paired movements must have the same amount and
+the same debit/credit side; these are native safety rules. Any invalid row stops
+the command with status 1 and no report.
+
+Manual pairs are applied first and reported as `CONCILIADO`, `CANCELADO`,
+`MANUAL`. The automatic matcher then runs on the remaining movements. The
+command reads the CSV and does not store the pairs, so supply it again on each
+run.
 
 The manual matches cheques by bank, last four document digits and amount. For
 other document types, it says to compare bank, date and amount but does not say
@@ -195,10 +225,11 @@ which accounting date to use. This native implementation compares statement
 movement date with the accounting `document_date`, which the manual's correction
 screen lets users change. It also requires the debit/credit sides to agree so
 equal amounts in opposite directions do not match. These date and side choices
-are native rules; parity with Concar's automatic matcher is unverified. The
-manual names `P` and `D` preliminary/definitive process modes, but this command
-only emits a preview CSV. It does not persist reconciliation state, carry
-pending rows into the next month, or assign Table 16 categories.
+are native rules; parity with Concar's automatic and manual reconciliation is
+unverified. The manual names `P` and `D` preliminary/definitive process modes,
+but this command only emits a preview CSV. It does not persist reconciliation
+state, carry pending rows into the next month, undo manual pairs, or assign
+Table 16 categories.
 
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
