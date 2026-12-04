@@ -256,6 +256,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
     let automatic = dir.join("accounts-automatic.csv");
     let journal = dir.join("journal.csv");
     let periods = dir.join("periods.csv");
+    let rates = dir.join("rates.csv");
     let centers = dir.join("centers.csv");
     let voucher = dir.join("voucher.csv");
     fs::write(
@@ -264,6 +265,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
     )
     .unwrap();
     fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&rates, "date,currency,buy,sell\n2024-03-01,US,3.70,3.80\n").unwrap();
     let configure = |input: &Path, required: &str, mode: &str, debit: &str, credit: &str| {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["plan-cuentas", "configurar"])
@@ -428,6 +430,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
         .arg(&finalized_states)
         .arg(&journal)
         .arg(&cost_center)
+        .arg(&rates)
         .arg("2024-03")
         .output()
         .unwrap();
@@ -438,6 +441,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
         .arg(&finalized_states)
         .arg(&journal)
         .arg(&cost_center)
+        .arg(&rates)
         .arg("2024-03")
         .arg(&centers)
         .output()
@@ -453,6 +457,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
         .arg(&finalized_states)
         .arg(&journal)
         .arg(&cost_center)
+        .arg(&rates)
         .arg("2024-03")
         .arg(&centers)
         .output()
@@ -1355,8 +1360,10 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
     let states = dir.join("states.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
+    let rates = dir.join("rates.csv");
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&rates, "date,currency,buy,sell\n2024-03-02,US,3.70,3.80\n").unwrap();
     let head = "date,subjournal,voucher,currency,account,side,amount\n";
     fs::write(
         &journal,
@@ -1369,10 +1376,19 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
             .arg(&states)
             .arg(&journal)
             .arg(&accounts)
+            .arg(&rates)
             .arg("2024-03")
             .output()
             .unwrap()
     };
+    let missing_rate = run();
+    assert!(!missing_rate.status.success());
+    assert!(missing_rate.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&missing_rate.stderr)
+            .contains("missing US exchange rate for first day of 2024-03")
+    );
+    fs::write(&rates, "date,currency,buy,sell\n2024-03-01,US,3.70,3.80\n").unwrap();
     let close = || {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["consolidacion", "definitivo"])
@@ -1380,6 +1396,7 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
             .arg(&states)
             .arg(&journal)
             .arg(&accounts)
+            .arg(&rates)
             .arg("2024-03")
             .output()
             .unwrap()
@@ -1489,9 +1506,11 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
     let pending_closed = dir.join("states-pending-closed.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
+    let rates = dir.join("rates.csv");
     let replacement = dir.join("replacement.csv");
     let new_voucher = dir.join("new-voucher.csv");
     fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&rates, "date,currency,buy,sell\n2024-03-01,US,3.70,3.80\n").unwrap();
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     fs::write(
         &states,
@@ -1531,6 +1550,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
             .arg(&states)
             .arg(&journal)
             .arg(&accounts)
+            .arg(&rates)
             .arg("2024-03")
             .output()
             .unwrap()

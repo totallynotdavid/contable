@@ -53,6 +53,20 @@ fn validate_key(date: &str, currency: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub fn validar_tasa_cierre(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
+    let first_day = format!("{month}-01");
+    if month.len() != 7 || !valid_date(&first_day) {
+        return Err("month must be YYYY-MM".into());
+    }
+    if !rates(path)?
+        .iter()
+        .any(|rate| rate.0 == first_day && rate.1 == "US")
+    {
+        return Err(format!("missing US exchange rate for first day of {month}").into());
+    }
+    Ok(())
+}
+
 fn is_month_end(date: &str) -> bool {
     let year = date[..4].parse::<u32>().unwrap();
     let month = date[5..7].parse::<u32>().unwrap();

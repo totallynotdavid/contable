@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{comprobantes, periodos},
+    contabilidad::{comprobantes, periodos, tipo_cambio},
     vouchers::{self, column},
 };
 use std::{
@@ -14,6 +14,7 @@ pub fn verificar(
     states: &Path,
     journal: &Path,
     accounts: &Path,
+    rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
     out: impl Write,
@@ -21,6 +22,7 @@ pub fn verificar(
     if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
         return Err("month must be YYYY-MM".into());
     }
+    tipo_cambio::validar_tasa_cierre(rates, month)?;
     let states = fs::read(states)?;
     let journal = fs::read(journal)?;
     let accounts = fs::read(accounts)?;
@@ -135,6 +137,7 @@ pub fn previo(
     states: &Path,
     journal: &Path,
     accounts: &Path,
+    rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
     out: impl Write,
@@ -144,6 +147,7 @@ pub fn previo(
         states,
         journal,
         accounts,
+        rates,
         month,
         "P",
         cost_centers,
@@ -156,6 +160,7 @@ pub fn definitivo(
     states: &Path,
     journal: &Path,
     accounts: &Path,
+    rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
     out: impl Write,
@@ -165,6 +170,7 @@ pub fn definitivo(
         states,
         journal,
         accounts,
+        rates,
         month,
         "D",
         cost_centers,
@@ -177,6 +183,7 @@ fn consolidar(
     states: &Path,
     journal: &Path,
     accounts: &Path,
+    rates: &Path,
     month: &str,
     status: &str,
     cost_centers: Option<&Path>,
@@ -187,6 +194,7 @@ fn consolidar(
         states,
         journal,
         accounts,
+        rates,
         month,
         cost_centers,
         std::io::sink(),

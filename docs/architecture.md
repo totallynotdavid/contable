@@ -19,8 +19,10 @@ The file has at most one `D` row, which marks the latest closed month. Reopening
 a month moves that boundary to the previous month and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
 the `D` boundary; `reabrir` moves the boundary back. `periodos::validar_abierto`
-blocks voucher changes through that boundary. These commands do not update
-account balances or generate automatic destination entries.
+blocks voucher changes through that boundary. The consolidation path checks the
+rate table through [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before
+it writes period state. These commands do not update account balances or
+generate automatic destination entries.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
