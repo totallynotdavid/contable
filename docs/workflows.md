@@ -17,6 +17,18 @@ The command accepts a one-to-eight-digit code and rejects duplicate codes. It
 leaves the input file unchanged. Write output to a different file; shell
 redirection to the input file would erase it before the command reads it.
 
+Change or delete an account by writing a new chart file:
+
+```sh
+contable plan-cuentas modificar accounts.csv journal.csv 101103 "Caja principal" A > accounts-new.csv
+contable plan-cuentas eliminar accounts.csv journal.csv 101103 > accounts-new.csv
+```
+
+The supplied journal is checked for account references. A referenced account
+cannot be deleted or changed to type `X`. The commands only check that journal;
+include every journal that can reference the chart in the supplied file. Write
+the output to a different file from the inputs.
+
 Look up accounts by code or name. Omit the search term to list all accounts:
 
 ```sh

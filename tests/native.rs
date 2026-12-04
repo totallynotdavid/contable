@@ -298,3 +298,55 @@ fn agrega_comprobante_validado_sin_modificar_entradas() {
     );
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn mantiene_cuentas_y_protege_referencias() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-maintain-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    let original = "code,name,type,other\n101,Caja,A,conservar\n201,Pasivo,P,otro\n";
+    fs::write(&accounts, original).unwrap();
+    fs::write(&journal, "account\n101\n").unwrap();
+    let run = |action: &str, extra: &[&str]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_contable"));
+        cmd.args(["plan-cuentas", action])
+            .arg(&accounts)
+            .arg(&journal)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let result = run("modificar", &["101", "Caja principal", "A"]);
+    assert!(result.status.success());
+    assert!(
+        String::from_utf8(result.stdout)
+            .unwrap()
+            .contains("101,Caja principal,A,conservar")
+    );
+    let result = run("modificar", &["101", "Caja", "X"]);
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("referenced account")
+    );
+    let result = run("eliminar", &["101"]);
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    let result = run("eliminar", &["201"]);
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(!text.contains("201,Pasivo"));
+    assert!(text.contains("101,Caja,A,conservar"));
+    assert_eq!(fs::read_to_string(&accounts).unwrap(), original);
+    fs::remove_dir_all(dir).unwrap();
+}

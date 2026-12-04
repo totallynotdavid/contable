@@ -110,3 +110,92 @@ pub fn agregar(
     writer.flush()?;
     Ok(())
 }
+
+pub fn modificar(
+    path: &Path,
+    journal: &Path,
+    account: &str,
+    description: &str,
+    kind: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if description.trim().is_empty() {
+        return Err("account name is required".into());
+    }
+    if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "X") {
+        return Err("invalid account type".into());
+    }
+    if kind == "X" && referenced(journal, account)? {
+        return Err("referenced account cannot become a title".into());
+    }
+    change(path, account, Some((description, kind)), out)
+}
+
+pub fn eliminar(
+    path: &Path,
+    journal: &Path,
+    account: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if referenced(journal, account)? {
+        return Err("referenced account cannot be deleted".into());
+    }
+    change(path, account, None, out)
+}
+
+fn referenced(path: &Path, account: &str) -> Result<bool, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let index = column(reader.headers()?, "account")?;
+    let mut found = false;
+    for row in reader.records() {
+        let row = row?;
+        found |= &row[index] == account;
+    }
+    Ok(found)
+}
+
+fn change(
+    path: &Path,
+    account: &str,
+    replacement: Option<(&str, &str)>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let kind = column(&headers, "type")?;
+    let mut codes = HashSet::new();
+    let mut found = false;
+    let mut rows = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        if row[code].is_empty() || row[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !codes.insert(row[code].to_owned()) {
+            return Err(format!("duplicate account {}", &row[code]).into());
+        }
+        if &row[code] == account {
+            found = true;
+            if let Some((new_name, new_kind)) = replacement {
+                let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+                fields[name] = new_name.to_owned();
+                fields[kind] = new_kind.to_owned();
+                rows.push(csv::StringRecord::from(fields));
+            }
+        } else {
+            rows.push(row);
+        }
+    }
+    if !found {
+        return Err(format!("unknown account {account}").into());
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
