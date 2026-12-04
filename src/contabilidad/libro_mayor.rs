@@ -4,12 +4,22 @@ use crate::{
 };
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
 
-pub fn render(journal: &Path, accounts: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+pub fn render(
+    journal: &Path,
+    accounts: &Path,
+    cost_centers: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let journal = fs::read(journal)?;
     let accounts = fs::read(accounts)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let details = comprobantes::translate_journal(&journal)?;
     let chart = comprobantes::translate_accounts(&accounts)?;
-    comprobantes::validate_account_types(&accounts, &journal)?;
+    comprobantes::validate_account_types_with_cost_centers(
+        &accounts,
+        &journal,
+        cost_center_data.as_deref(),
+    )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());
     }

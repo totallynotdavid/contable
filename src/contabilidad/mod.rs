@@ -1,3 +1,4 @@
+pub mod centros_costo;
 pub mod comprobantes;
 pub mod consolidacion;
 pub mod libro_mayor;

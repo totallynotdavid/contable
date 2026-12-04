@@ -26,8 +26,11 @@ account balances or generate automatic destination entries.
 codes, names and types from an exported Concar chart. It owns native chart
 settings for cost-center requirements, manual or automatic registration, and
 fixed debit and credit destinations. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
-enforces those settings when users add or edit vouchers; destination rows and
-cost-center transfers are still future consolidation work. [export.rs](../src/export.rs)
-exports legacy tables and [raw.rs](../src/raw.rs) preserves their original
-bytes. [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
+enforces those settings when users add or edit vouchers.
+[centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
+cost-center CSV and checks journal references when a center file is supplied.
+Automatic destination and transfer-table postings are still future consolidation
+work. [export.rs](../src/export.rs) exports legacy tables and
+[raw.rs](../src/raw.rs) preserves their original bytes.
+[plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF.
