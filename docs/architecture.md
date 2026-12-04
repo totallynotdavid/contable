@@ -53,11 +53,15 @@ loading checks fixed destination references. `PVCONBAN` selects Table 15 for
 document type validation; other accounts use Table 06. Reference currency is
 stored in the chart, but voucher conversion is not implemented.
 [conciliacion.rs](../src/contabilidad/conciliacion.rs) imports Table 16
-reconciliation categories. Matching and category assignment are not
-implemented. [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports
-and maintains the bank account registry from `PCU`, preserving unmapped fields
-under `legacy_*`. New and modified records validate their ledger account against
-the chart.
+reconciliation categories. Its `estados_cuenta` child verifies native statement
+headers and movements against bank-account and Table 15 CSVs. It derives
+currency and movement side from those catalogs and compares header charges and
+credits with movement totals. It does not calculate the legacy final balance,
+accumulate accounting bank movements, match entries, or assign categories.
+[cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
+the bank account registry from `PCU`, preserving unmapped fields under
+`legacy_*`. New and modified records validate their ledger account against the
+chart.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
 and preserves unmapped legacy columns. It validates annex types, keys, names,

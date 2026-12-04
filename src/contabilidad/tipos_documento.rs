@@ -2,6 +2,7 @@ use crate::vouchers::{column, deleted};
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
+    fs,
     io::Write,
     path::Path,
 };
@@ -73,6 +74,13 @@ fn parse(data: &[u8]) -> Result<DocumentTypes, Box<dyn Error>> {
 
 pub(crate) fn load_keys(data: &[u8]) -> Result<HashSet<(String, String)>, Box<dyn Error>> {
     Ok(parse(data)?.into_keys().collect())
+}
+
+pub(crate) fn load_bank_sides(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    Ok(parse(&fs::read(path)?)?
+        .into_iter()
+        .filter_map(|((table, code), (_, side))| (table == "15").then_some((code, side)))
+        .collect())
 }
 
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {

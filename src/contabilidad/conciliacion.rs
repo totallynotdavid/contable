@@ -6,6 +6,8 @@ use std::{
     path::Path,
 };
 
+pub mod estados_cuenta;
+
 const HEADERS: [&str; 2] = ["code", "name"];
 
 pub fn importar_rubros(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
