@@ -475,7 +475,13 @@ fn manages_cost_centers_and_protects_journal_references() {
     fs::create_dir(&dir).unwrap();
     let centers = dir.join("centers.csv");
     let journal = dir.join("journal.csv");
+    let transfers = dir.join("transfers.csv");
     fs::write(&centers, "code,name\n010,Administración\n").unwrap();
+    fs::write(
+        &transfers,
+        "cost_center,debit_account,credit_account,factor\n020,901101,791101,100\n",
+    )
+    .unwrap();
     fs::write(
         &journal,
         "date,subjournal,voucher,currency,account,cost_center,side,amount\n2024-03-01,01,1,PEN,101,010,D,10.00\n",
@@ -504,6 +510,9 @@ fn manages_cost_centers_and_protects_journal_references() {
     assert!(modified.status.success());
     assert!(String::from_utf8_lossy(&modified.stdout).contains("020,Depósito"));
     fs::write(&centers, &modified.stdout).unwrap();
+    let additional = call("agregar", &["030", "Servicios"]);
+    assert!(additional.status.success());
+    fs::write(&centers, &additional.stdout).unwrap();
     let duplicate = call("agregar", &["010", "Duplicado"]);
     assert!(!duplicate.status.success());
     let long_code = call("agregar", &["1234567", "Largo"]);
@@ -518,6 +527,7 @@ fn manages_cost_centers_and_protects_journal_references() {
         .args(["centros-costo", "eliminar"])
         .arg(&centers)
         .arg(&journal)
+        .arg(&transfers)
         .arg("010")
         .output()
         .unwrap();
@@ -528,11 +538,201 @@ fn manages_cost_centers_and_protects_journal_references() {
         .args(["centros-costo", "eliminar"])
         .arg(&centers)
         .arg(&journal)
+        .arg(&transfers)
+        .arg("020")
+        .output()
+        .unwrap();
+    assert!(!unreferenced.status.success());
+    assert!(String::from_utf8_lossy(&unreferenced.stderr).contains("used by the transfer table"));
+
+    fs::write(
+        &transfers,
+        "cost_center,debit_account,credit_account,factor\n",
+    )
+    .unwrap();
+    let unreferenced = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["centros-costo", "eliminar"])
+        .arg(&centers)
+        .arg(&journal)
+        .arg(&transfers)
         .arg("020")
         .output()
         .unwrap();
     assert!(unreferenced.status.success());
     assert!(!String::from_utf8_lossy(&unreferenced.stdout).contains("020,"));
+    fs::write(&centers, &unreferenced.stdout).unwrap();
+    let no_transfer_table = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["centros-costo", "eliminar"])
+        .arg(&centers)
+        .arg(&journal)
+        .arg("-")
+        .arg("030")
+        .output()
+        .unwrap();
+    assert!(no_transfer_table.status.success());
+    assert!(!String::from_utf8_lossy(&no_transfer_table.stdout).contains("030,"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn manages_transfer_table_with_validated_accounts_and_centers() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-transfers-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let transfers = dir.join("transfers.csv");
+    let centers = dir.join("centers.csv");
+    let accounts = dir.join("accounts.csv");
+    fs::write(
+        &transfers,
+        "cost_center,debit_account,credit_account,factor\n",
+    )
+    .unwrap();
+    fs::write(&centers, "code,name\n010,Administración\n").unwrap();
+    fs::write(
+        &accounts,
+        "code,name,type\n601000,Costos,G\n901000,Destino,G\n902000,Destino alterno,G\n791000,Abono,P\n790001,Título,X\n",
+    )
+    .unwrap();
+    let call = |arguments: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(arguments)
+            .output()
+            .unwrap()
+    };
+
+    let added = call(&[
+        "transferencias",
+        "agregar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "010",
+        "901000",
+        "791000",
+        "100",
+    ]);
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(&transfers).unwrap(),
+        "cost_center,debit_account,credit_account,factor\n"
+    );
+    fs::write(&transfers, &added.stdout).unwrap();
+
+    let listed = call(&[
+        "transferencias",
+        "listar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "010",
+    ]);
+    assert!(listed.status.success());
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("1,010,901000,791000,100"));
+
+    let unknown_center = call(&[
+        "transferencias",
+        "agregar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "999",
+        "901000",
+        "791000",
+        "100",
+    ]);
+    assert!(!unknown_center.status.success());
+    let wrong_debit = call(&[
+        "transferencias",
+        "agregar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "010",
+        "601000",
+        "791000",
+        "100",
+    ]);
+    assert!(!wrong_debit.status.success());
+    assert!(String::from_utf8_lossy(&wrong_debit.stderr).contains("must belong to element 9"));
+    let wrong_credit = call(&[
+        "transferencias",
+        "agregar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "010",
+        "901000",
+        "902000",
+        "100",
+    ]);
+    assert!(!wrong_credit.status.success());
+    assert!(String::from_utf8_lossy(&wrong_credit.stderr).contains("must belong to account 79"));
+    let title_credit = call(&[
+        "transferencias",
+        "agregar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "010",
+        "901000",
+        "790001",
+        "100",
+    ]);
+    assert!(!title_credit.status.success());
+    assert!(String::from_utf8_lossy(&title_credit.stderr).contains("title account"));
+    let excessive_factor = call(&[
+        "transferencias",
+        "agregar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "010",
+        "901000",
+        "791000",
+        "101",
+    ]);
+    assert!(!excessive_factor.status.success());
+
+    let modified = call(&[
+        "transferencias",
+        "modificar",
+        transfers.to_str().unwrap(),
+        centers.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "1",
+        "010",
+        "902000",
+        "791000",
+        "50",
+    ]);
+    assert!(
+        modified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&modified.stderr)
+    );
+    assert!(String::from_utf8_lossy(&modified.stdout).contains("010,902000,791000,50"));
+    fs::write(&transfers, &modified.stdout).unwrap();
+    let deleted = call(&[
+        "transferencias",
+        "eliminar",
+        transfers.to_str().unwrap(),
+        "1",
+    ]);
+    assert!(deleted.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&deleted.stdout),
+        "cost_center,debit_account,credit_account,factor\n"
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
