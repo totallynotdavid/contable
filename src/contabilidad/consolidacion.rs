@@ -15,6 +15,7 @@ pub fn verificar(
     journal: &Path,
     accounts: &Path,
     month: &str,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
@@ -23,6 +24,7 @@ pub fn verificar(
     let states = fs::read(states)?;
     let journal = fs::read(journal)?;
     let accounts = fs::read(accounts)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
     comprobantes::translate_journal(&journal)?;
     let chart = comprobantes::translate_accounts(&accounts)?;
     let mut state_reader = csv::Reader::from_reader(states.as_slice());
@@ -110,7 +112,11 @@ pub fn verificar(
         return Err("no vouchers in month".into());
     }
     let selected = selected.into_inner()?;
-    comprobantes::validate_account_types(&accounts, &selected)?;
+    comprobantes::validate_account_types_with_cost_centers(
+        &accounts,
+        &selected,
+        cost_center_data.as_deref(),
+    )?;
     let details = comprobantes::translate_journal(&selected)?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher in month".into());
@@ -130,9 +136,19 @@ pub fn previo(
     journal: &Path,
     accounts: &Path,
     month: &str,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    consolidar(periods, states, journal, accounts, month, "P", out)
+    consolidar(
+        periods,
+        states,
+        journal,
+        accounts,
+        month,
+        "P",
+        cost_centers,
+        out,
+    )
 }
 
 pub fn definitivo(
@@ -141,9 +157,19 @@ pub fn definitivo(
     journal: &Path,
     accounts: &Path,
     month: &str,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    consolidar(periods, states, journal, accounts, month, "D", out)
+    consolidar(
+        periods,
+        states,
+        journal,
+        accounts,
+        month,
+        "D",
+        cost_centers,
+        out,
+    )
 }
 
 fn consolidar(
@@ -153,10 +179,18 @@ fn consolidar(
     accounts: &Path,
     month: &str,
     status: &str,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     periodos::validar_abierto(periods, month)?;
-    verificar(states, journal, accounts, month, std::io::sink())?;
+    verificar(
+        states,
+        journal,
+        accounts,
+        month,
+        cost_centers,
+        std::io::sink(),
+    )?;
     periodos::registrar(periods, month, status, out)
 }
 

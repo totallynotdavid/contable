@@ -15,13 +15,15 @@ pub fn run(
     journal: &Path,
     accounts: &Path,
     totals: bool,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<bool, Box<dyn Error>> {
     let accounts = fs::read(accounts)?;
     let journal = fs::read(journal)?;
+    let cost_centers = cost_centers.map(fs::read).transpose()?;
     let legacy_accounts = translate_accounts(&accounts)?;
     let legacy_journal = translate_journal(&journal)?;
-    validate_account_types(&accounts, &journal)?;
+    validate_account_types_with_cost_centers(&accounts, &journal, cost_centers.as_deref())?;
     if totals {
         movements::summarize_bytes(&legacy_journal, &legacy_accounts, out)?;
         Ok(true)
@@ -30,15 +32,20 @@ pub fn run(
     }
 }
 
-pub(crate) fn validate_account_types(
+pub(crate) fn validate_account_types_with_cost_centers(
     accounts: &[u8],
     journal: &[u8],
+    cost_centers: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, journal, EntrySource::Existing)
+    validate_account_entries(accounts, journal, EntrySource::Existing, cost_centers)
 }
 
-fn validate_manual_entries(accounts: &[u8], voucher: &[u8]) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, voucher, EntrySource::Manual)
+fn validate_manual_entries(
+    accounts: &[u8],
+    voucher: &[u8],
+    cost_centers: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    validate_account_entries(accounts, voucher, EntrySource::Manual, cost_centers)
 }
 
 #[derive(Clone, Copy)]
@@ -51,8 +58,12 @@ fn validate_account_entries(
     accounts: &[u8],
     journal: &[u8],
     source: EntrySource,
+    cost_center_data: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
     let accounts_by_code = super::plan_de_cuentas::load_account_settings(accounts)?;
+    let cost_centers = cost_center_data
+        .map(super::centros_costo::load_centers)
+        .transpose()?;
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
     let account = column(&headers, "account")?;
@@ -76,12 +87,17 @@ fn validate_account_entries(
             None => return Err(format!("row {}: unknown account {code}", i + 2).into()),
         }
         let settings = settings.unwrap();
-        if settings.requires_cost_center
-            && cost_center
-                .map(|index| row[index].is_empty())
-                .unwrap_or(true)
-        {
+        let center = cost_center.map(|index| &row[index]).unwrap_or("");
+        if settings.requires_cost_center && center.is_empty() {
             return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
+        }
+        if !center.is_empty() {
+            let centers = cost_centers
+                .as_ref()
+                .ok_or("cost center CSV is required for journal entries with cost centers")?;
+            if !centers.contains_key(center) {
+                return Err(format!("row {}: unknown cost center {center}", i + 2).into());
+            }
         }
         if matches!(source, EntrySource::Manual) && settings.registration_mode == "A" {
             return Err(format!("row {}: account {code} is automatic", i + 2).into());
@@ -184,12 +200,14 @@ pub fn agregar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     guardar(
         journal,
         voucher,
         accounts,
+        cost_centers,
         Operacion::Agregar { periods },
         out,
     )
@@ -201,12 +219,14 @@ pub fn modificar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     guardar(
         journal,
         voucher,
         accounts,
+        cost_centers,
         Operacion::Modificar { periods, states },
         out,
     )
@@ -221,6 +241,7 @@ fn guardar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
+    cost_centers: Option<&Path>,
     operation: Operacion<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -231,6 +252,7 @@ fn guardar(
     let journal_data = fs::read(journal)?;
     let voucher_data = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = journal_reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
@@ -274,7 +296,7 @@ fn guardar(
             &voucher_rows,
         )?;
     }
-    validate_manual_entries(&account_data, &voucher_data)?;
+    validate_manual_entries(&account_data, &voucher_data, cost_center_data.as_deref())?;
     let mut merged = csv::Writer::from_writer(Vec::new());
     merged.write_record(&headers)?;
     for row in journal_rows
@@ -287,7 +309,7 @@ fn guardar(
     let merged = merged.into_inner()?;
     let chart = translate_accounts(&account_data)?;
     let details = translate_journal(&merged)?;
-    validate_account_types(&account_data, &merged)?;
+    validate_account_types_with_cost_centers(&account_data, &merged, cost_center_data.as_deref())?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());
     }
@@ -435,8 +457,10 @@ pub fn finalizar(
     accounts: &Path,
     subjournal: &str,
     voucher: &str,
+    cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let mut reader = csv::Reader::from_path(states)?;
     let headers = reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
@@ -487,7 +511,11 @@ pub fn finalizar(
     let account_data = fs::read(accounts)?;
     let chart = translate_accounts(&account_data)?;
     let details = translate_journal(&selected)?;
-    validate_account_types(&account_data, &selected)?;
+    validate_account_types_with_cost_centers(
+        &account_data,
+        &selected,
+        cost_center_data.as_deref(),
+    )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher cannot be finalized".into());
     }
