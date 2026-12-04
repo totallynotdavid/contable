@@ -2,7 +2,13 @@ use crate::{
     movements,
     vouchers::{self, column},
 };
-use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 pub fn run(
     journal: &Path,
@@ -282,6 +288,62 @@ fn seleccionar(
     writer.write_record(&headers)?;
     for row in rows {
         writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn finalizar(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    subjournal: &str,
+    voucher: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(states)?;
+    let headers = reader.headers()?.clone();
+    let sub = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let status = column(&headers, "status")?;
+    let mut keys = HashSet::new();
+    let mut rows = Vec::new();
+    let mut found = false;
+    for row in reader.records() {
+        let row = row?;
+        let key = (&row[sub], &row[number]);
+        if key.0.is_empty() || key.1.is_empty() || !matches!(&row[status], "P" | "F") {
+            return Err("invalid voucher status row".into());
+        }
+        if !keys.insert((key.0.to_owned(), key.1.to_owned())) {
+            return Err("duplicate voucher status".into());
+        }
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        if key == (subjournal, voucher) {
+            if &row[status] != "P" {
+                return Err("voucher is not pending".into());
+            }
+            found = true;
+            fields[status] = "F".to_owned();
+        }
+        rows.push(fields);
+    }
+    if !found {
+        return Err("voucher status not found".into());
+    }
+    let mut selected = Vec::new();
+    consultar(journal, subjournal, voucher, &mut selected)?;
+    let account_data = fs::read(accounts)?;
+    let chart = translate_accounts(&account_data)?;
+    let details = translate_journal(&selected)?;
+    validate_account_types(&account_data, &selected)?;
+    if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
+        return Err("unbalanced voucher cannot be finalized".into());
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(row)?;
     }
     writer.flush()?;
     Ok(())
