@@ -1,5 +1,6 @@
 mod export;
 mod raw;
+mod vouchers;
 
 use std::{
     env, fs,
@@ -83,6 +84,20 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 
 fn main() {
     let args: Vec<_> = env::args_os().collect();
+    if args.len() == 4 && args[1] == "check-vouchers" {
+        match vouchers::check(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            io::stdout().lock(),
+        ) {
+            Ok(true) => return,
+            Ok(false) => std::process::exit(1),
+            Err(error) => {
+                eprintln!("contable: {error}");
+                std::process::exit(2);
+            }
+        }
+    }
     let result = if args.len() == 3 && args[1] == "inventory" {
         inventory(Path::new(&args[2]), &mut io::stdout().lock())
     } else if args.len() == 3 && args[1] == "export-raw" {
@@ -95,7 +110,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf"
+            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv"
         );
         std::process::exit(2);
     };

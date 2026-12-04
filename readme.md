@@ -1,7 +1,7 @@
 # Contable
 
 Contable is a Rust tool for inspecting Concar DBF schemas and exporting records
-to CSV and generating a chart of accounts with Typst.
+to CSV, checking voucher balances, and generating a chart of accounts with Typst.
 
 ```sh
 cargo install --path .
@@ -46,3 +46,17 @@ typst compile --root / --input data=/tmp/accounts.csv --input start=101 --input 
 The report excludes deleted rows and sorts account codes as text. The range is
 inclusive; omit `start` or `end` for an open bound. `data` is an absolute path
 under the root passed to Typst.
+
+Check exported voucher details against an exported chart of accounts:
+
+```sh
+contable check-vouchers details.csv accounts.csv > balances.csv
+```
+
+Use a single company and accounting year in each details file. The command
+excludes deleted rows, checks that each account exists, and totals `DIMPORT` by
+subjournal, voucher and currency. It writes debit, credit and difference in
+two-decimal units. Exit status 0 means all groups balance, 1 means at least one
+does not, and 2 means the input could not be checked. The command checks neither
+voucher status nor exchange conversion, tax, account settings or other posting
+rules. An empty details file is not considered a successful check.
