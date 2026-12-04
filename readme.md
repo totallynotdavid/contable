@@ -18,3 +18,5 @@ contable journal-check journal.csv accounts.csv
 
 See the [workflows](docs/workflows.md) for CSV formats and migration commands,
 and the [architecture](docs/architecture.md) for the code map.
+The [legacy binary analysis](docs/legacy-binary-analysis.md) records recovered
+source modules and dependencies, plus the limits of the current decompilation.
