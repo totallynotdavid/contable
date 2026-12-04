@@ -2,6 +2,7 @@ use crate::vouchers::{column, deleted};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
+    fs,
     io::Write,
     path::Path,
 };
@@ -249,8 +250,22 @@ pub fn modificar(
     if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "X") {
         return Err("invalid account type".into());
     }
-    if kind == "X" && (referenced(journal, account)? || referenced_destination(path, account)?) {
-        return Err("referenced account cannot become a title".into());
+    if kind == "X" {
+        let account_data = fs::read(path)?;
+        let chart = load_account_settings(&account_data)?;
+        let settings = chart.get(account).ok_or("unknown account")?;
+        let has_posting_settings = settings.requires_cost_center
+            || settings.registration_mode == "A"
+            || !settings.debit_destination.is_empty()
+            || !settings.credit_destination.is_empty();
+        if has_posting_settings
+            || referenced(journal, account)?
+            || referenced_destination(path, account)?
+        {
+            return Err(
+                "referenced account or account with posting settings cannot become a title".into(),
+            );
+        }
     }
     change(path, account, Some((description, kind)), out)
 }
