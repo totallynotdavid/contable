@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 13] = [
+pub(super) const HEADERS: [&str; 13] = [
     "bank",
     "month",
     "date",

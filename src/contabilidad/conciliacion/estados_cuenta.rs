@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const STATEMENT_HEADERS: [&str; 8] = [
+pub(super) const STATEMENT_HEADERS: [&str; 8] = [
     "bank",
     "number",
     "start_date",
@@ -20,7 +20,7 @@ const STATEMENT_HEADERS: [&str; 8] = [
     "credits",
     "opening_balance",
 ];
-const MOVEMENT_HEADERS: [&str; 8] = [
+pub(super) const MOVEMENT_HEADERS: [&str; 8] = [
     "bank",
     "statement",
     "item",
@@ -45,15 +45,15 @@ const REPORT_HEADERS: [&str; 12] = [
     "status",
 ];
 
-struct Statement {
-    bank: String,
-    number: String,
-    currency: String,
-    start_date: String,
-    end_date: String,
-    charges: Option<i128>,
-    credits: Option<i128>,
-    opening_balance: Option<i128>,
+pub(super) struct Statement {
+    pub(super) bank: String,
+    pub(super) number: String,
+    pub(super) currency: String,
+    pub(super) start_date: String,
+    pub(super) end_date: String,
+    pub(super) charges: Option<i128>,
+    pub(super) credits: Option<i128>,
+    pub(super) opening_balance: Option<i128>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -91,7 +91,7 @@ fn date(value: &str, row: usize, field: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn parse_statements(
+pub(super) fn parse_statements(
     data: &[u8],
     currencies: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<(String, String), Statement>, Box<dyn Error>> {

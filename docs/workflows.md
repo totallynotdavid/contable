@@ -173,6 +173,33 @@ not persist a control status or reconcile anything. The manual specifies month
 selection for accumulation but does not define stored status values or the
 meaning of legacy `BC_IMPORTB`; those fields are not inferred.
 
+Compare one monthly bank statement against its accumulated accounting
+movements:
+
+```sh
+contable conciliacion comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 > reconciliation-preview.csv
+```
+
+The command verifies the statement headers and movement totals before matching.
+It reports one row for each matched pair and pending rows for movements that
+remain on either side. A unique match is `CANCELADO`; unmatched and ambiguous
+rows are `PENDIENTE`. `match_result` is `COINCIDE`, `SIN_COINCIDENCIA`, or
+`AMBIGUO`. Ambiguous candidates stay pending because the manual gives no
+tie-breaking rule.
+
+The manual matches cheques by bank, last four document digits and amount. For
+other document types, it says to compare bank, date and amount but does not say
+which accounting date to use. This native implementation compares statement
+movement date with the accounting `document_date`, which the manual's correction
+screen lets users change. It also requires the debit/credit sides to agree so
+equal amounts in opposite directions do not match. These date and side choices
+are native rules; parity with Concar's automatic matcher is unverified. The
+manual names `P` and `D` preliminary/definitive process modes, but this command
+only emits a preview CSV. It does not persist reconciliation state, carry
+pending rows into the next month, or assign Table 16 categories.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
