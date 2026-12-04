@@ -37,6 +37,15 @@ const REPORT_HEADERS: [&str; 20] = [
     "match_result",
 ];
 
+const MANUAL_PAIR_HEADERS: [&str; 6] = [
+    "bank",
+    "statement",
+    "statement_item",
+    "accounting_subjournal",
+    "accounting_voucher",
+    "accounting_sequence",
+];
+
 struct StatementMovement {
     item: String,
     date: String,
@@ -336,6 +345,106 @@ fn load_accounting_movements(
     Ok(movements)
 }
 
+fn load_manual_pairs(
+    path: &Path,
+    bank: &str,
+    statement: &str,
+    statement_movements: &[StatementMovement],
+    accounting_movements: &[AccountingMovement],
+) -> Result<Vec<Option<usize>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(MANUAL_PAIR_HEADERS) {
+        return Err("invalid manual reconciliation pair columns".into());
+    }
+    let statement_index: HashMap<&str, usize> = statement_movements
+        .iter()
+        .enumerate()
+        .map(|(index, movement)| (movement.item.as_str(), index))
+        .collect();
+    let mut accounting_index: HashMap<(&str, &str, &str), Vec<usize>> = HashMap::new();
+    for (index, movement) in accounting_movements.iter().enumerate() {
+        accounting_index
+            .entry((
+                movement.subjournal.as_str(),
+                movement.voucher.as_str(),
+                movement.sequence.as_str(),
+            ))
+            .or_default()
+            .push(index);
+    }
+    let mut pairs = vec![None; statement_movements.len()];
+    let mut accounting_paired = vec![false; accounting_movements.len()];
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if &row[0] != bank || &row[1] != statement {
+            return Err(format!(
+                "row {row_number}: manual pair statement {}/{} differs from selected statement {bank}/{statement}",
+                &row[0], &row[1]
+            )
+            .into());
+        }
+        let statement_movement = *statement_index.get(&row[2]).ok_or_else(|| {
+            format!(
+                "row {row_number}: statement item {} is not in statement {bank}/{statement}",
+                &row[2]
+            )
+        })?;
+        let selector = format!("{}/{}/{}", &row[3], &row[4], &row[5]);
+        let accounting_movement = match accounting_index
+            .get(&(&row[3], &row[4], &row[5]))
+            .map(Vec::as_slice)
+        {
+            Some([accounting_movement]) => *accounting_movement,
+            Some([_, _, ..]) => {
+                return Err(format!(
+                    "row {row_number}: accounting movement {selector} matches more than one movement"
+                )
+                .into());
+            }
+            _ => {
+                return Err(format!(
+                    "row {row_number}: accounting movement {selector} is not a bank {bank} movement in the statement month"
+                )
+                .into());
+            }
+        };
+        if pairs[statement_movement].is_some() {
+            return Err(format!(
+                "row {row_number}: statement item {} appears in more than one manual pair",
+                &row[2]
+            )
+            .into());
+        }
+        if accounting_paired[accounting_movement] {
+            return Err(format!(
+                "row {row_number}: accounting movement {selector} appears in more than one manual pair"
+            )
+            .into());
+        }
+        let statement_row = &statement_movements[statement_movement];
+        let accounting_row = &accounting_movements[accounting_movement];
+        if statement_row.side != accounting_row.side {
+            return Err(format!(
+                "row {row_number}: statement side {} differs from accounting side {}",
+                statement_row.side, accounting_row.side
+            )
+            .into());
+        }
+        if statement_row.amount != accounting_row.amount {
+            return Err(format!(
+                "row {row_number}: statement amount {} differs from accounting amount {}",
+                money(statement_row.amount),
+                money(accounting_row.amount)
+            )
+            .into());
+        }
+        pairs[statement_movement] = Some(accounting_movement);
+        accounting_paired[accounting_movement] = true;
+    }
+    Ok(pairs)
+}
+
 pub fn comparar(
     bank_accounts_path: &Path,
     document_types_path: &Path,
@@ -344,6 +453,7 @@ pub fn comparar(
     accounting_movements_path: &Path,
     bank: &str,
     statement_number: &str,
+    manual_pairs_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if !estados_cuenta::verificar(
@@ -380,8 +490,26 @@ pub fn comparar(
         &document_sides,
     )?;
 
+    let manual_pairs = match manual_pairs_path {
+        Some(path) => load_manual_pairs(
+            path,
+            bank,
+            statement_number,
+            &statement_movements,
+            &accounting_movements,
+        )?,
+        None => vec![None; statement_movements.len()],
+    };
+    let mut accounting_matched = vec![false; accounting_movements.len()];
+    for accounting_index in manual_pairs.iter().flatten() {
+        accounting_matched[*accounting_index] = true;
+    }
+
     let mut account_index: HashMap<MatchKey, Vec<usize>> = HashMap::new();
     for (index, movement) in accounting_movements.iter().enumerate() {
+        if accounting_matched[index] {
+            continue;
+        }
         if let Some(key) = movement.match_key() {
             account_index.entry(key).or_default().push(index);
         }
@@ -389,6 +517,9 @@ pub fn comparar(
     let mut statement_candidates = vec![Vec::new(); statement_movements.len()];
     let mut accounting_candidates = vec![Vec::new(); accounting_movements.len()];
     for (statement_index, statement_movement) in statement_movements.iter().enumerate() {
+        if manual_pairs[statement_index].is_some() {
+            continue;
+        }
         if let Some(key) = statement_movement.match_key() {
             if let Some(candidates) = account_index.get(&key) {
                 for accounting_index in candidates {
@@ -401,7 +532,6 @@ pub fn comparar(
     }
 
     let mut statement_matches = vec![None; statement_movements.len()];
-    let mut accounting_matched = vec![false; accounting_movements.len()];
     for (statement_index, candidates) in statement_candidates.iter().enumerate() {
         if let [accounting_index] = candidates.as_slice() {
             if accounting_candidates[*accounting_index].len() == 1 {
@@ -414,7 +544,16 @@ pub fn comparar(
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(REPORT_HEADERS)?;
     for (index, movement) in statement_movements.iter().enumerate() {
-        if let Some(accounting_index) = statement_matches[index] {
+        if let Some(accounting_index) = manual_pairs[index] {
+            movement.write(
+                bank,
+                statement_number,
+                Some(&accounting_movements[accounting_index]),
+                "CANCELADO",
+                "MANUAL",
+                &mut writer,
+            )?;
+        } else if let Some(accounting_index) = statement_matches[index] {
             movement.write(
                 bank,
                 statement_number,
