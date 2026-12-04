@@ -39,6 +39,19 @@ date, preserving input order for lines on the same date. Running movement starts
 at zero. Include an opening voucher when needed; the command does not select
 posted vouchers or produce a SUNAT statutory ledger.
 
+Add one balanced voucher to a journal:
+
+```sh
+contable comprobantes agregar journal.csv voucher.csv accounts.csv > journal-new.csv
+```
+
+The voucher CSV has the same columns, in the same order, as the journal. It
+must contain one voucher and one currency. The command rejects an existing
+voucher number in the same subjournal and validates the combined journal.
+Write to a different file: shell redirection to the input would erase it before
+the command reads it. This operation does not model posting status or currency
+conversion.
+
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
 input. Totals require balanced vouchers and report movement, not opening

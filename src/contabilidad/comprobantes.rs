@@ -153,3 +153,54 @@ fn valid_date(value: &str) -> bool {
     };
     year > 0 && day > 0 && day <= days
 }
+
+pub fn agregar(
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let journal_data = fs::read(journal)?;
+    let voucher_data = fs::read(voucher)?;
+    let account_data = fs::read(accounts)?;
+    let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = journal_reader.headers()?.clone();
+    let sub = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let currency = column(&headers, "currency")?;
+    let mut voucher_reader = csv::Reader::from_reader(voucher_data.as_slice());
+    if voucher_reader.headers()? != &headers {
+        return Err("journal and voucher columns must match in order".into());
+    }
+    let journal_rows: Vec<_> = journal_reader.records().collect::<Result<_, _>>()?;
+    let voucher_rows: Vec<_> = voucher_reader.records().collect::<Result<_, _>>()?;
+    let first = voucher_rows.first().ok_or("voucher has no lines")?;
+    let key = (&first[sub], &first[number]);
+    if voucher_rows
+        .iter()
+        .any(|row| (&row[sub], &row[number]) != key || row[currency] != first[currency])
+    {
+        return Err("input must contain one voucher in one currency".into());
+    }
+    if journal_rows
+        .iter()
+        .any(|row| (&row[sub], &row[number]) == key)
+    {
+        return Err("voucher already exists in journal".into());
+    }
+    let mut merged = csv::Writer::from_writer(Vec::new());
+    merged.write_record(&headers)?;
+    for row in journal_rows.iter().chain(voucher_rows.iter()) {
+        merged.write_record(row)?;
+    }
+    let merged = merged.into_inner()?;
+    let chart = translate_accounts(&account_data)?;
+    let details = translate_journal(&merged)?;
+    validate_account_types(&account_data, &merged)?;
+    if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
+        return Err("unbalanced voucher; run journal-check for details".into());
+    }
+    let mut out = out;
+    out.write_all(&merged)?;
+    Ok(())
+}

@@ -228,3 +228,73 @@ fn agrega_cuenta_sin_sobrescribir_el_plan() {
     assert!(!run("123456789").status.success());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn agrega_comprobante_validado_sin_modificar_entradas() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-comprobante-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    let voucher = dir.join("voucher.csv");
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    let header = "date,subjournal,voucher,currency,account,side,amount\n";
+    fs::write(&journal, header).unwrap();
+    fs::write(
+        &voucher,
+        format!("{header}2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n"),
+    )
+    .unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "agregar"])
+            .arg(&journal)
+            .arg(&voucher)
+            .arg(&accounts)
+            .output()
+            .unwrap()
+    };
+    let result = run();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(fs::read_to_string(&journal).unwrap(), header);
+    assert_eq!(
+        csv::Reader::from_reader(result.stdout.as_slice())
+            .records()
+            .count(),
+        2
+    );
+    fs::write(&journal, result.stdout).unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("voucher already exists")
+    );
+    fs::write(&journal, header).unwrap();
+    fs::write(
+        &voucher,
+        format!("{header}2024-03-01,01,1,PEN,101,D,10.00\n"),
+    )
+    .unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("unbalanced voucher")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
