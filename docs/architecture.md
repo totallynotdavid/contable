@@ -77,6 +77,8 @@ consolidation work. [export.rs](../src/export.rs) exports legacy tables and
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF. [libro-diario.typ](../reports/libro-diario.typ) and
 [libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
+[balance-comprobacion.typ](../reports/balance-comprobacion.typ) renders
+consolidated analytical balances.
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
 annex-balance CSVs. All report templates use Typst to produce PDFs.
