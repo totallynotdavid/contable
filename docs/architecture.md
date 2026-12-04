@@ -34,6 +34,12 @@ codes, names and types from an exported Concar chart. It owns native chart
 settings for cost-center requirements, manual or automatic registration, and
 fixed debit and credit destinations. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 enforces those settings when users add or edit vouchers.
+[anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
+annex table from exported CSV, owns the native annex-type and identity files,
+and preserves unmapped legacy columns. It validates annex types, keys, names,
+references, RUC, currency, and status for new entries. Voucher rows do not yet
+reference annexes, and the module does not store the manual's person, document,
+or address details from `CAO`.
 [asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) imports legacy
 CCI/CID closing tables and owns the native year-end closing-rule CSV, checking
 its account references against the chart.

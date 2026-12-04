@@ -1,3 +1,4 @@
+pub mod anexos;
 pub mod asientos_apertura;
 pub mod asientos_cierre;
 pub mod balance_comprobacion;
