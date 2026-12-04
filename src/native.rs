@@ -28,7 +28,7 @@ pub fn run(
     }
 }
 
-fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
@@ -45,7 +45,7 @@ fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
     Ok(out.into_inner()?)
 }
 
-fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let cols: Vec<usize> = [

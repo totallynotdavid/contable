@@ -1,0 +1,87 @@
+use crate::{
+    native,
+    vouchers::{self, cents, column, money},
+};
+use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
+
+pub fn render(journal: &Path, accounts: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let journal = fs::read(journal)?;
+    let accounts = fs::read(accounts)?;
+    let details = native::translate_journal(&journal)?;
+    let chart = native::translate_accounts(&accounts)?;
+    if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
+        return Err("unbalanced voucher; run journal-check for details".into());
+    }
+    let mut account_reader = csv::Reader::from_reader(accounts.as_slice());
+    let ah = account_reader.headers()?.clone();
+    let code = column(&ah, "code")?;
+    let name = column(&ah, "name")?;
+    let mut names = HashMap::new();
+    for row in account_reader.records() {
+        let row = row?;
+        names.insert(row[code].to_owned(), row[name].to_owned());
+    }
+    let mut reader = csv::Reader::from_reader(journal.as_slice());
+    let headers = reader.headers()?.clone();
+    let cols: Vec<usize> = [
+        "date",
+        "subjournal",
+        "voucher",
+        "currency",
+        "account",
+        "side",
+        "amount",
+    ]
+    .iter()
+    .map(|name| column(&headers, name))
+    .collect::<Result<_, _>>()?;
+    let mut rows: Vec<_> = reader.records().collect::<Result<_, _>>()?;
+    rows.sort_by(|a, b| {
+        (&a[cols[4]], &a[cols[3]], &a[cols[0]]).cmp(&(&b[cols[4]], &b[cols[3]], &b[cols[0]]))
+    });
+    let mut balances: HashMap<(String, String), i128> = HashMap::new();
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record([
+        "account",
+        "name",
+        "currency",
+        "date",
+        "subjournal",
+        "voucher",
+        "debit",
+        "credit",
+        "running_movement",
+    ])?;
+    for row in rows {
+        let account = &row[cols[4]];
+        let currency = &row[cols[3]];
+        let value = cents(&row[cols[6]])?;
+        let (debit, credit) = match &row[cols[5]] {
+            "D" | "+" => (value, 0),
+            "H" | "-" => (0, value),
+            _ => return Err("invalid debit/credit side".into()),
+        };
+        let balance = balances
+            .entry((account.to_owned(), currency.to_owned()))
+            .or_default();
+        *balance = balance
+            .checked_add(debit)
+            .and_then(|n| n.checked_sub(credit))
+            .ok_or("running movement overflow")?;
+        writer.write_record([
+            account,
+            &names[account],
+            currency,
+            &row[cols[0]],
+            &row[cols[1]],
+            &row[cols[2]],
+            &money(debit),
+            &money(credit),
+            &money(*balance),
+        ])?;
+    }
+    let bytes = writer.into_inner()?;
+    let mut out = out;
+    out.write_all(&bytes)?;
+    Ok(())
+}

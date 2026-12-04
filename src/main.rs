@@ -1,4 +1,5 @@
 mod export;
+mod ledger;
 mod movements;
 mod native;
 mod raw;
@@ -115,7 +116,13 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 3 && args[1] == "import-accounts" {
+    let result = if args.len() == 4 && args[1] == "journal-ledger" {
+        ledger::render(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 3 && args[1] == "import-accounts" {
         native::import_accounts(Path::new(&args[2]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "account-totals" {
         movements::summarize(
@@ -135,7 +142,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv"
+            "usage: contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
         );
         std::process::exit(2);
     };

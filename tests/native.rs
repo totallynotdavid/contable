@@ -71,3 +71,59 @@ fn imports_accounts_and_checks_a_native_journal() {
     assert_eq!(result.status.code(), Some(1));
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn ledger_orders_and_accumulates_by_account_and_currency() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-ledger-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    fs::write(&accounts, "code,name\n101,Caja\n201,Pasivo\n").unwrap();
+    fs::write(&journal, "date,subjournal,voucher,currency,account,side,amount\n2024-03-02,01,2,PEN,101,H,3.50\n2024-03-02,01,2,PEN,201,D,3.50\n2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n").unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .arg("journal-ledger")
+            .arg(&journal)
+            .arg(&accounts)
+            .output()
+            .unwrap()
+    };
+    let result = run();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(result.stdout.as_slice());
+    let rows: Vec<_> = reader.records().map(Result::unwrap).collect();
+    assert_eq!(
+        (&rows[0][0], &rows[0][3], &rows[0][8]),
+        ("101", "2024-03-01", "10.00")
+    );
+    assert_eq!(
+        (&rows[1][0], &rows[1][3], &rows[1][8]),
+        ("101", "2024-03-02", "6.50")
+    );
+    assert_eq!((&rows[3][0], &rows[3][8]), ("201", "-6.50"));
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,side,amount\n2024-03-01,01,1,PEN,101,D,10.00\n",
+    )
+    .unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("unbalanced voucher")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

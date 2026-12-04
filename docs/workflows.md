@@ -11,6 +11,17 @@ contable journal-check journal.csv accounts.csv
 contable journal-totals journal.csv accounts.csv
 ```
 
+Generate a ledger of the journal's movements:
+
+```sh
+contable journal-ledger journal.csv accounts.csv > ledger.csv
+```
+
+The ledger requires balanced vouchers and orders each account and currency by
+date, preserving input order for lines on the same date. Running movement starts
+at zero. Include an opening voucher when needed; the command does not select
+posted vouchers or produce a SUNAT statutory ledger.
+
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
 input. Totals require balanced vouchers and report movement, not opening
