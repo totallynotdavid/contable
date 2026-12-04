@@ -3,12 +3,132 @@ use crate::{
     vouchers::{self, column},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
+
+pub(crate) fn verificar_meses_hasta(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
+    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
+        return Err("month must be YYYY-MM".into());
+    }
+    let journal_data = fs::read(journal)?;
+    let states_data = fs::read(states)?;
+    comprobantes::translate_journal(&journal_data)?;
+
+    let mut months = BTreeSet::new();
+    let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    let journal_headers = journal_reader.headers()?.clone();
+    let date = column(&journal_headers, "date")?;
+    for row in journal_reader.records() {
+        let row = row?;
+        let row_month = &row[date][..7];
+        if row_month <= month {
+            months.insert(row_month.to_owned());
+        }
+    }
+
+    let mut state_reader = csv::Reader::from_reader(states_data.as_slice());
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    for row in state_reader.records() {
+        let row = row?;
+        let voucher_date = &row[state_date];
+        if !comprobantes::valid_date(voucher_date) {
+            return Err("invalid voucher status date".into());
+        }
+        let row_month = &voucher_date[..7];
+        if row_month <= month {
+            months.insert(row_month.to_owned());
+        }
+    }
+
+    for row_month in months {
+        periodos::validar_consolidado(periods, &row_month)?;
+        verificar_con_referencias(
+            states,
+            journal,
+            accounts,
+            rates,
+            &row_month,
+            cost_centers,
+            annexes,
+            document_types,
+            std::io::sink(),
+        )?;
+    }
+    Ok(())
+}
+
+pub(crate) fn verificar_vouchers_hasta_fecha(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    cutoff: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
+    if !comprobantes::valid_date(cutoff) {
+        return Err("cutoff must be YYYY-MM-DD".into());
+    }
+    let journal_data = fs::read(journal)?;
+    let states_data = fs::read(states)?;
+    comprobantes::translate_journal(&journal_data)?;
+
+    let mut months = BTreeSet::new();
+    let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    let journal_headers = journal_reader.headers()?.clone();
+    let date = column(&journal_headers, "date")?;
+    for row in journal_reader.records() {
+        let row = row?;
+        if &row[date] <= cutoff {
+            months.insert(row[date][..7].to_owned());
+        }
+    }
+
+    let mut state_reader = csv::Reader::from_reader(states_data.as_slice());
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    for row in state_reader.records() {
+        let row = row?;
+        let voucher_date = &row[state_date];
+        if !comprobantes::valid_date(voucher_date) {
+            return Err("invalid voucher status date".into());
+        }
+        if voucher_date <= cutoff {
+            months.insert(voucher_date[..7].to_owned());
+        }
+    }
+
+    for month in months {
+        let through_date = (month == cutoff[..7]).then_some(cutoff);
+        verificar_vouchers_con_referencias(
+            states,
+            journal,
+            accounts,
+            &month,
+            cost_centers,
+            annexes,
+            document_types,
+            through_date,
+            std::io::sink(),
+        )?;
+    }
+    Ok(())
+}
 
 pub fn verificar_con_referencias(
     states: &Path,
@@ -25,6 +145,38 @@ pub fn verificar_con_referencias(
         return Err("month must be YYYY-MM".into());
     }
     tipo_cambio::validar_tasa_cierre(rates, month)?;
+    verificar_vouchers_con_referencias(
+        states,
+        journal,
+        accounts,
+        month,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        out,
+    )
+}
+
+fn verificar_vouchers_con_referencias(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    through_date: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
+        return Err("month must be YYYY-MM".into());
+    }
+    if through_date
+        .is_some_and(|date| !comprobantes::valid_date(date) || date.get(..7) != Some(month))
+    {
+        return Err("cutoff must be a valid date in the selected month".into());
+    }
     let states = fs::read(states)?;
     let journal = fs::read(journal)?;
     let accounts = fs::read(accounts)?;
@@ -66,7 +218,10 @@ pub fn verificar_con_referencias(
         }
     }
     for ((sub, number), (status, date, _)) in &statuses {
-        if &date[..7] == month && status == "P" {
+        if &date[..7] == month
+            && through_date.map_or(true, |cutoff| date.as_str() <= cutoff)
+            && status == "P"
+        {
             return Err(format!("pending voucher {sub}/{number}").into());
         }
     }
@@ -81,7 +236,7 @@ pub fn verificar_con_referencias(
     let mut voucher_rows: BTreeMap<(String, String), Vec<csv::StringRecord>> = BTreeMap::new();
     for row in reader.records() {
         let row = row?;
-        if &row[date][..7] != month {
+        if &row[date][..7] != month || through_date.is_some_and(|cutoff| &row[date] > cutoff) {
             continue;
         }
         let key = (row[sub].to_owned(), row[number].to_owned());
@@ -99,7 +254,10 @@ pub fn verificar_con_referencias(
         selected.write_record(&row)?;
     }
     for ((sub, number), (_, date, _)) in &statuses {
-        if &date[..7] == month && !vouchers_in_month.contains_key(&(sub.clone(), number.clone())) {
+        if &date[..7] == month
+            && through_date.map_or(true, |cutoff| date.as_str() <= cutoff)
+            && !vouchers_in_month.contains_key(&(sub.clone(), number.clone()))
+        {
             return Err(format!("missing details for voucher {sub}/{number}").into());
         }
     }

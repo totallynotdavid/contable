@@ -460,6 +460,58 @@ journal on each run and leaves its inputs unchanged. Each currency appears in
 a separate row. The command does not emit subtotal rows, and there is no Typst
 template for this report.
 
+## Document and annex balances
+
+Query account documents or annex balances through a cutoff date:
+
+```sh
+contable documentos pendientes states.csv journal.csv accounts.csv 2024-03-31 \
+  120000 479999 cost-centers.csv annexes.csv document-types.csv > pending.csv
+contable documentos pendientes states.csv journal.csv accounts.csv 2024-03-31 \
+  - - - annexes.csv document-types.csv --cancelados > documents.csv
+contable documentos saldo-anexo states.csv journal.csv accounts.csv 2024-03-31 \
+  120000 479999 - annexes.csv document-types.csv > annex-balances.csv
+```
+
+The account range is inclusive and compares account codes as text. Use `-` for
+either open bound or when no cost-center catalog is needed. The report reads
+finalized vouchers on or before the cutoff and checks their saved hashes,
+account rules, and reference catalogs.
+It derives results from journal CSV on each run; it does not need month-end
+consolidation or a generated balance file. The cutoff uses voucher date, a
+native choice because the manual does not say which date controls this report.
+Only movements in the supplied journal are included; a separate opening
+balance is not added.
+
+Both commands report accounts with balance level `3`. `pendientes` groups by
+account, annex, document references, and currency. It omits zero-balance
+documents by default; `--cancelados` includes them and labels them `cancelled`.
+That label means the grouped journal balance is zero; it does not reproduce a
+separate legacy cancellation state. `saldo-anexo` groups by account, annex, and
+the journal currency. Each CSV row includes debit, credit, and the signed net
+balance. The output headers are:
+
+`pendientes`:
+
+```csv
+account,name,annex_type,annex,reference_annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,currency,debit,credit,balance,status
+```
+
+`saldo-anexo`:
+
+```csv
+account,name,annex_type,annex,currency,debit,credit,balance
+```
+
+Amounts stay in the currency recorded on journal lines. These reports do not
+convert currencies or produce the manual's bimonetary totals because voucher
+conversion is not implemented. The manual does not identify which date controls
+the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
+This command follows §8.3.2 and includes documents with nonzero journal-currency
+balances. Its native grouping uses stored document dates and reference fields;
+legacy output parity is unverified. `Pendientes x Regularizar` is not
+implemented because its foreign-exchange matching rule is not fully specified.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
