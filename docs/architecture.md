@@ -27,7 +27,12 @@ the contributing months and derives account balances from finalized journal
 rows on demand. It writes a cumulative CSV for the requested month and does not
 store a separate balance table. Account range and currency filters narrow the
 emitted rows. The consolidation commands do not generate automatic destination
-entries.
+entries. [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
+derives document and annex balances from finalized journal CSV through a cutoff
+date. It verifies voucher hashes and reference catalogs without requiring a
+month-close run. Document reports use balance-level-3 accounts and retain each
+journal currency; they do not yet convert amounts or match foreign-exchange
+regularizations.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
