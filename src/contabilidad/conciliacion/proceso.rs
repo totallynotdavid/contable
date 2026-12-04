@@ -67,6 +67,13 @@ struct AccountingMovement {
     amount: i128,
 }
 
+struct AutomaticMatches {
+    statement_matches: Vec<Option<usize>>,
+    accounting_matched: Vec<bool>,
+    statement_candidates: Vec<Vec<usize>>,
+    accounting_candidates: Vec<Vec<usize>>,
+}
+
 #[derive(Hash, Eq, PartialEq)]
 enum MatchKey {
     Cheque {
@@ -213,6 +220,57 @@ impl AccountingMovement {
     }
 }
 
+fn automatic_matches(
+    statement_movements: &[StatementMovement],
+    accounting_movements: &[AccountingMovement],
+    excluded_statements: &[bool],
+    excluded_accounting: &[bool],
+) -> AutomaticMatches {
+    let mut account_index: HashMap<MatchKey, Vec<usize>> = HashMap::new();
+    for (index, movement) in accounting_movements.iter().enumerate() {
+        if excluded_accounting[index] {
+            continue;
+        }
+        if let Some(key) = movement.match_key() {
+            account_index.entry(key).or_default().push(index);
+        }
+    }
+
+    let mut statement_candidates = vec![Vec::new(); statement_movements.len()];
+    let mut accounting_candidates = vec![Vec::new(); accounting_movements.len()];
+    for (statement_index, movement) in statement_movements.iter().enumerate() {
+        if excluded_statements[statement_index] {
+            continue;
+        }
+        if let Some(key) = movement.match_key() {
+            if let Some(candidates) = account_index.get(&key) {
+                for accounting_index in candidates {
+                    statement_candidates[statement_index].push(*accounting_index);
+                    accounting_candidates[*accounting_index].push(statement_index);
+                }
+            }
+        }
+    }
+
+    let mut statement_matches = vec![None; statement_movements.len()];
+    let mut accounting_matched = vec![false; accounting_movements.len()];
+    for (statement_index, candidates) in statement_candidates.iter().enumerate() {
+        if let [accounting_index] = candidates.as_slice() {
+            if accounting_candidates[*accounting_index].len() == 1 {
+                statement_matches[statement_index] = Some(*accounting_index);
+                accounting_matched[*accounting_index] = true;
+            }
+        }
+    }
+
+    AutomaticMatches {
+        statement_matches,
+        accounting_matched,
+        statement_candidates,
+        accounting_candidates,
+    }
+}
+
 fn last_four_digits(value: &str) -> Option<&str> {
     if value.len() < 4 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -351,6 +409,8 @@ fn load_manual_pairs(
     statement: &str,
     statement_movements: &[StatementMovement],
     accounting_movements: &[AccountingMovement],
+    automatic_statement_matches: &[Option<usize>],
+    automatic_accounting_matched: &[bool],
 ) -> Result<Vec<Option<usize>>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     if reader.headers()?.iter().ne(MANUAL_PAIR_HEADERS) {
@@ -422,6 +482,14 @@ fn load_manual_pairs(
             )
             .into());
         }
+        if automatic_statement_matches[statement_movement].is_some()
+            || automatic_accounting_matched[accounting_movement]
+        {
+            return Err(format!(
+                "row {row_number}: manual pair selects a movement already matched automatically"
+            )
+            .into());
+        }
         let statement_row = &statement_movements[statement_movement];
         let accounting_row = &accounting_movements[accounting_movement];
         if statement_row.side != accounting_row.side {
@@ -490,6 +558,14 @@ pub fn comparar(
         &document_sides,
     )?;
 
+    let no_excluded_statements = vec![false; statement_movements.len()];
+    let no_excluded_accounting = vec![false; accounting_movements.len()];
+    let automatic_before_manual = automatic_matches(
+        &statement_movements,
+        &accounting_movements,
+        &no_excluded_statements,
+        &no_excluded_accounting,
+    );
     let manual_pairs = match manual_pairs_path {
         Some(path) => load_manual_pairs(
             path,
@@ -497,48 +573,24 @@ pub fn comparar(
             statement_number,
             &statement_movements,
             &accounting_movements,
+            &automatic_before_manual.statement_matches,
+            &automatic_before_manual.accounting_matched,
         )?,
         None => vec![None; statement_movements.len()],
     };
+    let manual_statement_matches: Vec<bool> = manual_pairs.iter().map(Option::is_some).collect();
     let mut accounting_matched = vec![false; accounting_movements.len()];
     for accounting_index in manual_pairs.iter().flatten() {
         accounting_matched[*accounting_index] = true;
     }
-
-    let mut account_index: HashMap<MatchKey, Vec<usize>> = HashMap::new();
-    for (index, movement) in accounting_movements.iter().enumerate() {
-        if accounting_matched[index] {
-            continue;
-        }
-        if let Some(key) = movement.match_key() {
-            account_index.entry(key).or_default().push(index);
-        }
-    }
-    let mut statement_candidates = vec![Vec::new(); statement_movements.len()];
-    let mut accounting_candidates = vec![Vec::new(); accounting_movements.len()];
-    for (statement_index, statement_movement) in statement_movements.iter().enumerate() {
-        if manual_pairs[statement_index].is_some() {
-            continue;
-        }
-        if let Some(key) = statement_movement.match_key() {
-            if let Some(candidates) = account_index.get(&key) {
-                for accounting_index in candidates {
-                    let accounting_index = *accounting_index;
-                    statement_candidates[statement_index].push(accounting_index);
-                    accounting_candidates[accounting_index].push(statement_index);
-                }
-            }
-        }
-    }
-
-    let mut statement_matches = vec![None; statement_movements.len()];
-    for (statement_index, candidates) in statement_candidates.iter().enumerate() {
-        if let [accounting_index] = candidates.as_slice() {
-            if accounting_candidates[*accounting_index].len() == 1 {
-                statement_matches[statement_index] = Some(*accounting_index);
-                accounting_matched[*accounting_index] = true;
-            }
-        }
+    let automatic_after_manual = automatic_matches(
+        &statement_movements,
+        &accounting_movements,
+        &manual_statement_matches,
+        &accounting_matched,
+    );
+    for (index, matched) in automatic_after_manual.accounting_matched.iter().enumerate() {
+        accounting_matched[index] |= matched;
     }
 
     let mut writer = csv::Writer::from_writer(out);
@@ -553,7 +605,7 @@ pub fn comparar(
                 "MANUAL",
                 &mut writer,
             )?;
-        } else if let Some(accounting_index) = statement_matches[index] {
+        } else if let Some(accounting_index) = automatic_after_manual.statement_matches[index] {
             movement.write(
                 bank,
                 statement_number,
@@ -563,7 +615,7 @@ pub fn comparar(
                 &mut writer,
             )?;
         } else {
-            let result = if statement_candidates[index].is_empty() {
+            let result = if automatic_after_manual.statement_candidates[index].is_empty() {
                 "SIN_COINCIDENCIA"
             } else {
                 "AMBIGUO"
@@ -582,7 +634,7 @@ pub fn comparar(
         if accounting_matched[index] {
             continue;
         }
-        let result = if accounting_candidates[index].is_empty() {
+        let result = if automatic_after_manual.accounting_candidates[index].is_empty() {
             "SIN_COINCIDENCIA"
         } else {
             "AMBIGUO"
