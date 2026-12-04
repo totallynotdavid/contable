@@ -473,3 +473,68 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
     );
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-finalizar-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let states = dir.join("states.csv");
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    let original = "subjournal,voucher,status\n01,1,P\n01,2,F\n";
+    fs::write(&states, original).unwrap();
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    let header = "date,subjournal,voucher,currency,account,side,amount\n";
+    fs::write(
+        &journal,
+        format!("{header}2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n"),
+    )
+    .unwrap();
+    let run = |id: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "finalizar"])
+            .arg(&states)
+            .arg(&journal)
+            .arg(&accounts)
+            .args(["01", id])
+            .output()
+            .unwrap()
+    };
+    let result = run("1");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(String::from_utf8(result.stdout).unwrap().contains("01,1,F"));
+    assert_eq!(fs::read_to_string(&states).unwrap(), original);
+    let result = run("2");
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("not pending")
+    );
+    fs::write(
+        &journal,
+        format!("{header}2024-03-01,01,1,PEN,101,D,10.00\n"),
+    )
+    .unwrap();
+    let result = run("1");
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("unbalanced voucher")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

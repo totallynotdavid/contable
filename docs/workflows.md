@@ -148,6 +148,18 @@ The replacement must use the same subjournal and voucher number, contain one
 currency, and balance. The command validates the resulting journal and leaves
 the input unchanged. It does not check posting status.
 
+Finalize a pending voucher using a status CSV with columns
+`subjournal,voucher,status`:
+
+```sh
+contable comprobantes finalizar states.csv journal.csv accounts.csv 01 000001 > states-new.csv
+```
+
+The selected voucher must be pending (`P`), have valid accounts and dates, and
+balance. The new status is finalized (`F`). The command leaves the input files
+unchanged. Voucher editing, removal, and ledger commands do not yet consult
+the status file; monthly consolidation is not implemented.
+
 Look up or remove a voucher by subjournal and voucher number:
 
 ```sh
