@@ -232,7 +232,7 @@ fn imports_active_legacy_closing_rules() {
     let original_details = fs::read(&details).unwrap();
 
     let imported = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["asientos-cierre", "importar"])
+        .args(["asientos-cierre", "importar", "cp1252"])
         .arg(&headers)
         .arg(&details)
         .arg(&accounts)
@@ -250,6 +250,30 @@ fn imports_active_legacy_closing_rules() {
     assert_eq!(fs::read(&headers).unwrap(), original_headers);
     assert_eq!(fs::read(&details).unwrap(), original_details);
 
+    let mut cp850_headers = original_headers.clone();
+    let header_len = u16::from_le_bytes([cp850_headers[8], cp850_headers[9]]) as usize;
+    let description = header_len + 1 + 3;
+    cp850_headers[description + 7] = 0xe0;
+    fs::write(&headers, &cp850_headers).unwrap();
+    let imported_cp850 = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["asientos-cierre", "importar", "cp850"])
+        .arg(&headers)
+        .arg(&details)
+        .arg(&accounts)
+        .output()
+        .unwrap();
+    assert!(
+        imported_cp850.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported_cp850.stderr)
+    );
+    assert!(
+        String::from_utf8(imported_cp850.stdout)
+            .unwrap()
+            .contains("PROVISIÓN DISTRIBUCION DE LA RENTA NETA")
+    );
+    fs::write(&headers, &original_headers).unwrap();
+
     write_char_dbf(
         &details,
         &[
@@ -262,7 +286,7 @@ fn imports_active_legacy_closing_rules() {
         &[(false, &["004", "01", "T", "70X", "801101"])],
     );
     let orphan = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["asientos-cierre", "importar"])
+        .args(["asientos-cierre", "importar", "cp1252"])
         .arg(&headers)
         .arg(&details)
         .arg(&accounts)

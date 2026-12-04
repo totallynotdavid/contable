@@ -390,7 +390,7 @@ sequence,rule,description,voucher,operation,account,target_account
 ```
 
 ```sh
-contable asientos-cierre importar CCI01.DBF CID01.dbf > closing.csv
+contable asientos-cierre importar cp1252 CCI01.DBF CID01.dbf > closing.csv
 contable asientos-cierre agregar closing.csv accounts.csv \
   001 01 "Transferir ventas" 001 T 70X 801101 > closing-new.csv
 contable asientos-cierre listar closing-new.csv
@@ -412,9 +412,10 @@ prefix pattern, such as `70X`; the native table keeps this pattern.
 `importar` reads active rows from the legacy `CCI` header and `CID` detail
 tables, ignores logically deleted rows, and writes native rules from active
 detail rows. It omits header sequences with no active details, including the
-manual closing entries. It decodes legacy text as CP1252. Add an accounts CSV
-to validate source and target references. Without one, the importer preserves
-source rules even when the current chart does not contain those accounts.
+manual closing entries. Choose `cp1252` or `cp850` for legacy text. Add an
+accounts CSV to validate source and target references. Without one, the importer
+preserves source rules even when the current chart does not contain those
+accounts.
 `listar` adds a one-based `row` column. Use that row for modify and delete.
 The commands write CSV to standard output and leave their inputs unchanged.
 They maintain the closing rules but do not generate closing vouchers.
