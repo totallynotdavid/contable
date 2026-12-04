@@ -1,0 +1,373 @@
+use crate::contabilidad::plan_de_cuentas::{self, AccountSettings};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const HEADERS: [&str; 7] = [
+    "sequence",
+    "rule",
+    "description",
+    "voucher",
+    "operation",
+    "account",
+    "target_account",
+];
+
+#[derive(Clone)]
+struct ClosingRule {
+    sequence: String,
+    rule: String,
+    description: String,
+    voucher: String,
+    operation: String,
+    account: String,
+    target_account: String,
+}
+
+fn number(value: &str, width: usize, label: &str) -> Result<String, Box<dyn Error>> {
+    if value.is_empty() || value.len() > width || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!("{label} must contain up to {width} digits").into());
+    }
+    let parsed = value.parse::<u16>()?;
+    if parsed == 0 {
+        return Err(format!("{label} must be greater than zero").into());
+    }
+    Ok(format!("{parsed:0width$}"))
+}
+
+fn valid_account_pattern(value: &str) -> bool {
+    let prefix = value.strip_suffix('X').unwrap_or(value);
+    !prefix.is_empty()
+        && prefix.len() <= 8
+        && prefix.bytes().all(|byte| byte.is_ascii_digit())
+        && (!value.ends_with('X') || prefix.len() < 8)
+}
+
+fn validate_rule(rule: &ClosingRule) -> Result<(), Box<dyn Error>> {
+    if rule.sequence.len() != 3
+        || !rule.sequence.bytes().all(|byte| byte.is_ascii_digit())
+        || rule.sequence == "000"
+    {
+        return Err("sequence must be a three-digit number from 001 to 999".into());
+    }
+    if rule.rule.len() != 2
+        || !rule.rule.bytes().all(|byte| byte.is_ascii_digit())
+        || rule.rule == "00"
+    {
+        return Err("rule must be a two-digit number from 01 to 99".into());
+    }
+    if rule.description.is_empty()
+        || rule.description.chars().count() > 32
+        || rule.description.contains(['\n', '\r'])
+    {
+        return Err("description must contain 1 to 32 characters on one line".into());
+    }
+    if rule.voucher.len() != 3
+        || !rule.voucher.bytes().all(|byte| byte.is_ascii_digit())
+        || rule.voucher == "000"
+    {
+        return Err("voucher must be a three-digit number from 001 to 999".into());
+    }
+    if !matches!(rule.operation.as_str(), "T" | "S" | "X") {
+        return Err("operation must be T, S, or X".into());
+    }
+    if !valid_account_pattern(&rule.account) {
+        return Err("account must be digits or a digit prefix ending in X".into());
+    }
+    match rule.operation.as_str() {
+        "T" if !valid_target(&rule.target_account) => {
+            return Err("T operation requires a target account with 1 to 8 digits".into());
+        }
+        "S" | "X" if !rule.target_account.is_empty() => {
+            return Err("S and X operations cannot have a target account".into());
+        }
+        _ => (),
+    }
+    Ok(())
+}
+
+fn valid_target(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 8 && value.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn parse(data: &[u8]) -> Result<Vec<ClosingRule>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(HEADERS) {
+        return Err(format!("closing table columns must be {}", HEADERS.join(",")).into());
+    }
+    let mut rules = Vec::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let rule = ClosingRule {
+            sequence: number(&row[0], 3, "sequence")?,
+            rule: number(&row[1], 2, "rule")?,
+            description: row[2].to_owned(),
+            voucher: number(&row[3], 3, "voucher")?,
+            operation: row[4].to_owned(),
+            account: row[5].to_owned(),
+            target_account: row[6].to_owned(),
+        };
+        validate_rule(&rule).map_err(|error| format!("row {}: {error}", index + 2))?;
+        rules.push(rule);
+    }
+    validate_unique(&rules)?;
+    sort_rules(&mut rules);
+    Ok(rules)
+}
+
+fn validate_unique(rules: &[ClosingRule]) -> Result<(), Box<dyn Error>> {
+    let mut rule_ids = HashSet::new();
+    let mut metadata = HashMap::new();
+    let mut vouchers = HashMap::new();
+    for rule in rules {
+        if !rule_ids.insert((rule.sequence.clone(), rule.rule.clone())) {
+            return Err(format!("duplicate closing rule {}/{}", rule.sequence, rule.rule).into());
+        }
+        let values = (
+            rule.description.clone(),
+            rule.voucher.clone(),
+            rule.operation.clone(),
+        );
+        if metadata
+            .insert(rule.sequence.clone(), values.clone())
+            .is_some_and(|previous| previous != values)
+        {
+            return Err(format!(
+                "inconsistent description, voucher, or operation for sequence {}",
+                rule.sequence
+            )
+            .into());
+        }
+        if vouchers
+            .insert(rule.voucher.clone(), rule.sequence.clone())
+            .is_some_and(|sequence| sequence != rule.sequence)
+        {
+            return Err(
+                format!("voucher {} is used by more than one sequence", rule.voucher).into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn sort_rules(rules: &mut [ClosingRule]) {
+    rules.sort_by(|left, right| (&left.sequence, &left.rule).cmp(&(&right.sequence, &right.rule)));
+}
+
+fn read(path: &Path) -> Result<Vec<ClosingRule>, Box<dyn Error>> {
+    parse(&fs::read(path)?)
+}
+
+fn load_accounts(path: &Path) -> Result<HashMap<String, AccountSettings>, Box<dyn Error>> {
+    plan_de_cuentas::load_account_settings(&fs::read(path)?)
+}
+
+fn validate_accounts(
+    rules: &[ClosingRule],
+    accounts: &HashMap<String, AccountSettings>,
+) -> Result<(), Box<dyn Error>> {
+    for rule in rules {
+        let prefix = rule.account.strip_suffix('X');
+        let found_source = accounts.iter().any(|(code, account)| {
+            account.kind != "X"
+                && match prefix {
+                    Some(prefix) => code.starts_with(prefix),
+                    None => code == &rule.account,
+                }
+        });
+        if !found_source {
+            return Err(format!(
+                "closing account pattern {} has no posting accounts",
+                rule.account
+            )
+            .into());
+        }
+        if rule.operation == "T" {
+            let target = accounts
+                .get(&rule.target_account)
+                .ok_or_else(|| format!("unknown target account {}", rule.target_account))?;
+            if target.kind == "X" {
+                return Err(
+                    format!("target account {} is a title account", rule.target_account).into(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn normalize_rule(
+    sequence: &str,
+    rule: &str,
+    description: &str,
+    voucher: &str,
+    operation: &str,
+    account: &str,
+    target_account: &str,
+) -> Result<ClosingRule, Box<dyn Error>> {
+    let rule = ClosingRule {
+        sequence: number(sequence, 3, "sequence")?,
+        rule: number(rule, 2, "rule")?,
+        description: description.to_owned(),
+        voucher: number(voucher, 3, "voucher")?,
+        operation: operation.to_owned(),
+        account: account.to_owned(),
+        target_account: if target_account == "-" {
+            String::new()
+        } else {
+            target_account.to_owned()
+        },
+    };
+    validate_rule(&rule)?;
+    Ok(rule)
+}
+
+fn write(rules: &[ClosingRule], out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(HEADERS)?;
+    for rule in rules {
+        writer.write_record([
+            &rule.sequence,
+            &rule.rule,
+            &rule.description,
+            &rule.voucher,
+            &rule.operation,
+            &rule.account,
+            &rule.target_account,
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let rules = read(path)?;
+    let query = query.to_lowercase();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "sequence",
+        "rule",
+        "description",
+        "voucher",
+        "operation",
+        "account",
+        "target_account",
+        "row",
+    ])?;
+    for (index, rule) in rules.iter().enumerate() {
+        let row = [
+            &rule.sequence,
+            &rule.rule,
+            &rule.description,
+            &rule.voucher,
+            &rule.operation,
+            &rule.account,
+            &rule.target_account,
+        ];
+        if !query.is_empty()
+            && !row
+                .iter()
+                .any(|value| value.to_lowercase().contains(&query))
+        {
+            continue;
+        }
+        writer.write_record([
+            row[0],
+            row[1],
+            row[2],
+            row[3],
+            row[4],
+            row[5],
+            row[6],
+            &format!("{}", index + 1),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn agregar(
+    path: &Path,
+    accounts_path: &Path,
+    sequence: &str,
+    rule_id: &str,
+    description: &str,
+    voucher: &str,
+    operation: &str,
+    account: &str,
+    target_account: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut rules = read(path)?;
+    rules.push(normalize_rule(
+        sequence,
+        rule_id,
+        description,
+        voucher,
+        operation,
+        account,
+        target_account,
+    )?);
+    validate_unique(&rules)?;
+    sort_rules(&mut rules);
+    validate_accounts(&rules, &load_accounts(accounts_path)?)?;
+    write(&rules, out)
+}
+
+pub fn modificar(
+    path: &Path,
+    accounts_path: &Path,
+    row: &str,
+    sequence: &str,
+    rule_id: &str,
+    description: &str,
+    voucher: &str,
+    operation: &str,
+    account: &str,
+    target_account: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let index = row
+        .parse::<usize>()
+        .map_err(|_| "row must be a positive integer")?;
+    if index == 0 {
+        return Err("row must be a positive integer".into());
+    }
+    let mut rules = read(path)?;
+    let old = rules
+        .get_mut(index - 1)
+        .ok_or("closing rule row not found")?;
+    *old = normalize_rule(
+        sequence,
+        rule_id,
+        description,
+        voucher,
+        operation,
+        account,
+        target_account,
+    )?;
+    validate_unique(&rules)?;
+    sort_rules(&mut rules);
+    validate_accounts(&rules, &load_accounts(accounts_path)?)?;
+    write(&rules, out)
+}
+
+pub fn eliminar(path: &Path, row: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let index = row
+        .parse::<usize>()
+        .map_err(|_| "row must be a positive integer")?;
+    if index == 0 {
+        return Err("row must be a positive integer".into());
+    }
+    let mut rules = read(path)?;
+    if index > rules.len() {
+        return Err("closing rule row not found".into());
+    }
+    rules.remove(index - 1);
+    write(&rules, out)
+}
