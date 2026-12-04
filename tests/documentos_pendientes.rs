@@ -118,7 +118,7 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
         ),
     )
     .unwrap();
-    fs::write(&document_types, "table,code,name\n06,FA,Invoice\n").unwrap();
+    fs::write(&document_types, "table,code,name,side\n06,FA,Invoice,\n").unwrap();
     fs::write(
         &journal,
         concat!(

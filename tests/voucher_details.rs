@@ -40,14 +40,12 @@ fn imports_document_types_and_validates_voucher_references() {
     let dir = temp_dir();
     let ctg = dir.join("CTG.csv");
     let document_types = dir.join("document-types.csv");
+    let table_15_debit = format!("{:<59}D", "Abono bancario");
+    let table_15_credit = format!("{:<59}H", "Cheque");
     fs::write(
         &ctg,
-        concat!(
-            "_deleted,TCOD,TCLAVE,TDESCRI\n",
-            "false,06,BA,Transferencia\n",
-            "false,15,XA,Abono bancario\n",
-            "true,15,ZZ,Tipo eliminado\n",
-            "false,07,C,Clientes\n",
+        format!(
+            "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,06,BA,Transferencia\nfalse,15,XA,{table_15_debit}\nfalse,15,CH,{table_15_credit}\ntrue,15,ZZ,Tipo eliminado\nfalse,07,C,Clientes\n"
         ),
     )
     .unwrap();
@@ -59,7 +57,7 @@ fn imports_document_types_and_validates_voucher_references() {
     );
     assert_eq!(
         String::from_utf8(imported.stdout.clone()).unwrap(),
-        "table,code,name\n06,BA,Transferencia\n15,XA,Abono bancario\n"
+        "table,code,name,side\n06,BA,Transferencia,\n15,CH,Cheque,H\n15,XA,Abono bancario,D\n"
     );
     fs::write(&document_types, imported.stdout).unwrap();
 
@@ -268,4 +266,16 @@ fn imports_document_types_and_validates_voucher_references() {
         String::from_utf8_lossy(&balance.stderr)
     );
     assert!(String::from_utf8_lossy(&balance.stdout).contains("101,Receivable,A,MN,10.00"));
+}
+
+#[test]
+fn rejects_table_15_document_types_without_a_debit_credit_side() {
+    let dir = temp_dir();
+    let ctg = dir.join("CTG.csv");
+    fs::write(&ctg, "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,15,CH,CHEQUE\n").unwrap();
+
+    let imported = cli(&["tipos-documento", "importar", ctg.to_str().unwrap()]);
+    assert!(!imported.status.success());
+    assert!(String::from_utf8_lossy(&imported.stderr).contains("debit/credit side"));
+    fs::remove_dir_all(dir).unwrap();
 }
