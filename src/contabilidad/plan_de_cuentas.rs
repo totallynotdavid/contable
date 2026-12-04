@@ -13,6 +13,25 @@ pub(crate) struct AccountSettings {
     pub(crate) registration_mode: String,
     pub(crate) debit_destination: String,
     pub(crate) credit_destination: String,
+    pub(crate) balance_level: String,
+    pub(crate) annex_type: String,
+    pub(crate) reference_annex_type: String,
+    pub(crate) requires_document_reference: String,
+    pub(crate) requires_due_date: String,
+    pub(crate) requires_document_reference_2: String,
+    pub(crate) reference_currency: String,
+}
+
+impl AccountSettings {
+    fn has_chart_controls(&self) -> bool {
+        !self.balance_level.is_empty()
+            || !self.annex_type.is_empty()
+            || !self.reference_annex_type.is_empty()
+            || self.requires_document_reference == "S"
+            || self.requires_due_date == "S"
+            || self.requires_document_reference_2 == "S"
+            || !self.reference_currency.is_empty()
+    }
 }
 
 pub(crate) fn load_account_settings(
@@ -29,6 +48,19 @@ pub(crate) fn load_account_settings(
     let registration_mode = headers.iter().position(|name| name == "registration_mode");
     let debit_destination = headers.iter().position(|name| name == "debit_destination");
     let credit_destination = headers.iter().position(|name| name == "credit_destination");
+    let balance_level = headers.iter().position(|name| name == "balance_level");
+    let annex_type = headers.iter().position(|name| name == "annex_type");
+    let reference_annex_type = headers
+        .iter()
+        .position(|name| name == "reference_annex_type");
+    let requires_document_reference = headers
+        .iter()
+        .position(|name| name == "requires_document_reference");
+    let requires_due_date = headers.iter().position(|name| name == "requires_due_date");
+    let requires_document_reference_2 = headers
+        .iter()
+        .position(|name| name == "requires_document_reference_2");
+    let reference_currency = headers.iter().position(|name| name == "reference_currency");
     let mut seen_headers = HashSet::new();
     if headers
         .iter()
@@ -47,6 +79,55 @@ pub(crate) fn load_account_settings(
         let account_type = row[kind].to_owned();
         if !matches!(account_type.as_str(), "A" | "P" | "G" | "V" | "O" | "X") {
             return Err(format!("invalid account type for {account}").into());
+        }
+        let balance_level = balance_level
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(balance_level.as_str(), "" | "1" | "2" | "3") {
+            return Err(format!("invalid balance level for account {account}").into());
+        }
+        let annex_type = annex_type
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        let reference_annex_type = reference_annex_type
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        for (label, value) in [
+            ("annex type", annex_type.as_str()),
+            ("reference annex type", reference_annex_type.as_str()),
+        ] {
+            if !value.is_empty()
+                && (value.len() != 1 || !value.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+            {
+                return Err(format!("invalid {label} for account {account}").into());
+            }
+        }
+        let requires_document_reference = requires_document_reference
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        let requires_due_date = requires_due_date
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        let requires_document_reference_2 = requires_document_reference_2
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        for (label, value) in [
+            ("document reference", requires_document_reference.as_str()),
+            ("due date", requires_due_date.as_str()),
+            (
+                "second document reference",
+                requires_document_reference_2.as_str(),
+            ),
+        ] {
+            if !matches!(value, "" | "S" | "N") {
+                return Err(format!("invalid {label} setting for account {account}").into());
+            }
+        }
+        let reference_currency = reference_currency
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(reference_currency.as_str(), "" | "MN" | "US") {
+            return Err(format!("invalid reference currency for account {account}").into());
         }
         let settings = AccountSettings {
             kind: account_type,
@@ -68,6 +149,13 @@ pub(crate) fn load_account_settings(
             credit_destination: credit_destination
                 .map(|i| row[i].to_owned())
                 .unwrap_or_default(),
+            balance_level,
+            annex_type,
+            reference_annex_type,
+            requires_document_reference,
+            requires_due_date,
+            requires_document_reference_2,
+            reference_currency,
         };
         if accounts_by_code.insert(account.clone(), settings).is_some() {
             return Err(format!("duplicate account {account}").into());
@@ -79,7 +167,8 @@ pub(crate) fn load_account_settings(
             && (settings.requires_cost_center
                 || settings.registration_mode == "A"
                 || !settings.debit_destination.is_empty()
-                || !settings.credit_destination.is_empty())
+                || !settings.credit_destination.is_empty()
+                || settings.has_chart_controls())
         {
             return Err(format!("title account {account} cannot have posting settings").into());
         }
@@ -124,12 +213,27 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
             return Err("empty or duplicate legacy column".into());
         }
     }
+    let controls = [
+        ("PVNIVEL", "balance_level"),
+        ("PVANEXO", "annex_type"),
+        ("PVANEXO2", "reference_annex_type"),
+        ("PVDOCREF", "requires_document_reference"),
+        ("PVFECVEN", "requires_due_date"),
+        ("PVDOCRE2", "requires_document_reference_2"),
+        ("PMONREF", "reference_currency"),
+    ];
+    let control_columns: Vec<_> = controls
+        .iter()
+        .map(|(legacy, _)| headers.iter().position(|header| header == *legacy))
+        .collect();
+    let mapped_columns: HashSet<_> = control_columns.iter().flatten().copied().collect();
     let extra: Vec<_> = headers
         .iter()
         .enumerate()
-        .filter(|(i, _)| ![code, name, kind, is_deleted].contains(i))
+        .filter(|(i, _)| ![code, name, kind, is_deleted].contains(i) && !mapped_columns.contains(i))
         .collect();
     let mut output_headers = vec!["code".to_owned(), "name".to_owned(), "type".to_owned()];
+    output_headers.extend(controls.iter().map(|(_, native)| (*native).to_owned()));
     output_headers.extend(extra.iter().map(|(_, name)| format!("legacy_{name}")));
     let mut writer = csv::Writer::from_writer(out);
     let mut codes = HashSet::new();
@@ -145,8 +249,17 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         if !codes.insert(row[code].to_owned()) {
             return Err(format!("duplicate account {}", &row[code]).into());
         }
-        let mut fields = vec![&row[code], &row[name], &row[kind]];
-        fields.extend(extra.iter().map(|(i, _)| &row[*i]));
+        let mut fields = vec![
+            row[code].to_owned(),
+            row[name].to_owned(),
+            row[kind].to_owned(),
+        ];
+        fields.extend(
+            control_columns
+                .iter()
+                .map(|index| index.map(|i| row[i].to_owned()).unwrap_or_default()),
+        );
+        fields.extend(extra.iter().map(|(i, _)| row[*i].to_owned()));
         writer.write_record(fields)?;
     }
     writer.flush()?;
@@ -257,7 +370,8 @@ pub fn modificar(
         let has_posting_settings = settings.requires_cost_center
             || settings.registration_mode == "A"
             || !settings.debit_destination.is_empty()
-            || !settings.credit_destination.is_empty();
+            || !settings.credit_destination.is_empty()
+            || settings.has_chart_controls();
         if has_posting_settings
             || referenced(journal, account)?
             || referenced_destination(path, account)?
@@ -351,6 +465,145 @@ pub fn configurar(
     {
         let mut writer = csv::Writer::from_writer(&mut updated);
         writer.write_record(headers)?;
+        for row in rows {
+            writer.write_record(&row)?;
+        }
+        writer.flush()?;
+    }
+    load_account_settings(&updated)?;
+    out.write_all(&updated)?;
+    Ok(())
+}
+
+pub fn configurar_control(
+    path: &Path,
+    types: &Path,
+    account: &str,
+    balance_level: &str,
+    annex_type: &str,
+    reference_annex_type: &str,
+    document_reference: &str,
+    due_date: &str,
+    document_reference_2: &str,
+    reference_currency: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let balance_level = destination(balance_level);
+    let annex_type = destination(annex_type);
+    let reference_annex_type = destination(reference_annex_type);
+    let reference_currency = destination(reference_currency);
+    if !matches!(balance_level, "" | "1" | "2" | "3") {
+        return Err("balance level must be 1, 2, 3, or -".into());
+    }
+    for (label, value) in [
+        ("annex type", annex_type),
+        ("reference annex type", reference_annex_type),
+    ] {
+        if !value.is_empty()
+            && (value.len() != 1 || !value.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        {
+            return Err(format!("{label} must be one ASCII letter or digit, or -").into());
+        }
+        if !value.is_empty() && !super::anexos::contains_type(types, value)? {
+            return Err(format!("unknown annex type {value}").into());
+        }
+    }
+    for (label, value) in [
+        ("document reference", document_reference),
+        ("due date", due_date),
+        ("second document reference", document_reference_2),
+    ] {
+        if !matches!(value, "S" | "N") {
+            return Err(format!("{label} must be S or N").into());
+        }
+    }
+    if !matches!(reference_currency, "" | "MN" | "US") {
+        return Err("reference currency must be MN, US, or -".into());
+    }
+    if matches!(balance_level, "2" | "3") && annex_type.is_empty() {
+        return Err("balance levels 2 and 3 require an annex type".into());
+    }
+    if balance_level == "3" && document_reference != "S" {
+        return Err("balance level 3 requires document reference S".into());
+    }
+
+    let account_data = fs::read(path)?;
+    let chart = load_account_settings(&account_data)?;
+    let settings = chart.get(account).ok_or("unknown account")?;
+    if settings.kind == "X" {
+        return Err("title account cannot have posting settings".into());
+    }
+
+    let mut reader = csv::Reader::from_reader(account_data.as_slice());
+    let source_headers = reader.headers()?.clone();
+    let code = column(&source_headers, "code")?;
+    let name = column(&source_headers, "name")?;
+    let headers = [
+        "balance_level",
+        "annex_type",
+        "reference_annex_type",
+        "requires_document_reference",
+        "requires_due_date",
+        "requires_document_reference_2",
+        "reference_currency",
+    ];
+    let mut output_headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
+    let mut seen_headers = HashSet::new();
+    if output_headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header.clone()))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    for setting in headers {
+        if !output_headers.iter().any(|header| header == setting) {
+            output_headers.push(setting.to_owned());
+        }
+    }
+    let setting_columns: Vec<_> = headers
+        .iter()
+        .map(|field| {
+            output_headers
+                .iter()
+                .position(|header| header == field)
+                .unwrap()
+        })
+        .collect();
+    let mut found = false;
+    let mut rows = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        fields.resize(output_headers.len(), String::new());
+        if fields[code].is_empty() || fields[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if fields[code] == account {
+            found = true;
+            for (index, value) in [
+                balance_level,
+                annex_type,
+                reference_annex_type,
+                document_reference,
+                due_date,
+                document_reference_2,
+                reference_currency,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                fields[setting_columns[index]] = value.to_owned();
+            }
+        }
+        rows.push(csv::StringRecord::from(fields));
+    }
+    if !found {
+        return Err(format!("unknown account {account}").into());
+    }
+    let mut updated = Vec::new();
+    {
+        let mut writer = csv::Writer::from_writer(&mut updated);
+        writer.write_record(output_headers)?;
         for row in rows {
             writer.write_record(&row)?;
         }

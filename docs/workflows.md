@@ -3,8 +3,19 @@
 Create a chart of accounts as CSV with columns `code,name,type`. Account type is
 `A`, `P`, `G`, `V`, `O`, or `X`; `X` is a title account and cannot receive
 journal entries. Optional columns configure `requires_cost_center`
-(`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`, and
-`credit_destination`. Missing values default to `false`, `M`, and no destination.
+(`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`,
+`credit_destination`, `balance_level`, `annex_type`, `reference_annex_type`,
+`requires_document_reference`, `requires_due_date`,
+`requires_document_reference_2`, and `reference_currency`. The three reference
+switches use `S` or `N`; balance level is `1`, `2`, or `3`; currency is `MN` or
+`US`. Use an empty value for an unset field. Missing posting settings default
+to `false`, `M`, and no destination.
+
+Import an exported Concar chart with `contable import-accounts`. The importer
+maps `PVNIVEL`, `PVANEXO`, `PVANEXO2`, `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, and
+`PMONREF` to the native columns above. It preserves other source fields with a
+`legacy_` prefix. It preserves blank or incomplete historical settings; it does
+not fill missing annex types in accounts whose balance level is 2 or 3.
 
 Import the annex types from Table 07 and the annex identities from the exported
 `CTG` and `CAN` tables:
@@ -101,6 +112,23 @@ Use `-` for an empty destination. Destination codes must exist and cannot be
 title accounts or the source account itself. An account cannot require a cost
 center and have fixed destinations at the same time. A destination account
 cannot be deleted or changed to a title account.
+
+Configure balance analysis, annex types, document references, due dates, and
+reference currency against the imported Table 07 catalog:
+
+```sh
+contable plan-cuentas configurar-control \
+  accounts.csv annex-types.csv 101 2 C - S N N MN \
+  > accounts-new.csv
+```
+
+The columns after the account code are balance level, annex type, reference
+annex type, document reference, due date, second document reference, and
+reference currency. Use `-` for an empty level, annex type, reference annex, or
+currency. Annex type codes must exist in the supplied catalog. Levels 2 and 3
+require an annex type; level 3 also requires document reference `S`. The manual
+does not require a reference annex. The command leaves the input chart
+unchanged.
 
 Create and maintain the cost-center CSV from Table 05:
 

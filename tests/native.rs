@@ -34,11 +34,22 @@ fn imports_accounts_and_checks_a_native_journal() {
     let mut imported_csv = csv::Reader::from_reader(imported.stdout.as_slice());
     assert_eq!(
         imported_csv.headers().unwrap(),
-        &csv::StringRecord::from(vec!["code", "name", "type", "legacy_PVNIVEL"])
+        &csv::StringRecord::from(vec![
+            "code",
+            "name",
+            "type",
+            "balance_level",
+            "annex_type",
+            "reference_annex_type",
+            "requires_document_reference",
+            "requires_due_date",
+            "requires_document_reference_2",
+            "reference_currency",
+        ])
     );
     assert_eq!(
         imported_csv.records().next().unwrap().unwrap(),
-        csv::StringRecord::from(vec!["101", "Caja", "A", "1"])
+        csv::StringRecord::from(vec!["101", "Caja", "A", "1", "", "", "", "", "", ""])
     );
     fs::write(&accounts, imported.stdout).unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -96,6 +107,146 @@ fn imports_accounts_and_checks_a_native_journal() {
     let result = command("journal-check", &[&journal, &accounts]);
     assert_eq!(result.status.code(), Some(1));
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn imports_and_configures_chart_reference_controls() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-chart-controls-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let legacy = dir.join("legacy.csv");
+    let accounts = dir.join("accounts.csv");
+    let types = dir.join("types.csv");
+    fs::write(
+        &legacy,
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PFORBAL\nfalse,101,Caja,A,3,C,,S,N,,MN,01\nfalse,201,Pasivo,P,2,,C,S,N,,US,02\nfalse,301,Resumen,X,,,,N,N,,,03\ntrue,999,Borrada,X,3,C,,S,N,,MN,99\n",
+    )
+    .unwrap();
+    fs::write(&types, "code,name\nC,Clientes\nP,Proveedores\n").unwrap();
+    let imported = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["import-accounts"])
+        .arg(&legacy)
+        .output()
+        .unwrap();
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let mut imported_csv = csv::Reader::from_reader(imported.stdout.as_slice());
+    let headers = imported_csv.headers().unwrap().clone();
+    let rows: Vec<_> = imported_csv.records().map(Result::unwrap).collect();
+    assert_eq!(rows.len(), 3);
+    let control = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let legacy_format = control("legacy_PFORBAL");
+    assert_eq!(
+        [
+            &rows[0][control("balance_level")],
+            &rows[0][control("annex_type")],
+            &rows[0][control("requires_document_reference")],
+            &rows[0][control("reference_currency")],
+            &rows[0][legacy_format],
+        ],
+        ["3", "C", "S", "MN", "01"]
+    );
+    assert_eq!(&rows[1][control("balance_level")], "2");
+    assert_eq!(&rows[1][control("annex_type")], "");
+    fs::write(&accounts, imported.stdout).unwrap();
+
+    let configured = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "plan-cuentas",
+            "configurar-control",
+            accounts.to_str().unwrap(),
+            types.to_str().unwrap(),
+            "101",
+            "2",
+            "P",
+            "C",
+            "S",
+            "S",
+            "N",
+            "US",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        configured.status.success(),
+        "{}",
+        String::from_utf8_lossy(&configured.stderr)
+    );
+    let mut configured_csv = csv::Reader::from_reader(configured.stdout.as_slice());
+    let headers = configured_csv.headers().unwrap().clone();
+    let row = configured_csv.records().next().unwrap().unwrap();
+    assert_eq!(&row[control_index(&headers, "balance_level")], "2");
+    assert_eq!(&row[control_index(&headers, "annex_type")], "P");
+    assert_eq!(&row[control_index(&headers, "reference_annex_type")], "C");
+    assert_eq!(
+        &row[control_index(&headers, "requires_document_reference")],
+        "S"
+    );
+    assert_eq!(&row[control_index(&headers, "requires_due_date")], "S");
+    assert_eq!(&row[control_index(&headers, "reference_currency")], "US");
+    assert_eq!(&row[control_index(&headers, "legacy_PFORBAL")], "01");
+
+    let invalid = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "plan-cuentas",
+            "configurar-control",
+            accounts.to_str().unwrap(),
+            types.to_str().unwrap(),
+            "101",
+            "3",
+            "C",
+            "-",
+            "N",
+            "N",
+            "N",
+            "MN",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(invalid.status.code(), Some(1));
+    assert!(invalid.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&invalid.stderr)
+            .contains("balance level 3 requires document reference S")
+    );
+
+    let missing_annex = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "plan-cuentas",
+            "configurar-control",
+            accounts.to_str().unwrap(),
+            types.to_str().unwrap(),
+            "101",
+            "2",
+            "-",
+            "-",
+            "S",
+            "N",
+            "N",
+            "MN",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(missing_annex.status.code(), Some(1));
+    assert!(missing_annex.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&missing_annex.stderr)
+            .contains("balance levels 2 and 3 require an annex type")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn control_index(headers: &csv::StringRecord, name: &str) -> usize {
+    headers.iter().position(|header| header == name).unwrap()
 }
 
 #[test]
