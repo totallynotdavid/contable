@@ -337,3 +337,31 @@ last day of the month. A rate for the first day of each month is required for
 month-end close, and consolidation checks for it before recording period state.
 Voucher currency conversion is not implemented. `emitir` prints each rate for
 the requested date in currency order. It fails when the date has no rates.
+
+Maintain the year-end closing rules from Table 07 in a CSV:
+
+```csv
+sequence,rule,description,voucher,operation,account,target_account
+```
+
+```sh
+contable asientos-cierre agregar closing.csv accounts.csv \
+  001 01 "Transferir ventas" 001 T 70X 801101 > closing-new.csv
+contable asientos-cierre listar closing-new.csv
+contable asientos-cierre modificar closing-new.csv accounts.csv \
+  1 001 01 "Transferir ventas" 001 T 70X 801101 > closing-updated.csv
+contable asientos-cierre eliminar closing-updated.csv 1 > closing-deleted.csv
+```
+
+Sequence and voucher numbers use three digits. Rule numbers use two digits.
+Each sequence can have multiple rules; its description, voucher number and
+operation must match across those rows. A voucher number belongs to one
+sequence. Operations are `T` (transfer), `S` (clear) and `X` (omit). `T`
+requires a target account. `S` and `X` leave it blank; pass `-` for those
+operations. Each source pattern must match at least one posting account. A `T`
+target must be a posting account. The supplied table uses a final `X` as a
+prefix pattern, such as `70X`; the native table keeps this pattern.
+
+`listar` adds a one-based `row` column. Use that row for modify and delete.
+These commands write CSV to standard output and leave their inputs unchanged.
+They maintain the closing rules but do not generate closing vouchers.

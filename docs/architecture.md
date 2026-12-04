@@ -30,6 +30,8 @@ codes, names and types from an exported Concar chart. It owns native chart
 settings for cost-center requirements, manual or automatic registration, and
 fixed debit and credit destinations. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 enforces those settings when users add or edit vouchers.
+[asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) owns the native
+year-end closing-rule CSV and checks its account references against the chart.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table

@@ -1,3 +1,4 @@
+pub mod asientos_cierre;
 pub mod centros_costo;
 pub mod comprobantes;
 pub mod consolidacion;
