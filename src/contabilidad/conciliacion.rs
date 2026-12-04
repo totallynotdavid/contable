@@ -8,6 +8,7 @@ use std::{
 
 pub mod estados_cuenta;
 pub mod movimientos_contables;
+pub mod proceso;
 
 const HEADERS: [&str; 2] = ["code", "name"];
 

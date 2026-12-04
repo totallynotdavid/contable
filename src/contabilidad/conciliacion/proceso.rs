@@ -1,0 +1,455 @@
+use crate::{
+    contabilidad::{
+        comprobantes,
+        conciliacion::{estados_cuenta, movimientos_contables},
+        cuentas_bancos, tipos_documento,
+    },
+    vouchers::{cents, money},
+};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::{self, Write},
+    path::Path,
+};
+
+const REPORT_HEADERS: [&str; 20] = [
+    "bank",
+    "statement",
+    "row_type",
+    "statement_item",
+    "statement_date",
+    "statement_side",
+    "statement_document_type",
+    "statement_document_number",
+    "statement_amount",
+    "accounting_subjournal",
+    "accounting_voucher",
+    "accounting_sequence",
+    "accounting_date",
+    "accounting_side",
+    "accounting_document_type",
+    "accounting_document_number",
+    "accounting_document_date",
+    "accounting_amount",
+    "status",
+    "match_result",
+];
+
+struct StatementMovement {
+    item: String,
+    date: String,
+    side: String,
+    document_type: String,
+    document_number: String,
+    amount: i128,
+}
+
+struct AccountingMovement {
+    subjournal: String,
+    voucher: String,
+    sequence: String,
+    date: String,
+    side: String,
+    document_type: String,
+    document_number: String,
+    document_date: String,
+    amount: i128,
+}
+
+#[derive(Hash, Eq, PartialEq)]
+enum MatchKey {
+    Cheque {
+        side: String,
+        digits: String,
+        amount: i128,
+    },
+    OtherDocument {
+        side: String,
+        date: String,
+        amount: i128,
+    },
+}
+
+impl StatementMovement {
+    fn match_key(&self) -> Option<MatchKey> {
+        if self.document_type == "CH" {
+            Some(MatchKey::Cheque {
+                side: self.side.clone(),
+                digits: last_four_digits(&self.document_number)?.to_owned(),
+                amount: self.amount,
+            })
+        } else {
+            Some(MatchKey::OtherDocument {
+                side: self.side.clone(),
+                date: self.date.clone(),
+                amount: self.amount,
+            })
+        }
+    }
+
+    fn write(
+        &self,
+        bank: &str,
+        statement: &str,
+        account: Option<&AccountingMovement>,
+        status: &str,
+        result: &str,
+        writer: &mut csv::Writer<impl Write>,
+    ) -> Result<(), csv::Error> {
+        let (
+            subjournal,
+            voucher,
+            sequence,
+            date,
+            side,
+            document_type,
+            document_number,
+            document_date,
+            amount,
+        ) = account.map_or(
+            ("", "", "", "", "", "", "", "", String::new()),
+            |movement| {
+                (
+                    movement.subjournal.as_str(),
+                    movement.voucher.as_str(),
+                    movement.sequence.as_str(),
+                    movement.date.as_str(),
+                    movement.side.as_str(),
+                    movement.document_type.as_str(),
+                    movement.document_number.as_str(),
+                    movement.document_date.as_str(),
+                    money(movement.amount),
+                )
+            },
+        );
+        writer.write_record([
+            bank,
+            statement,
+            if account.is_some() {
+                "CONCILIADO"
+            } else {
+                "ESTADO"
+            },
+            self.item.as_str(),
+            self.date.as_str(),
+            self.side.as_str(),
+            self.document_type.as_str(),
+            self.document_number.as_str(),
+            &money(self.amount),
+            subjournal,
+            voucher,
+            sequence,
+            date,
+            side,
+            document_type,
+            document_number,
+            document_date,
+            &amount,
+            status,
+            result,
+        ])
+    }
+}
+
+impl AccountingMovement {
+    fn match_key(&self) -> Option<MatchKey> {
+        if self.document_type == "CH" {
+            Some(MatchKey::Cheque {
+                side: self.side.clone(),
+                digits: last_four_digits(&self.document_number)?.to_owned(),
+                amount: self.amount,
+            })
+        } else if self.document_date.is_empty() {
+            None
+        } else {
+            Some(MatchKey::OtherDocument {
+                side: self.side.clone(),
+                date: self.document_date.clone(),
+                amount: self.amount,
+            })
+        }
+    }
+
+    fn write_pending(
+        &self,
+        bank: &str,
+        statement: &str,
+        result: &str,
+        writer: &mut csv::Writer<impl Write>,
+    ) -> Result<(), csv::Error> {
+        writer.write_record([
+            bank,
+            statement,
+            "CONTABLE",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            self.subjournal.as_str(),
+            self.voucher.as_str(),
+            self.sequence.as_str(),
+            self.date.as_str(),
+            self.side.as_str(),
+            self.document_type.as_str(),
+            self.document_number.as_str(),
+            self.document_date.as_str(),
+            &money(self.amount),
+            "PENDIENTE",
+            result,
+        ])
+    }
+}
+
+fn last_four_digits(value: &str) -> Option<&str> {
+    if value.len() < 4 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(&value[value.len() - 4..])
+}
+
+fn load_statement_movements(
+    path: &Path,
+    bank: &str,
+    statement: &str,
+    document_sides: &std::collections::BTreeMap<String, String>,
+) -> Result<Vec<StatementMovement>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader
+        .headers()?
+        .iter()
+        .ne(estados_cuenta::MOVEMENT_HEADERS)
+    {
+        return Err("invalid bank statement movement columns".into());
+    }
+    let mut movements = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        if &row[0] != bank || &row[1] != statement {
+            continue;
+        }
+        let side = document_sides
+            .get(&row[5])
+            .ok_or_else(|| format!("missing Table 15 document type {}", &row[5]))?
+            .clone();
+        let amount =
+            cents(&row[7]).map_err(|error| format!("invalid statement amount: {error}"))?;
+        movements.push(StatementMovement {
+            item: row[2].to_owned(),
+            date: row[3].to_owned(),
+            side,
+            document_type: row[5].to_owned(),
+            document_number: row[6].to_owned(),
+            amount,
+        });
+    }
+    Ok(movements)
+}
+
+fn load_accounting_movements(
+    path: &Path,
+    bank: &str,
+    month: &str,
+    currency: &str,
+    document_sides: &std::collections::BTreeMap<String, String>,
+) -> Result<Vec<AccountingMovement>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(movimientos_contables::HEADERS) {
+        return Err("invalid accounting bank movement columns".into());
+    }
+    let mut movements = Vec::new();
+    let mut seen_keys = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if &row[0] != bank || &row[1] != month {
+            continue;
+        }
+        let row_number = index + 2;
+        if !comprobantes::valid_date(&row[2]) || &row[2][..7] != month {
+            return Err(format!("row {row_number}: invalid accounting voucher date").into());
+        }
+        if &row[7] != currency {
+            return Err(format!(
+                "row {row_number}: accounting bank movement currency {} differs from statement currency {currency}",
+                &row[7]
+            )
+            .into());
+        }
+        if &row[8] != "D" && &row[8] != "H" {
+            return Err(format!("row {row_number}: invalid accounting bank side").into());
+        }
+        let document_side = document_sides.get(&row[9]).ok_or_else(|| {
+            format!(
+                "row {row_number}: unknown Table 15 document type {}",
+                &row[9]
+            )
+        })?;
+        if document_side.as_str() != &row[8] {
+            return Err(format!(
+                "row {row_number}: accounting side differs from Table 15 side for {}",
+                &row[9]
+            )
+            .into());
+        }
+        if row[10].is_empty() {
+            return Err(format!("row {row_number}: accounting document number is required").into());
+        }
+        if !row[11].is_empty() && !comprobantes::valid_date(&row[11]) {
+            return Err(format!("row {row_number}: invalid accounting document date").into());
+        }
+        let amount = cents(&row[12])
+            .map_err(|error| format!("row {row_number}: invalid accounting amount: {error}"))?;
+        if amount <= 0 {
+            return Err(format!("row {row_number}: accounting amount must be positive").into());
+        }
+        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&&row[9]) {
+            return Err(format!(
+                "row {row_number}: unsupported bank document type {}",
+                &row[9]
+            )
+            .into());
+        }
+        let key = (
+            row[2].to_owned(),
+            row[3].to_owned(),
+            row[4].to_owned(),
+            row[5].to_owned(),
+        );
+        if !seen_keys.insert(key) {
+            return Err(format!("row {row_number}: duplicate accounting movement key").into());
+        }
+        movements.push(AccountingMovement {
+            date: row[2].to_owned(),
+            subjournal: row[3].to_owned(),
+            voucher: row[4].to_owned(),
+            sequence: row[5].to_owned(),
+            side: row[8].to_owned(),
+            document_type: row[9].to_owned(),
+            document_number: row[10].to_owned(),
+            document_date: row[11].to_owned(),
+            amount,
+        });
+    }
+    Ok(movements)
+}
+
+pub fn comparar(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    statement_movements_path: &Path,
+    accounting_movements_path: &Path,
+    bank: &str,
+    statement_number: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !estados_cuenta::verificar(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        statement_movements_path,
+        io::sink(),
+    )? {
+        return Err("bank statement totals do not match their movements".into());
+    }
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = estados_cuenta::parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let key = (bank.to_owned(), statement_number.to_owned());
+    let selected = statements
+        .get(&key)
+        .ok_or_else(|| format!("unknown bank statement {bank}/{statement_number}"))?;
+    if statement_number.parse::<u32>()? < 100 {
+        return Err("initial statements do not have monthly reconciliation movements".into());
+    }
+    let month = &selected.start_date[..7];
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let statement_movements = load_statement_movements(
+        statement_movements_path,
+        bank,
+        statement_number,
+        &document_sides,
+    )?;
+    let accounting_movements = load_accounting_movements(
+        accounting_movements_path,
+        bank,
+        month,
+        &selected.currency,
+        &document_sides,
+    )?;
+
+    let mut account_index: HashMap<MatchKey, Vec<usize>> = HashMap::new();
+    for (index, movement) in accounting_movements.iter().enumerate() {
+        if let Some(key) = movement.match_key() {
+            account_index.entry(key).or_default().push(index);
+        }
+    }
+    let mut statement_candidates = vec![Vec::new(); statement_movements.len()];
+    let mut accounting_candidates = vec![Vec::new(); accounting_movements.len()];
+    for (statement_index, statement_movement) in statement_movements.iter().enumerate() {
+        if let Some(key) = statement_movement.match_key() {
+            if let Some(candidates) = account_index.get(&key) {
+                for accounting_index in candidates {
+                    let accounting_index = *accounting_index;
+                    statement_candidates[statement_index].push(accounting_index);
+                    accounting_candidates[accounting_index].push(statement_index);
+                }
+            }
+        }
+    }
+
+    let mut statement_matches = vec![None; statement_movements.len()];
+    let mut accounting_matched = vec![false; accounting_movements.len()];
+    for (statement_index, candidates) in statement_candidates.iter().enumerate() {
+        if let [accounting_index] = candidates.as_slice() {
+            if accounting_candidates[*accounting_index].len() == 1 {
+                statement_matches[statement_index] = Some(*accounting_index);
+                accounting_matched[*accounting_index] = true;
+            }
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(REPORT_HEADERS)?;
+    for (index, movement) in statement_movements.iter().enumerate() {
+        if let Some(accounting_index) = statement_matches[index] {
+            movement.write(
+                bank,
+                statement_number,
+                Some(&accounting_movements[accounting_index]),
+                "CANCELADO",
+                "COINCIDE",
+                &mut writer,
+            )?;
+        } else {
+            let result = if statement_candidates[index].is_empty() {
+                "SIN_COINCIDENCIA"
+            } else {
+                "AMBIGUO"
+            };
+            movement.write(
+                bank,
+                statement_number,
+                None,
+                "PENDIENTE",
+                result,
+                &mut writer,
+            )?;
+        }
+    }
+    for (index, movement) in accounting_movements.iter().enumerate() {
+        if accounting_matched[index] {
+            continue;
+        }
+        let result = if accounting_candidates[index].is_empty() {
+            "SIN_COINCIDENCIA"
+        } else {
+            "AMBIGUO"
+        };
+        movement.write_pending(bank, statement_number, result, &mut writer)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
