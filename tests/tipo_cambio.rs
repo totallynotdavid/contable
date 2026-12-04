@@ -111,3 +111,99 @@ fn mantiene_tipos_de_cambio() {
     assert!(!zero.status.success());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn resuelve_tipos_de_conversion_sin_convertir_importes() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-resolver-cambio-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("rates.csv");
+    fs::write(
+        &path,
+        "date,currency,buy,sell\n2024-02-28,US,3.60,3.65\n2024-02-29,US,3.70,3.75\n",
+    )
+    .unwrap();
+
+    let daily = |kind: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["tipo-cambio", "resolver", kind])
+            .arg(&path)
+            .args(["2024-02-29", "US"])
+            .output()
+            .unwrap()
+    };
+    let buy = daily("M");
+    assert!(buy.status.success());
+    assert_eq!(
+        String::from_utf8(buy.stdout).unwrap(),
+        "type,date,rate_date,currency,selection,rate\nM,2024-02-29,2024-02-29,US,buy,3.70\n"
+    );
+
+    let sell = daily("V");
+    assert!(sell.status.success());
+    assert!(
+        String::from_utf8(sell.stdout)
+            .unwrap()
+            .ends_with("V,2024-02-29,2024-02-29,US,sell,3.75\n")
+    );
+
+    let alternate = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["tipo-cambio", "resolver", "F"])
+        .arg(&path)
+        .args(["2024-02-29", "US", "2024-02-28", "buy"])
+        .output()
+        .unwrap();
+    assert!(alternate.status.success());
+    assert_eq!(
+        String::from_utf8(alternate.stdout).unwrap(),
+        "type,date,rate_date,currency,selection,rate\nF,2024-02-29,2024-02-28,US,buy,3.60\n"
+    );
+
+    let custom = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["tipo-cambio", "resolver", "C", "2024-02-29", "US", "3.74"])
+        .output()
+        .unwrap();
+    assert!(custom.status.success());
+    assert_eq!(
+        String::from_utf8(custom.stdout).unwrap(),
+        "type,date,rate_date,currency,selection,rate\nC,2024-02-29,,US,custom,3.74\n"
+    );
+
+    let missing = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["tipo-cambio", "resolver", "F"])
+        .arg(&path)
+        .args(["2024-02-29", "US", "2024-03-01", "sell"])
+        .output()
+        .unwrap();
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("exchange rate not found"));
+
+    let invalid_side = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["tipo-cambio", "resolver", "F"])
+        .arg(&path)
+        .args(["2024-02-29", "US", "2024-02-28", "mid"])
+        .output()
+        .unwrap();
+    assert!(!invalid_side.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_side.stderr)
+            .contains("rate selection must be buy or sell")
+    );
+
+    let invalid_custom = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["tipo-cambio", "resolver", "C", "2024-02-29", "US", "0"])
+        .output()
+        .unwrap();
+    assert!(!invalid_custom.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_custom.stderr).contains("rate must be a positive decimal")
+    );
+
+    fs::remove_dir_all(dir).unwrap();
+}

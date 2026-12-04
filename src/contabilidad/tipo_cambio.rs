@@ -93,6 +93,87 @@ fn positive_decimal(value: &str) -> bool {
         && value.bytes().any(|b| matches!(b, b'1'..=b'9'))
 }
 
+fn resolver_tasa(
+    path: &Path,
+    date: &str,
+    currency: &str,
+    selection: &str,
+) -> Result<String, Box<dyn Error>> {
+    validate_key(date, currency)?;
+    let rate = rates(path)?
+        .into_iter()
+        .find(|rate| rate.0 == date && rate.1 == currency)
+        .ok_or("exchange rate not found")?;
+    match selection {
+        "buy" => Ok(rate.2),
+        "sell" => Ok(rate.3),
+        _ => Err("rate selection must be buy or sell".into()),
+    }
+}
+
+fn write_resolution(
+    out: impl Write,
+    kind: &str,
+    date: &str,
+    rate_date: &str,
+    currency: &str,
+    selection: &str,
+    value: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["type", "date", "rate_date", "currency", "selection", "rate"])?;
+    writer.write_record([kind, date, rate_date, currency, selection, value])?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn resolver_diario(
+    path: &Path,
+    kind: &str,
+    date: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let selection = match kind {
+        "M" => "buy",
+        "V" => "sell",
+        _ => return Err("conversion type must be M or V".into()),
+    };
+    let rate = resolver_tasa(path, date, currency, selection)?;
+    write_resolution(out, kind, date, date, currency, selection, &rate)
+}
+
+pub fn resolver_fecha(
+    path: &Path,
+    date: &str,
+    currency: &str,
+    rate_date: &str,
+    selection: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !valid_date(date) {
+        return Err("invalid date".into());
+    }
+    if !matches!(selection, "buy" | "sell") {
+        return Err("rate selection must be buy or sell".into());
+    }
+    let rate = resolver_tasa(path, rate_date, currency, selection)?;
+    write_resolution(out, "F", date, rate_date, currency, selection, &rate)
+}
+
+pub fn resolver_especial(
+    date: &str,
+    currency: &str,
+    rate: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_key(date, currency)?;
+    if !positive_decimal(rate) {
+        return Err("rate must be a positive decimal with at most seven fractional digits".into());
+    }
+    write_resolution(out, "C", date, "", currency, "custom", rate)
+}
+
 fn write_rates(out: impl Write, values: Vec<Rate>) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(["date", "currency", "buy", "sell"])?;
