@@ -1,4 +1,5 @@
 use crate::{
+    contabilidad::periodos,
     movements,
     vouchers::{self, column},
 };
@@ -161,32 +162,54 @@ pub(crate) fn valid_date(value: &str) -> bool {
 }
 
 pub fn agregar(
+    periods: &Path,
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    guardar(journal, voucher, accounts, false, None, out)
+    guardar(
+        journal,
+        voucher,
+        accounts,
+        Operacion::Agregar { periods },
+        out,
+    )
 }
 
 pub fn modificar(
+    periods: &Path,
     states: &Path,
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    guardar(journal, voucher, accounts, true, Some(states), out)
+    guardar(
+        journal,
+        voucher,
+        accounts,
+        Operacion::Modificar { periods, states },
+        out,
+    )
+}
+
+enum Operacion<'a> {
+    Agregar { periods: &'a Path },
+    Modificar { periods: &'a Path, states: &'a Path },
 }
 
 fn guardar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
-    replace: bool,
-    states: Option<&Path>,
+    operation: Operacion<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let (replace, periods, states) = match operation {
+        Operacion::Agregar { periods } => (false, periods, None),
+        Operacion::Modificar { periods, states } => (true, periods, Some(states)),
+    };
     let journal_data = fs::read(journal)?;
     let voucher_data = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
@@ -218,6 +241,12 @@ fn guardar(
     if !exists && replace {
         return Err("voucher not found".into());
     }
+    let date = column(&headers, "date")?;
+    let voucher_date = &first[date];
+    if !valid_date(voucher_date) {
+        return Err("invalid voucher date".into());
+    }
+    periodos::validar_abierto(periods, &voucher_date[..7])?;
     if replace {
         validate_edit_status(
             states.ok_or("status CSV required to modify a voucher")?,
@@ -306,25 +335,39 @@ pub fn consultar(
     voucher: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    seleccionar(journal, subjournal, voucher, true, out)
+    seleccionar(journal, subjournal, voucher, Seleccion::Consultar, out)
 }
 
 pub fn eliminar(
+    periods: &Path,
     journal: &Path,
     subjournal: &str,
     voucher: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    seleccionar(journal, subjournal, voucher, false, out)
+    seleccionar(
+        journal,
+        subjournal,
+        voucher,
+        Seleccion::Eliminar { periods },
+        out,
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Seleccion<'a> {
+    Consultar,
+    Eliminar { periods: &'a Path },
 }
 
 fn seleccionar(
     journal: &Path,
     subjournal: &str,
     voucher: &str,
-    include: bool,
+    selection: Seleccion<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let include = matches!(selection, Seleccion::Consultar);
     if subjournal.is_empty() || voucher.is_empty() {
         return Err("subjournal and voucher are required".into());
     }
@@ -332,6 +375,10 @@ fn seleccionar(
     let headers = reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
+    let date = match selection {
+        Seleccion::Consultar => None,
+        Seleccion::Eliminar { .. } => Some(column(&headers, "date")?),
+    };
     let mut matches = 0usize;
     let mut rows = Vec::new();
     for row in reader.records() {
@@ -339,6 +386,12 @@ fn seleccionar(
         let matched = &row[sub] == subjournal && &row[number] == voucher;
         if matched {
             matches += 1;
+            if let (Seleccion::Eliminar { periods }, Some(date)) = (selection, date) {
+                if !valid_date(&row[date]) {
+                    return Err("invalid voucher date".into());
+                }
+                periodos::validar_abierto(periods, &row[date][..7])?;
+            }
         }
         if matched == include {
             rows.push(row);
@@ -357,6 +410,7 @@ fn seleccionar(
 }
 
 pub fn finalizar(
+    periods: &Path,
     states: &Path,
     journal: &Path,
     accounts: &Path,
@@ -370,11 +424,7 @@ pub fn finalizar(
     let number = column(&headers, "voucher")?;
     let status = column(&headers, "status")?;
     let hash = column(&headers, "finalized_hash")?;
-    let date = if headers.iter().any(|name| name == "date") {
-        Some(column(&headers, "date")?)
-    } else {
-        None
-    };
+    let date = column(&headers, "date")?;
     let mut selected_date = None;
     let mut keys = HashSet::new();
     let mut rows = Vec::new();
@@ -394,12 +444,11 @@ pub fn finalizar(
                 return Err("voucher is not pending".into());
             }
             found = Some(rows.len());
-            if let Some(date) = date {
-                if !valid_date(&row[date]) {
-                    return Err("invalid voucher status date".into());
-                }
-                selected_date = Some(row[date].to_owned());
+            if !valid_date(&row[date]) {
+                return Err("invalid voucher status date".into());
             }
+            periodos::validar_abierto(periods, &row[date][..7])?;
+            selected_date = Some(row[date].to_owned());
             fields[status] = "F".to_owned();
         }
         rows.push(fields);
@@ -442,6 +491,7 @@ pub(crate) fn voucher_hash(data: &[u8]) -> String {
 }
 
 pub fn reabrir(
+    periods: &Path,
     states: &Path,
     subjournal: &str,
     voucher: &str,
@@ -453,6 +503,7 @@ pub fn reabrir(
     let number = column(&headers, "voucher")?;
     let status = column(&headers, "status")?;
     let hash = column(&headers, "finalized_hash")?;
+    let date = column(&headers, "date")?;
     let mut keys = HashSet::new();
     let mut found = false;
     let mut rows = Vec::new();
@@ -470,6 +521,10 @@ pub fn reabrir(
             if &row[status] != "F" {
                 return Err("voucher is not finalized".into());
             }
+            if !valid_date(&row[date]) {
+                return Err("invalid voucher status date".into());
+            }
+            periodos::validar_abierto(periods, &row[date][..7])?;
             found = true;
             fields[status] = "P".to_owned();
             fields[hash].clear();
