@@ -7,6 +7,7 @@ use std::{
 };
 
 pub mod estados_cuenta;
+pub mod movimientos_contables;
 
 const HEADERS: [&str; 2] = ["code", "name"];
 

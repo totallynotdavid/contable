@@ -30,7 +30,6 @@ const MOVEMENT_HEADERS: [&str; 8] = [
     "document_number",
     "amount",
 ];
-const BANK_DOCUMENTS: [&str; 6] = ["EN", "CH", "NA", "ND", "XA", "XC"];
 const REPORT_HEADERS: [&str; 12] = [
     "bank",
     "statement",
@@ -261,7 +260,7 @@ fn summarize_movements(
             .into());
         }
         let document_type = &row[5];
-        if !BANK_DOCUMENTS.contains(&document_type) {
+        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type) {
             return Err(format!(
                 "row {row_number}: unsupported bank document type {document_type}"
             )

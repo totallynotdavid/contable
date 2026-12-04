@@ -57,7 +57,11 @@ reconciliation categories. Its `estados_cuenta` child verifies native statement
 headers and movements against bank-account and Table 15 CSVs. It derives
 currency and movement side from those catalogs and compares header charges and
 credits with movement totals. It does not calculate the legacy final balance,
-accumulate accounting bank movements, match entries, or assign categories.
+match entries, or assign categories. Its `movimientos_contables` child derives
+the selected month's bank-ledger rows from validated journal CSV, using the
+configured bank ledger account and Table 15 side. It emits a CSV instead of
+persisting legacy reconciliation state; currency conversion and ambiguous
+bank-to-ledger mappings remain unsupported.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

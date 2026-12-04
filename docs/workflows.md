@@ -147,6 +147,32 @@ legacy program calculates the final balance but does not specify the formula;
 no formula is inferred here. The supplied bank-statement DBFs contain no rows,
 so historical result parity is unavailable.
 
+Accumulate accounting bank movements for a selected voucher month:
+
+```sh
+contable conciliacion acumular \
+  journal.csv accounts.csv bank-accounts.csv document-types.csv 2025-01 \
+  - - > accounting-bank-movements.csv
+```
+
+The optional cost-center and annex paths let the existing voucher validator
+check the full journal; use `-` when that catalog is not used. The command
+selects journal rows by voucher date where the account has
+`bank_reconciliation=S`. Each such account must map to one bank account through
+`ledger_account`. The journal currency must match the bank account currency;
+currency conversion is not available. The Table 15 side must match the journal
+side, and the document type must be one of `EN`, `CH`, `NA`, `ND`, `XA`, or
+`XC`.
+
+The output carries the voucher date and document date separately, plus the
+voucher key, sequence, bank, account, document reference, side, currency and
+amount. The journal must contain `document_type` and `document_number` columns
+for selected bank rows. If it has no `sequence` column, the command records each
+line's one-based position within its voucher. It writes a derived CSV and does
+not persist a control status or reconcile anything. The manual specifies month
+selection for accumulation but does not define stored status values or the
+meaning of legacy `BC_IMPORTB`; those fields are not inferred.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text

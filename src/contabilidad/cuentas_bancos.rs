@@ -104,6 +104,25 @@ pub(crate) fn load_currencies(path: &Path) -> Result<BTreeMap<String, String>, B
         .collect())
 }
 
+pub(crate) fn load_by_ledger_account(
+    path: &Path,
+) -> Result<BTreeMap<String, Vec<(String, String)>>, Box<dyn Error>> {
+    let accounts = read(path)?;
+    let mut by_ledger_account: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for (code, account) in accounts.rows {
+        let ledger_account = account.values[8].clone();
+        if ledger_account.is_empty() {
+            continue;
+        }
+        let currency = account.values[4].clone();
+        by_ledger_account
+            .entry(ledger_account)
+            .or_default()
+            .push((code, currency));
+    }
+    Ok(by_ledger_account)
+}
+
 fn validate_code(code: &str) -> Result<(), Box<dyn Error>> {
     if code.is_empty() || code.len() > 8 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err("bank account code must contain one to eight letters or digits".into());
