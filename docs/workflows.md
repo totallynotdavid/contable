@@ -216,8 +216,9 @@ the command with status 1 and no report.
 
 Manual pairs are applied first and reported as `CONCILIADO`, `CANCELADO`,
 `MANUAL`. The automatic matcher then runs on the remaining movements. The
-command reads the CSV and does not store the pairs, so supply it again on each
-run.
+command rejects a manual pair if the automatic matcher would already cancel
+either movement. It reads the CSV and does not store the pairs, so supply it
+again on each run.
 
 The manual matches cheques by bank, last four document digits and amount. For
 other document types, it says to compare bank, date and amount but does not say
@@ -230,6 +231,20 @@ unverified. The manual names `P` and `D` preliminary/definitive process modes,
 but this command only emits a preview CSV. It does not persist reconciliation
 state, carry pending rows into the next month, undo manual pairs, or assign
 Table 16 categories.
+
+Render a comparison CSV with Typst:
+
+```sh
+typst compile --root / \
+  --input data=reconciliation-preview.csv \
+  --input bank=011 --input statement=000101 \
+  reports/conciliacion.typ reconciliation.pdf
+```
+
+The report requires one bank and statement number and checks that every input
+row matches them. It displays the bank and accounting movements, both amounts,
+the status, and the match result. A header-only CSV renders an empty-state
+message.
 
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names

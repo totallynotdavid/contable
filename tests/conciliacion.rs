@@ -467,6 +467,41 @@ fn applies_manual_pairs_before_automatic_matching() {
 }
 
 #[test]
+fn rejects_manual_pair_that_automatic_matching_already_resolves() {
+    let dir = temp_dir();
+    let statements = concat!(
+        "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+        "011,000101,2025-01-01,2025-01-31,2025-01-31,0.00,50.00,\n",
+    );
+    let statement_movements = concat!(
+        "bank,statement,item,date,reference,document_type,document_number,amount\n",
+        "011,000101,1,2025-01-12,Deposit,EN,DEP-1,50.00\n",
+    );
+    let accounting_movements = concat!(
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+        "011,2025-01,2025-01-16,01,000003,0001,10401,MN,D,EN,DEP-1,2025-01-12,50.00\n",
+    );
+    let manual_pairs = dir.join("manual-pairs.csv");
+    fs::write(
+        &manual_pairs,
+        format!("{MANUAL_PAIR_HEADER}011,000101,1,01,000003,0001\n"),
+    )
+    .unwrap();
+    let output = compare_bank_statement(
+        &dir,
+        statements,
+        statement_movements,
+        accounting_movements,
+        Some(manual_pairs.to_str().unwrap()),
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(output.stdout.is_empty());
+    assert!(stderr.contains("manual pair selects a movement already matched automatically"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn rejects_invalid_manual_pairs() {
     let cases = [
         (
