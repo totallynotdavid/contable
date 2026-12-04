@@ -488,7 +488,7 @@ fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
     let states = dir.join("states.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
-    let original = "subjournal,voucher,status\n01,1,P\n01,2,F\n";
+    let original = "subjournal,voucher,status,finalized_hash\n01,1,P,\n01,2,F,old\n";
     fs::write(&states, original).unwrap();
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -517,7 +517,7 @@ fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
     assert_eq!(fs::read_to_string(&states).unwrap(), original);
     fs::write(
         &states,
-        "date,subjournal,voucher,status\n2024-03-02,01,1,P\n",
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-02,01,1,P,\n",
     )
     .unwrap();
     let mismatch = run("1");
@@ -585,9 +585,24 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
     };
     fs::write(
         &states,
-        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n",
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,P,\n",
     )
     .unwrap();
+    let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&states)
+        .arg(&journal)
+        .arg(&accounts)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(
+        finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized.stderr)
+    );
+    let finalized = String::from_utf8(finalized.stdout).unwrap();
+    fs::write(&states, &finalized).unwrap();
     let result = run();
     assert!(
         result.status.success(),
@@ -595,11 +610,7 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
         String::from_utf8_lossy(&result.stderr)
     );
     assert!(String::from_utf8(result.stdout).unwrap().contains("01,1,F"));
-    fs::write(
-        &states,
-        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n2024-03-02,01,2,P\n",
-    )
-    .unwrap();
+    fs::write(&states, format!("{finalized}2024-03-02,01,2,P,\n")).unwrap();
     let result = run();
     assert!(!result.status.success());
     assert!(result.stdout.is_empty());
@@ -608,11 +619,7 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
             .unwrap()
             .contains("pending voucher 01/2")
     );
-    fs::write(
-        &states,
-        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n2024-03-02,01,2,F\n",
-    )
-    .unwrap();
+    fs::write(&states, format!("{finalized}2024-03-02,01,2,F,missing\n")).unwrap();
     let result = run();
     assert!(!result.status.success());
     assert!(
@@ -620,18 +627,38 @@ fn verifica_mes_y_no_omite_comprobantes_pendientes() {
             .unwrap()
             .contains("missing details for voucher 01/2")
     );
+    fs::write(&states, &finalized).unwrap();
     fs::write(
-        &states,
-        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n",
+        &journal,
+        format!("{head}2024-03-01,01,1,PEN,101,D,20.00\n2024-03-01,01,1,PEN,201,H,20.00\n"),
     )
     .unwrap();
-    fs::write(&journal, format!("{head}2024-03-01,01,1,PEN,101,D,10.00\n")).unwrap();
     let result = run();
     assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
     assert!(
         String::from_utf8(result.stderr)
             .unwrap()
-            .contains("unbalanced voucher")
+            .contains("changed since finalization")
     );
+    let reopened = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "reabrir"])
+        .arg(&states)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(reopened.status.success());
+    fs::write(&states, reopened.stdout).unwrap();
+    let finalized_again = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&states)
+        .arg(&journal)
+        .arg(&accounts)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(finalized_again.status.success());
+    fs::write(&states, finalized_again.stdout).unwrap();
+    assert!(run().status.success());
     fs::remove_dir_all(dir).unwrap();
 }
