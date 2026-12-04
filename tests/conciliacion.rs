@@ -116,6 +116,7 @@ fn compare_bank_statement(
     statements: &str,
     statement_movements: &str,
     accounting_movements: &str,
+    manual_pairs: Option<&str>,
 ) -> Output {
     let banks = dir.join("bank-accounts.csv");
     let document_types = dir.join("document-types.csv");
@@ -147,20 +148,53 @@ fn compare_bank_statement(
     fs::write(&statement_file, statements).unwrap();
     fs::write(&statement_movement_file, statement_movements).unwrap();
     fs::write(&accounting_movement_file, accounting_movements).unwrap();
-    Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args([
-            "conciliacion",
-            "comparar",
-            banks.to_str().unwrap(),
-            document_types.to_str().unwrap(),
-            statement_file.to_str().unwrap(),
-            statement_movement_file.to_str().unwrap(),
-            accounting_movement_file.to_str().unwrap(),
-            "011",
-            "000101",
-        ])
-        .output()
-        .unwrap()
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command.args([
+        "conciliacion",
+        "comparar",
+        banks.to_str().unwrap(),
+        document_types.to_str().unwrap(),
+        statement_file.to_str().unwrap(),
+        statement_movement_file.to_str().unwrap(),
+        accounting_movement_file.to_str().unwrap(),
+        "011",
+        "000101",
+    ]);
+    if let Some(manual_pairs) = manual_pairs {
+        command.arg(manual_pairs);
+    }
+    command.output().unwrap()
+}
+
+const MANUAL_PAIR_STATEMENTS: &str = concat!(
+    "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+    "011,000101,2025-01-01,2025-01-31,2025-01-31,100.00,50.00,\n",
+);
+const MANUAL_PAIR_STATEMENT_MOVEMENTS: &str = concat!(
+    "bank,statement,item,date,reference,document_type,document_number,amount\n",
+    "011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.00\n",
+    "011,000101,2,2025-01-04,Cheque 1234,CH,1234,50.00\n",
+    "011,000101,3,2025-01-12,Depósito,EN,DEP-1,50.00\n",
+);
+const MANUAL_PAIR_ACCOUNTING_MOVEMENTS: &str = concat!(
+    "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+    "011,2025-01,2025-01-14,01,000001,0001,10401,MN,H,CH,00001234,,50.00\n",
+    "011,2025-01,2025-01-14,01,000002,0001,10401,MN,H,CH,99991234,,50.00\n",
+    "011,2025-01,2025-01-15,01,000003,0001,10401,MN,H,CH,00005678,,60.00\n",
+);
+const MANUAL_PAIR_HEADER: &str =
+    "bank,statement,statement_item,accounting_subjournal,accounting_voucher,accounting_sequence\n";
+
+fn compare_with_manual_pairs(dir: &std::path::Path, manual_pairs: &str) -> Output {
+    let manual_pair_file = dir.join("manual-pairs.csv");
+    fs::write(&manual_pair_file, manual_pairs).unwrap();
+    compare_bank_statement(
+        dir,
+        MANUAL_PAIR_STATEMENTS,
+        MANUAL_PAIR_STATEMENT_MOVEMENTS,
+        MANUAL_PAIR_ACCOUNTING_MOVEMENTS,
+        Some(manual_pair_file.to_str().unwrap()),
+    )
 }
 
 const STATEMENTS_WITH_INITIAL_AND_MONTHLY: &str = concat!(
@@ -347,8 +381,13 @@ fn compares_checks_by_last_four_digits_and_other_documents_by_document_date() {
         "011,2025-01,2025-01-15,01,000002,0001,10401,MN,H,ND,AB-1,2025-01-10,25.00\n",
         "011,2025-01,2025-01-16,01,000003,0001,10401,MN,D,EN,DEP-1,2025-01-12,300.00\n",
     );
-    let output =
-        compare_bank_statement(&dir, statements, statement_movements, accounting_movements);
+    let output = compare_bank_statement(
+        &dir,
+        statements,
+        statement_movements,
+        accounting_movements,
+        None,
+    );
     assert!(
         output.status.success(),
         "{}",
@@ -378,17 +417,113 @@ fn leaves_duplicate_reconciliation_candidates_pending_and_ambiguous() {
         "011,2025-01,2025-01-14,01,000001,0001,10401,MN,H,CH,00001234,,50.00\n",
         "011,2025-01,2025-01-14,01,000002,0001,10401,MN,H,CH,99991234,,50.00\n",
     );
-    let output =
-        compare_bank_statement(&dir, statements, statement_movements, accounting_movements);
+    for manual_pairs in [None, Some("-")] {
+        let output = compare_bank_statement(
+            &dir,
+            statements,
+            statement_movements,
+            accounting_movements,
+            manual_pairs,
+        );
+        assert!(
+            output.status.success(),
+            "{manual_pairs:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let report = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(report.lines().count(), 4, "{manual_pairs:?}");
+        assert_eq!(
+            report.matches(",PENDIENTE,AMBIGUO").count(),
+            3,
+            "{manual_pairs:?}"
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn applies_manual_pairs_before_automatic_matching() {
+    let dir = temp_dir();
+    let output = compare_with_manual_pairs(
+        &dir,
+        &format!("{MANUAL_PAIR_HEADER}011,000101,1,01,000002,0001\n"),
+    );
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let report = String::from_utf8(output.stdout).unwrap();
-    assert_eq!(report.lines().count(), 4);
-    assert_eq!(report.matches(",PENDIENTE,AMBIGUO").count(), 3);
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        concat!(
+            "bank,statement,row_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,status,match_result\n",
+            "011,000101,CONCILIADO,1,2025-01-03,H,CH,1234,50.00,01,000002,0001,2025-01-14,H,CH,99991234,,50.00,CANCELADO,MANUAL\n",
+            "011,000101,CONCILIADO,2,2025-01-04,H,CH,1234,50.00,01,000001,0001,2025-01-14,H,CH,00001234,,50.00,CANCELADO,COINCIDE\n",
+            "011,000101,ESTADO,3,2025-01-12,D,EN,DEP-1,50.00,,,,,,,,,,PENDIENTE,SIN_COINCIDENCIA\n",
+            "011,000101,CONTABLE,,,,,,,01,000003,0001,2025-01-15,H,CH,00005678,,60.00,PENDIENTE,SIN_COINCIDENCIA\n",
+        )
+    );
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rejects_invalid_manual_pairs() {
+    let cases = [
+        (
+            "malformed header",
+            "bank,statement,item,subjournal,voucher,sequence\n011,000101,1,01,000002,0001\n",
+            "invalid manual reconciliation pair columns",
+        ),
+        (
+            "amount mismatch",
+            "011,000101,1,01,000003,0001\n",
+            "row 2: statement amount 50.00 differs from accounting amount 60.00",
+        ),
+        (
+            "side mismatch",
+            "011,000101,3,01,000001,0001\n",
+            "row 2: statement side D differs from accounting side H",
+        ),
+        (
+            "other statement",
+            "011,000102,1,01,000002,0001\n",
+            "row 2: manual pair statement 011/000102 differs from selected statement 011/000101",
+        ),
+        (
+            "stale statement item",
+            "011,000101,9,01,000002,0001\n",
+            "row 2: statement item 9 is not in statement 011/000101",
+        ),
+        (
+            "stale accounting movement",
+            "011,000101,1,01,000099,0001\n",
+            "row 2: accounting movement 01/000099/0001 is not a bank 011 movement in the statement month",
+        ),
+        (
+            "duplicate statement item",
+            "011,000101,1,01,000001,0001\n011,000101,1,01,000002,0001\n",
+            "row 3: statement item 1 appears in more than one manual pair",
+        ),
+        (
+            "duplicate accounting movement",
+            "011,000101,1,01,000001,0001\n011,000101,2,01,000001,0001\n",
+            "row 3: accounting movement 01/000001/0001 appears in more than one manual pair",
+        ),
+    ];
+    for (name, rows, error) in cases {
+        let dir = temp_dir();
+        let manual_pairs = if rows.starts_with("bank,") {
+            rows.to_owned()
+        } else {
+            format!("{MANUAL_PAIR_HEADER}{rows}")
+        };
+        let output = compare_with_manual_pairs(&dir, &manual_pairs);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{name}: {stderr}");
+        assert!(output.stdout.is_empty(), "{name}");
+        assert!(stderr.contains(error), "{name}: {stderr}");
+        fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 #[test]
@@ -406,8 +541,13 @@ fn keeps_equal_amounts_on_opposite_bank_sides_unmatched() {
         "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
         "011,2025-01,2025-01-10,01,000001,0001,10401,MN,D,EN,EN-1,2025-01-10,50.00\n",
     );
-    let output =
-        compare_bank_statement(&dir, statements, statement_movements, accounting_movements);
+    let output = compare_bank_statement(
+        &dir,
+        statements,
+        statement_movements,
+        accounting_movements,
+        None,
+    );
     assert!(
         output.status.success(),
         "{}",
