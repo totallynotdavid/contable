@@ -138,6 +138,36 @@ fn maintains_closing_rules_against_the_chart() {
     assert!(filtered.contains("001,02,Cerrar ventas,001,T,701102,801101,2"));
     assert!(!filtered.contains("Omitir venta ajustada"));
 
+    let emit_input = fs::read(&path).unwrap();
+    let emitted = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["asientos-cierre", "emitir"])
+        .arg(&path)
+        .arg("1")
+        .output()
+        .unwrap();
+    assert!(
+        emitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&emitted.stderr)
+    );
+    assert_eq!(fs::read(&path).unwrap(), emit_input);
+    assert_eq!(
+        String::from_utf8(emitted.stdout).unwrap(),
+        "sequence,rule,description,voucher,operation,account,target_account\n001,01,Cerrar ventas,001,T,70X,801101\n001,02,Cerrar ventas,001,T,701102,801101\n"
+    );
+    let missing_sequence = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["asientos-cierre", "emitir"])
+        .arg(&path)
+        .arg("013")
+        .output()
+        .unwrap();
+    assert!(!missing_sequence.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing_sequence.stderr)
+            .contains("closing sequence 013 not found")
+    );
+    assert!(missing_sequence.stdout.is_empty());
+
     let invalid_target = add(&["003", "01", "Cuenta título", "003", "T", "701101", "999999"]);
     assert!(!invalid_target.status.success());
     assert!(String::from_utf8_lossy(&invalid_target.stderr).contains("title account"));
