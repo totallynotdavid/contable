@@ -139,7 +139,8 @@ contable comprobantes agregar periods.csv journal.csv voucher.csv accounts.csv >
 ```
 
 The voucher CSV has the same columns, in the same order, as the journal. It
-must contain one voucher and one currency. The command rejects an existing
+must contain one voucher. It may contain rows in multiple currencies; each
+currency group must balance independently. The command rejects an existing
 voucher number in the same subjournal, rejects dates in closed months, and
 validates the combined journal. Write to a different file: shell redirection to
 the input would erase it before the command reads it. Add the voucher's pending
@@ -239,8 +240,9 @@ contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv a
 The status file must contain the voucher as pending (`P`), with a blank
 `finalized_hash` and a `date` matching the replacement lines. A finalized voucher
 must be reopened first. The month must also be open. The replacement must use
-the same subjournal and voucher number, contain one currency, and balance. The
-command validates the resulting journal and leaves the input unchanged.
+the same subjournal and voucher number. Each currency group must balance
+independently. The command validates the resulting journal and leaves the input
+unchanged.
 
 Finalize a pending voucher using a status CSV with columns
 `date,subjournal,voucher,status,finalized_hash`:

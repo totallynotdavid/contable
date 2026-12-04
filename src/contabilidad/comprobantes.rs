@@ -330,7 +330,6 @@ fn guardar_datos(
     let headers = journal_reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let mut voucher_reader = csv::Reader::from_reader(voucher_data);
     if voucher_reader.headers()? != &headers {
         return Err("journal and voucher columns must match in order".into());
@@ -341,9 +340,9 @@ fn guardar_datos(
     let key = (&first[sub], &first[number]);
     if voucher_rows
         .iter()
-        .any(|row| (&row[sub], &row[number]) != key || row[currency] != first[currency])
+        .any(|row| (&row[sub], &row[number]) != key)
     {
-        return Err("input must contain one voucher in one currency".into());
+        return Err("input must contain one voucher".into());
     }
     let exists = journal_rows
         .iter()
