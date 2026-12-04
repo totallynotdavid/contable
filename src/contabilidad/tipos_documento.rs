@@ -6,9 +6,33 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 3] = ["table", "code", "name"];
+const HEADERS: [&str; 4] = ["table", "code", "name", "side"];
 
-type DocumentTypes = BTreeMap<(String, String), String>;
+type DocumentTypes = BTreeMap<(String, String), (String, String)>;
+
+fn split_bank_type(raw: &str, row_number: usize) -> Result<(String, String), Box<dyn Error>> {
+    let description: Vec<_> = raw.chars().collect();
+    let side_index = description
+        .iter()
+        .rposition(|character| !character.is_whitespace())
+        .ok_or_else(|| format!("row {row_number}: bank document type has no debit/credit side"))?;
+    if !(58..60).contains(&side_index) {
+        return Err(format!(
+            "row {row_number}: bank document type debit/credit side must be D or H in character 59 or 60"
+        )
+        .into());
+    }
+    let side = description[side_index];
+    if !matches!(side, 'D' | 'H') {
+        return Err(format!("row {row_number}: bank document type side must be D or H").into());
+    }
+    let name = description[..side_index]
+        .iter()
+        .collect::<String>()
+        .trim_end()
+        .to_owned();
+    Ok((name, side.to_string()))
+}
 
 fn parse(data: &[u8]) -> Result<DocumentTypes, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
@@ -21,15 +45,26 @@ fn parse(data: &[u8]) -> Result<DocumentTypes, Box<dyn Error>> {
         let row = row?;
         let row_number = index + 2;
         if row.len() != HEADERS.len() {
-            return Err(format!("row {row_number}: expected three document type fields").into());
+            return Err(format!("row {row_number}: expected four document type fields").into());
         }
         let table = row[0].to_owned();
         let code = row[1].to_owned();
         let name = row[2].to_owned();
+        let side = row[3].to_owned();
         if !matches!(table.as_str(), "06" | "15") || code.is_empty() || name.trim().is_empty() {
             return Err(format!("row {row_number}: invalid document type").into());
         }
-        if types.insert((table.clone(), code.clone()), name).is_some() {
+        if (table == "06" && !side.is_empty())
+            || (table == "15" && !matches!(side.as_str(), "D" | "H"))
+        {
+            return Err(
+                format!("row {row_number}: invalid document type side for table {table}").into(),
+            );
+        }
+        if types
+            .insert((table.clone(), code.clone()), (name, side))
+            .is_some()
+        {
             return Err(format!("duplicate document type {table}/{code}").into());
         }
     }
@@ -53,7 +88,7 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let is_deleted = column(&headers, "_deleted")?;
     let table = column(&headers, "TCOD")?;
     let code = column(&headers, "TCLAVE")?;
-    let name = column(&headers, "TDESCRI")?;
+    let description = column(&headers, "TDESCRI")?;
     let mut types = DocumentTypes::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -63,19 +98,27 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
         let row_number = index + 2;
         let table = row[table].to_owned();
         let code = row[code].to_owned();
-        let name = row[name].to_owned();
+        let raw_description = row[description].as_ref();
+        let (name, side) = if table == "15" {
+            split_bank_type(raw_description, row_number)?
+        } else {
+            (raw_description.trim_end().to_owned(), String::new())
+        };
         if code.is_empty() || name.trim().is_empty() {
             return Err(format!("row {row_number}: invalid document type").into());
         }
-        if types.insert((table.clone(), code.clone()), name).is_some() {
+        if types
+            .insert((table.clone(), code.clone()), (name, side))
+            .is_some()
+        {
             return Err(format!("duplicate document type {table}/{code}").into());
         }
     }
 
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
-    for ((table, code), name) in types {
-        writer.write_record([table, code, name])?;
+    for ((table, code), (name, side)) in types {
+        writer.write_record([table, code, name, side])?;
     }
     writer.flush()?;
     Ok(())
