@@ -366,6 +366,9 @@ contable tipo-cambio modificar rates-new.csv 2024-02-29 US 3.72 3.77 > rates-upd
 contable tipo-cambio eliminar rates-updated.csv 2024-02-29 US > rates-deleted.csv
 contable tipo-cambio consultar rates-new.csv 2024-02-29 US
 contable tipo-cambio emitir rates-new.csv 2024-02-29
+contable tipo-cambio resolver M rates-new.csv 2024-02-29 US
+contable tipo-cambio resolver F rates-new.csv 2024-02-29 US 2024-02-28 sell
+contable tipo-cambio resolver C 2024-02-29 US 3.74
 ```
 
 Rates are positive decimals with up to seven fractional digits. Each date and
@@ -374,7 +377,10 @@ and write CSV to standard output. Keep output in a different file from the
 input. `US` stores a daily rate. `UZ` stores a closing rate and must use the
 last day of the month. A rate for the first day of each month is required for
 month-end close, and consolidation checks for it before recording period state.
-Voucher currency conversion is not implemented. `emitir` prints each rate for
+`resolver` emits the rate selected by Table 17: `M` selects `buy`, `V` selects
+`sell`, `F` selects `buy` or `sell` for the supplied rate date, and `C` reports
+the supplied special rate. It selects a rate only; voucher amounts are not
+converted. `emitir` prints each rate for
 the requested date in currency order. It fails when the date has no rates.
 
 Maintain the year-end closing rules from Table 07 in a CSV:
