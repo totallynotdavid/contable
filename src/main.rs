@@ -115,7 +115,15 @@ fn main() {
             }
         }
     }
-    let result = if (args.len() == 4 || args.len() == 5)
+    let result = if args.len() == 7 && args[1] == "plan-cuentas" && args[2] == "agregar" {
+        contabilidad::plan_de_cuentas::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if (args.len() == 4 || args.len() == 5)
         && args[1] == "plan-cuentas"
         && args[2] == "consultar"
     {
@@ -150,7 +158,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
+            "usage: contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
         );
         std::process::exit(2);
     };

@@ -60,3 +60,53 @@ pub fn consultar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dy
     writer.flush()?;
     Ok(())
 }
+
+pub fn agregar(
+    path: &Path,
+    account: &str,
+    description: &str,
+    kind: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if account.is_empty() || account.len() > 8 || !account.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("account code must contain one to eight digits".into());
+    }
+    if description.trim().is_empty() {
+        return Err("account name is required".into());
+    }
+    if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "X") {
+        return Err("invalid account type".into());
+    }
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let typ = column(&headers, "type")?;
+    let mut rows = Vec::new();
+    let mut codes = HashSet::new();
+    for row in reader.records() {
+        let row = row?;
+        if row[code].is_empty() || row[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !codes.insert(row[code].to_owned()) {
+            return Err(format!("duplicate account {}", &row[code]).into());
+        }
+        rows.push(row);
+    }
+    if codes.contains(account) {
+        return Err(format!("duplicate account {account}").into());
+    }
+    let mut new_row = vec![""; headers.len()];
+    new_row[code] = account;
+    new_row[name] = description;
+    new_row[typ] = kind;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(&row)?;
+    }
+    writer.write_record(new_row)?;
+    writer.flush()?;
+    Ok(())
+}

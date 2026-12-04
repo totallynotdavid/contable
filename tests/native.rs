@@ -186,3 +186,45 @@ fn consulta_plan_de_cuentas_by_name_and_code() {
     assert!(result.stdout.is_empty());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn agrega_cuenta_sin_sobrescribir_el_plan() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-agregar-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let original = "code,name,type\n101,Caja,A\n";
+    fs::write(&accounts, original).unwrap();
+    let run = |code: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["plan-cuentas", "agregar"])
+            .arg(&accounts)
+            .args([code, "Caja chica", "A"])
+            .output()
+            .unwrap()
+    };
+    let result = run("102");
+    assert!(result.status.success());
+    assert!(
+        String::from_utf8(result.stdout)
+            .unwrap()
+            .contains("102,Caja chica,A")
+    );
+    assert_eq!(fs::read_to_string(&accounts).unwrap(), original);
+    let result = run("101");
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("duplicate account")
+    );
+    assert!(!run("123456789").status.success());
+    fs::remove_dir_all(dir).unwrap();
+}

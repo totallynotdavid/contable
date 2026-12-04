@@ -7,6 +7,16 @@ with columns `date,subjournal,voucher,currency,account,side,amount`. Dates use
 `+` for debit, and `H` or `-` for credit. Amounts have at most two decimal
 places. Keep each company and accounting year in separate files.
 
+Create an account by writing a new chart file:
+
+```sh
+contable plan-cuentas agregar accounts.csv 101103 "Caja chica" A > accounts-new.csv
+```
+
+The command accepts a one-to-eight-digit code and rejects duplicate codes. It
+leaves the input file unchanged. Write output to a different file; shell
+redirection to the input file would erase it before the command reads it.
+
 Look up accounts by code or name. Omit the search term to list all accounts:
 
 ```sh
