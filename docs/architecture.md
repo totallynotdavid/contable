@@ -64,12 +64,13 @@ persisting legacy reconciliation state; currency conversion and ambiguous
 bank-to-ledger mappings remain unsupported. Its `proceso` child compares one
 validated bank statement with those accounting movements. It first applies the
 optional manual-pairs CSV, after checking each pair's selectors, uniqueness,
-amount and side. It then runs the automatic matcher on the remaining
-movements, cancels only mutually unique matches and leaves duplicates pending. For non-cheques it uses
-document date, a native choice because the manual does not identify which
-accounting date field the legacy matcher reads. It also requires debit/credit
-side equality. Preliminary/definitive state, carry-forward, and Table 16
-category assignment remain unimplemented.
+amount, side, and pending status. It then runs the automatic matcher on the
+remaining movements. It cancels only mutually unique matches and leaves
+duplicates pending. For non-cheques it uses document date, a native choice
+because the manual does not identify which accounting date field the legacy
+matcher reads. It also requires debit/credit side equality. Preliminary and
+definitive state, carry-forward, and Table 16 category assignment remain
+unimplemented.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the
@@ -105,4 +106,6 @@ exported chart as a PDF. [libro-diario.typ](../reports/libro-diario.typ) and
 consolidated analytical balances.
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
-annex-balance CSVs. All report templates use Typst to produce PDFs.
+annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
+bank reconciliation comparison CSV. All report templates use Typst to produce
+PDFs.
