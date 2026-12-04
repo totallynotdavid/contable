@@ -92,6 +92,13 @@ fn validate_account_entries(
             return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
         }
         if !center.is_empty() {
+            if !settings.requires_cost_center {
+                return Err(format!(
+                    "row {}: account {code} is not configured for cost centers",
+                    i + 2
+                )
+                .into());
+            }
             let centers = cost_centers
                 .as_ref()
                 .ok_or("cost center CSV is required for journal entries with cost centers")?;

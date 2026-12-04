@@ -1,6 +1,8 @@
 use crate::vouchers::column;
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 
+const MAX_DESCRIPTION_CHARS: usize = 60;
+
 pub(crate) fn load_centers(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -29,6 +31,9 @@ fn validate(code: &str, name: &str) -> Result<(), Box<dyn Error>> {
     }
     if name.trim().is_empty() {
         return Err("cost center name is required".into());
+    }
+    if name.chars().count() > MAX_DESCRIPTION_CHARS {
+        return Err("cost center name must contain at most 60 characters".into());
     }
     Ok(())
 }
@@ -66,9 +71,7 @@ pub fn modificar(
     name: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if name.trim().is_empty() {
-        return Err("cost center name is required".into());
-    }
+    validate(code, name)?;
     let mut centers = load_centers(&std::fs::read(path)?)?;
     let current = centers.get_mut(code).ok_or("unknown cost center")?;
     *current = name.to_owned();
