@@ -111,6 +111,58 @@ fn accumulate_bank_movements(dir: &std::path::Path, journal: &str, month: &str) 
         .unwrap()
 }
 
+fn compare_bank_statement(
+    dir: &std::path::Path,
+    statements: &str,
+    statement_movements: &str,
+    accounting_movements: &str,
+) -> Output {
+    let banks = dir.join("bank-accounts.csv");
+    let document_types = dir.join("document-types.csv");
+    let statement_file = dir.join("statements.csv");
+    let statement_movement_file = dir.join("statement-movements.csv");
+    let accounting_movement_file = dir.join("accounting-movements.csv");
+    fs::write(
+        &banks,
+        concat!(
+            "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
+            "011,Cuenta corriente,Banco,123456,MN,002,1,,10401\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &document_types,
+        concat!(
+            "table,code,name,side\n",
+            "15,CH,Cheque,H\n",
+            "15,ND,Nota de débito,H\n",
+            "15,EN,Entrega,D\n",
+            "15,NA,Nota de abono,D\n",
+            "15,XA,Extorno abono,D\n",
+            "15,XC,Extorno cargo,H\n",
+            "06,FA,Factura,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(&statement_file, statements).unwrap();
+    fs::write(&statement_movement_file, statement_movements).unwrap();
+    fs::write(&accounting_movement_file, accounting_movements).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "comparar",
+            banks.to_str().unwrap(),
+            document_types.to_str().unwrap(),
+            statement_file.to_str().unwrap(),
+            statement_movement_file.to_str().unwrap(),
+            accounting_movement_file.to_str().unwrap(),
+            "011",
+            "000101",
+        ])
+        .output()
+        .unwrap()
+}
+
 const STATEMENTS_WITH_INITIAL_AND_MONTHLY: &str = concat!(
     "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
     "011,000001,2024-12-31,2024-12-31,2024-12-31,,,1000.00\n",
@@ -273,5 +325,96 @@ fn rejects_bank_journal_amounts_in_a_different_currency() {
         String::from_utf8_lossy(&output.stderr)
             .contains("differs from bank account 011 currency MN; conversion is unavailable")
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn compares_checks_by_last_four_digits_and_other_documents_by_document_date() {
+    let dir = temp_dir();
+    let statements = concat!(
+        "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+        "011,000101,2025-01-01,2025-01-31,2025-01-31,75.25,300.00,\n",
+    );
+    let statement_movements = concat!(
+        "bank,statement,item,date,reference,document_type,document_number,amount\n",
+        "011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.25\n",
+        "011,000101,2,2025-01-10,Comisión,ND,AB-1,25.00\n",
+        "011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00\n",
+    );
+    let accounting_movements = concat!(
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+        "011,2025-01,2025-01-14,01,000001,0001,10401,MN,H,CH,00001234,2025-01-20,50.25\n",
+        "011,2025-01,2025-01-15,01,000002,0001,10401,MN,H,ND,AB-1,2025-01-10,25.00\n",
+        "011,2025-01,2025-01-16,01,000003,0001,10401,MN,D,EN,DEP-1,2025-01-12,300.00\n",
+    );
+    let output =
+        compare_bank_statement(&dir, statements, statement_movements, accounting_movements);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(report.lines().count(), 4);
+    assert_eq!(report.matches(",CANCELADO,COINCIDE").count(), 3);
+    assert!(report.contains("00001234,2025-01-20,50.25,CANCELADO,COINCIDE"));
+    assert!(report.contains("AB-1,2025-01-10,25.00,CANCELADO,COINCIDE"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn leaves_duplicate_reconciliation_candidates_pending_and_ambiguous() {
+    let dir = temp_dir();
+    let statements = concat!(
+        "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+        "011,000101,2025-01-01,2025-01-31,2025-01-31,50.00,0.00,\n",
+    );
+    let statement_movements = concat!(
+        "bank,statement,item,date,reference,document_type,document_number,amount\n",
+        "011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.00\n",
+    );
+    let accounting_movements = concat!(
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+        "011,2025-01,2025-01-14,01,000001,0001,10401,MN,H,CH,00001234,,50.00\n",
+        "011,2025-01,2025-01-14,01,000002,0001,10401,MN,H,CH,99991234,,50.00\n",
+    );
+    let output =
+        compare_bank_statement(&dir, statements, statement_movements, accounting_movements);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(report.lines().count(), 4);
+    assert_eq!(report.matches(",PENDIENTE,AMBIGUO").count(), 3);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn keeps_equal_amounts_on_opposite_bank_sides_unmatched() {
+    let dir = temp_dir();
+    let statements = concat!(
+        "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+        "011,000101,2025-01-01,2025-01-31,2025-01-31,50.00,0.00,\n",
+    );
+    let statement_movements = concat!(
+        "bank,statement,item,date,reference,document_type,document_number,amount\n",
+        "011,000101,1,2025-01-10,Debit note,ND,ND-1,50.00\n",
+    );
+    let accounting_movements = concat!(
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+        "011,2025-01,2025-01-10,01,000001,0001,10401,MN,D,EN,EN-1,2025-01-10,50.00\n",
+    );
+    let output =
+        compare_bank_statement(&dir, statements, statement_movements, accounting_movements);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(report.lines().count(), 3);
+    assert_eq!(report.matches(",PENDIENTE,SIN_COINCIDENCIA").count(), 2);
     fs::remove_dir_all(dir).unwrap();
 }
