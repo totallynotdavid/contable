@@ -91,7 +91,17 @@ does not establish legacy deletion behavior. The native file does not yet store
 document type, person type, domestic or foreign status, or personal and address
 details from the `CAO` supplement table. Journal entries do not yet reference
 annexes, so deletion cannot check journal references. The §4.2.2 printed annex
-report is also not implemented yet.
+report can be rendered from the native annex list:
+
+```sh
+contable anexos listar /tmp/annexes.csv /tmp/annex-types.csv > /tmp/annexes-report.csv
+typst compile --root / --input data=/tmp/annexes-report.csv \
+  reports/anexos.typ /tmp/anexos.pdf
+```
+
+The template displays the fields stored in the native annex CSV and ignores
+listing and preserved legacy columns. Parity with the §4.2.2 legacy report is
+unverified.
 
 Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional
