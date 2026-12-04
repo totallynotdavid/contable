@@ -301,6 +301,16 @@ fn configures_account_destinations_and_manual_entry_rules() {
         "date,subjournal,voucher,currency,account,side,amount\n",
     )
     .unwrap();
+    let make_title = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["plan-cuentas", "modificar"])
+        .arg(&fixed)
+        .arg(&journal)
+        .args(["101", "Costo título", "X"])
+        .output()
+        .unwrap();
+    assert!(!make_title.status.success());
+    assert!(String::from_utf8_lossy(&make_title.stderr).contains("posting settings"));
+
     let delete_destination = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["plan-cuentas", "eliminar"])
         .arg(&fixed)
