@@ -11,19 +11,31 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod detalle;
+
 pub fn run(
     journal: &Path,
     accounts: &Path,
     totals: bool,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<bool, Box<dyn Error>> {
     let accounts = fs::read(accounts)?;
     let journal = fs::read(journal)?;
     let cost_centers = cost_centers.map(fs::read).transpose()?;
+    let annexes = annexes.map(fs::read).transpose()?;
+    let document_types = document_types.map(fs::read).transpose()?;
     let legacy_accounts = translate_accounts(&accounts)?;
     let legacy_journal = translate_journal(&journal)?;
-    validate_account_types_with_cost_centers(&accounts, &journal, cost_centers.as_deref())?;
+    validate_account_types_with_references(
+        &accounts,
+        &journal,
+        cost_centers.as_deref(),
+        annexes.as_deref(),
+        document_types.as_deref(),
+    )?;
     if totals {
         movements::summarize_bytes(&legacy_journal, &legacy_accounts, out)?;
         Ok(true)
@@ -38,6 +50,17 @@ pub(crate) fn validate_account_types_with_cost_centers(
     cost_centers: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
     validate_account_entries(accounts, journal, EntrySource::Existing, cost_centers)
+}
+
+pub(crate) fn validate_account_types_with_references(
+    accounts: &[u8],
+    journal: &[u8],
+    cost_centers: Option<&[u8]>,
+    annexes: Option<&[u8]>,
+    document_types: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    validate_account_types_with_cost_centers(accounts, journal, cost_centers)?;
+    detalle::validar(accounts, journal, annexes, document_types)
 }
 
 fn validate_manual_entries(
@@ -208,6 +231,8 @@ pub fn agregar(
     voucher: &Path,
     accounts: &Path,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let merged = guardar(
@@ -215,6 +240,8 @@ pub fn agregar(
         voucher,
         accounts,
         cost_centers,
+        annexes,
+        document_types,
         Operacion::Agregar { periods },
     )?;
     let mut out = out;
@@ -231,12 +258,16 @@ pub fn agregar_automatico(
     journal_out: &Path,
     numbering_out: &Path,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
     let voucher_template = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
     let numbering_data = super::numeracion_comprobantes::read_or_empty(numbering)?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
     let (voucher_number, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
@@ -245,11 +276,15 @@ pub fn agregar_automatico(
         &numbered_voucher,
         &account_data,
         cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
         Operacion::Agregar { periods },
     )?;
     let input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering]
         .into_iter()
         .chain(cost_centers)
+        .chain(annexes)
+        .chain(document_types)
         .collect();
     write_new_outputs(
         journal_out,
@@ -276,6 +311,8 @@ pub fn modificar(
     voucher: &Path,
     accounts: &Path,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let merged = guardar(
@@ -283,6 +320,8 @@ pub fn modificar(
         voucher,
         accounts,
         cost_centers,
+        annexes,
+        document_types,
         Operacion::Modificar { periods, states },
     )?;
     let mut out = out;
@@ -300,17 +339,23 @@ fn guardar(
     voucher: &Path,
     accounts: &Path,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
     let voucher_data = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
     guardar_datos(
         &journal_data,
         &voucher_data,
         &account_data,
         cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
         operation,
     )
 }
@@ -320,6 +365,8 @@ fn guardar_datos(
     voucher_data: &[u8],
     account_data: &[u8],
     cost_center_data: Option<&[u8]>,
+    annex_data: Option<&[u8]>,
+    document_type_data: Option<&[u8]>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let (replace, periods, states) = match operation {
@@ -381,7 +428,13 @@ fn guardar_datos(
     let merged = merged.into_inner()?;
     let chart = translate_accounts(account_data)?;
     let details = translate_journal(&merged)?;
-    validate_account_types_with_cost_centers(account_data, &merged, cost_center_data)?;
+    validate_account_types_with_references(
+        account_data,
+        &merged,
+        cost_center_data,
+        annex_data,
+        document_type_data,
+    )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());
     }
@@ -617,9 +670,13 @@ pub fn finalizar(
     subjournal: &str,
     voucher: &str,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
     let mut reader = csv::Reader::from_path(states)?;
     let headers = reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
@@ -670,10 +727,12 @@ pub fn finalizar(
     let account_data = fs::read(accounts)?;
     let chart = translate_accounts(&account_data)?;
     let details = translate_journal(&selected)?;
-    validate_account_types_with_cost_centers(
+    validate_account_types_with_references(
         &account_data,
         &selected,
         cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
     )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher cannot be finalized".into());

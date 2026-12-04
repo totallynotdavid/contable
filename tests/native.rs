@@ -45,11 +45,12 @@ fn imports_accounts_and_checks_a_native_journal() {
             "requires_due_date",
             "requires_document_reference_2",
             "reference_currency",
+            "bank_reconciliation",
         ])
     );
     assert_eq!(
         imported_csv.records().next().unwrap().unwrap(),
-        csv::StringRecord::from(vec!["101", "Caja", "A", "1", "", "", "", "", "", ""])
+        csv::StringRecord::from(vec!["101", "Caja", "A", "1", "", "", "", "", "", "", "",])
     );
     fs::write(&accounts, imported.stdout).unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -125,7 +126,7 @@ fn imports_and_configures_chart_reference_controls() {
     let types = dir.join("types.csv");
     fs::write(
         &legacy,
-        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PFORBAL\nfalse,101,Caja,A,3,C,,S,N,,MN,01\nfalse,201,Pasivo,P,2,,C,S,N,,US,02\nfalse,301,Resumen,X,,,,N,N,,,03\ntrue,999,Borrada,X,3,C,,S,N,,MN,99\n",
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PVCONBAN,PFORBAL\nfalse,101,Caja,A,3,C,,S,N,,MN,N,01\nfalse,201,Pasivo,P,2,,C,S,N,,US,S,02\nfalse,301,Resumen,X,,,,N,N,,,N,03\ntrue,999,Borrada,X,3,C,,S,N,,MN,N,99\n",
     )
     .unwrap();
     fs::write(&types, "code,name\nC,Clientes\nP,Proveedores\n").unwrap();
@@ -151,12 +152,14 @@ fn imports_and_configures_chart_reference_controls() {
             &rows[0][control("annex_type")],
             &rows[0][control("requires_document_reference")],
             &rows[0][control("reference_currency")],
+            &rows[0][control("bank_reconciliation")],
             &rows[0][legacy_format],
         ],
-        ["3", "C", "S", "MN", "01"]
+        ["3", "C", "S", "MN", "N", "01"]
     );
     assert_eq!(&rows[1][control("balance_level")], "2");
     assert_eq!(&rows[1][control("annex_type")], "");
+    assert_eq!(&rows[1][control("bank_reconciliation")], "S");
     fs::write(&accounts, imported.stdout).unwrap();
 
     let configured = Command::new(env!("CARGO_BIN_EXE_contable"))
@@ -173,6 +176,7 @@ fn imports_and_configures_chart_reference_controls() {
             "S",
             "N",
             "US",
+            "N",
         ])
         .output()
         .unwrap();
@@ -193,6 +197,7 @@ fn imports_and_configures_chart_reference_controls() {
     );
     assert_eq!(&row[control_index(&headers, "requires_due_date")], "S");
     assert_eq!(&row[control_index(&headers, "reference_currency")], "US");
+    assert_eq!(&row[control_index(&headers, "bank_reconciliation")], "N");
     assert_eq!(&row[control_index(&headers, "legacy_PFORBAL")], "01");
 
     let invalid = Command::new(env!("CARGO_BIN_EXE_contable"))
@@ -209,6 +214,7 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "N",
             "MN",
+            "N",
         ])
         .output()
         .unwrap();
@@ -233,6 +239,7 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "N",
             "MN",
+            "N",
         ])
         .output()
         .unwrap();

@@ -1,0 +1,249 @@
+use crate::{
+    contabilidad::{anexos, plan_de_cuentas, tipos_documento},
+    vouchers::column,
+};
+use std::{collections::HashSet, error::Error};
+
+#[derive(Clone, Copy)]
+enum FieldSetting {
+    Enabled,
+    Disabled,
+}
+
+struct DocumentFields<'a> {
+    table: &'a str,
+    type_field: &'a str,
+    number_field: &'a str,
+    date_field: &'a str,
+}
+
+pub(super) fn validar(
+    accounts: &[u8],
+    journal: &[u8],
+    annex_data: Option<&[u8]>,
+    document_type_data: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    let accounts = plan_de_cuentas::load_account_settings(accounts)?;
+    let annexes = annex_data.map(anexos::load_keys).transpose()?;
+    let document_types = document_type_data
+        .map(tipos_documento::load_keys)
+        .transpose()?;
+    let mut reader = csv::Reader::from_reader(journal);
+    let headers = reader.headers()?.clone();
+    let account_column = column(&headers, "account")?;
+
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        let account_code = &row[account_column];
+        let settings = accounts
+            .get(account_code)
+            .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
+
+        validate_annex(
+            &row,
+            &headers,
+            row_number,
+            account_code,
+            "annex",
+            &settings.annex_type,
+            annexes.as_ref(),
+        )?;
+        validate_annex(
+            &row,
+            &headers,
+            row_number,
+            account_code,
+            "reference_annex",
+            &settings.reference_annex_type,
+            annexes.as_ref(),
+        )?;
+
+        let document_table = if settings.bank_reconciliation == "S" {
+            "15"
+        } else {
+            "06"
+        };
+        validate_document_reference(
+            &row,
+            &headers,
+            row_number,
+            account_code,
+            DocumentFields {
+                table: document_table,
+                type_field: "document_type",
+                number_field: "document_number",
+                date_field: "document_date",
+            },
+            if settings.requires_document_reference == "S" {
+                FieldSetting::Enabled
+            } else {
+                FieldSetting::Disabled
+            },
+            document_types.as_ref(),
+        )?;
+        validate_date_field(
+            &row,
+            &headers,
+            row_number,
+            account_code,
+            "due_date",
+            if settings.requires_due_date == "S" {
+                FieldSetting::Enabled
+            } else {
+                FieldSetting::Disabled
+            },
+        )?;
+        validate_document_reference(
+            &row,
+            &headers,
+            row_number,
+            account_code,
+            DocumentFields {
+                table: document_table,
+                type_field: "document_reference_2_type",
+                number_field: "document_reference_2_number",
+                date_field: "document_reference_2_date",
+            },
+            if settings.requires_document_reference_2 == "S" {
+                FieldSetting::Enabled
+            } else {
+                FieldSetting::Disabled
+            },
+            document_types.as_ref(),
+        )?;
+    }
+    Ok(())
+}
+
+fn value<'a>(
+    row: &'a csv::StringRecord,
+    headers: &csv::StringRecord,
+    field: &str,
+) -> Option<&'a str> {
+    headers
+        .iter()
+        .position(|header| header == field)
+        .map(|index| &row[index])
+}
+
+fn validate_annex(
+    row: &csv::StringRecord,
+    headers: &csv::StringRecord,
+    row_number: usize,
+    account: &str,
+    field: &str,
+    annex_type: &str,
+    annexes: Option<&HashSet<(String, String)>>,
+) -> Result<(), Box<dyn Error>> {
+    let code = value(row, headers, field);
+    if annex_type.is_empty() {
+        if code.is_some_and(|code| !code.is_empty()) {
+            return Err(format!(
+                "row {row_number}: account {account} is not configured for {field}"
+            )
+            .into());
+        }
+        return Ok(());
+    }
+
+    let Some(code) = code.filter(|code| !code.is_empty()) else {
+        return Ok(());
+    };
+    let annexes = annexes.ok_or_else(|| format!("{field} requires an annex CSV"))?;
+    if !annexes.contains(&(annex_type.to_owned(), code.to_owned())) {
+        return Err(format!("row {row_number}: unknown {field} {annex_type}/{code}").into());
+    }
+    Ok(())
+}
+
+fn validate_document_reference(
+    row: &csv::StringRecord,
+    headers: &csv::StringRecord,
+    row_number: usize,
+    account: &str,
+    fields: DocumentFields<'_>,
+    setting: FieldSetting,
+    document_types: Option<&HashSet<(String, String)>>,
+) -> Result<(), Box<dyn Error>> {
+    let DocumentFields {
+        table,
+        type_field,
+        number_field,
+        date_field,
+    } = fields;
+    let field_names = [type_field, number_field, date_field];
+    let values: Vec<_> = field_names
+        .iter()
+        .map(|field| value(row, headers, field))
+        .collect();
+    if matches!(setting, FieldSetting::Disabled) {
+        if values
+            .iter()
+            .any(|value| value.is_some_and(|value| !value.is_empty()))
+        {
+            return Err(format!(
+                "row {row_number}: account {account} is not configured for {type_field}"
+            )
+            .into());
+        }
+        return Ok(());
+    }
+
+    for (field, field_value) in field_names.iter().zip(&values) {
+        if field_value.is_none() {
+            return Err(format!(
+                "row {row_number}: journal is missing {field} column for account {account}"
+            )
+            .into());
+        }
+        if field_value.unwrap().is_empty() {
+            return Err(format!("row {row_number}: account {account} requires {field}").into());
+        }
+    }
+
+    let document_type = values[0].unwrap();
+    if !document_types
+        .ok_or_else(|| format!("{type_field} requires a document types CSV"))?
+        .contains(&(table.to_owned(), document_type.to_owned()))
+    {
+        return Err(
+            format!("row {row_number}: unknown document type {table}/{document_type}").into(),
+        );
+    }
+    let date = values[2].unwrap();
+    if !super::valid_date(date) {
+        return Err(format!("row {row_number}: invalid {date_field}").into());
+    }
+    Ok(())
+}
+
+fn validate_date_field(
+    row: &csv::StringRecord,
+    headers: &csv::StringRecord,
+    row_number: usize,
+    account: &str,
+    field: &str,
+    setting: FieldSetting,
+) -> Result<(), Box<dyn Error>> {
+    let date = value(row, headers, field);
+    if matches!(setting, FieldSetting::Disabled) {
+        if date.is_some_and(|date| !date.is_empty()) {
+            return Err(format!(
+                "row {row_number}: account {account} is not configured for {field}"
+            )
+            .into());
+        }
+        return Ok(());
+    }
+    let date = date.ok_or_else(|| {
+        format!("row {row_number}: journal is missing {field} column for account {account}")
+    })?;
+    if date.is_empty() {
+        return Err(format!("row {row_number}: account {account} requires {field}").into());
+    }
+    if !super::valid_date(date) {
+        return Err(format!("row {row_number}: invalid {field}").into());
+    }
+    Ok(())
+}

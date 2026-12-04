@@ -38,9 +38,14 @@ fields to native columns and preserves unmapped fields as `legacy_*`. The
 `configurar-control` command checks annex type codes against the catalog owned
 by [anexos.rs](../src/contabilidad/anexos.rs).
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
-manual-registration settings when users add or edit vouchers. Chart loading
-checks fixed destination references. Voucher rows do not yet use the stored
-annex, document, due-date, or reference-currency settings.
+manual-registration settings when users add or edit vouchers. Its
+[detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
+configured annexes and document references against the native annex and
+document type catalogs. [tipos_documento.rs](../src/contabilidad/tipos_documento.rs)
+imports active Table 06 and Table 15 rows from the exported `CTG` table. Chart
+loading checks fixed destination references. `PVCONBAN` selects Table 15 for
+document type validation; other accounts use Table 06. Reference currency is
+stored in the chart, but voucher conversion is not implemented.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
 and preserves unmapped legacy columns. It validates annex types, keys, names,

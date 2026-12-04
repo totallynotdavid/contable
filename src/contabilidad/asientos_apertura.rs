@@ -11,6 +11,8 @@ pub fn validar(
     current_accounts: &Path,
     opening_date: &str,
     prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if !comprobantes::valid_date(opening_date) {
@@ -24,13 +26,15 @@ pub fn validar(
     let prior_month = format!("{:04}-12", year - 1);
     let current_month = &opening_date[..7];
     periodos::validar_definitivo(prior_periods, &prior_month)?;
-    consolidacion::verificar(
+    consolidacion::verificar_con_referencias(
         prior_states,
         prior_journal,
         prior_accounts,
         prior_rates,
         &prior_month,
         prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
         std::io::sink(),
     )?;
     periodos::validar_abierto(current_periods, current_month)?;
