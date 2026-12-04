@@ -160,6 +160,25 @@ pub fn agregar(
     accounts: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    guardar(journal, voucher, accounts, false, out)
+}
+
+pub fn modificar(
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    guardar(journal, voucher, accounts, true, out)
+}
+
+fn guardar(
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    replace: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
     let voucher_data = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
@@ -182,15 +201,22 @@ pub fn agregar(
     {
         return Err("input must contain one voucher in one currency".into());
     }
-    if journal_rows
+    let exists = journal_rows
         .iter()
-        .any(|row| (&row[sub], &row[number]) == key)
-    {
+        .any(|row| (&row[sub], &row[number]) == key);
+    if exists && !replace {
         return Err("voucher already exists in journal".into());
+    }
+    if !exists && replace {
+        return Err("voucher not found".into());
     }
     let mut merged = csv::Writer::from_writer(Vec::new());
     merged.write_record(&headers)?;
-    for row in journal_rows.iter().chain(voucher_rows.iter()) {
+    for row in journal_rows
+        .iter()
+        .filter(|row| !replace || (&row[sub], &row[number]) != key)
+        .chain(voucher_rows.iter())
+    {
         merged.write_record(row)?;
     }
     let merged = merged.into_inner()?;

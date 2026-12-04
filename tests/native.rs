@@ -389,3 +389,78 @@ fn consulta_y_elimina_comprobante_por_subdiario() {
     assert!(result.stdout.is_empty());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn modifica_comprobante_solo_si_esta_balanceado() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-voucher-edit-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    let replacement = dir.join("replacement.csv");
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    let header = "date,subjournal,voucher,currency,account,side,amount\n";
+    let original = format!(
+        "{header}2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n2024-03-02,01,2,PEN,101,D,5.00\n2024-03-02,01,2,PEN,201,H,5.00\n"
+    );
+    fs::write(&journal, &original).unwrap();
+    fs::write(
+        &replacement,
+        format!("{header}2024-03-01,01,1,PEN,101,D,20.00\n2024-03-01,01,1,PEN,201,H,20.00\n"),
+    )
+    .unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "modificar"])
+            .arg(&journal)
+            .arg(&replacement)
+            .arg(&accounts)
+            .output()
+            .unwrap()
+    };
+    let result = run();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(
+        text.contains(",1,PEN,101,D,20.00")
+            && !text.contains(",1,PEN,101,D,10.00")
+            && text.contains(",2,PEN,101,D,5.00")
+    );
+    assert_eq!(fs::read_to_string(&journal).unwrap(), original);
+    fs::write(
+        &replacement,
+        format!("{header}2024-03-01,01,1,PEN,101,D,20.00\n"),
+    )
+    .unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("unbalanced voucher")
+    );
+    fs::write(
+        &replacement,
+        format!("{header}2024-03-01,01,3,PEN,101,D,20.00\n2024-03-01,01,3,PEN,201,H,20.00\n"),
+    )
+    .unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("voucher not found")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

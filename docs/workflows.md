@@ -137,6 +137,16 @@ The summary groups the supplied lines by account and currency after checking
 that each voucher balances. Net movement is debit less credit. It does not add
 opening balances or determine which vouchers are posted.
 
+Replace an existing voucher with corrected lines:
+
+```sh
+contable comprobantes modificar journal.csv voucher.csv accounts.csv > journal-new.csv
+```
+
+The replacement must use the same subjournal and voucher number, contain one
+currency, and balance. The command validates the resulting journal and leaves
+the input unchanged. It does not check posting status.
+
 Look up or remove a voucher by subjournal and voucher number:
 
 ```sh
