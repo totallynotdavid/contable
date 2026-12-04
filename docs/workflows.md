@@ -436,12 +436,12 @@ contable asientos-apertura validar \
 
 The command requires prior December to be definitively consolidated and runs
 the existing consolidation checks again for finalized, balanced vouchers with
-matching details and hashes. It requires the prior and current charts to have
-the same account codes and the requested month to be open. Add the prior
-`centers.csv` as the final argument when the prior journal contains cost
-centers. The output gives the prior and current months and the reserved
-subjournal: `00` for January or `92` for another month. It leaves all inputs
-unchanged.
+matching details and hashes, including the first-day US rate. It requires the
+prior and current charts to have the same account codes and the requested month
+to be open. Add the prior `centers.csv` as the final argument when the prior
+journal contains cost centers. The output gives the prior and current months
+and the reserved subjournal: `00` for January or `92` for another month. It
+leaves all inputs unchanged.
 
 This is an eligibility check. It does not verify annual closing sequences,
 derive opening balances, or create a voucher. It compares account codes, not
