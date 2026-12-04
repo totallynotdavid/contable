@@ -1,0 +1,103 @@
+use crate::{contabilidad::comprobantes::valid_date, vouchers::column};
+use std::{collections::HashSet, error::Error, io::Write, path::Path};
+
+type Rate = (String, String, String, String);
+
+fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let currency = column(&headers, "currency")?;
+    let buy = column(&headers, "buy")?;
+    let sell = column(&headers, "sell")?;
+    if headers.len() != 4 {
+        return Err("exchange rate CSV must have exactly four columns".into());
+    }
+    let mut seen = HashSet::new();
+    let mut values = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        validate(&row[date], &row[currency], &row[buy], &row[sell])?;
+        let key = (row[date].to_owned(), row[currency].to_owned());
+        if !seen.insert(key) {
+            return Err("duplicate exchange rate date and currency".into());
+        }
+        values.push((
+            row[date].to_owned(),
+            row[currency].to_owned(),
+            row[buy].to_owned(),
+            row[sell].to_owned(),
+        ));
+    }
+    Ok(values)
+}
+
+fn validate(date: &str, currency: &str, buy: &str, sell: &str) -> Result<(), Box<dyn Error>> {
+    if !valid_date(date) {
+        return Err("invalid date".into());
+    }
+    if currency.len() != 2 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
+        return Err("currency must be two uppercase letters".into());
+    }
+    if !positive_decimal(buy) || !positive_decimal(sell) {
+        return Err("rates must be positive decimals with at most seven fractional digits".into());
+    }
+    Ok(())
+}
+
+fn positive_decimal(value: &str) -> bool {
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
+    !whole.is_empty()
+        && whole.bytes().all(|b| b.is_ascii_digit())
+        && fraction.len() <= 7
+        && fraction.bytes().all(|b| b.is_ascii_digit())
+        && !value.ends_with('.')
+        && value.bytes().any(|b| matches!(b, b'1'..=b'9'))
+}
+
+fn write_rates(out: impl Write, values: Vec<Rate>) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["date", "currency", "buy", "sell"])?;
+    for (date, currency, buy, sell) in values {
+        writer.write_record([date, currency, buy, sell])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn consultar(
+    path: &Path,
+    date: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !valid_date(date) {
+        return Err("invalid date".into());
+    }
+    let found: Vec<_> = rates(path)?
+        .into_iter()
+        .filter(|r| r.0 == date && r.1 == currency)
+        .collect();
+    if found.is_empty() {
+        return Err("exchange rate not found".into());
+    }
+    write_rates(out, found)
+}
+
+pub fn agregar(
+    path: &Path,
+    date: &str,
+    currency: &str,
+    buy: &str,
+    sell: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate(date, currency, buy, sell)?;
+    let mut values = rates(path)?;
+    if values.iter().any(|r| r.0 == date && r.1 == currency) {
+        return Err("exchange rate already exists".into());
+    }
+    values.push((date.into(), currency.into(), buy.into(), sell.into()));
+    values.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    write_rates(out, values)
+}
