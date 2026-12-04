@@ -60,6 +60,57 @@ fn verify_statement_files(dir: &std::path::Path, statements: &str, movements: &s
         .unwrap()
 }
 
+fn accumulate_bank_movements(dir: &std::path::Path, journal: &str, month: &str) -> Output {
+    let banks = dir.join("bank-accounts.csv");
+    let accounts = dir.join("accounts.csv");
+    let document_types = dir.join("document-types.csv");
+    let journal_file = dir.join("journal.csv");
+    fs::write(
+        &banks,
+        concat!(
+            "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
+            "011,Cuenta corriente,Banco,123456,MN,002,1,,10401\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &accounts,
+        concat!(
+            "code,name,type,bank_reconciliation,requires_document_reference\n",
+            "10401,Banco,A,S,S\n",
+            "60101,Gasto,G,N,S\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &document_types,
+        concat!(
+            "table,code,name,side\n",
+            "15,CH,Cheque,H\n",
+            "15,ND,Nota de débito,H\n",
+            "15,EN,Entrega,D\n",
+            "15,NA,Nota de abono,D\n",
+            "15,XA,Extorno abono,D\n",
+            "15,XC,Extorno cargo,H\n",
+            "06,FA,Factura,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(&journal_file, journal).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "acumular",
+            journal_file.to_str().unwrap(),
+            accounts.to_str().unwrap(),
+            banks.to_str().unwrap(),
+            document_types.to_str().unwrap(),
+            month,
+        ])
+        .output()
+        .unwrap()
+}
+
 const STATEMENTS_WITH_INITIAL_AND_MONTHLY: &str = concat!(
     "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
     "011,000001,2024-12-31,2024-12-31,2024-12-31,,,1000.00\n",
@@ -177,6 +228,50 @@ fn rejects_cheques_that_do_not_use_the_last_four_digits() {
     assert!(
         String::from_utf8_lossy(&output.stderr)
             .contains("cheque document number must contain its last four digits")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn accumulates_bank_ledger_movements_for_the_requested_accounting_month() {
+    let dir = temp_dir();
+    let journal = concat!(
+        "date,subjournal,voucher,currency,account,side,amount,document_type,document_number,document_date\n",
+        "2025-01-05,01,000001,MN,10401,D,200.00,EN,DEP-1,2025-01-05\n",
+        "2025-01-05,01,000001,MN,60101,H,200.00,FA,INV-1,2025-01-05\n",
+        "2025-02-08,01,000002,MN,10401,H,125.00,CH,9876,2025-02-08\n",
+        "2025-02-08,01,000002,MN,60101,D,125.00,FA,INV-2,2025-02-08\n",
+    );
+    let output = accumulate_bank_movements(&dir, journal, "2025-01");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        concat!(
+            "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+            "011,2025-01,2025-01-05,01,000001,0001,10401,MN,D,EN,DEP-1,2025-01-05,200.00\n",
+        )
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rejects_bank_journal_amounts_in_a_different_currency() {
+    let dir = temp_dir();
+    let journal = concat!(
+        "date,subjournal,voucher,currency,account,side,amount,document_type,document_number,document_date\n",
+        "2025-01-05,01,000001,MN,10401,D,200.00,EN,DEP-1,2025-01-05\n",
+        "2025-01-05,01,000001,MN,60101,H,200.00,FA,INV-1,2025-01-05\n",
+    )
+    .replace(",MN,", ",US,");
+    let output = accumulate_bank_movements(&dir, &journal, "2025-01");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("differs from bank account 011 currency MN; conversion is unavailable")
     );
     fs::remove_dir_all(dir).unwrap();
 }
