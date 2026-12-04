@@ -127,3 +127,46 @@ fn ledger_orders_and_accumulates_by_account_and_currency() {
     );
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn consulta_plan_de_cuentas_by_name_and_code() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-cuentas-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    fs::write(
+        &accounts,
+        "code,name\n202,Ventas\n101,Caja en moneda nacional\n102,CAJA chica\n",
+    )
+    .unwrap();
+    let run = |query: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["plan-cuentas", "consultar"])
+            .arg(&accounts)
+            .arg(query)
+            .output()
+            .unwrap()
+    };
+    let result = run("cAjA");
+    assert!(result.status.success());
+    let mut rows = csv::Reader::from_reader(result.stdout.as_slice());
+    let rows: Vec<_> = rows.records().map(Result::unwrap).collect();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(&rows[0][0], "101");
+    assert_eq!(&rows[1][0], "102");
+    let result = run("202");
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(text.contains("202,Ventas") && !text.contains("101"));
+    fs::write(&accounts, "code,name\n101,Caja\n101,Duplicada\n").unwrap();
+    let result = run("Caja");
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    fs::remove_dir_all(dir).unwrap();
+}

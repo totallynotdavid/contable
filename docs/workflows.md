@@ -6,6 +6,12 @@ with columns `date,subjournal,voucher,currency,account,side,amount`. Dates use
 `+` for debit, and `H` or `-` for credit. Amounts have at most two decimal
 places. Keep each company and accounting year in separate files.
 
+Look up accounts by code or name. Omit the search term to list all accounts:
+
+```sh
+contable plan-cuentas consultar accounts.csv caja
+```
+
 ```sh
 contable journal-check journal.csv accounts.csv
 contable journal-totals journal.csv accounts.csv

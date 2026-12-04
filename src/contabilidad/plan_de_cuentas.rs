@@ -26,3 +26,36 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
     writer.flush()?;
     Ok(())
 }
+
+pub fn consultar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let mut codes = HashSet::new();
+    let mut accounts = Vec::new();
+    let query = query.to_lowercase();
+    for row in reader.records() {
+        let row = row?;
+        if row[code].is_empty() || row[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !codes.insert(row[code].to_owned()) {
+            return Err(format!("duplicate account {}", &row[code]).into());
+        }
+        if query.is_empty()
+            || row[code].to_lowercase().contains(&query)
+            || row[name].to_lowercase().contains(&query)
+        {
+            accounts.push((row[code].to_owned(), row[name].to_owned()));
+        }
+    }
+    accounts.sort();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["code", "name"])?;
+    for (code, name) in accounts {
+        writer.write_record([code, name])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
