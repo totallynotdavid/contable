@@ -16,6 +16,13 @@ struct Totals {
     credit: i128,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Filters<'a> {
+    pub account_start: Option<&'a str>,
+    pub account_end: Option<&'a str>,
+    pub currency: Option<&'a str>,
+}
+
 pub fn emitir(
     periods: &Path,
     states: &Path,
@@ -23,10 +30,12 @@ pub fn emitir(
     accounts: &Path,
     rates: &Path,
     month: &str,
+    filters: Filters<'_>,
     cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     periodos::validar_consolidado(periods, month)?;
+    let filters = normalize_filters(filters)?;
     let journal_data = fs::read(journal)?;
     let states_data = fs::read(states)?;
     let account_data = fs::read(accounts)?;
@@ -44,7 +53,7 @@ pub fn emitir(
         cost_centers,
     )?;
     let totals = acumular(&journal_data, month)?;
-    escribir(totals, &account_names, &account_settings, out)
+    escribir(totals, &account_names, &account_settings, filters, out)
 }
 
 fn verificar_meses(
@@ -137,6 +146,7 @@ fn escribir(
     totals: BTreeMap<(String, String), Totals>,
     account_names: &HashMap<String, String>,
     account_settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    filters: Filters<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
@@ -151,6 +161,18 @@ fn escribir(
         "credit_balance",
     ])?;
     for ((account, currency), total) in totals {
+        if filters
+            .account_start
+            .is_some_and(|start| account.as_str() < start)
+            || filters
+                .account_end
+                .is_some_and(|end| account.as_str() > end)
+            || filters
+                .currency
+                .is_some_and(|selected| currency != selected)
+        {
+            continue;
+        }
         let net = total
             .debit
             .checked_sub(total.credit)
@@ -181,6 +203,40 @@ fn escribir(
     }
     writer.flush()?;
     Ok(())
+}
+
+fn normalize_filters<'a>(filters: Filters<'a>) -> Result<Filters<'a>, Box<dyn Error>> {
+    let account_start = normalize_account_bound(filters.account_start)?;
+    let account_end = normalize_account_bound(filters.account_end)?;
+    if let (Some(start), Some(end)) = (account_start, account_end)
+        && start > end
+    {
+        return Err("account range start must not be after end".into());
+    }
+    let currency = match filters.currency {
+        None | Some("-") => None,
+        Some(value) if !value.is_empty() => Some(value),
+        Some(_) => return Err("currency filter cannot be empty".into()),
+    };
+    Ok(Filters {
+        account_start,
+        account_end,
+        currency,
+    })
+}
+
+fn normalize_account_bound<'a>(value: Option<&'a str>) -> Result<Option<&'a str>, Box<dyn Error>> {
+    match value {
+        None | Some("-") => Ok(None),
+        Some(code)
+            if !code.is_empty()
+                && code.len() <= 8
+                && code.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
+            Ok(Some(code))
+        }
+        Some(_) => Err("account bound must be - or one to eight digits".into()),
+    }
 }
 
 fn account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {

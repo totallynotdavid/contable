@@ -25,8 +25,9 @@ it writes period state. That module owns rate lookup and daily rate reporting.
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
 the contributing months and derives account balances from finalized journal
 rows on demand. It writes a cumulative CSV for the requested month and does not
-store a separate balance table. The consolidation commands do not generate
-automatic destination entries.
+store a separate balance table. Account range and currency filters narrow the
+emitted rows. The consolidation commands do not generate automatic destination
+entries.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart

@@ -302,13 +302,22 @@ Emit cumulative analytical balances through a consolidated month:
 ```sh
 contable balance-comprobacion periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 > balances.csv
+contable balance-comprobacion periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 101000 101999 MN > balances-mn.csv
 ```
 
-Append `centers.csv` when the journal contains cost-center codes. The command
-checks each month with journal or voucher-state rows through the requested
-month. It applies the same first-day `US` rate and finalized-voucher checks as
-consolidation. The requested month must be previewed or at or before the latest
-definitive month.
+The first command emits every account and currency. The second selects an
+inclusive account range and one exact currency. Use `-` for an open account
+bound or to include every currency. The bounds compare as account-code strings,
+including leading zeros. The command also accepts the earlier unfiltered form
+with `centers.csv` immediately after the month. In the filtered form, append
+`centers.csv` after the currency when the journal contains cost-center codes.
+
+The command checks each month with journal or voucher-state rows through the
+requested month. It applies the same first-day `US` rate and finalized-voucher
+checks as consolidation. Filters narrow emitted rows; they do not skip
+consolidation checks. The requested month must be previewed or at or before the
+latest definitive month.
 
 The CSV contains one row per account and currency with journal activity through
 the requested month. For example:
@@ -322,8 +331,8 @@ account,name,type,currency,debit,credit,debit_balance,credit_balance
 Debit and credit are cumulative totals through the requested month. The balance
 columns split the net amount by side. The command derives these values from the
 journal on each run and leaves its inputs unchanged. Each currency appears in
-a separate row. The command has no account-range or subtotal filters, and there
-is no Typst template for this report.
+a separate row. The command does not emit subtotal rows, and there is no Typst
+template for this report.
 
 Reopen a closed month before reopening or writing vouchers in it:
 
