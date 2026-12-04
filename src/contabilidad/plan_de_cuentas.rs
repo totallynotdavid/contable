@@ -8,9 +8,22 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
     let name = column(&headers, "PDESCRI")?;
     let kind = column(&headers, "PVTIPCTA")?;
     let is_deleted = column(&headers, "_deleted")?;
+    let mut seen = HashSet::new();
+    for header in &headers {
+        if header.is_empty() || !seen.insert(header) {
+            return Err("empty or duplicate legacy column".into());
+        }
+    }
+    let extra: Vec<_> = headers
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| ![code, name, kind, is_deleted].contains(i))
+        .collect();
+    let mut output_headers = vec!["code".to_owned(), "name".to_owned(), "type".to_owned()];
+    output_headers.extend(extra.iter().map(|(_, name)| format!("legacy_{name}")));
     let mut writer = csv::Writer::from_writer(out);
     let mut codes = HashSet::new();
-    writer.write_record(["code", "name", "type"])?;
+    writer.write_record(output_headers)?;
     for row in reader.records() {
         let row = row?;
         if deleted(&row[is_deleted])? {
@@ -22,7 +35,9 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         if !codes.insert(row[code].to_owned()) {
             return Err(format!("duplicate account {}", &row[code]).into());
         }
-        writer.write_record([&row[code], &row[name], &row[kind]])?;
+        let mut fields = vec![&row[code], &row[name], &row[kind]];
+        fields.extend(extra.iter().map(|(i, _)| &row[*i]));
+        writer.write_record(fields)?;
     }
     writer.flush()?;
     Ok(())
