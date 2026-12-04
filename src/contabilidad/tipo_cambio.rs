@@ -33,16 +33,40 @@ fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
 }
 
 fn validate(date: &str, currency: &str, buy: &str, sell: &str) -> Result<(), Box<dyn Error>> {
+    validate_key(date, currency)?;
+    if !positive_decimal(buy) || !positive_decimal(sell) {
+        return Err("rates must be positive decimals with at most seven fractional digits".into());
+    }
+    Ok(())
+}
+
+fn validate_key(date: &str, currency: &str) -> Result<(), Box<dyn Error>> {
     if !valid_date(date) {
         return Err("invalid date".into());
     }
     if currency.len() != 2 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
         return Err("currency must be two uppercase letters".into());
     }
-    if !positive_decimal(buy) || !positive_decimal(sell) {
-        return Err("rates must be positive decimals with at most seven fractional digits".into());
+    if currency == "UZ" && !is_month_end(date) {
+        return Err("UZ exchange rate date must be the last day of the month".into());
     }
     Ok(())
+}
+
+fn is_month_end(date: &str) -> bool {
+    let year = date[..4].parse::<u32>().unwrap();
+    let month = date[5..7].parse::<u32>().unwrap();
+    let day = date[8..10].parse::<u32>().unwrap();
+    let last_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
+            29
+        }
+        2 => 28,
+        _ => return false,
+    };
+    day == last_day
 }
 
 fn positive_decimal(value: &str) -> bool {
@@ -71,9 +95,7 @@ pub fn consultar(
     currency: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if !valid_date(date) {
-        return Err("invalid date".into());
-    }
+    validate_key(date, currency)?;
     let found: Vec<_> = rates(path)?
         .into_iter()
         .filter(|r| r.0 == date && r.1 == currency)
@@ -99,5 +121,40 @@ pub fn agregar(
     }
     values.push((date.into(), currency.into(), buy.into(), sell.into()));
     values.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    write_rates(out, values)
+}
+
+pub fn modificar(
+    path: &Path,
+    date: &str,
+    currency: &str,
+    buy: &str,
+    sell: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate(date, currency, buy, sell)?;
+    let mut values = rates(path)?;
+    let rate = values
+        .iter_mut()
+        .find(|rate| rate.0 == date && rate.1 == currency)
+        .ok_or("exchange rate not found")?;
+    rate.2 = buy.to_owned();
+    rate.3 = sell.to_owned();
+    write_rates(out, values)
+}
+
+pub fn eliminar(
+    path: &Path,
+    date: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_key(date, currency)?;
+    let mut values = rates(path)?;
+    let old_len = values.len();
+    values.retain(|rate| rate.0 != date || rate.1 != currency);
+    if values.len() == old_len {
+        return Err("exchange rate not found".into());
+    }
     write_rates(out, values)
 }
