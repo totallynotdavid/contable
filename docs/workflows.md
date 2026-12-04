@@ -50,6 +50,24 @@ title accounts or the source account itself. An account cannot require a cost
 center and have fixed destinations at the same time. A destination account
 cannot be deleted or changed to a title account.
 
+Create and maintain the cost-center CSV from Table 05:
+
+```csv
+code,name
+```
+
+```sh
+contable centros-costo agregar centers.csv 010 "Administración" > centers-new.csv
+contable centros-costo listar centers-new.csv
+contable centros-costo modificar centers-new.csv 010 "Operaciones" > centers-updated.csv
+contable centros-costo eliminar centers.csv journal.csv 010 > centers-new.csv
+```
+
+Codes contain one to six ASCII letters or digits. A center used by a journal
+cannot be deleted. The delete command checks only the supplied journal; combine
+all relevant years in that file before deleting. Cost-center commands write a
+new CSV and leave their input unchanged.
+
 Look up accounts by code or name. Omit the search term to list all accounts:
 
 ```sh
@@ -61,11 +79,15 @@ contable journal-check journal.csv accounts.csv
 contable journal-totals journal.csv accounts.csv
 ```
 
+Pass `centers.csv` as a final argument when the journal contains center codes.
+
 Generate a ledger of the journal's movements:
 
 ```sh
 contable journal-ledger journal.csv accounts.csv > ledger.csv
 ```
+
+Add `centers.csv` as a final argument when the journal contains cost centers.
 
 The ledger requires balanced vouchers and orders each account and currency by
 date, preserving input order for lines on the same date. Running movement starts
@@ -96,10 +118,13 @@ validates the combined journal. Write to a different file: shell redirection to
 the input would erase it before the command reads it. Add the voucher's pending
 header row to `states.csv` separately; the command does not write that file.
 A nonblank `cost_center` is required when its account has
-`requires_cost_center=true`. Accounts with `registration_mode=A` cannot be
-entered manually by add or modify commands. Fixed destinations are validated as
-chart references; automatic destination entries and voucher currency
-conversion are not implemented.
+`requires_cost_center=true`. Any nonblank center code must exist in the supplied
+cost-center CSV. Pass that file as the optional final argument to voucher add or
+modify, finalization, journal checks, journal ledger, and consolidation commands
+whenever the journal contains center codes. Accounts with
+`registration_mode=A` cannot be entered manually by add or modify commands.
+Fixed destinations are validated as chart references; transfer-table postings
+and voucher currency conversion are not implemented.
 
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
@@ -220,6 +245,8 @@ Check the prerequisites for monthly consolidation:
 contable consolidacion verificar states.csv journal.csv accounts.csv 2024-03
 ```
 
+Append `centers.csv` when the journal contains cost-center codes.
+
 For this check, `states.csv` also requires a `date` column. The command checks
 that every voucher header in the month is finalized and has matching details,
 that every detail has a matching header and date, the vouchers balance, and the
@@ -232,6 +259,8 @@ Run a preview or definitive month close after the check passes:
 contable consolidacion previo periods.csv states.csv journal.csv accounts.csv 2024-03 > periods-preview.csv
 contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv 2024-03 > periods-closed.csv
 ```
+
+Append `centers.csv` when the journal contains cost-center codes.
 
 Both commands verify every voucher and balance first. `previo` records `P` and
 leaves the month open. `definitivo` records `D` and closes it. These commands
