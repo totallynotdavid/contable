@@ -6,16 +6,18 @@ journal entries. Optional columns configure `requires_cost_center`
 (`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`,
 `credit_destination`, `balance_level`, `annex_type`, `reference_annex_type`,
 `requires_document_reference`, `requires_due_date`,
-`requires_document_reference_2`, and `reference_currency`. The three reference
-switches use `S` or `N`; balance level is `1`, `2`, or `3`; currency is `MN` or
-`US`. Use an empty value for an unset field. Missing posting settings default
-to `false`, `M`, and no destination.
+`requires_document_reference_2`, `reference_currency`, and
+`bank_reconciliation`. The three reference switches and bank reconciliation
+use `S` or `N`; balance level is `1`, `2`, or `3`; currency is `MN` or `US`.
+Use an empty value for an unset field. Missing posting settings default to
+`false`, `M`, and no destination.
 
 Import an exported Concar chart with `contable import-accounts`. The importer
-maps `PVNIVEL`, `PVANEXO`, `PVANEXO2`, `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, and
-`PMONREF` to the native columns above. It preserves other source fields with a
-`legacy_` prefix. It preserves blank or incomplete historical settings; it does
-not fill missing annex types in accounts whose balance level is 2 or 3.
+maps `PVNIVEL`, `PVANEXO`, `PVANEXO2`, `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`,
+`PMONREF`, and `PVCONBAN` to the native columns above. It preserves other source
+fields with a `legacy_` prefix. It preserves blank or incomplete historical
+settings; it does not fill missing annex types in accounts whose balance level
+is 2 or 3.
 
 Import the annex types from Table 07 and the annex identities from the exported
 `CTG` and `CAN` tables:
@@ -36,6 +38,17 @@ Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
 `contable anexos tipos agregar annex-types.csv CODE NAME > annex-types-new.csv`.
 The manual says users can add types and should not modify existing ones; native
 type editing and deletion are not implemented.
+
+Import document types from Tables 06 and 15 in the same `CTG` export:
+
+```sh
+contable tipos-documento importar CTG.csv > document-types.csv
+```
+
+The native columns are `table,code,name`. Import keeps active rows where
+`TCOD=06` or `TCOD=15`; document type codes are unique within each table.
+Voucher validation uses Table 15 when the account has
+`bank_reconciliation=S`, and Table 06 otherwise.
 
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
@@ -71,10 +84,12 @@ report is also not implemented yet.
 
 Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional
-`cost_center` column when needed. Dates use `YYYY-MM-DD`. Each voucher uses one
-date within a subjournal. Side is `D` or `+` for debit, and `H` or `-` for
-credit. Amounts have at most two decimal places. Keep each company and
-accounting year in separate files.
+`cost_center`, `annex`, `reference_annex`, `document_type`, `document_number`,
+`document_date`, `due_date`, `document_reference_2_type`,
+`document_reference_2_number`, and `document_reference_2_date` columns when
+needed. Dates use `YYYY-MM-DD`. Each voucher uses one date within a subjournal.
+Side is `D` or `+` for debit, and `H` or `-` for credit. Amounts have at most
+two decimal places. Keep each company and accounting year in separate files.
 
 Create an account by writing a new chart file:
 
@@ -113,21 +128,25 @@ title accounts or the source account itself. An account cannot require a cost
 center and have fixed destinations at the same time. A destination account
 cannot be deleted or changed to a title account.
 
-Configure balance analysis, annex types, document references, due dates, and
-reference currency against the imported Table 07 catalog:
+Configure balance analysis, annex types, document references, due dates,
+reference currency, and bank reconciliation against the imported Table 07
+catalog:
 
 ```sh
 contable plan-cuentas configurar-control \
-  accounts.csv annex-types.csv 101 2 C - S N N MN \
+  accounts.csv annex-types.csv 101 2 C - S N N MN N \
   > accounts-new.csv
 ```
 
 The columns after the account code are balance level, annex type, reference
 annex type, document reference, due date, second document reference, and
-reference currency. Use `-` for an empty level, annex type, reference annex, or
-currency. Annex type codes must exist in the supplied catalog. Levels 2 and 3
-require an annex type; level 3 also requires document reference `S`. The manual
-does not require a reference annex. The command leaves the input chart
+reference currency, followed by bank reconciliation (`S` or `N`). Use `-` for
+an empty level, annex type, reference annex, or currency. Annex type codes must
+exist in the supplied catalog. Levels 2 and 3 require an annex type; level 3
+also requires document reference `S`. Nonblank annex values must match the
+configured type and an entry in the annex catalog. Enabled document references,
+due dates, and second document references require their voucher fields. The
+manual does not require a reference annex. The command leaves the input chart
 unchanged.
 
 Create and maintain the cost-center CSV from Table 05:
@@ -183,10 +202,17 @@ contable plan-cuentas consultar accounts.csv caja
 
 ```sh
 contable journal-check journal.csv accounts.csv
+contable journal-check journal.csv accounts.csv centers.csv annexes.csv document-types.csv
 contable journal-totals journal.csv accounts.csv
 ```
 
-Pass `centers.csv` as a final argument when the journal contains center codes.
+Pass `centers.csv` when the journal contains center codes. Pass `-` in its
+position to provide annex or document type catalogs without a center catalog.
+Both commands validate configured annex and document reference fields. A
+nonblank annex code must exist under the account's configured annex type. A
+document type must exist in Table 06 or 15 according to the account's
+bank-reconciliation setting. Configured document references, due dates, and
+second document references are required and must contain valid dates.
 
 Generate a ledger of the journal's movements:
 
@@ -194,7 +220,8 @@ Generate a ledger of the journal's movements:
 contable journal-ledger journal.csv accounts.csv > ledger.csv
 ```
 
-Add `centers.csv` as a final argument when the journal contains cost centers.
+Add `centers.csv` when the journal contains cost centers. Annexes and document
+types follow it in that order; use `-` when a preceding catalog is omitted.
 
 The ledger requires balanced vouchers and orders each account and currency by
 date, preserving input order for lines on the same date. Running movement starts
@@ -215,7 +242,8 @@ the new file is ready.
 Add one balanced voucher to an open month:
 
 ```sh
-contable comprobantes agregar periods.csv journal.csv voucher.csv accounts.csv > journal-new.csv
+contable comprobantes agregar periods.csv journal.csv voucher.csv accounts.csv \
+  - annexes.csv document-types.csv > journal-new.csv
 ```
 
 The voucher CSV has the same columns, in the same order, as the journal. It
@@ -231,6 +259,9 @@ cost-center CSV. Pass that file as the optional final argument to voucher add or
 modify, finalization, journal checks, journal ledger, and consolidation commands
 whenever the journal contains center codes. Accounts with
 `registration_mode=A` cannot be entered manually by add or modify commands.
+Configured annex, document, due-date, and second-document-reference fields are
+also validated. Pass `-` for the optional cost-center catalog when supplying
+annex or document type catalogs.
 Fixed destinations are validated as chart references. Transfer-table entries
 can be maintained and validated, but automatic postings and voucher currency
 conversion are not implemented.
@@ -314,7 +345,8 @@ opening balances or determine which vouchers are posted.
 Replace an existing pending voucher with corrected lines:
 
 ```sh
-contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv accounts.csv > journal-new.csv
+contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv accounts.csv \
+  - annexes.csv document-types.csv > journal-new.csv
 ```
 
 The status file must contain the voucher as pending (`P`), with a blank
@@ -328,7 +360,8 @@ Finalize a pending voucher using a status CSV with columns
 `date,subjournal,voucher,status,finalized_hash`:
 
 ```sh
-contable comprobantes finalizar periods.csv states.csv journal.csv accounts.csv 01 000001 > states-new.csv
+contable comprobantes finalizar periods.csv states.csv journal.csv accounts.csv \
+  01 000001 - annexes.csv document-types.csv > states-new.csv
 ```
 
 The selected voucher must be pending (`P`), have valid accounts and dates, and
@@ -352,11 +385,13 @@ to a different file from the input.
 Check the prerequisites for monthly consolidation:
 
 ```sh
-contable consolidacion verificar states.csv journal.csv accounts.csv rates.csv 2024-03
+contable consolidacion verificar states.csv journal.csv accounts.csv rates.csv 2024-03 \
+  - annexes.csv document-types.csv
 ```
 
-Append `centers.csv` when the journal contains cost-center codes. `rates.csv`
-must contain a `US` rate dated on the first day of the month.
+Append `centers.csv` when the journal contains cost-center codes, then the
+annex and document type catalogs. Use `-` for a missing cost-center catalog.
+`rates.csv` must contain a `US` rate dated on the first day of the month.
 
 For this check, `states.csv` also requires a `date` column. The command checks
 that every voucher header in the month is finalized and has matching details,
@@ -368,11 +403,14 @@ postings.
 Run a preview or definitive month close after the check passes:
 
 ```sh
-contable consolidacion previo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 > periods-preview.csv
-contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 > periods-closed.csv
+contable consolidacion previo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 \
+  - annexes.csv document-types.csv > periods-preview.csv
+contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 \
+  - annexes.csv document-types.csv > periods-closed.csv
 ```
 
-Append `centers.csv` when the journal contains cost-center codes.
+Append `centers.csv` when the journal contains cost-center codes, then the
+annex and document type catalogs. Use `-` for a missing cost-center catalog.
 
 Both commands verify the rate and every voucher before recording period state.
 `previo` records `P` and leaves the month open. `definitivo` records `D` and
@@ -386,6 +424,8 @@ contable balance-comprobacion periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 > balances.csv
 contable balance-comprobacion periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 101000 101999 MN > balances-mn.csv
+contable balance-comprobacion periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 --references annexes.csv document-types.csv
 ```
 
 The first command emits every account and currency. The second selects an
@@ -394,12 +434,16 @@ bound or to include every currency. The bounds compare as account-code strings,
 including leading zeros. The command also accepts the earlier unfiltered form
 with `centers.csv` immediately after the month. In the filtered form, append
 `centers.csv` after the currency when the journal contains cost-center codes.
+Append `--references annexes.csv document-types.csv` when chart settings enable
+those voucher fields. Use `-` for a missing center catalog before
+`--references`.
 
 The command checks each month with journal or voucher-state rows through the
 requested month. It applies the same first-day `US` rate and finalized-voucher
 checks as consolidation. Filters narrow emitted rows; they do not skip
 consolidation checks. The requested month must be previewed or at or before the
-latest definitive month.
+latest definitive month. The reference catalogs check configured annex and
+document fields for each journal month.
 
 The CSV contains one row per account and currency with journal activity through
 the requested month. For example:
@@ -511,6 +555,7 @@ Check the documented prerequisites for an opening entry:
 contable asientos-apertura validar \
   prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
   prior-rates.csv current-periods.csv current-accounts.csv 2025-01-01 \
+  - --references prior-annexes.csv prior-document-types.csv \
   > opening-plan.csv
 ```
 
@@ -518,8 +563,10 @@ The command requires prior December to be definitively consolidated and runs
 the existing consolidation checks again for finalized, balanced vouchers with
 matching details and hashes, including the first-day US rate. It requires the
 prior and current charts to have the same account codes and the requested month
-to be open. Add the prior `centers.csv` as the final argument when the prior
-journal contains cost centers. The output gives the prior and current months
+to be open. Add the prior `centers.csv` when the prior journal contains cost
+centers. Append `--references prior-annexes.csv prior-document-types.csv` when
+chart settings enable those voucher fields. Use `-` for a missing center
+catalog before `--references`. The output gives the prior and current months
 and the reserved subjournal: `00` for January or `92` for another month. It
 leaves all inputs unchanged.
 
