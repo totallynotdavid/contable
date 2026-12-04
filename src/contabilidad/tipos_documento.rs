@@ -8,6 +8,7 @@ use std::{
 };
 
 const HEADERS: [&str; 4] = ["table", "code", "name", "side"];
+pub(crate) const BANK_RECONCILIATION_DOCUMENTS: [&str; 6] = ["EN", "CH", "NA", "ND", "XA", "XC"];
 
 type DocumentTypes = BTreeMap<(String, String), (String, String)>;
 
