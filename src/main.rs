@@ -115,7 +115,14 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 6 && args[1] == "comprobantes" && args[2] == "consultar" {
+    let result = if args.len() == 6 && args[1] == "comprobantes" && args[2] == "modificar" {
+        contabilidad::comprobantes::modificar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "comprobantes" && args[2] == "consultar" {
         contabilidad::comprobantes::consultar(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
@@ -195,7 +202,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable comprobantes consultar|eliminar JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar JOURNAL.csv VOUCHER.csv ACCOUNTS.csv | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
+            "usage: contable comprobantes modificar JOURNAL VOUCHER ACCOUNTS | contable comprobantes consultar|eliminar JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar JOURNAL.csv VOUCHER.csv ACCOUNTS.csv | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv | contable journal-totals JOURNAL.csv ACCOUNTS.csv | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv"
         );
         std::process::exit(2);
     };
