@@ -28,9 +28,11 @@ settings for cost-center requirements, manual or automatic registration, and
 fixed debit and credit destinations. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 enforces those settings when users add or edit vouchers.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
-cost-center CSV and checks journal references when a center file is supplied.
-Automatic destination and transfer-table postings are still future consolidation
-work. [export.rs](../src/export.rs) exports legacy tables and
+cost-center CSV and checks journal and transfer-table references before deletion.
+[transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
+CSV maintenance and validates center and account references. It does not create
+postings; automatic destination and transfer-table postings are future
+consolidation work. [export.rs](../src/export.rs) exports legacy tables and
 [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF.

@@ -60,14 +60,40 @@ code,name
 contable centros-costo agregar centers.csv 010 "Administración" > centers-new.csv
 contable centros-costo listar centers-new.csv
 contable centros-costo modificar centers-new.csv 010 "Operaciones" > centers-updated.csv
-contable centros-costo eliminar centers.csv journal.csv 010 > centers-new.csv
+contable centros-costo eliminar centers.csv journal.csv transfers.csv 010 > centers-new.csv
 ```
 
 Codes contain one to six ASCII letters or digits. Names contain up to 60
 characters. A center used by a journal cannot be deleted. The delete command
-checks only the supplied journal; combine all relevant years in that file
-before deleting. Cost-center commands write a new CSV and leave their input
-unchanged.
+checks the supplied journal and transfer table; combine all relevant journal
+years in that file before deleting. Cost-center commands write a new CSV and
+leave their input unchanged. Pass `-` as the transfer table when the optional
+table is not used.
+
+Maintain the optional transfer table described in section 4.5:
+
+```csv
+cost_center,debit_account,credit_account,factor
+```
+
+```sh
+contable transferencias agregar transfers.csv centers.csv accounts.csv 010 901101 791101 100 > transfers-new.csv
+contable transferencias listar transfers-new.csv centers.csv accounts.csv
+contable transferencias modificar transfers-new.csv centers.csv accounts.csv 1 010 901101 791101 50 > transfers-updated.csv
+contable transferencias eliminar transfers-updated.csv 1 > transfers-deleted.csv
+```
+
+Each row must reference an existing center, a posting account in element 9, and
+a posting account beginning with 79. The factor is an integer percentage from 0
+to 100; 100 represents the full amount. The manual does not specify a required
+sum across rows, so the table does not enforce one. `listar` adds a one-based
+`row` column; use that row number for modify and delete. All commands write new
+CSV output and leave their input unchanged. An empty table is valid. The table
+is not yet used to create accounting entries during consolidation. The manual
+says postings use element-6 source accounts with a center and exclude subjournals
+in series 9X. Factor application, aggregation, and rounding remain unimplemented.
+The sample transfer DBF also contains `TT_COSDIS`, whose meaning is not in the
+manual; the native CSV does not map that field, so keep the raw archive.
 
 Look up accounts by code or name. Omit the search term to list all accounts:
 
@@ -124,8 +150,9 @@ cost-center CSV. Pass that file as the optional final argument to voucher add or
 modify, finalization, journal checks, journal ledger, and consolidation commands
 whenever the journal contains center codes. Accounts with
 `registration_mode=A` cannot be entered manually by add or modify commands.
-Fixed destinations are validated as chart references; transfer-table postings
-and voucher currency conversion are not implemented.
+Fixed destinations are validated as chart references. Transfer-table entries
+can be maintained and validated, but automatic postings and voucher currency
+conversion are not implemented.
 
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
