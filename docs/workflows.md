@@ -473,9 +473,10 @@ contable documentos saldo-anexo states.csv journal.csv accounts.csv 2024-03-31 \
   120000 479999 - annexes.csv document-types.csv > annex-balances.csv
 ```
 
-The account range is inclusive. Use `-` for either open bound or when no cost
-center catalog is needed. The report reads finalized vouchers on or before the
-cutoff and checks their saved hashes, account rules, and reference catalogs.
+The account range is inclusive and compares account codes as text. Use `-` for
+either open bound or when no cost-center catalog is needed. The report reads
+finalized vouchers on or before the cutoff and checks their saved hashes,
+account rules, and reference catalogs.
 It derives results from journal CSV on each run; it does not need month-end
 consolidation or a generated balance file. The cutoff uses voucher date, a
 native choice because the manual does not say which date controls this report.
@@ -504,11 +505,12 @@ account,name,annex_type,annex,currency,debit,credit,balance
 
 Amounts stay in the currency recorded on journal lines. These reports do not
 convert currencies or produce the manual's bimonetary totals because voucher
-conversion is not implemented. The manual also leaves the cutoff date field,
-pending selection rules, and document grouping details ambiguous. The native
-grouping uses the stored document dates and reference fields; legacy output
-parity is unverified. `Pendientes x Regularizar` is not implemented because its
-foreign-exchange matching rule is not fully specified.
+conversion is not implemented. The manual does not identify which date controls
+the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
+This command follows §8.3.2 and includes documents with nonzero journal-currency
+balances. Its native grouping uses stored document dates and reference fields;
+legacy output parity is unverified. `Pendientes x Regularizar` is not
+implemented because its foreign-exchange matching rule is not fully specified.
 
 Reopen a closed month before reopening or writing vouchers in it:
 
