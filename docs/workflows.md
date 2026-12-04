@@ -180,3 +180,15 @@ For this check, `states.csv` also requires a `date` column. The command checks
 that every voucher header in the month is finalized and has matching details,
 that every detail has a matching header and date, and that the vouchers balance.
 It does not perform consolidation or generate automatic postings.
+
+Record or look up a daily exchange rate in a CSV with columns
+`date,currency,buy,sell`:
+
+```sh
+contable tipo-cambio agregar rates.csv 2024-02-29 US 3.7123456 3.7600000 > rates-new.csv
+contable tipo-cambio consultar rates-new.csv 2024-02-29 US
+```
+
+Rates are positive decimal text with up to seven fractional digits. The command
+rejects duplicate dates and currencies and leaves the input unchanged. Write
+output to a different file. Voucher currency conversion is not implemented.
