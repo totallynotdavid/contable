@@ -149,16 +149,17 @@ currency, and balance. The command validates the resulting journal and leaves
 the input unchanged. It does not check posting status.
 
 Finalize a pending voucher using a status CSV with columns
-`subjournal,voucher,status`:
+`subjournal,voucher,status,finalized_hash`:
 
 ```sh
 contable comprobantes finalizar states.csv journal.csv accounts.csv 01 000001 > states-new.csv
 ```
 
 The selected voucher must be pending (`P`), have valid accounts and dates, and
-balance. The new status is finalized (`F`). The command leaves the input files
-unchanged. Voucher editing, removal, and ledger commands do not yet consult
-the status file; monthly consolidation is not implemented.
+balance. The new status is finalized (`F`) and stores a hash of the voucher
+details. The command leaves the input files unchanged. Voucher editing, removal,
+and ledger commands do not yet consult the status file; monthly consolidation
+is not implemented.
 
 Look up or remove a voucher by subjournal and voucher number:
 
@@ -178,8 +179,19 @@ contable consolidacion verificar states.csv journal.csv accounts.csv 2024-03
 
 For this check, `states.csv` also requires a `date` column. The command checks
 that every voucher header in the month is finalized and has matching details,
-that every detail has a matching header and date, and that the vouchers balance.
-It does not perform consolidation or generate automatic postings.
+that every detail has a matching header and date, the vouchers balance, and the
+details match their finalized hashes. It does not perform consolidation or
+generate automatic postings.
+
+Reopen a finalized voucher before finalizing its changed details:
+
+```sh
+contable comprobantes reabrir states.csv 01 000001 > states-pending.csv
+```
+
+The operation sets its status to `P` and clears its finalized hash. To migrate
+an older status CSV, add the `finalized_hash` column, reopen each finalized
+voucher, and finalize it again against its current details.
 
 Record or look up a daily exchange rate in a CSV with columns
 `date,currency,buy,sell`:

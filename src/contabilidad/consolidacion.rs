@@ -31,6 +31,7 @@ pub fn verificar(
     let number = column(&h, "voucher")?;
     let status = column(&h, "status")?;
     let state_date = column(&h, "date")?;
+    let hash = column(&h, "finalized_hash")?;
     let mut statuses = HashMap::new();
     for row in state_reader.records() {
         let row = row?;
@@ -43,13 +44,20 @@ pub fn verificar(
             return Err("invalid voucher status row".into());
         }
         if statuses
-            .insert(key, (row[status].to_owned(), row[state_date].to_owned()))
+            .insert(
+                key,
+                (
+                    row[status].to_owned(),
+                    row[state_date].to_owned(),
+                    row[hash].to_owned(),
+                ),
+            )
             .is_some()
         {
             return Err("duplicate voucher status".into());
         }
     }
-    for ((sub, number), (status, date)) in &statuses {
+    for ((sub, number), (status, date, _)) in &statuses {
         if &date[..7] == month && status == "P" {
             return Err(format!("pending voucher {sub}/{number}").into());
         }
@@ -62,6 +70,7 @@ pub fn verificar(
     let mut selected = csv::Writer::from_writer(Vec::new());
     selected.write_record(&headers)?;
     let mut vouchers_in_month = BTreeMap::new();
+    let mut voucher_rows: BTreeMap<(String, String), Vec<csv::StringRecord>> = BTreeMap::new();
     for row in reader.records() {
         let row = row?;
         if &row[date][..7] != month {
@@ -77,12 +86,24 @@ pub fn verificar(
         if state.0 != "F" {
             return Err(format!("pending voucher {}/{}", key.0, key.1).into());
         }
-        vouchers_in_month.insert(key, state.0.clone());
+        vouchers_in_month.insert(key.clone(), state.0.clone());
+        voucher_rows.entry(key).or_default().push(row.clone());
         selected.write_record(&row)?;
     }
-    for ((sub, number), (_, date)) in &statuses {
+    for ((sub, number), (_, date, _)) in &statuses {
         if &date[..7] == month && !vouchers_in_month.contains_key(&(sub.clone(), number.clone())) {
             return Err(format!("missing details for voucher {sub}/{number}").into());
+        }
+    }
+    for (key, rows) in voucher_rows {
+        let mut voucher = csv::Writer::from_writer(Vec::new());
+        voucher.write_record(&headers)?;
+        for row in rows {
+            voucher.write_record(&row)?;
+        }
+        let digest = comprobantes::voucher_hash(&voucher.into_inner()?);
+        if statuses[&key].2 != digest {
+            return Err(format!("voucher {}/{} changed since finalization", key.0, key.1).into());
         }
     }
     if vouchers_in_month.is_empty() {

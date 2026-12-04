@@ -306,6 +306,7 @@ pub fn finalizar(
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
     let status = column(&headers, "status")?;
+    let hash = column(&headers, "finalized_hash")?;
     let date = if headers.iter().any(|name| name == "date") {
         Some(column(&headers, "date")?)
     } else {
@@ -314,7 +315,7 @@ pub fn finalizar(
     let mut selected_date = None;
     let mut keys = HashSet::new();
     let mut rows = Vec::new();
-    let mut found = false;
+    let mut found = None;
     for row in reader.records() {
         let row = row?;
         let key = (&row[sub], &row[number]);
@@ -329,7 +330,7 @@ pub fn finalizar(
             if &row[status] != "P" {
                 return Err("voucher is not pending".into());
             }
-            found = true;
+            found = Some(rows.len());
             if let Some(date) = date {
                 if !valid_date(&row[date]) {
                     return Err("invalid voucher status date".into());
@@ -340,9 +341,7 @@ pub fn finalizar(
         }
         rows.push(fields);
     }
-    if !found {
-        return Err("voucher status not found".into());
-    }
+    let selected_index = found.ok_or("voucher status not found")?;
     let mut selected = Vec::new();
     consultar(journal, subjournal, voucher, &mut selected)?;
     if let Some(expected) = selected_date {
@@ -360,6 +359,62 @@ pub fn finalizar(
     validate_account_types(&account_data, &selected)?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher cannot be finalized".into());
+    }
+    rows[selected_index][hash] = voucher_hash(&selected);
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub(crate) fn voucher_hash(data: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(data)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+pub fn reabrir(
+    states: &Path,
+    subjournal: &str,
+    voucher: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(states)?;
+    let headers = reader.headers()?.clone();
+    let sub = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let status = column(&headers, "status")?;
+    let hash = column(&headers, "finalized_hash")?;
+    let mut keys = HashSet::new();
+    let mut found = false;
+    let mut rows = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        let key = (&row[sub], &row[number]);
+        if key.0.is_empty() || key.1.is_empty() || !matches!(&row[status], "P" | "F") {
+            return Err("invalid voucher status row".into());
+        }
+        if !keys.insert((key.0.to_owned(), key.1.to_owned())) {
+            return Err("duplicate voucher status".into());
+        }
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        if key == (subjournal, voucher) {
+            if &row[status] != "F" {
+                return Err("voucher is not finalized".into());
+            }
+            found = true;
+            fields[status] = "P".to_owned();
+            fields[hash].clear();
+        }
+        rows.push(fields);
+    }
+    if !found {
+        return Err("voucher status not found".into());
     }
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(&headers)?;
