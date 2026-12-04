@@ -737,6 +737,204 @@ fn manages_transfer_table_with_validated_accounts_and_centers() {
 }
 
 #[test]
+fn adds_auto_numbered_vouchers_and_advances_the_counter_csv() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-auto-number-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let periods = dir.join("periods.csv");
+    let journal = dir.join("journal.csv");
+    let voucher = dir.join("voucher.csv");
+    let accounts = dir.join("accounts.csv");
+    let numbering = dir.join("numbering.csv");
+    let journal_one = dir.join("journal-one.csv");
+    let numbering_one = dir.join("numbering-one.csv");
+    let journal_two = dir.join("journal-two.csv");
+    let numbering_two = dir.join("numbering-two.csv");
+    let journal_collision = dir.join("journal-collision.csv");
+    let numbering_collision = dir.join("numbering-collision.csv");
+    fs::write(&periods, "month,status\n").unwrap();
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,side,amount\n",
+    )
+    .unwrap();
+    fs::write(
+        &voucher,
+        "date,subjournal,voucher,currency,account,side,amount\n2024-03-01,01,AUTO,PEN,101,D,10.00\n2024-03-01,01,AUTO,PEN,201,H,10.00\n",
+    )
+    .unwrap();
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Capital,P\n").unwrap();
+    let add_auto = |journal_input: &Path,
+                    numbering_input: &Path,
+                    journal_output: &Path,
+                    numbering_output: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "agregar-auto"])
+            .arg(&periods)
+            .arg(journal_input)
+            .arg(&voucher)
+            .arg(&accounts)
+            .arg(numbering_input)
+            .arg(journal_output)
+            .arg(numbering_output)
+            .output()
+            .unwrap()
+    };
+
+    let first = add_auto(&journal, &numbering, &journal_one, &numbering_one);
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert!(String::from_utf8_lossy(&first.stdout).contains("01,030001"));
+    let first_journal = fs::read_to_string(&journal_one).unwrap();
+    assert!(first_journal.contains("2024-03-01,01,030001,PEN,101,D,10.00"));
+    assert!(first_journal.contains("2024-03-01,01,030001,PEN,201,H,10.00"));
+    assert_eq!(
+        fs::read_to_string(&numbering_one).unwrap(),
+        "month,subjournal,last_number\n2024-03,01,0001\n"
+    );
+    assert!(!numbering.exists());
+
+    let second = add_auto(&journal_one, &numbering_one, &journal_two, &numbering_two);
+    assert!(
+        second.status.success(),
+        "{}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    assert!(String::from_utf8_lossy(&second.stdout).contains("01,030002"));
+    assert!(
+        fs::read_to_string(&journal_two)
+            .unwrap()
+            .contains("2024-03-01,01,030002,PEN,101,D,10.00")
+    );
+    assert!(
+        fs::read_to_string(&numbering_two)
+            .unwrap()
+            .contains("2024-03,01,0002")
+    );
+
+    let collision = add_auto(
+        &journal_one,
+        &numbering,
+        &journal_collision,
+        &numbering_collision,
+    );
+    assert!(!collision.status.success());
+    assert!(String::from_utf8_lossy(&collision.stderr).contains("voucher already exists"));
+    assert!(!journal_collision.exists());
+    assert!(!numbering_collision.exists());
+
+    fs::write(&numbering_collision, "preserve\n").unwrap();
+    let occupied_output = add_auto(
+        &journal,
+        &numbering,
+        &journal_collision,
+        &numbering_collision,
+    );
+    assert!(!occupied_output.status.success());
+    assert!(!journal_collision.exists());
+    assert_eq!(
+        fs::read_to_string(&numbering_collision).unwrap(),
+        "preserve\n"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn maintains_voucher_numbering_counters_by_period_and_subjournal() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-numbering-table-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let numbering = dir.join("numbering.csv");
+    fs::write(&numbering, "month,subjournal,last_number\n").unwrap();
+    let add = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "agregar"])
+        .arg(&numbering)
+        .args(["2024-03", "01", "0000"])
+        .output()
+        .unwrap();
+    assert!(
+        add.status.success(),
+        "{}",
+        String::from_utf8_lossy(&add.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(&numbering).unwrap(),
+        "month,subjournal,last_number\n"
+    );
+    fs::write(&numbering, &add.stdout).unwrap();
+
+    let duplicate = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "agregar"])
+        .arg(&numbering)
+        .args(["2024-03", "01", "0000"])
+        .output()
+        .unwrap();
+    assert!(!duplicate.status.success());
+    let listed = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "listar"])
+        .arg(&numbering)
+        .arg("2024-03")
+        .output()
+        .unwrap();
+    assert!(listed.status.success());
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("2024-03,01,0000"));
+
+    let modified = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "modificar"])
+        .arg(&numbering)
+        .args(["2024-03", "01", "0012"])
+        .output()
+        .unwrap();
+    assert!(modified.status.success());
+    assert!(String::from_utf8_lossy(&modified.stdout).contains("2024-03,01,0012"));
+    fs::write(&numbering, &modified.stdout).unwrap();
+
+    let listed_number = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "listar"])
+        .arg(&numbering)
+        .arg("0012")
+        .output()
+        .unwrap();
+    assert!(listed_number.status.success());
+    assert!(String::from_utf8_lossy(&listed_number.stdout).contains("2024-03,01,0012"));
+
+    let invalid_month = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "agregar"])
+        .arg(&numbering)
+        .args(["2024-13", "01", "0000"])
+        .output()
+        .unwrap();
+    assert!(!invalid_month.status.success());
+    let deleted = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["numeracion-comprobantes", "eliminar"])
+        .arg(&numbering)
+        .args(["2024-03", "01"])
+        .output()
+        .unwrap();
+    assert!(deleted.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&deleted.stdout),
+        "month,subjournal,last_number\n"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn agrega_comprobante_validado_sin_modificar_entradas() {
     let dir = std::env::temp_dir().join(format!(
         "contable-comprobante-{}-{}",

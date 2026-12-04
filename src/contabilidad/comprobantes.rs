@@ -6,9 +6,9 @@ use crate::{
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
-    fs,
+    fs::{self, OpenOptions},
     io::Write,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 pub fn run(
@@ -210,14 +210,63 @@ pub fn agregar(
     cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    guardar(
+    let merged = guardar(
         journal,
         voucher,
         accounts,
         cost_centers,
         Operacion::Agregar { periods },
-        out,
-    )
+    )?;
+    let mut out = out;
+    out.write_all(&merged)?;
+    Ok(())
+}
+
+pub fn agregar_automatico(
+    periods: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    numbering: &Path,
+    journal_out: &Path,
+    numbering_out: &Path,
+    cost_centers: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let journal_data = fs::read(journal)?;
+    let voucher_template = fs::read(voucher)?;
+    let account_data = fs::read(accounts)?;
+    let numbering_data = super::numeracion_comprobantes::read_or_empty(numbering)?;
+    let (voucher_number, numbered_voucher, updated_numbering) =
+        number_voucher(&voucher_template, &numbering_data)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let merged = guardar_datos(
+        &journal_data,
+        &numbered_voucher,
+        &account_data,
+        cost_center_data.as_deref(),
+        Operacion::Agregar { periods },
+    )?;
+    let input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering]
+        .into_iter()
+        .chain(cost_centers)
+        .collect();
+    write_new_outputs(
+        journal_out,
+        &merged,
+        numbering_out,
+        &updated_numbering,
+        &input_paths,
+    )?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["subjournal", "voucher"])?;
+    let mut reader = csv::Reader::from_reader(numbered_voucher.as_slice());
+    let headers = reader.headers()?.clone();
+    let subjournal = column(&headers, "subjournal")?;
+    let first = reader.records().next().ok_or("voucher has no lines")??;
+    writer.write_record([&first[subjournal], voucher_number.as_str()])?;
+    writer.flush()?;
+    Ok(())
 }
 
 pub fn modificar(
@@ -229,14 +278,16 @@ pub fn modificar(
     cost_centers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    guardar(
+    let merged = guardar(
         journal,
         voucher,
         accounts,
         cost_centers,
         Operacion::Modificar { periods, states },
-        out,
-    )
+    )?;
+    let mut out = out;
+    out.write_all(&merged)?;
+    Ok(())
 }
 
 enum Operacion<'a> {
@@ -250,22 +301,37 @@ fn guardar(
     accounts: &Path,
     cost_centers: Option<&Path>,
     operation: Operacion<'_>,
-    out: impl Write,
-) -> Result<(), Box<dyn Error>> {
-    let (replace, periods, states) = match operation {
-        Operacion::Agregar { periods } => (false, periods, None),
-        Operacion::Modificar { periods, states } => (true, periods, Some(states)),
-    };
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
     let voucher_data = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
-    let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    guardar_datos(
+        &journal_data,
+        &voucher_data,
+        &account_data,
+        cost_center_data.as_deref(),
+        operation,
+    )
+}
+
+fn guardar_datos(
+    journal_data: &[u8],
+    voucher_data: &[u8],
+    account_data: &[u8],
+    cost_center_data: Option<&[u8]>,
+    operation: Operacion<'_>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let (replace, periods, states) = match operation {
+        Operacion::Agregar { periods } => (false, periods, None),
+        Operacion::Modificar { periods, states } => (true, periods, Some(states)),
+    };
+    let mut journal_reader = csv::Reader::from_reader(journal_data);
     let headers = journal_reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
     let currency = column(&headers, "currency")?;
-    let mut voucher_reader = csv::Reader::from_reader(voucher_data.as_slice());
+    let mut voucher_reader = csv::Reader::from_reader(voucher_data);
     if voucher_reader.headers()? != &headers {
         return Err("journal and voucher columns must match in order".into());
     }
@@ -303,7 +369,7 @@ fn guardar(
             &voucher_rows,
         )?;
     }
-    validate_manual_entries(&account_data, &voucher_data, cost_center_data.as_deref())?;
+    validate_manual_entries(account_data, voucher_data, cost_center_data)?;
     let mut merged = csv::Writer::from_writer(Vec::new());
     merged.write_record(&headers)?;
     for row in journal_rows
@@ -314,14 +380,101 @@ fn guardar(
         merged.write_record(row)?;
     }
     let merged = merged.into_inner()?;
-    let chart = translate_accounts(&account_data)?;
+    let chart = translate_accounts(account_data)?;
     let details = translate_journal(&merged)?;
-    validate_account_types_with_cost_centers(&account_data, &merged, cost_center_data.as_deref())?;
+    validate_account_types_with_cost_centers(account_data, &merged, cost_center_data)?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());
     }
-    let mut out = out;
-    out.write_all(&merged)?;
+    Ok(merged)
+}
+
+fn number_voucher(
+    template: &[u8],
+    numbering: &[u8],
+) -> Result<(String, Vec<u8>, Vec<u8>), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(template);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let rows: Vec<_> = reader.records().collect::<Result<_, _>>()?;
+    let first = rows.first().ok_or("voucher has no lines")?;
+    let voucher_date = &first[date];
+    if !valid_date(voucher_date) {
+        return Err("invalid voucher date".into());
+    }
+    if rows.iter().any(|row| {
+        row[subjournal] != first[subjournal] || !(row[number].is_empty() || &row[number] == "AUTO")
+    }) {
+        return Err("automatic entry needs one subjournal and blank or AUTO voucher fields".into());
+    }
+    let (voucher_number, updated_numbering) = super::numeracion_comprobantes::next_number(
+        numbering,
+        &voucher_date[..7],
+        &first[subjournal],
+    )?;
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for row in rows {
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        fields[number] = voucher_number.clone();
+        writer.write_record(fields)?;
+    }
+    Ok((voucher_number, writer.into_inner()?, updated_numbering))
+}
+
+fn normalized_path(path: &Path) -> Result<PathBuf, Box<dyn Error>> {
+    if path.exists() {
+        return Ok(fs::canonicalize(path)?);
+    }
+    let file_name = path.file_name().ok_or("output path must name a file")?;
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    Ok(fs::canonicalize(parent)?.join(file_name))
+}
+
+fn write_new_file(path: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    if let Err(error) = file.write_all(data).and_then(|()| file.sync_all()) {
+        drop(file);
+        let _ = fs::remove_file(path);
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+fn write_new_outputs(
+    journal_path: &Path,
+    journal_data: &[u8],
+    numbering_path: &Path,
+    numbering_data: &[u8],
+    inputs: &[&Path],
+) -> Result<(), Box<dyn Error>> {
+    for output in [journal_path, numbering_path] {
+        if output.exists() {
+            return Err(format!("output file already exists: {}", output.display()).into());
+        }
+    }
+    let journal_normalized = normalized_path(journal_path)?;
+    let numbering_normalized = normalized_path(numbering_path)?;
+    if journal_normalized == numbering_normalized {
+        return Err("journal and numbering outputs must be different files".into());
+    }
+    for input in inputs {
+        let input_normalized = normalized_path(input)?;
+        if input_normalized == journal_normalized || input_normalized == numbering_normalized {
+            return Err("outputs must be different from all input files".into());
+        }
+    }
+
+    write_new_file(journal_path, journal_data)?;
+    if let Err(error) = write_new_file(numbering_path, numbering_data) {
+        let _ = fs::remove_file(journal_path);
+        return Err(error);
+    }
     Ok(())
 }
 
