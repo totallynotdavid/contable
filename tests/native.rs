@@ -515,6 +515,19 @@ fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
     );
     assert!(String::from_utf8(result.stdout).unwrap().contains("01,1,F"));
     assert_eq!(fs::read_to_string(&states).unwrap(), original);
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status\n2024-03-02,01,1,P\n",
+    )
+    .unwrap();
+    let mismatch = run("1");
+    assert!(!mismatch.status.success());
+    assert!(
+        String::from_utf8(mismatch.stderr)
+            .unwrap()
+            .contains("status date does not match")
+    );
+    fs::write(&states, original).unwrap();
     let result = run("2");
     assert!(!result.status.success());
     assert!(result.stdout.is_empty());
@@ -531,6 +544,90 @@ fn finaliza_solo_comprobante_pendiente_y_cuadrado() {
     let result = run("1");
     assert!(!result.status.success());
     assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("unbalanced voucher")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn verifica_mes_y_no_omite_comprobantes_pendientes() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-consolidar-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let states = dir.join("states.csv");
+    let accounts = dir.join("accounts.csv");
+    let journal = dir.join("journal.csv");
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    let head = "date,subjournal,voucher,currency,account,side,amount\n";
+    fs::write(
+        &journal,
+        format!("{head}2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n"),
+    )
+    .unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["consolidacion", "verificar"])
+            .arg(&states)
+            .arg(&journal)
+            .arg(&accounts)
+            .arg("2024-03")
+            .output()
+            .unwrap()
+    };
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n",
+    )
+    .unwrap();
+    let result = run();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(String::from_utf8(result.stdout).unwrap().contains("01,1,F"));
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n2024-03-02,01,2,P\n",
+    )
+    .unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("pending voucher 01/2")
+    );
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n2024-03-02,01,2,F\n",
+    )
+    .unwrap();
+    let result = run();
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("missing details for voucher 01/2")
+    );
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status\n2024-03-01,01,1,F\n",
+    )
+    .unwrap();
+    fs::write(&journal, format!("{head}2024-03-01,01,1,PEN,101,D,10.00\n")).unwrap();
+    let result = run();
+    assert!(!result.status.success());
     assert!(
         String::from_utf8(result.stderr)
             .unwrap()

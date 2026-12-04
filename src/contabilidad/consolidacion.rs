@@ -1,0 +1,104 @@
+use crate::{
+    contabilidad::comprobantes,
+    vouchers::{self, column},
+};
+use std::{
+    collections::{BTreeMap, HashMap},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+pub fn verificar(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
+        return Err("month must be YYYY-MM".into());
+    }
+    let states = fs::read(states)?;
+    let journal = fs::read(journal)?;
+    let accounts = fs::read(accounts)?;
+    comprobantes::translate_journal(&journal)?;
+    let chart = comprobantes::translate_accounts(&accounts)?;
+    let mut state_reader = csv::Reader::from_reader(states.as_slice());
+    let h = state_reader.headers()?.clone();
+    let sub = column(&h, "subjournal")?;
+    let number = column(&h, "voucher")?;
+    let status = column(&h, "status")?;
+    let state_date = column(&h, "date")?;
+    let mut statuses = HashMap::new();
+    for row in state_reader.records() {
+        let row = row?;
+        let key = (row[sub].to_owned(), row[number].to_owned());
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !matches!(&row[status], "P" | "F")
+            || !comprobantes::valid_date(&row[state_date])
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if statuses
+            .insert(key, (row[status].to_owned(), row[state_date].to_owned()))
+            .is_some()
+        {
+            return Err("duplicate voucher status".into());
+        }
+    }
+    for ((sub, number), (status, date)) in &statuses {
+        if &date[..7] == month && status == "P" {
+            return Err(format!("pending voucher {sub}/{number}").into());
+        }
+    }
+    let mut reader = csv::Reader::from_reader(journal.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let sub = column(&headers, "subjournal")?;
+    let number = column(&headers, "voucher")?;
+    let mut selected = csv::Writer::from_writer(Vec::new());
+    selected.write_record(&headers)?;
+    let mut vouchers_in_month = BTreeMap::new();
+    for row in reader.records() {
+        let row = row?;
+        if &row[date][..7] != month {
+            continue;
+        }
+        let key = (row[sub].to_owned(), row[number].to_owned());
+        let state = statuses
+            .get(&key)
+            .ok_or_else(|| format!("missing status for voucher {}/{}", key.0, key.1))?;
+        if state.1 != row[date] {
+            return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
+        }
+        if state.0 != "F" {
+            return Err(format!("pending voucher {}/{}", key.0, key.1).into());
+        }
+        vouchers_in_month.insert(key, state.0.clone());
+        selected.write_record(&row)?;
+    }
+    for ((sub, number), (_, date)) in &statuses {
+        if &date[..7] == month && !vouchers_in_month.contains_key(&(sub.clone(), number.clone())) {
+            return Err(format!("missing details for voucher {sub}/{number}").into());
+        }
+    }
+    if vouchers_in_month.is_empty() {
+        return Err("no vouchers in month".into());
+    }
+    let selected = selected.into_inner()?;
+    comprobantes::validate_account_types(&accounts, &selected)?;
+    let details = comprobantes::translate_journal(&selected)?;
+    if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
+        return Err("unbalanced voucher in month".into());
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["subjournal", "voucher", "status"])?;
+    for ((sub, voucher), status) in vouchers_in_month {
+        writer.write_record([sub, voucher, status])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
