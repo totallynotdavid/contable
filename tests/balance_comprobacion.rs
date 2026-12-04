@@ -25,6 +25,34 @@ fn finalize(
         .unwrap()
 }
 
+fn balance_report(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    filters: Option<(&str, &str, &str)>,
+    centers: Option<&Path>,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["balance-comprobacion"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(month);
+    if let Some((start, end, currency)) = filters {
+        command.args([start, end, currency]);
+    }
+    if let Some(centers) = centers {
+        command.arg(centers);
+    }
+    command.output().unwrap()
+}
+
 #[test]
 fn emits_cumulative_balances_only_after_consolidation() {
     let dir = std::env::temp_dir().join(format!(
@@ -41,7 +69,9 @@ fn emits_cumulative_balances_only_after_consolidation() {
     let journal = dir.join("journal.csv");
     let accounts = dir.join("accounts.csv");
     let rates = dir.join("rates.csv");
+    let centers = dir.join("centers.csv");
     fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&centers, "code,name\n").unwrap();
     fs::write(
         &accounts,
         "code,name,type\n101,Cash,A\n201,Liability,P\n301,Sales,G\n",
@@ -95,16 +125,9 @@ fn emits_cumulative_balances_only_after_consolidation() {
     }
 
     let balance = |month: &str| {
-        Command::new(env!("CARGO_BIN_EXE_contable"))
-            .args(["balance-comprobacion"])
-            .arg(&periods)
-            .arg(&states)
-            .arg(&journal)
-            .arg(&accounts)
-            .arg(&rates)
-            .arg(month)
-            .output()
-            .unwrap()
+        balance_report(
+            &periods, &states, &journal, &accounts, &rates, month, None, None,
+        )
     };
     let unprocessed = balance("2024-02");
     assert!(!unprocessed.status.success());
@@ -145,8 +168,9 @@ fn emits_cumulative_balances_only_after_consolidation() {
     assert_eq!(fs::read(&journal).unwrap(), journal_input);
     assert_eq!(fs::read(&accounts).unwrap(), account_input);
     assert_eq!(fs::read(&rates).unwrap(), rate_input);
+    let report_csv = String::from_utf8(report.stdout).unwrap();
     assert_eq!(
-        String::from_utf8(report.stdout).unwrap(),
+        report_csv,
         concat!(
             "account,name,type,currency,debit,credit,debit_balance,credit_balance\n",
             "101,Cash,A,MN,140.00,0.00,140.00,0.00\n",
@@ -156,6 +180,115 @@ fn emits_cumulative_balances_only_after_consolidation() {
             "301,Sales,G,MN,0.00,40.00,0.00,40.00\n",
         )
     );
+    assert_eq!(
+        String::from_utf8(
+            balance_report(
+                &periods,
+                &states,
+                &journal,
+                &accounts,
+                &rates,
+                "2024-02",
+                Some(("-", "-", "-")),
+                None,
+            )
+            .stdout
+        )
+        .unwrap(),
+        report_csv
+    );
+    let unfiltered_with_centers = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        None,
+        Some(&centers),
+    );
+    assert!(unfiltered_with_centers.status.success());
+    assert_eq!(
+        String::from_utf8(unfiltered_with_centers.stdout).unwrap(),
+        report_csv
+    );
+    let filtered = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("101", "101", "US")),
+        None,
+    );
+    assert!(filtered.status.success());
+    let filtered_csv = concat!(
+        "account,name,type,currency,debit,credit,debit_balance,credit_balance\n",
+        "101,Cash,A,US,10.00,0.00,10.00,0.00\n",
+    );
+    assert_eq!(String::from_utf8(filtered.stdout).unwrap(), filtered_csv);
+    let filtered_with_centers = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("101", "101", "US")),
+        Some(&centers),
+    );
+    assert!(filtered_with_centers.status.success());
+    assert_eq!(
+        String::from_utf8(filtered_with_centers.stdout).unwrap(),
+        filtered_csv
+    );
+    let open_upper_bound = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("201", "-", "MN")),
+        None,
+    );
+    assert!(open_upper_bound.status.success());
+    assert_eq!(
+        String::from_utf8(open_upper_bound.stdout).unwrap(),
+        concat!(
+            "account,name,type,currency,debit,credit,debit_balance,credit_balance\n",
+            "201,Liability,P,MN,0.00,100.00,0.00,100.00\n",
+            "301,Sales,G,MN,0.00,40.00,0.00,40.00\n",
+        )
+    );
+    let no_matches = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("999", "999", "MN")),
+        None,
+    );
+    assert!(no_matches.status.success());
+    assert_eq!(
+        String::from_utf8(no_matches.stdout).unwrap(),
+        "account,name,type,currency,debit,credit,debit_balance,credit_balance\n"
+    );
+    let invalid_range = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("201", "101", "MN")),
+        None,
+    );
+    assert!(!invalid_range.status.success());
+    assert!(String::from_utf8_lossy(&invalid_range.stderr).contains("must not be after"));
 
     let orphan_periods = dir.join("periods-orphan.csv");
     let orphan_states = dir.join("states-orphan.csv");
@@ -172,16 +305,16 @@ fn emits_cumulative_balances_only_after_consolidation() {
     fs::write(&orphan_periods, orphan_period_data).unwrap();
     fs::write(&orphan_states, orphan_state_data).unwrap();
     fs::write(&april_rates, april_rate_data).unwrap();
-    let orphan = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["balance-comprobacion"])
-        .arg(&orphan_periods)
-        .arg(&orphan_states)
-        .arg(&journal)
-        .arg(&accounts)
-        .arg(&april_rates)
-        .arg("2024-04")
-        .output()
-        .unwrap();
+    let orphan = balance_report(
+        &orphan_periods,
+        &orphan_states,
+        &journal,
+        &accounts,
+        &april_rates,
+        "2024-04",
+        Some(("999", "999", "MN")),
+        None,
+    );
     assert!(!orphan.status.success());
     assert!(String::from_utf8_lossy(&orphan.stderr).contains("pending voucher 01/000003"));
     fs::remove_dir_all(dir).unwrap();
