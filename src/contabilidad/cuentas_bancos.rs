@@ -1,0 +1,317 @@
+use crate::{
+    contabilidad::plan_de_cuentas,
+    vouchers::{column, deleted},
+};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const HEADERS: [&str; 9] = [
+    "code",
+    "description",
+    "bank_name",
+    "account_number",
+    "currency",
+    "financial_entity",
+    "report_account_type",
+    "report_order",
+    "ledger_account",
+];
+
+const LEGACY_FIELDS: [(&str, &str); 6] = [
+    ("CT_CNUMCTA", "code"),
+    ("CT_CDESCTA", "description"),
+    ("CT_CCODMON", "currency"),
+    ("CT_CENTFIN", "financial_entity"),
+    ("CT_CTIPCTA", "report_account_type"),
+    ("CT_CCUENTA", "ledger_account"),
+];
+
+#[derive(Clone)]
+struct BankAccount {
+    values: [String; 9],
+    legacy: Vec<String>,
+}
+
+struct BankAccounts {
+    legacy_headers: Vec<String>,
+    rows: BTreeMap<String, BankAccount>,
+}
+
+fn parse(data: &[u8]) -> Result<BankAccounts, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    if headers.iter().take(HEADERS.len()).ne(HEADERS) {
+        return Err("bank account CSV must start with code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account".into());
+    }
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err("bank account CSV has empty or duplicate columns".into());
+    }
+    let legacy_headers: Vec<_> = headers
+        .iter()
+        .skip(HEADERS.len())
+        .map(str::to_owned)
+        .collect();
+    if legacy_headers
+        .iter()
+        .any(|header| !header.starts_with("legacy_"))
+    {
+        return Err("extra bank account columns must use the legacy_ prefix".into());
+    }
+
+    let mut rows = BTreeMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let values: [String; 9] = std::array::from_fn(|column| record[column].to_owned());
+        let code = values[0].clone();
+        validate_code(&code).map_err(|error| format!("row {}: {error}", index + 2))?;
+        let legacy = record
+            .iter()
+            .skip(HEADERS.len())
+            .map(str::to_owned)
+            .collect();
+        if rows
+            .insert(code.clone(), BankAccount { values, legacy })
+            .is_some()
+        {
+            return Err(format!("duplicate bank account {code}").into());
+        }
+    }
+    Ok(BankAccounts {
+        legacy_headers,
+        rows,
+    })
+}
+
+fn read(path: &Path) -> Result<BankAccounts, Box<dyn Error>> {
+    parse(&fs::read(path)?)
+}
+
+fn validate_code(code: &str) -> Result<(), Box<dyn Error>> {
+    if code.is_empty() || code.len() > 8 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return Err("bank account code must contain one to eight letters or digits".into());
+    }
+    Ok(())
+}
+
+fn validate_new(values: &[String; 9], chart_path: &Path) -> Result<(), Box<dyn Error>> {
+    validate_code(&values[0])?;
+    for (label, value) in [
+        ("description", values[1].as_str()),
+        ("bank name", values[2].as_str()),
+        ("bank account number", values[3].as_str()),
+        ("financial entity", values[5].as_str()),
+        ("report account type", values[6].as_str()),
+        ("ledger account", values[8].as_str()),
+    ] {
+        if value.trim().is_empty() {
+            return Err(format!("{label} is required").into());
+        }
+    }
+    if !matches!(values[4].as_str(), "MN" | "US") {
+        return Err("bank account currency must be MN or US".into());
+    }
+    let chart = plan_de_cuentas::load_account_settings(&fs::read(chart_path)?)?;
+    let ledger = chart
+        .get(&values[8])
+        .ok_or_else(|| format!("unknown ledger account {}", values[8]))?;
+    if ledger.kind == "X" {
+        return Err(format!("ledger account {} is a title account", values[8]).into());
+    }
+    Ok(())
+}
+
+fn write(accounts: BankAccounts, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    let mut headers: Vec<_> = HEADERS.iter().map(|header| (*header).to_owned()).collect();
+    headers.extend(accounts.legacy_headers.clone());
+    writer.write_record(headers)?;
+    for account in accounts.rows.into_values() {
+        let mut row = account.values.to_vec();
+        row.extend(account.legacy);
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err("empty or duplicate legacy column".into());
+    }
+    let is_deleted = column(&headers, "_deleted")?;
+    let mapped: Vec<_> = LEGACY_FIELDS
+        .iter()
+        .map(|(legacy, _)| column(&headers, legacy))
+        .collect::<Result<_, _>>()?;
+    let mapped_set: HashSet<_> = mapped.iter().copied().collect();
+    let extra: Vec<_> = headers
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| *index != is_deleted && !mapped_set.contains(index))
+        .collect();
+    let legacy_headers: Vec<_> = extra
+        .iter()
+        .map(|(_, header)| format!("legacy_{header}"))
+        .collect();
+    let mut rows = BTreeMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if deleted(&record[is_deleted])? {
+            continue;
+        }
+        let mut values: [String; 9] = std::array::from_fn(|_| String::new());
+        for (legacy_index, (_, native)) in LEGACY_FIELDS.iter().enumerate() {
+            let native_index = HEADERS.iter().position(|header| header == native).unwrap();
+            values[native_index] = record[mapped[legacy_index]].to_owned();
+        }
+        let code = values[0].clone();
+        validate_code(&code).map_err(|error| format!("row {}: {error}", index + 2))?;
+        let legacy = extra
+            .iter()
+            .map(|(index, _)| record[*index].to_owned())
+            .collect();
+        if rows
+            .insert(code.clone(), BankAccount { values, legacy })
+            .is_some()
+        {
+            return Err(format!("duplicate bank account {code}").into());
+        }
+    }
+    write(
+        BankAccounts {
+            legacy_headers,
+            rows,
+        },
+        out,
+    )
+}
+
+pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let accounts = read(path)?;
+    let query = query.to_lowercase();
+    let mut writer = csv::Writer::from_writer(out);
+    let mut headers: Vec<_> = HEADERS.iter().map(|header| (*header).to_owned()).collect();
+    headers.extend(accounts.legacy_headers);
+    writer.write_record(headers)?;
+    for account in accounts.rows.into_values() {
+        if query.is_empty()
+            || account
+                .values
+                .iter()
+                .any(|value| value.to_lowercase().contains(&query))
+        {
+            let mut row = account.values.to_vec();
+            row.extend(account.legacy);
+            writer.write_record(row)?;
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn agregar(
+    path: &Path,
+    chart_path: &Path,
+    code: &str,
+    description: &str,
+    bank_name: &str,
+    account_number: &str,
+    currency: &str,
+    financial_entity: &str,
+    report_account_type: &str,
+    report_order: &str,
+    ledger_account: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut accounts = read(path)?;
+    if accounts.rows.contains_key(code) {
+        return Err(format!("duplicate bank account {code}").into());
+    }
+    let report_order = if report_order == "-" {
+        ""
+    } else {
+        report_order
+    };
+    let values = [
+        code,
+        description,
+        bank_name,
+        account_number,
+        currency,
+        financial_entity,
+        report_account_type,
+        report_order,
+        ledger_account,
+    ]
+    .map(str::to_owned);
+    validate_new(&values, chart_path)?;
+    let legacy = vec![String::new(); accounts.legacy_headers.len()];
+    accounts
+        .rows
+        .insert(code.to_owned(), BankAccount { values, legacy });
+    write(accounts, out)
+}
+
+pub fn modificar(
+    path: &Path,
+    chart_path: &Path,
+    code: &str,
+    description: &str,
+    bank_name: &str,
+    account_number: &str,
+    currency: &str,
+    financial_entity: &str,
+    report_account_type: &str,
+    report_order: &str,
+    ledger_account: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut accounts = read(path)?;
+    let current = accounts
+        .rows
+        .get_mut(code)
+        .ok_or("bank account not found")?;
+    let report_order = if report_order == "-" {
+        ""
+    } else {
+        report_order
+    };
+    let values = [
+        code,
+        description,
+        bank_name,
+        account_number,
+        currency,
+        financial_entity,
+        report_account_type,
+        report_order,
+        ledger_account,
+    ]
+    .map(str::to_owned);
+    validate_new(&values, chart_path)?;
+    current.values = values;
+    write(accounts, out)
+}
+
+pub fn eliminar(path: &Path, code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut accounts = read(path)?;
+    if accounts.rows.remove(code).is_none() {
+        return Err("bank account not found".into());
+    }
+    write(accounts, out)
+}
