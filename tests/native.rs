@@ -1,5 +1,6 @@
 use std::{
     fs,
+    path::Path,
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -411,9 +412,15 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
     ));
     fs::create_dir(&dir).unwrap();
     let accounts = dir.join("accounts.csv");
+    let states = dir.join("states.csv");
     let journal = dir.join("journal.csv");
     let replacement = dir.join("replacement.csv");
     fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,P,\n2024-03-02,01,2,P,\n",
+    )
+    .unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
     let original = format!(
         "{header}2024-03-01,01,1,PEN,101,D,10.00\n2024-03-01,01,1,PEN,201,H,10.00\n2024-03-02,01,2,PEN,101,D,5.00\n2024-03-02,01,2,PEN,201,H,5.00\n"
@@ -427,6 +434,7 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", "modificar"])
+            .arg(&states)
             .arg(&journal)
             .arg(&replacement)
             .arg(&accounts)
@@ -470,6 +478,75 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
         String::from_utf8(result.stderr)
             .unwrap()
             .contains("voucher not found")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn finalized_voucher_must_be_reopened_before_modification() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-voucher-reopen-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let accounts = dir.join("accounts.csv");
+    let states = dir.join("states.csv");
+    let pending = dir.join("states-pending.csv");
+    let journal = dir.join("journal.csv");
+    let replacement = dir.join("replacement.csv");
+    fs::write(&accounts, "code,name,type\n101,Caja,A\n201,Pasivo,P\n").unwrap();
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,1,F,old-hash\n",
+    )
+    .unwrap();
+    let voucher = "date,subjournal,voucher,currency,account,side,amount\n2024-03-01,01,1,PEN,101,D,20.00\n2024-03-01,01,1,PEN,201,H,20.00\n";
+    fs::write(&journal, voucher.replace("20.00", "10.00")).unwrap();
+    fs::write(&replacement, voucher).unwrap();
+    let modify = |state_path: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["comprobantes", "modificar"])
+            .arg(state_path)
+            .arg(&journal)
+            .arg(&replacement)
+            .arg(&accounts)
+            .output()
+            .unwrap()
+    };
+    let blocked = modify(&states);
+    assert!(!blocked.status.success());
+    assert!(blocked.stdout.is_empty());
+    assert!(
+        String::from_utf8(blocked.stderr)
+            .unwrap()
+            .contains("reopened before modification")
+    );
+    let reopened = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "reabrir"])
+        .arg(&states)
+        .args(["01", "1"])
+        .output()
+        .unwrap();
+    assert!(
+        reopened.status.success(),
+        "{}",
+        String::from_utf8_lossy(&reopened.stderr)
+    );
+    fs::write(&pending, reopened.stdout).unwrap();
+    let allowed = modify(&pending);
+    assert!(
+        allowed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&allowed.stderr)
+    );
+    assert!(
+        String::from_utf8(allowed.stdout)
+            .unwrap()
+            .contains(",20.00")
     );
     fs::remove_dir_all(dir).unwrap();
 }
