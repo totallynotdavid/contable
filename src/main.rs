@@ -40,6 +40,12 @@ fn inventory(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn std::error
     Ok(())
 }
 
+fn optional_path(args: &[std::ffi::OsString], index: usize) -> Option<&Path> {
+    args.get(index)
+        .filter(|path| path.as_os_str() != "-")
+        .map(Path::new)
+}
+
 fn csv(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
@@ -48,15 +54,26 @@ fn emitir_balance_comprobacion(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
     let month = args[7].to_string_lossy();
-    let has_filters = matches!(args.len(), 11 | 12);
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && matches!(args.len(), 14 | 15) {
+        return Err("balance reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let has_filters = references.map_or(matches!(args.len(), 11 | 12), |index| index >= 11);
     let account_start = has_filters.then(|| args[8].to_string_lossy().into_owned());
     let account_end = has_filters.then(|| args[9].to_string_lossy().into_owned());
     let currency = has_filters.then(|| args[10].to_string_lossy().into_owned());
-    let cost_centers = match args.len() {
-        9 => Some(Path::new(&args[8])),
-        12 => Some(Path::new(&args[11])),
-        _ => None,
-    };
+    let cost_center_index = if has_filters { 11 } else { 8 };
+    let cost_centers =
+        if args.get(cost_center_index).is_some() && references != Some(cost_center_index) {
+            optional_path(args, cost_center_index)
+        } else {
+            None
+        };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
     contabilidad::balance_comprobacion::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -70,6 +87,8 @@ fn emitir_balance_comprobacion(
             currency: currency.as_deref(),
         },
         cost_centers,
+        annexes,
+        document_types,
         io::stdout().lock(),
     )
 }
@@ -116,14 +135,15 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 
 fn main() {
     let args: Vec<_> = env::args_os().collect();
-    if (args.len() == 4 || args.len() == 5)
-        && (args[1] == "journal-check" || args[1] == "journal-totals")
+    if (4..=7).contains(&args.len()) && (args[1] == "journal-check" || args[1] == "journal-totals")
     {
         match contabilidad::comprobantes::run(
             Path::new(&args[2]),
             Path::new(&args[3]),
             args[1] == "journal-totals",
-            args.get(4).map(|path| Path::new(path)),
+            optional_path(&args, 4),
+            optional_path(&args, 5),
+            optional_path(&args, 6),
             io::stdout().lock(),
         ) {
             Ok(true) => return,
@@ -227,6 +247,8 @@ fn main() {
     } else if args.len() == 5 && args[1] == "anexos" && args[2] == "tipos" && args[3] == "importar"
     {
         contabilidad::anexos::importar_tipos(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "tipos-documento" && args[2] == "importar" {
+        contabilidad::tipos_documento::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 5 || args.len() == 6)
         && args[1] == "anexos"
         && args[2] == "tipos"
@@ -297,9 +319,10 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if (args.len() == 11 || args.len() == 12)
+    } else if matches!(args.len(), 11 | 12 | 15)
         && args[1] == "asientos-apertura"
         && args[2] == "validar"
+        && (args.len() != 15 || args[12] == "--references")
     {
         contabilidad::asientos_apertura::validar(
             Path::new(&args[3]),
@@ -310,7 +333,13 @@ fn main() {
             Path::new(&args[8]),
             Path::new(&args[9]),
             &args[10].to_string_lossy(),
-            args.get(11).map(|path| Path::new(path)),
+            optional_path(&args, 11),
+            (args.len() == 15)
+                .then(|| optional_path(&args, 13))
+                .flatten(),
+            (args.len() == 15)
+                .then(|| optional_path(&args, 14))
+                .flatten(),
             io::stdout().lock(),
         )
     } else if (args.len() == 6 || args.len() == 7)
@@ -375,20 +404,20 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if (args.len() == 8 || args.len() == 9)
-        && args[1] == "consolidacion"
-        && args[2] == "verificar"
+    } else if (8..=11).contains(&args.len()) && args[1] == "consolidacion" && args[2] == "verificar"
     {
-        contabilidad::consolidacion::verificar(
+        contabilidad::consolidacion::verificar_con_referencias(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
             Path::new(&args[6]),
             &args[7].to_string_lossy(),
-            args.get(8).map(|path| Path::new(path)),
+            optional_path(&args, 8),
+            optional_path(&args, 9),
+            optional_path(&args, 10),
             io::stdout().lock(),
         )
-    } else if (args.len() == 9 || args.len() == 10)
+    } else if (9..=12).contains(&args.len())
         && args[1] == "consolidacion"
         && (args[2] == "previo" || args[2] == "definitivo")
     {
@@ -404,7 +433,9 @@ fn main() {
             Path::new(&args[6]),
             Path::new(&args[7]),
             &args[8].to_string_lossy(),
-            args.get(9).map(|path| Path::new(path)),
+            optional_path(&args, 9),
+            optional_path(&args, 10),
+            optional_path(&args, 11),
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "consolidacion" && args[2] == "reabrir" {
@@ -413,9 +444,7 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if (args.len() == 9 || args.len() == 10)
-        && args[1] == "comprobantes"
-        && args[2] == "finalizar"
+    } else if (9..=12).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "finalizar"
     {
         contabilidad::comprobantes::finalizar(
             Path::new(&args[3]),
@@ -424,12 +453,12 @@ fn main() {
             Path::new(&args[6]),
             &args[7].to_string_lossy(),
             &args[8].to_string_lossy(),
-            args.get(9).map(|path| Path::new(path)),
+            optional_path(&args, 9),
+            optional_path(&args, 10),
+            optional_path(&args, 11),
             io::stdout().lock(),
         )
-    } else if (args.len() == 8 || args.len() == 9)
-        && args[1] == "comprobantes"
-        && args[2] == "modificar"
+    } else if (8..=11).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "modificar"
     {
         contabilidad::comprobantes::modificar(
             Path::new(&args[3]),
@@ -437,7 +466,9 @@ fn main() {
             Path::new(&args[5]),
             Path::new(&args[6]),
             Path::new(&args[7]),
-            args.get(8).map(|path| Path::new(path)),
+            optional_path(&args, 8),
+            optional_path(&args, 9),
+            optional_path(&args, 10),
             io::stdout().lock(),
         )
     } else if args.len() == 6 && args[1] == "comprobantes" && args[2] == "consultar" {
@@ -474,7 +505,7 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 13 && args[1] == "plan-cuentas" && args[2] == "configurar-control" {
+    } else if args.len() == 14 && args[1] == "plan-cuentas" && args[2] == "configurar-control" {
         contabilidad::plan_de_cuentas::configurar_control(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -486,6 +517,7 @@ fn main() {
             &args[10].to_string_lossy(),
             &args[11].to_string_lossy(),
             &args[12].to_string_lossy(),
+            &args[13].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 6 && args[1] == "plan-cuentas" && args[2] == "eliminar" {
@@ -495,19 +527,18 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if (args.len() == 7 || args.len() == 8)
-        && args[1] == "comprobantes"
-        && args[2] == "agregar"
-    {
+    } else if (7..=10).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "agregar" {
         contabilidad::comprobantes::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
             Path::new(&args[6]),
-            args.get(7).map(|path| Path::new(path)),
+            optional_path(&args, 7),
+            optional_path(&args, 8),
+            optional_path(&args, 9),
             io::stdout().lock(),
         )
-    } else if (args.len() == 10 || args.len() == 11)
+    } else if (10..=13).contains(&args.len())
         && args[1] == "comprobantes"
         && args[2] == "agregar-auto"
     {
@@ -519,7 +550,9 @@ fn main() {
             Path::new(&args[7]),
             Path::new(&args[8]),
             Path::new(&args[9]),
-            args.get(10).map(|path| Path::new(path)),
+            optional_path(&args, 10),
+            optional_path(&args, 11),
+            optional_path(&args, 12),
             io::stdout().lock(),
         )
     } else if args.len() == 7 && args[1] == "plan-cuentas" && args[2] == "agregar" {
@@ -539,11 +572,13 @@ fn main() {
             &args.get(4).map(|v| v.to_string_lossy()).unwrap_or_default(),
             io::stdout().lock(),
         )
-    } else if (args.len() == 4 || args.len() == 5) && args[1] == "journal-ledger" {
+    } else if (4..=7).contains(&args.len()) && args[1] == "journal-ledger" {
         contabilidad::libro_mayor::render(
             Path::new(&args[2]),
             Path::new(&args[3]),
-            args.get(4).map(|path| Path::new(path)),
+            optional_path(&args, 4),
+            optional_path(&args, 5),
+            optional_path(&args, 6),
             io::stdout().lock(),
         )
     } else if (args.len() == 4 || args.len() == 5)
@@ -666,7 +701,7 @@ fn main() {
             Path::new(&args[3]),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 8 | 9 | 11 | 12) && args[1] == "balance-comprobacion" {
+    } else if matches!(args.len(), 8 | 9 | 11 | 12 | 14 | 15) && args[1] == "balance-comprobacion" {
         emitir_balance_comprobacion(&args)
     } else if args.len() == 3 && args[1] == "inventory" {
         inventory(Path::new(&args[2]), &mut io::stdout().lock())
@@ -680,7 +715,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio resolver M|V RATES DATE CURRENCY | contable tipo-cambio resolver F RATES DATE CURRENCY RATE_DATE buy|sell | contable tipo-cambio resolver C DATE CURRENCY RATE | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio modificar RATES DATE CURRENCY BUY SELL | contable tipo-cambio eliminar RATES DATE CURRENCY | contable tipo-cambio consultar RATES DATE CURRENCY | contable tipo-cambio emitir RATES DATE | contable anexos tipos importar CTG.csv | contable anexos tipos listar TYPES.csv [QUERY] | contable anexos tipos agregar TYPES.csv CODE NAME | contable anexos importar CAN.csv TYPES.csv | contable anexos listar ANNEXES.csv TYPES.csv [QUERY] | contable anexos agregar ANNEXES.csv TYPES.csv TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos modificar ANNEXES.csv TYPES.csv ROW TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos eliminar ANNEXES.csv TYPES.csv ROW | contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE [PRIOR_COST_CENTERS] | contable asientos-cierre importar cp1252|cp850 CCI.dbf CID.dbf [ACCOUNTS.csv] | contable asientos-cierre listar RULES.csv [QUERY] | contable asientos-cierre emitir RULES.csv SEQUENCE | contable asientos-cierre agregar RULES.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre modificar RULES.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre eliminar RULES.csv ROW | contable consolidacion verificar STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS [COST_CENTERS] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | contable comprobantes eliminar PERIODS JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas configurar-control ACCOUNTS TYPES CODE LEVEL|- ANNEX|- REFERENCE_ANNEX|- DOCREF:S|N DUE:S|N DOCREF2:S|N CURRENCY:MN|US|- | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv [COST_CENTERS] | contable comprobantes agregar-auto PERIODS JOURNAL VOUCHER ACCOUNTS NUMERATION.csv JOURNAL_OUT.csv NUMERATION_OUT.csv [COST_CENTERS] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTERS.csv [QUERY] | contable centros-costo agregar COST_CENTERS.csv CODE NAME | contable transferencias agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT CREDIT FACTOR | contable transferencias modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT CREDIT FACTOR | contable transferencias eliminar TRANSFERS.csv ROW | contable numeracion-comprobantes listar NUMERATION.csv [QUERY] | contable numeracion-comprobantes agregar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes modificar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes eliminar NUMERATION.csv YYYY-MM SUBJOURNAL | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END CURRENCY [COST_CENTERS] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] | contable journal-totals JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS]"
+            "usage: contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio resolver M|V RATES DATE CURRENCY | contable tipo-cambio resolver F RATES DATE CURRENCY RATE_DATE buy|sell | contable tipo-cambio resolver C DATE CURRENCY RATE | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio modificar RATES DATE CURRENCY BUY SELL | contable tipo-cambio eliminar RATES DATE CURRENCY | contable tipo-cambio consultar RATES DATE CURRENCY | contable tipo-cambio emitir RATES DATE | contable anexos tipos importar CTG.csv | contable anexos tipos listar TYPES.csv [QUERY] | contable anexos tipos agregar TYPES.csv CODE NAME | contable anexos importar CAN.csv TYPES.csv | contable anexos listar ANNEXES.csv TYPES.csv [QUERY] | contable anexos agregar ANNEXES.csv TYPES.csv TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos modificar ANNEXES.csv TYPES.csv ROW TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos eliminar ANNEXES.csv TYPES.csv ROW | contable tipos-documento importar CTG.csv | contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable asientos-cierre importar cp1252|cp850 CCI.dbf CID.dbf [ACCOUNTS.csv] | contable asientos-cierre listar RULES.csv [QUERY] | contable asientos-cierre emitir RULES.csv SEQUENCE | contable asientos-cierre agregar RULES.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre modificar RULES.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre eliminar RULES.csv ROW | contable consolidacion verificar STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | contable comprobantes eliminar PERIODS JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas configurar-control ACCOUNTS TYPES CODE LEVEL|- ANNEX|- REFERENCE_ANNEX|- DOCREF:S|N DUE:S|N DOCREF2:S|N CURRENCY:MN|US|- BANK_RECON:S|N | contable plan-cuentas eliminar ACCOUNTS JOURNAL CODE | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes agregar-auto PERIODS JOURNAL VOUCHER ACCOUNTS NUMERATION.csv JOURNAL_OUT.csv NUMERATION_OUT.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTERS.csv [QUERY] | contable centros-costo agregar COST_CENTERS.csv CODE NAME | contable transferencias agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT CREDIT FACTOR | contable transferencias modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT CREDIT FACTOR | contable transferencias eliminar TRANSFERS.csv ROW | contable numeracion-comprobantes listar NUMERATION.csv [QUERY] | contable numeracion-comprobantes agregar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes modificar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes eliminar NUMERATION.csv YYYY-MM SUBJOURNAL | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END CURRENCY [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable journal-totals JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };

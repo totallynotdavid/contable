@@ -20,6 +20,7 @@ pub(crate) struct AccountSettings {
     pub(crate) requires_due_date: String,
     pub(crate) requires_document_reference_2: String,
     pub(crate) reference_currency: String,
+    pub(crate) bank_reconciliation: String,
 }
 
 impl AccountSettings {
@@ -31,6 +32,7 @@ impl AccountSettings {
             || self.requires_due_date == "S"
             || self.requires_document_reference_2 == "S"
             || !self.reference_currency.is_empty()
+            || self.bank_reconciliation == "S"
     }
 }
 
@@ -61,6 +63,9 @@ pub(crate) fn load_account_settings(
         .iter()
         .position(|name| name == "requires_document_reference_2");
     let reference_currency = headers.iter().position(|name| name == "reference_currency");
+    let bank_reconciliation = headers
+        .iter()
+        .position(|name| name == "bank_reconciliation");
     let mut seen_headers = HashSet::new();
     if headers
         .iter()
@@ -129,6 +134,14 @@ pub(crate) fn load_account_settings(
         if !matches!(reference_currency.as_str(), "" | "MN" | "US") {
             return Err(format!("invalid reference currency for account {account}").into());
         }
+        let bank_reconciliation = bank_reconciliation
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(bank_reconciliation.as_str(), "" | "S" | "N") {
+            return Err(
+                format!("invalid bank reconciliation setting for account {account}").into(),
+            );
+        }
         let settings = AccountSettings {
             kind: account_type,
             requires_cost_center: match requires_cost_center.map(|i| &row[i]).unwrap_or("") {
@@ -156,6 +169,7 @@ pub(crate) fn load_account_settings(
             requires_due_date,
             requires_document_reference_2,
             reference_currency,
+            bank_reconciliation,
         };
         if accounts_by_code.insert(account.clone(), settings).is_some() {
             return Err(format!("duplicate account {account}").into());
@@ -221,6 +235,7 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PVFECVEN", "requires_due_date"),
         ("PVDOCRE2", "requires_document_reference_2"),
         ("PMONREF", "reference_currency"),
+        ("PVCONBAN", "bank_reconciliation"),
     ];
     let control_columns: Vec<_> = controls
         .iter()
@@ -486,6 +501,7 @@ pub fn configurar_control(
     due_date: &str,
     document_reference_2: &str,
     reference_currency: &str,
+    bank_reconciliation: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let balance_level = destination(balance_level);
@@ -520,6 +536,9 @@ pub fn configurar_control(
     if !matches!(reference_currency, "" | "MN" | "US") {
         return Err("reference currency must be MN, US, or -".into());
     }
+    if !matches!(bank_reconciliation, "S" | "N") {
+        return Err("bank reconciliation must be S or N".into());
+    }
     if matches!(balance_level, "2" | "3") && annex_type.is_empty() {
         return Err("balance levels 2 and 3 require an annex type".into());
     }
@@ -546,6 +565,7 @@ pub fn configurar_control(
         "requires_due_date",
         "requires_document_reference_2",
         "reference_currency",
+        "bank_reconciliation",
     ];
     let mut output_headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
     let mut seen_headers = HashSet::new();
@@ -588,6 +608,7 @@ pub fn configurar_control(
                 due_date,
                 document_reference_2,
                 reference_currency,
+                bank_reconciliation,
             ]
             .into_iter()
             .enumerate()

@@ -10,13 +10,15 @@ use std::{
     path::Path,
 };
 
-pub fn verificar(
+pub fn verificar_con_referencias(
     states: &Path,
     journal: &Path,
     accounts: &Path,
     rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
@@ -27,6 +29,8 @@ pub fn verificar(
     let journal = fs::read(journal)?;
     let accounts = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
     comprobantes::translate_journal(&journal)?;
     let chart = comprobantes::translate_accounts(&accounts)?;
     let mut state_reader = csv::Reader::from_reader(states.as_slice());
@@ -114,10 +118,12 @@ pub fn verificar(
         return Err("no vouchers in month".into());
     }
     let selected = selected.into_inner()?;
-    comprobantes::validate_account_types_with_cost_centers(
+    comprobantes::validate_account_types_with_references(
         &accounts,
         &selected,
         cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
     )?;
     let details = comprobantes::translate_journal(&selected)?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
@@ -140,6 +146,8 @@ pub fn previo(
     rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     consolidar(
@@ -151,6 +159,8 @@ pub fn previo(
         month,
         "P",
         cost_centers,
+        annexes,
+        document_types,
         out,
     )
 }
@@ -163,6 +173,8 @@ pub fn definitivo(
     rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     consolidar(
@@ -174,6 +186,8 @@ pub fn definitivo(
         month,
         "D",
         cost_centers,
+        annexes,
+        document_types,
         out,
     )
 }
@@ -187,16 +201,20 @@ fn consolidar(
     month: &str,
     status: &str,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     periodos::validar_abierto(periods, month)?;
-    verificar(
+    verificar_con_referencias(
         states,
         journal,
         accounts,
         rates,
         month,
         cost_centers,
+        annexes,
+        document_types,
         std::io::sink(),
     )?;
     periodos::registrar(periods, month, status, out)

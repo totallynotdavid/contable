@@ -109,6 +109,10 @@ pub(crate) fn contains_type(path: &Path, code: &str) -> Result<bool, Box<dyn Err
     Ok(read_types(path)?.contains_key(code))
 }
 
+pub(crate) fn load_keys(data: &[u8]) -> Result<HashSet<(String, String)>, Box<dyn Error>> {
+    Ok(parse(data)?.records.into_keys().collect())
+}
+
 fn write_types(types: Types, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(TYPE_HEADERS)?;

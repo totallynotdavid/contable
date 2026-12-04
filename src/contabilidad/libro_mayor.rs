@@ -8,17 +8,23 @@ pub fn render(
     journal: &Path,
     accounts: &Path,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let journal = fs::read(journal)?;
     let accounts = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
     let details = comprobantes::translate_journal(&journal)?;
     let chart = comprobantes::translate_accounts(&accounts)?;
-    comprobantes::validate_account_types_with_cost_centers(
+    comprobantes::validate_account_types_with_references(
         &accounts,
         &journal,
         cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
     )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());

@@ -32,6 +32,8 @@ pub fn emitir(
     month: &str,
     filters: Filters<'_>,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     periodos::validar_consolidado(periods, month)?;
@@ -51,6 +53,8 @@ pub fn emitir(
         rates,
         month,
         cost_centers,
+        annexes,
+        document_types,
     )?;
     let totals = acumular(&journal_data, month)?;
     escribir(totals, &account_names, &account_settings, filters, out)
@@ -66,6 +70,8 @@ fn verificar_meses(
     rates: &Path,
     month: &str,
     cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
     comprobantes::translate_journal(journal_data)?;
     let mut reader = csv::Reader::from_reader(journal_data);
@@ -95,13 +101,15 @@ fn verificar_meses(
     }
     for row_month in months {
         periodos::validar_consolidado(periods, &row_month)?;
-        consolidacion::verificar(
+        consolidacion::verificar_con_referencias(
             states,
             journal,
             accounts,
             rates,
             &row_month,
             cost_centers,
+            annexes,
+            document_types,
             std::io::sink(),
         )?;
     }
