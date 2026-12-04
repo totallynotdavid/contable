@@ -81,6 +81,7 @@ pub fn modificar(
 pub fn eliminar(
     path: &Path,
     journal: &Path,
+    transfers: Option<&Path>,
     code: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -96,6 +97,11 @@ pub fn eliminar(
             if &row[index] == code {
                 return Err(format!("cost center {code} is used by the journal").into());
             }
+        }
+    }
+    if let Some(transfers) = transfers {
+        if super::transferencias::uses_center(transfers, code)? {
+            return Err(format!("cost center {code} is used by the transfer table").into());
         }
     }
     centers.remove(code);
