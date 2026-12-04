@@ -63,8 +63,10 @@ its account references against the chart.
 [asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
 documented prerequisites for an opening entry. It checks the prior December
 consolidation and voucher integrity, account-code continuity, and an open target
-month, then emits the date and reserved subjournal without creating a voucher
-or deriving opening balances.
+month. It rejects nonzero closing balances on accounts outside the balance
+types `A` and `P`, then emits the date and reserved subjournal without creating
+a voucher or deriving opening balances. The native inputs cannot prove that the
+legacy final closing voucher was left unprocessed.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table

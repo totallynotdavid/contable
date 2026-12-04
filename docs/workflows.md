@@ -618,11 +618,15 @@ prior and current charts to have the same account codes and the requested month
 to be open. Add the prior `centers.csv` when the prior journal contains cost
 centers. Append `--references prior-annexes.csv prior-document-types.csv` when
 chart settings enable those voucher fields. Use `-` for a missing center
-catalog before `--references`. The output gives the prior and current months
-and the reserved subjournal: `00` for January or `92` for another month. It
-leaves all inputs unchanged.
+catalog before `--references`. It checks that accounts other than type `A`
+(asset) or `P` (liability/equity) have zero net balance in each currency after
+the prior close. The output gives the prior and current months and the reserved
+subjournal: `00` for January or `92` for another month. It leaves all inputs
+unchanged.
 
-This is an eligibility check. It does not verify annual closing sequences,
-derive opening balances, or create a voucher. It compares account codes, not
-account names or settings. The manual does not establish the balance formula
-or voucher details needed for generation.
+This is an eligibility check. The native inputs do not identify whether the
+legacy final closing voucher 17 was processed, so the command cannot confirm
+that it remains unprocessed. It also does not verify each annual closing
+sequence, derive opening balances, or create a voucher. It compares account
+codes, not account names or settings. The manual does not establish the balance
+formula or voucher details needed for generation.
