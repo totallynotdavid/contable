@@ -55,12 +55,18 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     .unwrap();
     fs::write(
         &prior_journal,
-        "date,subjournal,voucher,currency,account,side,amount\n2024-12-31,99,120001,MN,101,D,100.00\n2024-12-31,99,120001,MN,201,H,100.00\n",
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount\n",
+            "2024-12-31,99,120001,MN,101,D,100.00\n",
+            "2024-12-31,99,120001,MN,201,H,100.00\n",
+            "2024-12-31,99,120001,MN,301,D,10.00\n",
+            "2024-12-31,99,120001,MN,301,H,10.00\n",
+        ),
     )
     .unwrap();
     fs::write(
         &prior_accounts,
-        "code,name,type\n101,Cash,A\n201,Equity,P\n",
+        "code,name,type\n101,Cash,A\n201,Equity,P\n301,Revenue,G\n",
     )
     .unwrap();
     fs::write(
@@ -144,7 +150,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     let changed_accounts = dir.join("changed-accounts.csv");
     fs::write(
         &changed_accounts,
-        "code,name,type\n101,Cash,A\n201,Equity,P\n301,New account,A\n",
+        "code,name,type\n101,Cash,A\n201,Equity,P\n301,Revenue,G\n401,New account,A\n",
     )
     .unwrap();
     let changed_chart = run_opening(
@@ -200,6 +206,82 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
             .contains("accounting month 2025-02 is closed")
     );
     assert!(closed_current.stdout.is_empty());
+
+    let bad_dir = dir.join("bad-annual-close");
+    fs::create_dir(&bad_dir).unwrap();
+    let bad_periods = bad_dir.join("prior-periods.csv");
+    let bad_states = bad_dir.join("prior-states.csv");
+    let bad_journal = bad_dir.join("prior-journal.csv");
+    let bad_rates = bad_dir.join("prior-rates.csv");
+    let bad_current_periods = bad_dir.join("current-periods.csv");
+    fs::write(&bad_periods, "month,status\n").unwrap();
+    fs::write(
+        &bad_states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-12-31,99,120001,P,\n",
+    )
+    .unwrap();
+    fs::write(
+        &bad_journal,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount\n",
+            "2024-12-31,99,120001,MN,101,D,100.00\n",
+            "2024-12-31,99,120001,MN,201,H,90.00\n",
+            "2024-12-31,99,120001,MN,301,H,10.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &bad_rates,
+        "date,currency,buy,sell\n2024-12-01,US,3.70,3.80\n",
+    )
+    .unwrap();
+    fs::write(&bad_current_periods, "month,status\n").unwrap();
+    let bad_finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&bad_periods)
+        .arg(&bad_states)
+        .arg(&bad_journal)
+        .arg(&prior_accounts)
+        .args(["99", "120001"])
+        .output()
+        .unwrap();
+    assert!(
+        bad_finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&bad_finalized.stderr)
+    );
+    fs::write(&bad_states, bad_finalized.stdout).unwrap();
+    let bad_consolidated = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "definitivo"])
+        .arg(&bad_periods)
+        .arg(&bad_states)
+        .arg(&bad_journal)
+        .arg(&prior_accounts)
+        .arg(&bad_rates)
+        .arg("2024-12")
+        .output()
+        .unwrap();
+    assert!(
+        bad_consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&bad_consolidated.stderr)
+    );
+    fs::write(&bad_periods, bad_consolidated.stdout).unwrap();
+    let unclosed_results = run_opening(
+        &bad_periods,
+        &bad_states,
+        &bad_journal,
+        &prior_accounts,
+        &bad_rates,
+        &bad_current_periods,
+        &current_accounts,
+        "2025-01-15",
+    );
+    assert!(!unclosed_results.status.success());
+    assert!(
+        String::from_utf8_lossy(&unclosed_results.stderr)
+            .contains("account 301 of type G has a nonzero closing balance")
+    );
 
     fs::remove_dir_all(dir).unwrap();
 }
