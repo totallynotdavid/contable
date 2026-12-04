@@ -51,6 +51,9 @@ imports active Table 06 and Table 15 rows from the exported `CTG` table. Chart
 loading checks fixed destination references. `PVCONBAN` selects Table 15 for
 document type validation; other accounts use Table 06. Reference currency is
 stored in the chart, but voucher conversion is not implemented.
+[conciliacion.rs](../src/contabilidad/conciliacion.rs) imports Table 16
+reconciliation categories. Matching and category assignment are not
+implemented.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
 and preserves unmapped legacy columns. It validates annex types, keys, names,

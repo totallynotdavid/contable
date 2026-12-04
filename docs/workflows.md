@@ -50,6 +50,17 @@ The native columns are `table,code,name`. Import keeps active rows where
 Voucher validation uses Table 15 when the account has
 `bank_reconciliation=S`, and Table 06 otherwise.
 
+Import the reconciliation categories from Table 16 in the same `CTG` export:
+
+```sh
+contable conciliacion rubros importar CTG.csv > reconciliation-categories.csv
+```
+
+The native columns are `code,name`. The import keeps nondeleted rows where
+`TCOD=16` and rejects duplicate category codes. It provides the manual's fixed
+category catalog; it does not match bank statements or assign categories to
+movements.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
