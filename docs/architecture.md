@@ -75,4 +75,8 @@ postings; automatic destination and transfer-table postings are future
 consolidation work. [export.rs](../src/export.rs) exports legacy tables and
 [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
-exported chart as a PDF.
+exported chart as a PDF. [libro-diario.typ](../reports/libro-diario.typ) and
+[libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
+[documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
+[saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
+annex-balance CSVs. All report templates use Typst to produce PDFs.

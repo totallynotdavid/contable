@@ -512,6 +512,18 @@ balances. Its native grouping uses stored document dates and reference fields;
 legacy output parity is unverified. `Pendientes x Regularizar` is not
 implemented because its foreign-exchange matching rule is not fully specified.
 
+Render either report CSV as a PDF with Typst:
+
+```sh
+typst compile --root / --input data=/tmp/pending.csv \
+  --input cutoff=2024-03-31 reports/documentos-pendientes.typ /tmp/pending.pdf
+typst compile --root / --input data=/tmp/annex-balances.csv \
+  --input cutoff=2024-03-31 reports/saldo-anexo.typ /tmp/annex-balances.pdf
+```
+
+The templates preserve CSV row order, show the cutoff date, and handle an
+empty report. The pending-document PDF labels zero-balance rows `Cancelado`.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
