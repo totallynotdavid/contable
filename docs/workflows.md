@@ -1650,6 +1650,28 @@ typst compile --root / --input data=/tmp/balances.csv \
 The template preserves CSV row order, displays the consolidated month, and
 handles an empty report.
 
+Show balances in moneda nacional and US dollars in one row per account:
+
+```sh
+contable balance-comprobacion monedas periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 > balance-monedas.csv
+contable balance-comprobacion monedas periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 101000 101999 > balance-rango.csv
+typst compile --root / --input data=/tmp/balance-monedas.csv \
+  --input month=2024-03 reports/balance-comprobacion-monedas.typ \
+  /tmp/balance-monedas.pdf
+```
+
+The CSV carries cumulative debit, credit, and balance columns for each
+currency. Optional account bounds are inclusive. Append a cost-center CSV
+after the month or account bounds when the journal has centers. Append
+--references annexes.csv document-types.csv when chart settings enable those
+fields; put the center CSV before that option, or pass - when it is not needed.
+The report shows each currency's debit and credit balance without converting
+one currency to the other. The manual offers an optional exchange-rate column
+but does not identify the rate date or side, so this workflow leaves that
+column out. Layout and result parity with the legacy report remain unverified.
+
 Emit cumulative balances grouped by two, three, or four leading account digits:
 
 ```sh
