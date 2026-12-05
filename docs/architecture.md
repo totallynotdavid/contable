@@ -67,6 +67,10 @@ and journal lines by subjournal, including pending vouchers. The
 [reporte-totales-comprobantes.typ](../reports/reporte-totales-comprobantes.typ)
 template renders these counts with per-subjournal and overall totals. Its
 visual parity with a legacy report has not been checked. The
+[faltantes.rs](../src/contabilidad/comprobantes/faltantes.rs) child reports
+missing native voucher numbers between active endpoints and enforces the
+manual's first-number condition. Its Typst template renders the selected range;
+native status data cannot prove that a gap was caused by deletion. The
 [relacion.rs](../src/contabilidad/comprobantes/relacion.rs) child filters the
 manual's voucher relationship report by month or subjournal, inclusive voucher
 range, and status. It reports debit and credit totals by currency and checks
