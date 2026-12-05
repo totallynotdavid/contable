@@ -25,6 +25,40 @@ fn cli(args: &[&str]) -> Output {
         .unwrap()
 }
 
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
+fn compile_report(data: &Path, month: &str, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .args(["--input"])
+        .arg(format!("month={month}"))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("reports/asientos-diferencia-cambio.typ"))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+fn pdf_text(pdf: &Path) -> String {
+    let extracted = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(
+        extracted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&extracted.stderr)
+    );
+    String::from_utf8(extracted.stdout).unwrap()
+}
+
 fn finalize(
     dir: &Path,
     states: &Path,
@@ -234,6 +268,48 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
         "55,120301,Document receivables,3,C,A1,,FA,INV-2,2024-03-02,,,,,US,0.00,MN,30.00"
     ));
     assert_eq!(candidates.lines().count(), 6);
+
+    if available("typst", &["--version"]) {
+        let candidate_file = dir.join("difference-change-candidates.csv");
+        let pdf = dir.join("difference-change-candidates.pdf");
+        fs::write(&candidate_file, candidates.as_bytes()).unwrap();
+        let rendered = compile_report(&candidate_file, "2024-03", &pdf);
+        assert!(
+            rendered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rendered.stderr)
+        );
+
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&pdf);
+            for expected in [
+                "Regularización de diferencia de cambio",
+                "2024-03",
+                "120101",
+                "Receivables",
+                "Saldo de referencia",
+                "MN 0.00",
+                "US 10.00",
+                "INV-2",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+        }
+
+        let header_only = dir.join("difference-change-empty.csv");
+        let header = candidates.lines().next().unwrap();
+        fs::write(&header_only, header).unwrap();
+        let empty_pdf = dir.join("difference-change-empty.pdf");
+        let empty_render = compile_report(&header_only, "2024-03", &empty_pdf);
+        assert!(
+            empty_render.status.success(),
+            "{}",
+            String::from_utf8_lossy(&empty_render.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            assert!(pdf_text(&empty_pdf).contains("No hay saldos pendientes"));
+        }
+    }
 }
 
 #[test]

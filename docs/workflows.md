@@ -1899,6 +1899,20 @@ not define the gain/loss calculation or the generated line details. Legacy
 parity is unverified, including the use of the chart's reference currency as
 the account's original currency.
 
+Render the first-stage candidate CSV for review with Typst:
+
+```sh
+typst compile --root / --input data=/data/exchange-difference-candidates.csv \
+  --input month=2024-03 reports/asientos-diferencia-cambio.typ \
+  /data/exchange-difference-candidates.pdf
+```
+
+The report shows each account and its balance dimensions, its configured
+reference-currency balance, and the balance in the other currency. A
+header-only CSV renders an empty result. This is a review report for the
+candidate file. It does not replace the manual's optional print action for a
+generated voucher.
+
 Import Table 58 and calculate FASB52 adjustment candidates for an open month:
 
 ```sh
