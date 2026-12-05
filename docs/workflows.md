@@ -1110,6 +1110,18 @@ flag. Finalized vouchers must match their stored detail hash and balance by
 currency. This checks native CSV integrity and does not establish screen-level
 parity with Concar.
 
+Count vouchers and journal lines by subjournal:
+
+```sh
+contable comprobantes totales states.csv journal.csv > voucher-totals.csv
+```
+
+The CSV contains `subjournal,voucher_count,line_count`. Voucher counts include
+pending and finalized status rows; line counts include their journal detail
+rows. A pending voucher with no details counts as one voucher and zero lines.
+The command checks finalized hashes and balances before counting them. Its scope
+is all vouchers in the supplied files.
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
