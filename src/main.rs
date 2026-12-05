@@ -916,6 +916,45 @@ fn main() {
     } else if args.len() == 4 && args[1] == "tipos-documento" && args[2] == "importar" {
         contabilidad::tipos_documento::importar(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() == 5
+        && args[1] == "tipo-pago-programa"
+        && args[2] == "medios"
+        && args[3] == "importar"
+    {
+        contabilidad::tipos_pago_programa::importar_metodos(
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "tipo-pago-programa" && args[2] == "importar" {
+        contabilidad::tipos_pago_programa::importar(
+            Path::new(&args[4]),
+            &args[3].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if (args.len() == 4 || args.len() == 5)
+        && args[1] == "tipo-pago-programa"
+        && args[2] == "listar"
+    {
+        contabilidad::tipos_pago_programa::listar(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11 && args[1] == "tipo-pago-programa" && args[2] == "configurar" {
+        contabilidad::tipos_pago_programa::configurar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            Path::new(&args[10]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5
         && args[1] == "conciliacion"
         && args[2] == "rubros"
         && args[3] == "importar"
@@ -1724,6 +1763,9 @@ fn main() {
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
+        eprintln!(
+            "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
+        );
         eprintln!(
             "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
         );

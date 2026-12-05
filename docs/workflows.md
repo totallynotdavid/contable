@@ -906,12 +906,46 @@ contable plan-cuentas configurar-control \
 flag stores the chart setting only, and no inflation adjustment workflow is
 implemented yet.
 
-`requires_payment_method=S` records the manual's payment-method check. Voucher
-entry and Formato 1.2 output do not yet collect or report that method.
+`requires_payment_method=S` requires the `payment_method` detail field during
+voucher validation. Its maximum length is eight bytes.
 `tax_rate_type=1` is for detraction accounts beginning `422`; type `2` is for
 perception accounts beginning `401`. These codes follow the manual's Tasa 1 and
 Tasa 2 descriptions; the supplied chart has no populated `PTASA` or
 `PVMEDPAG` values, and tax calculation and payment-method reporting remain
+unimplemented.
+
+Import the payment-method catalog from Table 51 and the per-program settings
+from either PGP table:
+
+```sh
+contable tipo-pago-programa medios importar CTG.csv > payment-methods.csv
+contable tipo-pago-programa importar PGP01 PGP01.csv > payment-programs.csv
+contable tipo-pago-programa listar payment-programs.csv
+```
+
+The Table 51 import keeps active rows and writes `code,name`. PGP imports write
+`source_table,program,payment_method,module,created_by,created_date`; the
+`source_table` column identifies whether a row came from PGP01 or PGP02. To
+replace the selected methods for one program and module, provide a one-column
+`code` CSV containing the selected Table 51 codes:
+
+```csv
+code
+01
+02
+```
+
+```sh
+contable tipo-pago-programa configurar payment-programs.csv payment-methods.csv \
+  PGP01 SP CTMOVI09 USER 2025-01-03 selected-methods.csv \
+  > payment-programs-new.csv
+```
+
+The command replaces only the selected PGP table, program, and module scope.
+It requires each selected code to exist in `payment-methods.csv`. An empty
+selection removes all methods for that scope. Journal rows do not store the
+voucher-generation program, so voucher validation does not yet apply the PGP
+selection to `payment_method` values. Formato 1.2 output also remains
 unimplemented.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,

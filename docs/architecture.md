@@ -105,8 +105,11 @@ renders the derived CSV; its layout has no verified legacy comparison. Its
 configured annexes and document references against the native annex and
 document type catalogs. It maps the legacy detail field `DMEDPAG` to the native
 `payment_method` column and requires it when `PVMEDPAG` is enabled in the chart.
-It enforces the legacy field's eight-byte limit. The per-program payment-method
-catalog in PGP and Formato 1.2 output remain unimplemented.
+It enforces the legacy field's eight-byte limit. The
+[tipos_pago_programa.rs](../src/contabilidad/tipos_pago_programa.rs) module
+imports Table 51 and maintains the PGP program-to-method selections. Voucher
+validation does not yet receive a program identifier to enforce those
+selections. Formato 1.2 output remains unimplemented.
 [tipos_documento.rs](../src/contabilidad/tipos_documento.rs) imports active
 Table 06 and Table 15 rows from the exported `CTG` table. It separates Table
 15's debit/credit side from its fixed-width description. Chart loading checks
