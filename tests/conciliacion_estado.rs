@@ -304,3 +304,211 @@ fn definitive_run_numbers_follow_months_and_undo_restores_the_previous_number() 
     assert_eq!(repeated_run[3], "0002");
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn next_month_comparison_carries_pending_items_from_both_sides() {
+    let dir = temp_dir();
+    write_inputs(&dir);
+    let history = dir.join("reconciliation-history.csv");
+    fs::write(&history, STATE_HEADER).unwrap();
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000101,2025-01-01,2025-01-31,2025-01-31,50.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount\n",
+            "011,000101,1,2025-01-03,Cheque 1111,CH,1111,50.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        concat!(
+            "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+            "011,2025-01,2025-01-15,01,000001,0001,10401,MN,H,CH,00002222,,25.00\n",
+        ),
+    )
+    .unwrap();
+
+    let january = definitive(&dir, &history, "000101", None);
+    assert!(
+        january.status.success(),
+        "{}",
+        String::from_utf8_lossy(&january.stderr)
+    );
+    let january_rows = rows(&january.stdout);
+    assert_eq!(january_rows[1][5], "ESTADO");
+    assert_eq!(january_rows[2][5], "CONTABLE");
+    fs::write(&history, &january.stdout).unwrap();
+
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000102,2025-02-01,2025-02-28,2025-02-28,75.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount\n",
+            "011,000102,1,2025-02-03,Cheque 2222,CH,2222,25.00\n",
+            "011,000102,2,2025-02-04,Nota de cargo,ND,AB-2,50.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        concat!(
+            "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+            "011,2025-02,2025-02-05,01,000002,0001,10401,MN,H,ND,AB-2,2025-02-04,50.00\n",
+        ),
+    )
+    .unwrap();
+
+    let preview = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "comparar",
+            dir.join("bank-accounts.csv").to_str().unwrap(),
+            dir.join("document-types.csv").to_str().unwrap(),
+            dir.join("statements.csv").to_str().unwrap(),
+            dir.join("statement-movements.csv").to_str().unwrap(),
+            dir.join("accounting-movements.csv").to_str().unwrap(),
+            "011",
+            "000102",
+            "-",
+            history.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    let preview_rows = rows(&preview.stdout);
+    assert_eq!(preview_rows.len(), 3);
+    assert_eq!(preview_rows[0][2], "CONCILIADO");
+    assert_eq!(preview_rows[0][10], "000001");
+    assert_eq!(preview_rows[0][12], "2025-01-15");
+    assert_eq!(preview_rows[1][2], "CONCILIADO");
+    assert_eq!(preview_rows[1][10], "000002");
+    assert_eq!(preview_rows[2][2], "ESTADO");
+    assert!(preview_rows[2][3].starts_with("CF:2025-01:000101:"));
+    assert_eq!(preview_rows[2][4], "2025-01-03");
+
+    let february = definitive(&dir, &history, "000102", None);
+    assert!(
+        february.status.success(),
+        "{}",
+        String::from_utf8_lossy(&february.stderr)
+    );
+    let february_rows = rows(&february.stdout);
+    assert_eq!(february_rows.len(), 7);
+    assert_eq!(february_rows[3][0..4], ["RUN", "011", "2025-02", "0002"]);
+    let carried_statement = february_rows
+        .iter()
+        .find(|row| row[0] == "ROW" && row[2] == "2025-02" && row[5] == "ESTADO")
+        .unwrap();
+    assert!(carried_statement[6].starts_with("CF:2025-01:000101:"));
+
+    let february_history = dir.join("february-history.csv");
+    fs::write(&february_history, &february.stdout).unwrap();
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000103,2025-03-01,2025-03-31,2025-03-31,0.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        "bank,statement,item,date,reference,document_type,document_number,amount\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+    )
+    .unwrap();
+    let march = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "comparar",
+            dir.join("bank-accounts.csv").to_str().unwrap(),
+            dir.join("document-types.csv").to_str().unwrap(),
+            dir.join("statements.csv").to_str().unwrap(),
+            dir.join("statement-movements.csv").to_str().unwrap(),
+            dir.join("accounting-movements.csv").to_str().unwrap(),
+            "011",
+            "000103",
+            "-",
+            february_history.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        march.status.success(),
+        "{}",
+        String::from_utf8_lossy(&march.stderr)
+    );
+    let march_rows = rows(&march.stdout);
+    assert_eq!(march_rows.len(), 1);
+    assert_eq!(march_rows[0][2], "ESTADO");
+    assert_eq!(march_rows[0][3], carried_statement[6]);
+
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        concat!(
+            "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+            "011,2025-03,2025-03-05,01,000003,0001,10401,MN,H,ND,AB-3,2025-03-03,50.00\n",
+        ),
+    )
+    .unwrap();
+    let manual_pairs = dir.join("manual-pairs.csv");
+    fs::write(
+        &manual_pairs,
+        concat!(
+            "bank,statement,statement_item,accounting_subjournal,accounting_voucher,accounting_sequence\n",
+            "011,000103,",
+            "CF:2025-01:000101:1,01,000003,0001\n",
+        ),
+    )
+    .unwrap();
+    let manual_carry = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "comparar",
+            dir.join("bank-accounts.csv").to_str().unwrap(),
+            dir.join("document-types.csv").to_str().unwrap(),
+            dir.join("statements.csv").to_str().unwrap(),
+            dir.join("statement-movements.csv").to_str().unwrap(),
+            dir.join("accounting-movements.csv").to_str().unwrap(),
+            "011",
+            "000103",
+            manual_pairs.to_str().unwrap(),
+            february_history.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        manual_carry.status.success(),
+        "{}",
+        String::from_utf8_lossy(&manual_carry.stderr)
+    );
+    let manual_rows = rows(&manual_carry.stdout);
+    assert_eq!(manual_rows.len(), 1);
+    assert_eq!(manual_rows[0][2], "CONCILIADO");
+    assert_eq!(manual_rows[0][3], carried_statement[6]);
+    assert_eq!(manual_rows[0][19], "MANUAL");
+    fs::remove_dir_all(dir).unwrap();
+}

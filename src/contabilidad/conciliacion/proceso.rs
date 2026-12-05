@@ -46,25 +46,25 @@ pub(super) const MANUAL_PAIR_HEADERS: [&str; 6] = [
     "accounting_sequence",
 ];
 
-struct StatementMovement {
-    item: String,
-    date: String,
-    side: String,
-    document_type: String,
-    document_number: String,
-    amount: i128,
+pub(super) struct StatementMovement {
+    pub(super) item: String,
+    pub(super) date: String,
+    pub(super) side: String,
+    pub(super) document_type: String,
+    pub(super) document_number: String,
+    pub(super) amount: i128,
 }
 
-struct AccountingMovement {
-    subjournal: String,
-    voucher: String,
-    sequence: String,
-    date: String,
-    side: String,
-    document_type: String,
-    document_number: String,
-    document_date: String,
-    amount: i128,
+pub(super) struct AccountingMovement {
+    pub(super) subjournal: String,
+    pub(super) voucher: String,
+    pub(super) sequence: String,
+    pub(super) date: String,
+    pub(super) side: String,
+    pub(super) document_type: String,
+    pub(super) document_number: String,
+    pub(super) document_date: String,
+    pub(super) amount: i128,
 }
 
 struct AutomaticMatches {
@@ -513,6 +513,74 @@ fn load_manual_pairs(
     Ok(pairs)
 }
 
+fn append_carried_movements(
+    path: &Path,
+    bank: &str,
+    month: &str,
+    document_sides: &std::collections::BTreeMap<String, String>,
+    statement_movements: &mut Vec<StatementMovement>,
+    accounting_movements: &mut Vec<AccountingMovement>,
+) -> Result<(), Box<dyn Error>> {
+    let (carried_statements, carried_accounting) = super::estado::pendientes(path, bank, month)?;
+    for movement in &carried_statements {
+        let side = document_sides.get(&movement.document_type).ok_or_else(|| {
+            format!(
+                "carried statement uses unknown Table 15 document type {}",
+                movement.document_type
+            )
+        })?;
+        if side != &movement.side
+            || !tipos_documento::BANK_RECONCILIATION_DOCUMENTS
+                .contains(&movement.document_type.as_str())
+        {
+            return Err(format!(
+                "carried statement has an invalid Table 15 type or side for {}",
+                movement.document_type
+            )
+            .into());
+        }
+    }
+    for movement in &carried_accounting {
+        let side = document_sides.get(&movement.document_type).ok_or_else(|| {
+            format!(
+                "carried accounting movement uses unknown Table 15 document type {}",
+                movement.document_type
+            )
+        })?;
+        if side != &movement.side
+            || !tipos_documento::BANK_RECONCILIATION_DOCUMENTS
+                .contains(&movement.document_type.as_str())
+        {
+            return Err(format!(
+                "carried accounting movement has an invalid Table 15 type or side for {}",
+                movement.document_type
+            )
+            .into());
+        }
+    }
+    if statement_movements
+        .iter()
+        .any(|movement| movement.item.starts_with("CF:"))
+    {
+        return Err(
+            "statement item identifiers beginning CF: are reserved for carried items".into(),
+        );
+    }
+    let mut statement_items = HashSet::new();
+    if statement_movements
+        .iter()
+        .chain(&carried_statements)
+        .any(|movement| !statement_items.insert(movement.item.as_str()))
+    {
+        return Err(
+            "statement item identifiers must be unique across current and carried movements".into(),
+        );
+    }
+    statement_movements.extend(carried_statements);
+    accounting_movements.extend(carried_accounting);
+    Ok(())
+}
+
 pub fn comparar(
     bank_accounts_path: &Path,
     document_types_path: &Path,
@@ -522,6 +590,7 @@ pub fn comparar(
     bank: &str,
     statement_number: &str,
     manual_pairs_path: Option<&Path>,
+    history_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if !estados_cuenta::verificar(
@@ -539,19 +608,29 @@ pub fn comparar(
         return Err("initial statements do not have monthly reconciliation movements".into());
     }
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
-    let statement_movements = load_statement_movements(
+    let mut statement_movements = load_statement_movements(
         statement_movements_path,
         bank,
         statement_number,
         &document_sides,
     )?;
-    let accounting_movements = load_accounting_movements(
+    let mut accounting_movements = load_accounting_movements(
         accounting_movements_path,
         bank,
         &month,
         &currency,
         &document_sides,
     )?;
+    if let Some(path) = history_path {
+        append_carried_movements(
+            path,
+            bank,
+            &month,
+            &document_sides,
+            &mut statement_movements,
+            &mut accounting_movements,
+        )?;
+    }
 
     let no_excluded_statements = vec![false; statement_movements.len()];
     let no_excluded_accounting = vec![false; accounting_movements.len()];
