@@ -36,6 +36,28 @@ pub fn ultimo_procesado(path: &Path) -> Result<String, Box<dyn Error>> {
         .ok_or_else(|| "no accounting month has been consolidated".into())
 }
 
+pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    validar_mes(month)?;
+    let periods = leer(path)?;
+    let status = if ultimo_cierre(&periods).is_some_and(|closed_through| month <= closed_through) {
+        "D"
+    } else if periods.get(month).is_some_and(|status| status == "P") {
+        "P"
+    } else {
+        ""
+    };
+    let kind = match status {
+        "P" => "PREVIO",
+        "D" => "DEFINITIVO",
+        _ => "",
+    };
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["month", "status", "date", "time", "user", "type"])?;
+    writer.write_record([month, status, "", "", "", kind])?;
+    writer.flush()?;
+    Ok(())
+}
+
 fn require_open(periods: &BTreeMap<String, String>, month: &str) -> Result<(), Box<dyn Error>> {
     if let Some(closed_through) = ultimo_cierre(periods)
         && month <= closed_through

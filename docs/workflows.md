@@ -1127,6 +1127,19 @@ Both commands verify the rate and every voucher before recording period state.
 closes it. Neither command stores account balances or generates automatic
 destination entries.
 
+Consult a month's consolidation state:
+
+```sh
+contable consolidacion consultar periods.csv 2024-03
+```
+
+The CSV columns are `month,status,date,time,user,type`. `P` means the month has
+a preview run and remains open; `D` means it is closed through the latest
+definitive month. A month without either state has blank status and type. The
+period file does not record consolidation date, time, or user, so those fields
+are blank. The legacy query displays them; matching that metadata remains
+unimplemented.
+
 Emit cumulative analytical balances through a consolidated month:
 
 ```sh
