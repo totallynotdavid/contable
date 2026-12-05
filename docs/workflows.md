@@ -1506,7 +1506,17 @@ accounts.
 `emitir` writes the rule rows for one selected sequence without the maintenance
 row number. It fails when the sequence has no rule rows, including header-only
 manual sequences omitted during import. CSV output does not model the legacy
-report's line spacing.
+report's line spacing. Render the listing as a Typst PDF:
+
+```sh
+contable asientos-cierre listar closing-new.csv > closing-list.csv
+typst compile --root / --input data=closing-list.csv \
+  reports/tabla-cierre.typ closing-list.pdf
+```
+
+The template labels each operation and lays out the configured rules. The
+manual section names the closing-table report but does not provide recoverable
+layout details, so legacy visual parity is unverified.
 The commands write CSV to standard output and leave their inputs unchanged.
 They maintain the closing rules but do not generate closing vouchers.
 
