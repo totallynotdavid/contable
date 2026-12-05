@@ -58,6 +58,7 @@ const LEGACY_HEADERS: [&str; 23] = [
     "comparison_status",
     "match_result",
 ];
+const CONTROL_HEADERS: [&str; 5] = ["bank", "next_run", "month", "run", "statement"];
 
 type Row = Vec<String>;
 type RunKey = (String, String);
@@ -381,6 +382,49 @@ pub fn exportar_manuales(
             row[12].as_str(),
             row[13].as_str(),
             row[14].as_str(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn consultar_control(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let history = read_history(path)?;
+    let mut next_runs = HashMap::new();
+    for row in history.iter().filter(|row| row[0] == "RUN") {
+        let run = parse_run(&row[3])?;
+        next_runs
+            .entry(row[1].clone())
+            .and_modify(|last: &mut u32| *last = (*last).max(run))
+            .or_insert(run);
+    }
+
+    let query = query.trim().to_lowercase();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(CONTROL_HEADERS)?;
+    for row in history.iter().filter(|row| row[0] == "RUN") {
+        let searchable = [
+            row[1].as_str(),
+            row[2].as_str(),
+            row[3].as_str(),
+            row[4].as_str(),
+        ]
+        .join(" ")
+        .to_lowercase();
+        if !query.is_empty() && !searchable.contains(&query) {
+            continue;
+        }
+        let next_run = next_runs[&row[1]]
+            .checked_add(1)
+            .filter(|run| *run <= 9999)
+            .map(|run| format!("{run:04}"))
+            .unwrap_or_default();
+        writer.write_record([
+            row[1].as_str(),
+            next_run.as_str(),
+            row[2].as_str(),
+            row[3].as_str(),
+            row[4].as_str(),
         ])?;
     }
     writer.flush()?;
