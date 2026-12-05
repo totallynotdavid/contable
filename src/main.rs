@@ -228,6 +228,7 @@ const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES J
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CONVERTIR_USAGE: &str = "contable comprobantes convertir RATES MN|US M|V VOUCHER | contable comprobantes convertir MN|US C RATE VOUCHER | contable comprobantes convertir RATES MN|US F RATE_DATE buy|sell VOUCHER";
+const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
     "contable comprobantes convertir-detalle RATES VOUCHER";
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
@@ -1106,6 +1107,30 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 11 | 12 | 14 | 15)
+        && args[1] == "asientos-cierre"
+        && args[2] == "generar"
+        && (args.len() != 14 || args[11] == "--references")
+        && (args.len() != 15 || args[12] == "--references")
+    {
+        let references = args.iter().position(|argument| argument == "--references");
+        let cost_centers = matches!(args.len(), 12 | 15)
+            .then(|| optional_path(&args, 11))
+            .flatten();
+        contabilidad::asientos_cierre::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            cost_centers,
+            references.and_then(|index| optional_path(&args, index + 1)),
+            references.and_then(|index| optional_path(&args, index + 2)),
+            io::stdout().lock(),
+        )
     } else if args.len() == 4 && args[1] == "asientos-diferencia-cambio" && args[2] == "importar" {
         contabilidad::asientos_diferencia_cambio::importar(Path::new(&args[3]), io::stdout().lock())
     } else if matches!(args.len(), 10 | 11 | 13 | 14)
@@ -1619,6 +1644,7 @@ fn main() {
         eprintln!(
             "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!(
             "       contable asientos-fasb52 importar CTG.csv | contable asientos-fasb52 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
         );
