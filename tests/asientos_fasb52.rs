@@ -25,6 +25,57 @@ fn cli(args: &[&str]) -> Output {
         .unwrap()
 }
 
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
+fn compile_report(data: &Path, month: &str, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .args(["--input"])
+        .arg(format!("month={month}"))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("reports/ajuste-fasb52.typ"))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+fn with_closing_rate(bytes: &[u8], replacement: &str) -> Vec<u8> {
+    let mut reader = csv::Reader::from_reader(bytes);
+    let headers = reader.headers().unwrap().clone();
+    let rate = headers
+        .iter()
+        .position(|header| header == "closing_rate")
+        .unwrap();
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers).unwrap();
+    for record in reader.records() {
+        let mut fields = record
+            .unwrap()
+            .iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        fields[rate] = replacement.to_owned();
+        writer.write_record(fields).unwrap();
+    }
+    writer.into_inner().unwrap()
+}
+
+fn pdf_text(pdf: &Path) -> String {
+    let extracted = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(extracted.status.success());
+    String::from_utf8(extracted.stdout).unwrap()
+}
+
 fn finalize(
     dir: &Path,
     states: &Path,
@@ -230,6 +281,59 @@ fn imports_table_58_and_calculates_month_end_adjustment_candidates() {
     assert_eq!(&rounding[adjustment], "0.03");
     assert_eq!(&rounding[annex], "A1");
     assert_eq!(&rounding[document_number], "INV-1");
+
+    if available("typst", &["--version"]) {
+        let candidates = dir.join("fasb52-candidates.csv");
+        let pdf = dir.join("fasb52-candidates.pdf");
+        fs::write(&candidates, &output.stdout).unwrap();
+        let rendered = compile_report(&candidates, "2024-03", &pdf);
+        assert!(
+            rendered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rendered.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&pdf);
+            for expected in [
+                "Ajuste Diferencia de Cambio FASB52",
+                "2024-03",
+                "120101",
+                "25.00",
+                "120102",
+                "38.00",
+                "104001",
+                "10.00",
+                "INV-1",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+
+            let header_only = dir.join("fasb52-empty.csv");
+            let header = output.stdout.split(|byte| *byte == b'\n').next().unwrap();
+            fs::write(&header_only, header).unwrap();
+            let empty_pdf = dir.join("fasb52-empty.pdf");
+            let empty_render = compile_report(&header_only, "2024-03", &empty_pdf);
+            assert!(
+                empty_render.status.success(),
+                "{}",
+                String::from_utf8_lossy(&empty_render.stderr)
+            );
+            assert!(pdf_text(&empty_pdf).contains("No hay ajustes que revisar"));
+        }
+
+        let invalid_candidates = dir.join("fasb52-zero-rate.csv");
+        fs::write(
+            &invalid_candidates,
+            with_closing_rate(&output.stdout, "0.0000"),
+        )
+        .unwrap();
+        let invalid_pdf = dir.join("fasb52-zero-rate.pdf");
+        let invalid_render = compile_report(&invalid_candidates, "2024-03", &invalid_pdf);
+        assert!(
+            !invalid_render.status.success(),
+            "Typst accepted zero closing rates"
+        );
+    }
     fs::remove_dir_all(dir).unwrap();
 }
 
