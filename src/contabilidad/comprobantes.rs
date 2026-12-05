@@ -12,6 +12,7 @@ use std::{
 };
 
 mod detalle;
+pub mod faltantes;
 pub mod relacion;
 
 #[derive(Clone)]
