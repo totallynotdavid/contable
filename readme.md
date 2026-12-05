@@ -16,6 +16,7 @@ contable journal-check journal.csv accounts.csv
 - Emit cumulative account balances through a consolidated month.
 - Report monthly general balances and movements with Typst.
 - Report monthly and year-to-date profit and loss account activity with Typst.
+- Analyze profit and loss account activity by rubric, with optional ACM accounts.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.

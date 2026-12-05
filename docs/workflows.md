@@ -1801,10 +1801,11 @@ The month must be consolidated. Select currency `MN` or `US`, one of the
 Function/Nature format tables `11`, `13`, `21`, or `23`, and `mes`,
 `acumulado`, or `ambos` columns. Function and Nature use the account chart's
 standard or alternate assignments and the `table,code,name` format catalog.
-The report includes type `G` accounts with a matching format row. Accumulated
-activity covers January through the selected month. January subjournal `00`
-is an opening entry and is excluded from P&L activity. Append a cost-center
-CSV after the column choice when the journal uses centers; append
+Function tables include type `G` accounts. Nature tables include account codes
+starting with `6` through `9`, as required by chart-format validation.
+Accumulated activity covers January through the selected month. January
+subjournal `00` is an opening entry and is excluded from P&L activity. Append a
+cost-center CSV after the column choice when the journal uses centers; append
 `--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
 require those catalogs. Pass `-` when no centers apply.
 
@@ -1813,6 +1814,35 @@ code do not establish the net rubric arithmetic, unspecified report
 parameters, or extended company header. Table 3.20 output is not implemented;
 the Typst report replaces print and spreadsheet output without claiming legacy
 layout or arithmetic parity.
+
+Emit account-level profit and loss analysis for the selected month:
+
+```sh
+contable ganancias-perdidas analisis periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-03 MN 11 N \
+  > /tmp/ganancias-perdidas-analisis.csv
+typst compile --root / --input data=/tmp/ganancias-perdidas-analisis.csv \
+  --input month=2024-03 --input currency=MN --input table=11 \
+  --input columns=mes --input include-acm=N --input language=es \
+  reports/ganancias-perdidas-analisis.typ \
+  /tmp/ganancias-perdidas-analisis.pdf
+```
+
+The month must be consolidated. Select currency `MN` or `US` and one of the
+Function/Nature format tables `11`, `13`, `21`, or `23`. The legacy query
+filters to `inflation_adjustment=N` when ACM is unchecked. Thus `N` includes
+only accounts explicitly marked `N`; accounts marked `S` or left blank are
+excluded. `S` includes accounts regardless of that flag. The output shows the
+selected month's debit and credit activity using the table's eligibility rule:
+type `G` for Function tables, account codes beginning `6` through `9` for
+Nature tables. Append a cost-center CSV after the ACM choice when the journal uses centers;
+append `--references ANNEXES DOCUMENT_TYPES` after the center when chart
+settings require those catalogs. Pass `-` when no centers apply.
+
+The manual and recovered CTGYP05 code establish the ACM filter and account
+format join, but not net rubric totals, the extended company header, or print
+layout. The report keeps debit and credit amounts separate and does not claim
+legacy arithmetic or presentation parity.
 
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:

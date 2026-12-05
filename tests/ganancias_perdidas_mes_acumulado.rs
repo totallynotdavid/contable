@@ -40,6 +40,30 @@ fn emit(
         .unwrap()
 }
 
+fn emit_analysis(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    formats: &Path,
+    month: &str,
+    table: &str,
+    include_acm: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ganancias-perdidas", "analisis"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(formats)
+        .args([month, "MN", table, include_acm])
+        .output()
+        .unwrap()
+}
+
 fn compile_report(data: &Path, month: &str, table: &str, columns: &str, pdf: &Path) -> Output {
     Command::new("typst")
         .args(["compile", "--root", "/", "--input"])
@@ -63,6 +87,37 @@ fn compile_report(data: &Path, month: &str, table: &str, columns: &str, pdf: &Pa
         .unwrap()
 }
 
+fn compile_analysis(
+    data: &Path,
+    month: &str,
+    table: &str,
+    include_acm: &str,
+    pdf: &Path,
+) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg("--input")
+        .arg(format!("month={month}"))
+        .arg("--input")
+        .arg("currency=MN")
+        .arg("--input")
+        .arg(format!("table={table}"))
+        .arg("--input")
+        .arg("columns=mes")
+        .arg("--input")
+        .arg(format!("include-acm={include_acm}"))
+        .arg("--input")
+        .arg("language=es")
+        .arg(format!(
+            "{}/reports/ganancias-perdidas-analisis.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
 #[test]
 fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
     let dir = temp_dir();
@@ -77,10 +132,13 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
     fs::write(
         &accounts,
         concat!(
-            "code,name,type,income_function_format,income_nature_format,alternate_income_function_format,alternate_income_nature_format\n",
-            "4010,Ventas,G,4000,7000,9000,12000\n",
-            "6010,Gastos de oficina,G,6000,8000,10000,13000\n",
-            "101,Caja,A,,,,\n",
+            "code,name,type,income_function_format,income_nature_format,alternate_income_function_format,alternate_income_nature_format,inflation_adjustment\n",
+            "4010,Ventas,G,4000,,9000,,N\n",
+            "6010,Gastos de oficina,G,6000,8000,10000,13000,S\n",
+            "6500,Gastos de venta,G,8500,9000,11000,14000,\n",
+            "6020,Gastos por naturaleza,V,,8100,,13100,S\n",
+            "7010,Ingresos por naturaleza,V,,7000,,12000,N\n",
+            "101,Caja,A,,,,,N\n",
         ),
     )
     .unwrap();
@@ -90,12 +148,22 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
             "date,subjournal,voucher,currency,account,side,amount\n",
             "2024-01-15,01,000001,MN,101,D,100.00\n",
             "2024-01-15,01,000001,MN,101,H,40.00\n",
+            "2024-01-15,01,000001,MN,101,D,100.00\n",
+            "2024-01-15,01,000001,MN,101,H,15.00\n",
             "2024-01-15,01,000001,MN,4010,H,100.00\n",
             "2024-01-15,01,000001,MN,6010,D,40.00\n",
+            "2024-01-15,01,000001,MN,6020,D,15.00\n",
+            "2024-01-15,01,000001,MN,7010,H,100.00\n",
             "2024-02-15,01,000002,MN,101,D,200.00\n",
             "2024-02-15,01,000002,MN,101,H,60.00\n",
+            "2024-02-15,01,000002,MN,101,H,20.00\n",
+            "2024-02-15,01,000002,MN,101,H,10.00\n",
+            "2024-02-15,01,000002,MN,101,D,50.00\n",
             "2024-02-15,01,000002,MN,4010,H,200.00\n",
             "2024-02-15,01,000002,MN,6010,D,60.00\n",
+            "2024-02-15,01,000002,MN,6500,D,20.00\n",
+            "2024-02-15,01,000002,MN,6020,D,10.00\n",
+            "2024-02-15,01,000002,MN,7010,H,50.00\n",
         ),
     )
     .unwrap();
@@ -123,12 +191,18 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
             "table,code,name\n",
             "11,4000,Ventas netas\n",
             "11,6000,Gastos administrativos\n",
+            "11,8500,Gastos de venta\n",
             "13,7000,Ingresos\n",
             "13,8000,Gastos\n",
+            "13,8100,Gastos por naturaleza\n",
+            "13,9000,Gastos varios\n",
             "21,9000,Ventas alternas\n",
             "21,10000,Gastos alternos\n",
+            "21,11000,Gastos de venta alternos\n",
             "23,12000,Ingresos alternos\n",
             "23,13000,Gastos alternos\n",
+            "23,13100,Gastos por naturaleza alternos\n",
+            "23,14000,Gastos varios alternos\n",
         ),
     )
     .unwrap();
@@ -184,6 +258,7 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
             "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit,accumulated_debit,accumulated_credit\n",
             "11,4000,Ventas netas,4010,Ventas,G,MN,0.00,200.00,0.00,300.00\n",
             "11,6000,Gastos administrativos,6010,Gastos de oficina,G,MN,60.00,0.00,100.00,0.00\n",
+            "11,8500,Gastos de venta,6500,Gastos de venta,G,MN,20.00,0.00,20.00,0.00\n",
         )
     );
 
@@ -201,6 +276,7 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         concat!(
             "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
             "21,10000,Gastos alternos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+            "21,11000,Gastos de venta alternos,6500,Gastos de venta,G,MN,20.00,0.00\n",
             "21,9000,Ventas alternas,4010,Ventas,G,MN,0.00,200.00\n",
         )
     );
@@ -222,7 +298,16 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         String::from_utf8_lossy(&standard_nature.stderr)
     );
     let standard_nature_csv = String::from_utf8(standard_nature.stdout).unwrap();
-    assert!(standard_nature_csv.contains("13,7000,Ingresos,4010,Ventas,G,MN,0.00,300.00"));
+    assert_eq!(
+        standard_nature_csv,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,accumulated_debit,accumulated_credit\n",
+            "13,7000,Ingresos,7010,Ingresos por naturaleza,V,MN,0.00,150.00\n",
+            "13,8000,Gastos,6010,Gastos de oficina,G,MN,100.00,0.00\n",
+            "13,8100,Gastos por naturaleza,6020,Gastos por naturaleza,V,MN,25.00,0.00\n",
+            "13,9000,Gastos varios,6500,Gastos de venta,G,MN,20.00,0.00\n",
+        )
+    );
 
     let alternate_nature = emit(
         &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "23", "mes",
@@ -233,8 +318,86 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         String::from_utf8_lossy(&alternate_nature.stderr)
     );
     let alternate_nature_csv = String::from_utf8(alternate_nature.stdout).unwrap();
+    assert_eq!(
+        alternate_nature_csv,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+            "23,12000,Ingresos alternos,7010,Ingresos por naturaleza,V,MN,0.00,50.00\n",
+            "23,13000,Gastos alternos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+            "23,13100,Gastos por naturaleza alternos,6020,Gastos por naturaleza,V,MN,10.00,0.00\n",
+            "23,14000,Gastos varios alternos,6500,Gastos de venta,G,MN,20.00,0.00\n",
+        )
+    );
+
+    let analysis_excluding_acm = emit_analysis(
+        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "11", "N",
+    );
     assert!(
-        alternate_nature_csv.contains("23,12000,Ingresos alternos,4010,Ventas,G,MN,0.00,200.00")
+        analysis_excluding_acm.status.success(),
+        "{}",
+        String::from_utf8_lossy(&analysis_excluding_acm.stderr)
+    );
+    let analysis_excluding_acm_csv = String::from_utf8(analysis_excluding_acm.stdout).unwrap();
+    assert_eq!(
+        analysis_excluding_acm_csv,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+            "11,4000,Ventas netas,4010,Ventas,G,MN,0.00,200.00\n",
+        )
+    );
+
+    let analysis_including_acm = emit_analysis(
+        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "11", "S",
+    );
+    assert!(
+        analysis_including_acm.status.success(),
+        "{}",
+        String::from_utf8_lossy(&analysis_including_acm.stderr)
+    );
+    let analysis_including_acm_csv = String::from_utf8(analysis_including_acm.stdout).unwrap();
+    assert!(analysis_including_acm_csv.contains("6010,Gastos de oficina,G,MN,60.00,0.00"));
+    assert!(analysis_including_acm_csv.contains("6500,Gastos de venta,G,MN,20.00,0.00"));
+
+    let trailing_arguments = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ganancias-perdidas", "analisis"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&accounts)
+        .arg(&rates)
+        .arg(&formats)
+        .args([
+            "2024-02",
+            "MN",
+            "11",
+            "N",
+            "-",
+            "unexpected",
+            "extra",
+            "args",
+        ])
+        .output()
+        .unwrap();
+    assert!(!trailing_arguments.status.success());
+    assert!(
+        String::from_utf8_lossy(&trailing_arguments.stderr)
+            .contains("extra reference arguments require --references")
+    );
+
+    let nature_analysis_excluding_acm = emit_analysis(
+        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "13", "N",
+    );
+    assert!(
+        nature_analysis_excluding_acm.status.success(),
+        "{}",
+        String::from_utf8_lossy(&nature_analysis_excluding_acm.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(nature_analysis_excluding_acm.stdout).unwrap(),
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+            "13,7000,Ingresos,7010,Ingresos por naturaleza,V,MN,0.00,50.00\n",
+        )
     );
 
     if Command::new("typst")
@@ -290,6 +453,38 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
                 "{}",
                 String::from_utf8_lossy(&rendered.stderr)
             );
+        }
+        let analysis_csv = dir.join("ganancias-perdidas-analysis.csv");
+        fs::write(&analysis_csv, analysis_excluding_acm_csv).unwrap();
+        let analysis_pdf = dir.join("ganancias-perdidas-analysis.pdf");
+        let rendered = compile_analysis(&analysis_csv, "2024-02", "11", "N", &analysis_pdf);
+        assert!(
+            rendered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rendered.stderr)
+        );
+        if Command::new("pdftotext")
+            .arg("-v")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
+            let extracted = Command::new("pdftotext")
+                .arg("-layout")
+                .arg(&analysis_pdf)
+                .arg("-")
+                .output()
+                .unwrap();
+            assert!(extracted.status.success());
+            let text = String::from_utf8(extracted.stdout).unwrap();
+            for expected in [
+                "Análisis de Ganancias y Pérdidas",
+                "Cuentas ACM: excluidas",
+                "Ventas",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+            assert!(!text.contains("Gastos de oficina"));
+            assert!(!text.contains("Gastos de venta"));
         }
     }
     fs::remove_dir_all(&dir).unwrap();

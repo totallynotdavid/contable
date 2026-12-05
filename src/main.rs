@@ -341,8 +341,8 @@ fn emitir_ganancias_perdidas_mes_acumulado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
-    if references.is_none() && args.len() == 16 {
-        return Err("account reference catalogs require --references".into());
+    if references.is_none() && matches!(args.len(), 16 | 17) {
+        return Err("extra reference arguments require --references".into());
     }
     if references.is_some_and(|index| !matches!(index, 13 | 14)) {
         return Err("--references must follow the optional cost-center CSV".into());
@@ -358,6 +358,44 @@ fn emitir_ganancias_perdidas_mes_acumulado(
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
     contabilidad::ganancias_perdidas_mes_acumulado::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ganancias_perdidas_analisis(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && matches!(args.len(), 16 | 17) {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 13 | 14)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(13) {
+        None
+    } else {
+        optional_path(args, 13)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ganancias_perdidas_analisis::emitir(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
@@ -2193,6 +2231,11 @@ fn main() {
         && args[2] == "mes-acumulado"
     {
         emitir_ganancias_perdidas_mes_acumulado(&args)
+    } else if matches!(args.len(), 13 | 14 | 16 | 17)
+        && args[1] == "ganancias-perdidas"
+        && args[2] == "analisis"
+    {
+        emitir_ganancias_perdidas_analisis(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
         && args[1] == "balance-comprobacion"
         && args[2] == "ocho"
@@ -2272,6 +2315,9 @@ fn main() {
         );
         eprintln!(
             "       contable ganancias-perdidas mes-acumulado PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ganancias-perdidas analisis PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
