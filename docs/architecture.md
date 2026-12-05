@@ -71,7 +71,14 @@ field the legacy matcher reads. It also requires debit/credit side equality.
 This produces a preview, not persisted reconciliation. The manual's repeatable
 preliminary (`P`) run, definitive (`D`) close, carry-forward of pending items,
 undo of definitive runs, and Table 16 category assignment remain
-unimplemented.
+unimplemented. Its
+[carga_inicial](../src/contabilidad/conciliacion/carga_inicial.rs) child owns
+the native CSV of pending entries from the month before reconciliation starts,
+keyed by bank, voucher and sequence. It copies each entry's ledger account and
+currency from the bank account registry and its side from Table 15, and assigns
+subjournal `90` and status `P`. It validates every stored row on each read.
+No other command reads this CSV, so these entries do not take part in the
+comparison yet.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the
