@@ -156,6 +156,14 @@ registry currencies, and aggregates the latest processed month by bank. Its
 amounts.
 [reconciliation-summary]:
   ../src/contabilidad/conciliacion/resumen_conciliacion.rs
+The [pending comparison report][pending-comparison] reads validated definitive
+history and bank registry currencies, selects the latest run per bank, and
+filters for pending rows. Its [Typst template](../reports/pendientes-comparativo.typ)
+renders bank, period, statement, document details, amounts, situation, and
+match result. The manual does not specify a period rule or report layout, so
+latest-run selection and visual parity remain unverified.
+[pending-comparison]:
+  ../src/contabilidad/conciliacion/pendientes_comparativo.rs
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

@@ -690,6 +690,29 @@ reconciliation. Currency comes from `bank-accounts.csv`. The manual specifies
 the latest processed month, currency, and bank range, but not these totals or
 the output layout; aggregation and CSV/Typst layout are native behavior.
 
+List pending bank and accounting documents for the latest definitive run of
+each selected bank:
+
+```sh
+contable conciliacion reportes pendientes-comparativo \
+  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+  > pending-comparison.csv
+typst compile --root / \
+  --input data=/path/to/pending-comparison.csv \
+  --input currency=MN --input bank-start=011 --input bank-end=099 \
+  reports/pendientes-comparativo.typ pending-comparison.pdf
+```
+
+The report includes only pending rows and shows each bank's latest definitive
+month and statement, both sides' document details and amounts, the statement
+situation, and the match result. Currency comes from `bank-accounts.csv`; the
+bank range is inclusive. The manual specifies these filters and the pending
+document comparison, but not a period rule or output layout. Selecting the
+latest run per bank and the CSV/Typst layout are native behavior, so legacy
+period selection and visual parity remain unverified. `Pendientes por Rubro`
+is a separate manual report and still needs the Table 16 category assignment
+workflow.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
