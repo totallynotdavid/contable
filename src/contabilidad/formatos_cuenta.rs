@@ -7,7 +7,7 @@ use std::{
 };
 
 const HEADERS: [&str; 3] = ["table", "code", "name"];
-const TABLES: [&str; 4] = ["10", "11", "12", "13"];
+const TABLES: [&str; 9] = ["10", "11", "12", "13", "20", "21", "23", "71", "72"];
 
 type Formats = BTreeMap<(String, String), String>;
 

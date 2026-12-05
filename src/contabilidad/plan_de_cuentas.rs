@@ -273,6 +273,8 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PFORGYP", "income_function_format"),
         ("PFORGNA", "income_nature_format"),
         ("PFORRE1", "cost_format"),
+        ("PFOR01", "alternate_income_expenses_format"),
+        ("PFOR02", "alternate_costs_format"),
     ];
     let control_columns: Vec<_> = controls
         .iter()
@@ -716,44 +718,153 @@ pub fn configurar_formatos(
     income_function: &str,
     income_nature: &str,
     cost: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let assignments = [
+        FormatAssignment {
+            column: "balance_sheet_format",
+            label: "balance sheet",
+            table: "10",
+            value: balance_sheet,
+            eligibility: FormatEligibility::Balance,
+        },
+        FormatAssignment {
+            column: "income_function_format",
+            label: "income by function",
+            table: "11",
+            value: income_function,
+            eligibility: FormatEligibility::Function,
+        },
+        FormatAssignment {
+            column: "income_nature_format",
+            label: "income by nature",
+            table: "13",
+            value: income_nature,
+            eligibility: FormatEligibility::Nature,
+        },
+        FormatAssignment {
+            column: "cost_format",
+            label: "cost",
+            table: "12",
+            value: cost,
+            eligibility: FormatEligibility::CostCenter,
+        },
+    ];
+    configurar_campos_formato(path, formats_path, account, &assignments, out)
+}
+
+pub fn configurar_formatos_alternos(
+    path: &Path,
+    formats_path: &Path,
+    account: &str,
+    income_expenses: &str,
+    costs: &str,
+    balance_sheet: &str,
+    income_function: &str,
+    income_nature: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let assignments = [
+        FormatAssignment {
+            column: "alternate_income_expenses_format",
+            label: "alternate income and expenses",
+            table: "71",
+            value: income_expenses,
+            eligibility: FormatEligibility::Any,
+        },
+        FormatAssignment {
+            column: "alternate_costs_format",
+            label: "alternate costs",
+            table: "72",
+            value: costs,
+            eligibility: FormatEligibility::Any,
+        },
+        FormatAssignment {
+            column: "alternate_balance_sheet_format",
+            label: "alternate balance sheet",
+            table: "20",
+            value: balance_sheet,
+            eligibility: FormatEligibility::Balance,
+        },
+        FormatAssignment {
+            column: "alternate_income_function_format",
+            label: "alternate income by function",
+            table: "21",
+            value: income_function,
+            eligibility: FormatEligibility::Function,
+        },
+        FormatAssignment {
+            column: "alternate_income_nature_format",
+            label: "alternate income by nature",
+            table: "23",
+            value: income_nature,
+            eligibility: FormatEligibility::Nature,
+        },
+    ];
+    configurar_campos_formato(path, formats_path, account, &assignments, out)
+}
+
+#[derive(Clone, Copy)]
+enum FormatEligibility {
+    Any,
+    Balance,
+    Function,
+    Nature,
+    CostCenter,
+}
+
+impl FormatEligibility {
+    fn accepts(self, account: &str, settings: &AccountSettings) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Balance => settings.kind == "A" || settings.kind == "P",
+            Self::Function => settings.kind == "G",
+            Self::Nature => account
+                .as_bytes()
+                .first()
+                .is_some_and(|digit| (b'6'..=b'9').contains(digit)),
+            Self::CostCenter => settings.requires_cost_center,
+        }
+    }
+}
+
+struct FormatAssignment<'a> {
+    column: &'static str,
+    label: &'static str,
+    table: &'static str,
+    value: &'a str,
+    eligibility: FormatEligibility,
+}
+
+fn configurar_campos_formato(
+    path: &Path,
+    formats_path: &Path,
+    account: &str,
+    assignments: &[FormatAssignment<'_>],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let values = [
-        destination(balance_sheet),
-        destination(income_function),
-        destination(income_nature),
-        destination(cost),
-    ];
     let account_data = fs::read(path)?;
     let chart = load_account_settings(&account_data)?;
     let settings = chart.get(account).ok_or("unknown account")?;
     let format_keys = formatos_cuenta::keys(&fs::read(formats_path)?)?;
-    let requirements = [
-        (
-            "balance sheet",
-            "10",
-            settings.kind == "A" || settings.kind == "P",
-        ),
-        ("income by function", "11", settings.kind == "G"),
-        (
-            "income by nature",
-            "13",
-            account
-                .as_bytes()
-                .first()
-                .is_some_and(|digit| (b'6'..=b'9').contains(digit)),
-        ),
-        ("cost", "12", settings.requires_cost_center),
-    ];
-    for ((label, table, eligible), value) in requirements.into_iter().zip(values) {
+    for assignment in assignments {
+        let value = destination(assignment.value);
         if value.is_empty() {
             continue;
         }
-        if !eligible {
-            return Err(format!("{label} format is not valid for account {account}").into());
+        if !assignment.eligibility.accepts(account, settings) {
+            return Err(format!(
+                "{} format is not valid for account {account}",
+                assignment.label
+            )
+            .into());
         }
-        if !format_keys.contains(&(table.to_owned(), value.to_owned())) {
-            return Err(format!("unknown {label} format {value} in table {table}").into());
+        if !format_keys.contains(&(assignment.table.to_owned(), value.to_owned())) {
+            return Err(format!(
+                "unknown {} format {value} in table {}",
+                assignment.label, assignment.table
+            )
+            .into());
         }
     }
 
@@ -761,12 +872,6 @@ pub fn configurar_formatos(
     let source_headers = reader.headers()?.clone();
     let code = column(&source_headers, "code")?;
     let name = column(&source_headers, "name")?;
-    let fields = [
-        "balance_sheet_format",
-        "income_function_format",
-        "income_nature_format",
-        "cost_format",
-    ];
     let mut headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
     let mut seen_headers = HashSet::new();
     if headers
@@ -775,14 +880,19 @@ pub fn configurar_formatos(
     {
         return Err("account CSV has empty or duplicate columns".into());
     }
-    for field in fields {
-        if !headers.iter().any(|header| header == field) {
-            headers.push(field.to_owned());
+    for assignment in assignments {
+        if !headers.iter().any(|header| header == assignment.column) {
+            headers.push(assignment.column.to_owned());
         }
     }
-    let field_columns: Vec<_> = fields
+    let field_columns: Vec<_> = assignments
         .iter()
-        .map(|field| headers.iter().position(|header| header == field).unwrap())
+        .map(|assignment| {
+            headers
+                .iter()
+                .position(|header| header == assignment.column)
+                .unwrap()
+        })
         .collect();
     let mut found = false;
     let mut rows = Vec::new();
@@ -795,8 +905,8 @@ pub fn configurar_formatos(
         }
         if record[code] == account {
             found = true;
-            for (index, value) in values.iter().enumerate() {
-                record[field_columns[index]] = (*value).to_owned();
+            for (index, assignment) in assignments.iter().enumerate() {
+                record[field_columns[index]] = destination(assignment.value).to_owned();
             }
         }
         rows.push(csv::StringRecord::from(record));
