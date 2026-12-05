@@ -7,7 +7,33 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 23] = [
+const HEADERS: [&str; 24] = [
+    "record",
+    "bank",
+    "month",
+    "run",
+    "statement",
+    "comparison_type",
+    "statement_item",
+    "statement_date",
+    "statement_side",
+    "statement_document_type",
+    "statement_document_number",
+    "statement_amount",
+    "accounting_subjournal",
+    "accounting_voucher",
+    "accounting_sequence",
+    "accounting_date",
+    "accounting_side",
+    "accounting_document_type",
+    "accounting_document_number",
+    "accounting_document_date",
+    "accounting_amount",
+    "comparison_status",
+    "match_result",
+    "statement_situation",
+];
+const LEGACY_HEADERS: [&str; 23] = [
     "record",
     "bank",
     "month",
@@ -246,6 +272,7 @@ pub(super) fn pendientes(
                     document_type: row[9].clone(),
                     document_number: row[10].clone(),
                     amount: cents(&row[11])?,
+                    situation: row[23].clone(),
                 });
             }
             "CONTABLE" => accounting.push(proceso::AccountingMovement {
@@ -362,13 +389,24 @@ pub fn exportar_manuales(
 
 fn read_history(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
-    if reader.headers()?.iter().ne(HEADERS) {
+    let headers = reader.headers()?.clone();
+    let legacy = headers.iter().eq(LEGACY_HEADERS);
+    if !legacy && headers.iter().ne(HEADERS) {
         return Err("reconciliation history columns are invalid".into());
     }
-    let rows: Vec<_> = reader
+    let mut rows: Vec<_> = reader
         .records()
-        .map(|record| record.map(|record| record.iter().map(str::to_owned).collect()))
+        .map(|record| record.map(|record| record.iter().map(str::to_owned).collect::<Vec<_>>()))
         .collect::<Result<_, _>>()?;
+    if legacy {
+        for row in &mut rows {
+            row.push(if matches!(row[5].as_str(), "ESTADO" | "CONCILIADO") {
+                "P".to_owned()
+            } else {
+                String::new()
+            });
+        }
+    }
     validate_history(&rows)?;
     Ok(rows)
 }
@@ -483,7 +521,7 @@ fn validate_comparison_row(row: &[String], row_number: usize) -> Result<(), Box<
     if !matches!(row[21].as_str(), "CANCELADO" | "PENDIENTE")
         || !matches!(
             row[22].as_str(),
-            "MANUAL" | "COINCIDE" | "SIN_COINCIDENCIA" | "AMBIGUO"
+            "MANUAL" | "COINCIDE" | "SIN_COINCIDENCIA" | "AMBIGUO" | "REQUIERE_MANUAL"
         )
     {
         return Err(format!("row {row_number}: invalid comparison status").into());
@@ -491,7 +529,11 @@ fn validate_comparison_row(row: &[String], row_number: usize) -> Result<(), Box<
     let matched = row[5] == "CONCILIADO";
     if matched != (row[21] == "CANCELADO")
         || (row[21] == "CANCELADO" && !matches!(row[22].as_str(), "MANUAL" | "COINCIDE"))
-        || (row[21] == "PENDIENTE" && !matches!(row[22].as_str(), "SIN_COINCIDENCIA" | "AMBIGUO"))
+        || (row[21] == "PENDIENTE"
+            && !matches!(
+                row[22].as_str(),
+                "SIN_COINCIDENCIA" | "AMBIGUO" | "REQUIERE_MANUAL"
+            ))
     {
         return Err(format!("row {row_number}: inconsistent comparison result").into());
     }
@@ -500,16 +542,27 @@ fn validate_comparison_row(row: &[String], row_number: usize) -> Result<(), Box<
     }
 
     if row[5] == "ESTADO" {
+        if !matches!(row[23].as_str(), "P" | "R") {
+            return Err(format!("row {row_number}: invalid statement situation").into());
+        }
         require_fields(row, &[6, 7, 8, 9, 10, 11], row_number)?;
         if row[12..21].iter().any(|value| !value.is_empty()) {
             return Err(format!("row {row_number}: statement-only row has accounting data").into());
         }
     } else if row[5] == "CONTABLE" {
+        if !row[23].is_empty() {
+            return Err(
+                format!("row {row_number}: accounting-only row has statement situation").into(),
+            );
+        }
         if row[6..12].iter().any(|value| !value.is_empty()) {
             return Err(format!("row {row_number}: accounting-only row has statement data").into());
         }
         require_fields(row, &[12, 13, 14, 15, 16, 17, 18, 20], row_number)?;
     } else {
+        if !matches!(row[23].as_str(), "P" | "R") {
+            return Err(format!("row {row_number}: invalid statement situation").into());
+        }
         require_fields(
             row,
             &[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20],
@@ -518,6 +571,14 @@ fn validate_comparison_row(row: &[String], row_number: usize) -> Result<(), Box<
         if row[8] != row[16] || cents(&row[11])? != cents(&row[20])? {
             return Err(format!("row {row_number}: matched movement values differ").into());
         }
+    }
+
+    if (row[22] == "REQUIERE_MANUAL" && row[23] != "R")
+        || (row[23] == "R" && !matches!(row[22].as_str(), "MANUAL" | "REQUIERE_MANUAL"))
+    {
+        return Err(
+            format!("row {row_number}: inconsistent manual reconciliation situation").into(),
+        );
     }
 
     for side_index in [8, 16] {

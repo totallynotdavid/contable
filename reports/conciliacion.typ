@@ -32,6 +32,7 @@
 #let accounting-amount = index("accounting_amount")
 #let status = index("status")
 #let result = index("match_result")
+#let statement-situation = index("statement_situation")
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
 #let date-pattern = regex("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
 #let entries = rows.slice(1).map(row => {
@@ -45,8 +46,16 @@
   if row.at(status) != "CANCELADO" and row.at(status) != "PENDIENTE" {
     panic("Invalid reconciliation status " + row.at(status))
   }
-  if row.at(result) != "COINCIDE" and row.at(result) != "MANUAL" and row.at(result) != "SIN_COINCIDENCIA" and row.at(result) != "AMBIGUO" {
+  if row.at(result) != "COINCIDE" and row.at(result) != "MANUAL" and row.at(result) != "SIN_COINCIDENCIA" and row.at(result) != "AMBIGUO" and row.at(result) != "REQUIERE_MANUAL" {
     panic("Invalid reconciliation result " + row.at(result))
+  }
+  if row.at(row-type) == "CONTABLE" {
+    if row.at(statement-situation) != "" { panic("Accounting-only rows cannot have statement situation") }
+  } else if row.at(statement-situation) != "P" and row.at(statement-situation) != "R" {
+    panic("Invalid statement situation " + row.at(statement-situation))
+  }
+  if (row.at(result) == "REQUIERE_MANUAL" and row.at(statement-situation) != "R") or (row.at(statement-situation) == "R" and row.at(result) != "MANUAL" and row.at(result) != "REQUIERE_MANUAL") {
+    panic("Inconsistent manual reconciliation situation")
   }
   for value in (row.at(statement-amount), row.at(accounting-amount)) {
     if value != "" and value.match(amount-pattern) == none { panic("Invalid amount " + value) }
@@ -96,6 +105,7 @@
         #row.at(statement-document-type) #row.at(statement-document-number)
         #if row.at(statement-date) != "" { [ · #row.at(statement-date)] }
         #if row.at(statement-side) != "" { [ · #row.at(statement-side)] }
+        #if row.at(statement-situation) == "R" { [ · R] }
       ],
       [
         #if row.at(accounting-voucher) != "" {
@@ -111,7 +121,7 @@
       row.at(statement-amount),
       row.at(accounting-amount),
       if row.at(status) == "CANCELADO" { "Conciliado" } else { "Pendiente" },
-      if row.at(result) == "COINCIDE" { "Automático" } else if row.at(result) == "MANUAL" { "Manual" } else if row.at(result) == "AMBIGUO" { "Ambiguo" } else { "Sin coincidencia" },
+      if row.at(result) == "COINCIDE" { "Automático" } else if row.at(result) == "MANUAL" { "Manual" } else if row.at(result) == "AMBIGUO" { "Ambiguo" } else if row.at(result) == "REQUIERE_MANUAL" { "Manual" } else { "Sin coincidencia" },
     )).flatten(),
   )
 }

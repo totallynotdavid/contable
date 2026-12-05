@@ -25,7 +25,7 @@ const STATEMENT_VIEW_HEADERS: [&str; 9] = [
     "credits",
     "opening_balance",
 ];
-const STATEMENT_DETAIL_HEADERS: [&str; 17] = [
+const STATEMENT_DETAIL_HEADERS: [&str; 18] = [
     "record_type",
     "bank",
     "statement",
@@ -43,8 +43,9 @@ const STATEMENT_DETAIL_HEADERS: [&str; 17] = [
     "document_number",
     "side",
     "amount",
+    "situation",
 ];
-pub(super) const MOVEMENT_HEADERS: [&str; 8] = [
+pub(super) const LEGACY_MOVEMENT_HEADERS: [&str; 8] = [
     "bank",
     "statement",
     "item",
@@ -53,6 +54,17 @@ pub(super) const MOVEMENT_HEADERS: [&str; 8] = [
     "document_type",
     "document_number",
     "amount",
+];
+pub(super) const MOVEMENT_HEADERS: [&str; 9] = [
+    "bank",
+    "statement",
+    "item",
+    "date",
+    "reference",
+    "document_type",
+    "document_number",
+    "amount",
+    "situation",
 ];
 const REPORT_HEADERS: [&str; 12] = [
     "bank",
@@ -113,6 +125,7 @@ struct Movement {
     document_type: String,
     document_number: String,
     amount: i128,
+    situation: String,
 }
 
 struct ValidatedMovements {
@@ -555,6 +568,7 @@ pub fn imprimir(
             "",
             "",
             "",
+            "",
         ])?;
 
         let statement_start = (statement.bank.clone(), statement.number.clone(), 0);
@@ -579,6 +593,7 @@ pub fn imprimir(
                 movement.document_number.as_str(),
                 side.as_str(),
                 amount.as_str(),
+                movement.situation.as_str(),
             ])?;
         }
     }
@@ -679,8 +694,21 @@ fn movement_item_number(item: &str, row: Option<usize>) -> Result<u32, Box<dyn E
         .ok_or_else(|| movement_error(row, "item must be a positive integer"))
 }
 
+fn movement_situation(value: &str, row: Option<usize>) -> Result<String, Box<dyn Error>> {
+    let value = if value.is_empty() { "P" } else { value };
+    if matches!(value, "P" | "R") {
+        Ok(value.to_owned())
+    } else {
+        Err(movement_error(
+            row,
+            "situation must be P (pending) or R (manual reconciliation)",
+        ))
+    }
+}
+
 fn parse_movement(
     fields: [&str; 8],
+    situation: &str,
     row_number: Option<usize>,
     statements: &BTreeMap<(String, String), Statement>,
     document_sides: &BTreeMap<String, String>,
@@ -750,6 +778,7 @@ fn parse_movement(
             "amount must be greater than zero",
         ));
     }
+    let situation = movement_situation(situation, row_number)?;
     Ok((
         (bank.to_owned(), number.to_owned(), item_number),
         Movement {
@@ -761,6 +790,7 @@ fn parse_movement(
             document_type: document_type.to_owned(),
             document_number: document_number.to_owned(),
             amount,
+            situation,
         },
         side.clone(),
     ))
@@ -772,21 +802,30 @@ fn read_movements(
     document_sides: &BTreeMap<String, String>,
 ) -> Result<ValidatedMovements, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
-    if reader.headers()?.iter().ne(MOVEMENT_HEADERS) {
+    let headers = reader.headers()?.clone();
+    let has_situation = if headers.iter().eq(MOVEMENT_HEADERS) {
+        true
+    } else if headers.iter().eq(LEGACY_MOVEMENT_HEADERS) {
+        false
+    } else {
         return Err(format!(
-            "statement movement columns must be {}",
+            "statement movement columns must be {} or {}",
+            LEGACY_MOVEMENT_HEADERS.join(","),
             MOVEMENT_HEADERS.join(",")
         )
         .into());
-    }
+    };
 
     let mut rows = BTreeMap::new();
     let mut totals: BTreeMap<(String, String), MovementTotals> = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        if row.len() != MOVEMENT_HEADERS.len() {
-            return Err(format!("row {row_number}: expected eight movement fields").into());
+        let expected_fields = if has_situation { 9 } else { 8 };
+        if row.len() != expected_fields {
+            return Err(
+                format!("row {row_number}: expected {expected_fields} movement fields").into(),
+            );
         }
         let fields = [
             row.get(0).unwrap_or_default(),
@@ -798,8 +837,14 @@ fn read_movements(
             row.get(6).unwrap_or_default(),
             row.get(7).unwrap_or_default(),
         ];
-        let (key, movement, side) =
-            parse_movement(fields, Some(row_number), statements, document_sides)?;
+        let situation = if has_situation { &row[8] } else { "P" };
+        let (key, movement, side) = parse_movement(
+            fields,
+            situation,
+            Some(row_number),
+            statements,
+            document_sides,
+        )?;
         if rows.contains_key(&key) {
             return Err(format!("row {row_number}: duplicate movement item {}", key.2).into());
         }
@@ -832,6 +877,7 @@ fn write_movements(
             movement.document_type.as_str(),
             movement.document_number.as_str(),
             &money(movement.amount),
+            movement.situation.as_str(),
         ])?;
     }
     writer.flush()?;
@@ -881,7 +927,7 @@ pub fn agregar_movimiento(
         input.document_number.as_str(),
         input.amount.as_str(),
     ];
-    let (key, movement, side) = parse_movement(fields, None, &statements, &document_sides)?;
+    let (key, movement, side) = parse_movement(fields, "P", None, &statements, &document_sides)?;
     if movements.rows.contains_key(&key) {
         return Err(format!("duplicate movement item {}", key.2).into());
     }
@@ -908,6 +954,7 @@ pub fn modificar_movimiento(
         )
         .into());
     }
+    let situation = movements.rows[&key].0.situation.as_str();
     let fields = [
         input.bank.as_str(),
         input.statement.as_str(),
@@ -918,8 +965,33 @@ pub fn modificar_movimiento(
         input.document_number.as_str(),
         input.amount.as_str(),
     ];
-    let (updated_key, movement, side) = parse_movement(fields, None, &statements, &document_sides)?;
+    let (updated_key, movement, side) =
+        parse_movement(fields, situation, None, &statements, &document_sides)?;
     movements.rows.insert(updated_key, (movement, side));
+    write_movements(&movements.rows, out)
+}
+
+pub fn cambiar_situacion(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    item: &str,
+    situation: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let key = movement_key(bank, statement, item)?;
+    let movement = movements
+        .rows
+        .get_mut(&key)
+        .map(|(movement, _)| movement)
+        .ok_or_else(|| format!("statement movement {bank}/{statement}/{item} not found"))?;
+    movement.situation = movement_situation(situation, None)?;
     write_movements(&movements.rows, out)
 }
 

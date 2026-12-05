@@ -14,7 +14,7 @@ use std::{
     path::Path,
 };
 
-pub(super) const REPORT_HEADERS: [&str; 20] = [
+pub(super) const REPORT_HEADERS: [&str; 21] = [
     "bank",
     "statement",
     "row_type",
@@ -35,6 +35,7 @@ pub(super) const REPORT_HEADERS: [&str; 20] = [
     "accounting_amount",
     "status",
     "match_result",
+    "statement_situation",
 ];
 
 pub(super) const MANUAL_PAIR_HEADERS: [&str; 6] = [
@@ -53,6 +54,7 @@ pub(super) struct StatementMovement {
     pub(super) document_type: String,
     pub(super) document_number: String,
     pub(super) amount: i128,
+    pub(super) situation: String,
 }
 
 pub(super) struct AccountingMovement {
@@ -165,6 +167,7 @@ impl StatementMovement {
             &amount,
             status,
             result,
+            self.situation.as_str(),
         ])
     }
 }
@@ -216,6 +219,7 @@ impl AccountingMovement {
             &money(self.amount),
             "PENDIENTE",
             result,
+            "",
         ])
     }
 }
@@ -285,13 +289,14 @@ fn load_statement_movements(
     document_sides: &std::collections::BTreeMap<String, String>,
 ) -> Result<Vec<StatementMovement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
-    if reader
-        .headers()?
-        .iter()
-        .ne(estados_cuenta::MOVEMENT_HEADERS)
-    {
+    let headers = reader.headers()?.clone();
+    let situation_index = if headers.iter().eq(estados_cuenta::MOVEMENT_HEADERS) {
+        Some(8)
+    } else if headers.iter().eq(estados_cuenta::LEGACY_MOVEMENT_HEADERS) {
+        None
+    } else {
         return Err("invalid bank statement movement columns".into());
-    }
+    };
     let mut movements = Vec::new();
     for row in reader.records() {
         let row = row?;
@@ -311,6 +316,9 @@ fn load_statement_movements(
             document_type: row[5].to_owned(),
             document_number: row[6].to_owned(),
             amount,
+            situation: situation_index
+                .map(|index| row[index].to_owned())
+                .unwrap_or_else(|| "P".to_owned()),
         });
     }
     Ok(movements)
@@ -740,12 +748,15 @@ pub fn comparar(
         )?;
     }
 
-    let no_excluded_statements = vec![false; statement_movements.len()];
+    let manual_required_statements: Vec<bool> = statement_movements
+        .iter()
+        .map(|movement| movement.situation == "R")
+        .collect();
     let no_excluded_accounting = vec![false; accounting_movements.len()];
     let automatic_before_manual = automatic_matches(
         &statement_movements,
         &accounting_movements,
-        &no_excluded_statements,
+        &manual_required_statements,
         &no_excluded_accounting,
     );
     let manual_pairs = match manual_pairs_path {
@@ -761,6 +772,11 @@ pub fn comparar(
         None => vec![None; statement_movements.len()],
     };
     let manual_statement_matches: Vec<bool> = manual_pairs.iter().map(Option::is_some).collect();
+    let automatic_exclusions: Vec<bool> = manual_statement_matches
+        .iter()
+        .zip(&manual_required_statements)
+        .map(|(paired, manual_required)| *paired || *manual_required)
+        .collect();
     let mut accounting_matched = vec![false; accounting_movements.len()];
     for accounting_index in manual_pairs.iter().flatten() {
         accounting_matched[*accounting_index] = true;
@@ -768,7 +784,7 @@ pub fn comparar(
     let automatic_after_manual = automatic_matches(
         &statement_movements,
         &accounting_movements,
-        &manual_statement_matches,
+        &automatic_exclusions,
         &accounting_matched,
     );
     for (index, matched) in automatic_after_manual.accounting_matched.iter().enumerate() {
@@ -797,7 +813,9 @@ pub fn comparar(
                 &mut writer,
             )?;
         } else {
-            let result = if automatic_after_manual.statement_candidates[index].is_empty() {
+            let result = if movement.situation == "R" {
+                "REQUIERE_MANUAL"
+            } else if automatic_after_manual.statement_candidates[index].is_empty() {
                 "SIN_COINCIDENCIA"
             } else {
                 "AMBIGUO"
