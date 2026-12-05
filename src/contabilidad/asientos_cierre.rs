@@ -1,6 +1,10 @@
-use crate::contabilidad::plan_de_cuentas::{self, AccountSettings};
+use crate::{
+    contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas},
+    vouchers::{self, column},
+};
+use plan_de_cuentas::AccountSettings;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
@@ -199,6 +203,276 @@ fn validate_accounts(
         }
     }
     Ok(())
+}
+
+pub fn generar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts_path: &Path,
+    rates: &Path,
+    rules_path: &Path,
+    month: &str,
+    sequence: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) || &month[5..7] != "12"
+    {
+        return Err("closing month must be December in YYYY-12 format".into());
+    }
+    let year = &month[..4];
+    let sequence = number(sequence, 3, "sequence")?;
+    let rules: Vec<_> = read(rules_path)?
+        .into_iter()
+        .filter(|rule| rule.sequence == sequence)
+        .collect();
+    let first = rules.first().ok_or("closing sequence has no rules")?;
+    if first.operation == "X" {
+        return Err("X closing sequences are omissions and do not generate vouchers".into());
+    }
+
+    let accounts = load_accounts(accounts_path)?;
+    validate_accounts(&rules, &accounts)?;
+    for month_number in 1..=12 {
+        let month = format!("{year}-{month_number:02}");
+        periodos::validar_consolidado(periods, &month)?;
+    }
+    consolidacion::verificar_meses_hasta(
+        periods,
+        states,
+        journal,
+        accounts_path,
+        rates,
+        month,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
+
+    let journal_data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let currency = column(&headers, "currency")?;
+    let account = column(&headers, "account")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let details: Vec<_> = headers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, name)| {
+            (!matches!(
+                name,
+                "date" | "subjournal" | "voucher" | "currency" | "account" | "side" | "amount"
+            ))
+            .then_some(index)
+        })
+        .collect();
+
+    let mut source_rules = HashMap::<String, &ClosingRule>::new();
+    for rule in &rules {
+        for (account_code, settings) in &accounts {
+            if settings.kind == "X" || !matches_pattern(&rule.account, account_code) {
+                continue;
+            }
+            if source_rules.insert(account_code.clone(), rule).is_some() {
+                return Err(format!(
+                    "closing sequence {sequence} matches account {account_code} more than once"
+                )
+                .into());
+            }
+        }
+    }
+    for rule in &rules {
+        if rule.operation == "T" && source_rules.contains_key(&rule.target_account) {
+            return Err(format!(
+                "closing target {} is also a source in sequence {sequence}",
+                rule.target_account
+            )
+            .into());
+        }
+    }
+
+    let mut output_vouchers = csv::Writer::from_writer(Vec::new());
+    let mut seen_output_voucher = false;
+    let mut balances = BTreeMap::<Vec<String>, [i128; 2]>::new();
+    for row in reader.records() {
+        let row = row?;
+        if row.get(date).and_then(|value| value.get(..4)) != Some(year) {
+            continue;
+        }
+        if row.get(date).and_then(|value| value.get(..7)) == Some(month)
+            && row.get(subjournal) == Some("99")
+            && row.get(voucher) == Some(first.voucher.as_str())
+        {
+            seen_output_voucher = true;
+        }
+        if !source_rules.contains_key(&row[account]) {
+            continue;
+        }
+        let currency_index = match &row[currency] {
+            "MN" => 0,
+            "US" => 1,
+            value => return Err(format!("unsupported closing currency {value}").into()),
+        };
+        let value = vouchers::cents(&row[amount])?;
+        let signed = match &row[side] {
+            "D" => value,
+            "H" => value.checked_neg().ok_or("closing balance overflow")?,
+            _ => return Err("invalid closing debit/credit side".into()),
+        };
+        let mut key = vec![row[account].to_owned()];
+        key.extend(details.iter().map(|index| row[*index].to_owned()));
+        let balance = &mut balances.entry(key).or_default()[currency_index];
+        *balance = balance
+            .checked_add(signed)
+            .ok_or("closing balance overflow")?;
+    }
+    if seen_output_voucher {
+        return Err(format!(
+            "closing voucher 99/{} already exists in {month}",
+            first.voucher
+        )
+        .into());
+    }
+
+    let mut postings = BTreeMap::<(String, String, Vec<String>), [i128; 2]>::new();
+    for (key, currency_balances) in balances {
+        let account_code = &key[0];
+        let rule = source_rules
+            .get(account_code)
+            .ok_or("closing account mapping is missing")?;
+        let detail_values = key[1..].to_vec();
+        for currency_index in 0..2 {
+            let balance = currency_balances[currency_index];
+            if balance == 0 {
+                continue;
+            }
+            add_posting(
+                &mut postings,
+                account_code,
+                &detail_values,
+                currency_index,
+                balance.checked_neg().ok_or("closing posting overflow")?,
+            )?;
+            if rule.operation == "T" {
+                add_posting(
+                    &mut postings,
+                    &rule.target_account,
+                    &detail_values,
+                    currency_index,
+                    balance,
+                )?;
+            }
+        }
+    }
+    if postings.is_empty() {
+        return Err(format!("no balances match closing sequence {sequence}").into());
+    }
+
+    let mut totals = [0i128; 2];
+    for ((_, posting_side, _), amounts) in &postings {
+        for currency_index in 0..2 {
+            let signed = match posting_side.as_str() {
+                "D" => amounts[currency_index],
+                "H" => amounts[currency_index]
+                    .checked_neg()
+                    .ok_or("closing total overflow")?,
+                _ => return Err("invalid closing posting side".into()),
+            };
+            totals[currency_index] = totals[currency_index]
+                .checked_add(signed)
+                .ok_or("closing total overflow")?;
+        }
+    }
+    for (index, currency) in [(0, "MN"), (1, "US")] {
+        if totals[index] != 0 {
+            return Err(format!(
+                "closing sequence {sequence} does not balance in {currency}: {}",
+                format_money(totals[index])
+            )
+            .into());
+        }
+    }
+
+    let mut output_headers = vec![
+        "date".to_owned(),
+        "subjournal".to_owned(),
+        "voucher".to_owned(),
+        "account".to_owned(),
+        "side".to_owned(),
+        "mn_amount".to_owned(),
+        "us_amount".to_owned(),
+    ];
+    output_headers.extend(details.iter().map(|index| headers[*index].to_owned()));
+    output_vouchers.write_record(&output_headers)?;
+    for ((account_code, posting_side, detail_values), amounts) in postings {
+        let mut row = vec![
+            format!("{year}-12-31"),
+            "99".to_owned(),
+            first.voucher.clone(),
+            account_code,
+            posting_side,
+            optional_money(amounts[0]),
+            optional_money(amounts[1]),
+        ];
+        row.extend(detail_values);
+        output_vouchers.write_record(row)?;
+    }
+    out.write_all(&output_vouchers.into_inner()?)?;
+    Ok(())
+}
+
+fn matches_pattern(pattern: &str, account: &str) -> bool {
+    pattern
+        .strip_suffix('X')
+        .map_or(pattern == account, |prefix| account.starts_with(prefix))
+}
+
+fn add_posting(
+    postings: &mut BTreeMap<(String, String, Vec<String>), [i128; 2]>,
+    account: &str,
+    details: &[String],
+    currency_index: usize,
+    signed: i128,
+) -> Result<(), Box<dyn Error>> {
+    if signed == 0 {
+        return Ok(());
+    }
+    let side = if signed > 0 { "D" } else { "H" };
+    let amount = signed.checked_abs().ok_or("closing posting overflow")?;
+    let total = &mut postings
+        .entry((account.to_owned(), side.to_owned(), details.to_vec()))
+        .or_default()[currency_index];
+    *total = total
+        .checked_add(amount)
+        .ok_or("closing posting overflow")?;
+    Ok(())
+}
+
+fn format_money(value: i128) -> String {
+    let negative = value < 0;
+    let amount = value.unsigned_abs();
+    format!(
+        "{}{whole}.{cents:02}",
+        if negative { "-" } else { "" },
+        whole = amount / 100,
+        cents = amount % 100,
+    )
+}
+
+fn optional_money(value: i128) -> String {
+    if value == 0 {
+        String::new()
+    } else {
+        let amount = value as u128;
+        format!("{}.{:02}", amount / 100, amount % 100)
+    }
 }
 
 fn dbf_records(

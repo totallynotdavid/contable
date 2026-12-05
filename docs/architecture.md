@@ -232,7 +232,13 @@ reference annexes, and the module does not store the manual's person, document,
 or address details from `CAO`.
 [asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) imports legacy
 CCI/CID closing tables and owns the native year-end closing-rule CSV, checking
-its account references against the chart.
+its account references against the chart. Its `generar` command prepares one
+December closing voucher at a time from consolidated, finalized annual journal
+balances. It reverses source balances for `S` and offsets them to configured
+targets for `T`, preserving detail fields and balancing MN and US separately.
+This is a native calculation; the manual and empty sample journal do not
+establish exact legacy aggregation or line ordering. `X` operation sequences
+are not generated.
 [asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
 documented prerequisites for an opening entry. It checks prior December's
 definitive consolidation, repeats consolidation checks for every month with
