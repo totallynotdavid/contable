@@ -124,7 +124,9 @@ fn sumas_saldos_report(
     month: &str,
     currency: &str,
     include_order: &str,
+    level: &str,
     centers: Option<&Path>,
+    references: Option<(&Path, &Path)>,
 ) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
     command
@@ -136,8 +138,12 @@ fn sumas_saldos_report(
         .arg(rates)
         .arg(month)
         .arg(currency)
-        .arg(include_order);
-    if let Some(centers) = centers {
+        .arg(include_order)
+        .arg(level);
+    if let Some((annexes, document_types)) = references {
+        command.arg(centers.unwrap_or_else(|| Path::new("-")));
+        command.arg("--references").arg(annexes).arg(document_types);
+    } else if let Some(centers) = centers {
         command.arg(centers);
     }
     command.output().unwrap()
@@ -187,6 +193,7 @@ fn compile_sumas_saldos_report(
     month: &str,
     currency: &str,
     include_order: &str,
+    level: &str,
     pdf: &Path,
 ) -> Output {
     Command::new("typst")
@@ -198,6 +205,8 @@ fn compile_sumas_saldos_report(
         .arg(format!("currency={currency}"))
         .arg("--input")
         .arg(format!("include-order={include_order}"))
+        .arg("--input")
+        .arg(format!("level={level}"))
         .arg(format!(
             "{}/reports/sumas-saldos.typ",
             env!("CARGO_MANIFEST_DIR")
@@ -248,6 +257,10 @@ fn emits_cumulative_balances_only_after_consolidation() {
             "101,Cash,A,10,,,\n",
             "201,Liability,P,20,,,\n",
             "301,Sales,G,,11,13,12\n",
+            "10,Current assets,X,BS10,,,\n",
+            "20,Liabilities,X,BS20,,,\n",
+            "30,Results,X,,FN30,NA30,C30\n",
+            "40,Order accounts,X,,,,\n",
             "401,Order debit,O,,,,\n",
             "402,Order credit,O,,,,\n",
         ),
@@ -529,7 +542,17 @@ fn emits_cumulative_balances_only_after_consolidation() {
             .contains("currency must be MN or US")
     );
     let sumas_without_order = sumas_saldos_report(
-        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "N", None,
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-03",
+        "MN",
+        "N",
+        "registral",
+        None,
+        None,
     );
     assert!(
         sumas_without_order.status.success(),
@@ -547,7 +570,17 @@ fn emits_cumulative_balances_only_after_consolidation() {
         )
     );
     let sumas_with_order = sumas_saldos_report(
-        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "S", None,
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-03",
+        "MN",
+        "S",
+        "registral",
+        None,
+        None,
     );
     assert!(
         sumas_with_order.status.success(),
@@ -558,6 +591,39 @@ fn emits_cumulative_balances_only_after_consolidation() {
     assert!(sumas_with_order_csv.starts_with(&sumas_without_order_csv));
     assert!(sumas_with_order_csv.contains("401,Order debit,O,,,,,MN,5.00,0.00,5.00,0.00\n"));
     assert!(sumas_with_order_csv.contains("402,Order credit,O,,,,,MN,0.00,5.00,0.00,5.00\n"));
+    let sumas_summary = sumas_saldos_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "S", "2", None, None,
+    );
+    assert!(
+        sumas_summary.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sumas_summary.stderr)
+    );
+    let sumas_summary_csv = String::from_utf8(sumas_summary.stdout).unwrap();
+    assert_eq!(
+        sumas_summary_csv,
+        concat!(
+            "account,name,type,balance_sheet_format,income_function_format,income_nature_format,cost_format,currency,debit,credit,debit_balance,credit_balance\n",
+            "10,Current assets,X,BS10,,,,MN,140.00,25.00,115.00,0.00\n",
+            "20,Liabilities,X,BS20,,,,MN,0.00,100.00,0.00,100.00\n",
+            "30,Results,X,,FN30,NA30,C30,MN,25.00,40.00,0.00,15.00\n",
+            "40,Order accounts,X,,,,,MN,5.00,5.00,0.00,0.00\n",
+        )
+    );
+    let sumas_summary_without_order = sumas_saldos_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "N", "2", None, None,
+    );
+    assert!(
+        sumas_summary_without_order.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sumas_summary_without_order.stderr)
+    );
+    let sumas_summary_without_order_csv =
+        String::from_utf8(sumas_summary_without_order.stdout).unwrap();
+    assert!(sumas_summary_without_order_csv.starts_with(
+        "account,name,type,balance_sheet_format,income_function_format,income_nature_format,cost_format,currency,debit,credit,debit_balance,credit_balance\n10,Current assets,X,BS10,,,,MN,140.00,25.00,115.00,0.00\n20,Liabilities,X,BS20,,,,MN,0.00,100.00,0.00,100.00\n30,Results,X,,FN30,NA30,C30,MN,25.00,40.00,0.00,15.00\n"
+    ));
+    assert!(!sumas_summary_without_order_csv.contains("40,Order accounts"));
     let sumas_with_centers = sumas_saldos_report(
         &periods,
         &states,
@@ -567,7 +633,9 @@ fn emits_cumulative_balances_only_after_consolidation() {
         "2024-03",
         "MN",
         "N",
+        "registral",
         Some(&centers),
+        None,
     );
     assert!(sumas_with_centers.status.success());
     assert_eq!(
@@ -575,12 +643,30 @@ fn emits_cumulative_balances_only_after_consolidation() {
         sumas_without_order_csv
     );
     let invalid_order_option = sumas_saldos_report(
-        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "X", None,
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-03",
+        "MN",
+        "X",
+        "registral",
+        None,
+        None,
     );
     assert!(!invalid_order_option.status.success());
     assert!(
         String::from_utf8_lossy(&invalid_order_option.stderr)
             .contains("include-order must be S or N")
+    );
+    let invalid_summary_level = sumas_saldos_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "N", "5", None, None,
+    );
+    assert!(!invalid_summary_level.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_summary_level.stderr)
+            .contains("level must be registral, 2, 3, or 4")
     );
     let currencies = balance_monedas_report(
         &periods, &states, &journal, &accounts, &rates, "2024-02", None, None,
@@ -728,7 +814,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
         fs::write(&sumas_data, sumas_with_order_csv.as_bytes()).unwrap();
         let sumas_pdf = dir.join("sumas-saldos.pdf");
         let sumas_render =
-            compile_sumas_saldos_report(&sumas_data, "2024-03", "MN", "S", &sumas_pdf);
+            compile_sumas_saldos_report(&sumas_data, "2024-03", "MN", "S", "registral", &sumas_pdf);
         assert!(
             sumas_render.status.success(),
             "{}",
@@ -745,6 +831,27 @@ fn emits_cumulative_balances_only_after_consolidation() {
                 "Naturaleza",
                 "Order debit",
                 "401",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+        }
+        let summary_data = dir.join("sumas-saldos-summary.csv");
+        fs::write(&summary_data, sumas_summary_csv.as_bytes()).unwrap();
+        let summary_pdf = dir.join("sumas-saldos-summary.pdf");
+        let summary_render =
+            compile_sumas_saldos_report(&summary_data, "2024-03", "MN", "S", "2", &summary_pdf);
+        assert!(
+            summary_render.status.success(),
+            "{}",
+            String::from_utf8_lossy(&summary_render.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&summary_pdf);
+            for expected in [
+                "Nivel 2 dígitos",
+                "Current assets",
+                "Order accounts",
+                "140.00",
             ] {
                 assert!(text.contains(expected), "missing {expected:?} in {text}");
             }
@@ -791,4 +898,91 @@ fn emits_cumulative_balances_only_after_consolidation() {
     assert!(!orphan.status.success());
     assert!(String::from_utf8_lossy(&orphan.stderr).contains("pending voucher 01/000003"));
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn sumas_saldos_aggregates_three_and_four_digit_titles() {
+    let root = std::env::temp_dir().join(format!(
+        "contable-sumas-levels-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root).unwrap();
+
+    for (level, debit_title, debit_detail, credit_title, credit_detail) in [
+        ("3", "123", "1234", "456", "4567"),
+        ("4", "1234", "12341", "4567", "45671"),
+    ] {
+        let dir = root.join(level);
+        fs::create_dir(&dir).unwrap();
+        let periods = dir.join("periods.csv");
+        let states = dir.join("states.csv");
+        let journal = dir.join("journal.csv");
+        let accounts = dir.join("accounts.csv");
+        let rates = dir.join("rates.csv");
+        fs::write(&periods, "month,status\n").unwrap();
+        fs::write(
+            &states,
+            "date,subjournal,voucher,status,finalized_hash\n2024-01-02,01,000001,P,\n",
+        )
+        .unwrap();
+        fs::write(
+            &journal,
+            format!(
+                "date,subjournal,voucher,currency,account,side,amount\n2024-01-02,01,000001,MN,{debit_detail},D,50.00\n2024-01-02,01,000001,MN,{credit_detail},H,50.00\n"
+            ),
+        )
+        .unwrap();
+        fs::write(
+            &accounts,
+            format!(
+                "code,name,type,balance_sheet_format,income_function_format,income_nature_format,cost_format\n{debit_title},Assets,X,BS,,,\n{debit_detail},Cash,A,,,,\n{credit_title},Revenue,X,,FN,,\n{credit_detail},Sales,G,,,,\n"
+            ),
+        )
+        .unwrap();
+        fs::write(&rates, "date,currency,buy,sell\n2024-01-01,US,3.70,3.80\n").unwrap();
+
+        let finalized = finalize(&periods, &states, &journal, &accounts, "01", "000001");
+        assert!(
+            finalized.status.success(),
+            "level {level}: {}",
+            String::from_utf8_lossy(&finalized.stderr)
+        );
+        fs::write(&states, finalized.stdout).unwrap();
+
+        let preview = Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["consolidacion", "previo"])
+            .arg(&periods)
+            .arg(&states)
+            .arg(&journal)
+            .arg(&accounts)
+            .arg(&rates)
+            .arg("2024-01")
+            .output()
+            .unwrap();
+        assert!(
+            preview.status.success(),
+            "level {level}: {}",
+            String::from_utf8_lossy(&preview.stderr)
+        );
+        fs::write(&periods, preview.stdout).unwrap();
+
+        let report = sumas_saldos_report(
+            &periods, &states, &journal, &accounts, &rates, "2024-01", "MN", "N", level, None, None,
+        );
+        assert!(
+            report.status.success(),
+            "level {level}: {}",
+            String::from_utf8_lossy(&report.stderr)
+        );
+        let expected = format!(
+            "account,name,type,balance_sheet_format,income_function_format,income_nature_format,cost_format,currency,debit,credit,debit_balance,credit_balance\n{debit_title},Assets,X,BS,,,,MN,50.00,0.00,50.00,0.00\n{credit_title},Revenue,X,,FN,,,MN,0.00,50.00,0.00,50.00\n"
+        );
+        assert_eq!(String::from_utf8(report.stdout).unwrap(), expected);
+    }
+
+    fs::remove_dir_all(root).unwrap();
 }
