@@ -63,7 +63,13 @@ numbering CSV. Its `copiar` command selects source detail by date, subjournal,
 and voucher, then emits a bimonetary registration template with the same
 currency amounts and a new date. It does not apply currency conversion or copy
 header description metadata. Its `reporte_totales` command counts status rows
-and journal lines by subjournal, including pending vouchers. Its
+and journal lines by subjournal, including pending vouchers. The
+[relacion.rs](../src/contabilidad/comprobantes/relacion.rs) child filters the
+manual's voucher relationship report by month or subjournal, inclusive voucher
+range, and status. It reports debit and credit totals by currency and checks
+finalized hashes. The
+[relacion-comprobantes.typ](../reports/relacion-comprobantes.typ) template
+renders the derived CSV; its layout has no verified legacy comparison. Its
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and document references against the native annex and
 document type catalogs. [tipos_documento.rs](../src/contabilidad/tipos_documento.rs)
