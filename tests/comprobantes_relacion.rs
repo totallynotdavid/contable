@@ -1,0 +1,248 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Output},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+struct Fixture {
+    directory: PathBuf,
+    states: PathBuf,
+    journal: PathBuf,
+}
+
+fn fixture() -> Fixture {
+    let directory = std::env::temp_dir().join(format!(
+        "contable-voucher-relation-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&directory).unwrap();
+    let periods = directory.join("periods.csv");
+    let states = directory.join("states.csv");
+    let journal = directory.join("journal.csv");
+    let accounts = directory.join("accounts.csv");
+    fs::write(&periods, "month,status\n").unwrap();
+    fs::write(
+        &states,
+        concat!(
+            "date,subjournal,voucher,status,finalized_hash\n",
+            "2025-01-02,01,000001,P,\n",
+            "2025-01-10,01,000002,P,\n",
+            "2025-02-02,02,000003,P,\n",
+            "2025-01-20,01,000004,P,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &journal,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount\n",
+            "2025-01-02,01,000001,MN,101,D,10.00\n",
+            "2025-01-02,01,000001,MN,201,H,10.00\n",
+            "2025-01-10,01,000002,MN,101,D,15.00\n",
+            "2025-01-10,01,000002,MN,201,H,10.00\n",
+            "2025-01-10,01,000002,US,101,D,2.00\n",
+            "2025-01-10,01,000002,US,201,H,2.00\n",
+            "2025-02-02,02,000003,MN,101,D,8.00\n",
+            "2025-02-02,02,000003,MN,201,H,8.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(&accounts, "code,name,type\n101,Cash,A\n201,Payable,P\n").unwrap();
+    let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&accounts)
+        .args(["01", "000001"])
+        .output()
+        .unwrap();
+    assert!(
+        finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized.stderr)
+    );
+    fs::write(&states, finalized.stdout).unwrap();
+    Fixture {
+        directory,
+        states,
+        journal,
+    }
+}
+
+fn relation_month(fixture: &Fixture, selection: &str, start: &str, end: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "relacion"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["mes", "2025-01", selection, start, end])
+        .output()
+        .unwrap()
+}
+
+fn relation_subjournal(fixture: &Fixture, start: &str, end: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "relacion"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["subdiario", "01", start, end])
+        .output()
+        .unwrap()
+}
+
+fn compile_relation(data: &Path, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .args(["--input", "scope=mes", "--input", "value=2025-01"])
+        .args([
+            "--input",
+            "selection=descuadrados",
+            "--input",
+            "voucher-start=000001",
+        ])
+        .args(["--input", "voucher-end=000004"])
+        .arg(format!(
+            "{}/reports/relacion-comprobantes.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn filters_month_and_subjournal_ranges_and_checks_unbalanced_details() {
+    let fixture = fixture();
+    let all = relation_month(&fixture, "todos", "000001", "000004");
+    assert!(
+        all.status.success(),
+        "{}",
+        String::from_utf8_lossy(&all.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(all.stdout.clone()).unwrap(),
+        concat!(
+            "date,subjournal,voucher,currency,debit_total,credit_total,status,balance\n",
+            "2025-01-02,01,000001,MN,10.00,10.00,F,balanced\n",
+            "2025-01-10,01,000002,MN,15.00,10.00,P,unbalanced\n",
+            "2025-01-10,01,000002,US,2.00,2.00,P,balanced\n",
+            "2025-01-20,01,000004,,,,P,no_details\n",
+        )
+    );
+
+    let pending = relation_month(&fixture, "pendientes", "000001", "000004");
+    assert!(pending.status.success());
+    let pending_text = String::from_utf8(pending.stdout).unwrap();
+    assert!(!pending_text.contains(",000001,"));
+    assert!(pending_text.contains(",000002,"));
+    assert!(pending_text.contains(",000004,"));
+
+    let unbalanced = relation_month(&fixture, "descuadrados", "000001", "000004");
+    assert!(unbalanced.status.success());
+    let unbalanced_text = String::from_utf8(unbalanced.stdout).unwrap();
+    assert!(unbalanced_text.contains(",000002,MN,15.00,10.00,P,unbalanced"));
+    assert!(unbalanced_text.contains(",000002,US,2.00,2.00,P,balanced"));
+    assert!(!unbalanced_text.contains(",000001,"));
+
+    let subjournal = relation_subjournal(&fixture, "000002", "000004");
+    assert!(subjournal.status.success());
+    let subjournal_text = String::from_utf8(subjournal.stdout).unwrap();
+    assert!(subjournal_text.contains(",000002,"));
+    assert!(subjournal_text.contains(",000004,"));
+    assert!(!subjournal_text.contains(",000003,"));
+
+    let reversed = relation_month(&fixture, "todos", "000004", "000001");
+    assert!(!reversed.status.success());
+    assert!(String::from_utf8_lossy(&reversed.stderr).contains("invalid voucher range"));
+    assert!(reversed.stdout.is_empty());
+
+    let mut journal = fs::read_to_string(&fixture.journal).unwrap();
+    journal = journal.replace("000001,MN,101,D,10.00", "000001,MN,101,D,9.00");
+    fs::write(&fixture.journal, journal).unwrap();
+    let changed = relation_month(&fixture, "todos", "000001", "000004");
+    assert!(!changed.status.success());
+    assert!(String::from_utf8_lossy(&changed.stderr).contains("changed since finalization"));
+
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn renders_the_relation_csv_with_typst() {
+    if !Command::new("typst")
+        .arg("--version")
+        .output()
+        .is_ok_and(|result| result.status.success())
+    {
+        eprintln!("skipping PDF check: typst is not installed");
+        return;
+    }
+    let fixture = fixture();
+    let relation = relation_month(&fixture, "descuadrados", "000001", "000004");
+    assert!(
+        relation.status.success(),
+        "{}",
+        String::from_utf8_lossy(&relation.stderr)
+    );
+    let data = fixture.directory.join("relation.csv");
+    let pdf = fixture.directory.join("relation.pdf");
+    fs::write(&data, relation.stdout).unwrap();
+    let result = compile_relation(&data, &pdf);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    if Command::new("pdftotext")
+        .arg("-v")
+        .output()
+        .is_ok_and(|result| result.status.success())
+    {
+        let text = Command::new("pdftotext")
+            .args(["-layout"])
+            .arg(&pdf)
+            .arg("-")
+            .output()
+            .unwrap();
+        assert!(text.status.success());
+        let text = String::from_utf8(text.stdout).unwrap();
+        assert!(text.contains("Relación de comprobantes"));
+        assert!(text.contains("000002"));
+        assert!(text.contains("15.00"));
+        assert!(text.contains("Descuadrado"));
+        assert!(!text.contains("2025-01-02"));
+    }
+
+    fs::write(
+        &data,
+        "date,subjournal,voucher,currency,debit_total,credit_total,status,balance\n",
+    )
+    .unwrap();
+    let empty = compile_relation(&data, &pdf);
+    assert!(
+        empty.status.success(),
+        "{}",
+        String::from_utf8_lossy(&empty.stderr)
+    );
+    if Command::new("pdftotext")
+        .arg("-v")
+        .output()
+        .is_ok_and(|result| result.status.success())
+    {
+        let text = Command::new("pdftotext")
+            .args(["-layout"])
+            .arg(&pdf)
+            .arg("-")
+            .output()
+            .unwrap();
+        assert!(text.status.success());
+        assert!(String::from_utf8_lossy(&text.stdout).contains("No hay comprobantes"));
+    }
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
