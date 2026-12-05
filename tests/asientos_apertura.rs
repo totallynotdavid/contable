@@ -29,6 +29,36 @@ fn run_opening(
         .unwrap()
 }
 
+fn run_opening_generation(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    prior_annexes: &Path,
+    prior_document_types: &Path,
+    date: &str,
+    currency: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["asientos-apertura", "generar"])
+        .arg(prior_periods)
+        .arg(prior_states)
+        .arg(prior_journal)
+        .arg(prior_accounts)
+        .arg(prior_rates)
+        .arg(current_periods)
+        .arg(current_accounts)
+        .args([date, currency])
+        .args(["-", "--references"])
+        .arg(prior_annexes)
+        .arg(prior_document_types)
+        .output()
+        .unwrap()
+}
+
 #[test]
 fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     let dir = std::env::temp_dir().join(format!(
@@ -56,11 +86,13 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     fs::write(
         &prior_journal,
         concat!(
-            "date,subjournal,voucher,currency,account,side,amount\n",
-            "2024-12-31,99,120001,MN,101,D,100.00\n",
-            "2024-12-31,99,120001,MN,201,H,100.00\n",
-            "2024-12-31,99,120001,MN,301,D,10.00\n",
-            "2024-12-31,99,120001,MN,301,H,10.00\n",
+            "date,subjournal,voucher,currency,account,side,amount,source_ref\n",
+            "2024-12-31,99,120001,MN,101,D,100.00,cash\n",
+            "2024-12-31,99,120001,MN,201,H,100.00,equity\n",
+            "2024-12-31,99,120001,MN,301,D,10.00,revenue-debit\n",
+            "2024-12-31,99,120001,MN,301,H,10.00,revenue-credit\n",
+            "2024-12-31,99,120001,US,101,D,25.00,cash-us\n",
+            "2024-12-31,99,120001,US,201,H,25.00,equity-us\n",
         ),
     )
     .unwrap();
@@ -76,6 +108,14 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     .unwrap();
     fs::write(&current_periods, "month,status\n").unwrap();
     fs::write(&current_accounts, fs::read(&prior_accounts).unwrap()).unwrap();
+    let prior_annexes = dir.join("prior-annexes.csv");
+    let prior_document_types = dir.join("prior-document-types.csv");
+    fs::write(
+        &prior_annexes,
+        "type,code,name,reference,ruc,currency,status\n",
+    )
+    .unwrap();
+    fs::write(&prior_document_types, "table,code,name,side\n").unwrap();
 
     let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "finalizar"])
@@ -129,6 +169,146 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         String::from_utf8(january.stdout).unwrap(),
         "opening_date,prior_month,current_month,subjournal\n2025-01-15,2024-12,2025-01,00\n"
     );
+
+    let opening_mn = run_opening_generation(
+        &prior_periods,
+        &prior_states,
+        &prior_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "MN",
+    );
+    assert!(
+        opening_mn.status.success(),
+        "{}",
+        String::from_utf8_lossy(&opening_mn.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(opening_mn.stdout.clone()).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,cash\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,equity\n",
+        )
+    );
+
+    let opening_us = run_opening_generation(
+        &prior_periods,
+        &prior_states,
+        &prior_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "US",
+    );
+    assert!(
+        opening_us.status.success(),
+        "{}",
+        String::from_utf8_lossy(&opening_us.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(opening_us.stdout.clone()).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
+            "2025-01-15,00,AUTO,101,D,,25.00,cash-us\n",
+            "2025-01-15,00,AUTO,201,H,,25.00,equity-us\n",
+        )
+    );
+
+    let invalid_currency = run_opening_generation(
+        &prior_periods,
+        &prior_states,
+        &prior_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "EUR",
+    );
+    assert!(!invalid_currency.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_currency.stderr)
+            .contains("opening currency must be MN or US")
+    );
+    assert!(invalid_currency.stdout.is_empty());
+
+    let current_states = dir.join("current-states.csv");
+    let current_journal = dir.join("current-journal.csv");
+    let current_numbering = dir.join("current-numbering.csv");
+    let mn_template = dir.join("opening-mn.csv");
+    let us_template = dir.join("opening-us.csv");
+    fs::write(
+        &current_states,
+        "date,subjournal,voucher,status,finalized_hash\n",
+    )
+    .unwrap();
+    fs::write(
+        &current_journal,
+        "date,subjournal,voucher,currency,account,side,amount,source_ref\n",
+    )
+    .unwrap();
+    fs::write(&current_numbering, "month,subjournal,last_number\n").unwrap();
+    fs::write(&mn_template, opening_mn.stdout).unwrap();
+    fs::write(&us_template, opening_us.stdout).unwrap();
+    let mn_journal = dir.join("current-journal-mn.csv");
+    let mn_states = dir.join("current-states-mn.csv");
+    let mn_numbering = dir.join("current-numbering-mn.csv");
+    let register_mn = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar-auto"])
+        .arg(&current_periods)
+        .arg(&current_states)
+        .arg(&current_journal)
+        .arg(&mn_template)
+        .arg(&current_accounts)
+        .arg(&current_numbering)
+        .arg(&mn_journal)
+        .arg(&mn_states)
+        .arg(&mn_numbering)
+        .output()
+        .unwrap();
+    assert!(
+        register_mn.status.success(),
+        "{}",
+        String::from_utf8_lossy(&register_mn.stderr)
+    );
+    assert!(String::from_utf8_lossy(&register_mn.stdout).contains("010001"));
+
+    let us_journal = dir.join("current-journal-us.csv");
+    let us_states = dir.join("current-states-us.csv");
+    let us_numbering = dir.join("current-numbering-us.csv");
+    let register_us = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar-auto"])
+        .arg(&current_periods)
+        .arg(&mn_states)
+        .arg(&mn_journal)
+        .arg(&us_template)
+        .arg(&current_accounts)
+        .arg(&mn_numbering)
+        .arg(&us_journal)
+        .arg(&us_states)
+        .arg(&us_numbering)
+        .output()
+        .unwrap();
+    assert!(
+        register_us.status.success(),
+        "{}",
+        String::from_utf8_lossy(&register_us.stderr)
+    );
+    let registered_journal = fs::read_to_string(&us_journal).unwrap();
+    assert!(registered_journal.contains("2025-01-15,00,010001,MN,101,D,100.00"));
+    assert!(registered_journal.contains("2025-01-15,00,010002,US,101,D,25.00"));
 
     fs::write(&current_periods, "month,status\n2025-01,P\n").unwrap();
     let february = run_opening(
@@ -297,7 +477,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     fs::write(
         &earlier_journal,
         format!(
-            "{journal}2024-11-30,98,110001,MN,101,D,10.00\n2024-11-30,98,110001,MN,201,H,10.00\n"
+            "{journal}2024-11-30,98,110001,MN,101,D,10.00,cash\n2024-11-30,98,110001,MN,201,H,10.00,equity\n"
         ),
     )
     .unwrap();
