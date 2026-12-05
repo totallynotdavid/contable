@@ -1,7 +1,7 @@
 use crate::{
     contabilidad::periodos,
     movements,
-    vouchers::{self, column},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -589,6 +589,238 @@ pub fn consultar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     seleccionar(journal, subjournal, voucher, Seleccion::Consultar, out)
+}
+
+pub fn situacion(
+    states: &Path,
+    journal: &Path,
+    year: &str,
+    month: &str,
+    search: Option<(&str, &str)>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if year.len() != 4
+        || !year.bytes().all(|byte| byte.is_ascii_digit())
+        || !valid_date(&format!("{year}-01-01"))
+    {
+        return Err("year must be YYYY".into());
+    }
+    if month.len() != 2
+        || !month.bytes().all(|byte| byte.is_ascii_digit())
+        || !(month == "00" || (1..=12).any(|value| month == format!("{value:02}")))
+    {
+        return Err("month must be 00 or 01 through 12".into());
+    }
+    if search.is_some_and(|(subjournal, voucher)| subjournal.is_empty() || voucher.is_empty()) {
+        return Err("subjournal and voucher are required together".into());
+    }
+
+    #[derive(Clone)]
+    struct Estado {
+        date: String,
+        status: String,
+        hash: String,
+    }
+
+    let state_data = fs::read(states)?;
+    let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    let state_subjournal = column(&state_headers, "subjournal")?;
+    let state_voucher = column(&state_headers, "voucher")?;
+    let state_status = column(&state_headers, "status")?;
+    let state_hash = column(&state_headers, "finalized_hash")?;
+    let mut statuses = HashMap::new();
+    for row in state_reader.records() {
+        let row = row?;
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
+            return Err("invalid voucher status row".into());
+        }
+        let status = row[state_status].to_owned();
+        let hash = row[state_hash].to_owned();
+        if !matches!(status.as_str(), "P" | "F")
+            || (status == "P" && !hash.is_empty())
+            || (status == "F" && hash.is_empty())
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if statuses
+            .insert(
+                key,
+                Estado {
+                    date: row[state_date].to_owned(),
+                    status,
+                    hash,
+                },
+            )
+            .is_some()
+        {
+            return Err("duplicate voucher status".into());
+        }
+    }
+
+    let selected: std::collections::BTreeMap<_, _> = statuses
+        .iter()
+        .filter(|((subjournal, voucher), estado)| {
+            estado.date.starts_with(&format!("{year}-"))
+                && (month == "00" || estado.date.starts_with(&format!("{year}-{month}-")))
+                && search.is_none_or(|(wanted_subjournal, wanted_voucher)| {
+                    subjournal == wanted_subjournal && voucher == wanted_voucher
+                })
+        })
+        .map(|(key, estado)| (key.clone(), estado.clone()))
+        .collect();
+    if let Some((subjournal, voucher)) = search {
+        if !selected.contains_key(&(subjournal.to_owned(), voucher.to_owned())) {
+            return Err("voucher status not found".into());
+        }
+    }
+
+    let journal_data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let currency = column(&headers, "currency")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let mut voucher_dates = HashMap::new();
+    let mut voucher_rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
+    let mut totals: std::collections::BTreeMap<(String, String, String), (i128, i128)> =
+        std::collections::BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
+            return Err(format!("row {}: invalid voucher detail", index + 2).into());
+        }
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        if voucher_dates
+            .insert(key.clone(), row[date].to_owned())
+            .is_some_and(|previous| previous != row[date])
+        {
+            return Err(format!("row {}: voucher has different dates", index + 2).into());
+        }
+        if let Some(estado) = statuses.get(&key) {
+            if estado.date != row[date] {
+                return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
+            }
+        } else if row[date].starts_with(&format!("{year}-"))
+            && (month == "00" || row[date].starts_with(&format!("{year}-{month}-")))
+            && search.is_none_or(|(wanted_subjournal, wanted_voucher)| {
+                key.0 == wanted_subjournal && key.1 == wanted_voucher
+            })
+        {
+            return Err(format!("missing status for voucher {}/{}", key.0, key.1).into());
+        }
+
+        if !selected.contains_key(&key) {
+            continue;
+        }
+        if row[currency].is_empty() {
+            return Err(format!("row {}: missing currency", index + 2).into());
+        }
+        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
+        let totals = totals
+            .entry((key.0.clone(), key.1.clone(), row[currency].to_owned()))
+            .or_default();
+        let total = match &row[side] {
+            "D" | "+" => &mut totals.0,
+            "H" | "-" => &mut totals.1,
+            _ => return Err(format!("row {}: invalid debit/credit side", index + 2).into()),
+        };
+        *total = total.checked_add(value).ok_or("amount total overflow")?;
+        voucher_rows.entry(key).or_default().push(row);
+    }
+
+    for (key, estado) in &selected {
+        let rows = voucher_rows.get(key);
+        if estado.status == "F" {
+            let rows =
+                rows.ok_or_else(|| format!("missing details for voucher {}/{}", key.0, key.1))?;
+            let mut voucher = csv::Writer::from_writer(Vec::new());
+            voucher.write_record(&headers)?;
+            for row in rows {
+                voucher.write_record(row)?;
+            }
+            if estado.hash != voucher_hash(&voucher.into_inner()?) {
+                return Err(
+                    format!("voucher {}/{} changed since finalization", key.0, key.1).into(),
+                );
+            }
+            let mut has_currency = false;
+            for ((sub, number, _), (debit, credit)) in &totals {
+                if (sub, number) == (&key.0, &key.1) {
+                    has_currency = true;
+                    if debit != credit {
+                        return Err(
+                            format!("finalized voucher {}/{} is unbalanced", key.0, key.1).into(),
+                        );
+                    }
+                }
+            }
+            if !has_currency {
+                return Err(format!("missing details for voucher {}/{}", key.0, key.1).into());
+            }
+        }
+    }
+
+    let mut ordered: Vec<_> = selected.iter().collect();
+    ordered.sort_by(|(left_key, left), (right_key, right)| {
+        (&left.date, &left_key.0, &left_key.1).cmp(&(&right.date, &right_key.0, &right_key.1))
+    });
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "subjournal",
+        "voucher",
+        "date",
+        "currency",
+        "debit_total",
+        "credit_total",
+        "description",
+        "conversion",
+        "status",
+    ])?;
+    for (key, estado) in ordered {
+        let mut currencies: Vec<_> = totals
+            .iter()
+            .filter(|((sub, number, _), _)| sub == &key.0 && number == &key.1)
+            .collect();
+        if currencies.is_empty() {
+            writer.write_record([
+                &key.0,
+                &key.1,
+                &estado.date,
+                "",
+                "",
+                "",
+                "",
+                "",
+                &estado.status,
+            ])?;
+            continue;
+        }
+        currencies.sort_by(|((_, _, left), _), ((_, _, right), _)| left.cmp(right));
+        for ((_, _, currency), (debit, credit)) in currencies {
+            writer.write_record([
+                &key.0,
+                &key.1,
+                &estado.date,
+                currency,
+                &money(*debit),
+                &money(*credit),
+                "",
+                "",
+                &estado.status,
+            ])?;
+        }
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 pub fn eliminar(
