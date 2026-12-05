@@ -222,6 +222,12 @@ template renders that data as a landscape report. The
 `proceso` child reads these entries for a bank's first comparison when history
 has no definitive run. The [workflow guide](workflows.md) documents the command
 contract.
+The [consultas.rs](../src/contabilidad/conciliacion/consultas.rs) child derives
+accounting movement situation from the latest matching history row. The
+`reporte_documentos` child reuses that result to select pending accounting
+movements by inclusive bank and voucher-date ranges. The
+[Typst report](../reports/movimientos-pendientes-conciliacion.typ) renders the
+filtered CSV; the manual does not identify the legacy date field or layout.
 [reportes.rs](../src/contabilidad/conciliacion/reportes.rs) uses bank registry
 currencies and each bank's latest definitive rows for the cancellation report;
 the [cancelacion-documentos.typ](../reports/cancelacion-documentos.typ)

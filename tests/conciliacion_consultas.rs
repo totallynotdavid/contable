@@ -204,6 +204,30 @@ fn query(movements: &PathBuf, history: &PathBuf, search: Option<&str>) -> Output
     command.output().unwrap()
 }
 
+fn pending_report(
+    movements: &PathBuf,
+    history: &PathBuf,
+    bank_start: &str,
+    bank_end: &str,
+    date_start: &str,
+    date_end: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["conciliacion", "reporte-documentos", "pendientes"])
+        .arg(movements)
+        .arg(history)
+        .args([bank_start, bank_end, date_start, date_end])
+        .output()
+        .unwrap()
+}
+
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
 #[test]
 fn lists_bank_movements_and_derives_latest_definitive_situation() {
     let dir = workdir();
@@ -251,5 +275,111 @@ fn rejects_invalid_accounting_movement_dates() {
     assert!(
         String::from_utf8_lossy(&result.stderr).contains("invalid accounting bank movement date")
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn pending_accounting_report_filters_latest_status_bank_and_voucher_date() {
+    let dir = workdir();
+    let (movements, history) = write_inputs(&dir);
+    let result = pending_report(
+        &movements,
+        &history,
+        "011",
+        "011",
+        "2025-01-01",
+        "2025-01-31",
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(result.stdout.as_slice());
+    assert_eq!(
+        reader.headers().unwrap().iter().collect::<Vec<_>>(),
+        REPORT_HEADERS
+    );
+    let rows: Vec<_> = reader.records().map(Result::unwrap).collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get(0), Some("011"));
+    assert_eq!(rows[0].get(2), Some("ND-AB-9"));
+    assert_eq!(rows[0].get(3), Some("2025-01-03"));
+    assert_eq!(rows[0].get(7), Some("P"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn renders_pending_accounting_movements_with_typst() {
+    if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
+        eprintln!("skipping PDF check: typst and pdftotext are required");
+        return;
+    }
+
+    let dir = workdir();
+    let (movements, history) = write_inputs(&dir);
+    let report_csv = dir.join("pending-report.csv");
+    let pdf = dir.join("pending-report.pdf");
+    let result = pending_report(
+        &movements,
+        &history,
+        "011",
+        "011",
+        "2025-01-01",
+        "2025-01-31",
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    fs::write(&report_csv, result.stdout).unwrap();
+
+    let compile = Command::new("typst")
+        .args([
+            "compile",
+            "--root",
+            "/",
+            "--input",
+            &format!("data={}", report_csv.display()),
+            "--input",
+            "bank-start=011",
+            "--input",
+            "bank-end=011",
+            "--input",
+            "date-start=2025-01-01",
+            "--input",
+            "date-end=2025-01-31",
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/reports/movimientos-pendientes-conciliacion.typ"
+            ),
+        ])
+        .arg(&pdf)
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+
+    let text = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(&pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(text.status.success());
+    let text = String::from_utf8(text.stdout).unwrap();
+    for expected in [
+        "Movimientos contables pendientes de conciliación",
+        "Bancos: 011 a 011",
+        "ND-AB-9",
+        "25.00",
+        "Pendiente",
+    ] {
+        assert!(text.contains(expected), "missing {expected:?} in {text}");
+    }
     fs::remove_dir_all(dir).unwrap();
 }
