@@ -22,10 +22,12 @@ Import an exported Concar chart with `contable import-accounts`. The importer
 maps `PVCENCOS` to `requires_cost_center`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
 `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
 `PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, `PFOR02`,
-`PTASA`, and `PVMEDPAG` to native columns. It preserves other source fields
-with a `legacy_` prefix, including the unresolved `PFOR03`–`PFOR05` fields. It
-preserves blank or incomplete historical settings; it does not fill missing
-annex types in accounts whose balance level is 2 or 3.
+`PFOR03`, `PFOR04`, `PFOR05`, `PTASA`, and `PVMEDPAG` to native columns.
+`PFOR03`–`PFOR05` map to alternate balance, income-by-function, and
+income-by-nature formats, checked against Tables 20, 21, and 23 when configured.
+The importer preserves other source fields with a `legacy_` prefix and keeps
+blank or incomplete historical settings; it does not fill missing annex types
+in accounts whose balance level is 2 or 3.
 
 Import the annex types from Table 07 and the annex identities from the exported
 `CTG` and `CAN` tables:
@@ -1100,12 +1102,12 @@ Tables 71 and 72.
 
 `PFORRE1` to Table 12 follows the supplied chart's matching cost-format codes
 and cost-center flags. `PFOR01` to Table 71 and `PFOR02` to Table 72 follow the
-supplied chart's matching values. These mappings have not been confirmed
-against legacy runtime behavior. `PFOR03`–`PFOR05` remain as `legacy_` columns:
-their values are blank in the supplied charts, and Tables 20, 21, and 23 have no
-active rows in the supplied CTG exports. The importer preserves blank
-descriptions and legacy format values missing from the current CTG catalog.
-Configuration accepts only codes present in the matching active catalog.
+supplied chart's matching values. `PFOR03`–`PFOR05` map to Tables 20, 21, and
+23. The supplied chart has no PFOR03–PFOR05 assignments and those catalogs are
+empty, so these mappings have no populated example for a runtime comparison.
+The importer preserves blank descriptions and legacy format values missing
+from the current CTG catalog. Configuration accepts only codes present in the
+matching active catalog.
 
 The columns after the account code are balance level, annex type, reference
 annex type, document reference, due date, second document reference, and
