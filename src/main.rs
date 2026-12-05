@@ -182,6 +182,7 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 
 const CARGA_INICIAL_USAGE: &str = "contable conciliacion carga-inicial listar ENTRIES [QUERY] | contable conciliacion carga-inicial agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | contable conciliacion carga-inicial eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const MOVIMIENTOS_CONTABLES_USAGE: &str = "contable conciliacion movimientos corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|- | contable conciliacion movimientos eliminar MOVEMENTS YYYY-MM";
+const ESTADOS_CUENTA_USAGE: &str = "contable conciliacion estados agregar|modificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK NUMBER START_DATE END_DATE BALANCE_DATE CHARGES|- CREDITS|- OPENING_BALANCE|- | contable conciliacion estados eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK NUMBER | contable conciliacion estados consultar BANK_ACCOUNTS STATEMENTS BANK NUMBER | contable conciliacion estados buscar BANK_ACCOUNTS STATEMENTS QUERY";
 const ESTADOS_MOVIMIENTOS_USAGE: &str = "contable conciliacion estados movimientos agregar|modificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM DATE REFERENCE DOCUMENT_TYPE DOCUMENT_NUMBER AMOUNT | contable conciliacion estados movimientos eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 
@@ -272,6 +273,56 @@ fn movimientos_estado_cuenta(
         ),
         _ => {
             eprintln!("usage: {ESTADOS_MOVIMIENTOS_USAGE}");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn mantenimiento_estados_cuenta(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::conciliacion::estados_cuenta;
+    let text = |index: usize| args[index].to_string_lossy().into_owned();
+    let optional = |index: usize| {
+        let value = text(index);
+        (value != "-").then_some(value)
+    };
+    let path = |index: usize| Path::new(&args[index]);
+    let out = io::stdout().lock();
+    match (args.get(3).and_then(|verb| verb.to_str()), args.len()) {
+        (Some(verb @ ("agregar" | "modificar")), 16) => {
+            let input = estados_cuenta::StatementInput {
+                bank: text(8),
+                number: text(9),
+                start_date: text(10),
+                end_date: text(11),
+                balance_date: text(12),
+                charges: optional(13),
+                credits: optional(14),
+                opening_balance: optional(15),
+            };
+            let run = if verb == "agregar" {
+                estados_cuenta::agregar_estado
+            } else {
+                estados_cuenta::modificar_estado
+            };
+            run(path(4), path(5), path(6), path(7), &input, out)
+        }
+        (Some("buscar"), 7) => estados_cuenta::buscar_estados(path(4), path(5), &text(6), out),
+        (Some("consultar"), 8) => {
+            estados_cuenta::consultar_estado(path(4), path(5), &text(6), &text(7), out)
+        }
+        (Some("eliminar"), 10) => estados_cuenta::eliminar_estado(
+            path(4),
+            path(5),
+            path(6),
+            path(7),
+            &text(8),
+            &text(9),
+            out,
+        ),
+        _ => {
+            eprintln!("usage: {ESTADOS_CUENTA_USAGE}");
             std::process::exit(2);
         }
     }
@@ -444,6 +495,15 @@ fn main() {
         && args[3] == "movimientos"
     {
         movimientos_estado_cuenta(&args)
+    } else if args.len() >= 4
+        && args[1] == "conciliacion"
+        && args[2] == "estados"
+        && matches!(
+            args[3].to_str(),
+            Some("agregar" | "modificar" | "eliminar" | "consultar" | "buscar")
+        )
+    {
+        mantenimiento_estados_cuenta(&args)
     } else if args.len() >= 3 && args[1] == "conciliacion" && args[2] == "movimientos" {
         movimientos_contables(&args)
     } else if args.len() >= 3
@@ -1073,7 +1133,7 @@ fn main() {
         )
     } else {
         eprintln!(
-            "usage: {CARGA_INICIAL_USAGE} | {MOVIMIENTOS_CONTABLES_USAGE} | {ESTADOS_MOVIMIENTOS_USAGE} | {ESTADO_CONCILIACION_USAGE} | contable conciliacion estados verificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS | contable conciliacion acumular JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] | contable conciliacion comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio resolver M|V RATES DATE CURRENCY | contable tipo-cambio resolver F RATES DATE CURRENCY RATE_DATE buy|sell | contable tipo-cambio resolver C DATE CURRENCY RATE | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio modificar RATES DATE CURRENCY BUY SELL | contable tipo-cambio eliminar RATES DATE CURRENCY | contable tipo-cambio consultar RATES DATE CURRENCY | contable tipo-cambio emitir RATES DATE | contable anexos tipos importar CTG.csv | contable anexos tipos listar TYPES.csv [QUERY] | contable anexos tipos agregar TYPES.csv CODE NAME | contable anexos importar CAN.csv TYPES.csv | contable anexos listar ANNEXES.csv TYPES.csv [QUERY] | contable anexos agregar ANNEXES.csv ANNEXES.csv TYPES.csv TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos modificar ANNEXES.csv TYPES.csv ROW TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos eliminar ANNEXES.csv TYPES.csv ROW | contable tipos-documento importar CTG.csv | contable conciliacion rubros importar CTG.csv | contable cuentas-bancos importar PCU.csv | contable cuentas-bancos agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER CURRENCY FINANCIAL_ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | contable cuentas-bancos modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER CURRENCY FINANCIAL_ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | contable cuentas-bancos eliminar BANK_ACCOUNTS.csv CODE | contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable asientos-cierre importar cp1252|cp850 CCI.dbf CID.dbf [ACCOUNTS.csv] | contable asientos-cierre listar RULES.csv [QUERY] | contable asientos-cierre emitir RULES.csv SEQUENCE | contable asientos-cierre agregar RULES.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre modificar RULES.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre eliminar RULES.csv ROW | contable consolidacion verificar STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | contable comprobantes eliminar PERIODS JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas configurar-control ACCOUNTS TYPES CODE LEVEL|- ANNEX|- REFERENCE_ANNEX|- DOCREF:S|N DUE:S|N DOCREF2:S|N CURRENCY:MN|US|- BANK_RECON:S|N | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes agregar-auto PERIODS JOURNAL VOUCHER ACCOUNTS NUMERATION.csv JOURNAL_OUT.csv NUMERATION_OUT.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTROS.csv [QUERY] | contable transferencias agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT CREDIT FACTOR | contable transferencias modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT CREDIT FACTOR | contable transferencias eliminar TRANSFERS.csv ROW | contable numeracion-comprobantes listar NUMERATION.csv [QUERY] | contable numeracion-comprobantes agregar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes modificar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes eliminar NUMERATION.csv YYYY-MM SUBJOURNAL | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END CURRENCY [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable documentos pendientes|saldo-anexo STATES JOURNAL ACCOUNTS YYYY-MM-DD ACCOUNT_START ACCOUNT_END COST_CENTERS|- ANNEXES DOCUMENT_TYPES [--cancelados] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]"
+            "usage: {CARGA_INICIAL_USAGE} | {MOVIMIENTOS_CONTABLES_USAGE} | {ESTADOS_CUENTA_USAGE} | {ESTADOS_MOVIMIENTOS_USAGE} | {ESTADO_CONCILIACION_USAGE} | contable conciliacion estados verificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS | contable conciliacion acumular JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] | contable conciliacion comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio resolver M|V RATES DATE CURRENCY | contable tipo-cambio resolver F RATES DATE CURRENCY RATE_DATE buy|sell | contable tipo-cambio resolver C DATE CURRENCY RATE | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio modificar RATES DATE CURRENCY BUY SELL | contable tipo-cambio eliminar RATES DATE CURRENCY | contable tipo-cambio consultar RATES DATE CURRENCY | contable tipo-cambio emitir RATES DATE | contable anexos tipos importar CTG.csv | contable anexos tipos listar TYPES.csv [QUERY] | contable anexos tipos agregar TYPES.csv CODE NAME | contable anexos importar CAN.csv TYPES.csv | contable anexos listar ANNEXES.csv TYPES.csv [QUERY] | contable anexos agregar ANNEXES.csv ANNEXES.csv TYPES.csv TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos modificar ANNEXES.csv TYPES.csv ROW TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos eliminar ANNEXES.csv TYPES.csv ROW | contable tipos-documento importar CTG.csv | contable conciliacion rubros importar CTG.csv | contable cuentas-bancos importar PCU.csv | contable cuentas-bancos agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER CURRENCY FINANCIAL_ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | contable cuentas-bancos modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER CURRENCY FINANCIAL_ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | contable cuentas-bancos eliminar BANK_ACCOUNTS.csv CODE | contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable asientos-cierre importar cp1252|cp850 CCI.dbf CID.dbf [ACCOUNTS.csv] | contable asientos-cierre listar RULES.csv [QUERY] | contable asientos-cierre emitir RULES.csv SEQUENCE | contable asientos-cierre agregar RULES.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre modificar RULES.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre eliminar RULES.csv ROW | contable consolidacion verificar STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | contable comprobantes eliminar PERIODS JOURNAL SUBJOURNAL VOUCHER | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas configurar-control ACCOUNTS TYPES CODE LEVEL|- ANNEX|- REFERENCE_ANNEX|- DOCREF:S|N DUE:S|N DOCREF2:S|N CURRENCY:MN|US|- BANK_RECON:S|N | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes agregar-auto PERIODS JOURNAL VOUCHER ACCOUNTS NUMERATION.csv JOURNAL_OUT.csv NUMERATION_OUT.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTROS.csv [QUERY] | contable transferencias agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT CREDIT FACTOR | contable transferencias modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT CREDIT FACTOR | contable transferencias eliminar TRANSFERS.csv ROW | contable numeracion-comprobantes listar NUMERATION.csv [QUERY] | contable numeracion-comprobantes agregar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes modificar NUMERATION.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes eliminar NUMERATION.csv YYYY-MM SUBJOURNAL | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END CURRENCY [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable documentos pendientes|saldo-anexo STATES JOURNAL ACCOUNTS YYYY-MM-DD ACCOUNT_START ACCOUNT_END COST_CENTERS|- ANNEXES DOCUMENT_TYPES [--cancelados] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };

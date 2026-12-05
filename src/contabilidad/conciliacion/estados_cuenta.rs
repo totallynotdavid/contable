@@ -14,6 +14,17 @@ pub(super) const STATEMENT_HEADERS: [&str; 8] = [
     "credits",
     "opening_balance",
 ];
+const STATEMENT_VIEW_HEADERS: [&str; 9] = [
+    "bank",
+    "number",
+    "currency",
+    "start_date",
+    "end_date",
+    "balance_date",
+    "charges",
+    "credits",
+    "opening_balance",
+];
 pub(super) const MOVEMENT_HEADERS: [&str; 8] = [
     "bank",
     "statement",
@@ -61,6 +72,17 @@ pub struct MovementInput {
     pub document_type: String,
     pub document_number: String,
     pub amount: String,
+}
+
+pub struct StatementInput {
+    pub bank: String,
+    pub number: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub balance_date: String,
+    pub charges: Option<String>,
+    pub credits: Option<String>,
+    pub opening_balance: Option<String>,
 }
 
 struct Movement {
@@ -158,6 +180,16 @@ pub(super) fn parse_statements(
                 )
                 .into());
             }
+            let year = row[3][..4].parse::<u32>()?;
+            let month = row[3][5..7].parse::<u32>()?;
+            let end_day = last_day(year, month)
+                .ok_or_else(|| format!("row {row_number}: invalid initial statement month"))?;
+            if row[3][8..].parse::<u32>()? != end_day {
+                return Err(format!(
+                    "row {row_number}: initial statement date must be the last day of a month"
+                )
+                .into());
+            }
             if !row[5].is_empty() || !row[6].is_empty() {
                 return Err(format!(
                     "row {row_number}: initial statement charges and credits must be blank"
@@ -219,6 +251,198 @@ pub(super) fn parse_statements(
         }
     }
     Ok(statements)
+}
+
+fn parse_statement_input(
+    input: &StatementInput,
+    currencies: &BTreeMap<String, String>,
+) -> Result<Statement, Box<dyn Error>> {
+    let mut data = Vec::new();
+    {
+        let mut writer = csv::Writer::from_writer(&mut data);
+        writer.write_record(STATEMENT_HEADERS)?;
+        writer.write_record([
+            input.bank.as_str(),
+            input.number.as_str(),
+            input.start_date.as_str(),
+            input.end_date.as_str(),
+            input.balance_date.as_str(),
+            input.charges.as_deref().unwrap_or_default(),
+            input.credits.as_deref().unwrap_or_default(),
+            input.opening_balance.as_deref().unwrap_or_default(),
+        ])?;
+        writer.flush()?;
+    }
+    let key = (input.bank.clone(), input.number.clone());
+    parse_statements(&data, currencies)?
+        .remove(&key)
+        .ok_or_else(|| "internal error: parsed statement was not found".into())
+}
+
+fn write_statements(
+    statements: &BTreeMap<(String, String), Statement>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(STATEMENT_HEADERS)?;
+    for statement in statements.values() {
+        write_statement_row(&mut writer, statement)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_statement_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    statement: &Statement,
+) -> Result<(), csv::Error> {
+    let charges = statement.charges.map(money).unwrap_or_default();
+    let credits = statement.credits.map(money).unwrap_or_default();
+    let opening_balance = statement.opening_balance.map(money).unwrap_or_default();
+    writer.write_record([
+        statement.bank.as_str(),
+        statement.number.as_str(),
+        statement.start_date.as_str(),
+        statement.end_date.as_str(),
+        statement.end_date.as_str(),
+        charges.as_str(),
+        credits.as_str(),
+        opening_balance.as_str(),
+    ])
+}
+
+pub fn buscar_estados(
+    bank_accounts_path: &Path,
+    statements_path: &Path,
+    query: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let query = query.to_lowercase();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(STATEMENT_VIEW_HEADERS)?;
+    for statement in statements.values() {
+        if query.is_empty()
+            || statement.bank.to_lowercase().contains(&query)
+            || statement.number.to_lowercase().contains(&query)
+        {
+            write_statement_view_row(&mut writer, statement)?;
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn consultar_estado(
+    bank_accounts_path: &Path,
+    statements_path: &Path,
+    bank: &str,
+    number: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let key = (bank.to_owned(), number.to_owned());
+    let statement = statements
+        .get(&key)
+        .ok_or_else(|| format!("bank statement {bank}/{number} not found"))?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(STATEMENT_VIEW_HEADERS)?;
+    write_statement_view_row(&mut writer, statement)?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_statement_view_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    statement: &Statement,
+) -> Result<(), csv::Error> {
+    let charges = statement.charges.map(money).unwrap_or_default();
+    let credits = statement.credits.map(money).unwrap_or_default();
+    let opening_balance = statement.opening_balance.map(money).unwrap_or_default();
+    writer.write_record([
+        statement.bank.as_str(),
+        statement.number.as_str(),
+        statement.currency.as_str(),
+        statement.start_date.as_str(),
+        statement.end_date.as_str(),
+        statement.end_date.as_str(),
+        charges.as_str(),
+        credits.as_str(),
+        opening_balance.as_str(),
+    ])
+}
+
+pub fn agregar_estado(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    input: &StatementInput,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (mut statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statement = parse_statement_input(input, &currencies)?;
+    let key = (statement.bank.clone(), statement.number.clone());
+    if statements.contains_key(&key) {
+        return Err(format!("duplicate bank statement {}/{}", key.0, key.1).into());
+    }
+    statements.insert(key, statement);
+    write_statements(&statements, out)
+}
+
+pub fn modificar_estado(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    input: &StatementInput,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (mut statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let key = (input.bank.clone(), input.number.clone());
+    if !statements.contains_key(&key) {
+        return Err(format!("bank statement {}/{} not found", key.0, key.1).into());
+    }
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statement = parse_statement_input(input, &currencies)?;
+    statements.insert(key, statement);
+    read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    write_statements(&statements, out)
+}
+
+pub fn eliminar_estado(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    number: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (mut statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let key = (bank.to_owned(), number.to_owned());
+    if !statements.contains_key(&key) {
+        return Err(format!("bank statement {bank}/{number} not found").into());
+    }
+    if movements
+        .rows
+        .keys()
+        .any(|(movement_bank, movement_statement, _)| {
+            movement_bank == bank && movement_statement == number
+        })
+    {
+        return Err(format!("bank statement {bank}/{number} still has movements").into());
+    }
+    statements.remove(&key);
+    write_statements(&statements, out)
 }
 
 fn add_total(total: &mut i128, amount: i128, row: usize) -> Result<(), Box<dyn Error>> {
