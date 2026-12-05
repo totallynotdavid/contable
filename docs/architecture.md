@@ -57,6 +57,10 @@ reconciliation categories. Its `estados_cuenta` child verifies native statement
 headers and movements against bank-account and Table 15 CSVs. It derives
 currency and movement side from those catalogs and compares header charges and
 credits with movement totals. It does not calculate the legacy final balance.
+Header add, modify, and delete commands emit replacement CSVs. Modifications
+revalidate linked movement dates, and deletion is blocked while movements
+remain. Search and exact consultation read the validated headers and include
+currency derived from the bank-account catalog.
 Statement-movement add, modify, and delete commands validate rows against the
 selected monthly statement and Table 15 types, then emit a replacement movement
 CSV. They do not change header totals.
