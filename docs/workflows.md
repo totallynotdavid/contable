@@ -1289,13 +1289,15 @@ native choice because the manual does not say which date controls this report.
 Only movements in the supplied journal are included; a separate opening
 balance is not added.
 
-Both commands report accounts with balance level `3`. `pendientes` groups by
-account, annex, document references, and currency. It omits zero-balance
-documents by default; `--cancelados` includes them and labels them `cancelled`.
+`pendientes` reports accounts with balance level `3` and groups by account,
+annex, document references, and currency. It omits zero-balance documents by
+default; `--cancelados` includes them and labels them `cancelled`.
 That label means the grouped journal balance is zero; it does not reproduce a
 separate legacy cancellation state. `saldo-anexo` groups by account, annex, and
-the journal currency. Each CSV row includes debit, credit, and the signed net
-balance. The output headers are:
+the journal currency for accounts with balance level `2` or `3`. Level `2`
+balances aggregate journal movements directly by annex. Level `3` balances
+aggregate document rows by annex. Each CSV row includes debit, credit, and the
+signed net balance. The output headers are:
 
 `pendientes`:
 
