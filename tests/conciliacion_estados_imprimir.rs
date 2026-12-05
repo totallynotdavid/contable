@@ -34,7 +34,7 @@ const MOVEMENTS: &str = concat!(
     "033,000301,1,2025-03-04,Depósito,EN,DEP-3,20.00\n",
 );
 const DETAIL_HEADER: &str = concat!(
-    "record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount\n",
+    "record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount,situation\n",
 );
 
 struct Fixture {
@@ -110,13 +110,13 @@ fn prints_selected_statement_headers_and_movement_details_in_stable_order() {
             "{}{}",
             DETAIL_HEADER,
             concat!(
-                "ESTADO,011,000101,MN,2025-01-01,2025-01-31,2025-01-31,,50.25,300.00,,,,,,,\n",
-                "MOVIMIENTO,011,000101,MN,,,,,,,1,2025-01-03,Cheque,CH,1234,H,50.25\n",
-                "MOVIMIENTO,011,000101,MN,,,,,,,2,2025-01-12,Depósito,EN,DEP-1,D,300.00\n",
-                "ESTADO,022,000101,US,2025-01-01,2025-01-31,2025-01-31,,10.00,20.00,,,,,,,\n",
-                "ESTADO,011,000201,MN,2025-02-01,2025-02-28,2025-02-28,,25.00,10.00,,,,,,,\n",
-                "MOVIMIENTO,011,000201,MN,,,,,,,1,2025-02-11,Comisión,ND,AB-1,H,25.00\n",
-                "MOVIMIENTO,011,000201,MN,,,,,,,2,2025-02-12,Abono,EN,DEP-2,D,10.00\n",
+                "ESTADO,011,000101,MN,2025-01-01,2025-01-31,2025-01-31,,50.25,300.00,,,,,,,,\n",
+                "MOVIMIENTO,011,000101,MN,,,,,,,1,2025-01-03,Cheque,CH,1234,H,50.25,P\n",
+                "MOVIMIENTO,011,000101,MN,,,,,,,2,2025-01-12,Depósito,EN,DEP-1,D,300.00,P\n",
+                "ESTADO,022,000101,US,2025-01-01,2025-01-31,2025-01-31,,10.00,20.00,,,,,,,,\n",
+                "ESTADO,011,000201,MN,2025-02-01,2025-02-28,2025-02-28,,25.00,10.00,,,,,,,,\n",
+                "MOVIMIENTO,011,000201,MN,,,,,,,1,2025-02-11,Comisión,ND,AB-1,H,25.00,P\n",
+                "MOVIMIENTO,011,000201,MN,,,,,,,2,2025-02-12,Abono,EN,DEP-2,D,10.00,P\n",
             )
         )
     );
@@ -166,7 +166,7 @@ fn prints_an_initial_statement_without_movements_and_rejects_invalid_filters() {
     assert_eq!(
         String::from_utf8(initial.stdout).unwrap(),
         format!(
-            "{DETAIL_HEADER}ESTADO,011,000001,MN,2024-12-31,2024-12-31,2024-12-31,1000.00,,,,,,,,,\n"
+            "{DETAIL_HEADER}ESTADO,011,000001,MN,2024-12-31,2024-12-31,2024-12-31,1000.00,,,,,,,,,,\n"
         )
     );
 

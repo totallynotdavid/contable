@@ -456,13 +456,63 @@ fn applies_manual_pairs_before_automatic_matching() {
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
         concat!(
-            "bank,statement,row_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,status,match_result\n",
-            "011,000101,CONCILIADO,1,2025-01-03,H,CH,1234,50.00,01,000002,0001,2025-01-14,H,CH,99991234,,50.00,CANCELADO,MANUAL\n",
-            "011,000101,CONCILIADO,2,2025-01-04,H,CH,1234,50.00,01,000001,0001,2025-01-14,H,CH,00001234,,50.00,CANCELADO,COINCIDE\n",
-            "011,000101,ESTADO,3,2025-01-12,D,EN,DEP-1,50.00,,,,,,,,,,PENDIENTE,SIN_COINCIDENCIA\n",
-            "011,000101,CONTABLE,,,,,,,01,000003,0001,2025-01-15,H,CH,00005678,,60.00,PENDIENTE,SIN_COINCIDENCIA\n",
+            "bank,statement,row_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,status,match_result,statement_situation\n",
+            "011,000101,CONCILIADO,1,2025-01-03,H,CH,1234,50.00,01,000002,0001,2025-01-14,H,CH,99991234,,50.00,CANCELADO,MANUAL,P\n",
+            "011,000101,CONCILIADO,2,2025-01-04,H,CH,1234,50.00,01,000001,0001,2025-01-14,H,CH,00001234,,50.00,CANCELADO,COINCIDE,P\n",
+            "011,000101,ESTADO,3,2025-01-12,D,EN,DEP-1,50.00,,,,,,,,,,PENDIENTE,SIN_COINCIDENCIA,P\n",
+            "011,000101,CONTABLE,,,,,,,01,000003,0001,2025-01-15,H,CH,00005678,,60.00,PENDIENTE,SIN_COINCIDENCIA,\n",
         )
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn routes_manual_situation_rows_away_from_automatic_matching() {
+    let dir = temp_dir();
+    let statement_movements = concat!(
+        "bank,statement,item,date,reference,document_type,document_number,amount,situation\n",
+        "011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.00,R\n",
+        "011,000101,2,2025-01-04,Cheque 1234,CH,1234,50.00,P\n",
+        "011,000101,3,2025-01-12,Depósito,EN,DEP-1,50.00,P\n",
+    );
+    let preview = compare_bank_statement(
+        &dir,
+        MANUAL_PAIR_STATEMENTS,
+        statement_movements,
+        MANUAL_PAIR_ACCOUNTING_MOVEMENTS,
+        None,
+    );
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    let report = String::from_utf8(preview.stdout).unwrap();
+    assert!(report.contains(
+        "011,000101,ESTADO,1,2025-01-03,H,CH,1234,50.00,,,,,,,,,,PENDIENTE,REQUIERE_MANUAL,R"
+    ));
+    assert!(!report.contains("CONCILIADO,1,"));
+
+    let manual_pairs = dir.join("manual-pairs.csv");
+    fs::write(
+        &manual_pairs,
+        format!("{MANUAL_PAIR_HEADER}011,000101,1,01,000001,0001\n"),
+    )
+    .unwrap();
+    let resolved = compare_bank_statement(
+        &dir,
+        MANUAL_PAIR_STATEMENTS,
+        statement_movements,
+        MANUAL_PAIR_ACCOUNTING_MOVEMENTS,
+        Some(manual_pairs.to_str().unwrap()),
+    );
+    assert!(
+        resolved.status.success(),
+        "{}",
+        String::from_utf8_lossy(&resolved.stderr)
+    );
+    assert!(String::from_utf8_lossy(&resolved.stdout)
+        .contains("CONCILIADO,1,2025-01-03,H,CH,1234,50.00,01,000001,0001,2025-01-14,H,CH,00001234,,50.00,CANCELADO,MANUAL,R"));
     fs::remove_dir_all(dir).unwrap();
 }
 
