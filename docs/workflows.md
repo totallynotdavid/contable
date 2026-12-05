@@ -1178,6 +1178,38 @@ typst compile --root / --input data=/tmp/balances.csv \
 The template preserves CSV row order, displays the consolidated month, and
 handles an empty report.
 
+Emit cumulative balances grouped by two, three, or four leading account digits:
+
+```sh
+contable balance-comprobacion nivel periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 2 MN > balance-2.csv
+typst compile --root . --input data=balance-2.csv --input month=2024-03 \
+  --input digits=2 --input currency=MN \
+  reports/balance-comprobacion-nivel.typ balance-2.pdf
+```
+
+Choose `2`, `3`, or `4` for the title-account code width and `MN` or `US` for
+one currency. The command uses cumulative journal totals through a consolidated
+month. It combines debit and credit totals for each account prefix before
+calculating the net balance. Each active prefix must have a matching `X` title
+account in the chart. Append a cost-center CSV after the currency when the
+journal contains centers. Append `--references annexes.csv document-types.csv`
+when chart settings enable those voucher fields; put the center CSV before that
+option, or pass `-` when it is not needed.
+
+The CSV includes the title account, name, digit level, currency, cumulative
+debit and credit, and the net balance split by side. For example:
+
+```csv
+account,name,level,currency,debit,credit,debit_balance,credit_balance
+10,Activo,2,MN,100.00,20.00,80.00,0.00
+20,Pasivo,2,MN,0.00,80.00,0.00,80.00
+```
+
+The Typst template renders the selected level and currency. The manual defines
+the levels and currency selection but not subtotal rules, layout, or exact
+legacy output parity; prefix grouping and report layout are native behavior.
+
 ## Document and annex balances
 
 Query account documents or annex balances through a cutoff date:

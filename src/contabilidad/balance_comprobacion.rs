@@ -23,6 +23,12 @@ pub struct Filters<'a> {
     pub currency: Option<&'a str>,
 }
 
+#[derive(Default)]
+struct GroupTotals {
+    debit: i128,
+    credit: i128,
+}
+
 pub fn emitir(
     periods: &Path,
     states: &Path,
@@ -55,6 +61,125 @@ pub fn emitir(
     )?;
     let totals = acumular(&journal_data, month)?;
     escribir(totals, &account_names, &account_settings, filters, out)
+}
+
+pub fn emitir_por_nivel(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    level: &str,
+    currency: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let digits = match level {
+        "2" => 2,
+        "3" => 3,
+        "4" => 4,
+        _ => return Err("balance level must be 2, 3, or 4 digits".into()),
+    };
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+
+    let mut detail = Vec::new();
+    emitir(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        Filters {
+            currency: Some(currency),
+            ..Filters::default()
+        },
+        cost_centers,
+        annexes,
+        document_types,
+        &mut detail,
+    )?;
+
+    let account_data = fs::read(accounts)?;
+    let names = account_names(&account_data)?;
+    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let mut reader = csv::Reader::from_reader(detail.as_slice());
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "account")?;
+    let row_currency = column(&headers, "currency")?;
+    let debit = column(&headers, "debit")?;
+    let credit = column(&headers, "credit")?;
+    let mut groups: BTreeMap<String, GroupTotals> = BTreeMap::new();
+    for row in reader.records() {
+        let row = row?;
+        let code = &row[account];
+        let title = code.get(..digits).ok_or_else(|| {
+            format!("account {code} is shorter than the {digits}-digit balance level")
+        })?;
+        let group = groups.entry(title.to_owned()).or_default();
+        group.debit = group
+            .debit
+            .checked_add(cents(&row[debit])?)
+            .ok_or("balance total overflow")?;
+        group.credit = group
+            .credit
+            .checked_add(cents(&row[credit])?)
+            .ok_or("balance total overflow")?;
+        if &row[row_currency] != currency {
+            return Err("balance currency filter returned an unexpected currency".into());
+        }
+    }
+
+    let level = level.to_owned();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "account",
+        "name",
+        "level",
+        "currency",
+        "debit",
+        "credit",
+        "debit_balance",
+        "credit_balance",
+    ])?;
+    for (code, totals) in groups {
+        if !settings
+            .get(&code)
+            .is_some_and(|account| account.kind == "X")
+        {
+            return Err(format!("balance level requires title account {code}").into());
+        }
+        let name = names
+            .get(&code)
+            .ok_or_else(|| format!("balance level requires title account {code}"))?;
+        let net = totals
+            .debit
+            .checked_sub(totals.credit)
+            .ok_or("balance difference overflow")?;
+        let debit_balance = net.max(0);
+        let credit_balance = if net < 0 {
+            net.checked_neg().ok_or("balance difference overflow")?
+        } else {
+            0
+        };
+        writer.write_record([
+            code.as_str(),
+            name,
+            level.as_str(),
+            currency,
+            &money(totals.debit),
+            &money(totals.credit),
+            &money(debit_balance),
+            &money(credit_balance),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 fn acumular(
