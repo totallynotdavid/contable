@@ -848,10 +848,11 @@ Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional
 `cost_center`, `annex`, `reference_annex`, `document_type`, `document_number`,
 `document_date`, `due_date`, `document_reference_2_type`,
-`document_reference_2_number`, and `document_reference_2_date` columns when
-needed. Dates use `YYYY-MM-DD`. Each voucher uses one date within a subjournal.
-Side is `D` or `+` for debit, and `H` or `-` for credit. Amounts have at most
-two decimal places. Keep each company and accounting year in separate files.
+`document_reference_2_number`, `document_reference_2_date`, and
+`payment_method` columns when needed. Dates use `YYYY-MM-DD`. Each voucher uses
+one date within a subjournal. Side is `D` or `+` for debit, and `H` or `-` for
+credit. Amounts have at most two decimal places. Keep each company and
+accounting year in separate files.
 
 Create an account by writing a new chart file:
 
@@ -1180,9 +1181,13 @@ cost-center CSV. Pass that file as the optional final argument to voucher add or
 modify, registration, finalization, journal checks, journal ledger, and
 consolidation commands whenever the journal contains center codes. Accounts
 with `registration_mode=A` cannot be entered manually by add or modify commands.
-Configured annex, document, due-date, and second-document-reference fields are
-also validated. Pass `-` for the optional cost-center catalog when supplying
-annex or document type catalogs.
+Configured annex, document, due-date, second-document-reference, and payment
+method fields are also validated. `payment_method` maps the legacy `DMEDPAG`
+field and is required for accounts with `requires_payment_method=S`. It is
+limited to eight bytes, matching the legacy detail field. The PGP table's
+per-program method restrictions are not imported, so the code is not checked
+against those restrictions yet. Pass `-` for the optional cost-center catalog
+when supplying annex or document type catalogs.
 Fixed destinations are validated as chart references. Transfer-table entries
 can be maintained and validated, but automatic postings and voucher currency
 conversion are not implemented.
