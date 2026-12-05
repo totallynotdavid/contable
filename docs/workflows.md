@@ -1679,7 +1679,7 @@ contable sumas-saldos periods.csv states.csv journal.csv accounts.csv \
   rates.csv 2024-03 MN N registral > sumas-saldos.csv
 typst compile --root / --input data=/tmp/sumas-saldos.csv \
   --input month=2024-03 --input currency=MN --input include-order=N \
-  --input level=registral \
+  --input level=registral --input form=132 \
   reports/sumas-saldos.typ /tmp/sumas-saldos.pdf
 ```
 
@@ -1691,8 +1691,11 @@ after the center when chart settings require those catalogs. Use `registral` for
 account detail or `2`, `3`, or `4` to summarize by that many leading account
 digits.
 Each summary requires a matching `X` title account in the chart. The 80/132-
-column formats, inventory-book calculations, and legacy output parity remain
-unverified.
+column choice is passed to Typst as `form=80` or `form=132`. The 80-column
+layout separates movement and balance values from the account-format assignments;
+132 columns shows all fields horizontally. The manual does not specify the exact
+80-column split, so these native layouts have not been compared with legacy output.
+Inventory-book calculations remain unimplemented.
 
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
