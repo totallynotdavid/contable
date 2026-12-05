@@ -1083,14 +1083,15 @@ Look up or remove a voucher by subjournal and voucher number:
 
 ```sh
 contable comprobantes consultar journal.csv 01 000001
-contable comprobantes eliminar periods.csv journal.csv 01 000001 > journal-new.csv
+contable comprobantes eliminar periods.csv states.csv journal.csv 01 000001 \
+  journal-new.csv states-new.csv
 ```
 
-Removal writes the remaining detail rows to a new file and refuses vouchers in
-closed months. The manual allows removing pending or finalized vouchers before
-the month closes. This command does not remove the matching header from
-`states.csv`; update that file too so it has no orphan status row. Write output
-to a different file from the input.
+Removal writes both the remaining journal rows and status rows to new files.
+The month must be open. Pending vouchers may have no detail rows. Finalized
+vouchers must still match their stored hash and balance by currency. The command
+does not change its inputs; both output paths must be new files distinct from
+each other and from every input.
 
 List voucher status for one month or a full year, or search by exact subjournal
 and voucher:
