@@ -187,7 +187,7 @@ fn modifies_and_deletes_a_statement_movement_by_its_numeric_item_key() {
     );
     assert_eq!(
         String::from_utf8(deleted.stdout).unwrap(),
-        format!("{MOVEMENT_HEADER}011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.25\n")
+        format!("{MOVEMENT_HEADER}011,000101,1,2025-01-04,Cheque corregido,CH,1234,51.00\n")
     );
 }
 
