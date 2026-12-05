@@ -52,6 +52,31 @@ importer separates it into `side`. Table 06 rows have an empty side. Voucher
 validation uses Table 15 when the account has
 `bank_reconciliation=S`, and Table 06 otherwise.
 
+Import and maintain the Table 02 subjournal catalog from the same `CTG` export:
+
+```sh
+contable subdiarios importar CTG.csv > subjournals.csv
+contable subdiarios listar subjournals.csv
+contable subdiarios agregar subjournals.csv A1 "Other book" > subjournals-new.csv
+contable subdiarios modificar subjournals-new.csv A1 "Updated book" \
+  > subjournals-updated.csv
+contable subdiarios eliminar subjournals-updated.csv journal.csv numbering.csv A1 \
+  > subjournals-deleted.csv
+```
+
+The native columns are `code,name`. Import keeps active rows where `TCOD=02`
+and removes DBF padding from the code and description. Codes contain one or two
+letters or digits; names contain at most 60 characters. The manual reserves
+`00`, `11`, `92`, `55`, `56`, and `99` for system workflows. They are imported
+from the source but cannot be added, changed, or deleted. Voucher validation
+recognizes those manual-listed codes as built-ins even when the exported table
+omits one; the supplied export omits `92`. Import does not synthesize that row.
+Deleting another subjournal is blocked while its code appears in the journal or
+numbering CSV.
+Voucher add, modification, and registration commands require this catalog and
+reject unknown subjournal codes. Automatic numbering uses the same code length
+and character rule.
+
 Import the reconciliation categories from Table 16 in the same `CTG` export:
 
 ```sh
@@ -953,7 +978,8 @@ Register one balanced voucher and its pending status in an open month:
 
 ```sh
 contable comprobantes registrar periods.csv states.csv journal.csv voucher.csv \
-  accounts.csv journal-new.csv states-new.csv - annexes.csv document-types.csv
+  accounts.csv journal-new.csv states-new.csv subjournals.csv \
+  - annexes.csv document-types.csv
 ```
 
 Register a voucher with automatic numbering:
@@ -961,7 +987,7 @@ Register a voucher with automatic numbering:
 ```sh
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
-  states-new.csv numbering-new.csv
+  states-new.csv numbering-new.csv subjournals.csv
 ```
 
 The voucher CSV usually has the same columns, in the same order, as the
@@ -993,7 +1019,8 @@ convert the whole voucher with one rate:
 contable comprobantes convertir rates.csv MN M voucher-single-currency.csv \
   > voucher-bimonetary.csv
 contable comprobantes registrar periods.csv states.csv journal.csv \
-  voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv
+  voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv \
+  subjournals.csv
 ```
 
 `M` selects the day's US buy rate and `V` the day's sell rate. `F` selects the
@@ -1032,7 +1059,8 @@ Convert the template, then register it with the normal voucher command:
 contable comprobantes convertir-detalle rates.csv voucher-detail.csv \
   > voucher-bimonetary.csv
 contable comprobantes registrar periods.csv states.csv journal.csv \
-  voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv
+  voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv \
+  subjournals.csv
 ```
 
 `M` and `V` use the voucher date's US buy and sell rates. `F` requires
@@ -1059,7 +1087,7 @@ contable comprobantes copiar journal.csv 01 000123 2024-12-31 2025-01-02 \
   > voucher-template.csv
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
-  states-new.csv numbering-new.csv
+  states-new.csv numbering-new.csv subjournals.csv
 ```
 
 The source key includes its date, subjournal, and voucher number. The copy
@@ -1162,7 +1190,8 @@ opening balances or determine which vouchers are posted.
 Replace an existing pending voucher with corrected lines:
 
 ```sh
-contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv accounts.csv \
+contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv \
+  accounts.csv subjournals.csv \
   - annexes.csv document-types.csv > journal-new.csv
 ```
 
@@ -1589,7 +1618,7 @@ contable asientos-cierre generar \
 
 contable comprobantes registrar \
   periods.csv states.csv journal.csv closing-voucher.csv accounts.csv \
-  journal-new.csv states-new.csv
+  journal-new.csv states-new.csv subjournals.csv
 ```
 
 The generator requires P/D consolidation for each month from January through
@@ -1711,7 +1740,7 @@ contable asientos-apertura generar \
 contable comprobantes registrar-auto \
   current-periods.csv current-states.csv current-journal.csv opening-mn.csv \
   current-accounts.csv numbering.csv journal-mn.csv states-mn.csv \
-  numbering-mn.csv
+  numbering-mn.csv subjournals.csv
 ```
 
 Use `MN` or `US` for one voucher per currency. Use `AMBAS` to create one
@@ -1726,7 +1755,8 @@ contable asientos-apertura generar \
 contable comprobantes registrar-auto \
   current-periods.csv current-states.csv current-journal.csv \
   opening-bimonetary.csv current-accounts.csv numbering.csv \
-  journal-bimonetary.csv states-bimonetary.csv numbering-bimonetary.csv
+  journal-bimonetary.csv states-bimonetary.csv numbering-bimonetary.csv \
+  subjournals.csv
 ```
 
 The command checks the same prerequisites as `validar`, then derives balances

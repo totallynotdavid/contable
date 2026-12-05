@@ -48,6 +48,13 @@ and fixed debit and credit destinations. It maps the corresponding `CPL`
 fields to native columns and preserves unmapped fields as `legacy_*`. The
 `configurar-control` command checks annex type codes against the catalog owned
 by [anexos.rs](../src/contabilidad/anexos.rs).
+[subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 rows
+and owns the native `code,name` catalog. It protects the six manual-listed
+system codes from maintenance, checks journal and numbering references before
+deletion, and validates new voucher subjournals. The validator recognizes the
+manual-listed codes as built-ins if an export omits one; it does not add a
+synthetic row to the catalog. Automatic numbering accepts the same one- or
+two-character alphanumeric codes.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
@@ -59,7 +66,9 @@ journal and status rows to separate new files. It verifies finalized details
 before removing them. Its `registrar` and `registrar-auto` commands validate a
 new voucher and add its pending status row while writing the merged journal and
 updated statuses to separate new files. The automatic command also advances the
-numbering CSV. Its `copiar` command selects source detail by date, subjournal,
+numbering CSV. Voucher add, modification, and registration commands require the
+Table 02 catalog and reject unknown subjournal codes. Its `copiar` command
+selects source detail by date, subjournal,
 and voucher, then emits a bimonetary registration template with the same
 currency amounts and a new date. It does not apply currency conversion or copy
 header description metadata. Its `reporte_totales` command counts status rows
