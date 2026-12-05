@@ -647,6 +647,28 @@ and pending rows. The manual does not specify which period the report selects;
 using the latest run per bank is the native rule. Exact legacy period selection
 and report layout remain unverified.
 
+Report prior balances, period movements, and current balances for bank accounts
+in one currency:
+
+```sh
+contable conciliacion reportes movimiento-contable-bancario \
+  periods.csv states.csv journal.csv accounts.csv rates.csv \
+  bank-accounts.csv MN > bank-movements.csv
+typst compile --root / \
+  --input data=/path/to/bank-movements.csv --input currency=MN \
+  reports/movimiento-contable-bancario.typ bank-movements.pdf
+```
+
+The report uses the latest month in `periods.csv`, whether its state is `P`
+(preview) or `D` (definitive). It derives prior balances through the previous
+month, period debit and credit movements, and current balances from journal
+activity through that month. Bank currencies and ledger accounts come from
+`bank-accounts.csv`. Append a cost-center CSV when the journal uses cost
+centers. Append `--references annexes.csv document-types.csv` when chart
+settings require those catalogs. The manual specifies a currency filter but
+does not specify the period or output layout; latest-period selection and the
+CSV/Typst layout are native behavior.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text

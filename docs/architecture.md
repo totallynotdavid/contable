@@ -140,6 +140,15 @@ currencies and each bank's latest definitive rows for the cancellation report;
 the [cancelacion-documentos.typ](../reports/cancelacion-documentos.typ)
 template renders canceled and pending documents. The manual does not specify
 which period to report.
+The [bank movement report][bank-movement-report] reads bank account details
+from [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) and selects the
+latest recorded period from [periodos.rs](../src/contabilidad/periodos.rs). It
+calls the [trial balance][trial-balance] for current and prior month totals.
+The [Typst template](../reports/movimiento-contable-bancario.typ) renders its
+CSV output.
+[bank-movement-report]:
+  ../src/contabilidad/conciliacion/movimiento_contable_bancario.rs
+[trial-balance]: ../src/contabilidad/balance_comprobacion.rs
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the
