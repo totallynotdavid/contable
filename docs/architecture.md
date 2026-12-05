@@ -111,6 +111,8 @@ situation defaulted to `P`, and writes the current 24-column schema.
 `definitivo` appends `RUN` and `ROW` snapshot records;
 `desconciliar` removes selected snapshots and may retain manual matches as
 `MANUAL` records; undoing all runs with `N` removes retained manual records.
+Its control query lists each definitive run and the next per-bank run number,
+with a case-insensitive substring search over bank, month, run, or statement.
 `transferir_pendientes` appends a `TRANSFER` record only when the latest run is
 the prior December. The transfer record points to that run; it does not copy
 its `ROW` records. Undoing the referenced run removes its transfer record. The
