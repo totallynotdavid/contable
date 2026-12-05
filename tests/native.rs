@@ -72,12 +72,15 @@ fn imports_accounts_and_checks_a_native_journal() {
             "income_function_format",
             "income_nature_format",
             "cost_format",
+            "alternate_income_expenses_format",
+            "alternate_costs_format",
         ])
     );
     assert_eq!(
         imported_csv.records().next().unwrap().unwrap(),
         csv::StringRecord::from(vec![
-            "101", "Caja", "A", "", "1", "", "", "", "", "", "", "", "", "", "", "", "", "",
+            "101", "Caja", "A", "", "1", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+            "",
         ])
     );
     fs::write(&accounts, imported.stdout).unwrap();
@@ -154,7 +157,7 @@ fn imports_and_configures_chart_reference_controls() {
     let types = dir.join("types.csv");
     fs::write(
         &legacy,
-        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PVCONBAN,PVCENCOS,PVAREA,PVCTAAJU,PFORBAL,PFORGYP,PFORGNA,PFORRE1\nfalse,10101,Caja,A,3,C,,S,N,,MN,N,N,S,S,01,,,\nfalse,201,Pasivo,P,2,,C,S,N,,US,S,S,N,N,02,,,\nfalse,301,Resumen,X,,,,N,N,,,N,N,N,N,03,,,\ntrue,999,Borrada,X,3,C,,S,N,,MN,N,N,N,N,99,,,\n",
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PVCONBAN,PVCENCOS,PVAREA,PVCTAAJU,PFORBAL,PFORGYP,PFORGNA,PFORRE1,PFOR01,PFOR02,PFOR03,PFOR04,PFOR05\nfalse,10101,Caja,A,3,C,,S,N,,MN,N,N,S,S,01,,,,B023,1001,ALT20,ALT21,ALT23\nfalse,201,Pasivo,P,2,,C,S,N,,US,S,S,N,N,02,,,,,,,,\nfalse,301,Resumen,X,,,,N,N,,,N,N,N,N,03,,,,,,,,\ntrue,999,Borrada,X,3,C,,S,N,,MN,N,N,N,N,99,,,,,,,,\n",
     )
     .unwrap();
     fs::write(&types, "code,name\nC,Clientes\nP,Proveedores\n").unwrap();
@@ -188,6 +191,14 @@ fn imports_and_configures_chart_reference_controls() {
         ["3", "C", "S", "MN", "N", "S", "S", "01"]
     );
     assert_eq!(&rows[0][control("requires_cost_center")], "false");
+    assert_eq!(
+        &rows[0][control("alternate_income_expenses_format")],
+        "B023"
+    );
+    assert_eq!(&rows[0][control("alternate_costs_format")], "1001");
+    assert_eq!(&rows[0][control("legacy_PFOR03")], "ALT20");
+    assert_eq!(&rows[0][control("legacy_PFOR04")], "ALT21");
+    assert_eq!(&rows[0][control("legacy_PFOR05")], "ALT23");
     assert_eq!(&rows[1][control("balance_level")], "2");
     assert_eq!(&rows[1][control("annex_type")], "");
     assert_eq!(&rows[1][control("bank_reconciliation")], "S");
