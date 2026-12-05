@@ -367,6 +367,12 @@ rules from the `asientos-cierre listar` output.
 [anexos.typ](../reports/anexos.typ) renders the native annex list.
 [balance-comprobacion.typ](../reports/balance-comprobacion.typ) renders
 consolidated analytical balances.
+[balance_general_analitico.rs](../src/contabilidad/balance_general_analitico.rs)
+joins cumulative account balances to the selected Table 10 or Table 20 account
+format and emits a CSV workpaper. Its Typst template
+[balance-general-analitico.typ](../reports/balance-general-analitico.typ)
+prints the assigned rubro and account balances without inferred format totals;
+legacy arithmetic and layout parity remain unverified.
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
 annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
