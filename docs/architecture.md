@@ -383,6 +383,14 @@ builds an annual opening balance and monthly CSV workpaper. Its Typst template
 [balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
 renders the workpaper. The invocation and CSV behavior are in
 [workflows](workflows.md#emit-the-general-balance-through-each-month-of-the-fiscal-year-up-to-the-selected-month).
+[ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
+joins type `G` account movements to the selected standard or alternate
+Function/Nature format and emits selected-month and year-to-date debit and
+credit activity. Its Typst template
+[ganancias-perdidas-mes-acumulado.typ](../reports/ganancias-perdidas-mes-acumulado.typ)
+renders those account details. It does not calculate net rubric totals or the
+legacy's unspecified report parameters; exact legacy arithmetic and layout
+parity remain unverified.
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
 annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
