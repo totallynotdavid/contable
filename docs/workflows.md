@@ -147,6 +147,72 @@ legacy program calculates the final balance but does not specify the formula;
 no formula is inferred here. The supplied bank-statement DBFs contain no rows,
 so historical result parity is unavailable.
 
+Register the reconciliation items still pending at the end of the month before
+reconciliation starts. Start from a header-only CSV and add one entry per
+document:
+
+```sh
+echo bank,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,description,amount,status \
+  > initial-entries.csv
+contable conciliacion carga-inicial agregar \
+  initial-entries.csv bank-accounts.csv document-types.csv \
+  011 2024-12-31 120001 0001 CH 001234 2024-12-20 "Cheque, proveedor" 1500.5 \
+  > initial-entries-new.csv
+```
+
+```csv
+bank,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,description,amount,status
+011,2024-12-31,90,120001,0001,10401,MN,H,CH,001234,2024-12-20,"Cheque, proveedor",1500.50,P
+```
+
+The arguments after the two catalogs are bank, accounting date, voucher,
+sequence, document type, document number, document date, description, and
+amount. Modify an entry with the same arguments, list or search entries, and
+delete an entry by its key:
+
+```sh
+contable conciliacion carga-inicial modificar \
+  initial-entries-new.csv bank-accounts.csv document-types.csv \
+  011 2024-12-31 120001 0001 CH 001234 2024-12-20 "Cheque, proveedor" 1450 \
+  > initial-entries-updated.csv
+contable conciliacion carga-inicial listar initial-entries-updated.csv proveedor
+contable conciliacion carga-inicial eliminar \
+  initial-entries-updated.csv 011 120001 0001 > initial-entries-deleted.csv
+```
+
+The key is `bank,voucher,sequence`. The command sets `subjournal` to `90` and
+`status` to `P` (pending). It copies `account` and `currency` from the bank
+account's `ledger_account` and `currency`, and `side` from the Table 15 row of
+the document type. These columns are not arguments. A modification derives them
+again; other rows keep their stored values.
+
+- The accounting date is the last day of a month. All entries of one bank use
+  the same accounting date.
+- The voucher is the accounting date's two-digit month followed by a counter
+  from `0001` to `9999`.
+- The sequence is four digits from `0001` to `9999`.
+- The bank account must exist and have a ledger account and an `MN` or `US`
+  currency.
+- The document type is `EN`, `CH`, `NA`, `ND`, `XA`, or `XC` and must exist in
+  Table 15.
+- The document number is required. The document number and description are kept
+  as entered text; the description may be empty.
+- The document date is a valid date no later than the accounting date. The
+  amount is positive with at most two decimals and is written with two.
+
+`listar` writes the rows where any column contains the query, ignoring case;
+without a query it writes every row. Every command reads the whole file first
+and stops at a row that breaks these rules, a duplicate key, a subjournal other
+than `90`, or a status other than `P`. Commands write a new CSV to standard
+output and leave their inputs unchanged.
+
+The output is the catalog of initial pending entries. No other command reads it
+yet: `conciliacion comparar` does not match these entries, and there is no
+carry-forward, definitive close, or undo. The manual's print action has no
+native report. The supplied `CCB*.DBF` tables have no rows, so the legacy field
+mapping and how Concar's matcher uses these entries are unknown; parity is
+unverified. The key and the single accounting date per bank are native rules.
+
 Accumulate accounting bank movements for a selected voucher month:
 
 ```sh
