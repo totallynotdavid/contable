@@ -197,6 +197,36 @@ fn compare_with_manual_pairs(dir: &std::path::Path, manual_pairs: &str) -> Outpu
     )
 }
 
+fn manual_report(
+    comparison: &std::path::Path,
+    bank_start: &str,
+    bank_end: &str,
+    date_start: &str,
+    date_end: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["conciliacion", "reporte-documentos", "manuales"])
+        .arg(comparison)
+        .args([bank_start, bank_end, date_start, date_end])
+        .output()
+        .unwrap()
+}
+
+fn manual_comparison_file(dir: &std::path::Path) -> std::path::PathBuf {
+    let output = compare_with_manual_pairs(
+        dir,
+        &format!("{MANUAL_PAIR_HEADER}011,000101,1,01,000002,0001\n"),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let comparison = dir.join("manual-comparison.csv");
+    fs::write(comparison, output.stdout).unwrap();
+    dir.join("manual-comparison.csv")
+}
+
 const STATEMENTS_WITH_INITIAL_AND_MONTHLY: &str = concat!(
     "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
     "011,000001,2024-12-31,2024-12-31,2024-12-31,,,1000.00\n",
@@ -463,6 +493,140 @@ fn applies_manual_pairs_before_automatic_matching() {
             "011,000101,CONTABLE,,,,,,,01,000003,0001,2025-01-15,H,CH,00005678,,60.00,PENDIENTE,SIN_COINCIDENCIA,\n",
         )
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn reports_only_manually_selected_pairs_in_the_bank_and_statement_date_range() {
+    let dir = temp_dir();
+    let comparison = manual_comparison_file(&dir);
+    let result = manual_report(&comparison, "011", "011", "2025-01-01", "2025-01-31");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(result.stdout.as_slice());
+    assert_eq!(
+        reader.headers().unwrap().iter().collect::<Vec<_>>(),
+        [
+            "bank",
+            "statement",
+            "row_type",
+            "statement_item",
+            "statement_date",
+            "statement_side",
+            "statement_document_type",
+            "statement_document_number",
+            "statement_amount",
+            "accounting_subjournal",
+            "accounting_voucher",
+            "accounting_sequence",
+            "accounting_date",
+            "accounting_side",
+            "accounting_document_type",
+            "accounting_document_number",
+            "accounting_document_date",
+            "accounting_amount",
+            "status",
+            "match_result",
+            "statement_situation",
+        ]
+    );
+    let rows: Vec<_> = reader.records().map(Result::unwrap).collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get(3), Some("1"));
+    assert_eq!(rows[0].get(10), Some("000002"));
+    assert_eq!(rows[0].get(18), Some("CANCELADO"));
+    assert_eq!(rows[0].get(19), Some("MANUAL"));
+
+    let excluded = manual_report(&comparison, "011", "011", "2025-01-04", "2025-01-31");
+    assert!(
+        excluded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&excluded.stderr)
+    );
+    assert_eq!(
+        csv::Reader::from_reader(excluded.stdout.as_slice())
+            .records()
+            .count(),
+        0
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
+#[test]
+fn renders_manually_selected_pairs_with_typst() {
+    if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
+        eprintln!("skipping PDF check: typst and pdftotext are required");
+        return;
+    }
+
+    let dir = temp_dir();
+    let comparison = manual_comparison_file(&dir);
+    let report_csv = dir.join("manual-report.csv");
+    let pdf = dir.join("manual-report.pdf");
+    let result = manual_report(&comparison, "011", "011", "2025-01-01", "2025-01-31");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    fs::write(&report_csv, result.stdout).unwrap();
+
+    let compile = Command::new("typst")
+        .args([
+            "compile",
+            "--root",
+            "/",
+            "--input",
+            &format!("data={}", report_csv.display()),
+            "--input",
+            "bank-start=011",
+            "--input",
+            "bank-end=011",
+            "--input",
+            "date-start=2025-01-01",
+            "--input",
+            "date-end=2025-01-31",
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/reports/movimientos-conciliacion-manual.typ"
+            ),
+        ])
+        .arg(&pdf)
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+
+    let text = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(&pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(text.status.success());
+    let text = String::from_utf8(text.stdout).unwrap();
+    for expected in [
+        "Movimientos seleccionados para Conciliación Manual",
+        "Bancos: 011 a 011",
+        "CH 1234",
+        "01-000002-0001",
+        "50.00",
+    ] {
+        assert!(text.contains(expected), "missing {expected:?} in {text}");
+    }
     fs::remove_dir_all(dir).unwrap();
 }
 
