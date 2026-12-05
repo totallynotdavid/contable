@@ -1672,6 +1672,25 @@ one currency to the other. The manual offers an optional exchange-rate column
 but does not identify the rate date or side, so this workflow leaves that
 column out. Layout and result parity with the legacy report remain unverified.
 
+Emit the register-level Sumas y saldos workpaper for one currency:
+
+```sh
+contable sumas-saldos periods.csv states.csv journal.csv accounts.csv \
+  rates.csv 2024-03 MN N > sumas-saldos.csv
+typst compile --root / --input data=/tmp/sumas-saldos.csv \
+  --input month=2024-03 --input currency=MN --input include-order=N \
+  reports/sumas-saldos.typ /tmp/sumas-saldos.pdf
+```
+
+Use `S` to include accounts of order and `N` to omit them. The CSV includes
+cumulative account balances and the account's Balance, P&L function, P&L nature,
+and cost-format assignments. Append a cost-center CSV after `S` or `N` when the
+journal has centers; append `--references ANNEXES DOCUMENT_TYPES` after the
+center when chart settings require those catalogs. This slice supports
+register-level rows only. Title and subtitle summaries, the 80/132-column
+formats, the inventory-book calculations, and legacy output parity remain
+unverified.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 
