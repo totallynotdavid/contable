@@ -7,17 +7,20 @@ journal entries. Optional columns configure `requires_cost_center`
 `credit_destination`, `balance_level`, `annex_type`, `reference_annex_type`,
 `requires_document_reference`, `requires_due_date`,
 `requires_document_reference_2`, `reference_currency`, and
-`bank_reconciliation`. The three reference switches and bank reconciliation
-use `S` or `N`; balance level is `1`, `2`, or `3`; currency is `MN` or `US`.
-Use an empty value for an unset field. Missing posting settings default to
-`false`, `M`, and no destination.
+`bank_reconciliation`, `requires_area`, `inflation_adjustment`,
+`balance_sheet_format`, `income_function_format`, `income_nature_format`, and
+`cost_format`. The reference switches, bank reconciliation, area, and
+inflation adjustment use `S` or `N`; balance level is `1`, `2`, or `3`; currency
+is `MN` or `US`. Use an empty value for an unset field. Missing posting
+settings default to `false`, `M`, and no destination.
 
 Import an exported Concar chart with `contable import-accounts`. The importer
-maps `PVNIVEL`, `PVANEXO`, `PVANEXO2`, `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`,
-`PMONREF`, and `PVCONBAN` to the native columns above. It preserves other source
-fields with a `legacy_` prefix. It preserves blank or incomplete historical
-settings; it does not fill missing annex types in accounts whose balance level
-is 2 or 3.
+maps `PVCENCOS` to `requires_cost_center`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
+`PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
+`PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, and `PFORRE1` to native columns.
+It preserves other source fields with a `legacy_` prefix. It preserves blank
+or incomplete historical settings; it does not fill missing annex types in
+accounts whose balance level is 2 or 3.
 
 Import the annex types from Table 07 and the annex identities from the exported
 `CTG` and `CAN` tables:
@@ -888,9 +891,36 @@ catalog:
 
 ```sh
 contable plan-cuentas configurar-control \
-  accounts.csv annex-types.csv 101 2 C - S N N MN N \
+  accounts.csv annex-types.csv 10101 2 C - S N N MN N S N \
   > accounts-new.csv
 ```
+
+`requires_area=S` is valid only for accounts in element 10. The manual uses
+`inflation_adjustment` to mark accounts created by inflation correction; this
+flag stores the chart setting only, and no inflation adjustment workflow is
+implemented yet.
+
+Import the account-format catalogs from Table General 10, 11, 12, and 13, then
+maintain the primary report formats:
+
+```sh
+contable plan-cuentas formatos importar CTG.csv > account-formats.csv
+contable plan-cuentas formatos configurar accounts.csv account-formats.csv \
+  10101 1101 - - - > accounts-formatted.csv
+contable plan-cuentas formatos configurar accounts-formatted.csv account-formats.csv \
+  60101 - - 1201 0010 > accounts-cost-formatted.csv
+```
+
+The fields map to Tables 10 (balance sheet), 11 (income by function), 13
+(income by nature), and 12 (cost). A balance-sheet format applies to A/P
+accounts; an income-by-function format applies to G accounts; an income-by-
+nature format applies to account codes beginning 6 through 9; a cost format
+requires `requires_cost_center=true`. The `PFORRE1` to cost-format mapping
+follows the supplied chart's matching Table 12 codes and cost-center flags; it
+has not been confirmed against legacy runtime behavior. The importer preserves
+blank descriptions and legacy format values missing from the current CTG
+catalog. Configuration accepts only codes present in the matching active Table
+10–13 catalog.
 
 The columns after the account code are balance level, annex type, reference
 annex type, document reference, due date, second document reference, and
