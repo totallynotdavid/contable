@@ -304,8 +304,9 @@ rows are `PENDIENTE`. `match_result` is `MANUAL`, `COINCIDE`,
 manual gives no tie-breaking rule.
 
 To reconcile pairs that the automatic matcher leaves pending, pass a
-manual-pairs CSV as the last argument. Use `-` or omit it for automatic matching
-only.
+manual-pairs CSV after the statement number. Use `-` for automatic matching
+only. If you also pass a history file, the manual-pairs argument is required;
+use `-` when there are no manual pairs.
 
 ```sh
 contable conciliacion comparar \
@@ -321,12 +322,13 @@ bank,statement,statement_item,accounting_subjournal,accounting_voucher,accountin
 
 Each row pairs one statement movement with one accounting movement. `bank` and
 `statement` must equal the selected statement. `statement_item` must match an
-`item` of that statement's movements. The three accounting columns must match
-the `subjournal`, `voucher`, and `sequence` of exactly one accounting movement
-of that bank in the statement month. A statement item or accounting movement
-can appear in only one row. The paired movements must have the same amount and
-the same debit/credit side; these are native safety rules. Any invalid row stops
-the command with status 1 and no report.
+`item` from that statement or a carried item in the supplied history. Carried
+items use their stable `CF:` identifier. The three accounting columns must
+match the `subjournal`, `voucher`, and `sequence` of exactly one current or
+carried accounting movement for that bank. A statement item or accounting
+movement can appear in only one row. The paired movements must have the same
+amount and the same debit/credit side; these are native safety rules. Any
+invalid row stops the command with status 1 and no report.
 
 Manual pairs are applied first and reported as `CONCILIADO`, `CANCELADO`,
 `MANUAL`. The automatic matcher then runs on the remaining movements. The
@@ -343,8 +345,24 @@ equal amounts in opposite directions do not match. These date and side choices
 are native rules; parity with Concar's automatic and manual reconciliation is
 unverified. The manual names `P` and `D` preliminary/definitive process modes;
 `comparar` implements the repeatable preview and does not change reconciliation
-state. Pending rows do not yet carry into the next month, and the matcher does
-not read initial pending entries or assign Table 16 categories.
+state. Pass the history file after the manual-pairs argument to include pending
+rows from the latest definitive run:
+
+```sh
+contable conciliacion comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000102 - reconciliation-history.csv \
+  > reconciliation-preview.csv
+```
+
+Pending statement items carry forward with a `CF:`-prefixed item identifier
+that includes their original reconciliation month, statement and item. The
+identifier remains stable while the item stays pending; source statement items
+must not begin with `CF:`. Pending accounting rows retain their original
+voucher date and key. A definitive run reads the same history automatically.
+The history does not store currency, so carry-forward assumes each bank account
+keeps the same currency. Initial pending entries and Table 16 category
+assignment are not integrated into the matcher.
 
 Store a definitive comparison after reviewing its preview:
 
@@ -364,9 +382,11 @@ record,bank,month,run,statement,comparison_type,statement_item,statement_date,st
 
 The command reruns the selected comparison and writes the full history as a new
 CSV. A `RUN` row records the bank, month, statement and four-digit run number.
-Each `ROW` record stores one matched or pending comparison result. A definitive
-run must follow the bank's latest definitive month; use `comparar` for
-repeatable preliminary previews. Write output to a new file, validate it, then
+Each `ROW` record stores one matched or pending comparison result, including
+pending rows carried from the previous definitive month. A definitive run must
+follow the bank's latest definitive month; use `comparar` with the history file
+for repeatable preliminary previews that include those pending rows. Write
+output to a new file, validate it, then
 replace the history file. Do not redirect output into the input history path.
 Only one definitive or undo command may update a history at a time; these
 commands do not lock concurrent writers. For a single automatic match, the
@@ -395,9 +415,8 @@ contable conciliacion manuales exportar \
   reconciliation-history-undone.csv 011 000101 > manual-pairs.csv
 ```
 
-Definitive snapshots and undo are native CSV behavior, not verified against
-legacy state. The snapshots currently do not feed pending items into the next
-month. The manual's automatic carry-forward remains unimplemented.
+Definitive snapshots, undo and carry-forward are native CSV behavior, not
+verified against legacy state.
 
 Render a comparison CSV with Typst:
 

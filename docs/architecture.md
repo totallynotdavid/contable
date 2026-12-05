@@ -76,21 +76,25 @@ matches and leaves duplicates pending. For non-cheques it uses document date,
 a native choice because the manual does not identify which accounting date
 field the legacy matcher reads. It also requires debit/credit side equality.
 This produces a preview, not persisted reconciliation. The manual's repeatable
-preliminary (`P`) run remains a repeatable preview. The
+preliminary (`P`) run remains a repeatable preview. When given the reconciliation
+history, it also carries pending statement and accounting rows from the bank's
+latest definitive run into the selected month. Carried statement items keep a
+stable `CF:` identifier so manual pairs can select them without colliding with
+current statement item numbers; that prefix is reserved. The
 [estado.rs](../src/contabilidad/conciliacion/estado.rs) child stores definitive
 (`D`) comparison snapshots and supports undoing the latest or all runs for a
 bank, with optional retention and export of manual pairs. The caller replaces
 the full history CSV with each command's output, and must serialize definitive
-and undo updates; concurrent writers are not coordinated. Pending items are not
-carried into the next month yet, and the store does not establish legacy state
-parity. Table 16 category assignment also remains unimplemented. Its
+and undo updates; concurrent writers are not coordinated. The snapshots do not
+store currency, so carry-forward assumes a bank account's currency stays
+unchanged. The store does not establish legacy state parity. Initial pending
+entries and Table 16 category assignment remain outside the comparison. Its
 [carga_inicial](../src/contabilidad/conciliacion/carga_inicial.rs) child owns
 the native CSV of pending entries from the month before reconciliation starts,
 keyed by bank, voucher and sequence. It copies each entry's ledger account and
 currency from the bank account registry and its side from Table 15, and assigns
 subjournal `90` and status `P`. It validates every stored row on each read.
-No other command reads this CSV, so these entries do not take part in the
-comparison yet.
+These initial entries do not take part in the comparison yet.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the
