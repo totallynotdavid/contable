@@ -1578,7 +1578,38 @@ The template labels each operation and lays out the configured rules. The
 manual section names the closing-table report but does not provide recoverable
 layout details, so legacy visual parity is unverified.
 The commands write CSV to standard output and leave their inputs unchanged.
-They maintain the closing rules but do not generate closing vouchers.
+
+Prepare one closing sequence as a registration template after all months of
+the year have been consolidated:
+
+```sh
+contable asientos-cierre generar \
+  periods.csv states.csv journal.csv accounts.csv rates.csv closing.csv \
+  2024-12 002 > closing-voucher.csv
+
+contable comprobantes registrar \
+  periods.csv states.csv journal.csv closing-voucher.csv accounts.csv \
+  journal-new.csv states-new.csv
+```
+
+The generator requires P/D consolidation for each month from January through
+December and verifies finalized voucher hashes for every month with voucher
+data. It reads the selected calendar year's journal balances, sets the
+template date to December 31, uses subjournal `99`, and uses the voucher number
+from the selected sequence. `S` reverses the matched source balances. `T`
+reverses each matched source balance and posts the same signed amount to its
+target. Account patterns ending in `X` match account prefixes. MN and US
+balances are calculated and checked independently. The template retains the
+journal's other detail fields, grouping by account and those fields. `X`
+operation sequences are omissions and do not produce a voucher template.
+
+The caller must follow the manual's sequence and consolidation order. If
+December is definitively closed, reopen it before registering a generated
+template. The command does not update journal, state, or consolidation files.
+Its reversal and target-account calculation is a native rule: the manual does
+not specify generated-line ordering, aggregation across detail dimensions, or
+target metadata handling, and no populated legacy journal is available for
+comparison. Legacy output parity remains unverified.
 
 Import the Table 55 settings for exchange-difference regularization and build
 the first-stage candidate file after consolidating the selected month:
