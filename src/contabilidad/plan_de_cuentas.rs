@@ -24,6 +24,8 @@ pub(crate) struct AccountSettings {
     pub(crate) bank_reconciliation: String,
     pub(crate) requires_area: String,
     pub(crate) inflation_adjustment: String,
+    pub(crate) requires_payment_method: String,
+    pub(crate) tax_rate_type: String,
 }
 
 impl AccountSettings {
@@ -38,6 +40,8 @@ impl AccountSettings {
             || self.bank_reconciliation == "S"
             || self.requires_area == "S"
             || self.inflation_adjustment == "S"
+            || self.requires_payment_method == "S"
+            || !self.tax_rate_type.is_empty()
     }
 }
 
@@ -75,6 +79,10 @@ pub(crate) fn load_account_settings(
     let inflation_adjustment = headers
         .iter()
         .position(|name| name == "inflation_adjustment");
+    let requires_payment_method = headers
+        .iter()
+        .position(|name| name == "requires_payment_method");
+    let tax_rate_type = headers.iter().position(|name| name == "tax_rate_type");
     let mut seen_headers = HashSet::new();
     if headers
         .iter()
@@ -170,6 +178,23 @@ pub(crate) fn load_account_settings(
                 format!("invalid inflation adjustment setting for account {account}").into(),
             );
         }
+        let requires_payment_method = requires_payment_method
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(requires_payment_method.as_str(), "" | "S" | "N") {
+            return Err(format!("invalid payment method setting for account {account}").into());
+        }
+        let tax_rate_type = tax_rate_type
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(tax_rate_type.as_str(), "" | "1" | "2") {
+            return Err(format!("invalid tax rate type for account {account}").into());
+        }
+        if (tax_rate_type == "1" && !account.starts_with("422"))
+            || (tax_rate_type == "2" && !account.starts_with("401"))
+        {
+            return Err(format!("tax rate type is not valid for account {account}").into());
+        }
         let settings = AccountSettings {
             kind: account_type,
             requires_cost_center: match requires_cost_center.map(|i| &row[i]).unwrap_or("") {
@@ -200,6 +225,8 @@ pub(crate) fn load_account_settings(
             bank_reconciliation,
             requires_area,
             inflation_adjustment,
+            requires_payment_method,
+            tax_rate_type,
         };
         if accounts_by_code.insert(account.clone(), settings).is_some() {
             return Err(format!("duplicate account {account}").into());
@@ -275,6 +302,8 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PFORRE1", "cost_format"),
         ("PFOR01", "alternate_income_expenses_format"),
         ("PFOR02", "alternate_costs_format"),
+        ("PTASA", "tax_rate_type"),
+        ("PVMEDPAG", "requires_payment_method"),
     ];
     let control_columns: Vec<_> = controls
         .iter()
@@ -564,6 +593,8 @@ pub fn configurar_control(
     bank_reconciliation: &str,
     requires_area: &str,
     inflation_adjustment: &str,
+    requires_payment_method: &str,
+    tax_rate_type: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let balance_level = destination(balance_level);
@@ -610,6 +641,18 @@ pub fn configurar_control(
     if !matches!(inflation_adjustment, "S" | "N") {
         return Err("inflation adjustment setting must be S or N".into());
     }
+    if !matches!(requires_payment_method, "S" | "N") {
+        return Err("payment method setting must be S or N".into());
+    }
+    let tax_rate_type = destination(tax_rate_type);
+    if !matches!(tax_rate_type, "" | "1" | "2") {
+        return Err("tax rate type must be 1, 2, or -".into());
+    }
+    if (tax_rate_type == "1" && !account.starts_with("422"))
+        || (tax_rate_type == "2" && !account.starts_with("401"))
+    {
+        return Err("tax rate type must match account 422XXX or 401XXX".into());
+    }
     if matches!(balance_level, "2" | "3") && annex_type.is_empty() {
         return Err("balance levels 2 and 3 require an annex type".into());
     }
@@ -639,6 +682,8 @@ pub fn configurar_control(
         "bank_reconciliation",
         "requires_area",
         "inflation_adjustment",
+        "requires_payment_method",
+        "tax_rate_type",
     ];
     let mut output_headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
     let mut seen_headers = HashSet::new();
@@ -684,6 +729,8 @@ pub fn configurar_control(
                 bank_reconciliation,
                 requires_area,
                 inflation_adjustment,
+                requires_payment_method,
+                tax_rate_type,
             ]
             .into_iter()
             .enumerate()
