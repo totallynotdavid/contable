@@ -144,6 +144,41 @@ fn emitir_balance_comprobacion_monedas(
     )
 }
 
+fn emitir_balance_comprobacion_ocho(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() > 13 {
+        return Err("balance reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let center_index = 12;
+    let cost_centers = if args.get(center_index).is_some() && references != Some(center_index) {
+        optional_path(args, center_index)
+    } else {
+        None
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::balance_comprobacion_ocho::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_balance_comprobacion_nivel(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -1940,6 +1975,11 @@ fn main() {
             &args[10].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
+        && args[1] == "balance-comprobacion"
+        && args[2] == "ocho"
+    {
+        emitir_balance_comprobacion_ocho(&args)
     } else if matches!(args.len(), 9 | 10 | 11 | 12 | 13 | 14 | 15)
         && args[1] == "balance-comprobacion"
         && args[2] == "monedas"
@@ -1996,6 +2036,9 @@ fn main() {
         );
         eprintln!(
             "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };

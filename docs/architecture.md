@@ -49,6 +49,11 @@ two, three, or four leading account digits, requires the matching `X` title
 account, and renders through
 [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
 Its grouping and layout have no verified legacy output comparison.
+[balance_comprobacion_ocho.rs](../src/contabilidad/balance_comprobacion_ocho.rs)
+reuses the analytical balances for the eight-digit report's account range and
+currency selection. Its Typst report groups detail rows by the first two
+account digits; the manual's exact grouping layout and extended company name
+are not implemented.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
