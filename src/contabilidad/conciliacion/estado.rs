@@ -431,6 +431,10 @@ pub fn consultar_control(path: &Path, query: &str, out: impl Write) -> Result<()
     Ok(())
 }
 
+pub(super) fn filas_historial(path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    read_history(path)
+}
+
 fn read_history(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();

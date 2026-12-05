@@ -12,6 +12,7 @@ pub mod estados_cuenta;
 pub mod movimientos_contables;
 pub mod proceso;
 pub mod reporte_documentos;
+pub mod reportes;
 
 const HEADERS: [&str; 2] = ["code", "name"];
 
