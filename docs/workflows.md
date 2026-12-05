@@ -341,10 +341,63 @@ movement date with the accounting `document_date`, which the manual's correction
 screen lets users change. It also requires the debit/credit sides to agree so
 equal amounts in opposite directions do not match. These date and side choices
 are native rules; parity with Concar's automatic and manual reconciliation is
-unverified. The manual names `P` and `D` preliminary/definitive process modes,
-but this command only emits a preview CSV. It does not persist reconciliation
-state, carry pending rows into the next month, undo manual pairs, or assign
-Table 16 categories.
+unverified. The manual names `P` and `D` preliminary/definitive process modes;
+`comparar` implements the repeatable preview and does not change reconciliation
+state. Pending rows do not yet carry into the next month, and the matcher does
+not read initial pending entries or assign Table 16 categories.
+
+Store a definitive comparison after reviewing its preview:
+
+```sh
+contable conciliacion definitivo \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 reconciliation-history.csv \
+  manual-pairs.csv > reconciliation-history-new.csv
+```
+
+Initialize `reconciliation-history.csv` with this header before the first
+definitive run:
+
+```csv
+record,bank,month,run,statement,comparison_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,comparison_status,match_result
+```
+
+The command reruns the selected comparison and writes the full history as a new
+CSV. A `RUN` row records the bank, month, statement and four-digit run number.
+Each `ROW` record stores one matched or pending comparison result. A definitive
+run must follow the bank's latest definitive month; use `comparar` for
+repeatable preliminary previews. Write output to a new file, validate it, then
+replace the history file. Do not redirect output into the input history path.
+Only one definitive or undo command may update a history at a time; these
+commands do not lock concurrent writers. For a single automatic match, the
+output contains a run record and its comparison row:
+
+```csv
+RUN,011,2025-01,0001,000101,,,,,,,,,,,,,,,,,,
+ROW,011,2025-01,0001,000101,CONCILIADO,1,2025-01-03,H,CH,1234,50.00,01,000001,0001,2025-01-14,H,CH,00001234,,50.00,CANCELADO,COINCIDE
+```
+
+Undo the latest definitive run or all runs for one bank:
+
+```sh
+contable conciliacion desconciliar \
+  reconciliation-history.csv 011 ultima S \
+  > reconciliation-history-undone.csv
+```
+
+Use `ultima` or `todas`. The final argument is `S` to retain manual matches
+from removed runs or `N` to discard them. Recalculate the run number from the
+remaining definitive snapshots. Export retained manual matches for the same
+statement and pass the resulting file to a later definitive run:
+
+```sh
+contable conciliacion manuales exportar \
+  reconciliation-history-undone.csv 011 000101 > manual-pairs.csv
+```
+
+Definitive snapshots and undo are native CSV behavior, not verified against
+legacy state. The snapshots currently do not feed pending items into the next
+month. The manual's automatic carry-forward remains unimplemented.
 
 Render a comparison CSV with Typst:
 

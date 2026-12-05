@@ -14,7 +14,7 @@ use std::{
     path::Path,
 };
 
-const REPORT_HEADERS: [&str; 20] = [
+pub(super) const REPORT_HEADERS: [&str; 20] = [
     "bank",
     "statement",
     "row_type",
@@ -37,7 +37,7 @@ const REPORT_HEADERS: [&str; 20] = [
     "match_result",
 ];
 
-const MANUAL_PAIR_HEADERS: [&str; 6] = [
+pub(super) const MANUAL_PAIR_HEADERS: [&str; 6] = [
     "bank",
     "statement",
     "statement_item",
@@ -533,16 +533,11 @@ pub fn comparar(
     )? {
         return Err("bank statement totals do not match their movements".into());
     }
-    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
-    let statements = estados_cuenta::parse_statements(&fs::read(statements_path)?, &currencies)?;
-    let key = (bank.to_owned(), statement_number.to_owned());
-    let selected = statements
-        .get(&key)
-        .ok_or_else(|| format!("unknown bank statement {bank}/{statement_number}"))?;
+    let (month, currency) =
+        periodo_statement(bank_accounts_path, statements_path, bank, statement_number)?;
     if statement_number.parse::<u32>()? < 100 {
         return Err("initial statements do not have monthly reconciliation movements".into());
     }
-    let month = &selected.start_date[..7];
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
     let statement_movements = load_statement_movements(
         statement_movements_path,
@@ -553,8 +548,8 @@ pub fn comparar(
     let accounting_movements = load_accounting_movements(
         accounting_movements_path,
         bank,
-        month,
-        &selected.currency,
+        &month,
+        &currency,
         &document_sides,
     )?;
 
@@ -643,4 +638,22 @@ pub fn comparar(
     }
     writer.flush()?;
     Ok(())
+}
+
+pub(super) fn periodo_statement(
+    bank_accounts_path: &Path,
+    statements_path: &Path,
+    bank: &str,
+    statement_number: &str,
+) -> Result<(String, String), Box<dyn Error>> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = estados_cuenta::parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let key = (bank.to_owned(), statement_number.to_owned());
+    let selected = statements
+        .get(&key)
+        .ok_or_else(|| format!("unknown bank statement {bank}/{statement_number}"))?;
+    Ok((
+        selected.start_date[..7].to_owned(),
+        selected.currency.clone(),
+    ))
 }

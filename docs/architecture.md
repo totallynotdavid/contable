@@ -76,9 +76,14 @@ matches and leaves duplicates pending. For non-cheques it uses document date,
 a native choice because the manual does not identify which accounting date
 field the legacy matcher reads. It also requires debit/credit side equality.
 This produces a preview, not persisted reconciliation. The manual's repeatable
-preliminary (`P`) run, definitive (`D`) close, carry-forward of pending items,
-undo of definitive runs, and Table 16 category assignment remain
-unimplemented. Its
+preliminary (`P`) run remains a repeatable preview. The
+[estado.rs](../src/contabilidad/conciliacion/estado.rs) child stores definitive
+(`D`) comparison snapshots and supports undoing the latest or all runs for a
+bank, with optional retention and export of manual pairs. The caller replaces
+the full history CSV with each command's output, and must serialize definitive
+and undo updates; concurrent writers are not coordinated. Pending items are not
+carried into the next month yet, and the store does not establish legacy state
+parity. Table 16 category assignment also remains unimplemented. Its
 [carga_inicial](../src/contabilidad/conciliacion/carga_inicial.rs) child owns
 the native CSV of pending entries from the month before reconciliation starts,
 keyed by bank, voucher and sequence. It copies each entry's ledger account and
