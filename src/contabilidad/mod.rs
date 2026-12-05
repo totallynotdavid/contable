@@ -2,6 +2,7 @@ pub mod anexos;
 pub mod asientos_apertura;
 pub mod asientos_cierre;
 pub mod asientos_diferencia_cambio;
+pub mod asientos_fasb52;
 pub mod balance_comprobacion;
 pub mod centros_costo;
 pub mod comprobantes;

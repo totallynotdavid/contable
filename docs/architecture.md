@@ -243,6 +243,11 @@ voucher calculation and registration remain unimplemented because the manual
 does not specify the gain/loss math or generated line details. Using the chart
 reference currency as the original currency is a native interpretation and
 needs comparison with a populated legacy result.
+[asientos_fasb52.rs](../src/contabilidad/asientos_fasb52.rs) imports Table 58
+and calculates month-end adjustment candidates from finalized balances, the
+configured reference currency, and the UZ close rate. Its signed balances and
+cent rounding are native rules; it does not select gain/loss postings or
+register vouchers.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) assigns the number and
 writes the pending state and journal rows.
 The native inputs cannot prove that the legacy final closing voucher was left

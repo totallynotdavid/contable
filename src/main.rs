@@ -1006,6 +1006,26 @@ fn main() {
             document_types,
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "importar" {
+        contabilidad::asientos_fasb52::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if (args.len() == 10 || args.len() == 13)
+        && args[1] == "asientos-fasb52"
+        && args[2] == "calcular"
+        && (args.len() != 13 || args[10] == "--references")
+    {
+        let references = (args.len() == 13).then_some(10);
+        contabilidad::asientos_fasb52::calcular(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            &args[9].to_string_lossy(),
+            references.and_then(|index| optional_path(&args, index + 1)),
+            references.and_then(|index| optional_path(&args, index + 2)),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 6 || args.len() == 7)
         && args[1] == "asientos-cierre"
         && args[2] == "importar"
@@ -1545,6 +1565,9 @@ fn main() {
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
         eprintln!(
             "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable asientos-fasb52 importar CTG.csv | contable asientos-fasb52 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
