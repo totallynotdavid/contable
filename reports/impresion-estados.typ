@@ -42,6 +42,7 @@
 #let document-number = index("document_number")
 #let side = index("side")
 #let amount = index("amount")
+#let situation = index("situation")
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
 #let entries = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
@@ -74,6 +75,9 @@
     }
     if row.at(side) != "D" and row.at(side) != "H" { panic("Invalid movement side") }
     if row.at(amount).match(amount-pattern) == none { panic("Invalid amount " + row.at(amount)) }
+    if row.at(situation) != "P" and row.at(situation) != "R" {
+      panic("Invalid movement situation " + row.at(situation))
+    }
   } else {
     panic("Invalid record type " + row.at(record-type))
   }
@@ -115,7 +119,7 @@
           }
         ]
       } else {
-        [Ítem #row.at(item) · #row.at(movement-date) · #row.at(reference) · #row.at(document-type) #row.at(document-number) · #movement-side(row)]
+        [Ítem #row.at(item) · #row.at(movement-date) · #row.at(reference) · #row.at(document-type) #row.at(document-number) · #movement-side(row) · #if row.at(situation) == "R" { "Para conciliación manual" } else { "Pendiente" }]
       },
       if row.at(record-type) == "MOVIMIENTO" { row.at(amount) } else { "" },
     )).flatten(),

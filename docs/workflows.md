@@ -110,9 +110,9 @@ bank,number,start_date,end_date,balance_date,charges,credits,opening_balance
 ```
 
 ```csv
-bank,statement,item,date,reference,document_type,document_number,amount
-011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.25
-011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00
+bank,statement,item,date,reference,document_type,document_number,amount,situation
+011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.25,P
+011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00,P
 ```
 
 Create, modify, or remove statement movements through the native CSV workflow:
@@ -141,6 +141,26 @@ statement, then numeric item. The input files stay unchanged. Movement changes
 do not change the header's charge or credit totals. Run `estados verificar`
 after editing; it reports any difference until the header totals match the
 movement sums.
+
+The `situation` column uses `P` for pending and `R` for manual reconciliation.
+Eight-column movement CSVs remain readable as `P`; movement maintenance writes
+the current nine-column format. New movements start as `P`, and editing their
+date or document fields preserves their situation. Change a movement's
+situation by its bank, statement, and item key:
+
+```sh
+contable conciliacion estados movimientos situacion \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  011 000101 1 R > statement-movements-manual.csv
+```
+
+Use `P` to return a movement to pending. The manual describes `R` as a movement
+that cannot be matched automatically because its date or number differs from
+the accounting document. Contable excludes `R` rows from automatic matching,
+marks unmatched rows `REQUIERE_MANUAL`, and allows a matching row in
+`manual-pairs.csv` to reconcile them. An unmatched `R` keeps that situation when
+it carries into a later definitive comparison. Exact legacy state transitions
+remain unverified.
 
 Add a monthly header, adjust the January totals after adding the commission,
 search or consult a header, and remove the empty February statement:
@@ -417,8 +437,9 @@ The command verifies the statement headers and movement totals before matching.
 It reports one row for each matched pair and pending rows for movements that
 remain on either side. A matched pair is `CANCELADO`; unmatched and ambiguous
 rows are `PENDIENTE`. `match_result` is `MANUAL`, `COINCIDE`,
-`SIN_COINCIDENCIA`, or `AMBIGUO`. Ambiguous candidates stay pending because the
-manual gives no tie-breaking rule.
+`SIN_COINCIDENCIA`, `AMBIGUO`, or `REQUIERE_MANUAL`. Ambiguous candidates stay
+pending because the manual gives no tie-breaking rule. Rows in situation `R`
+stay pending until a manual pair selects them.
 
 To reconcile pairs that the automatic matcher leaves pending, pass a
 manual-pairs CSV after the statement number. Use `-` for automatic matching

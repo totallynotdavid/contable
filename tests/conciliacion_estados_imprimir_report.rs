@@ -152,7 +152,7 @@ fn compiles_statement_headers_and_movement_details_to_typst() {
 
     fs::write(
         &data,
-        "record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount\n",
+        "record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount,situation\n",
     )
     .unwrap();
     let empty = compile(&data, &pdf);
@@ -168,8 +168,8 @@ fn compiles_statement_headers_and_movement_details_to_typst() {
     fs::write(
         &data,
         concat!(
-            "record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount\n",
-            "MOVIMIENTO,011,000101,MN,,,,,,,1,2025-01-03,Cheque,CH,1234,H,bad\n",
+            "record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount,situation\n",
+            "MOVIMIENTO,011,000101,MN,,,,,,,1,2025-01-03,Cheque,CH,1234,H,bad,P\n",
         ),
     )
     .unwrap();

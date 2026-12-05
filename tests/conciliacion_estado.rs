@@ -5,7 +5,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const STATE_HEADER: &str = "record,bank,month,run,statement,comparison_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,comparison_status,match_result\n";
+const STATE_HEADER: &str = "record,bank,month,run,statement,comparison_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,comparison_status,match_result,statement_situation\n";
+const LEGACY_STATE_HEADER: &str = "record,bank,month,run,statement,comparison_type,statement_item,statement_date,statement_side,statement_document_type,statement_document_number,statement_amount,accounting_subjournal,accounting_voucher,accounting_sequence,accounting_date,accounting_side,accounting_document_type,accounting_document_number,accounting_document_date,accounting_amount,comparison_status,match_result\n";
 
 const STATEMENTS: &str = concat!(
     "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
@@ -351,6 +352,96 @@ fn definitive_run_numbers_follow_months_and_undo_restores_the_previous_number() 
         .find(|row| row[0] == "RUN" && row[2] == "2025-02")
         .unwrap();
     assert_eq!(repeated_run[3], "0002");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn carries_manual_situation_and_reads_legacy_history_without_it() {
+    let dir = temp_dir();
+    write_inputs(&dir);
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount,situation\n",
+            "011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.00,R\n",
+            "011,000101,2,2025-01-04,Cheque 1234,CH,1234,50.00,P\n",
+        ),
+    )
+    .unwrap();
+    let history = dir.join("reconciliation-history.csv");
+    fs::write(&history, LEGACY_STATE_HEADER).unwrap();
+
+    let january = definitive(&dir, &history, "000101", None);
+    assert!(
+        january.status.success(),
+        "{}",
+        String::from_utf8_lossy(&january.stderr)
+    );
+    let january_rows = rows(&january.stdout);
+    let manual_item = january_rows
+        .iter()
+        .find(|row| row[0] == "ROW" && row[5] == "ESTADO" && row[6] == "1")
+        .unwrap();
+    assert_eq!(manual_item[22], "REQUIERE_MANUAL");
+    assert_eq!(manual_item[23], "R");
+    fs::write(&history, &january.stdout).unwrap();
+
+    fs::write(dir.join("statements.csv"), TWO_MONTH_STATEMENTS).unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount,situation\n",
+            "011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.00,R\n",
+            "011,000101,2,2025-01-04,Cheque 1234,CH,1234,50.00,P\n",
+            "011,000102,1,2025-02-03,Nota de cargo,ND,AB-2,25.00,P\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        TWO_MONTH_ACCOUNTING_MOVEMENTS,
+    )
+    .unwrap();
+
+    let february = compare(&dir, &history, "000102", None);
+    assert!(
+        february.status.success(),
+        "{}",
+        String::from_utf8_lossy(&february.stderr)
+    );
+    let carried = rows(&february.stdout)
+        .into_iter()
+        .find(|row| row[3] == "CF:2025-01:000101:1")
+        .unwrap();
+    assert_eq!(carried[18], "PENDIENTE");
+    assert_eq!(carried[19], "REQUIERE_MANUAL");
+    assert_eq!(carried[20], "R");
+
+    let mut reader = csv::Reader::from_reader(january.stdout.as_slice());
+    let mut legacy = csv::Writer::from_writer(Vec::new());
+    legacy
+        .write_record(reader.headers().unwrap().iter().take(23))
+        .unwrap();
+    for record in reader.records() {
+        let mut fields: Vec<_> = record.unwrap().iter().take(23).map(str::to_owned).collect();
+        if fields[22] == "REQUIERE_MANUAL" {
+            fields[22] = "SIN_COINCIDENCIA".to_owned();
+        }
+        legacy.write_record(fields).unwrap();
+    }
+    let legacy_history = dir.join("legacy-history.csv");
+    fs::write(&legacy_history, legacy.into_inner().unwrap()).unwrap();
+    let legacy_comparison = compare(&dir, &legacy_history, "000102", None);
+    assert!(
+        legacy_comparison.status.success(),
+        "{}",
+        String::from_utf8_lossy(&legacy_comparison.stderr)
+    );
+    let legacy_carried = rows(&legacy_comparison.stdout)
+        .into_iter()
+        .find(|row| row[3] == "CF:2025-01:000101:1")
+        .unwrap();
+    assert_eq!(legacy_carried[20], "P");
     fs::remove_dir_all(dir).unwrap();
 }
 
