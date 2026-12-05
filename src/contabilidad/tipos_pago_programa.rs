@@ -115,6 +115,58 @@ fn parse_methods(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>
     Ok(methods)
 }
 
+pub(crate) fn validar_comprobante(
+    voucher: &[u8],
+    settings_data: &[u8],
+    methods_data: &[u8],
+    table: &str,
+    module: &str,
+    program: &str,
+) -> Result<(), Box<dyn Error>> {
+    source_table(table)?;
+    if !matches!(module, "SP" | "CO") {
+        return Err("module must be SP or CO".into());
+    }
+    valid_code(program, "program", 10)?;
+
+    let settings = parse_settings(settings_data)?;
+    let methods = parse_methods(methods_data)?;
+    let allowed: HashSet<_> = settings
+        .values()
+        .filter(|row| row[0] == table && row[3] == module && row[1] == program)
+        .filter(|row| methods.contains_key(&row[2]))
+        .map(|row| row[2].clone())
+        .collect();
+
+    let mut reader = csv::Reader::from_reader(voucher);
+    let headers = reader.headers()?.clone();
+    let Some(payment_method) = headers.iter().position(|header| header == "payment_method") else {
+        return Ok(());
+    };
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let code = &record[payment_method];
+        if code.is_empty() {
+            continue;
+        }
+        if !methods.contains_key(code) {
+            return Err(
+                format!("row {}: unknown Table 51 payment method {code}", index + 2).into(),
+            );
+        }
+        // The legacy form falls back to its complete Table 51 list when the
+        // program-specific list is empty.
+        if !allowed.is_empty() && !allowed.contains(code) {
+            return Err(format!(
+                "row {}: payment method {code} is not enabled for {table}/{module}/{program}",
+                index + 2
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
 fn write(settings: PaymentPrograms, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;

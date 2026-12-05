@@ -107,9 +107,13 @@ document type catalogs. It maps the legacy detail field `DMEDPAG` to the native
 `payment_method` column and requires it when `PVMEDPAG` is enabled in the chart.
 It enforces the legacy field's eight-byte limit. The
 [tipos_pago_programa.rs](../src/contabilidad/tipos_pago_programa.rs) module
-imports Table 51 and maintains the PGP program-to-method selections. Voucher
-validation does not yet receive a program identifier to enforce those
-selections. Formato 1.2 output remains unimplemented.
+imports Table 51, maintains the PGP program-to-method selections, and validates
+payment methods for a newly added voucher when its PGP table, module, and
+program are supplied. The submitted voucher is checked against Table 51 and
+that selection; existing journal rows are not reinterpreted with the supplied
+program context. Add, modify, register, and automatically numbered voucher
+commands accept this context. It is not persisted in the journal, so callers
+must supply it for every mutation. Formato 1.2 output remains unimplemented.
 [tipos_documento.rs](../src/contabilidad/tipos_documento.rs) imports active
 Table 06 and Table 15 rows from the exported `CTG` table. It separates Table
 15's debit/credit side from its fixed-width description. Chart loading checks

@@ -23,6 +23,44 @@ struct EstadoComprobante {
     hash: String,
 }
 
+pub struct PaymentProgramContext {
+    settings: PathBuf,
+    methods: PathBuf,
+    table: String,
+    module: String,
+    program: String,
+}
+
+impl PaymentProgramContext {
+    pub fn new(settings: &Path, methods: &Path, table: &str, module: &str, program: &str) -> Self {
+        Self {
+            settings: settings.to_path_buf(),
+            methods: methods.to_path_buf(),
+            table: table.to_owned(),
+            module: module.to_owned(),
+            program: program.to_owned(),
+        }
+    }
+
+    fn load(&self) -> Result<PaymentProgramData, Box<dyn Error>> {
+        Ok(PaymentProgramData {
+            settings: fs::read(&self.settings)?,
+            methods: fs::read(&self.methods)?,
+            table: self.table.clone(),
+            module: self.module.clone(),
+            program: self.program.clone(),
+        })
+    }
+}
+
+struct PaymentProgramData {
+    settings: Vec<u8>,
+    methods: Vec<u8>,
+    table: String,
+    module: String,
+    program: String,
+}
+
 pub fn run(
     journal: &Path,
     accounts: &Path,
@@ -244,6 +282,7 @@ pub fn agregar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let merged = guardar(
@@ -254,6 +293,7 @@ pub fn agregar(
         cost_centers,
         annexes,
         document_types,
+        payment_program.as_ref(),
         Operacion::Agregar { periods },
     )?;
     let mut out = out;
@@ -273,6 +313,7 @@ pub fn registrar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
@@ -283,6 +324,10 @@ pub fn registrar(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let payment_program_data = payment_program
+        .as_ref()
+        .map(PaymentProgramContext::load)
+        .transpose()?;
     let merged = guardar_datos(
         &journal_data,
         &voucher_data,
@@ -291,16 +336,20 @@ pub fn registrar(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        payment_program_data,
         Operacion::Agregar { periods },
     )?;
     let (updated_states, subjournal, voucher_number) =
         agregar_estado_pendiente(&state_data, &voucher_data)?;
-    let inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
+    let mut inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
         .into_iter()
         .chain(cost_centers)
         .chain(annexes)
         .chain(document_types)
         .collect();
+    if let Some(context) = &payment_program {
+        inputs.extend([context.settings.as_path(), context.methods.as_path()]);
+    }
     write_registration_outputs(
         &[(journal_output, &merged), (states_output, &updated_states)],
         &inputs,
@@ -324,6 +373,7 @@ pub fn registrar_automatico(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
@@ -335,6 +385,10 @@ pub fn registrar_automatico(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let payment_program_data = payment_program
+        .as_ref()
+        .map(PaymentProgramContext::load)
+        .transpose()?;
     let (_, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
@@ -346,11 +400,12 @@ pub fn registrar_automatico(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        payment_program_data,
         Operacion::Agregar { periods },
     )?;
     let (updated_states, subjournal, voucher_number) =
         agregar_estado_pendiente(&state_data, &numbered_voucher)?;
-    let inputs: Vec<_> = [
+    let mut inputs: Vec<_> = [
         periods,
         states,
         journal,
@@ -364,6 +419,9 @@ pub fn registrar_automatico(
     .chain(annexes)
     .chain(document_types)
     .collect();
+    if let Some(context) = &payment_program {
+        inputs.extend([context.settings.as_path(), context.methods.as_path()]);
+    }
     write_registration_outputs(
         &[
             (journal_output, &merged),
@@ -482,6 +540,7 @@ pub fn agregar_automatico(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
@@ -491,6 +550,10 @@ pub fn agregar_automatico(
     let numbering_data = super::numeracion_comprobantes::read_or_empty(numbering)?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let payment_program_data = payment_program
+        .as_ref()
+        .map(PaymentProgramContext::load)
+        .transpose()?;
     let (voucher_number, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
@@ -503,14 +566,18 @@ pub fn agregar_automatico(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        payment_program_data,
         Operacion::Agregar { periods },
     )?;
-    let input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering, subjournals]
+    let mut input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering, subjournals]
         .into_iter()
         .chain(cost_centers)
         .chain(annexes)
         .chain(document_types)
         .collect();
+    if let Some(context) = &payment_program {
+        input_paths.extend([context.settings.as_path(), context.methods.as_path()]);
+    }
     write_new_outputs(
         journal_out,
         &merged,
@@ -539,6 +606,7 @@ pub fn modificar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let merged = guardar(
@@ -549,6 +617,7 @@ pub fn modificar(
         cost_centers,
         annexes,
         document_types,
+        payment_program.as_ref(),
         Operacion::Modificar { periods, states },
     )?;
     let mut out = out;
@@ -569,6 +638,7 @@ fn guardar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    payment_program: Option<&PaymentProgramContext>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
@@ -578,6 +648,9 @@ fn guardar(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let payment_program_data = payment_program
+        .map(PaymentProgramContext::load)
+        .transpose()?;
     guardar_datos(
         &journal_data,
         &voucher_data,
@@ -586,6 +659,7 @@ fn guardar(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        payment_program_data,
         operation,
     )
 }
@@ -709,6 +783,7 @@ fn guardar_datos(
     cost_center_data: Option<&[u8]>,
     annex_data: Option<&[u8]>,
     document_type_data: Option<&[u8]>,
+    payment_program: Option<PaymentProgramData>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let (replace, periods, states) = match operation {
@@ -759,6 +834,16 @@ fn guardar_datos(
         )?;
     }
     validate_manual_entries(account_data, voucher_data, cost_center_data)?;
+    if let Some(context) = payment_program {
+        super::tipos_pago_programa::validar_comprobante(
+            voucher_data,
+            &context.settings,
+            &context.methods,
+            &context.table,
+            &context.module,
+            &context.program,
+        )?;
+    }
     let mut merged = csv::Writer::from_writer(Vec::new());
     merged.write_record(&headers)?;
     for row in journal_rows
