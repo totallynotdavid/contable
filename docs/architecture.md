@@ -65,6 +65,11 @@ The `relacion` command filters statement headers by an inclusive number or bank
 range, `balance_date`, and currency, then emits a CSV with the derived currency.
 The [relacion-estados-cuenta.typ](../reports/relacion-estados-cuenta.typ)
 template renders that CSV as a printable statement-list report.
+The `imprimir` command uses the same inclusive number or bank range and
+`balance_date` filter, then emits each selected statement header and its
+validated Table 15 movement details. The
+[impresion-estados.typ](../reports/impresion-estados.typ) template renders the
+header and movement rows as a printable report.
 Statement-movement add, modify, and delete commands validate rows against the
 selected monthly statement and Table 15 types, then emit a replacement movement
 CSV. They do not change header totals.
