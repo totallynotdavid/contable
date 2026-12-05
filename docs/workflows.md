@@ -1676,19 +1676,22 @@ Emit the register-level Sumas y saldos workpaper for one currency:
 
 ```sh
 contable sumas-saldos periods.csv states.csv journal.csv accounts.csv \
-  rates.csv 2024-03 MN N > sumas-saldos.csv
+  rates.csv 2024-03 MN N registral > sumas-saldos.csv
 typst compile --root / --input data=/tmp/sumas-saldos.csv \
   --input month=2024-03 --input currency=MN --input include-order=N \
+  --input level=registral \
   reports/sumas-saldos.typ /tmp/sumas-saldos.pdf
 ```
 
 Use `S` to include accounts of order and `N` to omit them. The CSV includes
 cumulative account balances and the account's Balance, P&L function, P&L nature,
-and cost-format assignments. Append a cost-center CSV after `S` or `N` when the
-journal has centers; append `--references ANNEXES DOCUMENT_TYPES` after the
-center when chart settings require those catalogs. This slice supports
-register-level rows only. Title and subtitle summaries, the 80/132-column
-formats, the inventory-book calculations, and legacy output parity remain
+and cost-format assignments. Append a cost-center CSV after the summary level
+when the journal has centers; append `--references ANNEXES DOCUMENT_TYPES`
+after the center when chart settings require those catalogs. Use `registral` for
+account detail or `2`, `3`, or `4` to summarize by that many leading account
+digits.
+Each summary requires a matching `X` title account in the chart. The 80/132-
+column formats, inventory-book calculations, and legacy output parity remain
 unverified.
 
 Emit an eight-digit account balance for one currency and group the rows by
