@@ -230,11 +230,12 @@ documented prerequisites for an opening entry. It checks prior December's
 definitive consolidation, repeats consolidation checks for every month with
 records through December, checks account-code continuity, and requires an open
 target month. It rejects nonzero closing balances on accounts outside the
-balance types `A` and `P`. Its `generar` command emits a registration template
-for one currency from finalized balance-account rows, grouped by account and
-journal detail fields. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
-assigns the number and writes the pending state and journal rows. The separate
-MN and US voucher mode is implemented; the combined bimonetary mode is not.
+balance types `A` and `P`. Its `generar` command emits registration templates
+from finalized balance-account rows grouped by account and journal detail
+fields. Separate MN or US vouchers and one combined bimonetary voucher are
+supported; the currencies balance independently.
+[comprobantes.rs](../src/contabilidad/comprobantes.rs) assigns the number and
+writes the pending state and journal rows.
 The native inputs cannot prove that the legacy final closing voucher was left
 unprocessed.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
