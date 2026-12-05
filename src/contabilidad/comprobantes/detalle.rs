@@ -112,6 +112,17 @@ pub(super) fn validar(
             },
             document_types.as_ref(),
         )?;
+        validate_payment_method(
+            &row,
+            &headers,
+            row_number,
+            account_code,
+            if settings.requires_payment_method == "S" {
+                FieldSetting::Enabled
+            } else {
+                FieldSetting::Disabled
+            },
+        )?;
     }
     Ok(())
 }
@@ -244,6 +255,41 @@ fn validate_date_field(
     }
     if !super::valid_date(date) {
         return Err(format!("row {row_number}: invalid {field}").into());
+    }
+    Ok(())
+}
+
+fn validate_payment_method(
+    row: &csv::StringRecord,
+    headers: &csv::StringRecord,
+    row_number: usize,
+    account: &str,
+    setting: FieldSetting,
+) -> Result<(), Box<dyn Error>> {
+    let payment_method = value(row, headers, "payment_method");
+    if matches!(setting, FieldSetting::Disabled) {
+        if payment_method.is_some_and(|method| !method.is_empty()) {
+            return Err(format!(
+                "row {row_number}: account {account} is not configured for payment_method"
+            )
+            .into());
+        }
+        return Ok(());
+    }
+
+    let payment_method = payment_method.ok_or_else(|| {
+        format!("row {row_number}: journal is missing payment_method column for account {account}")
+    })?;
+    if payment_method.is_empty() {
+        return Err(format!("row {row_number}: account {account} requires payment_method").into());
+    }
+    if payment_method.len() > 8
+        || payment_method.trim() != payment_method
+        || payment_method.chars().any(char::is_control)
+    {
+        return Err(
+            format!("row {row_number}: invalid payment_method code for account {account}").into(),
+        );
     }
     Ok(())
 }
