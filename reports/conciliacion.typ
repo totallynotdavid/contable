@@ -121,7 +121,7 @@
       row.at(statement-amount),
       row.at(accounting-amount),
       if row.at(status) == "CANCELADO" { "Conciliado" } else { "Pendiente" },
-      if row.at(result) == "COINCIDE" { "Automático" } else if row.at(result) == "MANUAL" { "Manual" } else if row.at(result) == "AMBIGUO" { "Ambiguo" } else if row.at(result) == "REQUIERE_MANUAL" { "Manual" } else { "Sin coincidencia" },
+      if row.at(result) == "COINCIDE" { "Automático" } else if row.at(result) == "MANUAL" { "Manual" } else if row.at(result) == "AMBIGUO" { "Ambiguo" } else if row.at(result) == "REQUIERE_MANUAL" { "Requiere manual" } else { "Sin coincidencia" },
     )).flatten(),
   )
 }
