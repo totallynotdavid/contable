@@ -271,7 +271,7 @@ pub fn registrar(
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
-    let voucher_data = fs::read(voucher)?;
+    let voucher_data = normalize_voucher(&journal_data, &fs::read(voucher)?)?;
     let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
@@ -327,6 +327,7 @@ pub fn registrar_automatico(
     let document_type_data = document_types.map(fs::read).transpose()?;
     let (_, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data)?;
+    let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
     let merged = guardar_datos(
         &journal_data,
         &numbered_voucher,
@@ -471,6 +472,7 @@ pub fn agregar_automatico(
     let document_type_data = document_types.map(fs::read).transpose()?;
     let (voucher_number, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data)?;
+    let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let merged = guardar_datos(
         &journal_data,
@@ -545,7 +547,7 @@ fn guardar(
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
-    let voucher_data = fs::read(voucher)?;
+    let voucher_data = normalize_voucher(&journal_data, &fs::read(voucher)?)?;
     let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
@@ -559,6 +561,117 @@ fn guardar(
         document_type_data.as_deref(),
         operation,
     )
+}
+
+fn normalize_voucher(journal_data: &[u8], voucher_data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut journal_reader = csv::Reader::from_reader(journal_data);
+    let journal_headers = journal_reader.headers()?.clone();
+    let mut voucher_reader = csv::Reader::from_reader(voucher_data);
+    let voucher_headers = voucher_reader.headers()?.clone();
+    if voucher_headers == journal_headers {
+        return Ok(voucher_data.to_vec());
+    }
+
+    let journal_columns = unique_columns(&journal_headers, "journal")?;
+    let voucher_columns = unique_columns(&voucher_headers, "voucher")?;
+    let _ = journal_columns
+        .get("currency")
+        .ok_or("journal is missing currency column")?;
+    let _ = journal_columns
+        .get("amount")
+        .ok_or("journal is missing amount column")?;
+    let mn_amount = *voucher_columns
+        .get("mn_amount")
+        .ok_or("voucher must use journal columns or mn_amount and us_amount")?;
+    let us_amount = *voucher_columns
+        .get("us_amount")
+        .ok_or("voucher must use journal columns or mn_amount and us_amount")?;
+    if voucher_columns.contains_key("currency") || voucher_columns.contains_key("amount") {
+        return Err("bimonetary voucher cannot include currency or amount columns".into());
+    }
+
+    let mut expected: HashSet<_> = journal_headers.iter().map(str::to_owned).collect();
+    expected.remove("currency");
+    expected.remove("amount");
+    expected.insert("mn_amount".to_owned());
+    expected.insert("us_amount".to_owned());
+    if voucher_columns.keys().any(|name| !expected.contains(name))
+        || expected
+            .iter()
+            .any(|name| !voucher_columns.contains_key(name))
+    {
+        return Err(
+            "bimonetary voucher columns must match the journal except for currency and amount"
+                .into(),
+        );
+    }
+
+    let date = *voucher_columns
+        .get("date")
+        .ok_or("voucher is missing date")?;
+    let subjournal = *voucher_columns
+        .get("subjournal")
+        .ok_or("voucher is missing subjournal")?;
+    let voucher = *voucher_columns
+        .get("voucher")
+        .ok_or("voucher is missing voucher")?;
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&journal_headers)?;
+    for (index, row) in voucher_reader.records().enumerate() {
+        let row = row?;
+        if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
+            return Err(format!("row {}: invalid voucher detail", index + 2).into());
+        }
+        let mn_value = optional_cents(&row[mn_amount])
+            .map_err(|error| format!("row {}: invalid mn_amount: {error}", index + 2))?;
+        let us_value = optional_cents(&row[us_amount])
+            .map_err(|error| format!("row {}: invalid us_amount: {error}", index + 2))?;
+        if mn_value == 0 && us_value == 0 {
+            return Err(format!(
+                "row {}: at least one currency amount is required",
+                index + 2
+            )
+            .into());
+        }
+        for (currency_value, amount_value) in [("MN", mn_value), ("US", us_value)] {
+            if amount_value == 0 {
+                continue;
+            }
+            let mut output = csv::StringRecord::new();
+            for header in &journal_headers {
+                if header == "currency" {
+                    output.push_field(currency_value);
+                } else if header == "amount" {
+                    output.push_field(&money(amount_value));
+                } else {
+                    output.push_field(&row[voucher_columns[header]]);
+                }
+            }
+            writer.write_record(&output)?;
+        }
+    }
+    Ok(writer.into_inner()?)
+}
+
+fn unique_columns(
+    headers: &csv::StringRecord,
+    label: &str,
+) -> Result<HashMap<String, usize>, Box<dyn Error>> {
+    let mut columns = HashMap::new();
+    for (index, header) in headers.iter().enumerate() {
+        if header.is_empty() || columns.insert(header.to_owned(), index).is_some() {
+            return Err(format!("{label} has empty or duplicate columns").into());
+        }
+    }
+    Ok(columns)
+}
+
+fn optional_cents(value: &str) -> Result<i128, &'static str> {
+    if value.is_empty() {
+        Ok(0)
+    } else {
+        cents(value)
+    }
 }
 
 fn guardar_datos(
