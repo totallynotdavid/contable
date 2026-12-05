@@ -118,6 +118,77 @@ fn clears_the_document_date_with_an_empty_argument() {
 }
 
 #[test]
+fn removes_one_accumulated_month_and_preserves_the_input_and_other_months() {
+    let dir = temp_dir();
+    let movements = dir.join("accounting-bank-movements.csv");
+    let both_months = format!(
+        "{MOVEMENTS}011,2025-02,2025-02-03,01,000004,0001,10401,MN,H,CH,004321,2025-02-02,210.00\n"
+    );
+    fs::write(&movements, &both_months).unwrap();
+    let original = fs::read(&movements).unwrap();
+
+    let result = run(&[
+        "conciliacion",
+        "movimientos",
+        "eliminar",
+        movements.to_str().unwrap(),
+        "2025-01",
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(fs::read(&movements).unwrap(), original);
+    assert_eq!(
+        String::from_utf8(result.stdout).unwrap(),
+        concat!(
+            "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+            "011,2025-02,2025-02-03,01,000004,0001,10401,MN,H,CH,004321,2025-02-02,210.00\n",
+        )
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rejects_invalid_months_and_inconsistent_movement_dates_without_output() {
+    let dir = temp_dir();
+    let movements = dir.join("accounting-bank-movements.csv");
+    let mismatch = format!(
+        "{MOVEMENTS}011,2025-02,2025-01-16,01,000004,0001,10401,MN,H,CH,004321,2025-01-15,210.00\n"
+    );
+
+    for (input, month, expected) in [
+        (MOVEMENTS, "2025-13", "month must be a valid YYYY-MM value"),
+        (
+            mismatch.as_str(),
+            "2025-01",
+            "voucher date does not match accounting month",
+        ),
+    ] {
+        fs::write(&movements, input).unwrap();
+        let original = fs::read(&movements).unwrap();
+        let result = run(&[
+            "conciliacion",
+            "movimientos",
+            "eliminar",
+            movements.to_str().unwrap(),
+            month,
+        ]);
+        assert!(
+            !result.status.success() && String::from_utf8_lossy(&result.stderr).contains(expected),
+            "expected {expected:?}, got status {} and {:?}",
+            result.status,
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(result.stdout.is_empty());
+        assert_eq!(fs::read(&movements).unwrap(), original);
+    }
+
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn rejects_invalid_movement_corrections_without_writing_partial_csv() {
     let dir = temp_dir();
     let movements = dir.join("accounting-bank-movements.csv");

@@ -65,6 +65,9 @@ The `corregir` command changes a selected accumulated movement's Table 15
 document type, number, or document date in a derived CSV. It checks that the
 movement key is unique and that a replacement type keeps the accounting side;
 it does not persist legacy reconciliation state.
+The `eliminar` command filters one accounting month from a combined movement
+CSV so the month can be accumulated again after voucher edits. It validates
+that each row's voucher date belongs to its accounting month.
 Its `proceso` child compares one validated bank statement with those accounting
 movements. It first applies the optional manual-pairs CSV, after checking each
 pair's selectors, uniqueness, amount, side, and pending status. It then runs the

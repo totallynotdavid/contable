@@ -265,6 +265,28 @@ output, and leaves the input unchanged. The manual permits changing document
 type, number, and/or date; this CSV transform does not persist legacy control
 state or verify screen-level behavior.
 
+Remove one month from an accumulated movement CSV so that month can be
+reaccumulated after accounting vouchers change:
+
+```sh
+contable conciliacion movimientos eliminar \
+  accounting-bank-movements.csv 2025-01 \
+  > accounting-bank-movements-without-january.csv
+```
+
+If the input also contains a February movement, the output contains that row:
+
+```csv
+bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount
+011,2025-02,2025-02-03,01,000004,0001,10401,MN,H,CH,004321,2025-02-02,210.00
+```
+
+The output keeps rows from other months and writes only the header when no rows
+remain. The command checks that each row has a valid accounting month and a
+voucher date in that month. It writes a new CSV and leaves the input unchanged.
+This filters a combined CSV; it does not delete persistent reconciliation
+state.
+
 Compare one monthly bank statement against its accumulated accounting
 movements:
 
