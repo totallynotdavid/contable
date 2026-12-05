@@ -104,6 +104,16 @@ pub(crate) fn load_currencies(path: &Path) -> Result<BTreeMap<String, String>, B
         .collect())
 }
 
+pub(crate) fn ledger_account(
+    path: &Path,
+    code: &str,
+) -> Result<Option<(String, String)>, Box<dyn Error>> {
+    Ok(read(path)?
+        .rows
+        .remove(code)
+        .map(|account| (account.values[8].clone(), account.values[4].clone())))
+}
+
 pub(crate) fn load_by_ledger_account(
     path: &Path,
 ) -> Result<BTreeMap<String, Vec<(String, String)>>, Box<dyn Error>> {

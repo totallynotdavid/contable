@@ -6,6 +6,7 @@ use std::{
     path::Path,
 };
 
+pub mod carga_inicial;
 pub mod estados_cuenta;
 pub mod movimientos_contables;
 pub mod proceso;
