@@ -437,8 +437,8 @@ typst compile --root / \
 The CSV keeps the validated initial-entry columns and includes only rows in the
 selected ranges. The date range uses the accounting `date` column; the manual
 does not identify which date field the legacy report filters. The Typst report
-prints the same rows in landscape orientation. Reports for manually selected
-movements and bank-statement movements in §10.2.9 are not implemented yet.
+prints the same rows in landscape orientation. The report for movements
+selected for manual reconciliation in §10.2.9 remains unimplemented.
 
 Print accounting movements that remain pending after the latest definitive
 reconciliation:
@@ -460,6 +460,26 @@ rows, and filters bank and voucher-date ranges inclusively. The manual does not
 identify the date field used by the legacy report. Voucher date is the native
 filter because this option reports accounting movements. Legacy field and
 layout parity remain unverified.
+
+Print bank-statement movements in an inclusive bank and movement-date range:
+
+```sh
+contable conciliacion reporte-documentos estado-cuenta \
+  bank-accounts.csv document-types.csv statements.csv \
+  statement-movements.csv reconciliation-history.csv \
+  011 011 2025-01-01 2025-01-31 > statement-movement-report.csv
+typst compile --root / \
+  --input data=/path/to/statement-movement-report.csv \
+  --input bank-start=011 --input bank-end=011 \
+  --input date-start=2025-01-01 --input date-end=2025-01-31 \
+  reports/movimientos-estado-cuenta-conciliacion.typ statement-movement-report.pdf
+```
+
+The report reuses `conciliacion consultas movimientos-estado-banco`, retaining
+its validated statement details and latest reconciliation situation. It filters
+the bank and the statement movement's `date` inclusively. The manual specifies
+the report option and filters but not its legacy columns or layout; parity is
+unverified.
 
 Use this file to seed the first comparison for a bank. Pass a reconciliation
 history file even when it contains only the header:

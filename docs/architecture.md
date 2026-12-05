@@ -228,6 +228,11 @@ accounting movement situation from the latest matching history row. The
 movements by inclusive bank and voucher-date ranges. The
 [Typst report](../reports/movimientos-pendientes-conciliacion.typ) renders the
 filtered CSV; the manual does not identify the legacy date field or layout.
+The same child uses `movimientos_estado_banco` to filter validated bank
+statement movements by their statement date and bank range, retaining each
+movement's latest reconciliation situation. The
+[Typst report](../reports/movimientos-estado-cuenta-conciliacion.typ) renders
+those rows. Legacy report layout remains unverified.
 [reportes.rs](../src/contabilidad/conciliacion/reportes.rs) uses bank registry
 currencies and each bank's latest definitive rows for the cancellation report;
 the [cancelacion-documentos.typ](../reports/cancelacion-documentos.typ)
