@@ -239,6 +239,32 @@ not persist a control status or reconcile anything. The manual specifies month
 selection for accumulation but does not define stored status values or the
 meaning of legacy `BC_IMPORTB`; those fields are not inferred.
 
+Correct the accumulated movement's document type, number, or date using its
+bank, month, voucher date, subjournal, voucher and sequence key:
+
+```sh
+contable conciliacion movimientos corregir \
+  accounting-bank-movements.csv document-types.csv \
+  011 2025-01 2025-01-15 01 000002 0001 ND AB-19 2025-01-13 \
+  > accounting-bank-movements-corrected.csv
+```
+
+The selected row changes while the other movement fields remain intact:
+
+```csv
+bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount
+011,2025-01,2025-01-15,01,000002,0001,10401,MN,H,ND,AB-19,2025-01-13,150.00
+```
+
+Pass `-` for a document field that should stay unchanged. Pass an empty quoted
+argument (`''`) to clear the document date. At least one supplied field must
+change. A replacement document type must be one of the supported Table 15 bank
+types and keep the movement's debit or credit side. The command requires one
+matching movement, rejects duplicate keys, writes a complete CSV to standard
+output, and leaves the input unchanged. The manual permits changing document
+type, number, and/or date; this CSV transform does not persist legacy control
+state or verify screen-level behavior.
+
 Compare one monthly bank statement against its accumulated accounting
 movements:
 

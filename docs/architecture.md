@@ -61,6 +61,10 @@ Its `movimientos_contables` child derives the selected month's bank-ledger rows
 from validated journal CSV, using the configured bank ledger account and Table
 15 side. It emits a CSV instead of persisting legacy reconciliation state;
 currency conversion and ambiguous bank-to-ledger mappings remain unsupported.
+The `corregir` command changes a selected accumulated movement's Table 15
+document type, number, or document date in a derived CSV. It checks that the
+movement key is unique and that a replacement type keeps the accounting side;
+it does not persist legacy reconciliation state.
 Its `proceso` child compares one validated bank statement with those accounting
 movements. It first applies the optional manual-pairs CSV, after checking each
 pair's selectors, uniqueness, amount, side, and pending status. It then runs the
