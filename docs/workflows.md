@@ -1140,6 +1140,25 @@ years in that file before deleting. Cost-center commands write a new CSV and
 leave their input unchanged. Pass `-` as the transfer table when the optional
 table is not used.
 
+Emit the monthly cost-center summary by Table 12 rubric:
+
+```sh
+contable ctcost07 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  account-formats.csv centers.csv 2025-01 MN 010 099 > costs-by-rubric.csv
+typst compile --root / \
+  --input data=/path/to/costs-by-rubric.csv \
+  --input month=2025-01 --input currency=MN \
+  --input center-start=010 --input center-end=099 \
+  reports/ctcost07.typ costs-by-rubric.pdf
+```
+
+The month must be consolidated. Select `MN` or `US` and existing inclusive
+cost-center endpoints. The CSV aggregates journal debit and credit by center
+and the account's Table 12 `cost_format`. It leaves both sides separate. The
+manual describes the report at rubric level; the recovered index also includes
+the account code, but the exact legacy subtotal and sign presentation are not
+verified.
+
 Maintain the optional transfer table described in section 4.5:
 
 ```csv
