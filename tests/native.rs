@@ -1234,18 +1234,29 @@ fn consulta_y_elimina_comprobante_por_subdiario() {
     ));
     fs::create_dir(&dir).unwrap();
     let periods = dir.join("periods.csv");
+    let states = dir.join("states.csv");
     let journal = dir.join("journal.csv");
+    let journal_new = dir.join("journal-new.csv");
+    let states_new = dir.join("states-new.csv");
     let original = "date,subjournal,voucher,account\n2024-03-01,01,001,101\n2024-03-01,01,001,201\n2024-03-01,02,001,301\n";
     fs::write(&periods, "month,status\n").unwrap();
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-01,01,001,P,\n2024-03-01,02,001,P,\n",
+    )
+    .unwrap();
     fs::write(&journal, original).unwrap();
     let run = |action: &str, sub: &str| {
-        Command::new(env!("CARGO_BIN_EXE_contable"))
-            .args(["comprobantes", action])
-            .args((action == "eliminar").then_some(periods.as_path()))
-            .arg(&journal)
-            .args([sub, "001"])
-            .output()
-            .unwrap()
+        let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+        command.args(["comprobantes", action]);
+        if action == "eliminar" {
+            command.arg(&periods).arg(&states);
+        }
+        command.arg(&journal).args([sub, "001"]);
+        if action == "eliminar" {
+            command.arg(&journal_new).arg(&states_new);
+        }
+        command.output().unwrap()
     };
     let result = run("consultar", "01");
     assert!(result.status.success());
@@ -1255,9 +1266,15 @@ fn consulta_y_elimina_comprobante_por_subdiario() {
     );
     let result = run("eliminar", "01");
     assert!(result.status.success());
-    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(result.stdout.is_empty());
+    let text = fs::read_to_string(&journal_new).unwrap();
     assert!(!text.contains("01,001,") && text.contains("02,001,301"));
+    assert_eq!(
+        fs::read_to_string(&states_new).unwrap(),
+        "date,subjournal,voucher,status,finalized_hash\n2024-03-01,02,001,P,\n"
+    );
     assert_eq!(fs::read_to_string(&journal).unwrap(), original);
+    assert!(fs::read_to_string(&states).unwrap().contains("01,001,P"));
     let result = run("eliminar", "03");
     assert!(!result.status.success());
     assert!(result.stdout.is_empty());
@@ -1790,8 +1807,11 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
     let closed_delete = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "eliminar"])
         .arg(&periods)
+        .arg(&pending_closed)
         .arg(&journal)
         .args(["01", "1"])
+        .arg(dir.join("journal-deleted.csv"))
+        .arg(dir.join("states-deleted.csv"))
         .output()
         .unwrap();
     assert!(!closed_delete.status.success());
