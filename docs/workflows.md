@@ -1510,6 +1510,27 @@ report's line spacing.
 The commands write CSV to standard output and leave their inputs unchanged.
 They maintain the closing rules but do not generate closing vouchers.
 
+Import the Table 55 settings for exchange-difference regularization and build
+the first-stage candidate file after consolidating the selected month:
+
+```sh
+contable asientos-diferencia-cambio importar CTG.csv > exchange-difference-parameters.csv
+contable asientos-diferencia-cambio generar-diferencia \
+  periods.csv states.csv journal.csv accounts.csv rates.csv \
+  exchange-difference-parameters.csv 2024-03 > exchange-difference-candidates.csv
+```
+
+The importer keeps active Table 55 account, subjournal, gain, and loss settings.
+Candidate generation requires the configured subjournal 55 and valid posting
+accounts. It verifies consolidated months, finalized voucher hashes, balances,
+and required exchange rates. It groups selected accounts at their configured
+balance level and lists rows whose chart reference currency has a zero balance
+while the other currency has a nonzero balance. The output is a CSV work file
+for review. It does not generate the regularization voucher; the manual does
+not define the gain/loss calculation or the generated line details. Legacy
+parity is unverified, including the use of the chart's reference currency as
+the account's original currency.
+
 Check the documented prerequisites for an opening entry:
 
 ```sh
