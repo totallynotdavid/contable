@@ -115,6 +115,34 @@ fn balance_ocho_report(
     command.output().unwrap()
 }
 
+fn sumas_saldos_report(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    currency: &str,
+    include_order: &str,
+    centers: Option<&Path>,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["sumas-saldos"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(month)
+        .arg(currency)
+        .arg(include_order);
+    if let Some(centers) = centers {
+        command.arg(centers);
+    }
+    command.output().unwrap()
+}
+
 fn available(tool: &str, args: &[&str]) -> bool {
     Command::new(tool)
         .args(args)
@@ -147,6 +175,31 @@ fn compile_ocho_report(data: &Path, month: &str, currency: &str, pdf: &Path) -> 
         .arg(format!("currency={currency}"))
         .arg(format!(
             "{}/reports/balance-comprobacion-ocho.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+fn compile_sumas_saldos_report(
+    data: &Path,
+    month: &str,
+    currency: &str,
+    include_order: &str,
+    pdf: &Path,
+) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg("--input")
+        .arg(format!("month={month}"))
+        .arg("--input")
+        .arg(format!("currency={currency}"))
+        .arg("--input")
+        .arg(format!("include-order={include_order}"))
+        .arg(format!(
+            "{}/reports/sumas-saldos.typ",
             env!("CARGO_MANIFEST_DIR")
         ))
         .arg(pdf)
@@ -190,7 +243,14 @@ fn emits_cumulative_balances_only_after_consolidation() {
     fs::write(&centers, "code,name\n").unwrap();
     fs::write(
         &accounts,
-        "code,name,type\n101,Cash,A\n201,Liability,P\n301,Sales,G\n",
+        concat!(
+            "code,name,type,balance_sheet_format,income_function_format,income_nature_format,cost_format\n",
+            "101,Cash,A,10,,,\n",
+            "201,Liability,P,20,,,\n",
+            "301,Sales,G,,11,13,12\n",
+            "401,Order debit,O,,,,\n",
+            "402,Order credit,O,,,,\n",
+        ),
     )
     .unwrap();
     fs::write(
@@ -210,6 +270,8 @@ fn emits_cumulative_balances_only_after_consolidation() {
             "2024-02-02,01,000001,MN,301,H,40.00\n",
             "2024-03-02,01,000002,MN,101,H,25.00\n",
             "2024-03-02,01,000002,MN,301,D,25.00\n",
+            "2024-03-02,01,000002,MN,401,D,5.00\n",
+            "2024-03-02,01,000002,MN,402,H,5.00\n",
         ),
     )
     .unwrap();
@@ -466,6 +528,60 @@ fn emits_cumulative_balances_only_after_consolidation() {
         String::from_utf8_lossy(&unsupported_eight_currency.stderr)
             .contains("currency must be MN or US")
     );
+    let sumas_without_order = sumas_saldos_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "N", None,
+    );
+    assert!(
+        sumas_without_order.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sumas_without_order.stderr)
+    );
+    let sumas_without_order_csv = String::from_utf8(sumas_without_order.stdout).unwrap();
+    assert_eq!(
+        sumas_without_order_csv,
+        concat!(
+            "account,name,type,balance_sheet_format,income_function_format,income_nature_format,cost_format,currency,debit,credit,debit_balance,credit_balance\n",
+            "101,Cash,A,10,,,,MN,140.00,25.00,115.00,0.00\n",
+            "201,Liability,P,20,,,,MN,0.00,100.00,0.00,100.00\n",
+            "301,Sales,G,,11,13,12,MN,25.00,40.00,0.00,15.00\n",
+        )
+    );
+    let sumas_with_order = sumas_saldos_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "S", None,
+    );
+    assert!(
+        sumas_with_order.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sumas_with_order.stderr)
+    );
+    let sumas_with_order_csv = String::from_utf8(sumas_with_order.stdout).unwrap();
+    assert!(sumas_with_order_csv.starts_with(&sumas_without_order_csv));
+    assert!(sumas_with_order_csv.contains("401,Order debit,O,,,,,MN,5.00,0.00,5.00,0.00\n"));
+    assert!(sumas_with_order_csv.contains("402,Order credit,O,,,,,MN,0.00,5.00,0.00,5.00\n"));
+    let sumas_with_centers = sumas_saldos_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-03",
+        "MN",
+        "N",
+        Some(&centers),
+    );
+    assert!(sumas_with_centers.status.success());
+    assert_eq!(
+        String::from_utf8(sumas_with_centers.stdout).unwrap(),
+        sumas_without_order_csv
+    );
+    let invalid_order_option = sumas_saldos_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-03", "MN", "X", None,
+    );
+    assert!(!invalid_order_option.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_order_option.stderr)
+            .contains("include-order must be S or N")
+    );
     let currencies = balance_monedas_report(
         &periods, &states, &journal, &accounts, &rates, "2024-02", None, None,
     );
@@ -604,6 +720,31 @@ fn emits_cumulative_balances_only_after_consolidation() {
                 "Cuenta principal: 20",
                 "101",
                 "201",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+        }
+        let sumas_data = dir.join("sumas-saldos.csv");
+        fs::write(&sumas_data, sumas_with_order_csv.as_bytes()).unwrap();
+        let sumas_pdf = dir.join("sumas-saldos.pdf");
+        let sumas_render =
+            compile_sumas_saldos_report(&sumas_data, "2024-03", "MN", "S", &sumas_pdf);
+        assert!(
+            sumas_render.status.success(),
+            "{}",
+            String::from_utf8_lossy(&sumas_render.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&sumas_pdf);
+            for expected in [
+                "Sumas y saldos",
+                "Cuenta registral",
+                "Cuentas de orden: incluidas",
+                "Balance",
+                "Función",
+                "Naturaleza",
+                "Order debit",
+                "401",
             ] {
                 assert!(text.contains(expected), "missing {expected:?} in {text}");
             }
