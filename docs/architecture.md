@@ -27,7 +27,11 @@ the contributing months and derives account balances from finalized journal
 rows on demand. It writes a cumulative CSV for the requested month and does not
 store a separate balance table. Account range and currency filters narrow the
 emitted rows. The consolidation commands do not generate automatic destination
-entries. [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
+entries. The `nivel` inquiry groups cumulative totals by two, three, or four
+leading account digits, requires the matching `X` title account, and renders
+through [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
+This grouping and layout have no verified legacy output comparison.
+[documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
 month-close run. Document reports use balance-level-3 accounts and retain each
