@@ -1727,6 +1727,35 @@ without adding format totals. The extended company-name option and Excel/Word
 exports are not implemented. Legacy arithmetic and visual parity remain
 unverified.
 
+Emit the account-register analysis with previous balance and selected-month
+movement:
+
+```sh
+contable balance-general analisis periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-03 MN 10 N \
+  > balance-general-analysis.csv
+typst compile --root / --input data=/tmp/balance-general-analysis.csv \
+  --input month=2024-03 --input currency=MN --input table=10 \
+  --input include-acm=N reports/balance-general-analisis.typ \
+  /tmp/balance-general-analysis.pdf
+```
+
+The month must be consolidated. The report selects Table 10 or Table 20 and
+emits accounts with activity in the selected fiscal year that have a matching
+format assignment. `N` excludes accounts marked `inflation_adjustment=S`; `S`
+includes them. For January, subjournal `00` is the previous balance and other
+January entries are the month's movement. Later months carry the selected
+fiscal year's earlier entries into the previous balance. The CSV keeps debit
+and credit balances and monthly movements separate. Append a cost-center CSV
+after `S|N` when the journal uses centers;
+append `--references ANNEXES DOCUMENT_TYPES` after the center when chart
+settings require those catalogs.
+
+This preserves the manual's opening-balance case and ACM filter. It does not
+infer format subtotals or the legacy report's signed display. The extended
+company-name option, Excel/Word exports, and legacy arithmetic/layout parity
+remain unimplemented or unverified.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 
