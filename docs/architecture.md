@@ -55,6 +55,10 @@ deletion, and validates new voucher subjournals. The validator recognizes the
 manual-listed codes as built-ins if an export omits one; it does not add a
 synthetic row to the catalog. Automatic numbering accepts the same one- or
 two-character alphanumeric codes.
+[numeracion_comprobantes.rs](../src/contabilidad/numeracion_comprobantes.rs)
+validates maintained and existing counters against that catalog, and
+[comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog
+when it assigns numbers during automatic registration.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
