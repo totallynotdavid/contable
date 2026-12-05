@@ -1756,6 +1756,35 @@ infer format subtotals or the legacy report's signed display. The extended
 company-name option, Excel/Word exports, and legacy arithmetic/layout parity
 remain unimplemented or unverified.
 
+Emit the general balance through each month of the fiscal year up to the
+selected month:
+
+```sh
+contable balance-general doce-meses periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-06 MN 10 S 80 > balance-12.csv
+typst compile --root / --input data=balance-12.csv \
+  --input month=2024-06 --input currency=MN --input table=10 \
+  --input measure=S --input form=80 \
+  reports/balance-general-doce-meses.typ balance-12.pdf
+```
+
+The selected month needs a `P` or `D` consolidation record. Choose Table `10`
+or `20`, currency `MN` or `US`, measure `S` for each month's ending balance or
+`M` for monthly net movement, and form `80` or `132`. Values are signed (debit
+positive, credit negative). January subjournal `00` supplies the initial
+balance; other January entries are movement. Contable emits `A` and `P`
+accounts with a matching format assignment. Table 10 uses
+`balance_sheet_format`; Table 20 uses `alternate_balance_sheet_format`, joined
+to the format catalog. The 80-column Typst layout places January–June and
+July–selection on separate pages; 132 columns keeps the selected months
+together. Append a cost-center CSV after the form when the journal uses
+centers; append `--references ANNEXES DOCUMENT_TYPES` after the center when
+chart settings require those catalogs. Pass `-` when no centers apply.
+
+Format subtotals, the manual's extended company-name option, and direct legacy
+output comparison remain unresolved. Typst replaces the legacy print and
+spreadsheet output paths.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 

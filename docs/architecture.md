@@ -378,6 +378,11 @@ emits prior balance, selected-month movement, and current balance by account,
 with the manual's January opening and optional ACM rules. Its Typst template
 [balance-general-analisis.typ](../reports/balance-general-analisis.typ) renders
 the workpaper; subtotals and legacy presentation parity remain unverified.
+[balance_general_doce_meses.rs](../src/contabilidad/balance_general_doce_meses.rs)
+builds an annual opening balance and monthly CSV workpaper. Its Typst template
+[balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
+renders the workpaper. The invocation and CSV behavior are in
+[workflows](workflows.md#emit-the-general-balance-through-each-month-of-the-fiscal-year-up-to-the-selected-month).
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
 annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
