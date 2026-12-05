@@ -133,6 +133,16 @@ struct ValidatedMovements {
     totals: BTreeMap<(String, String), MovementTotals>,
 }
 
+pub(super) struct QueryMovement {
+    pub(super) bank: String,
+    pub(super) statement: String,
+    pub(super) item: String,
+    pub(super) date: String,
+    pub(super) document: String,
+    pub(super) side: String,
+    pub(super) amount: i128,
+}
+
 #[derive(Clone, Copy, Default)]
 struct MovementTotals {
     count: usize,
@@ -859,6 +869,31 @@ fn read_movements(
         rows.insert(key, (movement, side));
     }
     Ok(ValidatedMovements { rows, totals })
+}
+
+pub(super) fn movements_for_query(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+) -> Result<Vec<QueryMovement>, Box<dyn Error>> {
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let validated = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let movements = validated
+        .rows
+        .into_values()
+        .map(|(movement, side)| QueryMovement {
+            bank: movement.bank,
+            statement: movement.statement,
+            item: movement.item,
+            date: movement.date,
+            document: format!("{}-{}", movement.document_type, movement.document_number),
+            side,
+            amount: movement.amount,
+        })
+        .collect();
+    Ok(movements)
 }
 
 fn write_movements(
