@@ -72,7 +72,10 @@ validated Table 15 movement details. The
 header and movement rows as a printable report.
 Statement-movement add, modify, and delete commands validate rows against the
 selected monthly statement and Table 15 types, then emit a replacement movement
-CSV. They do not change header totals.
+CSV. New rows start in situation `P`; the separate `situacion` command changes a
+row to `P` (pending) or `R` (for manual reconciliation). Eight-column movement
+CSVs remain readable as `P`, and writes use the nine-column schema. The detail
+report includes each movement's situation.
 Its `movimientos_contables` child derives the selected month's bank-ledger rows
 from validated journal CSV, using the configured bank ledger account and Table
 15 side. It emits a CSV instead of persisting legacy reconciliation state;
@@ -86,8 +89,11 @@ CSV so the month can be accumulated again after voucher edits. It validates
 that each row's voucher date belongs to its accounting month.
 Its `proceso` child compares one validated bank statement with those accounting
 movements. It first applies the optional manual-pairs CSV, after checking each
-pair's selectors, uniqueness, amount, side, and pending status. It then runs the
-automatic matcher on the remaining movements. It cancels only mutually unique
+pair's selectors, uniqueness, amount, side, and pending status. It excludes
+statement items in situation `R` from automatic matching and reports unmatched
+ones as `REQUIERE_MANUAL`; manual pairs can select them. Definitive history
+stores each statement situation so unmatched `R` items retain it when carried
+forward. It cancels only mutually unique
 matches and leaves duplicates pending. For non-cheques it uses document date,
 a native choice because the manual does not identify which accounting date
 field the legacy matcher reads. It also requires debit/credit side equality.
@@ -100,7 +106,9 @@ December run. Carried
 statement items keep a stable `CF:` identifier so manual pairs can select them
 without colliding with current statement item numbers; that prefix is reserved.
 The [estado.rs](../src/contabilidad/conciliacion/estado.rs) child owns the
-history transitions. `definitivo` appends `RUN` and `ROW` snapshot records;
+history transitions. It reads the prior 23-column history with statement
+situation defaulted to `P`, and writes the current 24-column schema.
+`definitivo` appends `RUN` and `ROW` snapshot records;
 `desconciliar` removes selected snapshots and may retain manual matches as
 `MANUAL` records; undoing all runs with `N` removes retained manual records.
 `transferir_pendientes` appends a `TRANSFER` record only when the latest run is
