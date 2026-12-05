@@ -49,6 +49,19 @@ struct Entry {
     amount: i128,
 }
 
+pub(super) struct ComparisonMovement {
+    pub(super) date: String,
+    pub(super) voucher: String,
+    pub(super) sequence: String,
+    pub(super) account: String,
+    pub(super) currency: String,
+    pub(super) side: String,
+    pub(super) document_type: String,
+    pub(super) document_number: String,
+    pub(super) document_date: String,
+    pub(super) amount: i128,
+}
+
 fn digits(value: &str, len: usize) -> bool {
     value.len() == len && value.bytes().all(|byte| byte.is_ascii_digit())
 }
@@ -165,6 +178,29 @@ fn read(path: &Path) -> Result<BTreeMap<Key, Entry>, Box<dyn Error>> {
         insert(&mut entries, key, entry).map_err(|error| format!("row {row_number}: {error}"))?;
     }
     Ok(entries)
+}
+
+pub(super) fn para_comparar(
+    path: &Path,
+    bank: &str,
+) -> Result<Vec<ComparisonMovement>, Box<dyn Error>> {
+    Ok(read(path)?
+        .into_iter()
+        .filter_map(|((entry_bank, voucher, sequence), entry)| {
+            (entry_bank == bank).then_some(ComparisonMovement {
+                date: entry.date,
+                voucher,
+                sequence,
+                account: entry.account,
+                currency: entry.currency,
+                side: entry.side,
+                document_type: entry.document_type,
+                document_number: entry.document_number,
+                document_date: entry.document_date,
+                amount: entry.amount,
+            })
+        })
+        .collect())
 }
 
 fn insert(
