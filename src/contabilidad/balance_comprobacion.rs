@@ -16,6 +16,14 @@ struct Totals {
     credit: i128,
 }
 
+#[derive(Default)]
+struct AccountCurrencyTotals {
+    name: String,
+    kind: String,
+    mn: Totals,
+    us: Totals,
+}
+
 #[derive(Clone, Copy, Default)]
 pub struct Filters<'a> {
     pub account_start: Option<&'a str>,
@@ -61,6 +69,131 @@ pub fn emitir(
     )?;
     let totals = acumular(&journal_data, month)?;
     escribir(totals, &account_names, &account_settings, filters, out)
+}
+
+pub fn emitir_monedas(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    account_start: Option<&str>,
+    account_end: Option<&str>,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut detail = Vec::new();
+    emitir(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        Filters {
+            account_start,
+            account_end,
+            currency: None,
+        },
+        cost_centers,
+        annexes,
+        document_types,
+        &mut detail,
+    )?;
+
+    let mut reader = csv::Reader::from_reader(detail.as_slice());
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "account")?;
+    let name = column(&headers, "name")?;
+    let kind = column(&headers, "type")?;
+    let currency = column(&headers, "currency")?;
+    let debit = column(&headers, "debit")?;
+    let credit = column(&headers, "credit")?;
+    let mut totals = BTreeMap::<String, AccountCurrencyTotals>::new();
+    for row in reader.records() {
+        let row = row?;
+        let account_totals =
+            totals
+                .entry(row[account].to_owned())
+                .or_insert_with(|| AccountCurrencyTotals {
+                    name: row[name].to_owned(),
+                    kind: row[kind].to_owned(),
+                    ..AccountCurrencyTotals::default()
+                });
+        if account_totals.name != row[name] || account_totals.kind != row[kind] {
+            return Err(format!("inconsistent chart details for account {}", &row[account]).into());
+        }
+        let currency_totals = match &row[currency] {
+            "MN" => &mut account_totals.mn,
+            "US" => &mut account_totals.us,
+            value => return Err(format!("unsupported balance currency {value}").into()),
+        };
+        currency_totals.debit = currency_totals
+            .debit
+            .checked_add(cents(&row[debit])?)
+            .ok_or("balance total overflow")?;
+        currency_totals.credit = currency_totals
+            .credit
+            .checked_add(cents(&row[credit])?)
+            .ok_or("balance total overflow")?;
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "account",
+        "name",
+        "type",
+        "mn_debit",
+        "mn_credit",
+        "mn_debit_balance",
+        "mn_credit_balance",
+        "us_debit",
+        "us_credit",
+        "us_debit_balance",
+        "us_credit_balance",
+    ])?;
+    for (account, totals) in totals {
+        let mn_net = totals
+            .mn
+            .debit
+            .checked_sub(totals.mn.credit)
+            .ok_or("balance difference overflow")?;
+        let mn_debit_balance = mn_net.max(0);
+        let mn_credit_balance = if mn_net < 0 {
+            mn_net.checked_neg().ok_or("balance difference overflow")?
+        } else {
+            0
+        };
+        let us_net = totals
+            .us
+            .debit
+            .checked_sub(totals.us.credit)
+            .ok_or("balance difference overflow")?;
+        let us_debit_balance = us_net.max(0);
+        let us_credit_balance = if us_net < 0 {
+            us_net.checked_neg().ok_or("balance difference overflow")?
+        } else {
+            0
+        };
+        writer.write_record([
+            account.as_str(),
+            totals.name.as_str(),
+            totals.kind.as_str(),
+            &money(totals.mn.debit),
+            &money(totals.mn.credit),
+            &money(mn_debit_balance),
+            &money(mn_credit_balance),
+            &money(totals.us.debit),
+            &money(totals.us.credit),
+            &money(us_debit_balance),
+            &money(us_credit_balance),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 pub fn emitir_por_nivel(

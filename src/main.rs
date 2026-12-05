@@ -106,6 +106,44 @@ fn emitir_balance_comprobacion(
     )
 }
 
+fn emitir_balance_comprobacion_monedas(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() > 12 {
+        return Err("balance reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let has_filters = references.map_or(matches!(args.len(), 11 | 12), |index| index >= 11);
+    let account_start = has_filters.then(|| args[9].to_string_lossy().into_owned());
+    let account_end = has_filters.then(|| args[10].to_string_lossy().into_owned());
+    let cost_center_index = if has_filters { 11 } else { 9 };
+    let cost_centers =
+        if args.get(cost_center_index).is_some() && references != Some(cost_center_index) {
+            optional_path(args, cost_center_index)
+        } else {
+            None
+        };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::balance_comprobacion::emitir_monedas(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &args[8].to_string_lossy(),
+        account_start.as_deref(),
+        account_end.as_deref(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_balance_comprobacion_nivel(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -1902,6 +1940,11 @@ fn main() {
             &args[10].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 9 | 10 | 11 | 12 | 13 | 14 | 15)
+        && args[1] == "balance-comprobacion"
+        && args[2] == "monedas"
+    {
+        emitir_balance_comprobacion_monedas(&args)
     } else if matches!(args.len(), 11 | 12 | 14 | 15)
         && args[1] == "balance-comprobacion"
         && args[2] == "nivel"
@@ -1950,6 +1993,9 @@ fn main() {
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!(
             "       contable asientos-fasb52 importar CTG.csv | contable asientos-fasb52 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
