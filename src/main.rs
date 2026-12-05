@@ -182,7 +182,7 @@ fn fields(bytes: &[u8]) -> Result<Vec<Field>, &'static str> {
 
 const CARGA_INICIAL_USAGE: &str = "contable conciliacion carga-inicial listar ENTRIES [QUERY] | contable conciliacion carga-inicial agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | contable conciliacion carga-inicial eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const MOVIMIENTOS_CONTABLES_USAGE: &str = "contable conciliacion movimientos corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|- | contable conciliacion movimientos eliminar MOVEMENTS YYYY-MM";
-const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
+const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::conciliacion::carga_inicial;
@@ -296,6 +296,14 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
                 io::stdout().lock(),
             )
         }
+        Some("transferir-pendientes") if args.len() == 6 => {
+            contabilidad::conciliacion::estado::transferir_pendientes(
+                Path::new(&args[3]),
+                &text(4),
+                &text(5),
+                io::stdout().lock(),
+            )
+        }
         Some("manuales") if args.len() == 7 && args[3] == "exportar" => {
             contabilidad::conciliacion::estado::exportar_manuales(
                 Path::new(&args[4]),
@@ -392,7 +400,7 @@ fn main() {
         && args[1] == "conciliacion"
         && matches!(
             args[2].to_str(),
-            Some("definitivo" | "desconciliar" | "manuales")
+            Some("definitivo" | "transferir-pendientes" | "desconciliar" | "manuales")
         )
     {
         estado_conciliacion(&args)
