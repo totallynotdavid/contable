@@ -25,6 +25,25 @@ const STATEMENT_VIEW_HEADERS: [&str; 9] = [
     "credits",
     "opening_balance",
 ];
+const STATEMENT_DETAIL_HEADERS: [&str; 17] = [
+    "record_type",
+    "bank",
+    "statement",
+    "currency",
+    "start_date",
+    "end_date",
+    "balance_date",
+    "opening_balance",
+    "charges",
+    "credits",
+    "item",
+    "date",
+    "reference",
+    "document_type",
+    "document_number",
+    "side",
+    "amount",
+];
 pub(super) const MOVEMENT_HEADERS: [&str; 8] = [
     "bank",
     "statement",
@@ -374,19 +393,15 @@ fn write_statement_view_row<W: Write>(
     ])
 }
 
-pub fn relacion(
-    bank_accounts_path: &Path,
-    statements_path: &Path,
+fn select_statements<'a>(
+    statements: &'a BTreeMap<(String, String), Statement>,
+    currencies: &BTreeMap<String, String>,
     selection: &str,
     range_start: &str,
     range_end: &str,
     date_start: &str,
     date_end: &str,
-    currency: &str,
-    out: impl Write,
-) -> Result<(), Box<dyn Error>> {
-    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
-    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+) -> Result<Vec<&'a Statement>, Box<dyn Error>> {
     let number_range = match selection {
         "numero" => {
             statement_number(range_start)?;
@@ -419,9 +434,6 @@ pub fn relacion(
     if date_start > date_end {
         return Err("report start date must not exceed its end".into());
     }
-    if !matches!(currency, "MN" | "US" | "-") {
-        return Err("currency must be MN, US, or -".into());
-    }
 
     let mut selected: Vec<_> = statements
         .values()
@@ -437,7 +449,6 @@ pub fn relacion(
             selected_by_range
                 && statement.end_date.as_str() >= date_start
                 && statement.end_date.as_str() <= date_end
-                && (currency == "-" || statement.currency == currency)
         })
         .collect();
     selected.sort_by(|left, right| {
@@ -451,11 +462,125 @@ pub fn relacion(
                 .then_with(|| left.number.cmp(&right.number))
         }
     });
+    Ok(selected)
+}
+
+pub fn relacion(
+    bank_accounts_path: &Path,
+    statements_path: &Path,
+    selection: &str,
+    range_start: &str,
+    range_end: &str,
+    date_start: &str,
+    date_end: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+    if !matches!(currency, "MN" | "US" | "-") {
+        return Err("currency must be MN, US, or -".into());
+    }
+
+    let selected = select_statements(
+        &statements,
+        &currencies,
+        selection,
+        range_start,
+        range_end,
+        date_start,
+        date_end,
+    )?;
+    let selected: Vec<_> = selected
+        .into_iter()
+        .filter(|statement| currency == "-" || statement.currency == currency)
+        .collect();
 
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(STATEMENT_VIEW_HEADERS)?;
     for statement in selected {
         write_statement_view_row(&mut writer, statement)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn imprimir(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    selection: &str,
+    range_start: &str,
+    range_end: &str,
+    date_start: &str,
+    date_end: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let selected = select_statements(
+        &statements,
+        &currencies,
+        selection,
+        range_start,
+        range_end,
+        date_start,
+        date_end,
+    )?;
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(STATEMENT_DETAIL_HEADERS)?;
+    for statement in selected {
+        let charges = statement.charges.map(money).unwrap_or_default();
+        let credits = statement.credits.map(money).unwrap_or_default();
+        let opening_balance = statement.opening_balance.map(money).unwrap_or_default();
+        writer.write_record([
+            "ESTADO",
+            statement.bank.as_str(),
+            statement.number.as_str(),
+            statement.currency.as_str(),
+            statement.start_date.as_str(),
+            statement.end_date.as_str(),
+            statement.end_date.as_str(),
+            opening_balance.as_str(),
+            charges.as_str(),
+            credits.as_str(),
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+        ])?;
+
+        let statement_start = (statement.bank.clone(), statement.number.clone(), 0);
+        let statement_end = (statement.bank.clone(), statement.number.clone(), u32::MAX);
+        for (_, (movement, side)) in movements.rows.range(statement_start..=statement_end) {
+            let amount = money(movement.amount);
+            writer.write_record([
+                "MOVIMIENTO",
+                movement.bank.as_str(),
+                movement.statement.as_str(),
+                statement.currency.as_str(),
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                movement.item.as_str(),
+                movement.date.as_str(),
+                movement.reference.as_str(),
+                movement.document_type.as_str(),
+                movement.document_number.as_str(),
+                side.as_str(),
+                amount.as_str(),
+            ])?;
+        }
     }
     writer.flush()?;
     Ok(())

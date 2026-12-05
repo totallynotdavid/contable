@@ -204,6 +204,30 @@ identify which statement date its date filter uses, so this command filters
 or `-` to include all currencies. The command writes a CSV with the derived
 bank currency. A header-only CSV renders an empty report.
 
+Print the selected statement headers with their movement details:
+
+```sh
+contable conciliacion estados imprimir \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  numero 000101 000201 2025-01-01 2025-02-28 > statement-detail.csv
+
+typst compile --root . --input data=../statement-detail.csv \
+  --input selection=numero --input range-start=000101 --input range-end=000201 \
+  --input date-start=2025-01-01 --input date-end=2025-02-28 \
+  reports/impresion-estados.typ statement-detail.pdf
+```
+
+Choose `numero` or `banco`. Number ranges use six-digit statement numbers;
+bank range endpoints must exist in the bank-account CSV. The manual does not
+identify which statement date its date filter uses, so this command selects
+headers by inclusive `balance_date` and includes every movement for each
+selected statement. It validates movement rows against the statement and Table
+15 CSVs before writing output. The output columns are
+`record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount`.
+Each statement has an `ESTADO` row; its `MOVIMIENTO` rows follow in numeric
+item order. Movement `side` comes from Table 15 (`D` or `H`). Initial
+statements without movements still appear with their opening balance.
+
 The statement columns are
 `bank,number,start_date,end_date,balance_date,charges,credits,opening_balance`.
 `balance_date` must equal `end_date` for both initial and monthly statements.
