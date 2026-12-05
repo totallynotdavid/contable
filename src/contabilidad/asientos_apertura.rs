@@ -33,7 +33,8 @@ pub fn validar(
     let prior_month = format!("{:04}-12", year - 1);
     let current_month = &opening_date[..7];
     periodos::validar_definitivo(prior_periods, &prior_month)?;
-    consolidacion::verificar_con_referencias(
+    consolidacion::verificar_meses_hasta(
+        prior_periods,
         prior_states,
         prior_journal,
         prior_accounts,
@@ -42,7 +43,6 @@ pub fn validar(
         prior_cost_centers,
         prior_annexes,
         prior_document_types,
-        std::io::sink(),
     )?;
     periodos::validar_abierto(current_periods, current_month)?;
 
