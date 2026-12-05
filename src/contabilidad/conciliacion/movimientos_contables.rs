@@ -26,6 +26,18 @@ pub(super) const HEADERS: [&str; 13] = [
     "amount",
 ];
 
+pub struct Correction {
+    pub bank: String,
+    pub month: String,
+    pub date: String,
+    pub subjournal: String,
+    pub voucher: String,
+    pub sequence: String,
+    pub document_type: Option<String>,
+    pub document_number: Option<String>,
+    pub document_date: Option<String>,
+}
+
 struct Movement {
     bank: String,
     date: String,
@@ -256,6 +268,122 @@ pub fn acumular(
     writer.write_record(HEADERS)?;
     for movement in movements {
         movement.write(month, &mut writer)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn corregir(
+    path: &Path,
+    document_types_path: &Path,
+    correction: &Correction,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_month(&correction.month)?;
+    if !comprobantes::valid_date(&correction.date)
+        || correction.date.get(..7) != Some(correction.month.as_str())
+    {
+        return Err("voucher date must be a valid date in the selected month".into());
+    }
+    if [
+        correction.bank.as_str(),
+        correction.subjournal.as_str(),
+        correction.voucher.as_str(),
+        correction.sequence.as_str(),
+    ]
+    .iter()
+    .any(|value| value.is_empty())
+    {
+        return Err("accounting movement key fields cannot be empty".into());
+    }
+    if correction.document_type.is_none()
+        && correction.document_number.is_none()
+        && correction.document_date.is_none()
+    {
+        return Err("at least one document field must change".into());
+    }
+    if correction
+        .document_number
+        .as_deref()
+        .is_some_and(str::is_empty)
+    {
+        return Err("document number cannot be empty".into());
+    }
+    if correction
+        .document_date
+        .as_deref()
+        .is_some_and(|date| !date.is_empty() && !comprobantes::valid_date(date))
+    {
+        return Err("document date must be empty or a valid YYYY-MM-DD date".into());
+    }
+    if correction
+        .document_type
+        .as_deref()
+        .is_some_and(|document_type| {
+            !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type)
+        })
+    {
+        return Err("unsupported bank document type".into());
+    }
+
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(HEADERS) {
+        return Err("invalid accounting bank movement columns".into());
+    }
+    let mut entries = Vec::new();
+    let mut found = false;
+    for record in reader.records() {
+        let mut row: Vec<String> = record?.iter().map(str::to_owned).collect();
+        if row[0] == correction.bank
+            && row[1] == correction.month
+            && row[2] == correction.date
+            && row[3] == correction.subjournal
+            && row[4] == correction.voucher
+            && row[5] == correction.sequence
+        {
+            if found {
+                return Err("accounting movement key is not unique".into());
+            }
+            let mut changed = false;
+            if let Some(document_type) = &correction.document_type {
+                let side = document_sides
+                    .get(document_type)
+                    .ok_or_else(|| format!("unknown Table 15 document type {document_type}"))?;
+                if row[8] != *side {
+                    return Err(format!(
+                        "document type {document_type} side {side} differs from accounting side {}",
+                        row[8]
+                    )
+                    .into());
+                }
+                changed |= row[9] != *document_type;
+                row[9] = document_type.clone();
+            }
+            if let Some(document_number) = &correction.document_number {
+                changed |= row[10] != *document_number;
+                row[10] = document_number.clone();
+            }
+            if let Some(document_date) = &correction.document_date {
+                changed |= row[11] != *document_date;
+                row[11] = document_date.clone();
+            }
+            if !changed {
+                return Err("at least one document field must change".into());
+            }
+            found = true;
+        }
+        entries.push(row);
+    }
+    if !found {
+        return Err("accounting bank movement was not found".into());
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(HEADERS)?;
+    for row in entries {
+        writer.write_record(row)?;
     }
     writer.flush()?;
     Ok(())
