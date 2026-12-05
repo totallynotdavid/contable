@@ -57,6 +57,7 @@ fn imports_accounts_and_checks_a_native_journal() {
             "code",
             "name",
             "type",
+            "requires_cost_center",
             "balance_level",
             "annex_type",
             "reference_annex_type",
@@ -65,11 +66,19 @@ fn imports_accounts_and_checks_a_native_journal() {
             "requires_document_reference_2",
             "reference_currency",
             "bank_reconciliation",
+            "requires_area",
+            "inflation_adjustment",
+            "balance_sheet_format",
+            "income_function_format",
+            "income_nature_format",
+            "cost_format",
         ])
     );
     assert_eq!(
         imported_csv.records().next().unwrap().unwrap(),
-        csv::StringRecord::from(vec!["101", "Caja", "A", "1", "", "", "", "", "", "", "",])
+        csv::StringRecord::from(vec![
+            "101", "Caja", "A", "", "1", "", "", "", "", "", "", "", "", "", "", "", "", "",
+        ])
     );
     fs::write(&accounts, imported.stdout).unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -145,7 +154,7 @@ fn imports_and_configures_chart_reference_controls() {
     let types = dir.join("types.csv");
     fs::write(
         &legacy,
-        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PVCONBAN,PFORBAL\nfalse,101,Caja,A,3,C,,S,N,,MN,N,01\nfalse,201,Pasivo,P,2,,C,S,N,,US,S,02\nfalse,301,Resumen,X,,,,N,N,,,N,03\ntrue,999,Borrada,X,3,C,,S,N,,MN,N,99\n",
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVANEXO2,PVDOCREF,PVFECVEN,PVDOCRE2,PMONREF,PVCONBAN,PVCENCOS,PVAREA,PVCTAAJU,PFORBAL,PFORGYP,PFORGNA,PFORRE1\nfalse,10101,Caja,A,3,C,,S,N,,MN,N,N,S,S,01,,,\nfalse,201,Pasivo,P,2,,C,S,N,,US,S,S,N,N,02,,,\nfalse,301,Resumen,X,,,,N,N,,,N,N,N,N,03,,,\ntrue,999,Borrada,X,3,C,,S,N,,MN,N,N,N,N,99,,,\n",
     )
     .unwrap();
     fs::write(&types, "code,name\nC,Clientes\nP,Proveedores\n").unwrap();
@@ -164,7 +173,7 @@ fn imports_and_configures_chart_reference_controls() {
     let rows: Vec<_> = imported_csv.records().map(Result::unwrap).collect();
     assert_eq!(rows.len(), 3);
     let control = |name: &str| headers.iter().position(|header| header == name).unwrap();
-    let legacy_format = control("legacy_PFORBAL");
+    let balance_format = control("balance_sheet_format");
     assert_eq!(
         [
             &rows[0][control("balance_level")],
@@ -172,13 +181,19 @@ fn imports_and_configures_chart_reference_controls() {
             &rows[0][control("requires_document_reference")],
             &rows[0][control("reference_currency")],
             &rows[0][control("bank_reconciliation")],
-            &rows[0][legacy_format],
+            &rows[0][control("requires_area")],
+            &rows[0][control("inflation_adjustment")],
+            &rows[0][balance_format],
         ],
-        ["3", "C", "S", "MN", "N", "01"]
+        ["3", "C", "S", "MN", "N", "S", "S", "01"]
     );
+    assert_eq!(&rows[0][control("requires_cost_center")], "false");
     assert_eq!(&rows[1][control("balance_level")], "2");
     assert_eq!(&rows[1][control("annex_type")], "");
     assert_eq!(&rows[1][control("bank_reconciliation")], "S");
+    assert_eq!(&rows[1][control("requires_area")], "N");
+    assert_eq!(&rows[1][control("inflation_adjustment")], "N");
+    assert_eq!(&rows[1][control("requires_cost_center")], "true");
     fs::write(&accounts, imported.stdout).unwrap();
 
     let configured = Command::new(env!("CARGO_BIN_EXE_contable"))
@@ -187,7 +202,7 @@ fn imports_and_configures_chart_reference_controls() {
             "configurar-control",
             accounts.to_str().unwrap(),
             types.to_str().unwrap(),
-            "101",
+            "10101",
             "2",
             "P",
             "C",
@@ -195,6 +210,8 @@ fn imports_and_configures_chart_reference_controls() {
             "S",
             "N",
             "US",
+            "N",
+            "S",
             "N",
         ])
         .output()
@@ -217,7 +234,9 @@ fn imports_and_configures_chart_reference_controls() {
     assert_eq!(&row[control_index(&headers, "requires_due_date")], "S");
     assert_eq!(&row[control_index(&headers, "reference_currency")], "US");
     assert_eq!(&row[control_index(&headers, "bank_reconciliation")], "N");
-    assert_eq!(&row[control_index(&headers, "legacy_PFORBAL")], "01");
+    assert_eq!(&row[control_index(&headers, "requires_area")], "S");
+    assert_eq!(&row[control_index(&headers, "inflation_adjustment")], "N");
+    assert_eq!(&row[control_index(&headers, "balance_sheet_format")], "01");
 
     let invalid = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args([
@@ -225,7 +244,7 @@ fn imports_and_configures_chart_reference_controls() {
             "configurar-control",
             accounts.to_str().unwrap(),
             types.to_str().unwrap(),
-            "101",
+            "10101",
             "3",
             "C",
             "-",
@@ -233,6 +252,8 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "N",
             "MN",
+            "N",
+            "S",
             "N",
         ])
         .output()
@@ -250,7 +271,7 @@ fn imports_and_configures_chart_reference_controls() {
             "configurar-control",
             accounts.to_str().unwrap(),
             types.to_str().unwrap(),
-            "101",
+            "10101",
             "2",
             "-",
             "-",
@@ -258,6 +279,8 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "N",
             "MN",
+            "N",
+            "N",
             "N",
         ])
         .output()
@@ -267,6 +290,33 @@ fn imports_and_configures_chart_reference_controls() {
     assert!(
         String::from_utf8_lossy(&missing_annex.stderr)
             .contains("balance levels 2 and 3 require an annex type")
+    );
+
+    let invalid_area = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "plan-cuentas",
+            "configurar-control",
+            accounts.to_str().unwrap(),
+            types.to_str().unwrap(),
+            "201",
+            "-",
+            "-",
+            "-",
+            "N",
+            "N",
+            "N",
+            "-",
+            "N",
+            "S",
+            "N",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(invalid_area.status.code(), Some(1));
+    assert!(invalid_area.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&invalid_area.stderr)
+            .contains("area setting is only valid for element 10 accounts")
     );
     fs::remove_dir_all(dir).unwrap();
 }
