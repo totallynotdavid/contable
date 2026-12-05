@@ -74,16 +74,23 @@ fn imports_accounts_and_checks_a_native_journal() {
             "cost_format",
             "alternate_income_expenses_format",
             "alternate_costs_format",
+            "alternate_balance_sheet_format",
+            "alternate_income_function_format",
+            "alternate_income_nature_format",
             "tax_rate_type",
             "requires_payment_method",
         ])
     );
-    assert_eq!(
-        imported_csv.records().next().unwrap().unwrap(),
-        csv::StringRecord::from(vec![
-            "101", "Caja", "A", "", "1", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
-            "", "", "",
-        ])
+    let imported_account = imported_csv.records().next().unwrap().unwrap();
+    assert_eq!(&imported_account[0], "101");
+    assert_eq!(&imported_account[1], "Caja");
+    assert_eq!(&imported_account[2], "A");
+    assert_eq!(&imported_account[4], "1");
+    assert!(
+        imported_account
+            .iter()
+            .skip(5)
+            .all(|value| value.is_empty())
     );
     fs::write(&accounts, imported.stdout).unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -177,6 +184,9 @@ fn imports_and_configures_chart_reference_controls() {
     let headers = imported_csv.headers().unwrap().clone();
     let rows: Vec<_> = imported_csv.records().map(Result::unwrap).collect();
     assert_eq!(rows.len(), 3);
+    assert!(!headers.iter().any(|header| header == "legacy_PFOR03"));
+    assert!(!headers.iter().any(|header| header == "legacy_PFOR04"));
+    assert!(!headers.iter().any(|header| header == "legacy_PFOR05"));
     let control = |name: &str| headers.iter().position(|header| header == name).unwrap();
     let balance_format = control("balance_sheet_format");
     assert_eq!(
@@ -198,9 +208,15 @@ fn imports_and_configures_chart_reference_controls() {
         "B023"
     );
     assert_eq!(&rows[0][control("alternate_costs_format")], "1001");
-    assert_eq!(&rows[0][control("legacy_PFOR03")], "ALT20");
-    assert_eq!(&rows[0][control("legacy_PFOR04")], "ALT21");
-    assert_eq!(&rows[0][control("legacy_PFOR05")], "ALT23");
+    assert_eq!(&rows[0][control("alternate_balance_sheet_format")], "ALT20");
+    assert_eq!(
+        &rows[0][control("alternate_income_function_format")],
+        "ALT21"
+    );
+    assert_eq!(&rows[0][control("alternate_income_nature_format")], "ALT23");
+    assert_eq!(&rows[1][control("alternate_balance_sheet_format")], "");
+    assert_eq!(&rows[1][control("alternate_income_function_format")], "");
+    assert_eq!(&rows[1][control("alternate_income_nature_format")], "");
     assert_eq!(&rows[1][control("balance_level")], "2");
     assert_eq!(&rows[1][control("annex_type")], "");
     assert_eq!(&rows[1][control("bank_reconciliation")], "S");
