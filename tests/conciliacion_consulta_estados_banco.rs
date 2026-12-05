@@ -144,6 +144,19 @@ impl Fixture {
         }
         command.output().unwrap()
     }
+
+    fn report(&self, bank_start: &str, bank_end: &str, date_start: &str, date_end: &str) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["conciliacion", "reporte-documentos", "estado-cuenta"])
+            .arg(&self.banks)
+            .arg(&self.types)
+            .arg(&self.statements)
+            .arg(&self.movements)
+            .arg(&self.history)
+            .args([bank_start, bank_end, date_start, date_end])
+            .output()
+            .unwrap()
+    }
 }
 
 impl Drop for Fixture {
@@ -241,4 +254,114 @@ fn lists_statement_movements_with_carried_reconciliation_status() {
         .collect();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get(4), Some("EN-DEP-1"));
+}
+
+#[test]
+fn report_filters_statement_movements_by_bank_and_movement_date() {
+    let fixture = Fixture::new();
+    let result = fixture.report("011", "011", "2025-01-01", "2025-01-31");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(result.stdout.as_slice());
+    assert_eq!(
+        reader.headers().unwrap().iter().collect::<Vec<_>>(),
+        REPORT_HEADERS
+    );
+    let rows: Vec<_> = reader.records().map(Result::unwrap).collect();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].get(1), Some("000101"));
+    assert_eq!(rows[0].get(4), Some("CH-1234"));
+    assert_eq!(rows[0].get(5), Some("C"));
+    assert_eq!(rows[1].get(1), Some("000101"));
+    assert_eq!(rows[1].get(4), Some("ND-AB-9"));
+    assert_eq!(rows[1].get(5), Some("P"));
+
+    let excluded = fixture.report("012", "099", "2025-01-01", "2025-01-31");
+    assert!(
+        excluded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&excluded.stderr)
+    );
+    let rows: Vec<_> = csv::Reader::from_reader(excluded.stdout.as_slice())
+        .records()
+        .map(Result::unwrap)
+        .collect();
+    assert!(rows.is_empty());
+}
+
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
+#[test]
+fn renders_statement_movement_report_with_typst() {
+    if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
+        eprintln!("skipping PDF check: typst and pdftotext are required");
+        return;
+    }
+
+    let fixture = Fixture::new();
+    let report_csv = fixture.dir.join("statement-movement-report.csv");
+    let pdf = fixture.dir.join("statement-movement-report.pdf");
+    let result = fixture.report("011", "011", "2025-01-01", "2025-01-31");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    fs::write(&report_csv, result.stdout).unwrap();
+
+    let compile = Command::new("typst")
+        .args([
+            "compile",
+            "--root",
+            "/",
+            "--input",
+            &format!("data={}", report_csv.display()),
+            "--input",
+            "bank-start=011",
+            "--input",
+            "bank-end=011",
+            "--input",
+            "date-start=2025-01-01",
+            "--input",
+            "date-end=2025-01-31",
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/reports/movimientos-estado-cuenta-conciliacion.typ"
+            ),
+        ])
+        .arg(&pdf)
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+
+    let text = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(&pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(text.status.success());
+    let text = String::from_utf8(text.stdout).unwrap();
+    for expected in [
+        "Movimientos del estado de cuenta",
+        "Bancos: 011 a 011",
+        "ND-AB-9",
+        "50.00",
+        "20.00",
+        "Pendiente",
+    ] {
+        assert!(text.contains(expected), "missing {expected:?} in {text}");
+    }
 }
