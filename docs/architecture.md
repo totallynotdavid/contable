@@ -85,9 +85,10 @@ imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. Th
 primary and alternate format commands check each code against its table and
 the account eligibility required by the manual. `PFORRE1` to Table 12,
 `PFOR01` to Table 71, and `PFOR02` to Table 72 follow matching codes in the
-supplied chart; legacy runtime behavior is unverified. `PFOR03`–`PFOR05` remain
-unmapped because the supplied chart has no assignments and its format catalogs
-for Tables 20, 21, and 23 are empty.
+supplied chart. `PFOR03`–`PFOR05` map to alternate balance, function, and nature
+formats from Tables 20, 21, and 23. The supplied chart has no assignments for
+these fields and their catalogs are empty, so no populated runtime example is
+available. Legacy runtime behavior remains unverified.
 [subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 rows
 and owns the native `code,name` catalog. It protects the six manual-listed
 system codes from maintenance, checks journal and numbering references before
