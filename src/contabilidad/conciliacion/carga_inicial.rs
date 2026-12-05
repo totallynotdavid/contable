@@ -328,6 +328,38 @@ pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn E
     )
 }
 
+pub fn reportar(
+    path: &Path,
+    bank_start: &str,
+    bank_end: &str,
+    date_start: &str,
+    date_end: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if bank_start.is_empty() || bank_end.is_empty() || bank_start > bank_end {
+        return Err("bank range must be nonempty and ordered".into());
+    }
+    if !valid_date(date_start) || !valid_date(date_end) || date_start > date_end {
+        return Err("date range must contain ordered valid dates".into());
+    }
+
+    let entries = read(path)?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(HEADERS)?;
+    for (key, entry) in entries {
+        if key.0.as_str() < bank_start
+            || key.0.as_str() > bank_end
+            || entry.date.as_str() < date_start
+            || entry.date.as_str() > date_end
+        {
+            continue;
+        }
+        writer.write_record(row(&key, &entry))?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 pub fn agregar(
     path: &Path,
     bank_accounts_path: &Path,
