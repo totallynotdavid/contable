@@ -18,6 +18,11 @@ applies the report's three sort orders, and writes detail and currency totals
 to CSV along with the selected filters. [ctbanc02.typ](../reports/ctbanc02.typ)
 renders those details, filters, and totals.
 
+[ctbanc01.rs](../src/contabilidad/ctbanc01.rs) matches journal movements to
+the bank registry and derives previous-day and selected-day balances by the
+bank account's currency. It writes CSV with the requested date and currency
+filter. [ctbanc01.typ](../reports/ctbanc01.typ) renders those balances.
+
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
 `D` records a definitive close and closes that month and earlier months.
