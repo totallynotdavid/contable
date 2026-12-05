@@ -1541,6 +1541,37 @@ not define the gain/loss calculation or the generated line details. Legacy
 parity is unverified, including the use of the chart's reference currency as
 the account's original currency.
 
+Import Table 58 and calculate FASB52 adjustment candidates for an open month:
+
+```sh
+contable asientos-fasb52 importar CTG.csv > fasb52-parameters.csv
+contable asientos-fasb52 calcular \
+  periods.csv states.csv journal.csv accounts.csv rates.csv \
+  fasb52-parameters.csv 2024-03 \
+  --references annexes.csv document-types.csv > fasb52-candidates.csv
+```
+
+The importer keeps active Table 58 account, rate type, gain, loss, subjournal,
+and closing-currency settings. The table must identify subjournal `56` and
+closing currency `UZ`. Calculation requires the prior month to be consolidated,
+the selected month to remain open, finalized vouchers through month end, and a
+UZ rate dated on the month's last day. It uses each account's `M` buy rate or
+`V` sell rate, groups balances at levels 1, 2, or 3, and calculates the other
+currency balance from the configured reference currency. A level 2 bank account
+with blank reference currency uses the matching annex currency. Supply both
+reference files for level 2 or 3 accounts; level 3 calculations require both.
+
+The candidate file reports current and target balances, the adjustment, and
+the configured gain and loss accounts. It emits nonzero signed reference
+balances when the rounded target differs from the current balance. Debit is
+positive and credit is negative. Native calculation rounds to cents, half away
+from zero. The manual does not define signed-balance handling, that rounding
+rule, or the generated voucher lines, so this command does not choose a gain or
+loss account or register a voucher. Legacy result parity remains unverified.
+The manual also requires the Table 55 regularization first, but the native CSV
+state does not record whether that process ran. It cannot confirm that
+subjournal `56` is registered in the subjournal table.
+
 Check the documented prerequisites for an opening entry:
 
 ```sh
