@@ -106,7 +106,7 @@ them against the bank-account and Table 15 catalogs:
 ```csv
 bank,number,start_date,end_date,balance_date,charges,credits,opening_balance
 011,000001,2024-12-31,2024-12-31,2024-12-31,,,1000.00
-011,000101,2025-01-01,2025-01-31,2025-01-31,75.25,300.00,
+011,000101,2025-01-01,2025-01-31,2025-01-31,50.25,300.00,
 ```
 
 ```csv
@@ -142,20 +142,49 @@ do not change the header's charge or credit totals. Run `estados verificar`
 after editing; it reports any difference until the header totals match the
 movement sums.
 
+Add a monthly header, adjust the January totals after adding the commission,
+search or consult a header, and remove the empty February statement:
+
+```sh
+contable conciliacion estados agregar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  011 000201 2025-02-01 2025-02-28 2025-02-28 0 0 - \
+  > statements-added.csv
+
+contable conciliacion estados modificar \
+  bank-accounts.csv document-types.csv statements-added.csv statement-movements-updated.csv \
+  011 000101 2025-01-01 2025-01-31 2025-01-31 75.25 300 - \
+  > statements-updated.csv
+
+contable conciliacion estados consultar \
+  bank-accounts.csv statements-updated.csv 011 000101 > one-statement.csv
+contable conciliacion estados buscar \
+  bank-accounts.csv statements-updated.csv 011 > bank-statements.csv
+contable conciliacion estados eliminar \
+  bank-accounts.csv document-types.csv statements-updated.csv statement-movements-updated.csv \
+  011 000201 > statements-without-february.csv
+```
+
+Header changes emit a sorted replacement CSV and leave input files unchanged.
+`-` means an empty amount. Modify keeps `bank,number` as its key and revalidates
+all movements against the proposed period. Delete rejects a statement that
+still has movements. Search matches substrings in the bank code or statement
+number. Search and consultation include currency from the bank-account catalog.
+Initial statements use six-digit numbers `000001`–`000099`, a month-end date for
+both start and end, blank charges and credits, and an opening balance. Monthly
+statements use numbers from `000100`, cover one full calendar month, and have
+charge and credit totals with no opening balance. Currency comes from the
+bank-account CSV.
+
 ```sh
 contable conciliacion estados verificar \
-  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  bank-accounts.csv document-types.csv statements-without-february.csv statement-movements-updated.csv \
   > statement-check.csv
 ```
 
 The statement columns are
 `bank,number,start_date,end_date,balance_date,charges,credits,opening_balance`.
-Initial statement numbers run from `000001` to `000099`; set equal start and
-end dates, leave charges and credits blank, enter the bank's opening balance,
-and do not add movements. Monthly statement numbers start at `000100`. Monthly
-dates must cover one full calendar month, and `balance_date` must equal
-`end_date`. Enter the bank's charge and credit totals and leave
-`opening_balance` blank. Currency comes from the bank-account CSV.
+`balance_date` must equal `end_date` for both initial and monthly statements.
 
 Movement item numbers are positive and unique within a statement. Movement
 dates must fall inside the statement period. Only Table 15 types `EN`, `CH`,
@@ -166,12 +195,10 @@ shows stored opening balances, header totals, movement totals and differences.
 It exits with status 1 when a monthly total differs and status 2 for invalid
 input.
 
-This validates statement registration only. It does not calculate the legacy
-monthly final balance, accumulate accounting bank movements, match entries,
-apply Table 16 categories, or perform reconciliation. The manual says the
-legacy program calculates the final balance but does not specify the formula;
-no formula is inferred here. The supplied bank-statement DBFs contain no rows,
-so historical result parity is unavailable.
+This validates and maintains statement headers and bank-reported movements. It
+does not calculate the legacy monthly final balance, accumulate accounting
+bank movements, match entries, apply Table 16 categories, or perform
+reconciliation.
 
 Register the reconciliation items still pending at the end of the month before
 reconciliation starts. Start from a header-only CSV and add one entry per
