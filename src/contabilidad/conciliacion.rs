@@ -9,6 +9,7 @@ use std::{
 pub mod carga_inicial;
 pub mod estado;
 pub mod estados_cuenta;
+pub mod movimiento_contable_bancario;
 pub mod movimientos_contables;
 pub mod proceso;
 pub mod reporte_documentos;
