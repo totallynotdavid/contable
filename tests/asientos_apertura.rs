@@ -91,8 +91,8 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
             "2024-12-31,99,120001,MN,201,H,100.00,equity\n",
             "2024-12-31,99,120001,MN,301,D,10.00,revenue-debit\n",
             "2024-12-31,99,120001,MN,301,H,10.00,revenue-credit\n",
-            "2024-12-31,99,120001,US,101,D,25.00,cash-us\n",
-            "2024-12-31,99,120001,US,201,H,25.00,equity-us\n",
+            "2024-12-31,99,120001,US,101,H,5.00,cash\n",
+            "2024-12-31,99,120001,US,201,D,5.00,equity\n",
         ),
     )
     .unwrap();
@@ -219,8 +219,37 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         String::from_utf8(opening_us.stdout.clone()).unwrap(),
         concat!(
             "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
-            "2025-01-15,00,AUTO,101,D,,25.00,cash-us\n",
-            "2025-01-15,00,AUTO,201,H,,25.00,equity-us\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,cash\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,equity\n",
+        )
+    );
+
+    let opening_bimonetary = run_opening_generation(
+        &prior_periods,
+        &prior_states,
+        &prior_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "AMBAS",
+    );
+    assert!(
+        opening_bimonetary.status.success(),
+        "{}",
+        String::from_utf8_lossy(&opening_bimonetary.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(opening_bimonetary.stdout.clone()).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,cash\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,cash\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,equity\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,equity\n",
         )
     );
 
@@ -240,7 +269,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     assert!(!invalid_currency.status.success());
     assert!(
         String::from_utf8_lossy(&invalid_currency.stderr)
-            .contains("opening currency must be MN or US")
+            .contains("opening currency must be MN, US, or AMBAS")
     );
     assert!(invalid_currency.stdout.is_empty());
 
@@ -260,6 +289,51 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     )
     .unwrap();
     fs::write(&current_numbering, "month,subjournal,last_number\n").unwrap();
+
+    let bimonetary_template = dir.join("opening-bimonetary.csv");
+    fs::write(&bimonetary_template, opening_bimonetary.stdout).unwrap();
+    let bimonetary_journal = dir.join("current-journal-bimonetary.csv");
+    let bimonetary_states = dir.join("current-states-bimonetary.csv");
+    let bimonetary_numbering = dir.join("current-numbering-bimonetary.csv");
+    let register_bimonetary = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar-auto"])
+        .arg(&current_periods)
+        .arg(&current_states)
+        .arg(&current_journal)
+        .arg(&bimonetary_template)
+        .arg(&current_accounts)
+        .arg(&current_numbering)
+        .arg(&bimonetary_journal)
+        .arg(&bimonetary_states)
+        .arg(&bimonetary_numbering)
+        .output()
+        .unwrap();
+    assert!(
+        register_bimonetary.status.success(),
+        "{}",
+        String::from_utf8_lossy(&register_bimonetary.stderr)
+    );
+    let registered_bimonetary = fs::read_to_string(&bimonetary_journal).unwrap();
+    for expected in [
+        "2025-01-15,00,010001,MN,101,D,100.00",
+        "2025-01-15,00,010001,US,101,H,5.00",
+        "2025-01-15,00,010001,US,201,D,5.00",
+        "2025-01-15,00,010001,MN,201,H,100.00",
+    ] {
+        assert!(registered_bimonetary.contains(expected));
+    }
+    assert_eq!(
+        fs::read_to_string(&bimonetary_states).unwrap(),
+        concat!(
+            "date,subjournal,voucher,status,finalized_hash\n",
+            "2025-01-15,00,010001,P,\n",
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&bimonetary_numbering).unwrap(),
+        "month,subjournal,last_number\n2025-01,00,0001\n"
+    );
+
     fs::write(&mn_template, opening_mn.stdout).unwrap();
     fs::write(&us_template, opening_us.stdout).unwrap();
     let mn_journal = dir.join("current-journal-mn.csv");
@@ -308,7 +382,8 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     );
     let registered_journal = fs::read_to_string(&us_journal).unwrap();
     assert!(registered_journal.contains("2025-01-15,00,010001,MN,101,D,100.00"));
-    assert!(registered_journal.contains("2025-01-15,00,010002,US,101,D,25.00"));
+    assert!(registered_journal.contains("2025-01-15,00,010002,US,101,H,5.00"));
+    assert!(registered_journal.contains("2025-01-15,00,010002,US,201,D,5.00"));
 
     fs::write(&current_periods, "month,status\n2025-01,P\n").unwrap();
     let february = run_opening(
