@@ -8,6 +8,10 @@
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #let include-order = sys.inputs.at("include-order", default: none)
 #if include-order != "S" and include-order != "N" { panic("include-order must be S or N") }
+#let level = sys.inputs.at("level", default: none)
+#if level != "registral" and level != "2" and level != "3" and level != "4" {
+  panic("level must be registral, 2, 3, or 4")
+}
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -41,10 +45,11 @@
   row
 })
 #let display(value) = if value == "" { "–" } else { value }
+#let level-title = if level == "registral" { "Cuenta registral" } else { "Nivel " + level + " dígitos" }
 #set document(title: "Sumas y saldos")
 #set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.1cm, y: 1.3cm))
 #set text(size: 7pt)
-#align(center)[#text(size: 15pt, weight: "bold")[Sumas y saldos · Cuenta registral]]
+#align(center)[#text(size: 15pt, weight: "bold")[Sumas y saldos · #level-title]]
 #align(center)[Período consolidado: #month · Moneda: #currency]
 #align(center)[Cuentas de orden: #if include-order == "S" { "incluidas" } else { "excluidas" }]
 #v(8pt)

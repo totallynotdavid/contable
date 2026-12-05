@@ -181,7 +181,7 @@ fn emitir_balance_comprobacion_ocho(
 
 fn emitir_sumas_saldos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
-    if references.is_none() && args.len() > 11 {
+    if references.is_none() && args.len() > 12 {
         return Err("sumas y saldos reference catalogs require --references".into());
     }
     if references.is_some_and(|index| args.len() != index + 3) {
@@ -192,7 +192,8 @@ fn emitir_sumas_saldos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
         Some("N") => false,
         _ => return Err("include-order must be S or N".into()),
     };
-    let center_index = 10;
+    let level = args[10].to_string_lossy();
+    let center_index = 11;
     let cost_centers = if args.get(center_index).is_some() && references != Some(center_index) {
         optional_path(args, center_index)
     } else {
@@ -209,6 +210,7 @@ fn emitir_sumas_saldos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         include_order_accounts,
+        level.as_ref(),
         cost_centers,
         annexes,
         document_types,
@@ -2012,7 +2014,7 @@ fn main() {
             &args[10].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 10 | 11 | 12 | 13 | 14) && args[1] == "sumas-saldos" {
+    } else if matches!(args.len(), 11 | 12 | 13 | 14 | 15) && args[1] == "sumas-saldos" {
         emitir_sumas_saldos(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
         && args[1] == "balance-comprobacion"
@@ -2080,7 +2082,7 @@ fn main() {
             "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable sumas-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable sumas-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US S|N registral|2|3|4 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
