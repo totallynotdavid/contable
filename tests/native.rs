@@ -74,13 +74,15 @@ fn imports_accounts_and_checks_a_native_journal() {
             "cost_format",
             "alternate_income_expenses_format",
             "alternate_costs_format",
+            "tax_rate_type",
+            "requires_payment_method",
         ])
     );
     assert_eq!(
         imported_csv.records().next().unwrap().unwrap(),
         csv::StringRecord::from(vec![
             "101", "Caja", "A", "", "1", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
-            "",
+            "", "", "",
         ])
     );
     fs::write(&accounts, imported.stdout).unwrap();
@@ -224,6 +226,8 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "S",
             "N",
+            "N",
+            "-",
         ])
         .output()
         .unwrap();
@@ -266,6 +270,8 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "S",
             "N",
+            "N",
+            "-",
         ])
         .output()
         .unwrap();
@@ -293,6 +299,8 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "N",
             "N",
+            "N",
+            "-",
         ])
         .output()
         .unwrap();
@@ -320,6 +328,8 @@ fn imports_and_configures_chart_reference_controls() {
             "N",
             "S",
             "N",
+            "N",
+            "-",
         ])
         .output()
         .unwrap();
