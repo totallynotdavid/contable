@@ -319,6 +319,9 @@ voucher calculation and registration remain unimplemented because the manual
 does not specify the gain/loss math or generated line details. Using the chart
 reference currency as the original currency is a native interpretation and
 needs comparison with a populated legacy result.
+[asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
+renders those candidates as a review report; it does not print a generated
+voucher or claim parity with the legacy print action.
 [asientos_fasb52.rs](../src/contabilidad/asientos_fasb52.rs) imports Table 58
 and calculates month-end adjustment candidates from finalized balances, the
 configured reference currency, and the UZ close rate. Its signed balances and
