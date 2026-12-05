@@ -190,8 +190,12 @@ fn generates_balanced_closing_templates_and_registers_them() {
         "2024-12",
         "003",
     ]);
-    assert!(!omitted.status.success());
-    assert!(String::from_utf8_lossy(&omitted.stderr).contains("omissions"));
+    assert!(
+        omitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&omitted.stderr)
+    );
+    assert!(omitted.stdout.is_empty(), "X omission emitted a voucher");
 
     let unbalanced = cli(&[
         "asientos-cierre",
