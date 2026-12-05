@@ -733,6 +733,23 @@ displayed movement fields and `P`/`C` meanings, but not search matching. Status
 derivation and substring search are native behavior; the query does not persist
 reconciliation state.
 
+List bank-statement movements with their current reconciliation status:
+
+```sh
+contable conciliacion consultas movimientos-estado-banco \
+  bank-accounts.csv document-types.csv statements.csv \
+  statement-movements.csv reconciliation-history.csv \
+  > statement-movements-with-status.csv
+```
+
+The output shows bank, statement, item, date, document, status, debit/credit
+side, and amount. The latest definitive history row for an item sets `C` or
+`P`; a carried `CF:` item maps back to its originating statement item. Items
+without a definitive row remain `P`. An optional case-insensitive substring
+filters the displayed fields. The manual defines the columns and `P`/`C`
+meanings, but not search matching. Carry-forward mapping and search are native
+behavior; the query does not persist statement status.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text

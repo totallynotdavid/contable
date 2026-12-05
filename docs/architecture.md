@@ -172,6 +172,13 @@ query option uses a case-insensitive substring over displayed fields, a native
 search rule not specified by the manual.
 [bank-movement-inquiry]:
   ../src/contabilidad/conciliacion/consultas.rs
+The [statement movement inquiry][statement-movement-inquiry] validates bank
+statement and movement CSVs, then derives `C`/`P` from definitive history. It
+maps carried `CF:` identifiers to the original statement item so later
+reconciliation updates that item's status. Search uses a native
+case-insensitive substring over displayed fields.
+[statement-movement-inquiry]:
+  ../src/contabilidad/conciliacion/consultas.rs
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

@@ -1,7 +1,7 @@
 use crate::{
     contabilidad::{
         comprobantes,
-        conciliacion::{estado, movimientos_contables},
+        conciliacion::{estado, estados_cuenta, movimientos_contables},
         tipos_documento,
     },
     vouchers::{cents, money},
@@ -20,6 +20,7 @@ const HEADERS: [&str; 8] = [
 ];
 
 type MovementKey = (String, String, String, String, String);
+type StatementMovementKey = (String, String, String);
 
 struct Movement {
     bank: String,
@@ -115,6 +116,69 @@ pub fn movimiento_contable_banco(
     Ok(())
 }
 
+pub fn movimientos_estado_banco(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    history_path: &Path,
+    query: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let history = estado::filas_historial(history_path)?;
+    let situations = latest_statement_situations(&history);
+    let movements = estados_cuenta::movements_for_query(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        movements_path,
+    )?;
+    let query = query.trim().to_lowercase();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "bank",
+        "statement",
+        "item",
+        "date",
+        "document",
+        "situation",
+        "side",
+        "amount",
+    ])?;
+    for movement in movements {
+        let key = (
+            movement.bank.clone(),
+            movement.statement.clone(),
+            canonical_item(&movement.item)
+                .ok_or("validated statement movement has an invalid item")?,
+        );
+        let situation = if situations
+            .get(&key)
+            .is_some_and(|status| status == "CANCELADO")
+        {
+            "C"
+        } else {
+            "P"
+        };
+        let row = [
+            movement.bank.as_str(),
+            movement.statement.as_str(),
+            movement.item.as_str(),
+            movement.date.as_str(),
+            movement.document.as_str(),
+            situation,
+            movement.side.as_str(),
+            &money(movement.amount),
+        ];
+        if !query.is_empty() && !row.join(" ").to_lowercase().contains(query.as_str()) {
+            continue;
+        }
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 fn latest_situations(history: &[Vec<String>]) -> HashMap<MovementKey, String> {
     let mut situations: HashMap<MovementKey, ((String, String), String)> = HashMap::new();
     for row in history.iter().filter(|row| row[0] == "ROW") {
@@ -142,6 +206,50 @@ fn latest_situations(history: &[Vec<String>]) -> HashMap<MovementKey, String> {
         .into_iter()
         .map(|(key, (_, status))| (key, status))
         .collect()
+}
+
+fn latest_statement_situations(history: &[Vec<String>]) -> HashMap<StatementMovementKey, String> {
+    let mut situations: HashMap<StatementMovementKey, ((String, String), String)> = HashMap::new();
+    for row in history
+        .iter()
+        .filter(|row| row[0] == "ROW" && matches!(row[5].as_str(), "ESTADO" | "CONCILIADO"))
+    {
+        let Some(key) = statement_movement_key(row) else {
+            continue;
+        };
+        let run = (row[2].clone(), row[3].clone());
+        situations
+            .entry(key)
+            .and_modify(|latest| {
+                if run > latest.0 {
+                    *latest = (run.clone(), row[21].clone());
+                }
+            })
+            .or_insert((run, row[21].clone()));
+    }
+    situations
+        .into_iter()
+        .map(|(key, (_, status))| (key, status))
+        .collect()
+}
+
+fn statement_movement_key(row: &[String]) -> Option<StatementMovementKey> {
+    let item = row[6].strip_prefix("CF:");
+    let (statement, item) = if let Some(carried) = item {
+        let mut fields = carried.splitn(3, ':');
+        let _month = fields.next()?;
+        (fields.next()?, fields.next()?)
+    } else {
+        (row[4].as_str(), row[6].as_str())
+    };
+    Some((row[1].clone(), statement.to_owned(), canonical_item(item)?))
+}
+
+fn canonical_item(item: &str) -> Option<String> {
+    item.parse::<u32>()
+        .ok()
+        .filter(|number| *number > 0)
+        .map(|number| number.to_string())
 }
 
 fn load_movements(path: &Path) -> Result<Vec<Movement>, Box<dyn Error>> {
