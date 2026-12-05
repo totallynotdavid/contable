@@ -1015,8 +1015,36 @@ by it. Results round to cents, with half values away from zero. The manual's
 page 107 describes multiplication for MN-to-US conversion, which conflicts
 with the rate convention used elsewhere in the native accounting calculations;
 legacy parity remains unverified. Registration does not yet retain the
-conversion type or rate in voucher state. Per-account conversion in the
-standard-without-conversion workflow also remains unimplemented.
+conversion type or rate in voucher state.
+
+For standard-without-conversion vouchers, select a conversion type per detail
+line or enter both currency amounts manually:
+
+```csv
+date,subjournal,voucher,account,side,mn_amount,us_amount,conversion_type,rate_date,rate_selection,exchange_rate
+2025-01-15,01,000004,101,D,100.00,,M,,,
+2025-01-15,01,000004,201,H,100.00,,M,,,
+```
+
+Convert the template, then register it with the normal voucher command:
+
+```sh
+contable comprobantes convertir-detalle rates.csv voucher-detail.csv \
+  > voucher-bimonetary.csv
+contable comprobantes registrar periods.csv states.csv journal.csv \
+  voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv
+```
+
+`M` and `V` use the voucher date's US buy and sell rates. `F` requires
+`rate_date` and `rate_selection` (`buy` or `sell`); the manual's section 5.2
+does not specify which side to choose, so the native template makes that choice
+explicit. `C` reads its custom rate from `exchange_rate`. A blank
+`conversion_type` keeps the entered MN and US amounts. When conversion is
+selected, `mn_amount` must be nonzero and `us_amount` must be blank or zero.
+The command applies the same MN-per-US rate convention and cent rounding as
+the standard-with-conversion path, then removes the per-line rate fields from
+the registration template. Voucher state still does not retain those fields;
+legacy calculation parity remains unverified.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use

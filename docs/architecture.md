@@ -87,11 +87,12 @@ document type validation; other accounts use Table 06. Reference currency is
 stored in the chart. The
 [conversion.rs](../src/contabilidad/comprobantes/conversion.rs) child converts
 a single-currency template into a bimonetary registration template with one
-voucher rate, using Table 17 M/V/C/F selection and the shared exchange-rate CSV.
-Its fixed-point rate convention matches the native balance conversion. The
-manual's wording conflicts with that convention, and legacy output parity is
-unverified. It does not retain conversion metadata in voucher state or apply
-the per-account conversion option from section 5.2.
+voucher rate, and converts 5.2 detail rows with per-line Table 17 M/V/C/F
+selection or manual MN/US amounts. Both paths use the shared exchange-rate CSV
+and fixed-point rate scale. The 5.2 F input explicitly selects buy or sell
+because the manual does not name a side. Voucher state does not retain
+conversion metadata. The manual's MN-to-US multiplication wording conflicts
+with the native rate convention, and legacy output parity is unverified.
 [conciliacion.rs](../src/contabilidad/conciliacion.rs) imports Table 16
 reconciliation categories. Its `estados_cuenta` child verifies native statement
 headers and movements against bank-account and Table 15 CSVs. It derives
