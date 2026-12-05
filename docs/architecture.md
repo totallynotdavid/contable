@@ -373,6 +373,11 @@ format and emits a CSV workpaper. Its Typst template
 [balance-general-analitico.typ](../reports/balance-general-analitico.typ)
 prints the assigned rubro and account balances without inferred format totals;
 legacy arithmetic and layout parity remain unverified.
+[balance_general_analisis.rs](../src/contabilidad/balance_general_analisis.rs)
+emits prior balance, selected-month movement, and current balance by account,
+with the manual's January opening and optional ACM rules. Its Typst template
+[balance-general-analisis.typ](../reports/balance-general-analisis.typ) renders
+the workpaper; subtotals and legacy presentation parity remain unverified.
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
 annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
