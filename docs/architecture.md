@@ -354,6 +354,11 @@ The native inputs cannot prove that the legacy final closing voucher was left
 unprocessed.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
+[ctcost07.rs](../src/contabilidad/ctcost07.rs) validates a consolidated month,
+selects an inclusive center range, and aggregates finalized journal debit and
+credit by center and Table 12 cost format. The [Typst report](../reports/ctcost07.typ)
+renders the monthly rubric workpaper. Its output keeps debit and credit
+separate; exact legacy subtotals and sign presentation remain unverified.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
 CSV maintenance and validates center and account references. It does not create
 postings; automatic destination and transfer-table postings are future
