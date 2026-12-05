@@ -45,10 +45,11 @@ codes, names and types from an exported Concar chart. It owns native chart
 settings for balance levels, annex types, document references, due dates,
 reference currency, cost-center and area requirements, inflation-adjustment
 flags, primary and alternate report formats, manual or automatic registration,
-and fixed debit and credit destinations. It maps the corresponding `CPL`
-fields to native columns. Unmapped fields keep a `legacy_*` prefix. The area
-flag is restricted to element 10 accounts. The inflation-adjustment flag records the
-account setting; the adjustment workflow remains unimplemented. The
+payment-method and tax-rate settings, and fixed debit and credit destinations.
+It maps the corresponding `CPL` fields to native columns. Unmapped fields keep
+a `legacy_*` prefix. The area flag is restricted to element 10 accounts. The
+inflation-adjustment flag records the account setting; its workflow remains
+unimplemented. Payment-method and tax reporting are also not implemented. The
 `configurar-control` command checks annex type codes against the catalog owned
 by [anexos.rs](../src/contabilidad/anexos.rs). [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
 imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The

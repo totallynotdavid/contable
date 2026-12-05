@@ -8,22 +8,24 @@ journal entries. Optional columns configure `requires_cost_center`
 `requires_document_reference`, `requires_due_date`,
 `requires_document_reference_2`, `reference_currency`, `bank_reconciliation`,
 `requires_area`, `inflation_adjustment`,
-`balance_sheet_format`, `income_function_format`, `income_nature_format`, and
+`balance_sheet_format`, `income_function_format`, `income_nature_format`,
 `cost_format`, `alternate_income_expenses_format`, `alternate_costs_format`,
-`alternate_balance_sheet_format`, `alternate_income_function_format`, and
-`alternate_income_nature_format`. The reference switches, bank reconciliation,
-area, and inflation adjustment use `S` or `N`; balance level is `1`, `2`, or
-`3`; currency is `MN` or `US`. Use an empty value for an unset field. Missing
-posting settings default to `false`, `M`, and no destination.
+`alternate_balance_sheet_format`, `alternate_income_function_format`,
+`alternate_income_nature_format`, `requires_payment_method`, and
+`tax_rate_type`. The reference switches, bank reconciliation, area, inflation
+adjustment, and payment-method requirement use `S` or `N`; tax rate type is `1`
+or `2`; balance level is `1`, `2`, or `3`; currency is `MN` or `US`. Use an
+empty value for an unset field. Missing posting settings default to `false`,
+`M`, and no destination.
 
 Import an exported Concar chart with `contable import-accounts`. The importer
 maps `PVCENCOS` to `requires_cost_center`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
 `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
-`PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, and `PFOR02`
-to native columns. It preserves other source fields with a `legacy_` prefix,
-including the unresolved `PFOR03`–`PFOR05` fields. It preserves blank or
-incomplete historical settings; it does not fill missing annex types in
-accounts whose balance level is 2 or 3.
+`PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, `PFOR02`,
+`PTASA`, and `PVMEDPAG` to native columns. It preserves other source fields
+with a `legacy_` prefix, including the unresolved `PFOR03`–`PFOR05` fields. It
+preserves blank or incomplete historical settings; it does not fill missing
+annex types in accounts whose balance level is 2 or 3.
 
 Import the annex types from Table 07 and the annex identities from the exported
 `CTG` and `CAN` tables:
@@ -888,13 +890,13 @@ title accounts or the source account itself. An account cannot require a cost
 center and have fixed destinations at the same time. A destination account
 cannot be deleted or changed to a title account.
 
-Configure balance analysis, annex types, document references, due dates,
-reference currency, and bank reconciliation against the imported Table 07
-catalog:
+Configure balance levels, annex types, document references, due dates,
+reference currency, bank reconciliation, area, inflation adjustment, payment
+method, and tax-rate settings against the chart and imported Table 07 catalog:
 
 ```sh
 contable plan-cuentas configurar-control \
-  accounts.csv annex-types.csv 10101 2 C - S N N MN N S N \
+  accounts.csv annex-types.csv 10101 2 C - S N N MN N S N N - \
   > accounts-new.csv
 ```
 
@@ -902,6 +904,14 @@ contable plan-cuentas configurar-control \
 `inflation_adjustment` to mark accounts created by inflation correction; this
 flag stores the chart setting only, and no inflation adjustment workflow is
 implemented yet.
+
+`requires_payment_method=S` records the manual's payment-method check. Voucher
+entry and Formato 1.2 output do not yet collect or report that method.
+`tax_rate_type=1` is for detraction accounts beginning `422`; type `2` is for
+perception accounts beginning `401`. These codes follow the manual's Tasa 1 and
+Tasa 2 descriptions; the supplied chart has no populated `PTASA` or
+`PVMEDPAG` values, and tax calculation and payment-method reporting remain
+unimplemented.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
