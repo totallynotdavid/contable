@@ -944,7 +944,7 @@ contable tipo-pago-programa configurar payment-programs.csv payment-methods.csv 
 The command replaces only the selected PGP table, program, and module scope.
 It requires each selected code to exist in `payment-methods.csv`. An empty
 selection removes all methods for that scope. Journal rows do not store the
-voucher-generation program, so pass that context while adding a voucher when
+voucher-generation program, so pass that context on each voucher mutation when
 you want PGP filtering:
 
 ```sh
@@ -957,8 +957,10 @@ The command checks the submitted voucher against active Table 51 methods and
 the selected PGP table, module, and program. It does not apply that context to
 older journal rows. If the selected scope has no active methods, it falls back
 to the full Table 51 list, matching the legacy entry form. Other voucher
-mutation commands do not yet accept PGP context. Formato 1.2 output also
-remains unimplemented.
+mutation commands accept the same suffix after their optional reference CSVs:
+`agregar-auto`, `modificar`, `registrar`, and `registrar-auto`. The PGP context
+is not persisted in the journal, so supply it again for each mutation.
+Formato 1.2 output also remains unimplemented.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
