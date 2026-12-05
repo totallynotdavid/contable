@@ -505,27 +505,46 @@ fn write_new_outputs(
     numbering_data: &[u8],
     inputs: &[&Path],
 ) -> Result<(), Box<dyn Error>> {
-    for output in [journal_path, numbering_path] {
+    write_new_files(
+        &[
+            (journal_path, journal_data),
+            (numbering_path, numbering_data),
+        ],
+        inputs,
+    )
+}
+
+fn write_new_files(outputs: &[(&Path, &[u8])], inputs: &[&Path]) -> Result<(), Box<dyn Error>> {
+    for (output, _) in outputs {
         if output.exists() {
             return Err(format!("output file already exists: {}", output.display()).into());
         }
     }
-    let journal_normalized = normalized_path(journal_path)?;
-    let numbering_normalized = normalized_path(numbering_path)?;
-    if journal_normalized == numbering_normalized {
-        return Err("journal and numbering outputs must be different files".into());
+
+    let mut normalized_outputs = Vec::new();
+    for (output, _) in outputs {
+        let normalized = normalized_path(output)?;
+        if normalized_outputs.contains(&normalized) {
+            return Err("output files must be different".into());
+        }
+        normalized_outputs.push(normalized);
     }
     for input in inputs {
         let input_normalized = normalized_path(input)?;
-        if input_normalized == journal_normalized || input_normalized == numbering_normalized {
+        if normalized_outputs.contains(&input_normalized) {
             return Err("outputs must be different from all input files".into());
         }
     }
 
-    write_new_file(journal_path, journal_data)?;
-    if let Err(error) = write_new_file(numbering_path, numbering_data) {
-        let _ = fs::remove_file(journal_path);
-        return Err(error);
+    let mut written = Vec::new();
+    for (output, data) in outputs {
+        if let Err(error) = write_new_file(output, data) {
+            for path in written {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error);
+        }
+        written.push(*output);
     }
     Ok(())
 }
@@ -588,7 +607,7 @@ pub fn consultar(
     voucher: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    seleccionar(journal, subjournal, voucher, Seleccion::Consultar, out)
+    seleccionar(journal, subjournal, voucher, out)
 }
 
 pub fn situacion(
@@ -825,34 +844,148 @@ pub fn situacion(
 
 pub fn eliminar(
     periods: &Path,
+    states: &Path,
     journal: &Path,
     subjournal: &str,
     voucher: &str,
-    out: impl Write,
+    journal_output: &Path,
+    states_output: &Path,
 ) -> Result<(), Box<dyn Error>> {
-    seleccionar(
-        journal,
-        subjournal,
-        voucher,
-        Seleccion::Eliminar { periods },
-        out,
-    )
-}
+    if subjournal.is_empty() || voucher.is_empty() {
+        return Err("subjournal and voucher are required".into());
+    }
 
-#[derive(Clone, Copy)]
-enum Seleccion<'a> {
-    Consultar,
-    Eliminar { periods: &'a Path },
+    let state_data = fs::read(states)?;
+    let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    let state_subjournal = column(&state_headers, "subjournal")?;
+    let state_voucher = column(&state_headers, "voucher")?;
+    let state_status = column(&state_headers, "status")?;
+    let state_hash = column(&state_headers, "finalized_hash")?;
+    let mut states_seen = HashSet::new();
+    let mut state_rows = Vec::new();
+    let mut selected_state = None;
+    for row in state_reader.records() {
+        let row = row?;
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        let status = row[state_status].to_owned();
+        let hash = row[state_hash].to_owned();
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !valid_date(&row[state_date])
+            || !matches!(status.as_str(), "P" | "F")
+            || (status == "P" && !hash.is_empty())
+            || (status == "F" && hash.is_empty())
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if !states_seen.insert(key.clone()) {
+            return Err("duplicate voucher status".into());
+        }
+        if (key.0.as_str(), key.1.as_str()) == (subjournal, voucher) {
+            selected_state = Some((state_rows.len(), row[state_date].to_owned(), status, hash));
+        }
+        state_rows.push(row);
+    }
+    let (selected_index, selected_date, selected_status, selected_hash) =
+        selected_state.ok_or("voucher status not found")?;
+    periodos::validar_abierto(periods, &selected_date[..7])?;
+
+    let journal_data = fs::read(journal)?;
+    let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    let journal_headers = journal_reader.headers()?.clone();
+    let journal_date = column(&journal_headers, "date")?;
+    let journal_subjournal = column(&journal_headers, "subjournal")?;
+    let journal_voucher = column(&journal_headers, "voucher")?;
+    let currency = (selected_status == "F")
+        .then(|| column(&journal_headers, "currency"))
+        .transpose()?;
+    let side = (selected_status == "F")
+        .then(|| column(&journal_headers, "side"))
+        .transpose()?;
+    let amount = (selected_status == "F")
+        .then(|| column(&journal_headers, "amount"))
+        .transpose()?;
+    let mut removed_rows = Vec::new();
+    let mut journal_output_data = csv::Writer::from_writer(Vec::new());
+    journal_output_data.write_record(&journal_headers)?;
+    for (index, row) in journal_reader.records().enumerate() {
+        let row = row?;
+        if &row[journal_subjournal] == subjournal && &row[journal_voucher] == voucher {
+            if !valid_date(&row[journal_date]) || row[journal_date] != selected_date {
+                return Err(
+                    format!("row {}: voucher date does not match its status", index + 2).into(),
+                );
+            }
+            removed_rows.push(row);
+        } else {
+            journal_output_data.write_record(&row)?;
+        }
+    }
+
+    if selected_status == "F" {
+        if removed_rows.is_empty() {
+            return Err("finalized voucher has no details".into());
+        }
+        let mut selected_details = csv::Writer::from_writer(Vec::new());
+        selected_details.write_record(&journal_headers)?;
+        let mut totals: std::collections::BTreeMap<String, (i128, i128)> =
+            std::collections::BTreeMap::new();
+        for (index, row) in removed_rows.iter().enumerate() {
+            selected_details.write_record(row)?;
+            let currency = &row[currency.unwrap()];
+            if currency.is_empty() {
+                return Err(format!("row {}: missing currency", index + 2).into());
+            }
+            let value = cents(&row[amount.unwrap()])
+                .map_err(|error| format!("row {}: {error}", index + 2))?;
+            let total = totals.entry(currency.to_owned()).or_default();
+            let side_total = match &row[side.unwrap()] {
+                "D" | "+" => &mut total.0,
+                "H" | "-" => &mut total.1,
+                _ => return Err(format!("row {}: invalid debit/credit side", index + 2).into()),
+            };
+            *side_total = side_total
+                .checked_add(value)
+                .ok_or("amount total overflow")?;
+        }
+        if selected_hash != voucher_hash(&selected_details.into_inner()?) {
+            return Err("voucher changed since finalization".into());
+        }
+        if totals.values().any(|(debit, credit)| debit != credit) {
+            return Err("finalized voucher is unbalanced".into());
+        }
+    }
+
+    let mut states_output_data = csv::Writer::from_writer(Vec::new());
+    states_output_data.write_record(&state_headers)?;
+    for (index, row) in state_rows.iter().enumerate() {
+        if index != selected_index {
+            states_output_data.write_record(row)?;
+        }
+    }
+    let journal_output_bytes = journal_output_data.into_inner()?;
+    let states_output_bytes = states_output_data.into_inner()?;
+    write_new_files(
+        &[
+            (journal_output, &journal_output_bytes),
+            (states_output, &states_output_bytes),
+        ],
+        &[periods, states, journal],
+    )?;
+    Ok(())
 }
 
 fn seleccionar(
     journal: &Path,
     subjournal: &str,
     voucher: &str,
-    selection: Seleccion<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let include = matches!(selection, Seleccion::Consultar);
     if subjournal.is_empty() || voucher.is_empty() {
         return Err("subjournal and voucher are required".into());
     }
@@ -860,34 +993,19 @@ fn seleccionar(
     let headers = reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
-    let date = match selection {
-        Seleccion::Consultar => None,
-        Seleccion::Eliminar { .. } => Some(column(&headers, "date")?),
-    };
-    let mut matches = 0usize;
-    let mut rows = Vec::new();
+    let mut matches = Vec::new();
     for row in reader.records() {
         let row = row?;
-        let matched = &row[sub] == subjournal && &row[number] == voucher;
-        if matched {
-            matches += 1;
-            if let (Seleccion::Eliminar { periods }, Some(date)) = (selection, date) {
-                if !valid_date(&row[date]) {
-                    return Err("invalid voucher date".into());
-                }
-                periodos::validar_abierto(periods, &row[date][..7])?;
-            }
-        }
-        if matched == include {
-            rows.push(row);
+        if &row[sub] == subjournal && &row[number] == voucher {
+            matches.push(row);
         }
     }
-    if matches == 0 {
+    if matches.is_empty() {
         return Err("voucher not found".into());
     }
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(&headers)?;
-    for row in rows {
+    for row in matches {
         writer.write_record(&row)?;
     }
     writer.flush()?;
