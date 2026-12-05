@@ -135,6 +135,11 @@ template renders that data as a landscape report. The
 `proceso` child reads these entries for a bank's first comparison when history
 has no definitive run. The [workflow guide](workflows.md) documents the command
 contract.
+[reportes.rs](../src/contabilidad/conciliacion/reportes.rs) uses bank registry
+currencies and each bank's latest definitive rows for the cancellation report;
+the [cancelacion-documentos.typ](../reports/cancelacion-documentos.typ)
+template renders canceled and pending documents. The manual does not specify
+which period to report.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

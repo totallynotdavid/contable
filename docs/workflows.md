@@ -628,6 +628,25 @@ row matches them. It displays the bank and accounting movements, both amounts,
 the status, and the match result. A header-only CSV renders an empty-state
 message.
 
+List canceled and pending documents for the latest definitive run of each bank
+in an inclusive currency and bank range:
+
+```sh
+contable conciliacion reportes cancelacion-documentos \
+  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+  > canceled-and-pending.csv
+typst compile --root / \
+  --input data=/path/to/canceled-and-pending.csv \
+  --input currency=MN --input bank-start=011 --input bank-end=099 \
+  reports/cancelacion-documentos.typ canceled-and-pending.pdf
+```
+
+The currency comes from `bank-accounts.csv`. The output contains comparison
+rows from each selected bank's latest definitive run, including canceled pairs
+and pending rows. The manual does not specify which period the report selects;
+using the latest run per bank is the native rule. Exact legacy period selection
+and report layout remain unverified.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
