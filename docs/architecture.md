@@ -233,6 +233,11 @@ statement movements by their statement date and bank range, retaining each
 movement's latest reconciliation situation. The
 [Typst report](../reports/movimientos-estado-cuenta-conciliacion.typ) renders
 those rows. Legacy report layout remains unverified.
+The manual-selection report filters `MANUAL` matched rows from a validated
+comparison CSV by bank and statement movement date. It checks the match status,
+amounts, and debit/credit side before rendering them through
+[Typst](../reports/movimientos-conciliacion-manual.typ). The manual does not
+specify the date field or report layout.
 [reportes.rs](../src/contabilidad/conciliacion/reportes.rs) uses bank registry
 currencies and each bank's latest definitive rows for the cancellation report;
 the [cancelacion-documentos.typ](../reports/cancelacion-documentos.typ)

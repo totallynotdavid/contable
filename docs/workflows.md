@@ -437,8 +437,9 @@ typst compile --root / \
 The CSV keeps the validated initial-entry columns and includes only rows in the
 selected ranges. The date range uses the accounting `date` column; the manual
 does not identify which date field the legacy report filters. The Typst report
-prints the same rows in landscape orientation. The report for movements
-selected for manual reconciliation in §10.2.9 remains unimplemented.
+prints the same rows in landscape orientation. The four choices in §10.2.9 now
+have CSV and Typst workflows; legacy filter and layout parity remain
+unverified.
 
 Print accounting movements that remain pending after the latest definitive
 reconciliation:
@@ -480,6 +481,30 @@ its validated statement details and latest reconciliation situation. It filters
 the bank and the statement movement's `date` inclusively. The manual specifies
 the report option and filters but not its legacy columns or layout; parity is
 unverified.
+
+Print the movements selected by the manual reconciliation pairs in a preview:
+
+```sh
+contable conciliacion comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 manual-pairs.csv \
+  > manual-comparison.csv
+contable conciliacion reporte-documentos manuales \
+  manual-comparison.csv 011 011 2025-01-01 2025-01-31 \
+  > manual-movement-report.csv
+typst compile --root / \
+  --input data=/path/to/manual-movement-report.csv \
+  --input bank-start=011 --input bank-end=011 \
+  --input date-start=2025-01-01 --input date-end=2025-01-31 \
+  reports/movimientos-conciliacion-manual.typ manual-movement-report.pdf
+```
+
+The report keeps only matched rows with `match_result=MANUAL` from the
+comparison CSV, then filters by bank and statement movement date. It validates
+that the selected pair is canceled, uses the same debit/credit side, and has
+equal positive amounts. The manual does not identify which date the report
+filters; statement movement date is the native choice. Legacy layout and filter
+parity remain unverified.
 
 Use this file to seed the first comparison for a bank. Pass a reconciliation
 history file even when it contains only the header:
