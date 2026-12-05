@@ -964,13 +964,27 @@ contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   states-new.csv numbering-new.csv
 ```
 
-The voucher CSV has the same columns, in the same order, as the journal. It
-must contain one voucher. It may contain rows in multiple currencies; each
-currency group must balance independently. The command validates the combined
-journal, adds a `P` row to the state CSV, and writes both results to new files.
-It rejects duplicate voucher keys and dates in closed months. The pending row
-keeps any extra state columns blank. Output paths must be distinct from each
-other and from every input path.
+The voucher CSV usually has the same columns, in the same order, as the
+journal. It must contain one voucher. It may contain rows in multiple
+currencies; each currency group must balance independently.
+
+For manually entered bimonetary amounts, replace `currency,amount` with
+`mn_amount,us_amount`:
+
+```csv
+date,subjournal,voucher,account,side,mn_amount,us_amount
+2025-01-02,01,000001,101,D,100.00,25.00
+2025-01-02,01,000001,201,H,100.00,25.00
+```
+
+All other column names must match the journal. Column order can differ. Blank
+amounts count as zero; both amounts cannot be zero on one row. The command
+expands each nonzero amount to a native journal row in `MN` or `US` and does not
+calculate an exchange conversion. It validates the combined journal, adds a
+`P` row to the state CSV, and writes both results to new files. It rejects
+duplicate voucher keys and dates in closed months. The pending row keeps any
+extra state columns blank. Output paths must be distinct from each other and
+from every input path.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use

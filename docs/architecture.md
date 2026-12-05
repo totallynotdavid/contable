@@ -49,8 +49,9 @@ fields to native columns and preserves unmapped fields as `legacy_*`. The
 `configurar-control` command checks annex type codes against the catalog owned
 by [anexos.rs](../src/contabilidad/anexos.rs).
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
-manual-registration settings when users add or edit vouchers. Its status
-inquiry selects vouchers by year, month, and optional exact key from the state
+manual-registration settings when users add or edit vouchers. Registration
+expands manual MN/US amounts into native currency rows. Its status inquiry
+selects vouchers by year, month, and optional exact key from the state
 and journal CSVs, verifies finalized hashes and currency balances, and leaves
 general description and conversion blank because neither CSV stores those
 fields. Its `eliminar` command checks the open month, then writes the remaining
