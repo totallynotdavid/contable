@@ -127,7 +127,8 @@ the native CSV of pending entries from the month before reconciliation starts,
 keyed by bank, voucher and sequence. It copies each entry's ledger account and
 currency from the bank account registry and its side from Table 15, and assigns
 subjournal `90` and status `P`. It validates every stored row on each read. The
-initial-load report filters these entries by inclusive bank and accounting-date
+[reporte_documentos.rs](../src/contabilidad/conciliacion/reporte_documentos.rs)
+child filters validated initial entries by inclusive bank and accounting-date
 ranges and returns their CSV; the
 [carga-inicial-conciliacion.typ](../reports/carga-inicial-conciliacion.typ)
 template renders that data as a landscape report. The
