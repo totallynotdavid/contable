@@ -1,3 +1,4 @@
+use super::formatos_cuenta;
 use crate::vouchers::{column, deleted};
 use std::{
     collections::{HashMap, HashSet},
@@ -21,6 +22,8 @@ pub(crate) struct AccountSettings {
     pub(crate) requires_document_reference_2: String,
     pub(crate) reference_currency: String,
     pub(crate) bank_reconciliation: String,
+    pub(crate) requires_area: String,
+    pub(crate) inflation_adjustment: String,
 }
 
 impl AccountSettings {
@@ -33,6 +36,8 @@ impl AccountSettings {
             || self.requires_document_reference_2 == "S"
             || !self.reference_currency.is_empty()
             || self.bank_reconciliation == "S"
+            || self.requires_area == "S"
+            || self.inflation_adjustment == "S"
     }
 }
 
@@ -66,6 +71,10 @@ pub(crate) fn load_account_settings(
     let bank_reconciliation = headers
         .iter()
         .position(|name| name == "bank_reconciliation");
+    let requires_area = headers.iter().position(|name| name == "requires_area");
+    let inflation_adjustment = headers
+        .iter()
+        .position(|name| name == "inflation_adjustment");
     let mut seen_headers = HashSet::new();
     if headers
         .iter()
@@ -142,6 +151,25 @@ pub(crate) fn load_account_settings(
                 format!("invalid bank reconciliation setting for account {account}").into(),
             );
         }
+        let requires_area = requires_area
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(requires_area.as_str(), "" | "S" | "N") {
+            return Err(format!("invalid area setting for account {account}").into());
+        }
+        if requires_area == "S" && !account.starts_with("10") {
+            return Err(
+                format!("area setting is only valid for element 10 account {account}").into(),
+            );
+        }
+        let inflation_adjustment = inflation_adjustment
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(inflation_adjustment.as_str(), "" | "S" | "N") {
+            return Err(
+                format!("invalid inflation adjustment setting for account {account}").into(),
+            );
+        }
         let settings = AccountSettings {
             kind: account_type,
             requires_cost_center: match requires_cost_center.map(|i| &row[i]).unwrap_or("") {
@@ -170,6 +198,8 @@ pub(crate) fn load_account_settings(
             requires_document_reference_2,
             reference_currency,
             bank_reconciliation,
+            requires_area,
+            inflation_adjustment,
         };
         if accounts_by_code.insert(account.clone(), settings).is_some() {
             return Err(format!("duplicate account {account}").into());
@@ -227,6 +257,7 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
             return Err("empty or duplicate legacy column".into());
         }
     }
+    let cost_center = headers.iter().position(|header| header == "PVCENCOS");
     let controls = [
         ("PVNIVEL", "balance_level"),
         ("PVANEXO", "annex_type"),
@@ -236,18 +267,30 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PVDOCRE2", "requires_document_reference_2"),
         ("PMONREF", "reference_currency"),
         ("PVCONBAN", "bank_reconciliation"),
+        ("PVAREA", "requires_area"),
+        ("PVCTAAJU", "inflation_adjustment"),
+        ("PFORBAL", "balance_sheet_format"),
+        ("PFORGYP", "income_function_format"),
+        ("PFORGNA", "income_nature_format"),
+        ("PFORRE1", "cost_format"),
     ];
     let control_columns: Vec<_> = controls
         .iter()
         .map(|(legacy, _)| headers.iter().position(|header| header == *legacy))
         .collect();
-    let mapped_columns: HashSet<_> = control_columns.iter().flatten().copied().collect();
+    let mut mapped_columns: HashSet<_> = control_columns.iter().flatten().copied().collect();
+    mapped_columns.extend(cost_center);
     let extra: Vec<_> = headers
         .iter()
         .enumerate()
         .filter(|(i, _)| ![code, name, kind, is_deleted].contains(i) && !mapped_columns.contains(i))
         .collect();
-    let mut output_headers = vec!["code".to_owned(), "name".to_owned(), "type".to_owned()];
+    let mut output_headers = vec![
+        "code".to_owned(),
+        "name".to_owned(),
+        "type".to_owned(),
+        "requires_cost_center".to_owned(),
+    ];
     output_headers.extend(controls.iter().map(|(_, native)| (*native).to_owned()));
     output_headers.extend(extra.iter().map(|(_, name)| format!("legacy_{name}")));
     let mut writer = csv::Writer::from_writer(out);
@@ -268,12 +311,27 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
             row[code].to_owned(),
             row[name].to_owned(),
             row[kind].to_owned(),
+            match cost_center
+                .map(|index| row[index].trim())
+                .unwrap_or_default()
+            {
+                "" => String::new(),
+                "S" => "true".to_owned(),
+                "N" => "false".to_owned(),
+                value => {
+                    return Err(format!(
+                        "invalid cost center setting {value} for account {}",
+                        &row[code]
+                    )
+                    .into());
+                }
+            },
         ];
-        fields.extend(
-            control_columns
-                .iter()
-                .map(|index| index.map(|i| row[i].to_owned()).unwrap_or_default()),
-        );
+        fields.extend(control_columns.iter().map(|index| {
+            index
+                .map(|i| row[i].trim_end().to_owned())
+                .unwrap_or_default()
+        }));
         fields.extend(extra.iter().map(|(i, _)| row[*i].to_owned()));
         writer.write_record(fields)?;
     }
@@ -502,6 +560,8 @@ pub fn configurar_control(
     document_reference_2: &str,
     reference_currency: &str,
     bank_reconciliation: &str,
+    requires_area: &str,
+    inflation_adjustment: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let balance_level = destination(balance_level);
@@ -539,6 +599,15 @@ pub fn configurar_control(
     if !matches!(bank_reconciliation, "S" | "N") {
         return Err("bank reconciliation must be S or N".into());
     }
+    if !matches!(requires_area, "S" | "N") {
+        return Err("area setting must be S or N".into());
+    }
+    if requires_area == "S" && !account.starts_with("10") {
+        return Err("area setting is only valid for element 10 accounts".into());
+    }
+    if !matches!(inflation_adjustment, "S" | "N") {
+        return Err("inflation adjustment setting must be S or N".into());
+    }
     if matches!(balance_level, "2" | "3") && annex_type.is_empty() {
         return Err("balance levels 2 and 3 require an annex type".into());
     }
@@ -566,6 +635,8 @@ pub fn configurar_control(
         "requires_document_reference_2",
         "reference_currency",
         "bank_reconciliation",
+        "requires_area",
+        "inflation_adjustment",
     ];
     let mut output_headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
     let mut seen_headers = HashSet::new();
@@ -609,6 +680,8 @@ pub fn configurar_control(
                 document_reference_2,
                 reference_currency,
                 bank_reconciliation,
+                requires_area,
+                inflation_adjustment,
             ]
             .into_iter()
             .enumerate()
@@ -625,6 +698,116 @@ pub fn configurar_control(
     {
         let mut writer = csv::Writer::from_writer(&mut updated);
         writer.write_record(output_headers)?;
+        for row in rows {
+            writer.write_record(&row)?;
+        }
+        writer.flush()?;
+    }
+    load_account_settings(&updated)?;
+    out.write_all(&updated)?;
+    Ok(())
+}
+
+pub fn configurar_formatos(
+    path: &Path,
+    formats_path: &Path,
+    account: &str,
+    balance_sheet: &str,
+    income_function: &str,
+    income_nature: &str,
+    cost: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let values = [
+        destination(balance_sheet),
+        destination(income_function),
+        destination(income_nature),
+        destination(cost),
+    ];
+    let account_data = fs::read(path)?;
+    let chart = load_account_settings(&account_data)?;
+    let settings = chart.get(account).ok_or("unknown account")?;
+    let format_keys = formatos_cuenta::keys(&fs::read(formats_path)?)?;
+    let requirements = [
+        (
+            "balance sheet",
+            "10",
+            settings.kind == "A" || settings.kind == "P",
+        ),
+        ("income by function", "11", settings.kind == "G"),
+        (
+            "income by nature",
+            "13",
+            account
+                .as_bytes()
+                .first()
+                .is_some_and(|digit| (b'6'..=b'9').contains(digit)),
+        ),
+        ("cost", "12", settings.requires_cost_center),
+    ];
+    for ((label, table, eligible), value) in requirements.into_iter().zip(values) {
+        if value.is_empty() {
+            continue;
+        }
+        if !eligible {
+            return Err(format!("{label} format is not valid for account {account}").into());
+        }
+        if !format_keys.contains(&(table.to_owned(), value.to_owned())) {
+            return Err(format!("unknown {label} format {value} in table {table}").into());
+        }
+    }
+
+    let mut reader = csv::Reader::from_reader(account_data.as_slice());
+    let source_headers = reader.headers()?.clone();
+    let code = column(&source_headers, "code")?;
+    let name = column(&source_headers, "name")?;
+    let fields = [
+        "balance_sheet_format",
+        "income_function_format",
+        "income_nature_format",
+        "cost_format",
+    ];
+    let mut headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header.clone()))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    for field in fields {
+        if !headers.iter().any(|header| header == field) {
+            headers.push(field.to_owned());
+        }
+    }
+    let field_columns: Vec<_> = fields
+        .iter()
+        .map(|field| headers.iter().position(|header| header == field).unwrap())
+        .collect();
+    let mut found = false;
+    let mut rows = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        let mut record: Vec<_> = row.iter().map(str::to_owned).collect();
+        record.resize(headers.len(), String::new());
+        if record[code].is_empty() || record[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if record[code] == account {
+            found = true;
+            for (index, value) in values.iter().enumerate() {
+                record[field_columns[index]] = (*value).to_owned();
+            }
+        }
+        rows.push(csv::StringRecord::from(record));
+    }
+    if !found {
+        return Err(format!("unknown account {account}").into());
+    }
+    let mut updated = Vec::new();
+    {
+        let mut writer = csv::Writer::from_writer(&mut updated);
+        writer.write_record(headers)?;
         for row in rows {
             writer.write_record(&row)?;
         }

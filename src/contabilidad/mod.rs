@@ -10,6 +10,7 @@ pub mod conciliacion;
 pub mod consolidacion;
 pub mod cuentas_bancos;
 pub mod documentos_pendientes;
+pub mod formatos_cuenta;
 pub mod libro_mayor;
 pub mod numeracion_comprobantes;
 pub mod periodos;
