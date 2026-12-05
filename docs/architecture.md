@@ -19,7 +19,9 @@ The file has at most one `D` row, which marks the latest closed month. Reopening
 a month moves that boundary to the previous month and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
 the `D` boundary; `reabrir` moves the boundary back. `periodos::validar_abierto`
-blocks voucher changes through that boundary. The consolidation path checks the
+blocks voucher changes through that boundary. `periodos::consultar` reports a
+month's P/D state; dates, times, and users are blank because the native state
+file does not store those fields. The consolidation path checks the
 rate table through [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before
 it writes period state. That module owns rate lookup and daily rate reporting.
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
