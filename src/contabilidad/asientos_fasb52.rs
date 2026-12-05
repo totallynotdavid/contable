@@ -266,8 +266,7 @@ pub fn calcular(
     if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
         return Err("month must be YYYY-MM".into());
     }
-    let previous_month = periodos::mes_anterior(month)?.ok_or("month has no prior period")?;
-    periodos::validar_consolidado(periods, &previous_month)?;
+    periodos::validar_consolidado(periods, month)?;
     periodos::validar_abierto(periods, month)?;
     consolidacion::verificar_meses_hasta(
         periods,
@@ -275,7 +274,7 @@ pub fn calcular(
         journal,
         accounts,
         rates,
-        &previous_month,
+        month,
         None,
         annexes,
         document_types,

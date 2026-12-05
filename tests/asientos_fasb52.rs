@@ -97,7 +97,7 @@ fn imports_table_58_and_calculates_month_end_adjustment_candidates() {
     let rates = dir.join("rates.csv");
     let annexes = dir.join("annexes.csv");
     let document_types = dir.join("document-types.csv");
-    fs::write(&periods, "month,status\n2024-02,P\n").unwrap();
+    fs::write(&periods, "month,status\n2024-03,P\n").unwrap();
     fs::write(
         &states,
         "date,subjournal,voucher,status,finalized_hash\n2024-03-15,00,000001,P,\n",
@@ -140,7 +140,7 @@ fn imports_table_58_and_calculates_month_end_adjustment_candidates() {
     .unwrap();
     fs::write(
         &rates,
-        "date,currency,buy,sell\n2024-03-31,UZ,4.0000000,3.8000000\n",
+        "date,currency,buy,sell\n2024-03-01,US,3.7000000,3.8000000\n2024-03-31,UZ,4.0000000,3.8000000\n",
     )
     .unwrap();
     fs::write(
@@ -234,7 +234,7 @@ fn imports_table_58_and_calculates_month_end_adjustment_candidates() {
 }
 
 #[test]
-fn requires_prior_consolidation_and_a_month_end_uz_rate() {
+fn requires_month_consolidation_and_a_month_end_uz_rate() {
     let dir = temp_dir();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
@@ -254,7 +254,11 @@ fn requires_prior_consolidation_and_a_month_end_uz_rate() {
         "code,name,type,balance_level,annex_type,reference_currency\n",
     )
     .unwrap();
-    fs::write(&rates, "date,currency,buy,sell\n2024-03-30,UZ,4.00,4.00\n").unwrap();
+    fs::write(
+        &rates,
+        "date,currency,buy,sell\n2024-03-01,US,3.70,3.80\n2024-03-30,UZ,4.00,4.00\n",
+    )
+    .unwrap();
     fs::write(
         &parameters,
         concat!(
@@ -282,7 +286,7 @@ fn requires_prior_consolidation_and_a_month_end_uz_rate() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("has not been consolidated"));
     assert!(output.stdout.is_empty());
 
-    fs::write(&periods, "month,status\n2024-02,P\n").unwrap();
+    fs::write(&periods, "month,status\n2024-03,P\n").unwrap();
     fs::write(
         &accounts,
         concat!(
