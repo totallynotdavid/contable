@@ -186,7 +186,7 @@ const ESTADOS_CUENTA_USAGE: &str = "contable conciliacion estados agregar|modifi
 const ESTADOS_RELACION_USAGE: &str = "contable conciliacion estados relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const ESTADOS_IMPRIMIR_USAGE: &str = "contable conciliacion estados imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const ESTADOS_MOVIMIENTOS_USAGE: &str = "contable conciliacion estados movimientos agregar|modificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM DATE REFERENCE DOCUMENT_TYPE DOCUMENT_NUMBER AMOUNT | contable conciliacion estados movimientos situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R | contable conciliacion estados movimientos eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM";
-const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
+const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::conciliacion::carga_inicial;
@@ -413,6 +413,16 @@ fn movimientos_contables(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std:
 fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy().into_owned();
     let result = match args.get(2).and_then(|verb| verb.to_str()) {
+        Some("control") if matches!(args.len(), 5 | 6) && args[3] == "consultar" => {
+            contabilidad::conciliacion::estado::consultar_control(
+                Path::new(&args[4]),
+                &args
+                    .get(5)
+                    .map(|query| query.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                io::stdout().lock(),
+            )
+        }
         Some("definitivo") if matches!(args.len(), 11 | 12 | 13) => {
             contabilidad::conciliacion::estado::definitivo(
                 Path::new(&args[3]),
@@ -564,7 +574,7 @@ fn main() {
         && args[1] == "conciliacion"
         && matches!(
             args[2].to_str(),
-            Some("definitivo" | "transferir-pendientes" | "desconciliar" | "manuales")
+            Some("control" | "definitivo" | "transferir-pendientes" | "desconciliar" | "manuales")
         )
     {
         estado_conciliacion(&args)

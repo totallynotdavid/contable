@@ -526,6 +526,23 @@ pending rows carried from the previous definitive month. A definitive run must
 follow the bank's latest definitive month; use `comparar` with the history file
 for repeatable preliminary previews that include those pending rows.
 
+List definitive runs and search the control history by a bank, month, run, or
+statement substring:
+
+```sh
+contable conciliacion control consultar reconciliation-history.csv \
+  > reconciliation-control.csv
+contable conciliacion control consultar reconciliation-history.csv 000102 \
+  > selected-reconciliation.csv
+```
+
+The output columns are `bank,next_run,month,run,statement`. `next_run` is the
+next four-digit run number for that bank; it is repeated on each row for that
+bank. It is blank when that bank has used all 9,999 run numbers. The query uses
+a case-insensitive substring match across the other four columns. The history
+does not store the legacy operation, close/process dates, start/end times, or
+user, so this control listing cannot reproduce those fields.
+
 Transfer pending rows into a new year after the prior December run is
 definitive:
 
