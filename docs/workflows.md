@@ -1553,9 +1553,9 @@ contable asientos-fasb52 calcular \
 
 The importer keeps active Table 58 account, rate type, gain, loss, subjournal,
 and closing-currency settings. The table must identify subjournal `56` and
-closing currency `UZ`. Calculation requires the prior month to be consolidated,
-the selected month to remain open, finalized vouchers through month end, and a
-UZ rate dated on the month's last day. It uses each account's `M` buy rate or
+closing currency `UZ`. Calculation requires preview consolidation for the
+selected month, an open period, finalized vouchers through month end, and a UZ
+rate dated on the month's last day. It uses each account's `M` buy rate or
 `V` sell rate, groups balances at levels 1, 2, or 3, and calculates the other
 currency balance from the configured reference currency. A level 2 bank account
 with blank reference currency uses the matching annex currency. Supply both
