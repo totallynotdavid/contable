@@ -986,6 +986,38 @@ duplicate voucher keys and dates in closed months. The pending row keeps any
 extra state columns blank. Output paths must be distinct from each other and
 from every input path.
 
+For the standard-with-conversion workflow, start with one amount per line and
+convert the whole voucher with one rate:
+
+```sh
+contable comprobantes convertir rates.csv MN M voucher-single-currency.csv \
+  > voucher-bimonetary.csv
+contable comprobantes registrar periods.csv states.csv journal.csv \
+  voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv
+```
+
+`M` selects the day's US buy rate and `V` the day's sell rate. `F` selects the
+buy or sell rate on an explicit rate date; `C` takes a custom rate and does not
+read a rate file:
+
+```sh
+contable comprobantes convertir rates.csv MN F 2025-01-14 sell \
+  voucher-single-currency.csv > voucher-bimonetary.csv
+contable comprobantes convertir MN C 3.75 voucher-single-currency.csv \
+  > voucher-bimonetary.csv
+```
+
+The input keeps the journal's detail columns except `currency`; its single
+`amount` column is replaced with `mn_amount,us_amount` in the output. All rows
+must belong to the same dated voucher. The native rate convention is moneda
+nacional per US dollar: MN amounts divide by the rate and US amounts multiply
+by it. Results round to cents, with half values away from zero. The manual's
+page 107 describes multiplication for MN-to-US conversion, which conflicts
+with the rate convention used elsewhere in the native accounting calculations;
+legacy parity remains unverified. Registration does not yet retain the
+conversion type or rate in voucher state. Per-account conversion in the
+standard-without-conversion workflow also remains unimplemented.
+
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use
 `registrar` for manual numbering or `registrar-auto` for automatic numbering;

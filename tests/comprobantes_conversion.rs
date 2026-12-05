@@ -1,0 +1,239 @@
+use std::{
+    fs,
+    path::PathBuf,
+    process::{Command, Output},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+fn temp_dir() -> PathBuf {
+    let path = std::env::temp_dir().join(format!(
+        "contable-voucher-conversion-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&path).unwrap();
+    path
+}
+
+fn cli(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn amount(output: &Output, name: &str) -> String {
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let account = headers
+        .iter()
+        .position(|header| header == "account")
+        .unwrap();
+    let value = headers.iter().position(|header| header == name).unwrap();
+    reader
+        .records()
+        .map(Result::unwrap)
+        .find(|row| &row[account] == "101")
+        .unwrap()[value]
+        .to_owned()
+}
+
+fn assert_converted(output: &Output, column: &str, expected: &str) {
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(amount(output, column), expected);
+}
+
+#[test]
+fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
+    let dir = temp_dir();
+    let rates = dir.join("rates.csv");
+    let voucher = dir.join("voucher.csv");
+    fs::write(
+        &rates,
+        concat!(
+            "date,currency,buy,sell\n",
+            "2025-01-15,US,3.7000000,3.8000000\n",
+            "2025-01-14,US,3.6000000,3.7500000\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &voucher,
+        concat!(
+            "date,subjournal,voucher,account,side,amount\n",
+            "2025-01-15,01,000001,101,D,100.00\n",
+            "2025-01-15,01,000001,201,H,100.00\n",
+        ),
+    )
+    .unwrap();
+
+    let daily = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "MN",
+        "M",
+        voucher.to_str().unwrap(),
+    ]);
+    assert_converted(&daily, "us_amount", "27.03");
+    assert_eq!(amount(&daily, "mn_amount"), "100.00");
+    let converted = dir.join("voucher-bimonetary.csv");
+    fs::write(&converted, &daily.stdout).unwrap();
+
+    let sell = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "MN",
+        "V",
+        voucher.to_str().unwrap(),
+    ]);
+    assert!(sell.status.success());
+    assert_eq!(amount(&sell, "us_amount"), "26.32");
+
+    let by_date = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "MN",
+        "F",
+        "2025-01-14",
+        "sell",
+        voucher.to_str().unwrap(),
+    ]);
+    assert!(by_date.status.success());
+    assert_eq!(amount(&by_date, "us_amount"), "26.67");
+
+    let special = cli(&[
+        "comprobantes",
+        "convertir",
+        "MN",
+        "C",
+        "4.0000000",
+        voucher.to_str().unwrap(),
+    ]);
+    assert!(special.status.success());
+    assert_eq!(amount(&special, "us_amount"), "25.00");
+
+    let voucher_us = dir.join("voucher-us.csv");
+    fs::write(
+        &voucher_us,
+        concat!(
+            "date,subjournal,voucher,account,side,amount\n",
+            "2025-01-15,01,000002,101,D,25.00\n",
+            "2025-01-15,01,000002,201,H,25.00\n",
+        ),
+    )
+    .unwrap();
+    let from_dollars = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "US",
+        "M",
+        voucher_us.to_str().unwrap(),
+    ]);
+    assert!(from_dollars.status.success());
+    assert_eq!(amount(&from_dollars, "mn_amount"), "92.50");
+
+    let rounding_voucher = dir.join("rounding.csv");
+    fs::write(
+        &rounding_voucher,
+        concat!(
+            "date,subjournal,voucher,account,side,amount\n",
+            "2025-01-15,01,000003,101,D,0.02\n",
+            "2025-01-15,01,000003,201,H,0.02\n",
+        ),
+    )
+    .unwrap();
+    let rounded = cli(&[
+        "comprobantes",
+        "convertir",
+        "US",
+        "C",
+        "3.75",
+        rounding_voucher.to_str().unwrap(),
+    ]);
+    assert!(rounded.status.success());
+    assert_eq!(amount(&rounded, "mn_amount"), "0.08");
+
+    let periods = dir.join("periods.csv");
+    let states = dir.join("states.csv");
+    let journal = dir.join("journal.csv");
+    let accounts = dir.join("accounts.csv");
+    let journal_out = dir.join("journal-new.csv");
+    let states_out = dir.join("states-new.csv");
+    fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,side,amount\n",
+    )
+    .unwrap();
+    fs::write(&accounts, "code,name,type\n101,Cash,A\n201,Payable,P\n").unwrap();
+    let registered = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&converted)
+        .arg(&accounts)
+        .arg(&journal_out)
+        .arg(&states_out)
+        .output()
+        .unwrap();
+    assert!(
+        registered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&registered.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(&journal_out).unwrap(),
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount\n",
+            "2025-01-15,01,000001,MN,101,D,100.00\n",
+            "2025-01-15,01,000001,US,101,D,27.03\n",
+            "2025-01-15,01,000001,MN,201,H,100.00\n",
+            "2025-01-15,01,000001,US,201,H,27.03\n",
+        )
+    );
+
+    let missing_rate_voucher = dir.join("missing-rate.csv");
+    fs::write(
+        &missing_rate_voucher,
+        concat!(
+            "date,subjournal,voucher,account,side,amount\n",
+            "2025-01-16,01,000004,101,D,100.00\n",
+        ),
+    )
+    .unwrap();
+    let missing_rate = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "MN",
+        "M",
+        missing_rate_voucher.to_str().unwrap(),
+    ]);
+    assert!(!missing_rate.status.success());
+    assert!(missing_rate.stdout.is_empty());
+    let invalid_currency = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "PEN",
+        "M",
+        voucher.to_str().unwrap(),
+    ]);
+    assert!(!invalid_currency.status.success());
+    assert!(invalid_currency.stdout.is_empty());
+
+    fs::remove_dir_all(dir).unwrap();
+}

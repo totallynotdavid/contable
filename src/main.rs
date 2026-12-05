@@ -227,6 +227,7 @@ const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES
 const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES JOURNAL";
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
+const COMPROBANTES_CONVERTIR_USAGE: &str = "contable comprobantes convertir RATES MN|US M|V VOUCHER | contable comprobantes convertir MN|US C RATE VOUCHER | contable comprobantes convertir RATES MN|US F RATE_DATE buy|sell VOUCHER";
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
@@ -754,6 +755,48 @@ fn main() {
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "comprobantes"
+        && args[2] == "convertir"
+        && matches!(args[5].to_str(), Some("M" | "V"))
+    {
+        contabilidad::comprobantes::conversion::convertir(
+            Path::new(&args[6]),
+            &args[4].to_string_lossy(),
+            contabilidad::comprobantes::conversion::TipoConversion::Diaria {
+                tasas: Path::new(&args[3]),
+                tipo: &args[5].to_string_lossy(),
+            },
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "comprobantes"
+        && args[2] == "convertir"
+        && args[4] == "C"
+    {
+        contabilidad::comprobantes::conversion::convertir(
+            Path::new(&args[6]),
+            &args[3].to_string_lossy(),
+            contabilidad::comprobantes::conversion::TipoConversion::Especial {
+                tasa: &args[5].to_string_lossy(),
+            },
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9
+        && args[1] == "comprobantes"
+        && args[2] == "convertir"
+        && args[5] == "F"
+    {
+        contabilidad::comprobantes::conversion::convertir(
+            Path::new(&args[8]),
+            &args[4].to_string_lossy(),
+            contabilidad::comprobantes::conversion::TipoConversion::Fecha {
+                tasas: Path::new(&args[3]),
+                fecha: &args[6].to_string_lossy(),
+                seleccion: &args[7].to_string_lossy(),
+            },
             io::stdout().lock(),
         )
     } else if args.len() == 7
@@ -1557,6 +1600,7 @@ fn main() {
         );
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
+        eprintln!("       {COMPROBANTES_CONVERTIR_USAGE}");
         eprintln!("       {COMPROBANTES_RELACION_USAGE}");
         eprintln!("       {COMPROBANTES_TOTALES_USAGE}");
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");

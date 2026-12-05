@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas},
+    contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas, tipo_cambio},
     vouchers::{cents, column, deleted, money},
 };
 use std::{
@@ -37,8 +37,6 @@ const CANDIDATE_HEADERS: [&str; 24] = [
     "gain_account",
     "loss_account",
 ];
-const RATE_SCALE: i128 = 10_000_000;
-
 #[derive(Clone)]
 struct Parameter {
     value: String,
@@ -637,9 +635,9 @@ fn write_candidates(
             (rate.sell, rate.sell_text.as_str())
         };
         let target_balance = if reference_index == 0 {
-            divide_rounded(reference_balance, RATE_SCALE, rate_units)?
+            divide_rounded(reference_balance, tipo_cambio::RATE_SCALE, rate_units)?
         } else {
-            divide_rounded(reference_balance, rate_units, RATE_SCALE)?
+            divide_rounded(reference_balance, rate_units, tipo_cambio::RATE_SCALE)?
         };
         let adjustment = target_balance
             .checked_sub(amounts[other_index])
@@ -735,8 +733,8 @@ fn closing_rate(path: &Path, cutoff: &str) -> Result<Rate, Box<dyn Error>> {
         if row_currency == "UZ" && month_end(&row_date[..7])? != row_date {
             return Err("UZ exchange rate date must be the last day of the month".into());
         }
-        let buy_units = rate_units(&row[buy])?;
-        let sell_units = rate_units(&row[sell])?;
+        let buy_units = tipo_cambio::rate_units(&row[buy])?;
+        let sell_units = tipo_cambio::rate_units(&row[sell])?;
         if row_date == cutoff && row_currency == "UZ" {
             found = Some(Rate {
                 buy: buy_units,
@@ -747,30 +745,6 @@ fn closing_rate(path: &Path, cutoff: &str) -> Result<Rate, Box<dyn Error>> {
         }
     }
     found.ok_or_else(|| format!("missing UZ exchange rate for {cutoff}").into())
-}
-
-fn rate_units(value: &str) -> Result<i128, Box<dyn Error>> {
-    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
-    if whole.is_empty()
-        || !whole.bytes().all(|byte| byte.is_ascii_digit())
-        || fraction.len() > 7
-        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
-        || value.ends_with('.')
-    {
-        return Err(
-            "exchange rates must be positive decimals with at most seven fractional digits".into(),
-        );
-    }
-    let whole = whole.parse::<i128>()?;
-    let fraction = format!("{fraction:0<7}").parse::<i128>()?;
-    let units = whole
-        .checked_mul(RATE_SCALE)
-        .and_then(|value| value.checked_add(fraction))
-        .ok_or("exchange rate overflow")?;
-    if units <= 0 {
-        return Err("exchange rates must be positive".into());
-    }
-    Ok(units)
 }
 
 fn month_end(month: &str) -> Result<String, Box<dyn Error>> {
