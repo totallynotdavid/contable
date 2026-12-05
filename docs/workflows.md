@@ -1672,6 +1672,26 @@ one currency to the other. The manual offers an optional exchange-rate column
 but does not identify the rate date or side, so this workflow leaves that
 column out. Layout and result parity with the legacy report remain unverified.
 
+Emit an eight-digit account balance for one currency and group the rows by
+their first two account digits:
+
+```sh
+contable balance-comprobacion ocho periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 10100000 10199999 MN > balance-ocho.csv
+typst compile --root / --input data=/tmp/balance-ocho.csv \
+  --input month=2024-03 --input currency=MN \
+  reports/balance-comprobacion-ocho.typ /tmp/balance-ocho.pdf
+```
+
+The account bounds are inclusive. Select `MN` or `US`; this report does not
+convert currencies. Append a cost-center CSV after the currency when the
+journal has centers. Append `--references ANNEXES DOCUMENT_TYPES` when chart
+settings require those catalogs, after the center CSV if present. The Typst
+report groups active detail rows by their first two digits and does not add
+synthetic subtotals. The manual mentions an extended company-name option, but
+the native inputs do not yet carry company metadata. Legacy output parity and
+the exact two-digit grouping layout remain unverified.
+
 Emit cumulative balances grouped by two, three, or four leading account digits:
 
 ```sh
