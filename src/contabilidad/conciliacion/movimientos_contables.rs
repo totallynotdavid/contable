@@ -388,3 +388,38 @@ pub fn corregir(
     writer.flush()?;
     Ok(())
 }
+
+pub fn eliminar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    validate_month(month)?;
+
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(HEADERS) {
+        return Err("invalid accounting bank movement columns".into());
+    }
+
+    let mut remaining = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        let row_month = &row[1];
+        validate_month(row_month)
+            .map_err(|_| format!("row {row_number}: invalid accounting movement month"))?;
+        if !comprobantes::valid_date(&row[2]) || row[2].get(..7) != Some(row_month) {
+            return Err(
+                format!("row {row_number}: voucher date does not match accounting month").into(),
+            );
+        }
+        if row_month != month {
+            remaining.push(row.iter().map(str::to_owned).collect::<Vec<_>>());
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(HEADERS)?;
+    for row in remaining {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
