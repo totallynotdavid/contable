@@ -164,6 +164,14 @@ match result. The manual does not specify a period rule or report layout, so
 latest-run selection and visual parity remain unverified.
 [pending-comparison]:
   ../src/contabilidad/conciliacion/pendientes_comparativo.rs
+The [bank movement inquiry][bank-movement-inquiry] combines accumulated bank
+movements with validated history. The latest history row for each voucher key
+sets its `C` or `P` situation; a later run that omits a cleared movement leaves
+its `C` status intact. Movements with no definitive match remain pending. Its
+query option uses a case-insensitive substring over displayed fields, a native
+search rule not specified by the manual.
+[bank-movement-inquiry]:
+  ../src/contabilidad/conciliacion/consultas.rs
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

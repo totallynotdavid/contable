@@ -713,6 +713,26 @@ period selection and visual parity remain unverified. `Pendientes por Rubro`
 is a separate manual report and still needs the Table 16 category assignment
 workflow.
 
+List accumulated bank-accounting movements with their latest definitive
+reconciliation situation:
+
+```sh
+contable conciliacion consultas movimiento-contable-banco \
+  bank-movements.csv reconciliation-history.csv \
+  > bank-movements-with-status.csv
+```
+
+Combine the CSVs produced by `acumular` when the inquiry should cover multiple
+months. The output columns are bank, document date and number, voucher date,
+currency, debit/credit side, amount, and situation. The latest history row for
+each voucher key controls its status: `CANCELADO` is `C`, and `PENDIENTE` is
+`P`. A later run that omits a cleared movement leaves its `C` status intact;
+movements with no definitive row remain `P`. An optional query filters
+displayed fields by case-insensitive substring. The manual defines the
+displayed movement fields and `P`/`C` meanings, but not search matching. Status
+derivation and substring search are native behavior; the query does not persist
+reconciliation state.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
