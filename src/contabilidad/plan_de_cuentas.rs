@@ -302,6 +302,9 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PFORRE1", "cost_format"),
         ("PFOR01", "alternate_income_expenses_format"),
         ("PFOR02", "alternate_costs_format"),
+        ("PFOR03", "alternate_balance_sheet_format"),
+        ("PFOR04", "alternate_income_function_format"),
+        ("PFOR05", "alternate_income_nature_format"),
         ("PTASA", "tax_rate_type"),
         ("PVMEDPAG", "requires_payment_method"),
     ];
