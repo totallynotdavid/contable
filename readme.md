@@ -14,11 +14,10 @@ contable journal-check journal.csv accounts.csv
 
 - Enter vouchers, check each currency independently, and summarize movements.
 - Emit cumulative account balances through a consolidated month.
+- Report monthly general balances and movements with Typst.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.
 
-See the [workflows](docs/workflows.md) for CSV formats and migration commands,
-and the [architecture](docs/architecture.md) for the code map.
-The [legacy binary analysis](docs/legacy-binary-analysis.md) records recovered
-source modules and dependencies, plus the limits of the current decompilation.
+See the [manual](docs/readme.md) for workflows, CSV formats, architecture, and
+the legacy binary analysis.
