@@ -230,12 +230,13 @@ pub fn generar(
         .filter(|rule| rule.sequence == sequence)
         .collect();
     let first = rules.first().ok_or("closing sequence has no rules")?;
-    if first.operation == "X" {
-        return Err("X closing sequences are omissions and do not generate vouchers".into());
-    }
-
     let accounts = load_accounts(accounts_path)?;
     validate_accounts(&rules, &accounts)?;
+    // §4.7 defines X as Omitir but gives no posting formula; keep it as a no-op.
+    if first.operation == "X" {
+        return Ok(());
+    }
+
     for month_number in 1..=12 {
         let month = format!("{year}-{month_number:02}");
         periodos::validar_consolidado(periods, &month)?;
