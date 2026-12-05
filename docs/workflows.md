@@ -1180,6 +1180,26 @@ The report lists voucher counts and journal line counts by subjournal, followed
 by totals for all subjournals. It also renders when the CSV contains only its
 header.
 
+List all voucher numbers or only missing numbers between active vouchers:
+
+```sh
+contable comprobantes faltantes states.csv 2025-01 01 010001 010004 todos \
+  > voucher-numbers.csv
+contable comprobantes faltantes states.csv 2025-01 01 010001 010004 faltantes \
+  > missing-vouchers.csv
+
+typst compile --root . --input data=../missing-vouchers.csv \
+  --input month=2025-01 --input subjournal=01 --input selection=faltantes \
+  reports/comprobantes-faltantes.typ missing-vouchers.pdf
+```
+
+Voucher ranges use the native `MMNNNN` number form. Both range endpoints and
+the month's first voucher must be active for the selected subjournal. This
+matches the manual's selection and first-voucher conditions. The CSV labels
+absent numbers as `missing`; native status files cannot distinguish a deleted
+voucher from a number that was never used. The report does not claim legacy
+output parity.
+
 List vouchers by accounting month or subjournal and an inclusive voucher range:
 
 ```sh
