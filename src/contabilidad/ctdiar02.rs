@@ -1,0 +1,421 @@
+use crate::{
+    contabilidad::{comprobantes, subdiarios},
+    vouchers::{cents, column, money},
+};
+use std::{
+    collections::{BTreeMap, HashMap},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const HEADERS: [&str; 20] = [
+    "record_type",
+    "date",
+    "subjournal",
+    "subjournal_name",
+    "voucher",
+    "account",
+    "account_name",
+    "cost_center",
+    "document_type",
+    "document_number",
+    "document_date",
+    "glosa",
+    "debit",
+    "credit",
+    "filter_currency",
+    "filter_subjournal_start",
+    "filter_subjournal_end",
+    "filter_glosa",
+    "filter_voucher_totals",
+    "filter_extended_name",
+];
+
+pub struct Selection<'a> {
+    pub currency: &'a str,
+    pub subjournal_start: &'a str,
+    pub subjournal_end: &'a str,
+    pub glosa: &'a str,
+    pub voucher_totals: &'a str,
+    pub extended_name: &'a str,
+}
+
+#[derive(Clone, Copy)]
+enum Glosa {
+    Principal,
+    Movement,
+}
+
+impl Glosa {
+    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+        match value {
+            "principal" => Ok(Self::Principal),
+            "movimientos" => Ok(Self::Movement),
+            _ => Err("glosa must be principal or movimientos".into()),
+        }
+    }
+}
+
+struct Movement {
+    source_row: usize,
+    date: String,
+    subjournal: String,
+    voucher: String,
+    account: String,
+    cost_center: String,
+    document_type: String,
+    document_number: String,
+    document_date: String,
+    glosa: String,
+    debit: i128,
+    credit: i128,
+}
+
+#[derive(Default)]
+struct Totals {
+    debit: i128,
+    credit: i128,
+}
+
+impl Totals {
+    fn add(&mut self, debit: i128, credit: i128) -> Result<(), Box<dyn Error>> {
+        self.debit = self
+            .debit
+            .checked_add(debit)
+            .ok_or("debit total overflow")?;
+        self.credit = self
+            .credit
+            .checked_add(credit)
+            .ok_or("credit total overflow")?;
+        Ok(())
+    }
+}
+
+pub fn emitir(
+    journal: &Path,
+    accounts: &Path,
+    subjournals: &Path,
+    states: Option<&Path>,
+    selection: Selection<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    match selection.currency {
+        "MN" | "US" => (),
+        _ => return Err("currency must be MN or US".into()),
+    }
+    let glosa = Glosa::parse(selection.glosa)?;
+    let voucher_totals = flag(selection.voucher_totals, "voucher-totals")?;
+    flag(selection.extended_name, "extended-name")?;
+    validate_subjournal_code(selection.subjournal_start)?;
+    validate_subjournal_code(selection.subjournal_end)?;
+    if selection.subjournal_start > selection.subjournal_end {
+        return Err("subjournal start must not be greater than end".into());
+    }
+    let subjournal_data = fs::read(subjournals)?;
+    let valid_codes = subdiarios::codigos_validos(&subjournal_data)?;
+    let subjournal_names = subjournal_names(&subjournal_data)?;
+    for code in [selection.subjournal_start, selection.subjournal_end] {
+        if !valid_codes.contains(code) {
+            return Err(format!("unknown subjournal {code}").into());
+        }
+    }
+    let account_names = load_account_names(&fs::read(accounts)?)?;
+    let descriptions = match glosa {
+        Glosa::Principal => load_descriptions(&fs::read(
+            states.ok_or("states CSV is required for the principal glosa")?,
+        )?)?,
+        Glosa::Movement => HashMap::new(),
+    };
+
+    let mut movements = select_movements(&fs::read(journal)?, &selection, glosa, &descriptions)?;
+    movements.sort_by(|left, right| {
+        (&left.subjournal, &left.voucher, left.source_row).cmp(&(
+            &right.subjournal,
+            &right.voucher,
+            right.source_row,
+        ))
+    });
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(HEADERS)?;
+    let mut criteria = vec![String::new(); HEADERS.len()];
+    criteria[0] = "criteria".to_owned();
+    criteria[14] = selection.currency.to_owned();
+    criteria[15] = selection.subjournal_start.to_owned();
+    criteria[16] = selection.subjournal_end.to_owned();
+    criteria[17] = selection.glosa.to_owned();
+    criteria[18] = selection.voucher_totals.to_owned();
+    criteria[19] = selection.extended_name.to_owned();
+    writer.write_record(criteria)?;
+
+    let mut general = Totals::default();
+    let mut subjournal_total = Totals::default();
+    let mut voucher_total = Totals::default();
+    for (index, movement) in movements.iter().enumerate() {
+        let account_name = account_names
+            .get(&movement.account)
+            .ok_or_else(|| format!("unknown account {}", movement.account))?;
+        let subjournal_name = subjournal_names
+            .get(&movement.subjournal)
+            .map(String::as_str)
+            .unwrap_or("");
+        write_movement(&mut writer, movement, subjournal_name, account_name)?;
+        voucher_total.add(movement.debit, movement.credit)?;
+        let next = movements.get(index + 1);
+        let voucher_ends = next.is_none_or(|next| {
+            next.subjournal != movement.subjournal || next.voucher != movement.voucher
+        });
+        let subjournal_ends = next.is_none_or(|next| next.subjournal != movement.subjournal);
+        if voucher_ends {
+            if voucher_totals {
+                write_total(
+                    &mut writer,
+                    "voucher_total",
+                    &movement.subjournal,
+                    subjournal_name,
+                    &movement.voucher,
+                    &voucher_total,
+                )?;
+            }
+            subjournal_total.add(voucher_total.debit, voucher_total.credit)?;
+            voucher_total = Totals::default();
+        }
+        if subjournal_ends {
+            write_total(
+                &mut writer,
+                "subjournal_total",
+                &movement.subjournal,
+                subjournal_name,
+                "",
+                &subjournal_total,
+            )?;
+            general.add(subjournal_total.debit, subjournal_total.credit)?;
+            subjournal_total = Totals::default();
+        }
+    }
+    write_total(&mut writer, "general_total", "", "", "", &general)?;
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
+fn flag(value: &str, name: &str) -> Result<bool, Box<dyn Error>> {
+    match value {
+        "S" => Ok(true),
+        "N" => Ok(false),
+        _ => Err(format!("{name} must be S or N").into()),
+    }
+}
+
+fn validate_subjournal_code(code: &str) -> Result<(), Box<dyn Error>> {
+    if code.is_empty() || code.len() > 2 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return Err("subjournal code must contain one or two letters or digits".into());
+    }
+    Ok(())
+}
+
+fn subjournal_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let mut names = BTreeMap::new();
+    for row in csv::Reader::from_reader(data).records() {
+        let row = row?;
+        names.insert(row[0].to_owned(), row[1].to_owned());
+    }
+    Ok(names)
+}
+
+fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let mut names = HashMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row[code].is_empty() || row[name].is_empty() {
+            return Err(format!("account row {} has no code or name", index + 2).into());
+        }
+        if names
+            .insert(row[code].to_owned(), row[name].to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate account {}", &row[code]).into());
+        }
+    }
+    Ok(names)
+}
+
+fn load_descriptions(
+    data: &[u8],
+) -> Result<HashMap<(String, String, String), String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let Some(description) = optional_column(&headers, "description")? else {
+        return Ok(HashMap::new());
+    };
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let mut descriptions = HashMap::new();
+    for row in reader.records() {
+        let row = row?;
+        descriptions.insert(
+            (
+                row[date].to_owned(),
+                row[subjournal].to_owned(),
+                row[voucher].to_owned(),
+            ),
+            row[description].to_owned(),
+        );
+    }
+    Ok(descriptions)
+}
+
+fn select_movements(
+    journal: &[u8],
+    selection: &Selection<'_>,
+    glosa: Glosa,
+    descriptions: &HashMap<(String, String, String), String>,
+) -> Result<Vec<Movement>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(journal);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let currency = column(&headers, "currency")?;
+    let account = column(&headers, "account")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let cost_center = optional_column(&headers, "cost_center")?;
+    let document_type = optional_column(&headers, "document_type")?;
+    let document_number = optional_column(&headers, "document_number")?;
+    let document_date = optional_column(&headers, "document_date")?;
+    let memo = optional_column(&headers, "memo")?;
+
+    let mut movements = Vec::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if &row[currency] != selection.currency {
+            continue;
+        }
+        let book = &row[subjournal];
+        if book.is_empty() || book < selection.subjournal_start || book > selection.subjournal_end {
+            continue;
+        }
+        if !comprobantes::valid_date(&row[date]) {
+            return Err(format!("row {row_number}: invalid voucher date").into());
+        }
+        if row[voucher].is_empty() {
+            return Err(format!("row {row_number}: missing voucher key").into());
+        }
+        let document_date_value = value_at(&row, document_date);
+        if !document_date_value.is_empty() && !comprobantes::valid_date(document_date_value) {
+            return Err(format!("row {row_number}: invalid document date").into());
+        }
+        let (debit, credit) = match &row[side] {
+            "D" | "+" => (cents(&row[amount]), Ok(0)),
+            "H" | "-" => (Ok(0), cents(&row[amount])),
+            _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
+        };
+        let debit = debit.map_err(|error| format!("row {row_number}: {error}"))?;
+        let credit = credit.map_err(|error| format!("row {row_number}: {error}"))?;
+        let glosa = match glosa {
+            Glosa::Principal => descriptions
+                .get(&(
+                    row[date].to_owned(),
+                    row[subjournal].to_owned(),
+                    row[voucher].to_owned(),
+                ))
+                .cloned()
+                .unwrap_or_default(),
+            Glosa::Movement => value_at(&row, memo).to_owned(),
+        };
+        movements.push(Movement {
+            source_row: row_number,
+            date: row[date].to_owned(),
+            subjournal: book.to_owned(),
+            voucher: row[voucher].to_owned(),
+            account: row[account].to_owned(),
+            cost_center: value_at(&row, cost_center).to_owned(),
+            document_type: value_at(&row, document_type).to_owned(),
+            document_number: value_at(&row, document_number).to_owned(),
+            document_date: document_date_value.to_owned(),
+            glosa,
+            debit,
+            credit,
+        });
+    }
+    Ok(movements)
+}
+
+fn optional_column(
+    headers: &csv::StringRecord,
+    name: &str,
+) -> Result<Option<usize>, Box<dyn Error>> {
+    let mut matches = headers
+        .iter()
+        .enumerate()
+        .filter(|(_, header)| *header == name)
+        .map(|(index, _)| index);
+    let found = matches.next();
+    if matches.next().is_some() {
+        return Err(format!("duplicate journal column {name}").into());
+    }
+    Ok(found)
+}
+
+fn value_at(row: &csv::StringRecord, column: Option<usize>) -> &str {
+    column.map_or("", |index| &row[index])
+}
+
+fn write_movement(
+    writer: &mut csv::Writer<Vec<u8>>,
+    movement: &Movement,
+    subjournal_name: &str,
+    account_name: &str,
+) -> Result<(), Box<dyn Error>> {
+    writer.write_record([
+        "movement",
+        &movement.date,
+        &movement.subjournal,
+        subjournal_name,
+        &movement.voucher,
+        &movement.account,
+        account_name,
+        &movement.cost_center,
+        &movement.document_type,
+        &movement.document_number,
+        &movement.document_date,
+        &movement.glosa,
+        &money(movement.debit),
+        &money(movement.credit),
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ])?;
+    Ok(())
+}
+
+fn write_total(
+    writer: &mut csv::Writer<Vec<u8>>,
+    record_type: &str,
+    subjournal: &str,
+    subjournal_name: &str,
+    voucher: &str,
+    totals: &Totals,
+) -> Result<(), Box<dyn Error>> {
+    let mut record = vec![String::new(); HEADERS.len()];
+    record[0] = record_type.to_owned();
+    record[2] = subjournal.to_owned();
+    record[3] = subjournal_name.to_owned();
+    record[4] = voucher.to_owned();
+    record[12] = money(totals.debit);
+    record[13] = money(totals.credit);
+    writer.write_record(record)?;
+    Ok(())
+}
