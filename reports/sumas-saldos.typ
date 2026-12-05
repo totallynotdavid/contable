@@ -12,6 +12,8 @@
 #if level != "registral" and level != "2" and level != "3" and level != "4" {
   panic("level must be registral, 2, 3, or 4")
 }
+#let form = sys.inputs.at("form", default: none)
+#if form != "80" and form != "132" { panic("form must be 80 or 132") }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -47,14 +49,63 @@
 #let display(value) = if value == "" { "–" } else { value }
 #let level-title = if level == "registral" { "Cuenta registral" } else { "Nivel " + level + " dígitos" }
 #set document(title: "Sumas y saldos")
-#set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.1cm, y: 1.3cm))
-#set text(size: 7pt)
+#set page(
+  width: if form == "80" { 8in } else { 13.2in },
+  height: 11in,
+  numbering: "1",
+  margin: (x: 0.3in, y: 0.35in),
+)
+#set text(size: 6.5pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Sumas y saldos · #level-title]]
 #align(center)[Período consolidado: #month · Moneda: #currency]
 #align(center)[Cuentas de orden: #if include-order == "S" { "incluidas" } else { "excluidas" }]
+#align(center)[Formato: #form columnas]
 #v(8pt)
 #if entries.len() == 0 {
   align(center)[No hay movimientos para el período y los filtros indicados.]
+} else if form == "80" {
+  text(weight: "bold")[Movimiento y saldos]
+  table(
+    columns: (0.52in, 2fr, 0.28in, 0.35in, 0.72in, 0.72in, 0.72in, 0.72in),
+    align: (left, left, center, center, right, right, right, right),
+    stroke: none,
+    inset: (x: 2pt, y: 3pt),
+    table.header(
+      repeat: true,
+      [*Cuenta*], [*Descripción*], [*Tipo*], [*Moneda*], [*Debe*], [*Haber*], [*Saldo debe*], [*Saldo haber*],
+    ),
+    ..entries.map(row => (
+      row.at(account),
+      row.at(name),
+      row.at(account-type),
+      row.at(row-currency),
+      row.at(debit),
+      row.at(credit),
+      row.at(debit-balance),
+      row.at(credit-balance),
+    )).flatten(),
+  )
+  v(8pt)
+  text(weight: "bold")[Asignación de formatos]
+  table(
+    columns: (0.52in, 2fr, 0.28in, 0.95in, 0.95in, 0.95in, 0.85in),
+    align: (left, left, center, center, center, center, center),
+    stroke: none,
+    inset: (x: 2pt, y: 3pt),
+    table.header(
+      repeat: true,
+      [*Cuenta*], [*Descripción*], [*Tipo*], [*Balance*], [*Función*], [*Naturaleza*], [*Costo*],
+    ),
+    ..entries.map(row => (
+      row.at(account),
+      row.at(name),
+      row.at(account-type),
+      display(row.at(balance-format)),
+      display(row.at(function-format)),
+      display(row.at(nature-format)),
+      display(row.at(cost-format)),
+    )).flatten(),
+  )
 } else {
   table(
     columns: (0.7in, 1.8fr, 0.4in, 0.65in, 0.65in, 0.65in, 0.55in, 0.4in, 0.8in, 0.8in, 0.8in, 0.8in),

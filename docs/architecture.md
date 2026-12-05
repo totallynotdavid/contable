@@ -58,7 +58,10 @@ are not implemented.
 balances with each account's Balance, P&L function, P&L nature, and cost-format
 assignments. It can omit off-balance accounts. Title-level aggregation and the
 subtitle aggregation use matching `X` title accounts. Inventory-book
-calculations and the legacy worksheet formulas remain open.
+calculations and the legacy worksheet formulas remain open. The Typst report
+supports an 80-column layout that separates movement and balance fields from
+format assignments and a 132-column layout that shows all fields horizontally.
+The manual does not specify its 80-column split, so report parity is unverified.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a

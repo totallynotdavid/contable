@@ -194,6 +194,7 @@ fn compile_sumas_saldos_report(
     currency: &str,
     include_order: &str,
     level: &str,
+    form: &str,
     pdf: &Path,
 ) -> Output {
     Command::new("typst")
@@ -207,6 +208,8 @@ fn compile_sumas_saldos_report(
         .arg(format!("include-order={include_order}"))
         .arg("--input")
         .arg(format!("level={level}"))
+        .arg("--input")
+        .arg(format!("form={form}"))
         .arg(format!(
             "{}/reports/sumas-saldos.typ",
             env!("CARGO_MANIFEST_DIR")
@@ -813,8 +816,15 @@ fn emits_cumulative_balances_only_after_consolidation() {
         let sumas_data = dir.join("sumas-saldos.csv");
         fs::write(&sumas_data, sumas_with_order_csv.as_bytes()).unwrap();
         let sumas_pdf = dir.join("sumas-saldos.pdf");
-        let sumas_render =
-            compile_sumas_saldos_report(&sumas_data, "2024-03", "MN", "S", "registral", &sumas_pdf);
+        let sumas_render = compile_sumas_saldos_report(
+            &sumas_data,
+            "2024-03",
+            "MN",
+            "S",
+            "registral",
+            "132",
+            &sumas_pdf,
+        );
         assert!(
             sumas_render.status.success(),
             "{}",
@@ -826,6 +836,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
                 "Sumas y saldos",
                 "Cuenta registral",
                 "Cuentas de orden: incluidas",
+                "Formato: 132 columnas",
                 "Balance",
                 "Función",
                 "Naturaleza",
@@ -838,8 +849,15 @@ fn emits_cumulative_balances_only_after_consolidation() {
         let summary_data = dir.join("sumas-saldos-summary.csv");
         fs::write(&summary_data, sumas_summary_csv.as_bytes()).unwrap();
         let summary_pdf = dir.join("sumas-saldos-summary.pdf");
-        let summary_render =
-            compile_sumas_saldos_report(&summary_data, "2024-03", "MN", "S", "2", &summary_pdf);
+        let summary_render = compile_sumas_saldos_report(
+            &summary_data,
+            "2024-03",
+            "MN",
+            "S",
+            "2",
+            "132",
+            &summary_pdf,
+        );
         assert!(
             summary_render.status.success(),
             "{}",
@@ -856,6 +874,48 @@ fn emits_cumulative_balances_only_after_consolidation() {
                 assert!(text.contains(expected), "missing {expected:?} in {text}");
             }
         }
+        let narrow_pdf = dir.join("sumas-saldos-80.pdf");
+        let narrow_render = compile_sumas_saldos_report(
+            &sumas_data,
+            "2024-03",
+            "MN",
+            "S",
+            "registral",
+            "80",
+            &narrow_pdf,
+        );
+        assert!(
+            narrow_render.status.success(),
+            "{}",
+            String::from_utf8_lossy(&narrow_render.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&narrow_pdf);
+            for expected in [
+                "Formato: 80 columnas",
+                "Movimiento y saldos",
+                "Asignación de formatos",
+                "Order debit",
+                "401",
+                "Balance",
+                "Función",
+                "Naturaleza",
+                "Costo",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+        }
+        let invalid_form_pdf = dir.join("sumas-saldos-invalid-form.pdf");
+        let invalid_form = compile_sumas_saldos_report(
+            &sumas_data,
+            "2024-03",
+            "MN",
+            "S",
+            "registral",
+            "100",
+            &invalid_form_pdf,
+        );
+        assert!(!invalid_form.status.success());
     }
     let invalid_range = balance_report(
         &periods,
