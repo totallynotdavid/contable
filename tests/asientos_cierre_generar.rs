@@ -35,8 +35,10 @@ fn generates_balanced_closing_templates_and_registers_them() {
     let rates = dir.join("rates.csv");
     let rules = dir.join("closing.csv");
     let template = dir.join("closing-voucher.csv");
+    let subjournals = dir.join("subjournals.csv");
 
     fs::write(&periods, "month,status\n2024-11,D\n2024-12,P\n").unwrap();
+    fs::write(&subjournals, "code,name\n99,Closing entry\n").unwrap();
     fs::write(
         &states,
         concat!(
@@ -165,6 +167,7 @@ fn generates_balanced_closing_templates_and_registers_them() {
         .arg(&accounts)
         .arg(&journal_out)
         .arg(&states_out)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(

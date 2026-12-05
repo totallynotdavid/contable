@@ -276,6 +276,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     let current_states = dir.join("current-states.csv");
     let current_journal = dir.join("current-journal.csv");
     let current_numbering = dir.join("current-numbering.csv");
+    let subjournals = dir.join("subjournals.csv");
     let mn_template = dir.join("opening-mn.csv");
     let us_template = dir.join("opening-us.csv");
     fs::write(
@@ -289,6 +290,20 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     )
     .unwrap();
     fs::write(&current_numbering, "month,subjournal,last_number\n").unwrap();
+    fs::write(
+        &subjournals,
+        concat!(
+            "code,name\n",
+            "00,Opening entry\n",
+            "01,General\n",
+            "11,Purchases\n",
+            "55,Exchange adjustment\n",
+            "56,Exchange difference\n",
+            "92,Other opening entry\n",
+            "99,Closing entry\n",
+        ),
+    )
+    .unwrap();
 
     let bimonetary_template = dir.join("opening-bimonetary.csv");
     fs::write(&bimonetary_template, opening_bimonetary.stdout).unwrap();
@@ -306,6 +321,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         .arg(&bimonetary_journal)
         .arg(&bimonetary_states)
         .arg(&bimonetary_numbering)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(
@@ -350,6 +366,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         .arg(&mn_journal)
         .arg(&mn_states)
         .arg(&mn_numbering)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(
@@ -373,6 +390,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         .arg(&us_journal)
         .arg(&us_states)
         .arg(&us_numbering)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(

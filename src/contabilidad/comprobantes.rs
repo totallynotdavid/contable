@@ -240,6 +240,7 @@ pub fn agregar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
+    subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -249,6 +250,7 @@ pub fn agregar(
         journal,
         voucher,
         accounts,
+        subjournals,
         cost_centers,
         annexes,
         document_types,
@@ -267,6 +269,7 @@ pub fn registrar(
     accounts: &Path,
     journal_output: &Path,
     states_output: &Path,
+    subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -276,6 +279,7 @@ pub fn registrar(
     let journal_data = fs::read(journal)?;
     let voucher_data = normalize_voucher(&journal_data, &fs::read(voucher)?)?;
     let account_data = fs::read(accounts)?;
+    let subjournal_data = fs::read(subjournals)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
@@ -283,6 +287,7 @@ pub fn registrar(
         &journal_data,
         &voucher_data,
         &account_data,
+        &subjournal_data,
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
@@ -290,7 +295,7 @@ pub fn registrar(
     )?;
     let (updated_states, subjournal, voucher_number) =
         agregar_estado_pendiente(&state_data, &voucher_data)?;
-    let inputs: Vec<_> = [periods, states, journal, voucher, accounts]
+    let inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
         .into_iter()
         .chain(cost_centers)
         .chain(annexes)
@@ -315,6 +320,7 @@ pub fn registrar_automatico(
     journal_output: &Path,
     states_output: &Path,
     numbering_output: &Path,
+    subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -324,6 +330,7 @@ pub fn registrar_automatico(
     let journal_data = fs::read(journal)?;
     let voucher_template = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
+    let subjournal_data = fs::read(subjournals)?;
     let numbering_data = super::numeracion_comprobantes::read_or_empty(numbering)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
@@ -335,6 +342,7 @@ pub fn registrar_automatico(
         &journal_data,
         &numbered_voucher,
         &account_data,
+        &subjournal_data,
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
@@ -342,12 +350,20 @@ pub fn registrar_automatico(
     )?;
     let (updated_states, subjournal, voucher_number) =
         agregar_estado_pendiente(&state_data, &numbered_voucher)?;
-    let inputs: Vec<_> = [periods, states, journal, voucher, accounts, numbering]
-        .into_iter()
-        .chain(cost_centers)
-        .chain(annexes)
-        .chain(document_types)
-        .collect();
+    let inputs: Vec<_> = [
+        periods,
+        states,
+        journal,
+        voucher,
+        accounts,
+        numbering,
+        subjournals,
+    ]
+    .into_iter()
+    .chain(cost_centers)
+    .chain(annexes)
+    .chain(document_types)
+    .collect();
     write_registration_outputs(
         &[
             (journal_output, &merged),
@@ -462,6 +478,7 @@ pub fn agregar_automatico(
     numbering: &Path,
     journal_out: &Path,
     numbering_out: &Path,
+    subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -470,6 +487,7 @@ pub fn agregar_automatico(
     let journal_data = fs::read(journal)?;
     let voucher_template = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
+    let subjournal_data = fs::read(subjournals)?;
     let numbering_data = super::numeracion_comprobantes::read_or_empty(numbering)?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
@@ -481,12 +499,13 @@ pub fn agregar_automatico(
         &journal_data,
         &numbered_voucher,
         &account_data,
+        &subjournal_data,
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
         Operacion::Agregar { periods },
     )?;
-    let input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering]
+    let input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering, subjournals]
         .into_iter()
         .chain(cost_centers)
         .chain(annexes)
@@ -516,6 +535,7 @@ pub fn modificar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
+    subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -525,6 +545,7 @@ pub fn modificar(
         journal,
         voucher,
         accounts,
+        subjournals,
         cost_centers,
         annexes,
         document_types,
@@ -544,6 +565,7 @@ fn guardar(
     journal: &Path,
     voucher: &Path,
     accounts: &Path,
+    subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -552,6 +574,7 @@ fn guardar(
     let journal_data = fs::read(journal)?;
     let voucher_data = normalize_voucher(&journal_data, &fs::read(voucher)?)?;
     let account_data = fs::read(accounts)?;
+    let subjournal_data = fs::read(subjournals)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
@@ -559,6 +582,7 @@ fn guardar(
         &journal_data,
         &voucher_data,
         &account_data,
+        &subjournal_data,
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
@@ -681,6 +705,7 @@ fn guardar_datos(
     journal_data: &[u8],
     voucher_data: &[u8],
     account_data: &[u8],
+    subjournal_data: &[u8],
     cost_center_data: Option<&[u8]>,
     annex_data: Option<&[u8]>,
     document_type_data: Option<&[u8]>,
@@ -708,6 +733,7 @@ fn guardar_datos(
     {
         return Err("input must contain one voucher".into());
     }
+    super::subdiarios::validar_comprobante(subjournal_data, voucher_data)?;
     let exists = journal_rows
         .iter()
         .any(|row| (&row[sub], &row[number]) == key);

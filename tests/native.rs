@@ -1,9 +1,28 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+fn write_subjournals(dir: &Path) -> PathBuf {
+    let path = dir.join("subjournals.csv");
+    fs::write(
+        &path,
+        concat!(
+            "code,name\n",
+            "00,Opening entry\n",
+            "01,General\n",
+            "11,Purchases\n",
+            "55,Exchange adjustment\n",
+            "56,Exchange difference\n",
+            "92,Other opening entry\n",
+            "99,Closing entry\n",
+        ),
+    )
+    .unwrap();
+    path
+}
 
 #[test]
 fn imports_accounts_and_checks_a_native_journal() {
@@ -408,6 +427,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let subjournals = write_subjournals(&dir);
     let accounts = dir.join("accounts.csv");
     let fixed = dir.join("accounts-fixed.csv");
     let cost_center = dir.join("accounts-cost-center.csv");
@@ -499,7 +519,8 @@ fn configures_account_destinations_and_manual_entry_rules() {
             .arg(&periods)
             .arg(&journal)
             .arg(voucher_path)
-            .arg(chart);
+            .arg(chart)
+            .arg(&subjournals);
         if centers.exists() {
             command.arg(&centers);
         }
@@ -556,6 +577,7 @@ fn configures_account_destinations_and_manual_entry_rules() {
         .arg(&journal)
         .arg(&voucher)
         .arg(&automatic)
+        .arg(&subjournals)
         .arg(&centers)
         .output()
         .unwrap();
@@ -910,6 +932,7 @@ fn adds_auto_numbered_vouchers_and_advances_the_counter_csv() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let subjournals = write_subjournals(&dir);
     let periods = dir.join("periods.csv");
     let journal = dir.join("journal.csv");
     let voucher = dir.join("voucher.csv");
@@ -946,6 +969,7 @@ fn adds_auto_numbered_vouchers_and_advances_the_counter_csv() {
             .arg(numbering_input)
             .arg(journal_output)
             .arg(numbering_output)
+            .arg(&subjournals)
             .output()
             .unwrap()
     };
@@ -1108,6 +1132,7 @@ fn agrega_comprobante_validado_sin_modificar_entradas() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let subjournals = write_subjournals(&dir);
     let periods = dir.join("periods.csv");
     let accounts = dir.join("accounts.csv");
     let journal = dir.join("journal.csv");
@@ -1128,6 +1153,7 @@ fn agrega_comprobante_validado_sin_modificar_entradas() {
             .arg(&journal)
             .arg(&voucher)
             .arg(&accounts)
+            .arg(&subjournals)
             .output()
             .unwrap()
     };
@@ -1292,6 +1318,7 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let subjournals = write_subjournals(&dir);
     let periods = dir.join("periods.csv");
     let accounts = dir.join("accounts.csv");
     let states = dir.join("states.csv");
@@ -1322,6 +1349,7 @@ fn modifica_comprobante_solo_si_esta_balanceado() {
             .arg(&journal)
             .arg(&replacement)
             .arg(&accounts)
+            .arg(&subjournals)
             .output()
             .unwrap()
     };
@@ -1377,6 +1405,7 @@ fn finalized_voucher_must_be_reopened_before_modification() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let subjournals = write_subjournals(&dir);
     let periods = dir.join("periods.csv");
     let accounts = dir.join("accounts.csv");
     let states = dir.join("states.csv");
@@ -1401,6 +1430,7 @@ fn finalized_voucher_must_be_reopened_before_modification() {
             .arg(&journal)
             .arg(&replacement)
             .arg(&accounts)
+            .arg(&subjournals)
             .output()
             .unwrap()
     };
@@ -1675,6 +1705,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
+    let subjournals = write_subjournals(&dir);
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
     let pending = dir.join("states-pending.csv");
@@ -1737,6 +1768,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
             .arg(&journal)
             .arg(&new_voucher)
             .arg(&accounts)
+            .arg(&subjournals)
             .output()
             .unwrap()
     };
@@ -1800,6 +1832,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
         .arg(&journal)
         .arg(&replacement)
         .arg(&accounts)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(!closed_modify.status.success());
@@ -1874,6 +1907,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
         .arg(&journal)
         .arg(&replacement)
         .arg(&accounts)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(

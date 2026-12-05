@@ -20,6 +20,7 @@ fn adds_and_finalizes_a_voucher_with_independently_balanced_currencies() {
     let voucher = dir.join("voucher.csv");
     let accounts = dir.join("accounts.csv");
     let states = dir.join("states.csv");
+    let subjournals = dir.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(
         &journal,
@@ -31,6 +32,7 @@ fn adds_and_finalizes_a_voucher_with_independently_balanced_currencies() {
         "code,name,type\n101,Cash,A\n201,Payable,P\n301,Sales,G\n",
     )
     .unwrap();
+    fs::write(&subjournals, "code,name\n00,Opening entry\n").unwrap();
     fs::write(
         &voucher,
         concat!(
@@ -49,6 +51,7 @@ fn adds_and_finalizes_a_voucher_with_independently_balanced_currencies() {
         .arg(&journal)
         .arg(&voucher)
         .arg(&accounts)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(
@@ -127,6 +130,7 @@ fn adds_and_finalizes_a_voucher_with_independently_balanced_currencies() {
         .arg(&journal_new)
         .arg(&unbalanced)
         .arg(&accounts)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(!rejected.status.success());

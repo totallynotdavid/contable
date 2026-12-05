@@ -11,6 +11,7 @@ struct Fixture {
     states: PathBuf,
     journal: PathBuf,
     accounts: PathBuf,
+    subjournals: PathBuf,
 }
 
 fn fixture() -> Fixture {
@@ -27,6 +28,7 @@ fn fixture() -> Fixture {
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
     let accounts = directory.join("accounts.csv");
+    let subjournals = directory.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(
         &states,
@@ -47,12 +49,14 @@ fn fixture() -> Fixture {
     )
     .unwrap();
     fs::write(&accounts, "code,name,type\n101,Cash,A\n201,Payable,P\n").unwrap();
+    fs::write(&subjournals, "code,name\n01,General\n").unwrap();
     Fixture {
         directory,
         periods,
         states,
         journal,
         accounts,
+        subjournals,
     }
 }
 
@@ -83,6 +87,7 @@ fn register_automatic(fixture: &Fixture, voucher: &Path) -> Output {
         .arg(fixture.directory.join("journal-new.csv"))
         .arg(fixture.directory.join("states-new.csv"))
         .arg(fixture.directory.join("numbering-new.csv"))
+        .arg(&fixture.subjournals)
         .output()
         .unwrap()
 }

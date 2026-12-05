@@ -99,6 +99,7 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
     let accounts = dir.join("accounts.csv");
     let journal_out = dir.join("journal-new.csv");
     let states_out = dir.join("states-new.csv");
+    let subjournals = dir.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
     fs::write(
@@ -123,6 +124,7 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
         ),
     )
     .unwrap();
+    fs::write(&subjournals, "code,name\n01,General\n").unwrap();
     let registered = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "registrar"])
         .arg(&periods)
@@ -132,6 +134,7 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
         .arg(&accounts)
         .arg(&journal_out)
         .arg(&states_out)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(
