@@ -39,11 +39,16 @@ it writes period state. That module owns rate lookup and daily rate reporting.
 the contributing months and derives account balances from finalized journal
 rows on demand. It writes a cumulative CSV for the requested month and does not
 store a separate balance table. Account range and currency filters narrow the
-emitted rows. The consolidation commands do not generate automatic destination
-entries. The `nivel` inquiry groups cumulative totals by two, three, or four
-leading account digits, requires the matching `X` title account, and renders
-through [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
-This grouping and layout have no verified legacy output comparison.
+emitted rows. `emitir_monedas` pivots cumulative balances into MN and US columns
+per account and renders them through
+[balance-comprobacion-monedas.typ](../reports/balance-comprobacion-monedas.typ).
+The report omits the manual's optional exchange-rate column because its date
+and rate side are unspecified. The consolidation commands do not generate
+automatic destination entries. The `nivel` inquiry groups cumulative totals by
+two, three, or four leading account digits, requires the matching `X` title
+account, and renders through
+[balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
+Its grouping and layout have no verified legacy output comparison.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
