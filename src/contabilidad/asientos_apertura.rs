@@ -1,12 +1,25 @@
 use crate::contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas};
 use crate::vouchers::{cents, column, money};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
+
+struct PeriodoApertura {
+    prior_month: String,
+    current_month: String,
+    subjournal: String,
+}
+
+struct SaldosApertura {
+    headers: csv::StringRecord,
+    detail_fields: Vec<(String, usize)>,
+    balances: BTreeMap<Vec<String>, i128>,
+    total: i128,
+}
 
 pub fn validar(
     prior_periods: &Path,
@@ -22,6 +35,33 @@ pub fn validar(
     prior_document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let period = periodo_apertura(opening_date)?;
+    validar_requisitos(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["opening_date", "prior_month", "current_month", "subjournal"])?;
+    writer.write_record([
+        opening_date,
+        &period.prior_month,
+        &period.current_month,
+        &period.subjournal,
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn periodo_apertura(opening_date: &str) -> Result<PeriodoApertura, Box<dyn Error>> {
     if !comprobantes::valid_date(opening_date) {
         return Err("invalid opening date".into());
     }
@@ -29,22 +69,43 @@ pub fn validar(
     if year < 2 {
         return Err("opening year must be later than 0001".into());
     }
+    Ok(PeriodoApertura {
+        prior_month: format!("{:04}-12", year - 1),
+        current_month: opening_date[..7].to_owned(),
+        subjournal: if &opening_date[5..7] == "01" {
+            "00".to_owned()
+        } else {
+            "92".to_owned()
+        },
+    })
+}
 
-    let prior_month = format!("{:04}-12", year - 1);
-    let current_month = &opening_date[..7];
-    periodos::validar_definitivo(prior_periods, &prior_month)?;
+fn validar_requisitos(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    period: &PeriodoApertura,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+) -> Result<HashMap<String, plan_de_cuentas::AccountSettings>, Box<dyn Error>> {
+    periodos::validar_definitivo(prior_periods, &period.prior_month)?;
     consolidacion::verificar_meses_hasta(
         prior_periods,
         prior_states,
         prior_journal,
         prior_accounts,
         prior_rates,
-        &prior_month,
+        &period.prior_month,
         prior_cost_centers,
         prior_annexes,
         prior_document_types,
     )?;
-    periodos::validar_abierto(current_periods, current_month)?;
+    periodos::validar_abierto(current_periods, &period.current_month)?;
 
     let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
     let current = plan_de_cuentas::load_account_settings(&fs::read(current_accounts)?)?;
@@ -53,16 +114,183 @@ pub fn validar(
     if prior_codes != current_codes {
         return Err("prior and current charts have different account codes".into());
     }
-    validar_saldos_de_cierre(prior_journal, &prior, &prior_month)?;
+    validar_saldos_de_cierre(prior_journal, &prior, &period.prior_month)?;
+    Ok(prior)
+}
 
-    let subjournal = if &opening_date[5..7] == "01" {
-        "00"
-    } else {
-        "92"
-    };
+pub fn generar(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    opening_date: &str,
+    currency: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(currency, "MN" | "US") {
+        return Err("opening currency must be MN or US".into());
+    }
+    let period = periodo_apertura(opening_date)?;
+    let accounts = validar_requisitos(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    let balances =
+        calcular_saldos_de_apertura(prior_journal, &accounts, &period.prior_month, currency)?;
+    escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
+}
+
+fn calcular_saldos_de_apertura(
+    prior_journal: &Path,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    prior_month: &str,
+    currency: &str,
+) -> Result<SaldosApertura, Box<dyn Error>> {
+    let journal_data = fs::read(prior_journal)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let source_currency = column(&headers, "currency")?;
+    let account = column(&headers, "account")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let detail_fields: Vec<_> = headers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, name)| {
+            (!matches!(
+                name,
+                "date" | "subjournal" | "voucher" | "currency" | "side" | "amount"
+            ))
+            .then_some((name.to_owned(), index))
+        })
+        .collect();
+    let mut balances = BTreeMap::<Vec<String>, i128>::new();
+    let mut total = 0i128;
+    for row in reader.records() {
+        let row = row?;
+        if &row[date][..7] > prior_month || &row[source_currency] != currency {
+            continue;
+        }
+        let account_code = &row[account];
+        let settings = accounts
+            .get(account_code)
+            .ok_or_else(|| format!("unknown account {account_code}"))?;
+        if !matches!(settings.kind.as_str(), "A" | "P") {
+            continue;
+        }
+        let amount = cents(&row[amount])?;
+        let signed = match &row[side] {
+            "D" | "+" => amount,
+            "H" | "-" => amount.checked_neg().ok_or("opening balance overflow")?,
+            _ => return Err("invalid debit/credit side".into()),
+        };
+        let key: Vec<_> = detail_fields
+            .iter()
+            .map(|(_, index)| row[*index].to_owned())
+            .collect();
+        let balance = balances.entry(key).or_insert(0);
+        *balance = balance
+            .checked_add(signed)
+            .ok_or("opening balance overflow")?;
+        total = total
+            .checked_add(signed)
+            .ok_or("opening balance overflow")?;
+    }
+    Ok(SaldosApertura {
+        headers,
+        detail_fields,
+        balances,
+        total,
+    })
+}
+
+fn escribir_plantilla(
+    saldos: &SaldosApertura,
+    opening_date: &str,
+    subjournal: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if saldos.total != 0 {
+        return Err(format!(
+            "opening balances for {currency} are not balanced: {}",
+            money(saldos.total)
+        )
+        .into());
+    }
+    if !saldos.balances.values().any(|balance| *balance != 0) {
+        return Err(format!("no opening balances for {currency}").into());
+    }
+
+    let grouped_positions: HashMap<_, _> = saldos
+        .detail_fields
+        .iter()
+        .enumerate()
+        .map(|(position, (name, _))| (name.as_str(), position))
+        .collect();
+    let mut output_headers = Vec::new();
+    for name in &saldos.headers {
+        match name.as_ref() {
+            "currency" => {}
+            "amount" => {
+                output_headers.push("mn_amount".to_owned());
+                output_headers.push("us_amount".to_owned());
+            }
+            _ => output_headers.push(name.to_owned()),
+        }
+    }
+    let mut output_rows = Vec::new();
+    for (key, balance) in &saldos.balances {
+        if *balance == 0 {
+            continue;
+        }
+        let amount = money(balance.checked_abs().ok_or("opening balance overflow")?);
+        let row: Result<Vec<_>, Box<dyn Error>> = output_headers
+            .iter()
+            .map(|name| {
+                Ok(match name.as_str() {
+                    "date" => opening_date.to_owned(),
+                    "subjournal" => subjournal.to_owned(),
+                    "voucher" => "AUTO".to_owned(),
+                    "side" if *balance > 0 => "D".to_owned(),
+                    "side" => "H".to_owned(),
+                    "mn_amount" if currency == "MN" => amount.clone(),
+                    "mn_amount" => String::new(),
+                    "us_amount" if currency == "US" => amount.clone(),
+                    "us_amount" => String::new(),
+                    field => {
+                        let position = grouped_positions
+                            .get(field)
+                            .ok_or_else(|| format!("unsupported opening field {field}"))?;
+                        key[*position].clone()
+                    }
+                })
+            })
+            .collect();
+        output_rows.push(row?);
+    }
+
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(["opening_date", "prior_month", "current_month", "subjournal"])?;
-    writer.write_record([opening_date, &prior_month, current_month, subjournal])?;
+    writer.write_record(&output_headers)?;
+    for row in output_rows {
+        writer.write_record(row)?;
+    }
     writer.flush()?;
     Ok(())
 }
