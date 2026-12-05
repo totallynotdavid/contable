@@ -2,13 +2,7 @@ use crate::{
     contabilidad::{comprobantes::valid_date, cuentas_bancos, tipos_documento},
     vouchers::{cents, money},
 };
-use std::{
-    collections::{BTreeMap, HashSet},
-    error::Error,
-    fs,
-    io::Write,
-    path::Path,
-};
+use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 pub(super) const STATEMENT_HEADERS: [&str; 8] = [
     "bank",
@@ -54,6 +48,35 @@ pub(super) struct Statement {
     pub(super) charges: Option<i128>,
     pub(super) credits: Option<i128>,
     pub(super) opening_balance: Option<i128>,
+}
+
+type MovementKey = (String, String, u32);
+
+pub struct MovementInput {
+    pub bank: String,
+    pub statement: String,
+    pub item: String,
+    pub date: String,
+    pub reference: String,
+    pub document_type: String,
+    pub document_number: String,
+    pub amount: String,
+}
+
+struct Movement {
+    bank: String,
+    statement: String,
+    item: String,
+    date: String,
+    reference: String,
+    document_type: String,
+    document_number: String,
+    amount: i128,
+}
+
+struct ValidatedMovements {
+    rows: BTreeMap<MovementKey, (Movement, String)>,
+    totals: BTreeMap<(String, String), MovementTotals>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -205,11 +228,113 @@ fn add_total(total: &mut i128, amount: i128, row: usize) -> Result<(), Box<dyn E
     Ok(())
 }
 
-fn summarize_movements(
+fn movement_error(row: Option<usize>, message: &str) -> Box<dyn Error> {
+    match row {
+        Some(row) => format!("row {row}: {message}").into(),
+        None => message.to_owned().into(),
+    }
+}
+
+fn movement_item_number(item: &str, row: Option<usize>) -> Result<u32, Box<dyn Error>> {
+    item.parse::<u32>()
+        .ok()
+        .filter(|number| *number > 0)
+        .filter(|_| !item.is_empty() && item.bytes().all(|byte| byte.is_ascii_digit()))
+        .ok_or_else(|| movement_error(row, "item must be a positive integer"))
+}
+
+fn parse_movement(
+    fields: [&str; 8],
+    row_number: Option<usize>,
+    statements: &BTreeMap<(String, String), Statement>,
+    document_sides: &BTreeMap<String, String>,
+) -> Result<(MovementKey, Movement, String), Box<dyn Error>> {
+    let [
+        bank,
+        number,
+        item,
+        date,
+        reference,
+        document_type,
+        document_number,
+        amount,
+    ] = fields;
+    let item_number = movement_item_number(item, row_number)?;
+    let key = (bank.to_owned(), number.to_owned());
+    let statement = statements.get(&key).ok_or_else(|| {
+        movement_error(
+            row_number,
+            &format!("unknown bank statement {bank}/{number}"),
+        )
+    })?;
+    if statement.number.parse::<u32>()? < 100 {
+        return Err(movement_error(
+            row_number,
+            "initial statements cannot contain movements",
+        ));
+    }
+    if !valid_date(date) {
+        return Err(movement_error(row_number, "invalid movement date"));
+    }
+    if date < statement.start_date.as_str() || date > statement.end_date.as_str() {
+        return Err(movement_error(
+            row_number,
+            &format!("movement date is outside statement {bank}/{number}"),
+        ));
+    }
+    if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type) {
+        return Err(movement_error(
+            row_number,
+            &format!("unsupported bank document type {document_type}"),
+        ));
+    }
+    let side = document_sides.get(document_type).ok_or_else(|| {
+        movement_error(
+            row_number,
+            &format!("missing Table 15 document type {document_type}"),
+        )
+    })?;
+    if document_number.is_empty() {
+        return Err(movement_error(row_number, "document number is required"));
+    }
+    if document_type == "CH"
+        && (document_number.len() != 4
+            || !document_number.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return Err(movement_error(
+            row_number,
+            "cheque document number must contain its last four digits",
+        ));
+    }
+    let amount = cents(amount)
+        .map_err(|error| movement_error(row_number, &format!("invalid amount: {error}")))?;
+    if amount <= 0 {
+        return Err(movement_error(
+            row_number,
+            "amount must be greater than zero",
+        ));
+    }
+    Ok((
+        (bank.to_owned(), number.to_owned(), item_number),
+        Movement {
+            bank: bank.to_owned(),
+            statement: number.to_owned(),
+            item: item.to_owned(),
+            date: date.to_owned(),
+            reference: reference.to_owned(),
+            document_type: document_type.to_owned(),
+            document_number: document_number.to_owned(),
+            amount,
+        },
+        side.clone(),
+    ))
+}
+
+fn read_movements(
     data: &[u8],
     statements: &BTreeMap<(String, String), Statement>,
     document_sides: &BTreeMap<String, String>,
-) -> Result<BTreeMap<(String, String), MovementTotals>, Box<dyn Error>> {
+) -> Result<ValidatedMovements, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     if reader.headers()?.iter().ne(MOVEMENT_HEADERS) {
         return Err(format!(
@@ -219,7 +344,7 @@ fn summarize_movements(
         .into());
     }
 
-    let mut seen_items = HashSet::new();
+    let mut rows = BTreeMap::new();
     let mut totals: BTreeMap<(String, String), MovementTotals> = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -227,76 +352,159 @@ fn summarize_movements(
         if row.len() != MOVEMENT_HEADERS.len() {
             return Err(format!("row {row_number}: expected eight movement fields").into());
         }
-        let bank = row[0].to_owned();
-        let number = row[1].to_owned();
-        if row[2].is_empty() || !row[2].bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(format!("row {row_number}: item must be a positive integer").into());
+        let fields = [
+            row.get(0).unwrap_or_default(),
+            row.get(1).unwrap_or_default(),
+            row.get(2).unwrap_or_default(),
+            row.get(3).unwrap_or_default(),
+            row.get(4).unwrap_or_default(),
+            row.get(5).unwrap_or_default(),
+            row.get(6).unwrap_or_default(),
+            row.get(7).unwrap_or_default(),
+        ];
+        let (key, movement, side) =
+            parse_movement(fields, Some(row_number), statements, document_sides)?;
+        if rows.contains_key(&key) {
+            return Err(format!("row {row_number}: duplicate movement item {}", key.2).into());
         }
-        let item = row[2]
-            .parse::<u32>()
-            .ok()
-            .filter(|item| *item > 0)
-            .ok_or_else(|| format!("row {row_number}: item must be a positive integer"))?;
-        let key = (bank.clone(), number.clone());
-        let statement = statements
-            .get(&key)
-            .ok_or_else(|| format!("row {row_number}: unknown bank statement {bank}/{number}"))?;
-        if statement.number.parse::<u32>()? < 100 {
-            return Err(
-                format!("row {row_number}: initial statements cannot contain movements").into(),
-            );
-        }
-        if !seen_items.insert((bank.clone(), number.clone(), item)) {
-            return Err(format!("row {row_number}: duplicate movement item {item}").into());
-        }
-        let movement_date = &row[3];
-        date(movement_date, row_number, "movement date")?;
-        if movement_date < statement.start_date.as_str()
-            || movement_date > statement.end_date.as_str()
-        {
-            return Err(format!(
-                "row {row_number}: movement date is outside statement {bank}/{number}"
-            )
-            .into());
-        }
-        let document_type = &row[5];
-        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type) {
-            return Err(format!(
-                "row {row_number}: unsupported bank document type {document_type}"
-            )
-            .into());
-        }
-        let side = document_sides.get(document_type).ok_or_else(|| {
-            format!("row {row_number}: missing Table 15 document type {document_type}")
-        })?;
-        let document_number = &row[6];
-        if document_number.is_empty() {
-            return Err(format!("row {row_number}: document number is required").into());
-        }
-        if document_type == "CH"
-            && (document_number.len() != 4
-                || !document_number.bytes().all(|byte| byte.is_ascii_digit()))
-        {
-            return Err(format!(
-                "row {row_number}: cheque document number must contain its last four digits"
-            )
-            .into());
-        }
-        let amount =
-            cents(&row[7]).map_err(|error| format!("row {row_number}: invalid amount: {error}"))?;
-        if amount <= 0 {
-            return Err(format!("row {row_number}: amount must be greater than zero").into());
-        }
-
-        let entry = totals.entry(key).or_default();
+        let statement_key = (movement.bank.clone(), movement.statement.clone());
+        let entry = totals.entry(statement_key).or_default();
         entry.count += 1;
         if side == "H" {
-            add_total(&mut entry.charges, amount, row_number)?;
+            add_total(&mut entry.charges, movement.amount, row_number)?;
         } else {
-            add_total(&mut entry.credits, amount, row_number)?;
+            add_total(&mut entry.credits, movement.amount, row_number)?;
         }
+        rows.insert(key, (movement, side));
     }
-    Ok(totals)
+    Ok(ValidatedMovements { rows, totals })
+}
+
+fn write_movements(
+    movements: &BTreeMap<MovementKey, (Movement, String)>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(MOVEMENT_HEADERS)?;
+    for (_, (movement, _)) in movements {
+        writer.write_record([
+            movement.bank.as_str(),
+            movement.statement.as_str(),
+            movement.item.as_str(),
+            movement.date.as_str(),
+            movement.reference.as_str(),
+            movement.document_type.as_str(),
+            movement.document_number.as_str(),
+            &money(movement.amount),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn load_statement_context(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+) -> Result<
+    (
+        BTreeMap<(String, String), Statement>,
+        BTreeMap<String, String>,
+    ),
+    Box<dyn Error>,
+> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    Ok((statements, document_sides))
+}
+
+fn movement_key(bank: &str, statement: &str, item: &str) -> Result<MovementKey, Box<dyn Error>> {
+    let item_number = movement_item_number(item, None)?;
+    Ok((bank.to_owned(), statement.to_owned(), item_number))
+}
+
+pub fn agregar_movimiento(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    input: &MovementInput,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let fields = [
+        input.bank.as_str(),
+        input.statement.as_str(),
+        input.item.as_str(),
+        input.date.as_str(),
+        input.reference.as_str(),
+        input.document_type.as_str(),
+        input.document_number.as_str(),
+        input.amount.as_str(),
+    ];
+    let (key, movement, side) = parse_movement(fields, None, &statements, &document_sides)?;
+    if movements.rows.contains_key(&key) {
+        return Err(format!("duplicate movement item {}", key.2).into());
+    }
+    movements.rows.insert(key, (movement, side));
+    write_movements(&movements.rows, out)
+}
+
+pub fn modificar_movimiento(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    input: &MovementInput,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let key = movement_key(&input.bank, &input.statement, &input.item)?;
+    if !movements.rows.contains_key(&key) {
+        return Err(format!(
+            "statement movement {}/{}/{} not found",
+            input.bank, input.statement, input.item
+        )
+        .into());
+    }
+    let fields = [
+        input.bank.as_str(),
+        input.statement.as_str(),
+        input.item.as_str(),
+        input.date.as_str(),
+        input.reference.as_str(),
+        input.document_type.as_str(),
+        input.document_number.as_str(),
+        input.amount.as_str(),
+    ];
+    let (updated_key, movement, side) = parse_movement(fields, None, &statements, &document_sides)?;
+    movements.rows.insert(updated_key, (movement, side));
+    write_movements(&movements.rows, out)
+}
+
+pub fn eliminar_movimiento(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    item: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let key = movement_key(bank, statement, item)?;
+    if movements.rows.remove(&key).is_none() {
+        return Err(format!("statement movement {bank}/{statement}/{item} not found").into());
+    }
+    write_movements(&movements.rows, out)
 }
 
 pub fn verificar(
@@ -306,16 +514,15 @@ pub fn verificar(
     movements_path: &Path,
     out: impl Write,
 ) -> Result<bool, Box<dyn Error>> {
-    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
-    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
-    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
-    let totals = summarize_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
 
     let mut balanced = true;
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(REPORT_HEADERS)?;
     for (key, statement) in statements {
-        let movement_totals = totals.get(&key).copied().unwrap_or_default();
+        let movement_totals = movements.totals.get(&key).copied().unwrap_or_default();
         let (charges, charge_difference, credits, credit_difference, status) =
             match (statement.charges, statement.credits) {
                 (Some(charges), Some(credits)) => {
