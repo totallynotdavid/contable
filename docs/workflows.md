@@ -152,6 +152,29 @@ bank account code field, so deletion cannot check cheque voucher references.
 Commands write a new CSV and leave inputs unchanged. Imported historical rows
 remain readable even when their native number or report order is blank.
 
+Generate the bank movement report for a date and bank-code range:
+
+```sh
+contable ctbanc02 journal.csv accounts.csv bank-accounts.csv \
+  2025-01-01 2025-01-31 011 099 document-date N \
+  > bank-movements.csv
+typst compile --root / \
+  --input data=/path/to/bank-movements.csv \
+  reports/ctbanc02.typ bank-movements.pdf
+```
+
+The dates are inclusive voucher dates. The bank range is inclusive and uses
+the bank codes in `bank-accounts.csv`. The journal `annex` must match that bank
+code, and the journal account must match its `ledger_account`. Choose
+`document-date`, `document-type`, or `voucher-date` to apply the recovered
+report ordering. Use `S` to include zero-value movements and `N` to omit them.
+The CSV keeps each journal row's currency and amount, with debit as income and
+credit as expense. It adds bank and grand totals by currency. The report
+records the selected dates, bank range, order, and zero-row setting in its
+criteria row, so the Typst output can show the applied filters. The report
+workflow is implemented by [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) and
+[ctbanc02.typ](../reports/ctbanc02.typ).
+
 Register bank statement headers and movements as separate CSVs, then check
 them against the bank-account and Table 15 catalogs:
 

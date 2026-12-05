@@ -12,6 +12,12 @@ ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
 
+[ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
+the bank account's `annex` code and ledger account. It filters by voucher date,
+applies the report's three sort orders, and writes detail and currency totals
+to CSV along with the selected filters. [ctbanc02.typ](../reports/ctbanc02.typ)
+renders those details, filters, and totals.
+
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
 `D` records a definitive close and closes that month and earlier months.

@@ -8,6 +8,7 @@ pub mod centros_costo;
 pub mod comprobantes;
 pub mod conciliacion;
 pub mod consolidacion;
+pub mod ctbanc02;
 pub mod cuentas_bancos;
 pub mod documentos_pendientes;
 pub mod formatos_cuenta;
