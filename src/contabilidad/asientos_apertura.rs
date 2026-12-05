@@ -17,8 +17,8 @@ struct PeriodoApertura {
 struct SaldosApertura {
     headers: csv::StringRecord,
     detail_fields: Vec<(String, usize)>,
-    balances: BTreeMap<Vec<String>, i128>,
-    total: i128,
+    balances: BTreeMap<Vec<String>, [i128; 2]>,
+    totals: [i128; 2],
 }
 
 pub fn validar(
@@ -133,8 +133,8 @@ pub fn generar(
     prior_document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if !matches!(currency, "MN" | "US") {
-        return Err("opening currency must be MN or US".into());
+    if !matches!(currency, "MN" | "US" | "AMBAS") {
+        return Err("opening currency must be MN, US, or AMBAS".into());
     }
     let period = periodo_apertura(opening_date)?;
     let accounts = validar_requisitos(
@@ -180,13 +180,20 @@ fn calcular_saldos_de_apertura(
             .then_some((name.to_owned(), index))
         })
         .collect();
-    let mut balances = BTreeMap::<Vec<String>, i128>::new();
-    let mut total = 0i128;
+    let mut balances = BTreeMap::<Vec<String>, [i128; 2]>::new();
+    let mut totals = [0i128; 2];
+    let both_currencies = currency == "AMBAS";
     for row in reader.records() {
         let row = row?;
-        if &row[date][..7] > prior_month || &row[source_currency] != currency {
+        if &row[date][..7] > prior_month || (!both_currencies && &row[source_currency] != currency)
+        {
             continue;
         }
+        let currency_index = match &row[source_currency] {
+            "MN" => 0,
+            "US" => 1,
+            value => return Err(format!("unsupported opening currency {value}").into()),
+        };
         let account_code = &row[account];
         let settings = accounts
             .get(account_code)
@@ -204,11 +211,11 @@ fn calcular_saldos_de_apertura(
             .iter()
             .map(|(_, index)| row[*index].to_owned())
             .collect();
-        let balance = balances.entry(key).or_insert(0);
+        let balance = &mut balances.entry(key).or_default()[currency_index];
         *balance = balance
             .checked_add(signed)
             .ok_or("opening balance overflow")?;
-        total = total
+        totals[currency_index] = totals[currency_index]
             .checked_add(signed)
             .ok_or("opening balance overflow")?;
     }
@@ -216,7 +223,7 @@ fn calcular_saldos_de_apertura(
         headers,
         detail_fields,
         balances,
-        total,
+        totals,
     })
 }
 
@@ -227,14 +234,20 @@ fn escribir_plantilla(
     currency: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if saldos.total != 0 {
-        return Err(format!(
-            "opening balances for {currency} are not balanced: {}",
-            money(saldos.total)
-        )
-        .into());
+    for (index, code) in [(0, "MN"), (1, "US")] {
+        if includes_currency(currency, code) && saldos.totals[index] != 0 {
+            return Err(format!(
+                "opening balances for {code} are not balanced: {}",
+                money(saldos.totals[index])
+            )
+            .into());
+        }
     }
-    if !saldos.balances.values().any(|balance| *balance != 0) {
+    if !saldos.balances.values().any(|balances| {
+        [(0, "MN"), (1, "US")]
+            .iter()
+            .any(|(index, code)| includes_currency(currency, code) && balances[*index] != 0)
+    }) {
         return Err(format!("no opening balances for {currency}").into());
     }
 
@@ -256,34 +269,57 @@ fn escribir_plantilla(
         }
     }
     let mut output_rows = Vec::new();
-    for (key, balance) in &saldos.balances {
-        if *balance == 0 {
-            continue;
-        }
-        let amount = money(balance.checked_abs().ok_or("opening balance overflow")?);
-        let row: Result<Vec<_>, Box<dyn Error>> = output_headers
-            .iter()
-            .map(|name| {
-                Ok(match name.as_str() {
-                    "date" => opening_date.to_owned(),
-                    "subjournal" => subjournal.to_owned(),
-                    "voucher" => "AUTO".to_owned(),
-                    "side" if *balance > 0 => "D".to_owned(),
-                    "side" => "H".to_owned(),
-                    "mn_amount" if currency == "MN" => amount.clone(),
-                    "mn_amount" => String::new(),
-                    "us_amount" if currency == "US" => amount.clone(),
-                    "us_amount" => String::new(),
-                    field => {
-                        let position = grouped_positions
-                            .get(field)
-                            .ok_or_else(|| format!("unsupported opening field {field}"))?;
-                        key[*position].clone()
-                    }
+    for (key, balances) in &saldos.balances {
+        let mn_balance = if includes_currency(currency, "MN") {
+            balances[0]
+        } else {
+            0
+        };
+        let us_balance = if includes_currency(currency, "US") {
+            balances[1]
+        } else {
+            0
+        };
+        for (side, mn, us) in [
+            ("D", mn_balance.max(0), us_balance.max(0)),
+            (
+                "H",
+                mn_balance
+                    .checked_neg()
+                    .ok_or("opening balance overflow")?
+                    .max(0),
+                us_balance
+                    .checked_neg()
+                    .ok_or("opening balance overflow")?
+                    .max(0),
+            ),
+        ] {
+            if mn == 0 && us == 0 {
+                continue;
+            }
+            let mn_amount = if mn == 0 { String::new() } else { money(mn) };
+            let us_amount = if us == 0 { String::new() } else { money(us) };
+            let row: Result<Vec<_>, Box<dyn Error>> = output_headers
+                .iter()
+                .map(|name| {
+                    Ok(match name.as_str() {
+                        "date" => opening_date.to_owned(),
+                        "subjournal" => subjournal.to_owned(),
+                        "voucher" => "AUTO".to_owned(),
+                        "side" => side.to_owned(),
+                        "mn_amount" => mn_amount.clone(),
+                        "us_amount" => us_amount.clone(),
+                        field => {
+                            let position = grouped_positions
+                                .get(field)
+                                .ok_or_else(|| format!("unsupported opening field {field}"))?;
+                            key[*position].clone()
+                        }
+                    })
                 })
-            })
-            .collect();
-        output_rows.push(row?);
+                .collect();
+            output_rows.push(row?);
+        }
     }
 
     let mut writer = csv::Writer::from_writer(out);
@@ -293,6 +329,10 @@ fn escribir_plantilla(
     }
     writer.flush()?;
     Ok(())
+}
+
+fn includes_currency(selection: &str, currency: &str) -> bool {
+    selection == "AMBAS" || selection == currency
 }
 
 fn validar_saldos_de_cierre(
