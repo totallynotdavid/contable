@@ -131,6 +131,49 @@ pub fn definitivo(
     write_history(&history, out)
 }
 
+pub fn transferir_pendientes(
+    path: &Path,
+    bank: &str,
+    target_year: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if bank.is_empty() {
+        return Err("bank code cannot be empty".into());
+    }
+    let (target_month, source_month) = transfer_months(target_year)?;
+    let mut history = read_history(path)?;
+    let latest = history
+        .iter()
+        .filter(|row| row[0] == "RUN" && row[1] == bank)
+        .max_by_key(|row| row[3].parse::<u32>().unwrap_or_default())
+        .filter(|row| row[2] == source_month)
+        .ok_or_else(|| {
+            format!(
+                "bank {bank} must have a definitive reconciliation for {source_month} before transfer to {target_year}"
+            )
+        })?;
+    if history
+        .iter()
+        .any(|row| row[0] == "TRANSFER" && row[1] == bank && row[2] == target_month)
+    {
+        return Err(format!(
+            "pending items for bank {bank} were already transferred to {target_year}"
+        )
+        .into());
+    }
+
+    let mut transfer = vec![String::new(); HEADERS.len()];
+    transfer[0] = "TRANSFER".to_owned();
+    transfer[1] = bank.to_owned();
+    transfer[2] = target_month;
+    transfer[3] = latest[3].clone();
+    transfer[4] = latest[4].clone();
+    history.push(transfer);
+
+    validate_history(&history)?;
+    write_history(&history, out)
+}
+
 pub(super) fn pendientes(
     path: &Path,
     bank: &str,
@@ -155,6 +198,30 @@ pub(super) fn pendientes(
             latest[2]
         )
         .into());
+    }
+    if latest[2][..4] < month[..4] {
+        let (target_month, source_month) = transfer_months(&month[..4])?;
+        if latest[2] != source_month {
+            return Err(format!(
+                "bank {bank} needs a definitive reconciliation for {source_month} before carrying pending items into {}",
+                &month[..4]
+            )
+            .into());
+        }
+        let transferred = history.iter().any(|row| {
+            row[0] == "TRANSFER"
+                && row[1] == bank
+                && row[2] == target_month
+                && row[3] == latest[3]
+                && row[4] == latest[4]
+        });
+        if !transferred {
+            return Err(format!(
+                "pending items for bank {bank} require transfer into {} before comparison",
+                &month[..4]
+            )
+            .into());
+        }
     }
 
     let bank = latest[1].as_str();
@@ -242,7 +309,7 @@ pub fn desconciliar(
     let mut manual_keys = HashSet::new();
     for row in &history {
         let selected = row[1] == bank && selected_runs.contains(&row[3]);
-        if selected && matches!(row[0].as_str(), "RUN" | "ROW") {
+        if selected && matches!(row[0].as_str(), "RUN" | "ROW" | "TRANSFER") {
             if preserve_manual && row[0] == "ROW" && is_manual_match(row) {
                 let mut reservation = row.clone();
                 reservation[0] = "MANUAL".to_owned();
@@ -310,6 +377,7 @@ fn validate_history(rows: &[Row]) -> Result<(), Box<dyn Error>> {
     let mut runs: HashMap<RunKey, (String, String)> = HashMap::new();
     let mut months = HashSet::new();
     let mut manual_keys = HashSet::new();
+    let mut transfer_years = HashSet::new();
     let mut bank_runs: HashMap<String, Vec<(u32, String)>> = HashMap::new();
 
     for (index, row) in rows.iter().enumerate() {
@@ -354,6 +422,19 @@ fn validate_history(rows: &[Row]) -> Result<(), Box<dyn Error>> {
                     return Err(format!("row {row_number}: duplicate retained manual match").into());
                 }
             }
+            "TRANSFER" => {
+                let (target_month, _) = transfer_months(&row[2][..4])
+                    .map_err(|_| format!("row {row_number}: invalid transfer year"))?;
+                if row[2] != target_month || row[5..].iter().any(|value| !value.is_empty()) {
+                    return Err(format!("row {row_number}: invalid annual transfer record").into());
+                }
+                if !transfer_years.insert((row[1].clone(), row[2].clone())) {
+                    return Err(format!(
+                        "row {row_number}: pending items were already transferred for this year"
+                    )
+                    .into());
+                }
+            }
             _ => {
                 return Err(format!("row {row_number}: invalid reconciliation record type").into());
             }
@@ -361,13 +442,22 @@ fn validate_history(rows: &[Row]) -> Result<(), Box<dyn Error>> {
     }
 
     for (index, row) in rows.iter().enumerate() {
-        if row[0] != "ROW" {
-            continue;
-        }
         let row_number = index + 2;
-        let key = (row[1].clone(), row[3].clone());
-        if runs.get(&key) != Some(&(row[2].clone(), row[4].clone())) {
-            return Err(format!("row {row_number}: comparison row has no matching run").into());
+        if row[0] == "ROW" {
+            let key = (row[1].clone(), row[3].clone());
+            if runs.get(&key) != Some(&(row[2].clone(), row[4].clone())) {
+                return Err(format!("row {row_number}: comparison row has no matching run").into());
+            }
+        } else if row[0] == "TRANSFER" {
+            let (_, source_month) = transfer_months(&row[2][..4])
+                .map_err(|_| format!("row {row_number}: invalid transfer year"))?;
+            let key = (row[1].clone(), row[3].clone());
+            if runs.get(&key) != Some(&(source_month, row[4].clone())) {
+                return Err(format!(
+                    "row {row_number}: annual transfer has no matching December run"
+                )
+                .into());
+            }
         }
     }
 
@@ -514,6 +604,21 @@ fn validate_statement(statement: &str) -> Result<(), Box<dyn Error>> {
         return Err("statement number cannot be 000000".into());
     }
     Ok(())
+}
+
+fn transfer_months(target_year: &str) -> Result<(String, String), Box<dyn Error>> {
+    if target_year.len() != 4 || !target_year.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("target year must contain four digits".into());
+    }
+    let target_year = target_year.parse::<u32>()?;
+    let source_year = target_year
+        .checked_sub(1)
+        .filter(|year| *year > 0)
+        .ok_or("target year must follow a supported prior year")?;
+    Ok((
+        format!("{target_year:04}-01"),
+        format!("{source_year:04}-12"),
+    ))
 }
 
 fn parse_run(run: &str) -> Result<u32, Box<dyn Error>> {

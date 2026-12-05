@@ -225,11 +225,11 @@ The entries must be dated at the end of the month before the selected statement
 month. Their ledger account and currency must match the selected bank account,
 and their document type and side must match Table 15. The first definitive run
 stores their comparison results in history. Later comparisons load pending rows
-from that history and skip the initial-entry file. Current history carry applies
-to every later month; the manual's separate transfer step for a new year is not
-implemented yet. The manual's print action has no native report. The supplied
-`CCB*.DBF` tables have no rows, so legacy field mapping and matcher parity
-remain unverified.
+from that history and skip the initial-entry file. When history has a definitive
+run from the prior year, the first comparison in a new year requires the annual
+transfer command described below. The manual's print action has no native
+report. The supplied `CCB*.DBF` tables have no rows, so legacy field mapping and
+matcher parity remain unverified.
 
 Accumulate accounting bank movements for a selected voucher month:
 
@@ -379,8 +379,9 @@ identifier remains stable while the item stays pending; source statement items
 must not begin with `CF:`. Pending accounting rows retain their original
 voucher date and key. A definitive run reads the same history automatically.
 The history does not store currency, so carry-forward assumes each bank account
-keeps the same currency. Initial pending entries and Table 16 category
-assignment are not integrated into the matcher.
+keeps the same currency. Initial pending entries seed the first comparison as
+described above. Table 16 category assignment is not integrated into the
+matcher.
 
 Store a definitive comparison after reviewing its preview:
 
@@ -403,12 +404,30 @@ CSV. A `RUN` row records the bank, month, statement and four-digit run number.
 Each `ROW` record stores one matched or pending comparison result, including
 pending rows carried from the previous definitive month. A definitive run must
 follow the bank's latest definitive month; use `comparar` with the history file
-for repeatable preliminary previews that include those pending rows. Write
-output to a new file, validate it, then
-replace the history file. Do not redirect output into the input history path.
-Only one definitive or undo command may update a history at a time; these
-commands do not lock concurrent writers. For a single automatic match, the
-output contains a run record and its comparison row:
+for repeatable preliminary previews that include those pending rows.
+
+Transfer pending rows into a new year after the prior December run is
+definitive:
+
+```sh
+contable conciliacion transferir-pendientes \
+  reconciliation-history.csv 011 2025 \
+  > reconciliation-history-transferred.csv
+```
+
+The target year must follow the bank's latest definitive December. The command
+adds one `TRANSFER` record to the history. That record points to the December
+run; the first comparison in the target year carries its pending rows. Later
+comparisons carry pending rows from the latest definitive run. The transfer
+does not copy or rewrite the December `ROW` records. A second transfer for the
+same bank and year is rejected. Undoing the referenced December run also removes
+its `TRANSFER` record.
+
+Write output to a new file, validate it, then replace the history file. Do not
+redirect output into the input history path. Only one definitive, undo, or
+transfer command may update a history at a time; these commands do not lock
+concurrent writers. For a single automatic match, the output contains a run
+record and its comparison row:
 
 ```csv
 RUN,011,2025-01,0001,000101,,,,,,,,,,,,,,,,,,
@@ -433,8 +452,10 @@ contable conciliacion manuales exportar \
   reconciliation-history-undone.csv 011 000101 > manual-pairs.csv
 ```
 
-Definitive snapshots, undo and carry-forward are native CSV behavior, not
-verified against legacy state.
+The history stores `RUN` and `ROW` snapshots from definitive comparisons,
+`MANUAL` reservations kept by undo, and `TRANSFER` records written by the
+annual transfer command. Definitive snapshots, undo, and transfer behavior are
+native CSV behavior, not verified against legacy state.
 
 Render a comparison CSV with Typst:
 

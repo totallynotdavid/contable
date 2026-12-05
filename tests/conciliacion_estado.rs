@@ -116,27 +116,36 @@ fn definitive_with_initial(
     command.output().unwrap()
 }
 
-fn compare_with_initial(
-    dir: &Path,
-    history: &Path,
-    statement: &str,
-    initial_entries: &Path,
-) -> Output {
+fn compare(dir: &Path, history: &Path, statement: &str, initial_entries: Option<&Path>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command.args([
+        "conciliacion",
+        "comparar",
+        dir.join("bank-accounts.csv").to_str().unwrap(),
+        dir.join("document-types.csv").to_str().unwrap(),
+        dir.join("statements.csv").to_str().unwrap(),
+        dir.join("statement-movements.csv").to_str().unwrap(),
+        dir.join("accounting-movements.csv").to_str().unwrap(),
+        "011",
+        statement,
+        "-",
+        history.to_str().unwrap(),
+    ]);
+    if let Some(path) = initial_entries {
+        command.arg(path);
+    }
+    command.output().unwrap()
+}
+
+fn transfer_pending(history: &Path, bank: &str, target_year: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args([
             "conciliacion",
-            "comparar",
-            dir.join("bank-accounts.csv").to_str().unwrap(),
-            dir.join("document-types.csv").to_str().unwrap(),
-            dir.join("statements.csv").to_str().unwrap(),
-            dir.join("statement-movements.csv").to_str().unwrap(),
-            dir.join("accounting-movements.csv").to_str().unwrap(),
-            "011",
-            statement,
-            "-",
+            "transferir-pendientes",
             history.to_str().unwrap(),
+            bank,
+            target_year,
         ])
-        .arg(initial_entries)
         .output()
         .unwrap()
 }
@@ -605,7 +614,7 @@ fn initial_entries_seed_the_first_run_and_later_use_the_history_carry() {
     assert!(String::from_utf8_lossy(&stale.stderr).contains("must be dated in 2024-12"));
     assert!(stale.stdout.is_empty());
 
-    let preview = compare_with_initial(&dir, &history, "000101", &initial_entries);
+    let preview = compare(&dir, &history, "000101", Some(&initial_entries));
     assert!(
         preview.status.success(),
         "{}",
@@ -669,5 +678,141 @@ fn initial_entries_seed_the_first_run_and_later_use_the_history_carry() {
     assert_eq!(february_row[14], "0002");
     assert_eq!(february_row[15], "2024-12-31");
     assert_eq!(february_row[21], "CANCELADO");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn annual_transfer_requires_a_december_run_and_authorizes_new_year_carry() {
+    let dir = temp_dir();
+    write_inputs(&dir);
+    let history = dir.join("reconciliation-history.csv");
+    fs::write(&history, STATE_HEADER).unwrap();
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000100,2024-11-01,2024-11-30,2024-11-30,25.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount\n",
+            "011,000100,1,2024-11-03,Cheque 1111,CH,1111,25.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+    )
+    .unwrap();
+
+    let november = definitive(&dir, &history, "000100", None);
+    assert!(
+        november.status.success(),
+        "{}",
+        String::from_utf8_lossy(&november.stderr)
+    );
+    fs::write(&history, &november.stdout).unwrap();
+    let too_early = transfer_pending(&history, "011", "2025");
+    assert!(!too_early.status.success());
+    assert!(String::from_utf8_lossy(&too_early.stderr).contains("2024-12"));
+    assert!(too_early.stdout.is_empty());
+
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000101,2024-12-01,2024-12-31,2024-12-31,25.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount\n",
+            "011,000101,1,2024-12-03,Cheque 1234,CH,1234,25.00\n",
+        ),
+    )
+    .unwrap();
+    let december = definitive(&dir, &history, "000101", None);
+    assert!(
+        december.status.success(),
+        "{}",
+        String::from_utf8_lossy(&december.stderr)
+    );
+    fs::write(&history, &december.stdout).unwrap();
+
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000102,2025-01-01,2025-01-31,2025-01-31,0.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        "bank,statement,item,date,reference,document_type,document_number,amount\n",
+    )
+    .unwrap();
+    let without_transfer = compare(&dir, &history, "000102", None);
+    assert!(!without_transfer.status.success());
+    assert!(
+        String::from_utf8_lossy(&without_transfer.stderr).contains("require transfer into 2025")
+    );
+    assert!(without_transfer.stdout.is_empty());
+
+    let transferred = transfer_pending(&history, "011", "2025");
+    assert!(
+        transferred.status.success(),
+        "{}",
+        String::from_utf8_lossy(&transferred.stderr)
+    );
+    let transfer_rows = rows(&transferred.stdout);
+    let transfer = transfer_rows
+        .iter()
+        .find(|row| row[0] == "TRANSFER")
+        .unwrap();
+    assert_eq!(transfer[1], "011");
+    assert_eq!(transfer[2], "2025-01");
+    assert_eq!(transfer[3], "0002");
+    assert_eq!(transfer[4], "000101");
+    fs::write(&history, &transferred.stdout).unwrap();
+
+    let duplicate = transfer_pending(&history, "011", "2025");
+    assert!(!duplicate.status.success());
+    assert!(String::from_utf8_lossy(&duplicate.stderr).contains("already transferred"));
+
+    let january = compare(&dir, &history, "000102", None);
+    assert!(
+        january.status.success(),
+        "{}",
+        String::from_utf8_lossy(&january.stderr)
+    );
+    let january_row = rows(&january.stdout).remove(0);
+    assert_eq!(january_row[2], "ESTADO");
+    assert_eq!(january_row[3], "CF:2024-12:000101:1");
+    assert_eq!(january_row[18], "PENDIENTE");
+
+    let undo = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "desconciliar",
+            history.to_str().unwrap(),
+            "011",
+            "ultima",
+            "N",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        undo.status.success(),
+        "{}",
+        String::from_utf8_lossy(&undo.stderr)
+    );
+    assert!(rows(&undo.stdout).iter().all(|row| row[0] != "TRANSFER"));
     fs::remove_dir_all(dir).unwrap();
 }
