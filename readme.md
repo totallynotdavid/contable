@@ -18,6 +18,7 @@ contable journal-check journal.csv accounts.csv
 - Report monthly and year-to-date profit and loss account activity with Typst.
 - Analyze profit and loss account activity by rubric, with optional ACM accounts.
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
+- Compare cost-center activity by Table 12 rubric through a selected month.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.

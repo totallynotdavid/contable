@@ -1182,6 +1182,27 @@ two-digit account title, and register account. The manual does not define the
 expense filter, amount signs, or exact subtotal and line-order rules; this
 workpaper is not a claim of legacy parity.
 
+Compare cost-center activity by Table 12 rubric from January through a selected
+month:
+
+```sh
+contable ctcost31 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  account-formats.csv centers.csv 2025-03 MN 010 099 S \
+  > cost-center-rubric-months.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-rubric-months.csv \
+  --input month=2025-03 --input currency=MN \
+  --input center-start=010 --input center-end=099 \
+  --input paginate=S reports/ctcost31.typ cost-center-rubric-months.pdf
+```
+
+The selected month must be consolidated. Choose `MN` or `US`, existing
+inclusive cost-center endpoints, and `S` or `N` to start each center on a new
+page. The CSV contains one debit and credit column for each month from January
+through the selected month, grouped by center and Table 12 rubric. It keeps the
+sides separate because the legacy net-sign and subtotal rules are not
+established. Exact legacy output parity remains unverified.
+
 Maintain the optional transfer table described in section 4.5:
 
 ```csv
