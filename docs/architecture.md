@@ -57,7 +57,8 @@ are not implemented.
 [sumas_saldos.rs](../src/contabilidad/sumas_saldos.rs) joins register-level
 balances with each account's Balance, P&L function, P&L nature, and cost-format
 assignments. It can omit off-balance accounts. Title-level aggregation and the
-legacy worksheet formulas remain open.
+subtitle aggregation use matching `X` title accounts. Inventory-book
+calculations and the legacy worksheet formulas remain open.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
