@@ -44,18 +44,20 @@ converts amounts or matches foreign-exchange regularizations.
 codes, names and types from an exported Concar chart. It owns native chart
 settings for balance levels, annex types, document references, due dates,
 reference currency, cost-center and area requirements, inflation-adjustment
-flags, primary report formats, manual or automatic registration, and fixed
-debit and credit destinations. It maps the corresponding `CPL` fields to
-native columns and preserves unmapped fields as `legacy_*`. The area flag is
-restricted to element 10 accounts. The inflation-adjustment flag records the
+flags, primary and alternate report formats, manual or automatic registration,
+and fixed debit and credit destinations. It maps the corresponding `CPL`
+fields to native columns. Unmapped fields keep a `legacy_*` prefix. The area
+flag is restricted to element 10 accounts. The inflation-adjustment flag records the
 account setting; the adjustment workflow remains unimplemented. The
 `configurar-control` command checks annex type codes against the catalog owned
 by [anexos.rs](../src/contabilidad/anexos.rs). [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
-imports the active Table 10–13 account-format codes. The `formatos configurar`
-command checks each format against its table and the account type or setting
-required by the manual. The `PFORRE1` to Table 12 mapping follows the populated
-sample's matching cost codes and cost-center flags; legacy runtime behavior is
-unverified.
+imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The
+primary and alternate format commands check each code against its table and
+the account eligibility required by the manual. `PFORRE1` to Table 12,
+`PFOR01` to Table 71, and `PFOR02` to Table 72 follow matching codes in the
+supplied chart; legacy runtime behavior is unverified. `PFOR03`–`PFOR05` remain
+unmapped because the supplied chart has no assignments and its format catalogs
+for Tables 20, 21, and 23 are empty.
 [subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 rows
 and owns the native `code,name` catalog. It protects the six manual-listed
 system codes from maintenance, checks journal and numbering references before
