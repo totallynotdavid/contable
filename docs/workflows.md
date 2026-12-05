@@ -1092,6 +1092,23 @@ the month closes. This command does not remove the matching header from
 `states.csv`; update that file too so it has no orphan status row. Write output
 to a different file from the input.
 
+List voucher status for one month or a full year, or search by exact subjournal
+and voucher:
+
+```sh
+contable comprobantes situacion states.csv journal.csv 2025 01
+contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
+```
+
+`00` selects all months in the year. The CSV contains one row per voucher
+currency with `debit_total` and `credit_total`; pending vouchers can have
+different totals. A pending status with no detail has blank currency and totals.
+The `description` and `conversion` columns are blank because the native status
+and journal CSVs do not store the manual's general description or conversion
+flag. Finalized vouchers must match their stored detail hash and balance by
+currency. This checks native CSV integrity and does not establish screen-level
+parity with Concar.
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
