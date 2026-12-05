@@ -336,7 +336,7 @@ pub fn registrar_automatico(
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
     let (_, numbered_voucher, updated_numbering) =
-        number_voucher(&voucher_template, &numbering_data)?;
+        number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
     let merged = guardar_datos(
         &journal_data,
@@ -492,7 +492,7 @@ pub fn agregar_automatico(
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
     let (voucher_number, numbered_voucher, updated_numbering) =
-        number_voucher(&voucher_template, &numbering_data)?;
+        number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let merged = guardar_datos(
@@ -787,6 +787,7 @@ fn guardar_datos(
 fn number_voucher(
     template: &[u8],
     numbering: &[u8],
+    subjournals: &[u8],
 ) -> Result<(String, Vec<u8>, Vec<u8>), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(template);
     let headers = reader.headers()?.clone();
@@ -806,6 +807,7 @@ fn number_voucher(
     }
     let (voucher_number, updated_numbering) = super::numeracion_comprobantes::next_number(
         numbering,
+        subjournals,
         &voucher_date[..7],
         &first[subjournal],
     )?;
