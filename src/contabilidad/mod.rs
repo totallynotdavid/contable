@@ -19,6 +19,7 @@ pub mod numeracion_comprobantes;
 pub mod periodos;
 pub mod plan_de_cuentas;
 pub mod subdiarios;
+pub mod sumas_saldos;
 pub mod tipo_cambio;
 pub mod tipos_documento;
 pub mod tipos_pago_programa;

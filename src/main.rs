@@ -179,6 +179,43 @@ fn emitir_balance_comprobacion_ocho(
     )
 }
 
+fn emitir_sumas_saldos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() > 11 {
+        return Err("sumas y saldos reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let include_order_accounts = match args[9].to_str() {
+        Some("S") => true,
+        Some("N") => false,
+        _ => return Err("include-order must be S or N".into()),
+    };
+    let center_index = 10;
+    let cost_centers = if args.get(center_index).is_some() && references != Some(center_index) {
+        optional_path(args, center_index)
+    } else {
+        None
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::sumas_saldos::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        include_order_accounts,
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_balance_comprobacion_nivel(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -1975,6 +2012,8 @@ fn main() {
             &args[10].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 10 | 11 | 12 | 13 | 14) && args[1] == "sumas-saldos" {
+        emitir_sumas_saldos(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
         && args[1] == "balance-comprobacion"
         && args[2] == "ocho"
@@ -2039,6 +2078,9 @@ fn main() {
         );
         eprintln!(
             "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable sumas-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
