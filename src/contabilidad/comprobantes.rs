@@ -4,7 +4,7 @@ use crate::{
     vouchers::{self, cents, column, money},
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs::{self, OpenOptions},
     io::Write,
@@ -12,6 +12,13 @@ use std::{
 };
 
 mod detalle;
+
+#[derive(Clone)]
+struct EstadoComprobante {
+    date: String,
+    status: String,
+    hash: String,
+}
 
 pub fn run(
     journal: &Path,
@@ -634,13 +641,6 @@ pub fn situacion(
         return Err("subjournal and voucher are required together".into());
     }
 
-    #[derive(Clone)]
-    struct Estado {
-        date: String,
-        status: String,
-        hash: String,
-    }
-
     let state_data = fs::read(states)?;
     let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
     let state_headers = state_reader.headers()?.clone();
@@ -670,7 +670,7 @@ pub fn situacion(
         if statuses
             .insert(
                 key,
-                Estado {
+                EstadoComprobante {
                     date: row[state_date].to_owned(),
                     status,
                     hash,
@@ -682,7 +682,7 @@ pub fn situacion(
         }
     }
 
-    let selected: std::collections::BTreeMap<_, _> = statuses
+    let selected: BTreeMap<_, _> = statuses
         .iter()
         .filter(|((subjournal, voucher), estado)| {
             estado.date.starts_with(&format!("{year}-"))
@@ -710,8 +710,7 @@ pub fn situacion(
     let amount = column(&headers, "amount")?;
     let mut voucher_dates = HashMap::new();
     let mut voucher_rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
-    let mut totals: std::collections::BTreeMap<(String, String, String), (i128, i128)> =
-        std::collections::BTreeMap::new();
+    let mut totals: BTreeMap<(String, String, String), (i128, i128)> = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
@@ -761,30 +760,7 @@ pub fn situacion(
         if estado.status == "F" {
             let rows =
                 rows.ok_or_else(|| format!("missing details for voucher {}/{}", key.0, key.1))?;
-            let mut voucher = csv::Writer::from_writer(Vec::new());
-            voucher.write_record(&headers)?;
-            for row in rows {
-                voucher.write_record(row)?;
-            }
-            if estado.hash != voucher_hash(&voucher.into_inner()?) {
-                return Err(
-                    format!("voucher {}/{} changed since finalization", key.0, key.1).into(),
-                );
-            }
-            let mut has_currency = false;
-            for ((sub, number, _), (debit, credit)) in &totals {
-                if (sub, number) == (&key.0, &key.1) {
-                    has_currency = true;
-                    if debit != credit {
-                        return Err(
-                            format!("finalized voucher {}/{} is unbalanced", key.0, key.1).into(),
-                        );
-                    }
-                }
-            }
-            if !has_currency {
-                return Err(format!("missing details for voucher {}/{}", key.0, key.1).into());
-            }
+            validar_comprobante_finalizado(&headers, rows, &estado.hash)?;
         }
     }
 
@@ -837,6 +813,104 @@ pub fn situacion(
                 &estado.status,
             ])?;
         }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn reporte_totales(
+    states: &Path,
+    journal: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let state_data = fs::read(states)?;
+    let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    let state_subjournal = column(&state_headers, "subjournal")?;
+    let state_voucher = column(&state_headers, "voucher")?;
+    let state_status = column(&state_headers, "status")?;
+    let state_hash = column(&state_headers, "finalized_hash")?;
+    let mut statuses = HashMap::new();
+    for row in state_reader.records() {
+        let row = row?;
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        let status = row[state_status].to_owned();
+        let hash = row[state_hash].to_owned();
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !valid_date(&row[state_date])
+            || !matches!(status.as_str(), "P" | "F")
+            || (status == "P" && !hash.is_empty())
+            || (status == "F" && hash.is_empty())
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if statuses
+            .insert(
+                key,
+                EstadoComprobante {
+                    date: row[state_date].to_owned(),
+                    status,
+                    hash,
+                },
+            )
+            .is_some()
+        {
+            return Err("duplicate voucher status".into());
+        }
+    }
+
+    let journal_data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let mut voucher_rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
+    let mut lines_by_subjournal: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
+            return Err(format!("row {}: invalid voucher detail", index + 2).into());
+        }
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        let status = statuses
+            .get(&key)
+            .ok_or_else(|| format!("missing status for voucher {}/{}", key.0, key.1))?;
+        if status.date != row[date] {
+            return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
+        }
+        let count = lines_by_subjournal.entry(key.0.clone()).or_default();
+        *count = count.checked_add(1).ok_or("journal line count overflow")?;
+        voucher_rows.entry(key).or_default().push(row);
+    }
+
+    let mut totals: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for ((subjournal, voucher), status) in &statuses {
+        let counts = totals.entry(subjournal.clone()).or_default();
+        counts.0 = counts.0.checked_add(1).ok_or("voucher count overflow")?;
+        if status.status == "F" {
+            let rows = voucher_rows
+                .get(&(subjournal.clone(), voucher.clone()))
+                .ok_or_else(|| format!("missing details for voucher {subjournal}/{voucher}"))?;
+            validar_comprobante_finalizado(&headers, rows, &status.hash)?;
+        }
+    }
+    for (subjournal, counts) in &mut totals {
+        counts.1 = lines_by_subjournal
+            .get(subjournal)
+            .copied()
+            .unwrap_or_default();
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["subjournal", "voucher_count", "line_count"])?;
+    for (subjournal, (vouchers, lines)) in totals {
+        writer.write_record([subjournal, vouchers.to_string(), lines.to_string()])?;
     }
     writer.flush()?;
     Ok(())
@@ -901,15 +975,6 @@ pub fn eliminar(
     let journal_date = column(&journal_headers, "date")?;
     let journal_subjournal = column(&journal_headers, "subjournal")?;
     let journal_voucher = column(&journal_headers, "voucher")?;
-    let currency = (selected_status == "F")
-        .then(|| column(&journal_headers, "currency"))
-        .transpose()?;
-    let side = (selected_status == "F")
-        .then(|| column(&journal_headers, "side"))
-        .transpose()?;
-    let amount = (selected_status == "F")
-        .then(|| column(&journal_headers, "amount"))
-        .transpose()?;
     let mut removed_rows = Vec::new();
     let mut journal_output_data = csv::Writer::from_writer(Vec::new());
     journal_output_data.write_record(&journal_headers)?;
@@ -928,37 +993,7 @@ pub fn eliminar(
     }
 
     if selected_status == "F" {
-        if removed_rows.is_empty() {
-            return Err("finalized voucher has no details".into());
-        }
-        let mut selected_details = csv::Writer::from_writer(Vec::new());
-        selected_details.write_record(&journal_headers)?;
-        let mut totals: std::collections::BTreeMap<String, (i128, i128)> =
-            std::collections::BTreeMap::new();
-        for (index, row) in removed_rows.iter().enumerate() {
-            selected_details.write_record(row)?;
-            let currency = &row[currency.unwrap()];
-            if currency.is_empty() {
-                return Err(format!("row {}: missing currency", index + 2).into());
-            }
-            let value = cents(&row[amount.unwrap()])
-                .map_err(|error| format!("row {}: {error}", index + 2))?;
-            let total = totals.entry(currency.to_owned()).or_default();
-            let side_total = match &row[side.unwrap()] {
-                "D" | "+" => &mut total.0,
-                "H" | "-" => &mut total.1,
-                _ => return Err(format!("row {}: invalid debit/credit side", index + 2).into()),
-            };
-            *side_total = side_total
-                .checked_add(value)
-                .ok_or("amount total overflow")?;
-        }
-        if selected_hash != voucher_hash(&selected_details.into_inner()?) {
-            return Err("voucher changed since finalization".into());
-        }
-        if totals.values().any(|(debit, credit)| debit != credit) {
-            return Err("finalized voucher is unbalanced".into());
-        }
+        validar_comprobante_finalizado(&journal_headers, &removed_rows, &selected_hash)?;
     }
 
     let mut states_output_data = csv::Writer::from_writer(Vec::new());
@@ -1103,6 +1138,48 @@ pub(crate) fn voucher_hash(data: &[u8]) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+fn validar_comprobante_finalizado(
+    headers: &csv::StringRecord,
+    rows: &[csv::StringRecord],
+    expected_hash: &str,
+) -> Result<(), Box<dyn Error>> {
+    if rows.is_empty() {
+        return Err("finalized voucher has no details".into());
+    }
+    let mut details = csv::Writer::from_writer(Vec::new());
+    details.write_record(headers)?;
+    for row in rows {
+        details.write_record(row)?;
+    }
+    if voucher_hash(&details.into_inner()?) != expected_hash {
+        return Err("voucher changed since finalization".into());
+    }
+
+    let currency = column(headers, "currency")?;
+    let side = column(headers, "side")?;
+    let amount = column(headers, "amount")?;
+    let mut totals: BTreeMap<String, (i128, i128)> = BTreeMap::new();
+    for row in rows {
+        if row[currency].is_empty() {
+            return Err("voucher detail has no currency".into());
+        }
+        let value = cents(&row[amount]).map_err(|error| format!("voucher detail: {error}"))?;
+        let total = totals.entry(row[currency].to_owned()).or_default();
+        let side_total = match &row[side] {
+            "D" | "+" => &mut total.0,
+            "H" | "-" => &mut total.1,
+            _ => return Err("voucher detail has an invalid debit/credit side".into()),
+        };
+        *side_total = side_total
+            .checked_add(value)
+            .ok_or("amount total overflow")?;
+    }
+    if totals.values().any(|(debit, credit)| debit != credit) {
+        return Err("finalized voucher is unbalanced".into());
+    }
+    Ok(())
 }
 
 pub fn reabrir(
