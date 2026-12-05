@@ -1169,6 +1169,17 @@ rows. A pending voucher with no details counts as one voucher and zero lines.
 The command checks finalized hashes and balances before counting them. Its scope
 is all vouchers in the supplied files.
 
+Render the totals as a Typst report:
+
+```sh
+typst compile --root . --input data=../voucher-totals.csv \
+  reports/reporte-totales-comprobantes.typ voucher-totals.pdf
+```
+
+The report lists voucher counts and journal line counts by subjournal, followed
+by totals for all subjournals. It also renders when the CSV contains only its
+header.
+
 List vouchers by accounting month or subjournal and an inclusive voucher range:
 
 ```sh

@@ -64,6 +64,9 @@ and voucher, then emits a bimonetary registration template with the same
 currency amounts and a new date. It does not apply currency conversion or copy
 header description metadata. Its `reporte_totales` command counts status rows
 and journal lines by subjournal, including pending vouchers. The
+[reporte-totales-comprobantes.typ](../reports/reporte-totales-comprobantes.typ)
+template renders these counts with per-subjournal and overall totals. Its
+visual parity with a legacy report has not been checked. The
 [relacion.rs](../src/contabilidad/comprobantes/relacion.rs) child filters the
 manual's voucher relationship report by month or subjournal, inclusive voucher
 range, and status. It reports debit and credit totals by currency and checks
