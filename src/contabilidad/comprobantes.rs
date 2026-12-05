@@ -256,6 +256,200 @@ pub fn agregar(
     Ok(())
 }
 
+pub fn registrar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let state_data = fs::read(states)?;
+    let journal_data = fs::read(journal)?;
+    let voucher_data = fs::read(voucher)?;
+    let account_data = fs::read(accounts)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
+    let merged = guardar_datos(
+        &journal_data,
+        &voucher_data,
+        &account_data,
+        cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
+        Operacion::Agregar { periods },
+    )?;
+    let (updated_states, subjournal, voucher_number) =
+        agregar_estado_pendiente(&state_data, &voucher_data)?;
+    let inputs: Vec<_> = [periods, states, journal, voucher, accounts]
+        .into_iter()
+        .chain(cost_centers)
+        .chain(annexes)
+        .chain(document_types)
+        .collect();
+    write_registration_outputs(
+        &[(journal_output, &merged), (states_output, &updated_states)],
+        &inputs,
+        &subjournal,
+        &voucher_number,
+        out,
+    )
+}
+
+pub fn registrar_automatico(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    numbering: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let state_data = fs::read(states)?;
+    let journal_data = fs::read(journal)?;
+    let voucher_template = fs::read(voucher)?;
+    let account_data = fs::read(accounts)?;
+    let numbering_data = super::numeracion_comprobantes::read_or_empty(numbering)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
+    let (_, numbered_voucher, updated_numbering) =
+        number_voucher(&voucher_template, &numbering_data)?;
+    let merged = guardar_datos(
+        &journal_data,
+        &numbered_voucher,
+        &account_data,
+        cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
+        Operacion::Agregar { periods },
+    )?;
+    let (updated_states, subjournal, voucher_number) =
+        agregar_estado_pendiente(&state_data, &numbered_voucher)?;
+    let inputs: Vec<_> = [periods, states, journal, voucher, accounts, numbering]
+        .into_iter()
+        .chain(cost_centers)
+        .chain(annexes)
+        .chain(document_types)
+        .collect();
+    write_registration_outputs(
+        &[
+            (journal_output, &merged),
+            (states_output, &updated_states),
+            (numbering_output, &updated_numbering),
+        ],
+        &inputs,
+        &subjournal,
+        &voucher_number,
+        out,
+    )
+}
+
+fn write_registration_outputs(
+    outputs: &[(&Path, &[u8])],
+    inputs: &[&Path],
+    subjournal: &str,
+    voucher: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    write_new_files(outputs, inputs)?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["subjournal", "voucher"])?;
+    writer.write_record([subjournal, voucher])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn agregar_estado_pendiente(
+    state_data: &[u8],
+    voucher_data: &[u8],
+) -> Result<(Vec<u8>, String, String), Box<dyn Error>> {
+    let mut state_reader = csv::Reader::from_reader(state_data);
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    let state_subjournal = column(&state_headers, "subjournal")?;
+    let state_voucher = column(&state_headers, "voucher")?;
+    let state_status = column(&state_headers, "status")?;
+    let state_hash = column(&state_headers, "finalized_hash")?;
+    let mut keys = HashSet::new();
+    let mut state_rows = Vec::new();
+    for row in state_reader.records() {
+        let row = row?;
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        let state = &row[state_status];
+        let finalized_hash = &row[state_hash];
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !valid_date(&row[state_date])
+            || !matches!(state, "P" | "F")
+            || (state == "P" && !finalized_hash.is_empty())
+            || (state == "F" && finalized_hash.is_empty())
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if !keys.insert(key) {
+            return Err("duplicate voucher status".into());
+        }
+        state_rows.push(row);
+    }
+
+    let mut voucher_reader = csv::Reader::from_reader(voucher_data);
+    let voucher_headers = voucher_reader.headers()?.clone();
+    let voucher_date_column = column(&voucher_headers, "date")?;
+    let voucher_subjournal = column(&voucher_headers, "subjournal")?;
+    let voucher_number = column(&voucher_headers, "voucher")?;
+    let mut identity = None;
+    for row in voucher_reader.records() {
+        let row = row?;
+        let current = (
+            row[voucher_date_column].to_owned(),
+            row[voucher_subjournal].to_owned(),
+            row[voucher_number].to_owned(),
+        );
+        if !valid_date(&current.0) || current.1.is_empty() || current.2.is_empty() {
+            return Err("invalid voucher detail".into());
+        }
+        if identity.as_ref().is_some_and(|first| first != &current) {
+            return Err("input must contain one voucher".into());
+        }
+        identity = Some(current);
+    }
+    let (date_value, subjournal_value, voucher_value) = identity.ok_or("voucher has no lines")?;
+    let key = (subjournal_value.clone(), voucher_value.clone());
+    if keys.contains(&key) {
+        return Err("voucher status already exists".into());
+    }
+
+    let mut pending = vec![String::new(); state_headers.len()];
+    pending[state_date] = date_value;
+    pending[state_subjournal] = subjournal_value.clone();
+    pending[state_voucher] = voucher_value.clone();
+    pending[state_status] = "P".to_owned();
+    pending[state_hash] = String::new();
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&state_headers)?;
+    for row in state_rows {
+        writer.write_record(&row)?;
+    }
+    writer.write_record(&pending)?;
+    Ok((writer.into_inner()?, subjournal_value, voucher_value))
+}
+
 pub fn agregar_automatico(
     periods: &Path,
     journal: &Path,
