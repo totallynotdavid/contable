@@ -233,6 +233,7 @@ const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
     "contable comprobantes convertir-detalle RATES VOUCHER";
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
+const COMPROBANTES_AGREGAR_PAGO_USAGE: &str = "contable comprobantes agregar PERIODS JOURNAL VOUCHER ACCOUNTS SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -1560,6 +1561,27 @@ fn main() {
             optional_path(&args, 10),
             io::stdout().lock(),
         )
+    } else if args.len() == 17
+        && args[1] == "comprobantes"
+        && args[2] == "agregar"
+        && args[11] == "--payment-program"
+    {
+        contabilidad::comprobantes::agregar_con_programa_pago(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            optional_path(&args, 8),
+            optional_path(&args, 9),
+            optional_path(&args, 10),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            &args[14].to_string_lossy(),
+            &args[15].to_string_lossy(),
+            &args[16].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if (11..=14).contains(&args.len())
         && args[1] == "comprobantes"
         && args[2] == "agregar-auto"
@@ -1763,6 +1785,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
+        eprintln!("       {COMPROBANTES_AGREGAR_PAGO_USAGE}");
         eprintln!(
             "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
         );
