@@ -112,9 +112,35 @@ bank,number,start_date,end_date,balance_date,charges,credits,opening_balance
 ```csv
 bank,statement,item,date,reference,document_type,document_number,amount
 011,000101,1,2025-01-03,Cheque 1234,CH,1234,50.25
-011,000101,2,2025-01-10,Comisión,ND,AB-1,25.00
 011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00
 ```
+
+Create, modify, or remove statement movements through the native CSV workflow:
+
+```sh
+contable conciliacion estados movimientos agregar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  011 000101 2 2025-01-10 "Comisión bancaria" ND AB-1 25 \
+  > statement-movements-new.csv
+
+contable conciliacion estados movimientos modificar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements-new.csv \
+  011 000101 2 2025-01-10 "Comisión ajustada" ND AB-1 25 \
+  > statement-movements-updated.csv
+
+contable conciliacion estados movimientos eliminar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements-updated.csv \
+  011 000101 2 > statement-movements-without-item.csv
+```
+
+The key is `bank,statement,item`; item numbers must be positive and unique
+within a statement. The command checks that the statement exists and is monthly,
+the movement date is inside its period, and the document type is an accepted
+Table 15 bank type. It formats amounts to two decimals and sorts by bank,
+statement, then numeric item. The input files stay unchanged. Movement changes
+do not change the header's charge or credit totals. Run `estados verificar`
+after editing; it reports any difference until the header totals match the
+movement sums.
 
 ```sh
 contable conciliacion estados verificar \

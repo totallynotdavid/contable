@@ -57,6 +57,9 @@ reconciliation categories. Its `estados_cuenta` child verifies native statement
 headers and movements against bank-account and Table 15 CSVs. It derives
 currency and movement side from those catalogs and compares header charges and
 credits with movement totals. It does not calculate the legacy final balance.
+Statement-movement add, modify, and delete commands validate rows against the
+selected monthly statement and Table 15 types, then emit a replacement movement
+CSV. They do not change header totals.
 Its `movimientos_contables` child derives the selected month's bank-ledger rows
 from validated journal CSV, using the configured bank ledger account and Table
 15 side. It emits a CSV instead of persisting legacy reconciliation state;
