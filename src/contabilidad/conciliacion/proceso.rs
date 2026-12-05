@@ -1,7 +1,7 @@
 use crate::{
     contabilidad::{
         comprobantes,
-        conciliacion::{estados_cuenta, movimientos_contables},
+        conciliacion::{carga_inicial, estados_cuenta, movimientos_contables},
         cuentas_bancos, tipos_documento,
     },
     vouchers::{cents, money},
@@ -513,15 +513,116 @@ fn load_manual_pairs(
     Ok(pairs)
 }
 
-fn append_carried_movements(
-    path: &Path,
+fn previous_month(month: &str) -> Result<String, Box<dyn Error>> {
+    let year = month[..4].parse::<u32>()?;
+    let month_number = month[5..].parse::<u32>()?;
+    if month_number == 1 {
+        let previous_year = year
+            .checked_sub(1)
+            .filter(|year| *year > 0)
+            .ok_or("initial reconciliation date precedes the supported calendar")?;
+        Ok(format!("{previous_year:04}-12"))
+    } else {
+        Ok(format!("{year:04}-{:02}", month_number - 1))
+    }
+}
+
+fn initial_movements(
+    bank_accounts_path: &Path,
+    initial_entries_path: &Path,
     bank: &str,
     month: &str,
+    currency: &str,
+    document_sides: &std::collections::BTreeMap<String, String>,
+) -> Result<Vec<AccountingMovement>, Box<dyn Error>> {
+    let entries = carga_inicial::para_comparar(initial_entries_path, bank)?;
+    if entries.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (ledger_account, bank_currency) = cuentas_bancos::ledger_account(bank_accounts_path, bank)?
+        .ok_or_else(|| format!("unknown bank account {bank}"))?;
+    if ledger_account.is_empty() {
+        return Err(format!("bank account {bank} has no ledger account").into());
+    }
+    if bank_currency != currency {
+        return Err(
+            format!("bank account {bank} currency differs from the selected statement").into(),
+        );
+    }
+
+    let expected_month = previous_month(month)?;
+    let mut movements = Vec::with_capacity(entries.len());
+    for movement in entries {
+        if movement.date.get(..7) != Some(expected_month.as_str()) {
+            return Err(format!(
+                "initial reconciliation entries for bank {bank} must be dated in {expected_month}"
+            )
+            .into());
+        }
+        if movement.account != ledger_account || movement.currency != currency {
+            return Err(format!(
+                "initial reconciliation entry {}/{} does not match bank {bank} account and currency",
+                movement.voucher, movement.sequence
+            )
+            .into());
+        }
+        let side = document_sides.get(&movement.document_type).ok_or_else(|| {
+            format!(
+                "initial reconciliation entry uses unknown Table 15 document type {}",
+                movement.document_type
+            )
+        })?;
+        if side != &movement.side
+            || !tipos_documento::BANK_RECONCILIATION_DOCUMENTS
+                .contains(&movement.document_type.as_str())
+        {
+            return Err(format!(
+                "initial reconciliation entry has an invalid Table 15 type or side for {}",
+                movement.document_type
+            )
+            .into());
+        }
+        movements.push(AccountingMovement {
+            subjournal: "90".to_owned(),
+            voucher: movement.voucher,
+            sequence: movement.sequence,
+            date: movement.date,
+            side: movement.side,
+            document_type: movement.document_type,
+            document_number: movement.document_number,
+            document_date: movement.document_date,
+            amount: movement.amount,
+        });
+    }
+    Ok(movements)
+}
+
+fn append_prior_movements(
+    bank_accounts_path: &Path,
+    history_path: &Path,
+    initial_entries_path: Option<&Path>,
+    bank: &str,
+    month: &str,
+    currency: &str,
     document_sides: &std::collections::BTreeMap<String, String>,
     statement_movements: &mut Vec<StatementMovement>,
     accounting_movements: &mut Vec<AccountingMovement>,
 ) -> Result<(), Box<dyn Error>> {
-    let (carried_statements, carried_accounting) = super::estado::pendientes(path, bank, month)?;
+    let prior = super::estado::pendientes(history_path, bank, month)?;
+    let carried_statements = prior.statements;
+    let mut carried_accounting = prior.accounting;
+    if !prior.has_definitive_run {
+        if let Some(path) = initial_entries_path {
+            carried_accounting.extend(initial_movements(
+                bank_accounts_path,
+                path,
+                bank,
+                month,
+                currency,
+                document_sides,
+            )?);
+        }
+    }
     for movement in &carried_statements {
         let side = document_sides.get(&movement.document_type).ok_or_else(|| {
             format!(
@@ -591,6 +692,7 @@ pub fn comparar(
     statement_number: &str,
     manual_pairs_path: Option<&Path>,
     history_path: Option<&Path>,
+    initial_entries_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if !estados_cuenta::verificar(
@@ -621,11 +723,17 @@ pub fn comparar(
         &currency,
         &document_sides,
     )?;
+    if initial_entries_path.is_some() && history_path.is_none() {
+        return Err("initial reconciliation entries require a history CSV".into());
+    }
     if let Some(path) = history_path {
-        append_carried_movements(
+        append_prior_movements(
+            bank_accounts_path,
             path,
+            initial_entries_path,
             bank,
             &month,
+            &currency,
             &document_sides,
             &mut statement_movements,
             &mut accounting_movements,

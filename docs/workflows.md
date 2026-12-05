@@ -206,12 +206,30 @@ and stops at a row that breaks these rules, a duplicate key, a subjournal other
 than `90`, or a status other than `P`. Commands write a new CSV to standard
 output and leave their inputs unchanged.
 
-The output is the catalog of initial pending entries. No other command reads it
-yet: `conciliacion comparar` does not match these entries, and there is no
-carry-forward, definitive close, or undo. The manual's print action has no
-native report. The supplied `CCB*.DBF` tables have no rows, so the legacy field
-mapping and how Concar's matcher uses these entries are unknown; parity is
-unverified. The key and the single accounting date per bank are native rules.
+Use this file to seed the first comparison for a bank. Pass a reconciliation
+history file even when it contains only the header:
+
+```sh
+contable conciliacion comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 - reconciliation-history.csv \
+  initial-entries.csv > comparison.csv
+
+contable conciliacion definitivo \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 reconciliation-history.csv - \
+  initial-entries.csv > reconciliation-history-new.csv
+```
+
+The entries must be dated at the end of the month before the selected statement
+month. Their ledger account and currency must match the selected bank account,
+and their document type and side must match Table 15. The first definitive run
+stores their comparison results in history. Later comparisons load pending rows
+from that history and skip the initial-entry file. Current history carry applies
+to every later month; the manual's separate transfer step for a new year is not
+implemented yet. The manual's print action has no native report. The supplied
+`CCB*.DBF` tables have no rows, so legacy field mapping and matcher parity
+remain unverified.
 
 Accumulate accounting bank movements for a selected voucher month:
 

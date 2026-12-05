@@ -36,6 +36,12 @@ const HEADERS: [&str; 23] = [
 type Row = Vec<String>;
 type RunKey = (String, String);
 
+pub(super) struct PendingItems {
+    pub(super) has_definitive_run: bool,
+    pub(super) statements: Vec<proceso::StatementMovement>,
+    pub(super) accounting: Vec<proceso::AccountingMovement>,
+}
+
 pub fn definitivo(
     bank_accounts_path: &Path,
     document_types_path: &Path,
@@ -46,6 +52,7 @@ pub fn definitivo(
     statement: &str,
     manual_pairs_path: Option<&Path>,
     history_path: &Path,
+    initial_entries_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let (month, _) =
@@ -74,6 +81,7 @@ pub fn definitivo(
         statement,
         manual_pairs_path,
         Some(history_path),
+        initial_entries_path,
         &mut comparison,
     )?;
 
@@ -127,13 +135,7 @@ pub(super) fn pendientes(
     path: &Path,
     bank: &str,
     month: &str,
-) -> Result<
-    (
-        Vec<proceso::StatementMovement>,
-        Vec<proceso::AccountingMovement>,
-    ),
-    Box<dyn Error>,
-> {
+) -> Result<PendingItems, Box<dyn Error>> {
     validate_month(month)?;
     let history = read_history(path)?;
     let latest = history
@@ -141,7 +143,11 @@ pub(super) fn pendientes(
         .filter(|row| row[0] == "RUN" && row[1] == bank)
         .max_by_key(|row| row[3].parse::<u32>().unwrap_or_default());
     let Some(latest) = latest else {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(PendingItems {
+            has_definitive_run: false,
+            statements: Vec::new(),
+            accounting: Vec::new(),
+        });
     };
     if latest[2].as_str() >= month {
         return Err(format!(
@@ -189,7 +195,11 @@ pub(super) fn pendientes(
             _ => return Err("pending reconciliation row has an unsupported type".into()),
         }
     }
-    Ok((statements, accounting))
+    Ok(PendingItems {
+        has_definitive_run: true,
+        statements,
+        accounting,
+    })
 }
 
 pub fn desconciliar(

@@ -87,14 +87,16 @@ bank, with optional retention and export of manual pairs. The caller replaces
 the full history CSV with each command's output, and must serialize definitive
 and undo updates; concurrent writers are not coordinated. The snapshots do not
 store currency, so carry-forward assumes a bank account's currency stays
-unchanged. The store does not establish legacy state parity. Initial pending
-entries and Table 16 category assignment remain outside the comparison. Its
+unchanged. The store does not establish legacy state parity. Table 16 category
+assignment remains outside the comparison. Its
 [carga_inicial](../src/contabilidad/conciliacion/carga_inicial.rs) child owns
 the native CSV of pending entries from the month before reconciliation starts,
 keyed by bank, voucher and sequence. It copies each entry's ledger account and
 currency from the bank account registry and its side from Table 15, and assigns
-subjournal `90` and status `P`. It validates every stored row on each read.
-These initial entries do not take part in the comparison yet.
+subjournal `90` and status `P`. It validates every stored row on each read. The
+`proceso` child reads these entries for a bank's first comparison when history
+has no definitive run. The [workflow guide](workflows.md) documents the command
+contract. The manual's separate annual transfer action has no native equivalent.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

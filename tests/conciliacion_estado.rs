@@ -82,6 +82,16 @@ fn write_inputs(dir: &Path) {
 }
 
 fn definitive(dir: &Path, history: &Path, statement: &str, manual_pairs: Option<&Path>) -> Output {
+    definitive_with_initial(dir, history, statement, manual_pairs, None)
+}
+
+fn definitive_with_initial(
+    dir: &Path,
+    history: &Path,
+    statement: &str,
+    manual_pairs: Option<&Path>,
+    initial_entries: Option<&Path>,
+) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
     command.args([
         "conciliacion",
@@ -97,8 +107,38 @@ fn definitive(dir: &Path, history: &Path, statement: &str, manual_pairs: Option<
     ]);
     if let Some(path) = manual_pairs {
         command.arg(path);
+    } else if initial_entries.is_some() {
+        command.arg("-");
+    }
+    if let Some(path) = initial_entries {
+        command.arg(path);
     }
     command.output().unwrap()
+}
+
+fn compare_with_initial(
+    dir: &Path,
+    history: &Path,
+    statement: &str,
+    initial_entries: &Path,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args([
+            "conciliacion",
+            "comparar",
+            dir.join("bank-accounts.csv").to_str().unwrap(),
+            dir.join("document-types.csv").to_str().unwrap(),
+            dir.join("statements.csv").to_str().unwrap(),
+            dir.join("statement-movements.csv").to_str().unwrap(),
+            dir.join("accounting-movements.csv").to_str().unwrap(),
+            "011",
+            statement,
+            "-",
+            history.to_str().unwrap(),
+        ])
+        .arg(initial_entries)
+        .output()
+        .unwrap()
 }
 
 fn rows(bytes: &[u8]) -> Vec<Vec<String>> {
@@ -510,5 +550,124 @@ fn next_month_comparison_carries_pending_items_from_both_sides() {
     assert_eq!(manual_rows[0][2], "CONCILIADO");
     assert_eq!(manual_rows[0][3], carried_statement[6]);
     assert_eq!(manual_rows[0][19], "MANUAL");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn initial_entries_seed_the_first_run_and_later_use_the_history_carry() {
+    let dir = temp_dir();
+    write_inputs(&dir);
+    let history = dir.join("reconciliation-history.csv");
+    fs::write(&history, STATE_HEADER).unwrap();
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000101,2025-01-01,2025-01-31,2025-01-31,25.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount\n",
+            "011,000101,1,2025-01-03,Cheque 1234,CH,1234,25.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        "bank,month,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,amount\n",
+    )
+    .unwrap();
+    let initial_entries = dir.join("initial-entries.csv");
+    fs::write(
+        &initial_entries,
+        concat!(
+            "bank,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,description,amount,status\n",
+            "011,2024-12-31,90,120001,0001,10401,MN,H,CH,00001234,2024-12-20,Cheque,25.00,P\n",
+            "011,2024-12-31,90,120001,0002,10401,MN,H,CH,00005678,2024-12-21,Cheque,50.00,P\n",
+        ),
+    )
+    .unwrap();
+
+    let stale_entries = dir.join("stale-initial-entries.csv");
+    fs::write(
+        &stale_entries,
+        concat!(
+            "bank,date,subjournal,voucher,sequence,account,currency,side,document_type,document_number,document_date,description,amount,status\n",
+            "011,2024-11-30,90,110001,0001,10401,MN,H,CH,00001234,2024-11-20,Cheque,25.00,P\n",
+        ),
+    )
+    .unwrap();
+    let stale = definitive_with_initial(&dir, &history, "000101", None, Some(&stale_entries));
+    assert!(!stale.status.success());
+    assert!(String::from_utf8_lossy(&stale.stderr).contains("must be dated in 2024-12"));
+    assert!(stale.stdout.is_empty());
+
+    let preview = compare_with_initial(&dir, &history, "000101", &initial_entries);
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    let preview_rows = rows(&preview.stdout);
+    assert_eq!(preview_rows[0][2], "CONCILIADO");
+    assert_eq!(preview_rows[0][9], "90");
+    assert_eq!(preview_rows[0][10], "120001");
+    assert_eq!(preview_rows[0][11], "0001");
+    assert_eq!(fs::read_to_string(&history).unwrap(), STATE_HEADER);
+
+    let january = definitive_with_initial(&dir, &history, "000101", None, Some(&initial_entries));
+    assert!(
+        january.status.success(),
+        "{}",
+        String::from_utf8_lossy(&january.stderr)
+    );
+    let january_rows = rows(&january.stdout);
+    assert_eq!(january_rows.len(), 3);
+    assert_eq!(january_rows[1][5], "CONCILIADO");
+    assert_eq!(january_rows[1][12], "90");
+    assert_eq!(january_rows[1][13], "120001");
+    assert_eq!(january_rows[1][14], "0001");
+    assert_eq!(january_rows[1][21], "CANCELADO");
+    assert_eq!(january_rows[2][5], "CONTABLE");
+    assert_eq!(january_rows[2][12], "90");
+    assert_eq!(january_rows[2][13], "120001");
+    assert_eq!(january_rows[2][14], "0002");
+    fs::write(&history, &january.stdout).unwrap();
+
+    fs::write(
+        dir.join("statements.csv"),
+        concat!(
+            "bank,number,start_date,end_date,balance_date,charges,credits,opening_balance\n",
+            "011,000102,2025-02-01,2025-02-28,2025-02-28,50.00,0.00,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        concat!(
+            "bank,statement,item,date,reference,document_type,document_number,amount\n",
+            "011,000102,1,2025-02-03,Cheque 5678,CH,5678,50.00\n",
+        ),
+    )
+    .unwrap();
+    let february = definitive_with_initial(&dir, &history, "000102", None, Some(&stale_entries));
+    assert!(
+        february.status.success(),
+        "{}",
+        String::from_utf8_lossy(&february.stderr)
+    );
+    let february_row = rows(&february.stdout)
+        .into_iter()
+        .find(|row| row[0] == "ROW" && row[2] == "2025-02")
+        .unwrap();
+    assert_eq!(february_row[5], "CONCILIADO");
+    assert_eq!(february_row[12], "90");
+    assert_eq!(february_row[13], "120001");
+    assert_eq!(february_row[14], "0002");
+    assert_eq!(february_row[15], "2024-12-31");
+    assert_eq!(february_row[21], "CANCELADO");
     fs::remove_dir_all(dir).unwrap();
 }
