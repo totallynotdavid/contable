@@ -182,6 +182,28 @@ contable conciliacion estados verificar \
   > statement-check.csv
 ```
 
+Create the statement relationship CSV by an inclusive statement-number or bank
+range, balance-date range, and currency filter. Compile it with Typst for a
+printable report:
+
+```sh
+contable conciliacion estados relacion \
+  bank-accounts.csv statements-without-february.csv numero 000101 000201 \
+  2025-01-01 2025-02-28 MN > statement-relation.csv
+
+typst compile --root . --input data=../statement-relation.csv \
+  --input selection=numero --input range-start=000101 --input range-end=000201 \
+  --input date-start=2025-01-01 --input date-end=2025-02-28 --input currency=MN \
+  reports/relacion-estados-cuenta.typ statement-relation.pdf
+```
+
+Choose `numero` or `banco`. Number ranges use six-digit statement numbers;
+bank range endpoints must exist in the bank-account CSV. The manual does not
+identify which statement date its date filter uses, so this command filters
+`balance_date`, which equals `end_date`. Use `MN` or `US` to select a currency,
+or `-` to include all currencies. The command writes a CSV with the derived
+bank currency. A header-only CSV renders an empty report.
+
 The statement columns are
 `bank,number,start_date,end_date,balance_date,charges,credits,opening_balance`.
 `balance_date` must equal `end_date` for both initial and monthly statements.
