@@ -66,29 +66,38 @@ fn fixture() -> Fixture {
     paths
 }
 
+fn voucher(payment_method: &str, number: &str, date: &str) -> String {
+    format!(
+        "date,subjournal,voucher,currency,account,side,amount,payment_method\n\
+         {date},01,{number},MN,101,D,10.00,{payment_method}\n\
+         {date},01,{number},MN,201,H,10.00,\n"
+    )
+}
+
+fn append_payment_program(command: &mut Command, fixture: &Fixture, program: &str) {
+    command
+        .args(["-", "-", "-", "--payment-program"])
+        .arg(&fixture.settings)
+        .arg(&fixture.methods)
+        .args(["PGP01", "SP", program]);
+}
+
 fn add(fixture: &Fixture, payment_method: &str, program: &str) -> Output {
     fs::write(
         &fixture.voucher,
-        format!(
-            "date,subjournal,voucher,currency,account,side,amount,payment_method\n\
-             2025-01-02,01,000001,MN,101,D,10.00,{payment_method}\n\
-             2025-01-02,01,000001,MN,201,H,10.00,\n"
-        ),
+        voucher(payment_method, "000001", "2025-01-02"),
     )
     .unwrap();
-    Command::new(env!("CARGO_BIN_EXE_contable"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
         .args(["comprobantes", "agregar"])
         .arg(&fixture.periods)
         .arg(&fixture.journal)
         .arg(&fixture.voucher)
         .arg(&fixture.accounts)
-        .arg(&fixture.subjournals)
-        .args(["-", "-", "-", "--payment-program"])
-        .arg(&fixture.settings)
-        .arg(&fixture.methods)
-        .args(["PGP01", "SP", program])
-        .output()
-        .unwrap()
+        .arg(&fixture.subjournals);
+    append_payment_program(&mut command, fixture, program);
+    command.output().unwrap()
 }
 
 #[test]
@@ -129,4 +138,126 @@ fn empty_program_selection_falls_back_to_table_51_and_unknown_codes_fail() {
     assert!(
         String::from_utf8_lossy(&unknown.stderr).contains("unknown Table 51 payment method CASHX")
     );
+}
+
+#[test]
+fn registration_and_modification_apply_the_supplied_program_context() {
+    let fixture = fixture();
+    let states = fixture.periods.with_file_name("states.csv");
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash\n2025-01-01,01,000000,P,\n",
+    )
+    .unwrap();
+    let journal_out = fixture.periods.with_file_name("journal-new.csv");
+    let states_out = fixture.periods.with_file_name("states-new.csv");
+    fs::write(&fixture.voucher, voucher("CHECK", "000001", "2025-01-02")).unwrap();
+    let mut register = Command::new(env!("CARGO_BIN_EXE_contable"));
+    register
+        .args(["comprobantes", "registrar"])
+        .arg(&fixture.periods)
+        .arg(&states)
+        .arg(&fixture.journal)
+        .arg(&fixture.voucher)
+        .arg(&fixture.accounts)
+        .arg(&journal_out)
+        .arg(&states_out)
+        .arg(&fixture.subjournals);
+    append_payment_program(&mut register, &fixture, "CTMOVI09");
+    let rejected = register.output().unwrap();
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr)
+            .contains("payment method CHECK is not enabled for PGP01/SP/CTMOVI09")
+    );
+    assert!(!journal_out.exists());
+    assert!(!states_out.exists());
+
+    fs::write(&fixture.voucher, voucher("CHECK", "000000", "2025-01-01")).unwrap();
+    let mut modify = Command::new(env!("CARGO_BIN_EXE_contable"));
+    modify
+        .args(["comprobantes", "modificar"])
+        .arg(&fixture.periods)
+        .arg(&states)
+        .arg(&fixture.journal)
+        .arg(&fixture.voucher)
+        .arg(&fixture.accounts)
+        .arg(&fixture.subjournals);
+    append_payment_program(&mut modify, &fixture, "CTMOVI09");
+    let rejected = modify.output().unwrap();
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr)
+            .contains("payment method CHECK is not enabled for PGP01/SP/CTMOVI09")
+    );
+}
+
+#[test]
+fn automatic_numbering_entry_paths_apply_the_supplied_program_context() {
+    let fixture = fixture();
+    fs::write(
+        &fixture.voucher,
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,payment_method\n",
+            "2025-01-02,01,AUTO,101,D,10.00,,CHECK\n",
+            "2025-01-02,01,AUTO,201,H,10.00,,\n",
+        ),
+    )
+    .unwrap();
+    let numbering = fixture.periods.with_file_name("numbering.csv");
+    fs::write(
+        &numbering,
+        "month,subjournal,last_number\n2025-01,01,0000\n",
+    )
+    .unwrap();
+    let journal_out = fixture.periods.with_file_name("journal-new.csv");
+    let numbering_out = fixture.periods.with_file_name("numbering-new.csv");
+    let mut add = Command::new(env!("CARGO_BIN_EXE_contable"));
+    add.args(["comprobantes", "agregar-auto"])
+        .arg(&fixture.periods)
+        .arg(&fixture.journal)
+        .arg(&fixture.voucher)
+        .arg(&fixture.accounts)
+        .arg(&numbering)
+        .arg(&journal_out)
+        .arg(&numbering_out)
+        .arg(&fixture.subjournals);
+    append_payment_program(&mut add, &fixture, "CTMOVI09");
+    let rejected = add.output().unwrap();
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr)
+            .contains("payment method CHECK is not enabled for PGP01/SP/CTMOVI09")
+    );
+    assert!(!journal_out.exists());
+    assert!(!numbering_out.exists());
+
+    let states = fixture.periods.with_file_name("states.csv");
+    fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
+    let journal_registration_out = fixture.periods.with_file_name("register-journal-new.csv");
+    let states_out = fixture.periods.with_file_name("states-new.csv");
+    let numbering_registration_out = fixture.periods.with_file_name("register-numbering-new.csv");
+    let mut register = Command::new(env!("CARGO_BIN_EXE_contable"));
+    register
+        .args(["comprobantes", "registrar-auto"])
+        .arg(&fixture.periods)
+        .arg(&states)
+        .arg(&fixture.journal)
+        .arg(&fixture.voucher)
+        .arg(&fixture.accounts)
+        .arg(&numbering)
+        .arg(&journal_registration_out)
+        .arg(&states_out)
+        .arg(&numbering_registration_out)
+        .arg(&fixture.subjournals);
+    append_payment_program(&mut register, &fixture, "CTMOVI09");
+    let rejected = register.output().unwrap();
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr)
+            .contains("payment method CHECK is not enabled for PGP01/SP/CTMOVI09")
+    );
+    assert!(!journal_registration_out.exists());
+    assert!(!states_out.exists());
+    assert!(!numbering_registration_out.exists());
 }
