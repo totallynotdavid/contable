@@ -175,6 +175,26 @@ criteria row, so the Typst output can show the applied filters. The report
 workflow is implemented by [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) and
 [ctbanc02.typ](../reports/ctbanc02.typ).
 
+Generate bank balances for a selected date and currency:
+
+```sh
+contable ctbanc01 journal.csv accounts.csv bank-accounts.csv \
+  2025-01-31 MN > bank-balances.csv
+typst compile --root / \
+  --input data=/path/to/bank-balances.csv \
+  reports/ctbanc01.typ bank-balances.pdf
+```
+
+The currency is `MN`, `US`, or `XX` for every bank-account currency. The report
+matches journal rows by bank `annex`, ledger account, and the currency in the
+bank registry. It calculates prior balance through the day before the selected
+date, selected-day debit income and credit expense, and the resulting balance.
+The CSV records the requested date and currency filter. The legacy report prints
+both currency columns; Contable uses one currency per bank row. Arithmetic and
+layout parity remain unverified. See
+[ctbanc01.rs](../src/contabilidad/ctbanc01.rs) and
+[ctbanc01.typ](../reports/ctbanc01.typ).
+
 Register bank statement headers and movements as separate CSVs, then check
 them against the bank-account and Table 15 catalogs:
 
