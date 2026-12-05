@@ -17,6 +17,7 @@ pub mod ctbanc02;
 pub mod cuentas_bancos;
 pub mod documentos_pendientes;
 pub mod formatos_cuenta;
+pub mod ganancias_perdidas_mes_acumulado;
 pub mod libro_mayor;
 pub mod numeracion_comprobantes;
 pub mod periodos;

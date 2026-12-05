@@ -1785,6 +1785,35 @@ Format subtotals, the manual's extended company-name option, and direct legacy
 output comparison remain unresolved. Typst replaces the legacy print and
 spreadsheet output paths.
 
+Emit the selected-month and year-to-date profit and loss activity by account:
+
+```sh
+contable ganancias-perdidas mes-acumulado periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-03 MN 11 ambos \
+  > /tmp/ganancias-perdidas.csv
+typst compile --root / --input data=/tmp/ganancias-perdidas.csv \
+  --input month=2024-03 --input currency=MN --input table=11 \
+  --input columns=ambos --input language=es \
+  reports/ganancias-perdidas-mes-acumulado.typ /tmp/ganancias-perdidas.pdf
+```
+
+The month must be consolidated. Select currency `MN` or `US`, one of the
+Function/Nature format tables `11`, `13`, `21`, or `23`, and `mes`,
+`acumulado`, or `ambos` columns. Function and Nature use the account chart's
+standard or alternate assignments and the `table,code,name` format catalog.
+The report includes type `G` accounts with a matching format row. Accumulated
+activity covers January through the selected month. January subjournal `00`
+is an opening entry and is excluded from P&L activity. Append a cost-center
+CSV after the column choice when the journal uses centers; append
+`--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
+require those catalogs. Pass `-` when no centers apply.
+
+The CSV keeps debit and credit activity separate. The manual and recovered
+code do not establish the net rubric arithmetic, unspecified report
+parameters, or extended company header. Table 3.20 output is not implemented;
+the Typst report replaces print and spreadsheet output without claiming legacy
+layout or arithmetic parity.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 
