@@ -247,7 +247,9 @@ needs comparison with a populated legacy result.
 and calculates month-end adjustment candidates from finalized balances, the
 configured reference currency, and the UZ close rate. Its signed balances and
 cent rounding are native rules; it does not select gain/loss postings or
-register vouchers.
+register vouchers. [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders
+the candidate CSV for review and validates its report fields; visual parity
+with the legacy print step is unverified.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) assigns the number and
 writes the pending state and journal rows.
 The native inputs cannot prove that the legacy final closing voucher was left

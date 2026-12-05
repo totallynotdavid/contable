@@ -1572,6 +1572,19 @@ The manual also requires the Table 55 regularization first, but the native CSV
 state does not record whether that process ran. It cannot confirm that
 subjournal `56` is registered in the subjournal table.
 
+Render the candidate CSV for review with Typst:
+
+```sh
+typst compile --root . --input data=fasb52-candidates.csv \
+  --input month=2024-03 reports/ajuste-fasb52.typ fasb52-candidates.pdf
+```
+
+The report shows each account and its balance dimensions, reference and current
+balances, closing rate, target, adjustment, and configured gain and loss
+accounts. A header-only CSV renders an empty result. Invalid amounts, accounts,
+currencies, rates, or row widths stop compilation. The report is a review aid;
+it does not register an accounting voucher.
+
 Check the documented prerequisites for an opening entry:
 
 ```sh
