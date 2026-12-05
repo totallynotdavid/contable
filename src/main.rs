@@ -974,6 +974,34 @@ fn main() {
                 .flatten(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 12 | 13 | 16)
+        && args[1] == "asientos-apertura"
+        && args[2] == "generar"
+        && (args.len() != 16 || args[13] == "--references")
+        && args
+            .iter()
+            .position(|argument| argument == "--references")
+            .map_or(true, |index| index == 13 && args.len() == index + 3)
+    {
+        let references = args.iter().position(|argument| argument == "--references");
+        let cost_centers = args.get(12).and_then(|_| optional_path(&args, 12));
+        let annexes = references.and_then(|index| optional_path(&args, index + 1));
+        let document_types = references.and_then(|index| optional_path(&args, index + 2));
+        contabilidad::asientos_apertura::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            cost_centers,
+            annexes,
+            document_types,
+            io::stdout().lock(),
+        )
     } else if (args.len() == 6 || args.len() == 7)
         && args[1] == "asientos-cierre"
         && args[2] == "importar"
@@ -1432,6 +1460,9 @@ fn main() {
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
+        eprintln!(
+            "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE MN|US [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
+        );
         std::process::exit(2);
     };
     if let Err(error) = result {

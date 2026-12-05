@@ -214,9 +214,13 @@ documented prerequisites for an opening entry. It checks prior December's
 definitive consolidation, repeats consolidation checks for every month with
 records through December, checks account-code continuity, and requires an open
 target month. It rejects nonzero closing balances on accounts outside the
-balance types `A` and `P`, then emits the date and reserved subjournal without
-creating a voucher or deriving opening balances. The native inputs cannot prove
-that the legacy final closing voucher was left unprocessed.
+balance types `A` and `P`. Its `generar` command emits a registration template
+for one currency from finalized balance-account rows, grouped by account and
+journal detail fields. [comprobantes.rs](../src/contabilidad/comprobantes.rs)
+assigns the number and writes the pending state and journal rows. The separate
+MN and US voucher mode is implemented; the combined bimonetary mode is not.
+The native inputs cannot prove that the legacy final closing voucher was left
+unprocessed.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table

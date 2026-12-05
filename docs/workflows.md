@@ -1459,9 +1459,37 @@ the prior close. The output gives the prior and current months and the reserved
 subjournal: `00` for January or `92` for another month. It leaves all inputs
 unchanged.
 
-This is an eligibility check. The native inputs do not identify whether the
-legacy final closing voucher 17 was processed, so the command cannot confirm
-that it remains unprocessed. It also does not verify each annual closing
-sequence, derive opening balances, or create a voucher. It compares account
-codes, not account names or settings. The manual does not establish the balance
-formula or voucher details needed for generation.
+Generate a voucher template for one currency and register it with automatic
+numbering:
+
+```sh
+contable asientos-apertura generar \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-accounts.csv 2025-01-01 MN \
+  - --references prior-annexes.csv prior-document-types.csv > opening-mn.csv
+contable comprobantes registrar-auto \
+  current-periods.csv current-states.csv current-journal.csv opening-mn.csv \
+  current-accounts.csv numbering.csv journal-mn.csv states-mn.csv \
+  numbering-mn.csv
+```
+
+Use `MN` or `US`. The command checks the same prerequisites as `validar`, then
+derives the selected currency's closing balances from finalized prior-year
+journal rows. It emits balance accounts (`A` and `P`) as a voucher template.
+Rows with the same account and reference details are netted. The date is the
+opening date; the subjournal is `00` in January and `92` in another month. The
+voucher number is `AUTO`; `registrar-auto` assigns it and writes the pending
+voucher state and journal rows. Run the generator once per currency. Register
+the second template using the first registration's output files so numbering
+continues.
+
+The command implements the manual's separate-voucher mode. It does not combine
+MN and US amounts into one bimonetary voucher. A currency with no nonzero
+opening balance produces an error. The output template keeps the journal's
+account, cost-center, annex, and document fields so the normal registration
+checks still apply.
+
+The native inputs do not identify whether the legacy final closing voucher 17
+was processed, so the command cannot confirm that it remains unprocessed. The
+manual requires the same plan of accounts in both years; the command compares
+account codes, not names or settings. Legacy output parity remains unverified.
