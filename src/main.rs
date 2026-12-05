@@ -424,7 +424,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
             )
         }
         Some("reporte-documentos") if args.len() == 9 && args[3] == "carga-inicial" => {
-            contabilidad::conciliacion::carga_inicial::reportar(
+            contabilidad::conciliacion::reporte_documentos::carga_inicial(
                 Path::new(&args[4]),
                 &text(5),
                 &text(6),
