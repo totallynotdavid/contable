@@ -1159,6 +1159,29 @@ manual describes the report at rubric level; the recovered index also includes
 the account code, but the exact legacy subtotal and sign presentation are not
 verified.
 
+Emit the monthly cost-center report at rubric, title, and register-account
+levels:
+
+```sh
+contable costos centro-rubro-cuenta periods.csv states.csv journal.csv \
+  accounts.csv account-formats.csv rates.csv 2025-01 MN centers.csv \
+  010 099 rubro > costs-by-center.csv
+typst compile --root / \
+  --input data=/path/to/costs-by-center.csv \
+  --input month=2025-01 --input currency=MN \
+  --input center-start=010 --input center-end=099 \
+  --input subtotal-by=rubro \
+  reports/ctcost08.typ costs-by-center.pdf
+```
+
+The month must be consolidated. Select `MN` or `US`, existing inclusive center
+endpoints, and `rubro` or `cuenta`. The CSV includes only the selected month and
+currency. It preserves journal debit and credit as separate amounts and marks
+every row `scope=partial`. The module groups costed rows by Table 12 format,
+two-digit account title, and register account. The manual does not define the
+expense filter, amount signs, or exact subtotal and line-order rules; this
+workpaper is not a claim of legacy parity.
+
 Maintain the optional transfer table described in section 4.5:
 
 ```csv

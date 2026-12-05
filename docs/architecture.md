@@ -359,6 +359,13 @@ selects an inclusive center range, and aggregates finalized journal debit and
 credit by center and Table 12 cost format. The [Typst report](../reports/ctcost07.typ)
 renders the monthly rubric workpaper. Its output keeps debit and credit
 separate; exact legacy subtotals and sign presentation remain unverified.
+[ctcost08.rs](../src/contabilidad/ctcost08.rs) validates a consolidated month,
+selects a currency and inclusive center range, and builds a partial workpaper
+from finalized costed journal rows. It groups by Table 12 format, two-digit
+account title, and register account. It retains debit and credit separately.
+The [Typst report](../reports/ctcost08.typ) renders rubric and account subtotal
+views. Expense filtering, legacy signs, subtotal semantics, and line order are
+not established by the available sources.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
 CSV maintenance and validates center and account references. It does not create
 postings; automatic destination and transfer-table postings are future

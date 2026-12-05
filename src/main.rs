@@ -444,6 +444,35 @@ fn emitir_ctcost07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcost08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_some_and(|index| index != 15) {
+        return Err("--references must follow the center range and subtotal choice".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.map(|index| Path::new(&args[index + 1]));
+    let document_types = references.map(|index| Path::new(&args[index + 2]));
+    contabilidad::ctcost08::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        Path::new(&args[11]),
+        &args[12].to_string_lossy(),
+        &args[13].to_string_lossy(),
+        &args[14].to_string_lossy(),
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_balance_comprobacion_nivel(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -2269,6 +2298,11 @@ fn main() {
         emitir_ganancias_perdidas_analisis(&args)
     } else if matches!(args.len(), 13 | 16) && args[1] == "ctcost07" {
         emitir_ctcost07(&args)
+    } else if matches!(args.len(), 15 | 18)
+        && args[1] == "costos"
+        && args[2] == "centro-rubro-cuenta"
+    {
+        emitir_ctcost08(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
         && args[1] == "balance-comprobacion"
         && args[2] == "ocho"
@@ -2354,6 +2388,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctcost07 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable costos centro-rubro-cuenta PERIODS STATES JOURNAL ACCOUNTS FORMATS RATES YYYY-MM MN|US COST_CENTERS CENTER_START CENTER_END rubro|cuenta [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
