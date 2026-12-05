@@ -151,6 +151,20 @@ fn transfer_pending(history: &Path, bank: &str, target_year: &str) -> Output {
         .unwrap()
 }
 
+fn consult_control(history: &Path, query: Option<&str>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command.args([
+        "conciliacion",
+        "control",
+        "consultar",
+        history.to_str().unwrap(),
+    ]);
+    if let Some(query) = query {
+        command.arg(query);
+    }
+    command.output().unwrap()
+}
+
 fn rows(bytes: &[u8]) -> Vec<Vec<String>> {
     csv::Reader::from_reader(bytes)
         .records()
@@ -352,6 +366,89 @@ fn definitive_run_numbers_follow_months_and_undo_restores_the_previous_number() 
         .find(|row| row[0] == "RUN" && row[2] == "2025-02")
         .unwrap();
     assert_eq!(repeated_run[3], "0002");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn consults_definitive_reconciliation_control_and_searches_its_rows() {
+    let dir = temp_dir();
+    write_inputs(&dir);
+    let history = dir.join("reconciliation-history.csv");
+    fs::write(&history, STATE_HEADER).unwrap();
+
+    let january = definitive(&dir, &history, "000101", None);
+    assert!(
+        january.status.success(),
+        "{}",
+        String::from_utf8_lossy(&january.stderr)
+    );
+    fs::write(&history, &january.stdout).unwrap();
+    fs::write(dir.join("statements.csv"), TWO_MONTH_STATEMENTS).unwrap();
+    fs::write(
+        dir.join("statement-movements.csv"),
+        TWO_MONTH_STATEMENT_MOVEMENTS,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("accounting-movements.csv"),
+        TWO_MONTH_ACCOUNTING_MOVEMENTS,
+    )
+    .unwrap();
+
+    let february = definitive(&dir, &history, "000102", None);
+    assert!(
+        february.status.success(),
+        "{}",
+        String::from_utf8_lossy(&february.stderr)
+    );
+    fs::write(&history, &february.stdout).unwrap();
+
+    let all = consult_control(&history, None);
+    assert!(
+        all.status.success(),
+        "{}",
+        String::from_utf8_lossy(&all.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(all.stdout).unwrap(),
+        concat!(
+            "bank,next_run,month,run,statement\n",
+            "011,0003,2025-01,0001,000101\n",
+            "011,0003,2025-02,0002,000102\n",
+        )
+    );
+
+    let selected = consult_control(&history, Some("000102"));
+    assert!(
+        selected.status.success(),
+        "{}",
+        String::from_utf8_lossy(&selected.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(selected.stdout).unwrap(),
+        concat!(
+            "bank,next_run,month,run,statement\n",
+            "011,0003,2025-02,0002,000102\n",
+        )
+    );
+
+    let mixed_case_history = dir.join("mixed-case-history.csv");
+    let history_text = String::from_utf8(fs::read(&history).unwrap()).unwrap();
+    fs::write(&mixed_case_history, history_text.replace("011", "BankA")).unwrap();
+    let case_insensitive = consult_control(&mixed_case_history, Some("bAnKa"));
+    assert!(
+        case_insensitive.status.success(),
+        "{}",
+        String::from_utf8_lossy(&case_insensitive.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(case_insensitive.stdout).unwrap(),
+        concat!(
+            "bank,next_run,month,run,statement\n",
+            "BankA,0003,2025-01,0001,000101\n",
+            "BankA,0003,2025-02,0002,000102\n",
+        )
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 
