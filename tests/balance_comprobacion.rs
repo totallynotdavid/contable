@@ -81,6 +81,40 @@ fn balance_monedas_report(
     command.output().unwrap()
 }
 
+fn balance_ocho_report(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    account_start: &str,
+    account_end: &str,
+    currency: &str,
+    centers: Option<&Path>,
+    references: Option<(&Path, &Path)>,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["balance-comprobacion", "ocho"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(month)
+        .arg(account_start)
+        .arg(account_end)
+        .arg(currency);
+    if let Some((annexes, document_types)) = references {
+        command.arg(centers.unwrap_or_else(|| Path::new("-")));
+        command.arg("--references").arg(annexes).arg(document_types);
+    } else if let Some(centers) = centers {
+        command.arg(centers);
+    }
+    command.output().unwrap()
+}
+
 fn available(tool: &str, args: &[&str]) -> bool {
     Command::new(tool)
         .args(args)
@@ -96,6 +130,23 @@ fn compile_monedas_report(data: &Path, month: &str, pdf: &Path) -> Output {
         .arg(format!("month={month}"))
         .arg(format!(
             "{}/reports/balance-comprobacion-monedas.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+fn compile_ocho_report(data: &Path, month: &str, currency: &str, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg("--input")
+        .arg(format!("month={month}"))
+        .arg("--input")
+        .arg(format!("currency={currency}"))
+        .arg(format!(
+            "{}/reports/balance-comprobacion-ocho.typ",
             env!("CARGO_MANIFEST_DIR")
         ))
         .arg(pdf)
@@ -342,6 +393,79 @@ fn emits_cumulative_balances_only_after_consolidation() {
         String::from_utf8(no_matches.stdout).unwrap(),
         "account,name,type,currency,debit,credit,debit_balance,credit_balance\n"
     );
+    let eight = balance_ocho_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "201", "MN", None, None,
+    );
+    assert!(
+        eight.status.success(),
+        "{}",
+        String::from_utf8_lossy(&eight.stderr)
+    );
+    let eight_csv = String::from_utf8(eight.stdout).unwrap();
+    let expected_eight = balance_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("101", "201", "MN")),
+        None,
+    );
+    assert!(expected_eight.status.success());
+    assert_eq!(eight_csv, String::from_utf8(expected_eight.stdout).unwrap());
+    let eight_with_centers = balance_ocho_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        "101",
+        "201",
+        "MN",
+        Some(&centers),
+        None,
+    );
+    assert!(eight_with_centers.status.success());
+    assert_eq!(
+        String::from_utf8(eight_with_centers.stdout).unwrap(),
+        eight_csv
+    );
+    let annexes = dir.join("annexes.csv");
+    let document_types = dir.join("document-types.csv");
+    fs::write(&annexes, "type,code,name,reference,ruc,currency,status\n").unwrap();
+    fs::write(&document_types, "table,code,name,side\n").unwrap();
+    let eight_with_references = balance_ocho_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        "101",
+        "201",
+        "MN",
+        None,
+        Some((&annexes, &document_types)),
+    );
+    assert!(
+        eight_with_references.status.success(),
+        "{}",
+        String::from_utf8_lossy(&eight_with_references.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(eight_with_references.stdout).unwrap(),
+        eight_csv
+    );
+    let unsupported_eight_currency = balance_ocho_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "201", "-", None, None,
+    );
+    assert!(!unsupported_eight_currency.status.success());
+    assert!(
+        String::from_utf8_lossy(&unsupported_eight_currency.stderr)
+            .contains("currency must be MN or US")
+    );
     let currencies = balance_monedas_report(
         &periods, &states, &journal, &accounts, &rates, "2024-02", None, None,
     );
@@ -460,6 +584,29 @@ fn emits_cumulative_balances_only_after_consolidation() {
                 String::from_utf8_lossy(&empty_render.stderr)
             );
             assert!(pdf_text(&empty_pdf).contains("No hay movimientos"));
+        }
+        let eight_data = dir.join("balance-ocho.csv");
+        fs::write(&eight_data, eight_csv.as_bytes()).unwrap();
+        let eight_pdf = dir.join("balance-ocho.pdf");
+        let eight_render = compile_ocho_report(&eight_data, "2024-02", "MN", &eight_pdf);
+        assert!(
+            eight_render.status.success(),
+            "{}",
+            String::from_utf8_lossy(&eight_render.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&eight_pdf);
+            for expected in [
+                "Balance de comprobación a 8 dígitos",
+                "Período consolidado: 2024-02",
+                "Moneda: MN",
+                "Cuenta principal: 10",
+                "Cuenta principal: 20",
+                "101",
+                "201",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
         }
     }
     let invalid_range = balance_report(
