@@ -366,6 +366,12 @@ account title, and register account. It retains debit and credit separately.
 The [Typst report](../reports/ctcost08.typ) renders rubric and account subtotal
 views. Expense filtering, legacy signs, subtotal semantics, and line order are
 not established by the available sources.
+
+[ctcost31.rs](../src/contabilidad/ctcost31.rs) validates the consolidated months
+through the selected month and emits monthly debit and credit columns by center
+and Table 12 cost format. Its [Typst report](../reports/ctcost31.typ) can start
+each center on a new page. The output keeps debit and credit separate because
+legacy net-sign and subtotal rules remain unknown.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
 CSV maintenance and validates center and account references. It does not create
 postings; automatic destination and transfer-table postings are future

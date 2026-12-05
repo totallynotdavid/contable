@@ -16,6 +16,7 @@ pub mod ctbanc01;
 pub mod ctbanc02;
 pub mod ctcost07;
 pub mod ctcost08;
+pub mod ctcost31;
 pub mod cuentas_bancos;
 pub mod documentos_pendientes;
 pub mod formatos_cuenta;
