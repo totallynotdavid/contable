@@ -42,6 +42,13 @@ struct BankAccounts {
     rows: BTreeMap<String, BankAccount>,
 }
 
+pub(crate) struct BankAccountDetails {
+    pub(crate) code: String,
+    pub(crate) description: String,
+    pub(crate) currency: String,
+    pub(crate) ledger_account: String,
+}
+
 fn parse(data: &[u8]) -> Result<BankAccounts, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -101,6 +108,19 @@ pub(crate) fn load_currencies(path: &Path) -> Result<BTreeMap<String, String>, B
         .rows
         .into_iter()
         .map(|(code, account)| (code, account.values[4].clone()))
+        .collect())
+}
+
+pub(crate) fn load_report_accounts(path: &Path) -> Result<Vec<BankAccountDetails>, Box<dyn Error>> {
+    Ok(read(path)?
+        .rows
+        .into_values()
+        .map(|account| BankAccountDetails {
+            code: account.values[0].clone(),
+            description: account.values[1].clone(),
+            currency: account.values[4].clone(),
+            ledger_account: account.values[8].clone(),
+        })
         .collect())
 }
 

@@ -27,6 +27,15 @@ pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>
     Err(format!("accounting month {month} is not definitively consolidated").into())
 }
 
+pub fn ultimo_procesado(path: &Path) -> Result<String, Box<dyn Error>> {
+    let periods = leer(path)?;
+    periods
+        .keys()
+        .next_back()
+        .cloned()
+        .ok_or_else(|| "no accounting month has been consolidated".into())
+}
+
 fn require_open(periods: &BTreeMap<String, String>, month: &str) -> Result<(), Box<dyn Error>> {
     if let Some(closed_through) = ultimo_cierre(periods)
         && month <= closed_through
@@ -62,7 +71,7 @@ pub fn reabrir(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn 
     if month > closed_through {
         return Err(format!("accounting month {month} is not closed").into());
     }
-    let prior_month = month_before(month)?;
+    let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
     periods.clear();
     periods.insert(prior_month, "D".to_owned());
     escribir(&periods, out)
@@ -144,16 +153,16 @@ fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn month_before(month: &str) -> Result<String, Box<dyn Error>> {
+pub fn mes_anterior(month: &str) -> Result<Option<String>, Box<dyn Error>> {
     validar_mes(month)?;
     let year = month[..4].parse::<u16>()?;
     let number = month[5..7].parse::<u8>()?;
     if number == 1 {
         if year == 1 {
-            return Err("cannot reopen before year 0001".into());
+            return Ok(None);
         }
         let year = year - 1;
-        return Ok(format!("{year:04}-12"));
+        return Ok(Some(format!("{year:04}-12")));
     }
-    Ok(format!("{year:04}-{:02}", number - 1))
+    Ok(Some(format!("{year:04}-{:02}", number - 1)))
 }

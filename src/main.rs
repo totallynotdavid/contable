@@ -186,7 +186,7 @@ const ESTADOS_CUENTA_USAGE: &str = "contable conciliacion estados agregar|modifi
 const ESTADOS_RELACION_USAGE: &str = "contable conciliacion estados relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const ESTADOS_IMPRIMIR_USAGE: &str = "contable conciliacion estados imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const ESTADOS_MOVIMIENTOS_USAGE: &str = "contable conciliacion estados movimientos agregar|modificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM DATE REFERENCE DOCUMENT_TYPE DOCUMENT_NUMBER AMOUNT | contable conciliacion estados movimientos situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R | contable conciliacion estados movimientos eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM";
-const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
+const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::conciliacion::carga_inicial;
@@ -443,6 +443,12 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
                 io::stdout().lock(),
             )
         }
+        Some("reportes")
+            if matches!(args.len(), 11 | 12 | 14 | 15)
+                && args[3] == "movimiento-contable-bancario" =>
+        {
+            movimiento_contable_bancario(args)
+        }
         Some("definitivo") if matches!(args.len(), 11 | 12 | 13) => {
             contabilidad::conciliacion::estado::definitivo(
                 Path::new(&args[3]),
@@ -489,6 +495,38 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
         }
     };
     result
+}
+
+fn movimiento_contable_bancario(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_some_and(|index| index < 11 || args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    if references.is_none() && !matches!(args.len(), 11 | 12) {
+        return Err("unexpected bank movement report arguments".into());
+    }
+    let cost_centers = if args.get(11).is_some() && references != Some(11) {
+        optional_path(args, 11)
+    } else {
+        None
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::conciliacion::movimiento_contable_bancario::emitir(
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        &args[10].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
 }
 
 fn main() {
