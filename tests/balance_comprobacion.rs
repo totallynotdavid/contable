@@ -53,6 +53,71 @@ fn balance_report(
     command.output().unwrap()
 }
 
+fn balance_monedas_report(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    account_range: Option<(&str, &str)>,
+    centers: Option<&Path>,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["balance-comprobacion", "monedas"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(month);
+    if let Some((start, end)) = account_range {
+        command.args([start, end]);
+    }
+    if let Some(centers) = centers {
+        command.arg(centers);
+    }
+    command.output().unwrap()
+}
+
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
+fn compile_monedas_report(data: &Path, month: &str, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg("--input")
+        .arg(format!("month={month}"))
+        .arg(format!(
+            "{}/reports/balance-comprobacion-monedas.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+fn pdf_text(pdf: &Path) -> String {
+    let output = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
 #[test]
 fn emits_cumulative_balances_only_after_consolidation() {
     let dir = std::env::temp_dir().join(format!(
@@ -277,6 +342,126 @@ fn emits_cumulative_balances_only_after_consolidation() {
         String::from_utf8(no_matches.stdout).unwrap(),
         "account,name,type,currency,debit,credit,debit_balance,credit_balance\n"
     );
+    let currencies = balance_monedas_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", None, None,
+    );
+    assert!(
+        currencies.status.success(),
+        "{}",
+        String::from_utf8_lossy(&currencies.stderr)
+    );
+    let currencies_csv = String::from_utf8(currencies.stdout).unwrap();
+    assert_eq!(
+        currencies_csv,
+        concat!(
+            "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance\n",
+            "101,Cash,A,140.00,0.00,140.00,0.00,10.00,0.00,10.00,0.00\n",
+            "201,Liability,P,0.00,100.00,0.00,100.00,0.00,10.00,0.00,10.00\n",
+            "301,Sales,G,0.00,40.00,0.00,40.00,0.00,0.00,0.00,0.00\n",
+        )
+    );
+    let currencies_with_centers = balance_monedas_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        None,
+        Some(&centers),
+    );
+    assert!(currencies_with_centers.status.success());
+    assert_eq!(
+        String::from_utf8(currencies_with_centers.stdout).unwrap(),
+        currencies_csv
+    );
+    let filtered_currencies = balance_monedas_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("101", "101")),
+        None,
+    );
+    assert!(filtered_currencies.status.success());
+    assert_eq!(
+        String::from_utf8(filtered_currencies.stdout).unwrap(),
+        concat!(
+            "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance\n",
+            "101,Cash,A,140.00,0.00,140.00,0.00,10.00,0.00,10.00,0.00\n",
+        )
+    );
+    let empty_currencies = balance_monedas_report(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        Some(("999", "999")),
+        None,
+    );
+    assert!(empty_currencies.status.success());
+    let empty_currencies_csv = String::from_utf8(empty_currencies.stdout).unwrap();
+    assert_eq!(
+        empty_currencies_csv,
+        "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance\n"
+    );
+    let extra_arguments = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["balance-comprobacion", "monedas"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&accounts)
+        .arg(&rates)
+        .arg("2024-02")
+        .args(["101", "201", "-", "extra"])
+        .output()
+        .unwrap();
+    assert!(!extra_arguments.status.success());
+    assert!(
+        String::from_utf8_lossy(&extra_arguments.stderr)
+            .contains("balance reference catalogs require --references")
+    );
+    if available("typst", &["--version"]) {
+        let data = dir.join("balance-monedas.csv");
+        let pdf = dir.join("balance-monedas.pdf");
+        fs::write(&data, currencies_csv.as_bytes()).unwrap();
+        let rendered = compile_monedas_report(&data, "2024-02", &pdf);
+        assert!(
+            rendered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rendered.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&pdf);
+            for expected in [
+                "Saldos en dólares y moneda nacional",
+                "Período consolidado: 2024-02",
+                "Saldo MN debe",
+                "Saldo US haber",
+                "Cash",
+                "Liability",
+                "140.00",
+                "100.00",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+            let empty_data = dir.join("balance-monedas-empty.csv");
+            let header = empty_currencies_csv.lines().next().unwrap();
+            fs::write(&empty_data, header).unwrap();
+            let empty_pdf = dir.join("balance-monedas-empty.pdf");
+            let empty_render = compile_monedas_report(&empty_data, "2024-02", &empty_pdf);
+            assert!(
+                empty_render.status.success(),
+                "{}",
+                String::from_utf8_lossy(&empty_render.stderr)
+            );
+            assert!(pdf_text(&empty_pdf).contains("No hay movimientos"));
+        }
+    }
     let invalid_range = balance_report(
         &periods,
         &states,
