@@ -95,7 +95,7 @@ fn renders_reconciled_and_pending_rows() {
             "Pendiente",
             "Ambiguo",
             "Sin coincidencia",
-            "Manual",
+            "Requiere manual",
         ] {
             assert!(text.contains(expected), "missing {expected:?} in {text}");
         }
