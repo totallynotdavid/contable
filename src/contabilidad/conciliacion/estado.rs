@@ -48,18 +48,6 @@ pub fn definitivo(
     history_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let mut comparison = Vec::new();
-    proceso::comparar(
-        bank_accounts_path,
-        document_types_path,
-        statements_path,
-        statement_movements_path,
-        accounting_movements_path,
-        bank,
-        statement,
-        manual_pairs_path,
-        &mut comparison,
-    )?;
     let (month, _) =
         proceso::periodo_statement(bank_accounts_path, statements_path, bank, statement)?;
     let mut history = read_history(history_path)?;
@@ -75,6 +63,19 @@ pub fn definitivo(
         )
         .into());
     }
+    let mut comparison = Vec::new();
+    proceso::comparar(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        statement_movements_path,
+        accounting_movements_path,
+        bank,
+        statement,
+        manual_pairs_path,
+        Some(history_path),
+        &mut comparison,
+    )?;
 
     let last_run = history
         .iter()
@@ -120,6 +121,75 @@ pub fn definitivo(
     }
     validate_history(&history)?;
     write_history(&history, out)
+}
+
+pub(super) fn pendientes(
+    path: &Path,
+    bank: &str,
+    month: &str,
+) -> Result<
+    (
+        Vec<proceso::StatementMovement>,
+        Vec<proceso::AccountingMovement>,
+    ),
+    Box<dyn Error>,
+> {
+    validate_month(month)?;
+    let history = read_history(path)?;
+    let latest = history
+        .iter()
+        .filter(|row| row[0] == "RUN" && row[1] == bank)
+        .max_by_key(|row| row[3].parse::<u32>().unwrap_or_default());
+    let Some(latest) = latest else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    if latest[2].as_str() >= month {
+        return Err(format!(
+            "comparison month {month} must follow the latest definitive month {} for bank {bank}",
+            latest[2]
+        )
+        .into());
+    }
+
+    let bank = latest[1].as_str();
+    let run = latest[3].as_str();
+    let mut statements = Vec::new();
+    let mut accounting = Vec::new();
+    for row in history
+        .iter()
+        .filter(|row| row[0] == "ROW" && row[1] == bank && row[3] == run && row[21] == "PENDIENTE")
+    {
+        match row[5].as_str() {
+            "ESTADO" => {
+                let item = if row[6].starts_with("CF:") {
+                    row[6].clone()
+                } else {
+                    format!("CF:{}:{}:{}", row[2], row[4], row[6])
+                };
+                statements.push(proceso::StatementMovement {
+                    item,
+                    date: row[7].clone(),
+                    side: row[8].clone(),
+                    document_type: row[9].clone(),
+                    document_number: row[10].clone(),
+                    amount: cents(&row[11])?,
+                });
+            }
+            "CONTABLE" => accounting.push(proceso::AccountingMovement {
+                subjournal: row[12].clone(),
+                voucher: row[13].clone(),
+                sequence: row[14].clone(),
+                date: row[15].clone(),
+                side: row[16].clone(),
+                document_type: row[17].clone(),
+                document_number: row[18].clone(),
+                document_date: row[19].clone(),
+                amount: cents(&row[20])?,
+            }),
+            _ => return Err("pending reconciliation row has an unsupported type".into()),
+        }
+    }
+    Ok((statements, accounting))
 }
 
 pub fn desconciliar(
@@ -358,9 +428,15 @@ fn validate_comparison_row(row: &[String], row_number: usize) -> Result<(), Box<
     for date_index in [7, 15] {
         let date = &row[date_index];
         if !date.is_empty()
-            && (!comprobantes::valid_date(date) || date.get(..7) != Some(row[2].as_str()))
+            && (!comprobantes::valid_date(date)
+                || date
+                    .get(..7)
+                    .is_none_or(|date_month| date_month > row[2].as_str()))
         {
-            return Err(format!("row {row_number}: comparison date is outside its month").into());
+            return Err(format!(
+                "row {row_number}: comparison date is after its reconciliation month"
+            )
+            .into());
         }
     }
     if !row[19].is_empty() && !comprobantes::valid_date(&row[19]) {
