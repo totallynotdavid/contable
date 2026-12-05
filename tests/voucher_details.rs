@@ -180,13 +180,16 @@ fn imports_document_types_and_validates_voucher_references() {
     assert!(String::from_utf8_lossy(&rejected_due_date.stderr).contains("requires due_date"));
 
     let periods = dir.join("periods.csv");
+    let subjournals = dir.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
+    fs::write(&subjournals, "code,name\n00,Opening entry\n").unwrap();
     let added = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "agregar"])
         .arg(&periods)
         .arg(&journal_path)
         .arg(&voucher)
         .arg(&accounts)
+        .arg(&subjournals)
         .arg("-")
         .arg(&annexes)
         .arg(&document_types)

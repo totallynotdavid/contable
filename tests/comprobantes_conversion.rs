@@ -170,6 +170,7 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
     let accounts = dir.join("accounts.csv");
     let journal_out = dir.join("journal-new.csv");
     let states_out = dir.join("states-new.csv");
+    let subjournals = dir.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
     fs::write(
@@ -178,6 +179,7 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
     )
     .unwrap();
     fs::write(&accounts, "code,name,type\n101,Cash,A\n201,Payable,P\n").unwrap();
+    fs::write(&subjournals, "code,name\n01,General\n").unwrap();
     let registered = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "registrar"])
         .arg(&periods)
@@ -187,6 +189,7 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
         .arg(&accounts)
         .arg(&journal_out)
         .arg(&states_out)
+        .arg(&subjournals)
         .output()
         .unwrap();
     assert!(

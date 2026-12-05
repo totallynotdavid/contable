@@ -12,6 +12,7 @@ struct Fixture {
     journal: PathBuf,
     voucher: PathBuf,
     accounts: PathBuf,
+    subjournals: PathBuf,
 }
 
 fn fixture() -> Fixture {
@@ -29,6 +30,7 @@ fn fixture() -> Fixture {
     let journal = directory.join("journal.csv");
     let voucher = directory.join("voucher.csv");
     let accounts = directory.join("accounts.csv");
+    let subjournals = directory.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(
         &states,
@@ -50,6 +52,21 @@ fn fixture() -> Fixture {
     )
     .unwrap();
     fs::write(&accounts, "code,name,type\n101,Cash,A\n201,Payable,P\n").unwrap();
+    fs::write(
+        &subjournals,
+        concat!(
+            "code,name\n",
+            "00,Opening entry\n",
+            "01,General\n",
+            "11,Purchases\n",
+            "55,Exchange adjustment\n",
+            "56,Exchange difference\n",
+            "92,Other opening entry\n",
+            "99,Closing entry\n",
+            "A1,Alphanumeric\n",
+        ),
+    )
+    .unwrap();
     Fixture {
         directory,
         periods,
@@ -57,6 +74,7 @@ fn fixture() -> Fixture {
         journal,
         voucher,
         accounts,
+        subjournals,
     }
 }
 
@@ -70,6 +88,7 @@ fn register(fixture: &Fixture, journal_out: &Path, states_out: &Path) -> std::pr
         .arg(&fixture.accounts)
         .arg(journal_out)
         .arg(states_out)
+        .arg(&fixture.subjournals)
         .output()
         .unwrap()
 }
@@ -107,6 +126,7 @@ fn registers_an_automatically_numbered_voucher_and_advances_numbering() {
         .arg(&journal_out)
         .arg(&states_out)
         .arg(&numbering_out)
+        .arg(&fixture.subjournals)
         .output()
         .unwrap();
     assert!(
@@ -136,6 +156,112 @@ fn registers_an_automatically_numbered_voucher_and_advances_numbering() {
     assert_eq!(
         fs::read_to_string(&numbering_out).unwrap(),
         "month,subjournal,last_number\n2025-01,01,0001\n"
+    );
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn rejects_voucher_subjournals_missing_from_table_02() {
+    let fixture = fixture();
+    fs::write(
+        &fixture.voucher,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount\n",
+            "2025-01-02,02,000001,MN,101,D,10.00\n",
+            "2025-01-02,02,000001,MN,201,H,10.00\n",
+        ),
+    )
+    .unwrap();
+    let journal_out = fixture.directory.join("journal-new.csv");
+    let states_out = fixture.directory.join("states-new.csv");
+    let result = register(&fixture, &journal_out, &states_out);
+    assert!(!result.status.success());
+    assert_eq!(
+        String::from_utf8(result.stderr).unwrap().trim(),
+        "contable: row 2: unknown subjournal 02"
+    );
+    assert!(!journal_out.exists());
+    assert!(!states_out.exists());
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn registers_alphanumeric_subjournal_with_automatic_numbering() {
+    let fixture = fixture();
+    fs::write(
+        &fixture.voucher,
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount\n",
+            "2025-01-02,A1,AUTO,101,D,10.00,\n",
+            "2025-01-02,A1,AUTO,201,H,10.00,\n",
+        ),
+    )
+    .unwrap();
+    let numbering = fixture.directory.join("numbering.csv");
+    let journal_out = fixture.directory.join("journal-new.csv");
+    let states_out = fixture.directory.join("states-new.csv");
+    let numbering_out = fixture.directory.join("numbering-new.csv");
+    fs::write(
+        &numbering,
+        "month,subjournal,last_number\n2025-01,A1,0000\n",
+    )
+    .unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar-auto"])
+        .arg(&fixture.periods)
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .arg(&fixture.voucher)
+        .arg(&fixture.accounts)
+        .arg(&numbering)
+        .arg(&journal_out)
+        .arg(&states_out)
+        .arg(&numbering_out)
+        .arg(&fixture.subjournals)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(result.stdout).unwrap(),
+        "subjournal,voucher\nA1,010001\n"
+    );
+    assert!(
+        fs::read_to_string(&journal_out)
+            .unwrap()
+            .contains("2025-01-02,A1,010001,MN")
+    );
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn accepts_manual_listed_system_subjournal_omitted_from_legacy_export() {
+    let fixture = fixture();
+    fs::write(&fixture.subjournals, "code,name\n01,General\n").unwrap();
+    fs::write(
+        &fixture.voucher,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount\n",
+            "2025-02-02,92,020001,MN,101,D,10.00\n",
+            "2025-02-02,92,020001,MN,201,H,10.00\n",
+        ),
+    )
+    .unwrap();
+    let journal_out = fixture.directory.join("journal-new.csv");
+    let states_out = fixture.directory.join("states-new.csv");
+    let result = register(&fixture, &journal_out, &states_out);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(
+        fs::read_to_string(&journal_out)
+            .unwrap()
+            .contains(",92,020001,")
     );
     fs::remove_dir_all(fixture.directory).unwrap();
 }
