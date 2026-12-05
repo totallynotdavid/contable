@@ -55,8 +55,11 @@ and journal CSVs, verifies finalized hashes and currency balances, and leaves
 general description and conversion blank because neither CSV stores those
 fields. Its `eliminar` command checks the open month, then writes the remaining
 journal and status rows to separate new files. It verifies finalized details
-before removing them. Its `reporte_totales` command counts status rows and
-journal lines by subjournal, including pending vouchers. Its
+before removing them. Its `registrar` and `registrar-auto` commands validate a
+new voucher and add its pending status row while writing the merged journal and
+updated statuses to separate new files. The automatic command also advances the
+numbering CSV. Its `reporte_totales` command counts status rows and journal
+lines by subjournal, including pending vouchers. Its
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and document references against the native annex and
 document type catalogs. [tipos_documento.rs](../src/contabilidad/tipos_documento.rs)

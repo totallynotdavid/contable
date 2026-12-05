@@ -949,26 +949,39 @@ close. That month and all earlier months are closed. Commands read state files
 and write updated CSV to standard output; keep the input file unchanged until
 the new file is ready.
 
-Add one balanced voucher to an open month:
+Register one balanced voucher and its pending status in an open month:
 
 ```sh
-contable comprobantes agregar periods.csv journal.csv voucher.csv accounts.csv \
-  - annexes.csv document-types.csv > journal-new.csv
+contable comprobantes registrar periods.csv states.csv journal.csv voucher.csv \
+  accounts.csv journal-new.csv states-new.csv - annexes.csv document-types.csv
+```
+
+Register a voucher with automatic numbering:
+
+```sh
+contable comprobantes registrar-auto periods.csv states.csv journal.csv \
+  voucher-template.csv accounts.csv numbering.csv journal-new.csv \
+  states-new.csv numbering-new.csv
 ```
 
 The voucher CSV has the same columns, in the same order, as the journal. It
 must contain one voucher. It may contain rows in multiple currencies; each
-currency group must balance independently. The command rejects an existing
-voucher number in the same subjournal, rejects dates in closed months, and
-validates the combined journal. Write to a different file: shell redirection to
-the input would erase it before the command reads it. Add the voucher's pending
-header row to `states.csv` separately; the command does not write that file.
+currency group must balance independently. The command validates the combined
+journal, adds a `P` row to the state CSV, and writes both results to new files.
+It rejects duplicate voucher keys and dates in closed months. The pending row
+keeps any extra state columns blank. Output paths must be distinct from each
+other and from every input path.
+
+`comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
+journal and numbering CSVs. Neither command updates voucher state. Use
+`registrar` for manual numbering or `registrar-auto` for automatic numbering;
+both create the pending state row with blank extra fields.
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
 cost-center CSV. Pass that file as the optional final argument to voucher add or
-modify, finalization, journal checks, journal ledger, and consolidation commands
-whenever the journal contains center codes. Accounts with
-`registration_mode=A` cannot be entered manually by add or modify commands.
+modify, registration, finalization, journal checks, journal ledger, and
+consolidation commands whenever the journal contains center codes. Accounts
+with `registration_mode=A` cannot be entered manually by add or modify commands.
 Configured annex, document, due-date, and second-document-reference fields are
 also validated. Pass `-` for the optional cost-center catalog when supplying
 annex or document type catalogs.
