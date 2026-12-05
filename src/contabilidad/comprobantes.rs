@@ -12,6 +12,7 @@ use std::{
 };
 
 mod detalle;
+pub mod relacion;
 
 #[derive(Clone)]
 struct EstadoComprobante {

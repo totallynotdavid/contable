@@ -1169,6 +1169,30 @@ rows. A pending voucher with no details counts as one voucher and zero lines.
 The command checks finalized hashes and balances before counting them. Its scope
 is all vouchers in the supplied files.
 
+List vouchers by accounting month or subjournal and an inclusive voucher range:
+
+```sh
+contable comprobantes relacion states.csv journal.csv mes 2025-01 pendientes \
+  000001 999999 > voucher-relation.csv
+contable comprobantes relacion states.csv journal.csv subdiario 01 \
+  000001 999999 > subjournal-relation.csv
+
+typst compile --root . --input data=../voucher-relation.csv \
+  --input scope=mes --input value=2025-01 --input selection=pendientes \
+  --input voucher-start=000001 --input voucher-end=999999 \
+  reports/relacion-comprobantes.typ voucher-relation.pdf
+```
+
+The monthly report accepts `todos`, `pendientes`, or `descuadrados`. The last
+selection includes a voucher when any currency is unbalanced and prints all of
+its currency totals. Subjournal mode includes pending and finalized vouchers;
+the manual disables status selection in this mode. Voucher ranges compare the
+stored text values, so use values with a consistent width. The CSV contains
+`date,subjournal,voucher,currency,debit_total,credit_total,status,balance`.
+Pending vouchers without details have blank totals and `no_details`. Finalized
+rows must match their stored hash. The Typst layout is native; legacy report
+layout and output parity are unverified.
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
