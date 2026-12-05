@@ -149,6 +149,13 @@ CSV output.
 [bank-movement-report]:
   ../src/contabilidad/conciliacion/movimiento_contable_bancario.rs
 [trial-balance]: ../src/contabilidad/balance_comprobacion.rs
+The [reconciliation summary][reconciliation-summary] reads validated history
+from [estado.rs](../src/contabilidad/conciliacion/estado.rs), uses bank
+registry currencies, and aggregates the latest processed month by bank. Its
+[Typst template](../reports/resumen-conciliacion.typ) renders the counts and
+amounts.
+[reconciliation-summary]:
+  ../src/contabilidad/conciliacion/resumen_conciliacion.rs
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the

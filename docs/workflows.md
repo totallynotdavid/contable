@@ -669,6 +669,27 @@ settings require those catalogs. The manual specifies a currency filter but
 does not specify the period or output layout; latest-period selection and the
 CSV/Typst layout are native behavior.
 
+Summarize the latest processed reconciliation month by currency and inclusive
+bank range:
+
+```sh
+contable conciliacion reportes resumen-conciliacion \
+  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+  > reconciliation-summary.csv
+typst compile --root / \
+  --input data=/path/to/reconciliation-summary.csv \
+  --input currency=MN --input bank-start=011 --input bank-end=099 \
+  reports/resumen-conciliacion.typ reconciliation-summary.pdf
+```
+
+The report selects the latest month in definitive reconciliation history,
+then includes each selected bank's run from that month. It lists counts and
+amounts for statement and accounting movements, matched movements, pending
+movements on each side, and statement movements marked for manual
+reconciliation. Currency comes from `bank-accounts.csv`. The manual specifies
+the latest processed month, currency, and bank range, but not these totals or
+the output layout; aggregation and CSV/Typst layout are native behavior.
+
 The native annex columns are `type,code,name,reference,ruc,currency,status`.
 Codes are unique within their type and can contain up to 18 characters; names
 up to 40; references up to 50; and RUC values up to 18. RUC values remain text
