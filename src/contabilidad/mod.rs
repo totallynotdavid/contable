@@ -7,6 +7,7 @@ pub mod balance_comprobacion;
 pub mod balance_comprobacion_ocho;
 pub mod balance_general_analisis;
 pub mod balance_general_analitico;
+pub mod balance_general_doce_meses;
 pub mod centros_costo;
 pub mod comprobantes;
 pub mod conciliacion;
