@@ -64,6 +64,7 @@ pub fn pendientes(
         accounts,
         cutoff,
         filters,
+        &["3"],
         cost_centers,
         annexes,
         document_types,
@@ -140,6 +141,7 @@ pub fn saldo_anexo(
         accounts,
         cutoff,
         filters,
+        &["2", "3"],
         cost_centers,
         annexes,
         document_types,
@@ -199,6 +201,7 @@ fn cargar(
     accounts: &Path,
     cutoff: &str,
     filters: Filters<'_>,
+    balance_levels: &[&str],
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -262,7 +265,7 @@ fn cargar(
         let account_settings = settings
             .get(account_code)
             .ok_or_else(|| format!("unknown account {account_code}"))?;
-        if account_settings.balance_level != "3" {
+        if !balance_levels.contains(&account_settings.balance_level.as_str()) {
             continue;
         }
         let currency_code = &row[currency];

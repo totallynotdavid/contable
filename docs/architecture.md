@@ -36,9 +36,9 @@ This grouping and layout have no verified legacy output comparison.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
-month-close run. Document reports use balance-level-3 accounts and retain each
-journal currency; they do not yet convert amounts or match foreign-exchange
-regularizations.
+month-close run. `pendientes` reports balance-level-3 accounts. `saldo-anexo`
+aggregates balance levels 2 and 3 by annex and journal currency. Neither report
+converts amounts or matches foreign-exchange regularizations.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart

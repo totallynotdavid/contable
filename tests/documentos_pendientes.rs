@@ -95,6 +95,7 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
             "2024-01-10,00,000001,P,\n",
             "2024-01-15,00,000002,P,\n",
             "2024-01-20,00,000003,P,\n",
+            "2024-01-25,00,000004,P,\n",
         ),
     )
     .unwrap();
@@ -105,6 +106,7 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
             "requires_document_reference,requires_due_date,",
             "requires_document_reference_2,reference_currency,bank_reconciliation\n",
             "120101,Receivables,A,3,C,,S,S,N,,N\n",
+            "120201,Annex Receivables,A,2,C,,,,,,\n",
             "201,Offset,P,,,,N,N,N,,N\n",
         ),
     )
@@ -130,6 +132,8 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
             "2024-01-15,00,000002,MN,201,D,100.00,,,,,\n",
             "2024-01-20,00,000003,US,120101,D,10.50,A2,FA,INV-2,2024-01-20,2024-03-20\n",
             "2024-01-20,00,000003,US,201,H,10.50,,,,,\n",
+            "2024-01-25,00,000004,MN,120201,D,30.00,A1,,,,\n",
+            "2024-01-25,00,000004,MN,201,H,30.00,,,,,\n",
         ),
     )
     .unwrap();
@@ -163,7 +167,7 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
     );
     assert!(String::from_utf8(output.stdout).unwrap().contains("INV-1"));
 
-    for voucher in ["000002", "000003"] {
+    for voucher in ["000002", "000003", "000004"] {
         finalize(
             &dir,
             &states,
@@ -233,6 +237,7 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
             "account,name,annex_type,annex,currency,debit,credit,balance\n",
             "120101,Receivables,C,A1,MN,100.00,100.00,0.00\n",
             "120101,Receivables,C,A2,US,10.50,0.00,10.50\n",
+            "120201,Annex Receivables,C,A1,MN,30.00,0.00,30.00\n",
         )
     );
 
