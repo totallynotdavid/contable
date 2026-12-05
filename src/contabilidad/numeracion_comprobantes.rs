@@ -1,6 +1,13 @@
 use crate::contabilidad::comprobantes;
+use crate::contabilidad::subdiarios;
 use crate::vouchers::column;
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 3] = ["month", "subjournal", "last_number"];
 
@@ -88,8 +95,24 @@ fn read(path: &Path) -> Result<Counters, Box<dyn Error>> {
     parse(&fs::read(path)?)
 }
 
+fn validate_subjournals(
+    counters: &Counters,
+    valid_codes: &HashSet<String>,
+) -> Result<(), Box<dyn Error>> {
+    for ((month, subjournal), _) in counters {
+        if !valid_codes.contains(subjournal) {
+            return Err(format!(
+                "numbering for {month} references unknown subjournal {subjournal}"
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
 fn set_number(
     path: &Path,
+    subjournals: &Path,
     month: &str,
     subjournal: &str,
     last_number: &str,
@@ -100,6 +123,11 @@ fn set_number(
     validate_subjournal(subjournal)?;
     let number = parse_number(last_number, 0)?;
     let mut counters = read(path)?;
+    let valid_codes = subdiarios::codigos_validos(&fs::read(subjournals)?)?;
+    validate_subjournals(&counters, &valid_codes)?;
+    if !valid_codes.contains(subjournal) {
+        return Err(format!("unknown subjournal {subjournal}").into());
+    }
     let key = (month.to_owned(), subjournal.to_owned());
     if insert && counters.contains_key(&key) {
         return Err("numbering row already exists".into());
@@ -128,26 +156,37 @@ pub fn consultar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dy
 
 pub fn agregar(
     path: &Path,
+    subjournals: &Path,
     month: &str,
     subjournal: &str,
     last_number: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    set_number(path, month, subjournal, last_number, true, out)
+    set_number(path, subjournals, month, subjournal, last_number, true, out)
 }
 
 pub fn modificar(
     path: &Path,
+    subjournals: &Path,
     month: &str,
     subjournal: &str,
     last_number: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    set_number(path, month, subjournal, last_number, false, out)
+    set_number(
+        path,
+        subjournals,
+        month,
+        subjournal,
+        last_number,
+        false,
+        out,
+    )
 }
 
 pub fn eliminar(
     path: &Path,
+    subjournals: &Path,
     month: &str,
     subjournal: &str,
     out: impl Write,
@@ -155,6 +194,11 @@ pub fn eliminar(
     validate_month(month)?;
     validate_subjournal(subjournal)?;
     let mut counters = read(path)?;
+    let valid_codes = subdiarios::codigos_validos(&fs::read(subjournals)?)?;
+    validate_subjournals(&counters, &valid_codes)?;
+    if !valid_codes.contains(subjournal) {
+        return Err(format!("unknown subjournal {subjournal}").into());
+    }
     if counters
         .remove(&(month.to_owned(), subjournal.to_owned()))
         .is_none()
@@ -166,12 +210,18 @@ pub fn eliminar(
 
 pub(crate) fn next_number(
     data: &[u8],
+    subjournals: &[u8],
     month: &str,
     subjournal: &str,
 ) -> Result<(String, Vec<u8>), Box<dyn Error>> {
     validate_month(month)?;
     validate_subjournal(subjournal)?;
     let mut counters = parse(data)?;
+    let valid_codes = subdiarios::codigos_validos(subjournals)?;
+    validate_subjournals(&counters, &valid_codes)?;
+    if !valid_codes.contains(subjournal) {
+        return Err(format!("unknown subjournal {subjournal}").into());
+    }
     let key = (month.to_owned(), subjournal.to_owned());
     let next = counters.get(&key).copied().unwrap_or(0) + 1;
     if next > 9999 {

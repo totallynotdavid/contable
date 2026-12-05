@@ -69,6 +69,12 @@ fn reserved(code: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub(crate) fn codigos_validos(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>> {
+    let mut codes: HashSet<String> = load(data)?.into_keys().collect();
+    codes.extend(RESERVED.iter().map(|code| (*code).to_owned()));
+    Ok(codes)
+}
+
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
@@ -181,14 +187,14 @@ fn references_subjournal(path: &Path, code: &str) -> Result<bool, Box<dyn Error>
 }
 
 pub(crate) fn validar_comprobante(data: &[u8], voucher: &[u8]) -> Result<(), Box<dyn Error>> {
-    let subjournals = load(data)?;
+    let subjournals = codigos_validos(data)?;
     let mut reader = csv::Reader::from_reader(voucher);
     let headers = reader.headers()?.clone();
     let subjournal = column(&headers, "subjournal")?;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let code = &row[subjournal];
-        if !subjournals.contains_key(code) && !RESERVED.contains(&code) {
+        if !subjournals.contains(code) {
             return Err(format!("row {}: unknown subjournal {code}", index + 2).into());
         }
     }

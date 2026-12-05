@@ -77,6 +77,25 @@ Voucher add, modification, and registration commands require this catalog and
 reject unknown subjournal codes. Automatic numbering uses the same code length
 and character rule.
 
+Maintain voucher-number counters against the same catalog:
+
+```sh
+contable numeracion-comprobantes agregar numbering.csv subjournals.csv \
+  2026-03 A1 0000 > numbering-new.csv
+contable numeracion-comprobantes modificar numbering-new.csv subjournals.csv \
+  2026-03 A1 0012 > numbering-updated.csv
+contable numeracion-comprobantes eliminar numbering-updated.csv subjournals.csv \
+  2026-03 A1 > numbering-deleted.csv
+contable numeracion-comprobantes listar numbering-deleted.csv
+```
+
+Numbering rows must reference an imported or maintained subjournal code, or one
+of the manual-reserved system codes. Add, modify, and delete validate every
+existing counter against the catalog before writing output. Listing remains
+available without the catalog so an invalid file can still be inspected.
+Automatic voucher registration validates the existing counters and the assigned
+subjournal against the same catalog before producing output.
+
 Import the reconciliation categories from Table 16 in the same `CTG` export:
 
 ```sh
