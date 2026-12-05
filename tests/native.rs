@@ -1047,10 +1047,13 @@ fn maintains_voucher_numbering_counters_by_period_and_subjournal() {
     ));
     fs::create_dir(&dir).unwrap();
     let numbering = dir.join("numbering.csv");
+    let subjournals = dir.join("subjournals.csv");
     fs::write(&numbering, "month,subjournal,last_number\n").unwrap();
+    fs::write(&subjournals, "code,name\n01,General\n").unwrap();
     let add = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["numeracion-comprobantes", "agregar"])
         .arg(&numbering)
+        .arg(&subjournals)
         .args(["2024-03", "01", "0000"])
         .output()
         .unwrap();
@@ -1068,6 +1071,7 @@ fn maintains_voucher_numbering_counters_by_period_and_subjournal() {
     let duplicate = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["numeracion-comprobantes", "agregar"])
         .arg(&numbering)
+        .arg(&subjournals)
         .args(["2024-03", "01", "0000"])
         .output()
         .unwrap();
@@ -1084,6 +1088,7 @@ fn maintains_voucher_numbering_counters_by_period_and_subjournal() {
     let modified = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["numeracion-comprobantes", "modificar"])
         .arg(&numbering)
+        .arg(&subjournals)
         .args(["2024-03", "01", "0012"])
         .output()
         .unwrap();
@@ -1103,6 +1108,7 @@ fn maintains_voucher_numbering_counters_by_period_and_subjournal() {
     let invalid_month = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["numeracion-comprobantes", "agregar"])
         .arg(&numbering)
+        .arg(&subjournals)
         .args(["2024-13", "01", "0000"])
         .output()
         .unwrap();
@@ -1110,6 +1116,7 @@ fn maintains_voucher_numbering_counters_by_period_and_subjournal() {
     let deleted = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["numeracion-comprobantes", "eliminar"])
         .arg(&numbering)
+        .arg(&subjournals)
         .args(["2024-03", "01"])
         .output()
         .unwrap();
