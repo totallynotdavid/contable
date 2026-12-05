@@ -1699,6 +1699,34 @@ layout separates movement and balance values from the account-format assignments
 80-column split, so these native layouts have not been compared with legacy output.
 Inventory-book calculations remain unimplemented.
 
+Emit the accumulated analytical general balance from the standard Table 10 or
+alternate Table 20 account format:
+
+```sh
+contable balance-general analitico periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-03 MN 10 > balance-general.csv
+typst compile --root / --input data=/tmp/balance-general.csv \
+  --input month=2024-03 --input currency=MN --input table=10 \
+  reports/balance-general-analitico.typ /tmp/balance-general.pdf
+```
+
+The month must be consolidated. The command uses the account's
+`balance_sheet_format` for Table 10 and `alternate_balance_sheet_format` for
+Table 20, joined to the `table,code,name` format catalog. It includes accounts
+of type `A` and `P` that have a matching nonblank format assignment and keeps
+debit and credit balances in separate columns. Accounts without a matching
+format row are omitted, as in the recovered legacy format-table join. Append a
+cost-center CSV after the format table when the journal uses centers; append
+`--references ANNEXES DOCUMENT_TYPES` after the center if chart settings
+require those catalogs. Pass `-` before `--references` when no centers apply.
+
+The manual identifies the report's cumulative month and analytical account
+level. It does not specify the exact sign presentation, subtotals, or print
+layout. Contable therefore reports each account's debit and credit balances
+without adding format totals. The extended company-name option and Excel/Word
+exports are not implemented. Legacy arithmetic and visual parity remain
+unverified.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 

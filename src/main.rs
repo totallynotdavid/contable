@@ -218,6 +218,43 @@ fn emitir_sumas_saldos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
     )
 }
 
+fn emitir_balance_general_analitico(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && matches!(args.len(), 15 | 16) {
+        return Err("balance reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 12 | 13)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(12) {
+        None
+    } else {
+        optional_path(args, 12)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::balance_general_analitico::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_balance_comprobacion_nivel(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -2016,6 +2053,11 @@ fn main() {
         )
     } else if matches!(args.len(), 11 | 12 | 13 | 14 | 15) && args[1] == "sumas-saldos" {
         emitir_sumas_saldos(&args)
+    } else if matches!(args.len(), 12 | 13 | 15 | 16)
+        && args[1] == "balance-general"
+        && args[2] == "analitico"
+    {
+        emitir_balance_general_analitico(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
         && args[1] == "balance-comprobacion"
         && args[2] == "ocho"
@@ -2083,6 +2125,9 @@ fn main() {
         );
         eprintln!(
             "       contable sumas-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US S|N registral|2|3|4 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable balance-general analitico PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         std::process::exit(2);
     };
