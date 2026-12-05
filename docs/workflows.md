@@ -990,6 +990,26 @@ from every input path.
 journal and numbering CSVs. Neither command updates voucher state. Use
 `registrar` for manual numbering or `registrar-auto` for automatic numbering;
 both create the pending state row with blank extra fields.
+
+Copy a voucher's detail rows to a new date, then review and register the
+template with automatic numbering:
+
+```sh
+contable comprobantes copiar journal.csv 01 000123 2024-12-31 2025-01-02 \
+  > voucher-template.csv
+contable comprobantes registrar-auto periods.csv states.csv journal.csv \
+  voucher-template.csv accounts.csv numbering.csv journal-new.csv \
+  states-new.csv numbering-new.csv
+```
+
+The source key includes its date, subjournal, and voucher number. The copy
+keeps every source detail and currency amount, retains the subjournal, changes
+the voucher date, and sets `voucher` to `AUTO`. It rejects a source whose
+amounts do not balance independently by currency. You can edit the template's
+accounts, annexes, centers, document details, and dates before registration.
+This does not apply the manual's currency conversion or copy its header
+description; registration leaves the new state's extra fields blank.
+
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
 cost-center CSV. Pass that file as the optional final argument to voucher add or
