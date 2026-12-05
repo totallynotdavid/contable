@@ -283,5 +283,39 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
             .contains("account 301 of type G has a nonzero closing balance")
     );
 
+    fs::write(&current_periods, "month,status\n").unwrap();
+    let earlier_states = dir.join("earlier-states.csv");
+    let earlier_journal = dir.join("earlier-journal.csv");
+    let earlier_rates = dir.join("earlier-rates.csv");
+    let states = fs::read_to_string(&prior_states).unwrap();
+    fs::write(
+        &earlier_states,
+        format!("{states}2024-11-30,98,110001,P,\n"),
+    )
+    .unwrap();
+    let journal = fs::read_to_string(&prior_journal).unwrap();
+    fs::write(
+        &earlier_journal,
+        format!(
+            "{journal}2024-11-30,98,110001,MN,101,D,10.00\n2024-11-30,98,110001,MN,201,H,10.00\n"
+        ),
+    )
+    .unwrap();
+    let rates = fs::read_to_string(&prior_rates).unwrap();
+    fs::write(&earlier_rates, format!("{rates}2024-11-01,US,3.70,3.80\n")).unwrap();
+    let earlier_pending = run_opening(
+        &prior_periods,
+        &earlier_states,
+        &earlier_journal,
+        &prior_accounts,
+        &earlier_rates,
+        &current_periods,
+        &current_accounts,
+        "2025-01-15",
+    );
+    assert!(!earlier_pending.status.success());
+    assert!(String::from_utf8_lossy(&earlier_pending.stderr).contains("pending voucher 98/110001"));
+    assert!(earlier_pending.stdout.is_empty());
+
     fs::remove_dir_all(dir).unwrap();
 }

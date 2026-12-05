@@ -1429,12 +1429,13 @@ contable asientos-apertura validar \
   > opening-plan.csv
 ```
 
-The command requires prior December to be definitively consolidated and runs
-the existing consolidation checks again for finalized, balanced vouchers with
-matching details and hashes, including the first-day US rate. It requires the
-prior and current charts to have the same account codes and the requested month
-to be open. Add the prior `centers.csv` when the prior journal contains cost
-centers. Append `--references prior-annexes.csv prior-document-types.csv` when
+The command requires prior December to be definitively consolidated. It repeats
+the consolidation checks for every month with journal or status records through
+December, including finalized, balanced vouchers, matching details and hashes,
+and that month's first-day US rate. It requires the prior and current charts to
+have the same account codes and the requested month to be open. Add the prior
+`centers.csv` when the prior journal contains cost centers. Append
+`--references prior-annexes.csv prior-document-types.csv` when
 chart settings enable those voucher fields. Use `-` for a missing center
 catalog before `--references`. It checks that accounts other than type `A`
 (asset) or `P` (liability/equity) have zero net balance in each currency after
