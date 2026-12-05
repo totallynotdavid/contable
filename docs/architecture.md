@@ -61,6 +61,10 @@ Header add, modify, and delete commands emit replacement CSVs. Modifications
 revalidate linked movement dates, and deletion is blocked while movements
 remain. Search and exact consultation read the validated headers and include
 currency derived from the bank-account catalog.
+The `relacion` command filters statement headers by an inclusive number or bank
+range, `balance_date`, and currency, then emits a CSV with the derived currency.
+The [relacion-estados-cuenta.typ](../reports/relacion-estados-cuenta.typ)
+template renders that CSV as a printable statement-list report.
 Statement-movement add, modify, and delete commands validate rows against the
 selected monthly statement and Table 15 types, then emit a replacement movement
 CSV. They do not change header totals.

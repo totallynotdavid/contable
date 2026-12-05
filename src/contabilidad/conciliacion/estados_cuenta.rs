@@ -374,6 +374,93 @@ fn write_statement_view_row<W: Write>(
     ])
 }
 
+pub fn relacion(
+    bank_accounts_path: &Path,
+    statements_path: &Path,
+    selection: &str,
+    range_start: &str,
+    range_end: &str,
+    date_start: &str,
+    date_end: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statements = parse_statements(&fs::read(statements_path)?, &currencies)?;
+    let number_range = match selection {
+        "numero" => {
+            statement_number(range_start)?;
+            statement_number(range_end)?;
+            if range_start > range_end {
+                return Err("statement number range start must not exceed its end".into());
+            }
+            Some((range_start, range_end))
+        }
+        "banco" => {
+            if !currencies.contains_key(range_start) {
+                return Err(format!("unknown bank account {range_start}").into());
+            }
+            if !currencies.contains_key(range_end) {
+                return Err(format!("unknown bank account {range_end}").into());
+            }
+            if range_start > range_end {
+                return Err("bank range start must not exceed its end".into());
+            }
+            None
+        }
+        _ => return Err("selection must be numero or banco".into()),
+    };
+    if !valid_date(date_start) {
+        return Err("invalid report start date".into());
+    }
+    if !valid_date(date_end) {
+        return Err("invalid report end date".into());
+    }
+    if date_start > date_end {
+        return Err("report start date must not exceed its end".into());
+    }
+    if !matches!(currency, "MN" | "US" | "-") {
+        return Err("currency must be MN, US, or -".into());
+    }
+
+    let mut selected: Vec<_> = statements
+        .values()
+        .filter(|statement| {
+            let selected_by_range = match number_range {
+                Some((start, end)) => {
+                    statement.number.as_str() >= start && statement.number.as_str() <= end
+                }
+                None => {
+                    statement.bank.as_str() >= range_start && statement.bank.as_str() <= range_end
+                }
+            };
+            selected_by_range
+                && statement.end_date.as_str() >= date_start
+                && statement.end_date.as_str() <= date_end
+                && (currency == "-" || statement.currency == currency)
+        })
+        .collect();
+    selected.sort_by(|left, right| {
+        if selection == "numero" {
+            left.number
+                .cmp(&right.number)
+                .then_with(|| left.bank.cmp(&right.bank))
+        } else {
+            left.bank
+                .cmp(&right.bank)
+                .then_with(|| left.number.cmp(&right.number))
+        }
+    });
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(STATEMENT_VIEW_HEADERS)?;
+    for statement in selected {
+        write_statement_view_row(&mut writer, statement)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 pub fn agregar_estado(
     bank_accounts_path: &Path,
     document_types_path: &Path,
