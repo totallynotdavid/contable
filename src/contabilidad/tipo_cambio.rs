@@ -2,6 +2,7 @@ use crate::{contabilidad::comprobantes::valid_date, vouchers::column};
 use std::{collections::HashSet, error::Error, io::Write, path::Path};
 
 type Rate = (String, String, String, String);
+pub(crate) const RATE_SCALE: i128 = 10_000_000;
 
 fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
@@ -83,7 +84,7 @@ fn is_month_end(date: &str) -> bool {
     day == last_day
 }
 
-fn positive_decimal(value: &str) -> bool {
+pub(crate) fn positive_decimal(value: &str) -> bool {
     let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
     !whole.is_empty()
         && whole.bytes().all(|b| b.is_ascii_digit())
@@ -93,7 +94,20 @@ fn positive_decimal(value: &str) -> bool {
         && value.bytes().any(|b| matches!(b, b'1'..=b'9'))
 }
 
-fn resolver_tasa(
+pub(crate) fn rate_units(value: &str) -> Result<i128, Box<dyn Error>> {
+    if !positive_decimal(value) {
+        return Err("rate must be a positive decimal with at most seven fractional digits".into());
+    }
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
+    let whole = whole.parse::<i128>()?;
+    let fraction = format!("{fraction:0<7}").parse::<i128>()?;
+    whole
+        .checked_mul(RATE_SCALE)
+        .and_then(|integer| integer.checked_add(fraction))
+        .ok_or_else(|| "exchange rate overflow".into())
+}
+
+pub(crate) fn resolver_tasa(
     path: &Path,
     date: &str,
     currency: &str,
