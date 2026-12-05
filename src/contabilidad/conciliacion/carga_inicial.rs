@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 
-const HEADERS: [&str; 14] = [
+pub(super) const HEADERS: [&str; 14] = [
     "bank",
     "date",
     "subjournal",
@@ -178,6 +178,11 @@ fn read(path: &Path) -> Result<BTreeMap<Key, Entry>, Box<dyn Error>> {
         insert(&mut entries, key, entry).map_err(|error| format!("row {row_number}: {error}"))?;
     }
     Ok(entries)
+}
+
+pub(super) fn filas_para_reporte(path: &Path) -> Result<Vec<[String; 14]>, Box<dyn Error>> {
+    let entries = read(path)?;
+    Ok(entries.iter().map(|(key, entry)| row(key, entry)).collect())
 }
 
 pub(super) fn para_comparar(

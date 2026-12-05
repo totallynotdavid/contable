@@ -325,6 +325,26 @@ and stops at a row that breaks these rules, a duplicate key, a subjournal other
 than `90`, or a status other than `P`. Commands write a new CSV to standard
 output and leave their inputs unchanged.
 
+Create the manual's initial-load accounting movement report for an inclusive
+bank range and accounting date range:
+
+```sh
+contable conciliacion reporte-documentos carga-inicial \
+  initial-entries.csv 011 011 2024-12-01 2024-12-31 \
+  > initial-movement-report.csv
+typst compile --root / \
+  --input data=/path/to/initial-movement-report.csv \
+  --input bank-start=011 --input bank-end=011 \
+  --input date-start=2024-12-01 --input date-end=2024-12-31 \
+  reports/carga-inicial-conciliacion.typ initial-movement-report.pdf
+```
+
+The CSV keeps the validated initial-entry columns and includes only rows in the
+selected ranges. The date range uses the accounting `date` column; the manual
+does not identify which date field the legacy report filters. The Typst report
+prints the same rows in landscape orientation. The other three report choices
+in §10.2.9 are not implemented yet.
+
 Use this file to seed the first comparison for a bank. Pass a reconciliation
 history file even when it contains only the header:
 
