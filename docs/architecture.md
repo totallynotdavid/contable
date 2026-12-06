@@ -147,14 +147,17 @@ when it assigns numbers during automatic registration.
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
 selects vouchers by year, month, and optional exact key from the state
-and journal CSVs, verifies finalized hashes and currency balances, and leaves
-general description and conversion blank because neither CSV stores those
-fields. Its `eliminar` command checks the open month, then writes the remaining
-journal and status rows to separate new files. It verifies finalized details
-before removing them. Its `registrar` and `registrar-auto` commands validate a
-new voucher and add its pending status row while writing the merged journal and
-updated statuses to separate new files. The automatic command also advances the
-numbering CSV. Voucher add, modification, and registration commands require the
+and journal CSVs, verifies finalized hashes and currency balances, and reports
+the optional description and conversion fields stored in the state CSV.
+Registration accepts an optional `voucher_description` template column and
+copies it to the new state's `description` field. Conversion metadata is not
+captured by registration. Its `eliminar` command checks the open month, then
+writes the remaining journal and status rows to separate new files. It verifies
+finalized details before removing them. Its `registrar` and `registrar-auto`
+commands validate a new voucher and add its pending status row while writing
+the merged journal and updated statuses to separate new files. The automatic
+command also advances the numbering CSV. Voucher add, modification, and
+registration commands require the
 Table 02 catalog and reject unknown subjournal codes. Its `copiar` command
 selects source detail by date, subjournal,
 and voucher, then emits a bimonetary registration template with the same

@@ -2014,6 +2014,12 @@ The voucher CSV usually has the same columns, in the same order, as the
 journal. It must contain one voucher. It may contain rows in multiple
 currencies; each currency group must balance independently.
 
+To store the voucher header description, add a `voucher_description` column.
+Repeat the same value on every detail row; it may contain at most 40
+characters. Registration removes this column from the journal details and stores
+its value in the state's `description` column. A nonempty description requires
+that column in the state CSV. Other extra state fields remain blank.
+
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
 
@@ -2061,8 +2067,8 @@ nacional per US dollar: MN amounts divide by the rate and US amounts multiply
 by it. Results round to cents, with half values away from zero. The manual's
 page 107 describes multiplication for MN-to-US conversion, which conflicts
 with the rate convention used elsewhere in the native accounting calculations;
-legacy parity remains unverified. Registration does not yet retain the
-conversion type or rate in voucher state.
+legacy parity remains unverified. Registration does not retain the conversion
+type or rate in voucher state.
 
 For standard-without-conversion vouchers, select a conversion type per detail
 line or enter both currency amounts manually:
@@ -2097,7 +2103,8 @@ legacy calculation parity remains unverified.
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use
 `registrar` for manual numbering or `registrar-auto` for automatic numbering;
-both create the pending state row with blank extra fields.
+both create the pending state row. The optional `voucher_description` value is
+stored as `description`; other extra state fields remain blank.
 
 Copy a voucher's detail rows to a new date, then review and register the
 template with automatic numbering:
@@ -2116,7 +2123,8 @@ the voucher date, and sets `voucher` to `AUTO`. It rejects a source whose
 amounts do not balance independently by currency. You can edit the template's
 accounts, annexes, centers, document details, and dates before registration.
 This does not apply the manual's currency conversion or copy its header
-description; registration leaves the new state's extra fields blank.
+description; add a `voucher_description` column to the copy to store one.
+Registration leaves the other extra state fields blank.
 
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
@@ -2306,11 +2314,11 @@ contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
 `00` selects all months in the year. The CSV contains one row per voucher
 currency with `debit_total` and `credit_total`; pending vouchers can have
 different totals. A pending status with no detail has blank currency and totals.
-The `description` and `conversion` columns are blank because the native status
-and journal CSVs do not store the manual's general description or conversion
-flag. Finalized vouchers must match their stored detail hash and balance by
-currency. This checks native CSV integrity and does not establish screen-level
-parity with Concar.
+The `description` and `conversion` columns come from matching state fields when
+present. Registration stores `voucher_description` as `description` but does not
+capture the conversion flag or rate. Finalized vouchers must match their stored
+detail hash and balance by currency. This checks native CSV integrity and does
+not establish screen-level parity with Concar.
 
 Count vouchers and journal lines by subjournal:
 
