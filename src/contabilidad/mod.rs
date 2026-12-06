@@ -13,6 +13,7 @@ pub mod balance_general_doce_meses;
 pub mod centros_costo;
 pub mod comprobantes;
 pub mod comprobantes_bancos;
+pub mod comprobantes_compra;
 pub mod conciliacion;
 pub mod consolidacion;
 pub mod ctbanc01;

@@ -197,8 +197,61 @@ ISC/IGV accounts and rate, and the cash-purchase IGV, reference annex, and
 perception account. `gastos-inafectos` and `otros-impuestos` hold their account
 lists. `validar` checks these references against the chart, annex, Table 06,
 and Table 02 CSVs. Replace `IGV_RATE` with the rate configured for the company.
-The manual's legacy table import mapping and the purchase voucher generator
-remain open.
+The manual's legacy table import mapping remains open.
+
+## Generate a purchase voucher
+
+Add voucher dimensions and purchase-register fields to the journal, then
+prepare one voucher from its header and detail CSVs:
+
+```sh
+contable compras preparar-journal journal.csv > journal-purchases.csv
+contable compras generar-provision purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv journal-purchases.csv \
+  purchase-header.csv purchase-lines.csv > voucher.csv
+contable comprobantes registrar-auto periods.csv states.csv \
+  journal-purchases.csv voucher.csv accounts.csv numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
+  centers.csv annexes.csv document-types.csv
+```
+
+The header CSV has one row with these columns:
+
+```csv
+date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,net_amount,igv_amount,igv_rate,isc_amount,total_amount,igv_annex,isc_annex,deduction_number,deduction_date,deduction_amount,tax_rate_type,tax_rate,tax_base,payment_method,memo
+2025-01-15,AUTO,421001,08,P001,-,-,01,F001-000123,2025-01-10,2025-02-10,-,-,-,-,-,-,100.00,18.00,18.00,0.00,118.00,-,-,-,-,0.00,-,-,-,-,Factura F001-000123
+```
+
+The detail CSV can contain multiple expense or asset lines:
+
+```csv
+account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
+630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Suministros de oficina
+```
+
+`voucher` may be `AUTO` for automatic numbering. The payable account selects
+MN or US currency from `purchase-accounts.csv`. The supplier must exist in the
+P annex. A named supplier takes its name and RUC from that annex; the generic
+supplier needs `provider_name` and an eleven-digit `ruc`. The document type and
+subjournal must appear in their purchase catalogs and in Tables 06 and 02.
+The §5.3 purchase-provision workflow emits the IGV line on the configured
+document side, an ISC line when its amount is positive, the payable line on the
+opposite side, and the supplied detail lines. The detail amounts must sum to
+`net_amount`, and the entered
+`total_amount` must equal net plus IGV plus ISC. The manual does not define the
+ISC arithmetic or tax rounding rule; this reconciliation is an explicit
+interim contract, so calculation parity remains partial. The generator stores
+RUC, supplier name, document dates, tax amounts, rate, and deduction fields in
+the `purchase_*` journal columns added by `preparar-journal`. It copies
+`account_tax_rate_type` to `tax_rate_type` for a detail account whose chart
+setting requires a rate selection. Rate lookup from Tables 28 and 29 remains
+open. The generator does not post a deduction or calculate IGV from the rate.
+It does not implement the separate cash-purchase workflow in §5.4. The
+generator checks cost-center and area codes against `centers.csv` and
+`areas.csv`. Voucher registration checks annexes, document references, and
+cost-center requirements again. Use the existing voucher conversion workflow
+before registration when the document needs currency conversion.
 
 Emit the bimonetary journal book for a subjournal range:
 
