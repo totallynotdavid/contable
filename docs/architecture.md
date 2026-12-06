@@ -152,8 +152,12 @@ purchase-provision workflow is implemented in
 settings to the chart, annex, Table 06, Table 02, cost-center, and area catalogs.
 It prepares one purchase voucher with generated IGV, optional ISC and payable
 rows, plus user-supplied asset or expense rows. It stores purchase-register
-metadata in purchase-prefixed journal columns. The cash-purchase workflow in
-§5.4, deduction postings, and legacy output parity remain incomplete.
+metadata in purchase-prefixed journal columns. [ctmovi45.rs](../src/contabilidad/ctmovi45.rs)
+implements a partial §5.4 cash-purchase flow: purchase-register documents,
+separate unaffected-account postings, cash IGV and perception postings,
+cancellation and extra journal lines. It rejects mixed document sides and
+currencies while combined posting and per-document conversion behavior remain
+unknown. Deduction postings and legacy output parity remain incomplete.
 [numeracion_comprobantes.rs](../src/contabilidad/numeracion_comprobantes.rs)
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog

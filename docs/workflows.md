@@ -360,11 +360,63 @@ the `purchase_*` journal columns added by `preparar-journal`. It copies
 `account_tax_rate_type` to `tax_rate_type` for a detail account whose chart
 setting requires a rate selection. Rate lookup from Tables 28 and 29 remains
 open. The generator does not post a deduction or calculate IGV from the rate.
-It does not implement the separate cash-purchase workflow in §5.4. The
-generator checks cost-center and area codes against `centers.csv` and
+It checks cost-center and area codes against `centers.csv` and
 `areas.csv`. Voucher registration checks annexes, document references, and
 cost-center requirements again. Use the existing voucher conversion workflow
 before registration when the document needs currency conversion.
+
+Generate a cash-purchase voucher (§5.4) with CTMOVI45:
+
+```sh
+contable ctmovi45 preparar-journal journal.csv > journal-prepared.csv
+contable ctmovi45 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv unaffected-accounts.csv purchase-settings.csv \
+  accounts.csv annexes.csv document-types.csv subjournals.csv \
+  centers.csv areas.csv journal-prepared.csv header.csv purchases.csv \
+  extra-details.csv > voucher.csv
+```
+
+`header.csv` has one row:
+
+```csv
+date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancellation_cost_center,cancellation_area,cancellation_due_date,cancellation_reference_annex,cancellation_document_type,cancellation_document_number,cancellation_document_date,cancellation_document_reference_2_type,cancellation_document_reference_2_number,cancellation_document_reference_2_date,cancellation_payment_method,cancellation_memo
+2025-01-15,000001,08,MN,101101,-,-,-,-,-,VR,000001,2025-01-15,-,-,-,-,Cancelación compra contado
+```
+
+`purchases.csv` uses one row per register document:
+
+```csv
+account,unaffected_account,provider,ruc,provider_name,document_type,document_number,document_date,due_date,document_currency,purchase_column,taxable_base,unaffected_base,igv_amount,perception_amount,total_paid,igv_rate,account_tax_rate_type,igv_annex,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,memo
+632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros
+```
+
+Use `-` for blank optional values. `extra-details.csv` has the same columns as
+the §5.3 detail CSV; it may contain only its header when no extra lines are
+needed.
+
+The one-row header identifies the voucher and the account that cancels the
+cash purchases. `purchases.csv` has one row per document included in the
+purchase register. It records the configured purchase account and register
+column, supplier and document identity, taxable and unaffected bases, IGV,
+perception, total paid, and the account dimensions. For an unaffected base,
+select an account from `unaffected-accounts.csv`; CTMOVI45 emits it separately
+from the taxable purchase account. The generator emits the configured
+cash-purchase IGV and perception accounts on the document type's configured
+side, then a cancellation row on the opposite side. It requires
+`total_paid = taxable_base + unaffected_base + igv_amount + perception_amount`
+and balances the complete journal before writing output. `extra-details.csv`
+uses the standard purchase detail columns for journal lines that should not
+appear in the purchase register. The generated register lines retain the
+selected purchase column, both base amounts, subtotal, perception, total paid,
+cost center, and area in `cash_purchase_*` journal columns.
+
+CTMOVI45 currently accepts documents in the voucher currency only; it has no
+per-document conversion step. The manual's
+per-document exchange conversion, multiple document-side combinations in one
+voucher, ICBPER/other-tax controls visible in the recovered form, and exact
+legacy output are not implemented or verified. The cash-purchase workflow is
+therefore partial; the total and posting-side rules above are the portable
+generator's explicit contract pending comparison with a usable legacy result.
 
 Emit the bimonetary journal book for a subjournal range:
 
