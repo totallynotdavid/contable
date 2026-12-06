@@ -443,6 +443,41 @@ fn emitir_ctlist11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctlist12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 12 | 13) {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 12 | 13)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(12) {
+        None
+    } else {
+        optional_path(args, 12)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctlist12::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ganancias_perdidas_analisis(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3583,6 +3618,8 @@ fn main() {
         emitir_ctlist10(&args)
     } else if matches!(args.len(), 11..=15) && args[1] == "ctlist11" && args[2] == "emitir" {
         emitir_ctlist11(&args)
+    } else if matches!(args.len(), 12..=16) && args[1] == "ctlist12" && args[2] == "emitir" {
+        emitir_ctlist12(&args)
     } else if matches!(args.len(), 13 | 16) && args[1] == "ctcost07" {
         emitir_ctcost07(&args)
     } else if matches!(args.len(), 15 | 18)
@@ -3819,6 +3856,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctlist11 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctlist12 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ctcost07 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END [--references ANNEXES DOCUMENT_TYPES]"

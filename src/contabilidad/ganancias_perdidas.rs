@@ -57,8 +57,8 @@ pub(crate) fn load_workpaper(
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
-    if !matches!(format_table, "11" | "13" | "21" | "23" | "71") {
-        return Err("account format table must be 11, 13, 21, 23, or 71".into());
+    if !matches!(format_table, "11" | "13" | "21" | "23" | "71" | "72") {
+        return Err("account format table must be 11, 13, 21, 23, 71, or 72".into());
     }
     validate_month(month)?;
     balance_comprobacion::emitir(
@@ -184,7 +184,7 @@ fn belongs_to_format(code: &str, account: &Account, format_table: &str) -> bool 
             .as_bytes()
             .first()
             .is_some_and(|digit| (b'6'..=b'9').contains(digit)),
-        "71" => true,
+        "71" | "72" => true,
         _ => false,
     }
 }
@@ -209,6 +209,7 @@ fn load_accounts(
             "21" => "alternate_income_function_format",
             "23" => "alternate_income_nature_format",
             "71" => "alternate_income_expenses_format",
+            "72" => "alternate_costs_format",
             _ => unreachable!(),
         },
     )?;
@@ -255,10 +256,9 @@ fn load_format_names(
             .insert(format_code.clone(), row[name].trim().to_owned())
             .is_some()
         {
-            return Err(format!(
-                "duplicate Table {format_table} profit and loss format {format_code}"
-            )
-            .into());
+            return Err(
+                format!("duplicate Table {format_table} account format {format_code}").into(),
+            );
         }
     }
     Ok(formats)
