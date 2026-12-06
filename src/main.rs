@@ -1051,6 +1051,81 @@ fn emitir_ctpvc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
+fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctcomp01;
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "inicializar" => {
+            ctcomp01::inicializar(&args[3].to_string_lossy(), io::stdout().lock())
+        }
+        (Some(command), 5 | 6) if command == "listar" => {
+            let query = args
+                .get(5)
+                .map(|value| value.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            ctcomp01::listar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &query,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), count) if command == "agregar" && count >= 6 => {
+            let fields: Vec<_> = args[5..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcomp01::agregar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &fields,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), count) if command == "modificar" && count >= 7 => {
+            let fields: Vec<_> = args[6..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcomp01::modificar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &args[5].to_string_lossy(),
+                &fields,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), 6) if command == "eliminar" => ctcomp01::eliminar(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some(command), 11) if command == "configurar" => {
+            let fields: Vec<_> = args[4..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcomp01::configurar(Path::new(&args[3]), &fields, io::stdout().lock())
+        }
+        (Some(command), 13) if command == "validar" => ctcomp01::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTCOMP01_USAGE.into()),
+    }
+}
+
+const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
+
 fn emitir_cuentas_origen_destino(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3295,6 +3370,8 @@ fn main() {
         emitir_ctcost43(&args)
     } else if args.len() == 19 && args[1] == "ctpvc01" {
         emitir_ctpvc01(&args)
+    } else if args.len() >= 3 && args[1] == "ctcomp01" {
+        ejecutar_ctcomp01(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
     } else if args[1] == "ctlibr101" {
@@ -3411,6 +3488,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
         eprintln!("       {CTBANC01_USAGE}");
+        eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
