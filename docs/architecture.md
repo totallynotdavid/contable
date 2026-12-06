@@ -628,7 +628,12 @@ renders the workpaper. The invocation and CSV behavior are in
 shared workpaper loader. It validates consolidation state, maps account
 assignments to the selected standard or alternate format, and accumulates
 debit/credit activity. Function tables select type `G`; Nature tables select
-account codes starting with `6` through `9`.
+account codes starting with `6` through `9`; Table 71 selects assigned income
+and expense rubrics.
+[ctlist10.rs](../src/contabilidad/ctlist10.rs) groups one month's Table 71
+activity by rubric while preserving debit and credit totals. The
+[CTLIST10 Typst report](../reports/ctlist10.typ) marks the work partial because
+the legacy net formula and January-opening treatment have not been compared.
 [ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
 emits the CTGYP01 selected-month and year-to-date report.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)

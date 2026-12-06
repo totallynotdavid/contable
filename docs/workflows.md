@@ -3025,6 +3025,23 @@ format join, but not net rubric totals, the extended company header, or print
 layout. The report keeps debit and credit amounts separate and does not claim
 legacy arithmetic or presentation parity.
 
+Emit the CTLIST10 income-and-expense summary for one month:
+
+```sh
+contable ctlist10 emitir periods.csv states.csv journal.csv accounts.csv \
+  rates.csv formats.csv 2025-03 MN > income-expenses.csv
+typst compile --root / --input data=/path/to/income-expenses.csv \
+  --input month=2025-03 --input currency=MN \
+  reports/ctlist10.typ income-expenses.pdf
+```
+
+The month must be consolidated. Select `MN` or `US`; Table 71 account
+assignments group the month's debits and credits by income-and-expense rubric.
+The report keeps both sides separate because the manual does not document the
+legacy net formula. The shared P&L loader excludes January subjournal `00`; its
+use in CTLIST10 has not been compared with legacy output. The CSV and Typst
+report mark this work partial.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 
