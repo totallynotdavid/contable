@@ -65,6 +65,7 @@ pub fn emitir(
     extended_name: &str,
     mode: &str,
     annex_type_filter: Option<&str>,
+    summary_by_annex: bool,
     cost_centers: Option<&Path>,
     document_types: Option<&Path>,
     mut out: impl Write,
@@ -165,36 +166,69 @@ pub fn emitir(
     let mut total = 0_i128;
     match mode {
         "RESUMEN" => {
-            for (code, account) in &selected_accounts {
-                let signed = net(&account.balance)?;
-                if signed == 0 {
-                    continue;
+            if summary_by_annex {
+                for (key, client) in &client_balances {
+                    if client.signed == 0 {
+                        continue;
+                    }
+                    let (debit, credit) = balance_sides(client.signed)?;
+                    writer.write_record([
+                        "annex_summary".to_owned(),
+                        "partial".to_owned(),
+                        month.to_owned(),
+                        mode.to_owned(),
+                        String::new(),
+                        String::new(),
+                        format!("{}/{}", key.0, key.1),
+                        document_type(&client.ruc).to_owned(),
+                        client.ruc.clone(),
+                        client.name.clone(),
+                        currency.to_owned(),
+                        money(debit),
+                        money(credit),
+                        money(client.signed),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                    ])?;
+                    total = total
+                        .checked_add(client.signed)
+                        .ok_or("general balance overflow")?;
                 }
-                let (debit, credit) = balance_sides(signed)?;
-                writer.write_record([
-                    "account_summary".to_owned(),
-                    "partial".to_owned(),
-                    month.to_owned(),
-                    mode.to_owned(),
-                    code.clone(),
-                    account.name.clone(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    currency.to_owned(),
-                    money(debit),
-                    money(credit),
-                    money(signed),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                ])?;
-                total = total
-                    .checked_add(signed)
-                    .ok_or("general balance overflow")?;
+            } else {
+                for (code, account) in &selected_accounts {
+                    let signed = net(&account.balance)?;
+                    if signed == 0 {
+                        continue;
+                    }
+                    let (debit, credit) = balance_sides(signed)?;
+                    writer.write_record([
+                        "account_summary".to_owned(),
+                        "partial".to_owned(),
+                        month.to_owned(),
+                        mode.to_owned(),
+                        code.clone(),
+                        account.name.clone(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        currency.to_owned(),
+                        money(debit),
+                        money(credit),
+                        money(signed),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                    ])?;
+                    total = total
+                        .checked_add(signed)
+                        .ok_or("general balance overflow")?;
+                }
             }
         }
         "DETALLADO" => {

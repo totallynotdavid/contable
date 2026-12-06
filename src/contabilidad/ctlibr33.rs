@@ -31,6 +31,7 @@ pub fn emitir(
         extended_name,
         mode,
         Some("C"),
+        false,
         cost_centers,
         document_types,
         out,
