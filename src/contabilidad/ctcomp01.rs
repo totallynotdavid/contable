@@ -1,0 +1,388 @@
+use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+#[derive(Clone, Copy)]
+enum Catalogo {
+    Cuentas,
+    Documentos,
+    Subdiarios,
+    Parametros,
+    Inafectos,
+    OtrosImpuestos,
+}
+
+impl Catalogo {
+    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+        match value {
+            "cuentas" => Ok(Self::Cuentas),
+            "documentos" => Ok(Self::Documentos),
+            "subdiarios" => Ok(Self::Subdiarios),
+            "parametros" => Ok(Self::Parametros),
+            "gastos-inafectos" => Ok(Self::Inafectos),
+            "otros-impuestos" => Ok(Self::OtrosImpuestos),
+            _ => Err("catalog must be cuentas, documentos, subdiarios, parametros, gastos-inafectos, or otros-impuestos".into()),
+        }
+    }
+
+    fn headers(self) -> &'static [&'static str] {
+        match self {
+            Self::Cuentas => &["account", "currency"],
+            Self::Documentos => &["document_type", "side", "requires_due_date"],
+            Self::Subdiarios => &[
+                "subjournal",
+                "purchase_column",
+                "pdb_destination",
+                "external_purchase",
+            ],
+            Self::Parametros => &[
+                "generic_supplier",
+                "isc_account",
+                "igv_account",
+                "igv_rate",
+                "cash_igv_account",
+                "reference_annex",
+                "perception_account",
+            ],
+            Self::Inafectos | Self::OtrosImpuestos => &["account"],
+        }
+    }
+
+    fn key(self) -> Option<usize> {
+        match self {
+            Self::Parametros => None,
+            _ => Some(0),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Cuentas => "purchase accounts",
+            Self::Documentos => "purchase document types",
+            Self::Subdiarios => "purchase subjournals",
+            Self::Parametros => "purchase settings",
+            Self::Inafectos => "unaffected expense accounts",
+            Self::OtrosImpuestos => "other-tax accounts",
+        }
+    }
+}
+
+fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box<dyn Error>> {
+    if fields.len() != kind.headers().len() {
+        return Err(format!("row {row}: expected {} fields", kind.headers().len()).into());
+    }
+    let required = |index: usize, label: &str| -> Result<(), Box<dyn Error>> {
+        if fields[index].trim().is_empty() {
+            return Err(format!("row {row}: {label} is required").into());
+        }
+        Ok(())
+    };
+    match kind {
+        Catalogo::Cuentas => {
+            validate_account_code(&fields[0], row)?;
+            if !matches!(fields[1].as_str(), "MN" | "US") {
+                return Err(format!("row {row}: currency must be MN or US").into());
+            }
+        }
+        Catalogo::Documentos => {
+            required(0, "document type")?;
+            if !matches!(fields[1].as_str(), "D" | "H") {
+                return Err(format!("row {row}: side must be D or H").into());
+            }
+            if !matches!(fields[2].as_str(), "S" | "N") {
+                return Err(format!("row {row}: requires_due_date must be S or N").into());
+            }
+        }
+        Catalogo::Subdiarios => {
+            required(0, "subjournal")?;
+            if fields[0].len() > 2 || !fields[0].bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+                return Err(format!(
+                    "row {row}: subjournal must contain one or two letters or digits"
+                )
+                .into());
+            }
+            required(1, "purchase column")?;
+            if !matches!(fields[3].as_str(), "S" | "N") {
+                return Err(format!("row {row}: external_purchase must be S or N").into());
+            }
+        }
+        Catalogo::Parametros => {
+            required(0, "generic supplier")?;
+            required(2, "IGV account")?;
+            required(3, "IGV rate")?;
+            let rate = tipo_cambio::rate_units(&fields[3])?;
+            if rate > 100 * tipo_cambio::RATE_SCALE {
+                return Err(format!("row {row}: IGV rate cannot exceed 100").into());
+            }
+        }
+        Catalogo::Inafectos | Catalogo::OtrosImpuestos => {
+            validate_account_code(&fields[0], row)?;
+        }
+    }
+    Ok(())
+}
+
+fn validate_account_code(value: &str, row: usize) -> Result<(), Box<dyn Error>> {
+    if value.is_empty() || value.len() > 8 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!("row {row}: account must contain one to eight digits").into());
+    }
+    Ok(())
+}
+
+fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(kind.headers().iter().copied()) {
+        return Err(format!(
+            "{} columns must be {}",
+            kind.name(),
+            kind.headers().join(",")
+        )
+        .into());
+    }
+    let mut rows = Vec::new();
+    let mut keys = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        validate_row(kind, &fields, index + 2).map_err(|error| error.to_string())?;
+        if let Some(key) = kind.key().map(|column| fields[column].clone()) {
+            if !keys.insert(key.clone()) {
+                return Err(format!("row {}: duplicate key {key}", index + 2).into());
+            }
+        }
+        rows.push(fields);
+    }
+    if matches!(kind, Catalogo::Parametros) && rows.len() > 1 {
+        return Err("purchase settings CSV must have at most one row".into());
+    }
+    Ok(rows)
+}
+
+fn write(kind: Catalogo, rows: &[Vec<String>], out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(kind.headers())?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn inicializar(catalog: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::parse(catalog)?;
+    write(kind, &[], out)
+}
+
+pub fn listar(
+    catalog: &str,
+    path: &Path,
+    query: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::parse(catalog)?;
+    let rows = read(kind, path)?;
+    let query = query.to_lowercase();
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|row| {
+            query.is_empty()
+                || row
+                    .iter()
+                    .any(|field| field.to_lowercase().contains(&query))
+        })
+        .collect();
+    write(kind, &rows, out)
+}
+
+pub fn agregar(
+    catalog: &str,
+    path: &Path,
+    fields: &[String],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::parse(catalog)?;
+    validate_row(kind, fields, 2)?;
+    let mut rows = read(kind, path)?;
+    if let Some(key_column) = kind.key() {
+        let key = &fields[key_column];
+        if rows.iter().any(|row| row[key_column] == key.as_str()) {
+            return Err(format!("duplicate key {key}").into());
+        }
+    } else if !rows.is_empty() {
+        return Err("purchase settings already exist; use configurar".into());
+    }
+    rows.push(fields.to_vec());
+    write(kind, &rows, out)
+}
+
+pub fn modificar(
+    catalog: &str,
+    path: &Path,
+    key: &str,
+    fields: &[String],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::parse(catalog)?;
+    let key_column = kind.key().ok_or("purchase settings use configurar")?;
+    validate_row(kind, fields, 2)?;
+    let mut rows = read(kind, path)?;
+    let index = rows
+        .iter()
+        .position(|row| row[key_column] == key)
+        .ok_or("catalog key not found")?;
+    if rows
+        .iter()
+        .enumerate()
+        .any(|(other, row)| other != index && row[key_column] == fields[key_column])
+    {
+        return Err("modified key already exists".into());
+    }
+    rows[index] = fields.to_vec();
+    write(kind, &rows, out)
+}
+
+pub fn eliminar(
+    catalog: &str,
+    path: &Path,
+    key: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::parse(catalog)?;
+    let key_column = kind.key().ok_or("purchase settings cannot be deleted")?;
+    let mut rows = read(kind, path)?;
+    let index = rows
+        .iter()
+        .position(|row| row[key_column] == key)
+        .ok_or("catalog key not found")?;
+    rows.remove(index);
+    write(kind, &rows, out)
+}
+
+pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::Parametros;
+    validate_row(kind, fields, 2)?;
+    let mut rows = read(kind, path)?;
+    rows.clear();
+    rows.push(fields.to_vec());
+    write(kind, &rows, out)
+}
+
+pub fn validar(
+    purchase_accounts: &Path,
+    purchase_documents: &Path,
+    purchase_subjournals: &Path,
+    settings: &Path,
+    unaffected_accounts: &Path,
+    other_tax_accounts: &Path,
+    accounts: &Path,
+    annexes_path: &Path,
+    document_types: &Path,
+    subjournal_catalog: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let purchase_accounts = read(Catalogo::Cuentas, purchase_accounts)?;
+    let purchase_documents = read(Catalogo::Documentos, purchase_documents)?;
+    let purchase_subjournals = read(Catalogo::Subdiarios, purchase_subjournals)?;
+    let settings = read(Catalogo::Parametros, settings)?;
+    let unaffected_accounts = read(Catalogo::Inafectos, unaffected_accounts)?;
+    let other_tax_accounts = read(Catalogo::OtrosImpuestos, other_tax_accounts)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let account_bytes = fs::read(accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_bytes)?;
+    let annex_keys = anexos::load_keys(&fs::read(annexes_path)?)?;
+    let document_names = tipos_documento::load_names(document_types, "06")?;
+    let subjournal_names = subdiarios::load_names(subjournal_catalog)?;
+    for (index, row) in purchase_accounts.iter().enumerate() {
+        require_account(&account_settings, &row[0], index + 2)?;
+    }
+    for (index, row) in purchase_documents.iter().enumerate() {
+        if !document_names.contains_key(&row[0]) {
+            return Err(format!(
+                "row {}: unknown Table 06 document type {}",
+                index + 2,
+                row[0]
+            )
+            .into());
+        }
+    }
+    for (index, row) in purchase_subjournals.iter().enumerate() {
+        if !subjournal_names.contains_key(&row[0]) {
+            return Err(
+                format!("row {}: unknown Table 02 subjournal {}", index + 2, row[0]).into(),
+            );
+        }
+    }
+    let settings = &settings[0];
+    for (label, code) in [
+        ("ISC account", settings[1].as_str()),
+        ("IGV account", settings[2].as_str()),
+        ("cash-purchase IGV account", settings[4].as_str()),
+        ("perception account", settings[6].as_str()),
+    ] {
+        if !code.is_empty() {
+            let account = account_settings
+                .get(code)
+                .ok_or_else(|| format!("purchase settings: unknown {label} {code}"))?;
+            if account.kind == "X" {
+                return Err(format!(
+                    "purchase settings: title account {code} cannot be used as {label}"
+                )
+                .into());
+            }
+        }
+    }
+    for (label, code) in [
+        ("generic supplier", settings[0].as_str()),
+        ("reference annex", settings[5].as_str()),
+    ] {
+        if !code.is_empty() && !annex_keys.contains(&("P".to_owned(), code.to_owned())) {
+            return Err(format!("unknown provider {label} {code}").into());
+        }
+    }
+    for (catalog, rows) in [
+        ("unaffected expense accounts", &unaffected_accounts),
+        ("other-tax accounts", &other_tax_accounts),
+    ] {
+        for (index, row) in rows.iter().enumerate() {
+            require_account(&account_settings, &row[0], index + 2)
+                .map_err(|error| format!("{catalog}: {error}"))?;
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["catalog", "rows", "valid"])?;
+    for (catalog, count) in [
+        ("purchase_accounts", purchase_accounts.len()),
+        ("purchase_documents", purchase_documents.len()),
+        ("purchase_subjournals", purchase_subjournals.len()),
+        ("settings", 1),
+        ("unaffected_accounts", unaffected_accounts.len()),
+        ("other_tax_accounts", other_tax_accounts.len()),
+    ] {
+        writer.write_record([catalog, &count.to_string(), "S"])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn require_account(
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    code: &str,
+    row: usize,
+) -> Result<(), Box<dyn Error>> {
+    let account = accounts
+        .get(code)
+        .ok_or_else(|| format!("row {row}: unknown account {code}"))?;
+    if account.kind == "X" {
+        return Err(format!("row {row}: title account {code} cannot be used here").into());
+    }
+    Ok(())
+}
