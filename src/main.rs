@@ -1126,6 +1126,36 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
 
+fn ejecutar_comprobantes_compra(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::comprobantes_compra;
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "preparar-journal" => {
+            comprobantes_compra::preparar_journal(Path::new(&args[3]), io::stdout().lock())
+        }
+        (Some(command), 16) if command == "generar-provision" => comprobantes_compra::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            Path::new(&args[15]),
+            io::stdout().lock(),
+        ),
+        _ => Err(COMPROBANTES_COMPRA_USAGE.into()),
+    }
+}
+
+const COMPROBANTES_COMPRA_USAGE: &str = "contable compras preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
+
 fn emitir_cuentas_origen_destino(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3372,6 +3402,8 @@ fn main() {
         emitir_ctpvc01(&args)
     } else if args.len() >= 3 && args[1] == "ctcomp01" {
         ejecutar_ctcomp01(&args)
+    } else if args.len() >= 3 && args[1] == "compras" {
+        ejecutar_comprobantes_compra(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
     } else if args[1] == "ctlibr101" {
@@ -3489,6 +3521,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
         eprintln!("       {CTBANC01_USAGE}");
         eprintln!("       {CTCOMP01_USAGE}");
+        eprintln!("       {COMPROBANTES_COMPRA_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");

@@ -1,0 +1,999 @@
+use crate::contabilidad::{anexos, comprobantes, plan_de_cuentas, subdiarios, tipos_documento};
+use crate::vouchers::{cents, column, money};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const PURCHASE_ACCOUNTS: [&str; 2] = ["account", "currency"];
+const PURCHASE_DOCUMENTS: [&str; 3] = ["document_type", "side", "requires_due_date"];
+const PURCHASE_SUBJOURNALS: [&str; 4] = [
+    "subjournal",
+    "purchase_column",
+    "pdb_destination",
+    "external_purchase",
+];
+const PURCHASE_SETTINGS: [&str; 7] = [
+    "generic_supplier",
+    "isc_account",
+    "igv_account",
+    "igv_rate",
+    "cash_igv_account",
+    "reference_annex",
+    "perception_account",
+];
+const PURCHASE_HEADERS: [&str; 32] = [
+    "date",
+    "voucher",
+    "payable_account",
+    "subjournal",
+    "provider",
+    "ruc",
+    "provider_name",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "reference_annex",
+    "cost_center",
+    "area",
+    "document_reference_2_type",
+    "document_reference_2_number",
+    "document_reference_2_date",
+    "net_amount",
+    "igv_amount",
+    "igv_rate",
+    "isc_amount",
+    "total_amount",
+    "igv_annex",
+    "isc_annex",
+    "deduction_number",
+    "deduction_date",
+    "deduction_amount",
+    "tax_rate_type",
+    "tax_rate",
+    "tax_base",
+    "payment_method",
+    "memo",
+];
+const DETAIL_HEADERS: [&str; 17] = [
+    "account",
+    "side",
+    "amount",
+    "annex",
+    "cost_center",
+    "area",
+    "due_date",
+    "reference_annex",
+    "document_type",
+    "document_number",
+    "document_date",
+    "document_reference_2_type",
+    "document_reference_2_number",
+    "document_reference_2_date",
+    "payment_method",
+    "account_tax_rate_type",
+    "memo",
+];
+const JOURNAL_PURCHASE_FIELDS: [&str; 17] = [
+    "purchase_ruc",
+    "purchase_provider_name",
+    "purchase_document_type",
+    "purchase_document_number",
+    "purchase_document_date",
+    "purchase_due_date",
+    "purchase_net_amount",
+    "purchase_igv_amount",
+    "purchase_igv_rate",
+    "purchase_isc_amount",
+    "purchase_total_amount",
+    "purchase_deduction_number",
+    "purchase_deduction_date",
+    "purchase_deduction_amount",
+    "purchase_tax_rate_type",
+    "purchase_tax_rate",
+    "purchase_tax_base",
+];
+const JOURNAL_VOUCHER_FIELDS: [&str; 15] = [
+    "annex",
+    "cost_center",
+    "area",
+    "reference_annex",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "document_reference_2_type",
+    "document_reference_2_number",
+    "document_reference_2_date",
+    "payment_method",
+    "tax_rate_type",
+    "memo",
+    "sequence",
+];
+
+type Row = HashMap<String, String>;
+
+pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let mut headers = reader.headers()?.clone();
+    unique_headers(&headers, "journal")?;
+    let original_len = headers.len();
+    for required in [
+        "date",
+        "subjournal",
+        "voucher",
+        "currency",
+        "account",
+        "side",
+        "amount",
+    ] {
+        column(&headers, required)?;
+    }
+    for field in JOURNAL_VOUCHER_FIELDS
+        .into_iter()
+        .chain(JOURNAL_PURCHASE_FIELDS)
+    {
+        if !headers.iter().any(|header| header == field) {
+            headers.push_field(field);
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for record in reader.records() {
+        let record = record?;
+        if record.len() != original_len {
+            return Err("journal row has a different number of columns than its header".into());
+        }
+        let mut row: Vec<_> = record.iter().map(str::to_owned).collect();
+        row.resize(headers.len(), String::new());
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn generar(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    details_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
+    let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
+    let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
+    unique_keys(&purchase_accounts, "purchase accounts")?;
+    unique_keys(&purchase_documents, "purchase document types")?;
+    unique_keys(&purchase_subjournals, "purchase subjournals")?;
+    let settings_rows = read_catalog(settings_path, &PURCHASE_SETTINGS)?;
+    if settings_rows.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+    let settings = map_row(&PURCHASE_SETTINGS, settings_rows[0].clone());
+    let header = read_one(header_path, &PURCHASE_HEADERS, "purchase header")?;
+    let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
+    if details.is_empty() {
+        return Err("purchase details must contain at least one row".into());
+    }
+
+    let date = header["date"].clone();
+    let voucher = header["voucher"].clone();
+    let document_date = header["document_date"].clone();
+    if !comprobantes::valid_date(&date)
+        || !comprobantes::valid_date(&document_date)
+        || voucher.trim().is_empty()
+        || header["document_number"].trim().is_empty()
+    {
+        return Err("purchase date, document date, and voucher are required".into());
+    }
+    if !header["due_date"].is_empty() && !comprobantes::valid_date(&header["due_date"]) {
+        return Err("due_date must be a valid YYYY-MM-DD date".into());
+    }
+    if !header["document_reference_2_date"].is_empty()
+        && !comprobantes::valid_date(&header["document_reference_2_date"])
+    {
+        return Err("document_reference_2_date must be a valid YYYY-MM-DD date".into());
+    }
+    if !header["provider_name"].is_empty()
+        && (header["provider_name"].chars().count() > 40
+            || header["provider_name"].chars().any(char::is_control))
+    {
+        return Err("provider_name must contain at most forty printable characters".into());
+    }
+
+    let payable_account = header["payable_account"].clone();
+    let account_config = purchase_accounts
+        .iter()
+        .find(|row| row[0] == payable_account)
+        .ok_or_else(|| {
+            format!("payable account {payable_account} is not configured for purchases")
+        })?;
+    let currency = &account_config[1];
+    if !matches!(currency.as_str(), "MN" | "US") {
+        return Err(format!("purchase account {payable_account} currency must be MN or US").into());
+    }
+    let subjournal = header["subjournal"].clone();
+    if !purchase_subjournals.iter().any(|row| row[0] == *subjournal) {
+        return Err(format!("subjournal {subjournal} is not configured for purchases").into());
+    }
+
+    let document_type = header["document_type"].clone();
+    let document = purchase_documents
+        .iter()
+        .find(|row| row[0] == *document_type)
+        .ok_or_else(|| format!("document type {document_type} is not configured for purchases"))?;
+    let tax_side = document[1].as_str();
+    if !matches!(tax_side, "D" | "H") || !matches!(document[2].as_str(), "S" | "N") {
+        return Err(format!("purchase document type {document_type} has invalid settings").into());
+    }
+    let payable_side = if tax_side == "D" { "H" } else { "D" };
+    if document[2] == "S" && header["due_date"].is_empty() {
+        return Err(format!("document type {document_type} requires a due date").into());
+    }
+
+    let account_data = fs::read(accounts_path)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let annex_data = fs::read(annexes_path)?;
+    let annex_keys = anexos::load_keys(&annex_data)?;
+    let annex_names = load_annex_names(&annex_data)?;
+    let document_types = tipos_documento::load_names(document_types_path, "06")?;
+    if !document_types.contains_key(&document_type) {
+        return Err(format!("document type {document_type} is missing from Table 06").into());
+    }
+    let subjournal_names = subdiarios::load_names(subjournals_path)?;
+    if !subjournal_names.contains_key(&subjournal) {
+        return Err(format!("subjournal {subjournal} is missing from Table 02").into());
+    }
+    let cost_centers = super::centros_costo::load_centers(&fs::read(cost_centers_path)?)?;
+    let areas = super::areas::load(&fs::read(areas_path)?)?;
+
+    let generic_supplier = &settings["generic_supplier"];
+    let provider = header["provider"].clone();
+    if !annex_keys.contains(&("P".to_owned(), provider.clone())) {
+        return Err(format!("provider {provider} is missing from annex type P").into());
+    }
+    let (provider_name, ruc) = if provider.as_str() == generic_supplier.as_str() {
+        let name = header["provider_name"].trim();
+        let ruc = header["ruc"].trim();
+        if name.is_empty() || !valid_ruc(ruc) {
+            return Err("generic supplier requires a name and an eleven-digit RUC".into());
+        }
+        (name.to_owned(), ruc.to_owned())
+    } else {
+        let annex_name = annex_names
+            .get(&provider)
+            .ok_or_else(|| format!("provider {provider} is missing from annexes"))?;
+        let annex_ruc = load_annex_rucs(&annex_data)?
+            .remove(&provider)
+            .unwrap_or_default();
+        if !header["provider_name"].is_empty() && header["provider_name"] != *annex_name {
+            return Err("provider name can only be changed for the generic supplier".into());
+        }
+        if !header["ruc"].is_empty() && header["ruc"] != annex_ruc {
+            return Err("provider RUC must match its P annex entry".into());
+        }
+        (annex_name.clone(), annex_ruc)
+    };
+    if !valid_ruc(&ruc) {
+        return Err("provider RUC must contain eleven digits".into());
+    }
+
+    let payable = account_settings
+        .get(&payable_account)
+        .ok_or_else(|| format!("unknown payable account {payable_account}"))?;
+    if payable.kind != "P" {
+        return Err(format!("payable account {payable_account} must have type P").into());
+    }
+    let igv_account = settings["igv_account"].as_str();
+    let isc_account = settings["isc_account"].as_str();
+    for (label, code, required) in [("IGV", igv_account, true), ("ISC", isc_account, false)] {
+        if required && code.is_empty() {
+            return Err(format!("configure the {label} account before purchase entry").into());
+        }
+        if !code.is_empty() {
+            let account = account_settings
+                .get(code)
+                .ok_or_else(|| format!("unknown {label} account {code}"))?;
+            if account.kind != "P" {
+                return Err(format!("{label} account {code} must have type P").into());
+            }
+        }
+    }
+    if payable.annex_type == "P" && !annex_keys.contains(&("P".to_owned(), provider.clone())) {
+        return Err("payable account requires a valid provider annex".into());
+    }
+
+    let net = positive_amount(&header["net_amount"], "net_amount")?;
+    let igv = nonnegative_amount(&header["igv_amount"], "igv_amount")?;
+    let isc = nonnegative_amount(&header["isc_amount"], "isc_amount")?;
+    let total = positive_amount(&header["total_amount"], "total_amount")?;
+    let detail_total = details.iter().try_fold(0i128, |sum, row| {
+        let amount = positive_amount(&row["amount"], "detail amount")?;
+        let total = sum
+            .checked_add(amount)
+            .ok_or_else(|| Box::<dyn Error>::from("purchase detail total overflow"))?;
+        Ok::<_, Box<dyn Error>>(total)
+    })?;
+    let calculated_total = net
+        .checked_add(igv)
+        .and_then(|value| value.checked_add(isc))
+        .ok_or("purchase total overflow")?;
+    if detail_total != net {
+        return Err("expense and asset detail amounts must equal net_amount".into());
+    }
+    if calculated_total != total {
+        return Err("total_amount must equal net_amount + igv_amount + isc_amount".into());
+    }
+    if isc > 0 && isc_account.is_empty() {
+        return Err("configure an ISC account before entering an ISC amount".into());
+    }
+    for field in ["igv_rate", "tax_rate"] {
+        if !header[field].is_empty() {
+            let rate = crate::contabilidad::tipo_cambio::rate_units(&header[field])?;
+            if rate > 100 * crate::contabilidad::tipo_cambio::RATE_SCALE {
+                return Err(format!("{field} cannot exceed 100").into());
+            }
+        }
+    }
+    if !header["deduction_date"].is_empty() && !comprobantes::valid_date(&header["deduction_date"])
+    {
+        return Err("deduction_date must be a valid YYYY-MM-DD date".into());
+    }
+    let deduction_amount = if header["deduction_amount"].is_empty() {
+        0
+    } else {
+        nonnegative_amount(&header["deduction_amount"], "deduction_amount")?
+    };
+    if deduction_amount > 0 && header["deduction_number"].is_empty() {
+        return Err("deduction_number is required when deduction_amount is positive".into());
+    }
+    if header["deduction_number"].chars().count() > 20 {
+        return Err("deduction_number cannot exceed twenty characters".into());
+    }
+    if header["tax_rate_type"].is_empty() && !header["tax_rate"].is_empty() {
+        return Err("tax_rate_type is required when tax_rate is supplied".into());
+    }
+    if !header["memo"].is_empty()
+        && (header["memo"].chars().count() > 30 || header["memo"].chars().any(char::is_control))
+    {
+        return Err("memo must contain at most thirty printable characters".into());
+    }
+
+    let mut journal_reader = csv::Reader::from_path(journal_path)?;
+    let journal_headers = journal_reader.headers()?.clone();
+    unique_headers(&journal_headers, "journal")?;
+    for field in JOURNAL_PURCHASE_FIELDS {
+        if !journal_headers.iter().any(|header| header == field) {
+            return Err(
+                format!("journal is missing {field}; run ctmovi09 preparar-journal first").into(),
+            );
+        }
+    }
+    let mut columns = HashMap::new();
+    for (index, name) in journal_headers.iter().enumerate() {
+        columns.insert(name.to_owned(), index);
+    }
+    for required in [
+        "date",
+        "subjournal",
+        "voucher",
+        "currency",
+        "account",
+        "side",
+        "amount",
+    ] {
+        column(&journal_headers, required)?;
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&journal_headers)?;
+    let header = header_with_values(header, provider_name, ruc, &settings)?;
+    let mut generated = Vec::new();
+    if igv > 0 {
+        generated.push((
+            igv_account,
+            tax_side,
+            igv,
+            header["igv_annex"].as_str(),
+            "IGV",
+        ));
+    }
+    if isc > 0 {
+        generated.push((
+            isc_account,
+            tax_side,
+            isc,
+            header["isc_annex"].as_str(),
+            "ISC",
+        ));
+    }
+    generated.push((
+        payable_account.as_str(),
+        payable_side,
+        total,
+        "",
+        "PROVISION",
+    ));
+
+    let mut sequence = 1usize;
+    for (account, side, amount, annex, label) in generated {
+        let mut fields = Row::new();
+        fields.insert("account".to_owned(), account.to_owned());
+        fields.insert("side".to_owned(), side.to_owned());
+        fields.insert("amount".to_owned(), money(amount));
+        fields.insert("annex".to_owned(), annex.to_owned());
+        fields.insert("memo".to_owned(), automatic_memo(&header, label));
+        let row = make_line(
+            &columns,
+            &journal_headers,
+            &account_settings,
+            &annex_keys,
+            &document_types,
+            &cost_centers,
+            &areas,
+            &header,
+            &fields,
+            &date,
+            &subjournal,
+            &voucher,
+            currency,
+            side,
+            &sequence,
+            true,
+        )?;
+        writer.write_record(row)?;
+        sequence += 1;
+    }
+    for detail in &details {
+        if detail["side"] != *tax_side {
+            return Err(format!(
+                "detail side must match document type {document_type} side {tax_side}"
+            )
+            .into());
+        }
+        let detail_account = account_settings
+            .get(&detail["account"])
+            .ok_or_else(|| format!("unknown account {}", detail["account"]))?;
+        if !matches!(detail_account.kind.as_str(), "A" | "G") {
+            return Err(format!(
+                "purchase detail account {} must be an asset or expense account",
+                detail["account"]
+            )
+            .into());
+        }
+        for field in ["due_date", "document_date", "document_reference_2_date"] {
+            if !detail[field].is_empty() && !comprobantes::valid_date(&detail[field]) {
+                return Err(format!("detail {field} must be a valid YYYY-MM-DD date").into());
+            }
+        }
+        if !detail["memo"].is_empty()
+            && (detail["memo"].chars().count() > 30 || detail["memo"].chars().any(char::is_control))
+        {
+            return Err("detail memo must contain at most thirty printable characters".into());
+        }
+        let row = make_line(
+            &columns,
+            &journal_headers,
+            &account_settings,
+            &annex_keys,
+            &document_types,
+            &cost_centers,
+            &areas,
+            &header,
+            detail,
+            &date,
+            &subjournal,
+            &voucher,
+            currency,
+            tax_side,
+            &sequence,
+            false,
+        )?;
+        writer.write_record(row)?;
+        sequence += 1;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn make_line(
+    columns: &HashMap<String, usize>,
+    headers: &csv::StringRecord,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    annexes: &HashSet<(String, String)>,
+    document_types: &BTreeMap<String, String>,
+    cost_centers: &BTreeMap<String, String>,
+    areas: &BTreeMap<String, String>,
+    header: &Row,
+    detail: &Row,
+    date: &str,
+    subjournal: &str,
+    voucher: &str,
+    currency: &str,
+    expected_side: &str,
+    sequence: &usize,
+    generated_line: bool,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let account_code = detail
+        .get("account")
+        .filter(|value| !value.is_empty())
+        .ok_or("detail account is required")?;
+    let account = accounts
+        .get(account_code)
+        .ok_or_else(|| format!("unknown account {account_code}"))?;
+    if account.kind == "X" || account.registration_mode == "A" {
+        return Err(format!("account {account_code} cannot be entered manually").into());
+    }
+    if account.bank_reconciliation == "S" {
+        return Err(format!(
+            "bank-reconciliation account {account_code} is not supported by CTMOVI09"
+        )
+        .into());
+    }
+    if detail.get("side").map(String::as_str) != Some(expected_side) {
+        return Err(format!("detail side must be {expected_side}").into());
+    }
+    let mut row = vec![String::new(); headers.len()];
+    for (field, value) in [
+        ("date", date),
+        ("subjournal", subjournal),
+        ("voucher", voucher),
+        ("currency", currency),
+        ("account", account_code),
+        ("side", expected_side),
+        (
+            "amount",
+            detail.get("amount").map(String::as_str).unwrap_or(""),
+        ),
+    ] {
+        set_required(columns, &mut row, field, value)?;
+    }
+    if columns.contains_key("sequence") {
+        set_required(columns, &mut row, "sequence", &sequence.to_string())?;
+    }
+
+    let payable_line = account_code.as_str() == header["payable_account"].as_str();
+    let memo = preferred_value(detail, header, "memo");
+    let memo = if memo.is_empty() {
+        automatic_memo(header, "COMPRA")
+    } else {
+        memo.to_owned()
+    };
+    set_optional(columns, &mut row, "memo", &memo)?;
+
+    for (field, enabled) in [
+        ("cost_center", account.requires_cost_center),
+        ("area", account.requires_area == "S"),
+    ] {
+        let value = detail
+            .get(field)
+            .filter(|value| !value.is_empty())
+            .map(String::as_str)
+            .or_else(|| {
+                (payable_line && enabled)
+                    .then(|| header.get(field).map(String::as_str).unwrap_or(""))
+            })
+            .unwrap_or("");
+        if enabled {
+            if value.is_empty() {
+                return Err(format!("account {account_code} requires {field}").into());
+            }
+            let known = if field == "cost_center" {
+                cost_centers.contains_key(value)
+            } else {
+                areas.contains_key(value)
+            };
+            if !known {
+                return Err(format!("account {account_code} uses unknown {field} {value}").into());
+            }
+            set_required(columns, &mut row, field, value)?;
+        } else if !generated_line && detail.get(field).is_some_and(|value| !value.is_empty()) {
+            return Err(format!("account {account_code} is not configured for {field}").into());
+        }
+    }
+
+    let annex = detail.get("annex").map(String::as_str).unwrap_or("");
+    if !account.annex_type.is_empty() {
+        let annex = if annex.is_empty() && account.annex_type == "P" && payable_line {
+            header["provider"].as_str()
+        } else {
+            annex
+        };
+        if annex.is_empty() || !annexes.contains(&(account.annex_type.clone(), annex.to_owned())) {
+            return Err(format!(
+                "account {account_code} requires an annex of type {}",
+                account.annex_type
+            )
+            .into());
+        }
+        set_required(columns, &mut row, "annex", annex)?;
+    } else if !generated_line && !annex.is_empty() {
+        return Err(format!("account {account_code} is not configured for annex").into());
+    }
+
+    let reference_annex = preferred_value(detail, header, "reference_annex");
+    if !account.reference_annex_type.is_empty() {
+        let reference_annex = if reference_annex.is_empty() && account.reference_annex_type == "P" {
+            header["provider"].as_str()
+        } else {
+            reference_annex
+        };
+        if reference_annex.is_empty()
+            || !annexes.contains(&(
+                account.reference_annex_type.clone(),
+                reference_annex.to_owned(),
+            ))
+        {
+            return Err(format!(
+                "account {account_code} requires a reference annex of type {}",
+                account.reference_annex_type
+            )
+            .into());
+        }
+        set_required(columns, &mut row, "reference_annex", reference_annex)?;
+    } else if !generated_line
+        && detail
+            .get("reference_annex")
+            .is_some_and(|value| !value.is_empty())
+    {
+        return Err(format!("account {account_code} is not configured for reference_annex").into());
+    }
+    if account.requires_document_reference == "S" {
+        for field in ["document_type", "document_number", "document_date"] {
+            let value = preferred_value(detail, header, field);
+            if value.is_empty() {
+                return Err(format!("account {account_code} requires {field}").into());
+            }
+            set_required(columns, &mut row, field, value)?;
+        }
+        let (doc_type, doc_number, doc_date) = required_reference(&row, columns, account_code)?;
+        if !document_types.contains_key(doc_type)
+            || !comprobantes::valid_date(doc_date)
+            || doc_number.is_empty()
+        {
+            return Err(
+                format!("account {account_code} requires a valid document reference").into(),
+            );
+        }
+    } else if !generated_line
+        && ["document_type", "document_number", "document_date"]
+            .iter()
+            .any(|field| detail.get(*field).is_some_and(|value| !value.is_empty()))
+    {
+        return Err(
+            format!("account {account_code} is not configured for document reference").into(),
+        );
+    }
+    if account.requires_due_date == "S" {
+        let due_date = preferred_value(detail, header, "due_date");
+        if due_date.is_empty() {
+            return Err(format!("account {account_code} requires due_date").into());
+        }
+        set_required(columns, &mut row, "due_date", due_date)?;
+        let due = value_from_row(&row, columns, "due_date");
+        if !comprobantes::valid_date(due) {
+            return Err(format!("account {account_code} requires a valid due date").into());
+        }
+    } else if !generated_line
+        && detail
+            .get("due_date")
+            .is_some_and(|value| !value.is_empty())
+    {
+        return Err(format!("account {account_code} is not configured for due_date").into());
+    }
+    if account.requires_document_reference_2 == "S" {
+        for field in [
+            "document_reference_2_type",
+            "document_reference_2_number",
+            "document_reference_2_date",
+        ] {
+            let value = preferred_value(detail, header, field);
+            if value.is_empty() {
+                return Err(format!("account {account_code} requires {field}").into());
+            }
+            set_required(columns, &mut row, field, value)?;
+        }
+        let (doc_type, doc_number, doc_date) = (
+            value_from_row(&row, columns, "document_reference_2_type"),
+            value_from_row(&row, columns, "document_reference_2_number"),
+            value_from_row(&row, columns, "document_reference_2_date"),
+        );
+        if !document_types.contains_key(doc_type)
+            || doc_number.is_empty()
+            || !comprobantes::valid_date(doc_date)
+        {
+            return Err(format!(
+                "account {account_code} requires a valid second document reference"
+            )
+            .into());
+        }
+    } else if !generated_line
+        && [
+            "document_reference_2_type",
+            "document_reference_2_number",
+            "document_reference_2_date",
+        ]
+        .iter()
+        .any(|field| detail.get(*field).is_some_and(|value| !value.is_empty()))
+    {
+        return Err(format!(
+            "account {account_code} is not configured for second document reference"
+        )
+        .into());
+    }
+    if account.requires_payment_method == "S" {
+        let payment_method = preferred_value(detail, header, "payment_method");
+        if payment_method.is_empty() {
+            return Err(format!("account {account_code} requires a payment method").into());
+        }
+        set_required(columns, &mut row, "payment_method", payment_method)?;
+    } else if !generated_line
+        && detail
+            .get("payment_method")
+            .is_some_and(|value| !value.is_empty())
+    {
+        return Err(format!("account {account_code} is not configured for payment_method").into());
+    }
+    if account.tax_rate_type != "" {
+        if columns.get("tax_rate_type").is_none() {
+            return Err("journal is missing tax_rate_type required by the selected account".into());
+        }
+        let tax_rate_type = detail
+            .get("account_tax_rate_type")
+            .filter(|value| !value.is_empty())
+            .map(String::as_str)
+            .unwrap_or("");
+        if tax_rate_type.is_empty() {
+            return Err(format!("account {account_code} requires tax_rate_type").into());
+        }
+        set_required(columns, &mut row, "tax_rate_type", tax_rate_type)?;
+    } else if !generated_line
+        && detail
+            .get("account_tax_rate_type")
+            .is_some_and(|value| !value.is_empty())
+    {
+        return Err(format!("account {account_code} is not configured for tax_rate_type").into());
+    }
+
+    for (target, source) in JOURNAL_PURCHASE_FIELDS.iter().zip([
+        "ruc",
+        "provider_name",
+        "document_type",
+        "document_number",
+        "document_date",
+        "due_date",
+        "net_amount",
+        "igv_amount",
+        "igv_rate",
+        "isc_amount",
+        "total_amount",
+        "deduction_number",
+        "deduction_date",
+        "deduction_amount",
+        "tax_rate_type",
+        "tax_rate",
+        "tax_base",
+    ]) {
+        set_required(columns, &mut row, target, &header[source])?;
+    }
+    Ok(row)
+}
+
+fn header_with_values(
+    mut header: Row,
+    provider_name: String,
+    ruc: String,
+    settings: &Row,
+) -> Result<Row, Box<dyn Error>> {
+    header.insert("provider_name".to_owned(), provider_name);
+    header.insert("ruc".to_owned(), ruc);
+    if header["igv_rate"].is_empty() {
+        header.insert("igv_rate".to_owned(), settings["igv_rate"].clone());
+    }
+    if header["reference_annex"].is_empty() {
+        header.insert(
+            "reference_annex".to_owned(),
+            settings["reference_annex"].clone(),
+        );
+    }
+    for field in PURCHASE_HEADERS {
+        if !header.contains_key(field) {
+            return Err(format!("purchase header is missing {field}").into());
+        }
+    }
+    Ok(header)
+}
+
+fn unique_keys(rows: &[Vec<String>], label: &str) -> Result<(), Box<dyn Error>> {
+    let mut keys = HashSet::new();
+    for row in rows {
+        if row[0].is_empty() || !keys.insert(row[0].as_str()) {
+            return Err(format!("{label} has an empty or duplicate key").into());
+        }
+    }
+    Ok(())
+}
+
+fn automatic_memo(header: &Row, label: &str) -> String {
+    let memo = if header["memo"].is_empty() {
+        format!(
+            "{} {} {label}",
+            header["provider_name"], header["document_number"]
+        )
+    } else {
+        format!("{} {label}", header["memo"])
+    };
+    memo.chars().take(30).collect()
+}
+
+fn read_catalog(path: &Path, headers: &[&str]) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(headers.iter().copied()) {
+        return Err(format!("{} columns must be {}", path.display(), headers.join(",")).into());
+    }
+    let mut rows = Vec::new();
+    for record in reader.records() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "{} has a row with the wrong number of columns",
+                path.display()
+            )
+            .into());
+        }
+        rows.push(record.iter().map(str::to_owned).collect());
+    }
+    Ok(rows)
+}
+
+fn read_one(path: &Path, headers: &[&str], label: &str) -> Result<Row, Box<dyn Error>> {
+    let mut rows = read_many(path, headers, label)?;
+    if rows.len() != 1 {
+        return Err(format!("{label} must contain exactly one row").into());
+    }
+    Ok(rows.remove(0))
+}
+
+fn read_many(path: &Path, headers: &[&str], label: &str) -> Result<Vec<Row>, Box<dyn Error>> {
+    let rows = read_catalog(path, headers).map_err(|error| format!("{label}: {error}"))?;
+    Ok(rows.into_iter().map(|row| map_row(headers, row)).collect())
+}
+
+fn map_row(headers: &[&str], values: Vec<String>) -> Row {
+    headers
+        .iter()
+        .zip(values)
+        .map(|(header, value)| {
+            (
+                (*header).to_owned(),
+                if value == "-" { String::new() } else { value },
+            )
+        })
+        .collect()
+}
+
+fn unique_headers(headers: &csv::StringRecord, label: &str) -> Result<(), Box<dyn Error>> {
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err(format!("{label} has empty or duplicate columns").into());
+    }
+    Ok(())
+}
+
+fn load_annex_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    load_annex_field(data, "name")
+}
+
+fn load_annex_rucs(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    load_annex_field(data, "ruc")
+}
+
+fn load_annex_field(data: &[u8], field: &str) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let kind = column(&headers, "type")?;
+    let code = column(&headers, "code")?;
+    let value = column(&headers, field)?;
+    let mut fields = HashMap::new();
+    for row in reader.records() {
+        let row = row?;
+        if row.get(kind) == Some("P") {
+            fields.insert(row[code].to_owned(), row[value].to_owned());
+        }
+    }
+    Ok(fields)
+}
+
+fn valid_ruc(value: &str) -> bool {
+    value.len() == 11 && value.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn positive_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
+    let amount = cents(value).map_err(|error| format!("{label}: {error}"))?;
+    if amount <= 0 {
+        return Err(format!("{label} must be greater than zero").into());
+    }
+    Ok(amount)
+}
+
+fn nonnegative_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
+    let amount = cents(value).map_err(|error| format!("{label}: {error}"))?;
+    if amount < 0 {
+        return Err(format!("{label} cannot be negative").into());
+    }
+    Ok(amount)
+}
+
+fn set_required(
+    columns: &HashMap<String, usize>,
+    row: &mut [String],
+    name: &str,
+    value: &str,
+) -> Result<(), Box<dyn Error>> {
+    let index = columns
+        .get(name)
+        .ok_or_else(|| format!("journal is missing {name} column"))?;
+    row[*index] = value.to_owned();
+    Ok(())
+}
+
+fn set_optional(
+    columns: &HashMap<String, usize>,
+    row: &mut [String],
+    name: &str,
+    value: &str,
+) -> Result<(), Box<dyn Error>> {
+    if let Some(index) = columns.get(name) {
+        row[*index] = value.to_owned();
+    } else if !value.is_empty() {
+        return Err(format!("journal is missing {name} needed by the purchase entry").into());
+    }
+    Ok(())
+}
+
+fn value_from_row<'a>(row: &'a [String], columns: &HashMap<String, usize>, name: &str) -> &'a str {
+    columns
+        .get(name)
+        .map(|index| row[*index].as_str())
+        .unwrap_or("")
+}
+
+fn preferred_value<'a>(detail: &'a Row, header: &'a Row, field: &str) -> &'a str {
+    detail
+        .get(field)
+        .filter(|value| !value.is_empty())
+        .map(String::as_str)
+        .unwrap_or_else(|| header.get(field).map(String::as_str).unwrap_or(""))
+}
+
+fn required_reference<'a>(
+    row: &'a [String],
+    columns: &HashMap<String, usize>,
+    account: &str,
+) -> Result<(&'a str, &'a str, &'a str), Box<dyn Error>> {
+    let values = (
+        value_from_row(row, columns, "document_type"),
+        value_from_row(row, columns, "document_number"),
+        value_from_row(row, columns, "document_date"),
+    );
+    if values.0.is_empty() || values.1.is_empty() || values.2.is_empty() {
+        return Err(format!("account {account} requires a document reference").into());
+    }
+    Ok(values)
+}
