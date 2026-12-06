@@ -1233,6 +1233,37 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
 
+fn ejecutar_ctmovi12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctmovi12;
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "preparar-journal" => {
+            ctmovi12::preparar_journal(Path::new(&args[3]), io::stdout().lock())
+        }
+        (Some(command), 19) if command == "generar" => ctmovi12::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            Path::new(&args[15]),
+            Path::new(&args[16]),
+            Path::new(&args[17]),
+            Path::new(&args[18]),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTMOVI12_USAGE.into()),
+    }
+}
+
+const CTMOVI12_USAGE: &str = "contable ctmovi12 preparar-journal JOURNAL.csv | generar RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SETTINGS SALES_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
+
 fn emitir_cuentas_origen_destino(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3483,6 +3514,8 @@ fn main() {
         ejecutar_parametros_ventas(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi09" {
         ejecutar_ctmovi09(&args)
+    } else if args.len() >= 3 && args[1] == "ctmovi12" {
+        ejecutar_ctmovi12(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
     } else if args[1] == "ctlibr101" {
@@ -3602,6 +3635,7 @@ fn main() {
         eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {CTMOVI09_USAGE}");
+        eprintln!("       {CTMOVI12_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");

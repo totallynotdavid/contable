@@ -241,9 +241,76 @@ codes. Sales-account rows use element 7 and an optional `EXONERADA`, `INAFECTA`,
 or `EXPORTACION` classification. IGV and ISC rate catalogs use positive numeric
 codes; a zero tax rate is valid. `validar` checks chart, customer annex, Table
 06, and Table 02 references. The format 14.1 column-selection controls,
-legacy-table import, voucher generation, and legacy parity remain open. The
-manual does not expose this maintenance screen's internal module code in the
-supplied menu, so the Rust module uses a descriptive name.
+legacy-table import, complete sales-register output, and legacy parity remain
+open. The manual does not expose this maintenance screen's internal module code
+in the supplied menu; the separate sales-voucher entry workflow is CTMOVI12.
+
+## Generate a sales voucher
+
+Prepare the journal with CTMOVI12 sales fields, then generate a voucher from
+one header row and one or more sales-account rows:
+
+```sh
+contable ctmovi12 preparar-journal journal.csv > journal-sales.csv
+contable ctmovi12 generar receivable-accounts.csv sales-documents.csv \
+  sales-subjournals.csv sales-settings.csv sales-accounts.csv igv-rates.csv \
+  isc-rates.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
+  centers.csv areas.csv journal-sales.csv sales-header.csv sales-lines.csv \
+  > voucher.csv
+contable comprobantes registrar-auto periods.csv states.csv journal-sales.csv \
+  voucher.csv accounts.csv numbering.csv journal-new.csv states-new.csv \
+  numbering-new.csv subjournals.csv centers.csv annexes.csv document-types.csv
+```
+
+The header file has one row with these columns:
+
+```csv
+date,voucher,receivable_account,subjournal,customer,ruc,customer_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,reference_igv_amount,reference_base_amount,igv_rate_code,igv_amount,isc_rate_code,isc_amount,discount_amount,other_non_base_amount,total_amount,igv_annex,isc_annex,discount_annex,other_annex,payment_method,tax_rate_type,tax_rate,tax_base,memo,detail_memo
+2025-01-15,AUTO,121001,08,C001,-,-,01,F001-000123,2025-01-15,2025-02-14,-,-,-,-,-,-,-,-,1,18.00,-,0.00,0.00,0.00,118.00,-,-,-,-,-,-,-,-,Factura F001-000123,Venta enero
+```
+
+The detail file can contain one or more element-7 sales accounts:
+
+```csv
+account,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
+701001,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Venta enero
+```
+
+Dates use `YYYY-MM-DD`; use `-` for an empty optional field. `voucher` may be
+`AUTO` for automatic numbering. The receivable-account catalog selects MN or US
+currency. The customer must exist in the C annex catalog. For the configured
+generic customer, provide an editable name and an eleven-character RUC or DNI;
+represent a DNI with three leading spaces followed by eight digits. The sales
+document type and subjournal must exist in their sales catalogs and in Tables
+06 and 02.
+
+The selected document type sets the receivable side; the generated sales and
+tax lines use the opposite side. Normal sales detail amounts are values before
+IGV, and the header supplies IGV. For a document whose Table 06 name contains
+`BOLETA`, detail amount is gross including IGV; the generator derives base and
+IGV from the selected rate. This interim path accepts one Boleta sales line
+because the manual does not specify how to allocate inclusive tax across
+multiple accounts. Use IGV rate code `0` for an untaxed Boleta.
+
+The generator writes the receivable row, sales detail rows, and configured
+discount, ISC, IGV, and other-non-base rows to `voucher.csv`. It validates
+account dimensions and stores sales document data in the `sales_*` journal
+columns created by `preparar-journal`. A per-line `memo` overrides the header's
+`detail_memo`, which overrides `memo`; otherwise the generator uses the
+customer and referenced document as the default glosa. Common voucher
+registration, numbering, and conversion commands handle the generated rows.
+
+This is partial parity. The manual shows the total as sale value plus discount,
+but does not state a discount sign convention; this implementation accepts a
+positive discount and subtracts it from the receivable total. Discount and
+tax rounding have not been compared with a legacy result. The manual's credit
+and debit note dialog also captures the referenced document's IGV and taxable
+base; those separate reference amounts are not represented yet. Table 28/29
+tax-rate lookup, format 14.1 sales-register output, PDB export, legacy-table
+import, and output parity remain open. The note's referenced IGV and taxable
+base are preserved as `sales_reference_igv_amount` and
+`sales_reference_base_amount`; their effect on posting is unverified. Currency
+conversion uses the shared voucher-conversion workflow.
 
 ## Generate a purchase voucher
 
