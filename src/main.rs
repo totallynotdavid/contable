@@ -1205,15 +1205,13 @@ fn ejecutar_parametros_ventas(
 
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
 
-fn ejecutar_comprobantes_compra(
-    args: &[std::ffi::OsString],
-) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::comprobantes_compra;
+fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctmovi09;
     match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
         (Some(command), 4) if command == "preparar-journal" => {
-            comprobantes_compra::preparar_journal(Path::new(&args[3]), io::stdout().lock())
+            ctmovi09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), 16) if command == "generar-provision" => comprobantes_compra::generar(
+        (Some(command), 16) if command == "generar-provision" => ctmovi09::generar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -1229,11 +1227,11 @@ fn ejecutar_comprobantes_compra(
             Path::new(&args[15]),
             io::stdout().lock(),
         ),
-        _ => Err(COMPROBANTES_COMPRA_USAGE.into()),
+        _ => Err(CTMOVI09_USAGE.into()),
     }
 }
 
-const COMPROBANTES_COMPRA_USAGE: &str = "contable compras preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
+const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
 
 fn emitir_cuentas_origen_destino(
     args: &[std::ffi::OsString],
@@ -3483,8 +3481,8 @@ fn main() {
         ejecutar_ctcomp01(&args)
     } else if args.len() >= 3 && args[1] == "ventas-parametros" {
         ejecutar_parametros_ventas(&args)
-    } else if args.len() >= 3 && args[1] == "compras" {
-        ejecutar_comprobantes_compra(&args)
+    } else if args.len() >= 3 && args[1] == "ctmovi09" {
+        ejecutar_ctmovi09(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
     } else if args[1] == "ctlibr101" {
@@ -3603,7 +3601,7 @@ fn main() {
         eprintln!("       {CTBANC01_USAGE}");
         eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
-        eprintln!("       {COMPROBANTES_COMPRA_USAGE}");
+        eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
