@@ -251,8 +251,8 @@ Add voucher dimensions and purchase-register fields to the journal, then
 prepare one voucher from its header and detail CSVs:
 
 ```sh
-contable compras preparar-journal journal.csv > journal-purchases.csv
-contable compras generar-provision purchase-accounts.csv purchase-documents.csv \
+contable ctmovi09 preparar-journal journal.csv > journal-purchases.csv
+contable ctmovi09 generar-provision purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv journal-purchases.csv \
   purchase-header.csv purchase-lines.csv > voucher.csv

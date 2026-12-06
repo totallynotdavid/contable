@@ -144,16 +144,16 @@ parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,
 and other-tax accounts. Its validator joins these settings to the chart, Table
 06 document types, Table 02 subjournals, and provider annexes. Legacy table
-import remains unimplemented. The manual's §5.3 purchase-provision workflow is
-implemented in [comprobantes_compra.rs](../src/contabilidad/comprobantes_compra.rs).
-The supplied legacy menu maps CTMOVI09 to the voucher totals report, so the
-purchase workflow's legacy module mapping remains unresolved. The generator
-joins purchase settings to the chart, annex, Table 06, Table 02, cost-center,
-and area catalogs. It prepares one purchase voucher with generated IGV,
-optional ISC and payable rows, plus user-supplied asset or expense rows. It
-stores purchase-register metadata in purchase-prefixed journal columns. The
-cash-purchase workflow in §5.4, deduction postings, and legacy output parity
-remain incomplete.
+import remains unimplemented. The recovered VB6 menu identifies CTMOVI09 as
+Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; see
+[legacy-binary-analysis.md](legacy-binary-analysis.md). The manual's §5.3
+purchase-provision workflow is implemented in
+[ctmovi09.rs](../src/contabilidad/ctmovi09.rs). The generator joins purchase
+settings to the chart, annex, Table 06, Table 02, cost-center, and area catalogs.
+It prepares one purchase voucher with generated IGV, optional ISC and payable
+rows, plus user-supplied asset or expense rows. It stores purchase-register
+metadata in purchase-prefixed journal columns. The cash-purchase workflow in
+§5.4, deduction postings, and legacy output parity remain incomplete.
 [numeracion_comprobantes.rs](../src/contabilidad/numeracion_comprobantes.rs)
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog

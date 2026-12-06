@@ -39,6 +39,10 @@ decompilation covers 530 objects and 16,312 methods; `menu-modules.tsv` maps 378
 menu captions to program identifiers. This confirms the VB6 module tree from
 the recovered image, not from the raw PE import table.
 
+The recovered VB6 menu strings label `CTMOVI09` as `Comprobantes de Compras`
+and `CTMOVI12` as `Comprobantes de Ventas`. Those captions identify the voucher
+entry modules; the source for their hidden posting rules remains unavailable.
+
 The PDB import records include `RSC4NET`, `Interop.Excel`,
 `Microsoft.Office.Interop.Excel`, and `Microsoft.Vbe.Interop`. This confirms
 those dependencies were part of the recorded e-CONCAR build. It does not show
