@@ -605,6 +605,24 @@ that option's rows or source date. `DETALLADO` and payment-voucher dates are
 not implemented. Identity mapping and grouping remain partial. The annex CSV
 is required; pass `-` for document types if consolidation does not need them.
 
+Create the partial Format 3.6 provision summary:
+
+```sh
+contable ctlibr36 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 191101 191299 MN N RESUMEN \
+  --references annexes.csv document-types.csv > libro-inventarios-3-6.csv
+typst compile --root / --input data=libro-inventarios-3-6.csv \
+  --input month=2025-03 --input currency=MN --input mode=RESUMEN \
+  --input company="Example Company" \
+  reports/ctlibr36.typ libro-inventarios-3-6.pdf
+```
+
+CTLIBR36 emits the consolidated signed balance by account for the selected
+range and currency. The manual mentions a second option but does not describe
+its rows or the provision calculation. `DETALLADO`, account selection rules,
+and provision formulas remain open. Treat this as a partial account-balance
+workpaper, not a calculated allowance report.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh
