@@ -63,6 +63,7 @@ pub mod honorarios;
 pub mod honorarios_pensiones;
 pub mod libro_mayor;
 pub mod numeracion_comprobantes;
+pub mod parametros_ventas;
 pub mod periodos;
 pub mod plan_de_cuentas;
 pub mod plan_de_cuentas_reportes;

@@ -1126,6 +1126,85 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
 
+fn ejecutar_parametros_ventas(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::parametros_ventas;
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "inicializar" => {
+            parametros_ventas::inicializar(&args[3].to_string_lossy(), io::stdout().lock())
+        }
+        (Some(command), 5 | 6) if command == "listar" => {
+            let query = args
+                .get(5)
+                .map(|value| value.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            parametros_ventas::listar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &query,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), count) if command == "agregar" && count >= 6 => {
+            let fields: Vec<_> = args[5..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            parametros_ventas::agregar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &fields,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), count) if command == "modificar" && count >= 7 => {
+            let fields: Vec<_> = args[6..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            parametros_ventas::modificar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &args[5].to_string_lossy(),
+                &fields,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), 6) if command == "eliminar" => parametros_ventas::eliminar(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some(command), 10) if command == "configurar" => {
+            let fields: Vec<_> = args[4..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            parametros_ventas::configurar(Path::new(&args[3]), &fields, io::stdout().lock())
+        }
+        (Some(command), 15) if command == "validar" => parametros_ventas::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            io::stdout().lock(),
+        ),
+        _ => Err(PARAMETROS_VENTAS_USAGE.into()),
+    }
+}
+
+const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
+
 fn ejecutar_comprobantes_compra(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3402,6 +3481,8 @@ fn main() {
         emitir_ctpvc01(&args)
     } else if args.len() >= 3 && args[1] == "ctcomp01" {
         ejecutar_ctcomp01(&args)
+    } else if args.len() >= 3 && args[1] == "ventas-parametros" {
+        ejecutar_parametros_ventas(&args)
     } else if args.len() >= 3 && args[1] == "compras" {
         ejecutar_comprobantes_compra(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
@@ -3521,6 +3602,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
         eprintln!("       {CTBANC01_USAGE}");
         eprintln!("       {CTCOMP01_USAGE}");
+        eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {COMPROBANTES_COMPRA_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
         eprintln!("       {CTCHEQ02_USAGE}");
