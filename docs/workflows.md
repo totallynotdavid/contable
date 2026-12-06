@@ -89,6 +89,24 @@ supplied journal for area references; combine all relevant years in that file.
 The Table 91 labels and Table 26 links are now represented, while the
 income-and-expense-by-area report and legacy screen behavior remain open.
 
+Emit the annual area totals through the selected month:
+
+```sh
+contable areas acumulado-anual journal.csv areas.csv 2025 03 MN \
+  > annual-area-totals.csv
+typst compile --root / \
+  --input data=/path/to/annual-area-totals.csv \
+  reports/areas-acumulado-anual.typ annual-area-totals.pdf
+```
+
+The report accumulates journal rows by voucher date from January through the
+month limit and emits every configured area, including areas with no activity.
+It selects one currency and leaves unassigned journal rows out. It presents
+debit and credit totals separately because the manual does not specify a net
+formula. It includes every selected journal row because legacy voucher-state
+filtering is unknown. Account selection and exact legacy layout remain
+unverified.
+
 Emit one general table or every active table row from the same CTG export:
 
 ```sh

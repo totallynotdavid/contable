@@ -478,6 +478,11 @@ parity remain unverified.
 and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
 the native area catalog. Cost-area reports load area names through the same
 module, and deletion checks supplied journal references.
+[areas_acumulado_anual.rs](../src/contabilidad/areas_acumulado_anual.rs) uses
+that catalog to accumulate annual journal debits and credits through the
+selected month and currency. It includes journal rows without a status filter.
+[areas-acumulado-anual.typ](../reports/areas-acumulado-anual.typ) renders the
+CSV workpaper; account selection and legacy presentation remain unverified.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
