@@ -199,6 +199,52 @@ lists. `validar` checks these references against the chart, annex, Table 06,
 and Table 02 CSVs. Replace `IGV_RATE` with the rate configured for the company.
 The manual's legacy table import mapping remains open.
 
+## Maintain sales parameters
+
+Maintain the known sales-register catalogs from manual §7.6.1:
+
+```sh
+contable ventas-parametros inicializar cuentas > receivable-accounts.csv
+contable ventas-parametros inicializar documentos > sales-documents.csv
+contable ventas-parametros inicializar subdiarios > sales-subjournals.csv
+contable ventas-parametros inicializar parametros > sales-settings.csv
+contable ventas-parametros inicializar ingresos > sales-accounts.csv
+contable ventas-parametros inicializar inafectos > unaffected-sales.csv
+contable ventas-parametros inicializar tasas-igv > igv-rates.csv
+contable ventas-parametros inicializar tasas-isc > isc-rates.csv
+
+contable ventas-parametros agregar cuentas receivable-accounts.csv 121001 MN \
+  > receivable-accounts-new.csv
+contable ventas-parametros agregar documentos sales-documents.csv 01 D \
+  > sales-documents-new.csv
+contable ventas-parametros agregar subdiarios sales-subjournals.csv 08 18 14.1 001 N \
+  > sales-subjournals-new.csv
+contable ventas-parametros agregar ingresos sales-accounts.csv 701101 "" \
+  > sales-accounts-new.csv
+contable ventas-parametros agregar tasas-igv igv-rates.csv 1 18 \
+  > igv-rates-new.csv
+contable ventas-parametros configurar sales-settings.csv 401101 "" "" "" \
+  CLIENT-VOID CLIENT-GENERIC > sales-settings-new.csv
+
+contable ventas-parametros validar receivable-accounts-new.csv \
+  sales-documents-new.csv sales-subjournals-new.csv sales-settings-new.csv \
+  sales-accounts-new.csv unaffected-sales.csv igv-rates-new.csv isc-rates.csv \
+  accounts.csv annexes.csv document-types.csv subjournals.csv > sales-check.csv
+```
+
+The account catalog stores receivable accounts in elements 12 or 13 and their
+MN/US currency. The document catalog stores its Table 06 code and debit or
+credit side. Subjournal rows store the IGV reference rate, sales-register
+column, PDB destination, and external-sale flag. The one-row settings file
+stores IGV, ISC, other non-base, discount, voided-client, and generic-client
+codes. Sales-account rows use element 7 and an optional `EXONERADA`, `INAFECTA`,
+or `EXPORTACION` classification. IGV and ISC rate catalogs use positive numeric
+codes; a zero tax rate is valid. `validar` checks chart, customer annex, Table
+06, and Table 02 references. The format 14.1 column-selection controls,
+legacy-table import, voucher generation, and legacy parity remain open. The
+manual does not expose this maintenance screen's internal module code in the
+supplied menu, so the Rust module uses a descriptive name.
+
 ## Generate a purchase voucher
 
 Add voucher dimensions and purchase-register fields to the journal, then

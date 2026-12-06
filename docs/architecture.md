@@ -158,6 +158,10 @@ remain incomplete.
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog
 when it assigns numbers during automatic registration.
+[parametros_ventas.rs](../src/contabilidad/parametros_ventas.rs) maintains
+manual §7.6.1 sales catalogs as CSV, including receivable accounts, document
+types, subjournals, sales accounts, tax settings, and IGV/ISC rates. The manual's
+format 14.1 column controls and legacy module mapping remain unresolved.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
