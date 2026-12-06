@@ -148,10 +148,13 @@ manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
 selects vouchers by year, month, and optional exact key from the state
 and journal CSVs, verifies finalized hashes and currency balances, and reports
-the optional description and conversion fields stored in the state CSV.
+the optional description and conversion fields stored in the state CSV. A
+missing or blank conversion field displays as `N`.
 Registration accepts an optional `voucher_description` template column and
-copies it to the new state's `description` field. Conversion metadata is not
-captured by registration. Its `eliminar` command checks the open month, then
+copies it to the new state's `description` field. Conversion commands add a
+`voucher_conversion` flag, which registration stores in the new state's
+`conversion` field. The rate and per-line conversion parameters are not
+captured. Its `eliminar` command checks the open month, then
 writes the remaining journal and status rows to separate new files. It verifies
 finalized details before removing them. Its `registrar` and `registrar-auto`
 commands validate a new voucher and add its pending status row while writing

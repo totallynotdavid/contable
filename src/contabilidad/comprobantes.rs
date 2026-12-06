@@ -325,8 +325,8 @@ pub fn registrar(
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
-    let (description, voucher_template) =
-        split_voucher_description(&journal_data, &fs::read(voucher)?)?;
+    let (description, conversion, voucher_template) =
+        split_voucher_metadata(&journal_data, &fs::read(voucher)?)?;
     let voucher_data = normalize_voucher(&journal_data, &voucher_template)?;
     let account_data = fs::read(accounts)?;
     let subjournal_data = fs::read(subjournals)?;
@@ -348,8 +348,12 @@ pub fn registrar(
         payment_program_data,
         Operacion::Agregar { periods },
     )?;
-    let (updated_states, subjournal, voucher_number) =
-        agregar_estado_pendiente(&state_data, &voucher_data, description.as_deref())?;
+    let (updated_states, subjournal, voucher_number) = agregar_estado_pendiente(
+        &state_data,
+        &voucher_data,
+        description.as_deref(),
+        conversion.as_deref(),
+    )?;
     let mut inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
         .into_iter()
         .chain(cost_centers)
@@ -398,8 +402,8 @@ pub fn registrar_automatico(
         .as_ref()
         .map(PaymentProgramContext::load)
         .transpose()?;
-    let (description, voucher_template) =
-        split_voucher_description(&journal_data, &voucher_template)?;
+    let (description, conversion, voucher_template) =
+        split_voucher_metadata(&journal_data, &voucher_template)?;
     let (_, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
@@ -414,8 +418,12 @@ pub fn registrar_automatico(
         payment_program_data,
         Operacion::Agregar { periods },
     )?;
-    let (updated_states, subjournal, voucher_number) =
-        agregar_estado_pendiente(&state_data, &numbered_voucher, description.as_deref())?;
+    let (updated_states, subjournal, voucher_number) = agregar_estado_pendiente(
+        &state_data,
+        &numbered_voucher,
+        description.as_deref(),
+        conversion.as_deref(),
+    )?;
     let mut inputs: Vec<_> = [
         periods,
         states,
@@ -461,55 +469,82 @@ fn write_registration_outputs(
     Ok(())
 }
 
-fn split_voucher_description(
+fn split_voucher_metadata(
     journal_data: &[u8],
     voucher_data: &[u8],
-) -> Result<(Option<String>, Vec<u8>), Box<dyn Error>> {
+) -> Result<(Option<String>, Option<String>, Vec<u8>), Box<dyn Error>> {
     let mut journal_reader = csv::Reader::from_reader(journal_data);
     let journal_headers = journal_reader.headers()?.clone();
     let mut voucher_reader = csv::Reader::from_reader(voucher_data);
     let voucher_headers = voucher_reader.headers()?.clone();
-    let Some(description_column) = voucher_headers
+    let description_column = voucher_headers
         .iter()
-        .position(|header| header == "voucher_description")
-    else {
-        return Ok((None, voucher_data.to_vec()));
-    };
+        .position(|header| header == "voucher_description");
+    let conversion_column = voucher_headers
+        .iter()
+        .position(|header| header == "voucher_conversion");
+    if description_column.is_none() && conversion_column.is_none() {
+        return Ok((None, None, voucher_data.to_vec()));
+    }
     unique_columns(&voucher_headers, "voucher")?;
-    if journal_headers
-        .iter()
-        .any(|header| header == "voucher_description")
-    {
-        return Err("voucher_description is reserved for voucher header text".into());
+    for (column, name) in [
+        (description_column, "voucher_description"),
+        (conversion_column, "voucher_conversion"),
+    ] {
+        if column.is_some() && journal_headers.iter().any(|header| header == name) {
+            return Err(format!("{name} is reserved for voucher header metadata").into());
+        }
     }
 
     let mut description = None;
+    let mut conversion = None;
     let mut rows = Vec::new();
     for (index, row) in voucher_reader.records().enumerate() {
         let row = row?;
-        let value = row[description_column].to_owned();
-        if value.chars().count() > 40 {
-            return Err(format!(
-                "row {}: voucher description must contain at most 40 characters",
-                index + 2
-            )
-            .into());
+        if let Some(column) = description_column {
+            let value = row[column].to_owned();
+            if value.chars().count() > 40 {
+                return Err(format!(
+                    "row {}: voucher description must contain at most 40 characters",
+                    index + 2
+                )
+                .into());
+            }
+            if description.as_ref().is_some_and(|first| first != &value) {
+                return Err(format!(
+                    "row {}: voucher description must be identical on every row",
+                    index + 2
+                )
+                .into());
+            }
+            description = Some(value);
         }
-        if description.as_ref().is_some_and(|first| first != &value) {
-            return Err(format!(
-                "row {}: voucher description must be identical on every row",
-                index + 2
-            )
-            .into());
+        if let Some(column) = conversion_column {
+            let value = match &row[column] {
+                "" | "N" => "N".to_owned(),
+                "S" => "S".to_owned(),
+                _ => {
+                    return Err(
+                        format!("row {}: voucher_conversion must be S or N", index + 2).into(),
+                    );
+                }
+            };
+            if conversion.as_ref().is_some_and(|first| first != &value) {
+                return Err(format!(
+                    "row {}: voucher conversion must be identical on every row",
+                    index + 2
+                )
+                .into());
+            }
+            conversion = Some(value);
         }
-        description = Some(value);
         rows.push(row);
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     let mut headers = csv::StringRecord::new();
     for (index, header) in voucher_headers.iter().enumerate() {
-        if index != description_column {
+        if Some(index) != description_column && Some(index) != conversion_column {
             headers.push_field(header);
         }
     }
@@ -517,19 +552,20 @@ fn split_voucher_description(
     for row in rows {
         let mut detail = csv::StringRecord::new();
         for (index, value) in row.iter().enumerate() {
-            if index != description_column {
+            if Some(index) != description_column && Some(index) != conversion_column {
                 detail.push_field(value);
             }
         }
         writer.write_record(&detail)?;
     }
-    Ok((description, writer.into_inner()?))
+    Ok((description, conversion, writer.into_inner()?))
 }
 
 fn agregar_estado_pendiente(
     state_data: &[u8],
     voucher_data: &[u8],
     description: Option<&str>,
+    conversion: Option<&str>,
 ) -> Result<(Vec<u8>, String, String), Box<dyn Error>> {
     let mut state_reader = csv::Reader::from_reader(state_data);
     let state_headers = state_reader.headers()?.clone();
@@ -541,8 +577,14 @@ fn agregar_estado_pendiente(
     let state_description = state_headers
         .iter()
         .position(|header| header == "description");
+    let state_conversion = state_headers
+        .iter()
+        .position(|header| header == "conversion");
     if description.is_some_and(|value| !value.is_empty()) && state_description.is_none() {
         return Err("state CSV needs a description column to keep voucher_description".into());
+    }
+    if conversion == Some("S") && state_conversion.is_none() {
+        return Err("state CSV needs a conversion column to keep voucher_conversion".into());
     }
     let mut keys = HashSet::new();
     let mut state_rows = Vec::new();
@@ -604,6 +646,9 @@ fn agregar_estado_pendiente(
     pending[state_hash] = String::new();
     if let (Some(index), Some(value)) = (state_description, description) {
         pending[index] = value.to_owned();
+    }
+    if let Some(index) = state_conversion {
+        pending[index] = conversion.unwrap_or("N").to_owned();
     }
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&state_headers)?;
@@ -1294,7 +1339,8 @@ pub fn situacion(
             .unwrap_or_default();
         let conversion = state_conversion
             .map(|index| row[index].to_owned())
-            .unwrap_or_default();
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "N".to_owned());
         if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }

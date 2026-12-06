@@ -101,7 +101,11 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
     let states_out = dir.join("states-new.csv");
     let subjournals = dir.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
-    fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash,conversion\n",
+    )
+    .unwrap();
     fs::write(
         &journal,
         "date,subjournal,voucher,currency,account,side,amount\n",
@@ -146,6 +150,44 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
     assert!(String::from_utf8_lossy(&journal_rows).contains("US,103,D,26.67"));
     assert!(String::from_utf8_lossy(&journal_rows).contains("US,104,D,25.00"));
     assert!(String::from_utf8_lossy(&journal_rows).contains("US,105,D,10.00"));
+    let mut state_reader = csv::Reader::from_path(&states_out).unwrap();
+    let state_headers = state_reader.headers().unwrap().clone();
+    let conversion = state_headers
+        .iter()
+        .position(|header| header == "conversion")
+        .unwrap();
+    let state = state_reader.records().next().unwrap().unwrap();
+    assert_eq!(&state[conversion], "S");
+
+    let manual = dir.join("manual-detail.csv");
+    fs::write(
+        &manual,
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,conversion_type,rate_date,rate_selection,exchange_rate\n",
+            "2025-01-15,01,000006,101,D,10.00,2.00,,,,\n",
+            "2025-01-15,01,000006,201,H,10.00,2.00,,,,\n",
+        ),
+    )
+    .unwrap();
+    let manual_output = cli(&[
+        "comprobantes",
+        "convertir-detalle",
+        rates.to_str().unwrap(),
+        manual.to_str().unwrap(),
+    ]);
+    assert!(
+        manual_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&manual_output.stderr)
+    );
+    let mut manual_reader = csv::Reader::from_reader(manual_output.stdout.as_slice());
+    let manual_headers = manual_reader.headers().unwrap().clone();
+    let conversion = manual_headers
+        .iter()
+        .position(|header| header == "voucher_conversion")
+        .unwrap();
+    let manual_row = manual_reader.records().next().unwrap().unwrap();
+    assert_eq!(&manual_row[conversion], "N");
 
     let conflicting = dir.join("conflicting.csv");
     fs::write(

@@ -48,6 +48,9 @@ pub(crate) fn convertir_bytes(
     {
         return Err("voucher has empty or duplicate columns".into());
     }
+    if headers.iter().any(|header| header == "voucher_conversion") {
+        return Err("voucher_conversion is reserved for conversion metadata".into());
+    }
     if ["currency", "mn_amount", "us_amount"]
         .iter()
         .any(|name| headers.iter().any(|header| header == *name))
@@ -97,6 +100,7 @@ pub(crate) fn convertir_bytes(
             output_headers.push_field(header);
         }
     }
+    output_headers.push_field("voucher_conversion");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -120,6 +124,7 @@ pub(crate) fn convertir_bytes(
                 output_row.push_field(&row[column_index]);
             }
         }
+        output_row.push_field("S");
         writer.write_record(&output_row)?;
     }
     Ok(writer.into_inner()?)
@@ -139,6 +144,9 @@ pub fn convertir_detalle(
         .any(|header| header.is_empty() || !unique.insert(header))
     {
         return Err("voucher has empty or duplicate columns".into());
+    }
+    if headers.iter().any(|header| header == "voucher_conversion") {
+        return Err("voucher_conversion is reserved for conversion metadata".into());
     }
     if ["currency", "amount"]
         .iter()
@@ -174,6 +182,11 @@ pub fn convertir_detalle(
             return Err(format!("row {}: input must contain one dated voucher", index + 2).into());
         }
     }
+    let voucher_conversion = if rows.iter().any(|row| !row[conversion_type].is_empty()) {
+        "S"
+    } else {
+        "N"
+    };
 
     let metadata = [conversion_type, rate_date, rate_selection, exchange_rate];
     let mut output_headers = csv::StringRecord::new();
@@ -182,6 +195,7 @@ pub fn convertir_detalle(
             output_headers.push_field(header);
         }
     }
+    output_headers.push_field("voucher_conversion");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -280,6 +294,7 @@ pub fn convertir_detalle(
                 output_row.push_field(&row[column_index]);
             }
         }
+        output_row.push_field(voucher_conversion);
         writer.write_record(&output_row)?;
     }
     out.write_all(&writer.into_inner()?)?;

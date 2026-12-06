@@ -172,7 +172,11 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
     let states_out = dir.join("states-new.csv");
     let subjournals = dir.join("subjournals.csv");
     fs::write(&periods, "month,status\n").unwrap();
-    fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
+    fs::write(
+        &states,
+        "date,subjournal,voucher,status,finalized_hash,conversion\n",
+    )
+    .unwrap();
     fs::write(
         &journal,
         "date,subjournal,voucher,currency,account,side,amount\n",
@@ -207,6 +211,14 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
             "2025-01-15,01,000001,US,201,H,27.03\n",
         )
     );
+    let mut state_reader = csv::Reader::from_path(&states_out).unwrap();
+    let state_headers = state_reader.headers().unwrap().clone();
+    let conversion = state_headers
+        .iter()
+        .position(|header| header == "conversion")
+        .unwrap();
+    let state = state_reader.records().next().unwrap().unwrap();
+    assert_eq!(&state[conversion], "S");
 
     let missing_rate_voucher = dir.join("missing-rate.csv");
     fs::write(

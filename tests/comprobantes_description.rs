@@ -96,6 +96,11 @@ fn carries_the_voucher_description_into_situation_reports() {
         .position(|header| header == "description")
         .unwrap();
     assert_eq!(&state_row[description], "Compra enero, almacén");
+    let conversion = state_headers
+        .iter()
+        .position(|header| header == "conversion")
+        .unwrap();
+    assert_eq!(&state_row[conversion], "N");
 
     let report = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "situacion"])
@@ -121,7 +126,7 @@ fn carries_the_voucher_description_into_situation_reports() {
 }
 
 #[test]
-fn rejects_descriptions_that_cannot_be_preserved() {
+fn rejects_header_metadata_that_cannot_be_preserved() {
     let fixture = fixture();
     let description = "x".repeat(41);
     fs::write(
@@ -171,5 +176,24 @@ fn rejects_descriptions_that_cannot_be_preserved() {
     );
     assert!(!missing_column.status.success());
     assert!(String::from_utf8_lossy(&missing_column.stderr).contains("needs a description column"));
+
+    fs::write(
+        &fixture.voucher,
+        concat!(
+            "date,subjournal,voucher,voucher_conversion,currency,account,side,amount\n",
+            "2025-01-02,01,000001,S,MN,101,D,10.00\n",
+            "2025-01-02,01,000001,S,MN,201,H,10.00\n",
+        ),
+    )
+    .unwrap();
+    let missing_conversion = register(
+        &fixture,
+        "journal-no-conversion.csv",
+        "states-no-conversion.csv",
+    );
+    assert!(!missing_conversion.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing_conversion.stderr).contains("needs a conversion column")
+    );
     fs::remove_dir_all(fixture.dir).unwrap();
 }

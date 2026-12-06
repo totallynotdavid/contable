@@ -2018,7 +2018,11 @@ To store the voucher header description, add a `voucher_description` column.
 Repeat the same value on every detail row; it may contain at most 40
 characters. Registration removes this column from the journal details and stores
 its value in the state's `description` column. A nonempty description requires
-that column in the state CSV. Other extra state fields remain blank.
+that column in the state CSV. Conversion commands add `voucher_conversion`
+(`S` or `N`) to their output; registration stores it in the state's
+`conversion` column. An `S` value requires that state column. If no conversion
+metadata is supplied, registration writes `N` when the state schema has that
+column. Other extra state fields remain blank.
 
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
@@ -2034,9 +2038,9 @@ amounts count as zero; both amounts cannot be zero on one row. The command
 expands each nonzero amount to a native journal row in `MN` or `US` and does not
 calculate an exchange conversion. It validates the combined journal, adds a
 `P` row to the state CSV, and writes both results to new files. It rejects
-duplicate voucher keys and dates in closed months. The pending row keeps any
-extra state columns blank. Output paths must be distinct from each other and
-from every input path.
+duplicate voucher keys and dates in closed months. It sets `conversion` to `N`
+when that state column exists; other extra state columns remain blank. Output
+paths must be distinct from each other and from every input path.
 
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate:
@@ -2061,8 +2065,9 @@ contable comprobantes convertir MN C 3.75 voucher-single-currency.csv \
 ```
 
 The input keeps the journal's detail columns except `currency`; its single
-`amount` column is replaced with `mn_amount,us_amount` in the output. All rows
-must belong to the same dated voucher. The native rate convention is moneda
+`amount` column is replaced with `mn_amount,us_amount` in the output, followed
+by `voucher_conversion=S`. All rows must belong to the same dated voucher. The
+native rate convention is moneda
 nacional per US dollar: MN amounts divide by the rate and US amounts multiply
 by it. Results round to cents, with half values away from zero. The manual's
 page 107 describes multiplication for MN-to-US conversion, which conflicts
@@ -2097,8 +2102,10 @@ explicit. `C` reads its custom rate from `exchange_rate`. A blank
 selected, `mn_amount` must be nonzero and `us_amount` must be blank or zero.
 The command applies the same MN-per-US rate convention and cent rounding as
 the standard-with-conversion path, then removes the per-line rate fields from
-the registration template. Voucher state still does not retain those fields;
-legacy calculation parity remains unverified.
+the registration template. It adds `voucher_conversion=S` when at least one
+line uses a conversion type, or `N` when every line is entered manually. The
+registrar stores this flag in the voucher state. It does not retain the rate or
+per-line conversion parameters; legacy calculation parity remains unverified.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use
@@ -2315,8 +2322,10 @@ contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
 currency with `debit_total` and `credit_total`; pending vouchers can have
 different totals. A pending status with no detail has blank currency and totals.
 The `description` and `conversion` columns come from matching state fields when
-present. Registration stores `voucher_description` as `description` but does not
-capture the conversion flag or rate. Finalized vouchers must match their stored
+present. Registration stores `voucher_description` as `description` and the
+conversion commands' `voucher_conversion` flag as `conversion`. Missing or
+blank conversion state displays `N`. Registration does not capture the rate or
+per-line conversion parameters. Finalized vouchers must match their stored
 detail hash and balance by currency. This checks native CSV integrity and does
 not establish screen-level parity with Concar.
 
