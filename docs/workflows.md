@@ -52,23 +52,42 @@ Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
 The manual says not to modify existing types; native type editing and deletion
 are not implemented.
 
-Import and maintain areas from Table 26:
+Import area and area-group catalogs from Table General:
 
 ```sh
 contable areas importar CTG.csv > areas.csv
+contable areas grupos importar CTG.csv > area-groups.csv
+```
+
+The Table 26 importer separates the final three-character Table 91 key from
+the fixed-width area description when it matches an imported group. Maintain an
+area's group through its Table 26 entry:
+
+```sh
+contable areas asignar-grupo areas.csv area-groups.csv 003 101 > areas-grouped.csv
+contable areas asignar-grupo areas-grouped.csv area-groups.csv 003 - > areas-ungrouped.csv
+```
+
+`-` clears the assignment. Table 91 is read-only in the legacy manual, so its
+native command only imports the catalog. Continue maintaining areas from Table 26:
+
+```sh
 contable areas listar areas.csv [QUERY]
 contable areas agregar areas.csv 003 "Administración" > areas-new.csv
 contable areas modificar areas-new.csv 003 "Operaciones" > areas-updated.csv
 contable areas eliminar areas-updated.csv journal.csv 003 > areas-deleted.csv
 ```
 
-The importer keeps active `TCOD=26` rows as `code,name`. Area codes are used by
-the journal `area` field and the cost-by-area reports. Codes contain one to
-three ASCII letters or digits, matching the Table 26 key length, and names
-contain at most 60 characters. Add and modify write new CSV output. Deletion
-checks the supplied journal for area references; combine all relevant years in
-that file. Table 91 area-group references are not yet part of the native data
-model, so legacy deletion parity remains partial.
+Area catalogs use `code,name,group_code`; the read and report commands also
+accept the earlier two-column `code,name` format. `group_code` is empty for an
+unassigned area. Area codes contain one to three ASCII letters or digits,
+matching the Table 26 key length, and names contain at most 60 characters. Add
+creates an unassigned area, while modify preserves its group. Group assignment
+requires a code present in the imported Table 91 catalog. Area codes are used by
+the journal `area` field and the cost-by-area reports. Deletion checks the
+supplied journal for area references; combine all relevant years in that file.
+The Table 91 labels and Table 26 links are now represented, while the
+income-and-expense-by-area report and legacy screen behavior remain open.
 
 Emit one general table or every active table row from the same CTG export:
 

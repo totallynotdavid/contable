@@ -29,8 +29,13 @@ fn imports_and_maintains_table_26_areas_with_journal_reference_protection() {
         &ctg,
         concat!(
             "_deleted,TCOD,TCLAVE,TDESCRI,TDATE,THORA\n",
-            "false,26,001,Administración,20231126,03:57\n",
+            "false,91,000,APERTURA,20231126,03:57\n",
+            "false,91,101,INGRESOS,20231126,03:57\n",
+            "false,91,201,EGRESOS,20231126,03:57\n",
+            "true,91,999,Deleted,20231126,03:57\n",
+            "false,26,001,Administración   000,20231126,03:57\n",
             "false,26,002,Operaciones,20231126,03:57\n",
+            "false,26,010,Cobranza a clientes   101,20231126,03:57\n",
             "false,02,01,Compras,20231126,03:57\n",
             "true,26,999,Deleted,20231126,03:57\n"
         ),
@@ -44,17 +49,25 @@ fn imports_and_maintains_table_26_areas_with_journal_reference_protection() {
         String::from_utf8_lossy(&imported.stderr)
     );
     assert_eq!(
-        String::from_utf8(imported.stdout).unwrap(),
-        "code,name\n001,Administración\n002,Operaciones\n"
+        String::from_utf8_lossy(&imported.stdout),
+        "code,name,group_code\n001,Administración,000\n002,Operaciones,\n010,Cobranza a clientes,101\n"
     );
-    fs::write(&areas, "code,name\n001,Administración\n002,Operaciones\n").unwrap();
+    let groups = cli(&["areas", "grupos", "importar", ctg.to_str().unwrap()]);
+    assert!(groups.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&groups.stdout),
+        "code,name\n000,APERTURA\n101,INGRESOS\n201,EGRESOS\n"
+    );
+    let groups_path = dir.join("groups.csv");
+    fs::write(&groups_path, &groups.stdout).unwrap();
+    fs::write(&areas, &imported.stdout).unwrap();
     let original = fs::read(&areas).unwrap();
 
     let listed = cli(&["areas", "listar", areas.to_str().unwrap(), "admin"]);
     assert!(listed.status.success());
     assert_eq!(
         String::from_utf8(listed.stdout).unwrap(),
-        "code,name\n001,Administración\n"
+        "code,name,group_code\n001,Administración,000\n"
     );
 
     let added = cli(&[
@@ -67,6 +80,7 @@ fn imports_and_maintains_table_26_areas_with_journal_reference_protection() {
     assert!(added.status.success());
     assert_eq!(fs::read(&areas).unwrap(), original);
     assert!(String::from_utf8_lossy(&added.stdout).contains("003,Almacén"));
+    assert!(String::from_utf8_lossy(&added.stdout).contains("003,Almacén,"));
     let duplicate = cli(&[
         "areas",
         "agregar",
@@ -98,6 +112,37 @@ fn imports_and_maintains_table_26_areas_with_journal_reference_protection() {
     assert!(modified.status.success());
     assert!(String::from_utf8_lossy(&modified.stdout).contains("003,Depósito"));
     fs::write(&areas, &modified.stdout).unwrap();
+
+    let assigned = cli(&[
+        "areas",
+        "asignar-grupo",
+        areas.to_str().unwrap(),
+        groups_path.to_str().unwrap(),
+        "003",
+        "201",
+    ]);
+    assert!(assigned.status.success());
+    assert!(String::from_utf8_lossy(&assigned.stdout).contains("003,Depósito,201"));
+    let unknown_group = cli(&[
+        "areas",
+        "asignar-grupo",
+        areas.to_str().unwrap(),
+        groups_path.to_str().unwrap(),
+        "003",
+        "999",
+    ]);
+    assert!(!unknown_group.status.success());
+    let cleared = cli(&[
+        "areas",
+        "asignar-grupo",
+        areas.to_str().unwrap(),
+        groups_path.to_str().unwrap(),
+        "003",
+        "-",
+    ]);
+    assert!(cleared.status.success());
+    assert!(String::from_utf8_lossy(&cleared.stdout).contains("003,Depósito,"));
+    fs::write(&areas, &assigned.stdout).unwrap();
 
     fs::write(
         &journal,

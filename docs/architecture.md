@@ -474,9 +474,10 @@ ordering. Recovered code filters on `DFECCOM2`, which the legacy report labels
 as document date. The [Typst report](../reports/ctpvc01.typ) marks the
 workpaper partial; legacy summary grouping, amount presentation, and layout
 parity remain unverified.
-[areas.rs](../src/contabilidad/areas.rs) imports and maintains active Table 26
-rows as a native area catalog, and prevents deletion of areas used by the
-supplied journal. Table 91 area-group references are not represented yet.
+[areas.rs](../src/contabilidad/areas.rs) imports the Table 91 area-group catalog
+and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
+the native area catalog. Cost-area reports load area names through the same
+module, and deletion checks supplied journal references.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
