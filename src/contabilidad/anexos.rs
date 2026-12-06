@@ -125,6 +125,30 @@ pub(crate) fn load_names(
         .collect())
 }
 
+pub(crate) struct ClientReportIdentity {
+    pub(crate) name: String,
+    pub(crate) ruc: String,
+}
+
+pub(crate) fn load_client_report_identities(
+    data: &[u8],
+) -> Result<BTreeMap<String, ClientReportIdentity>, Box<dyn Error>> {
+    Ok(parse(data)?
+        .records
+        .into_values()
+        .filter(|annex| annex.kind == "C")
+        .map(|annex| {
+            (
+                annex.code,
+                ClientReportIdentity {
+                    name: annex.name,
+                    ruc: annex.ruc,
+                },
+            )
+        })
+        .collect())
+}
+
 fn write_types(types: Types, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(TYPE_HEADERS)?;
