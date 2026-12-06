@@ -556,12 +556,35 @@ typst compile --root / --input data=libro-inventarios-3-3.csv \
 Choose a consolidated month, inclusive account range, currency `MN` or `US`,
 extended-company-name flag, and `RESUMEN` or `DETALLADO`. Detailed mode groups
 the selected client-annex accounts by client and emits the signed balance;
-summary mode emits signed balances by chart account. The report uses an
-11-digit RUC as document number and displays document type `6` for that shape.
-This mapping and summary grouping are not established as exact legacy rules.
+summary mode emits signed balances by chart account. The report uses the annex
+RUC as document number and displays document type `1` for an eight-digit
+number or `6` for an eleven-digit number. This mapping and summary grouping
+are not established as exact legacy rules.
 Both outputs are partial. Append a cost-center CSV before `--references` when
 the journal uses centers; the annex CSV is required for client identity, and
 the document-type CSV may be `-` when it is not needed for consolidation.
+
+Create the Format 3.4 shareholder and personnel balance workpaper:
+
+```sh
+contable ctlibr34 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 141101 142202 MN N DETALLADO \
+  --references annexes.csv document-types.csv > libro-inventarios-3-4.csv
+typst compile --root / --input data=libro-inventarios-3-4.csv \
+  --input month=2025-03 --input currency=MN --input mode=DETALLADO \
+  --input company="Example Company" \
+  reports/ctlibr34.typ libro-inventarios-3-4.pdf
+```
+
+The command uses the same period, range, currency, extended-name, and
+summary/detail filters as Format 3.3. It includes chart accounts in the range
+that have an annex type configured, then matches each movement to that annex
+type and code. Eight-digit identifiers display document type `1`; eleven-digit
+identifiers display type `6`. The manual shows those types for DNI and RUC but
+does not define every identifier mapping or summary grouping. The report is
+partial pending those comparisons. Use `--references ANNEXES DOCUMENT_TYPES`
+after an optional cost-center CSV; pass `-` for document types when
+consolidation does not need them.
 
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 

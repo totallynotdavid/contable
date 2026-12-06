@@ -599,12 +599,16 @@ account totals and bank-detail balances in the selected currency.
 [ctlibr32.typ](../reports/ctlibr32.typ) renders the Format 3.2 workpaper with
 the extended-company-name option. Bank detail allocation and legacy layout
 remain unverified.
-[ctlibr33.rs](../src/contabilidad/ctlibr33.rs) selects consolidated balances
-from chart accounts configured with client annex type `C`. Summary mode emits
-account balances; detailed mode accumulates journal balances by client annex.
-[anexos.rs](../src/contabilidad/anexos.rs) supplies client names and RUC values.
-[ctlibr33.typ](../reports/ctlibr33.typ) renders the Format 3.3 workpaper.
-Exact summary grouping and document identity mapping remain unverified.
+[libro_inventarios_auxiliares.rs](../src/contabilidad/libro_inventarios_auxiliares.rs)
+joins consolidated account balances to annex identities and emits the shared
+CSV for Formats 3.3 and 3.4. [ctlibr33.rs](../src/contabilidad/ctlibr33.rs)
+selects accounts configured with client annex type `C`; [ctlibr34.rs](../src/contabilidad/ctlibr34.rs)
+selects accounts with configured annex types. Summary mode emits account
+balances; detailed mode accumulates journal balances by annex type and code.
+[anexos.rs](../src/contabilidad/anexos.rs) supplies annex names and identity
+numbers. The [Format 3.3](../reports/ctlibr33.typ) and
+[Format 3.4](../reports/ctlibr34.typ) Typst reports mark grouping and document
+identity mapping as partial.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
