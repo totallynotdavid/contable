@@ -115,7 +115,7 @@ const JOURNAL_VOUCHER_FIELDS: [&str; 15] = [
     "sequence",
 ];
 
-type Row = HashMap<String, String>;
+pub(crate) type Row = HashMap<String, String>;
 
 pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
@@ -442,6 +442,7 @@ pub fn generar(
             &account_settings,
             &annex_keys,
             &document_types,
+            &document_types,
             &cost_centers,
             &areas,
             &header,
@@ -453,6 +454,7 @@ pub fn generar(
             side,
             &sequence,
             true,
+            false,
         )?;
         writer.write_record(row)?;
         sequence += 1;
@@ -490,6 +492,7 @@ pub fn generar(
             &account_settings,
             &annex_keys,
             &document_types,
+            &document_types,
             &cost_centers,
             &areas,
             &header,
@@ -501,6 +504,7 @@ pub fn generar(
             tax_side,
             &sequence,
             false,
+            false,
         )?;
         writer.write_record(row)?;
         sequence += 1;
@@ -509,12 +513,13 @@ pub fn generar(
     Ok(())
 }
 
-fn make_line(
+pub(crate) fn make_line(
     columns: &HashMap<String, usize>,
     headers: &csv::StringRecord,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     annexes: &HashSet<(String, String)>,
     document_types: &BTreeMap<String, String>,
+    bank_document_types: &BTreeMap<String, String>,
     cost_centers: &BTreeMap<String, String>,
     areas: &BTreeMap<String, String>,
     header: &Row,
@@ -526,6 +531,7 @@ fn make_line(
     expected_side: &str,
     sequence: &usize,
     generated_line: bool,
+    allow_bank_reconciliation: bool,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let account_code = detail
         .get("account")
@@ -537,7 +543,7 @@ fn make_line(
     if account.kind == "X" || account.registration_mode == "A" {
         return Err(format!("account {account_code} cannot be entered manually").into());
     }
-    if account.bank_reconciliation == "S" {
+    if account.bank_reconciliation == "S" && !allow_bank_reconciliation {
         return Err(format!(
             "bank-reconciliation account {account_code} is not supported by CTMOVI09"
         )
@@ -660,7 +666,12 @@ fn make_line(
             set_required(columns, &mut row, field, value)?;
         }
         let (doc_type, doc_number, doc_date) = required_reference(&row, columns, account_code)?;
-        if !document_types.contains_key(doc_type)
+        let reference_types = if account.bank_reconciliation == "S" {
+            bank_document_types
+        } else {
+            document_types
+        };
+        if !reference_types.contains_key(doc_type)
             || !comprobantes::valid_date(doc_date)
             || doc_number.is_empty()
         {
@@ -711,7 +722,12 @@ fn make_line(
             value_from_row(&row, columns, "document_reference_2_number"),
             value_from_row(&row, columns, "document_reference_2_date"),
         );
-        if !document_types.contains_key(doc_type)
+        let reference_types = if account.bank_reconciliation == "S" {
+            bank_document_types
+        } else {
+            document_types
+        };
+        if !reference_types.contains_key(doc_type)
             || doc_number.is_empty()
             || !comprobantes::valid_date(doc_date)
         {

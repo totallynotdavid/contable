@@ -47,6 +47,7 @@ pub mod ctlibr52;
 pub mod ctlibr61;
 pub mod ctmovi09;
 pub mod ctmovi12;
+pub mod ctmovi45;
 pub mod ctple;
 pub mod ctple51;
 pub mod ctple52;
