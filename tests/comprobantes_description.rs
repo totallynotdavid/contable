@@ -126,7 +126,7 @@ fn carries_the_voucher_description_into_situation_reports() {
 }
 
 #[test]
-fn rejects_header_metadata_that_cannot_be_preserved() {
+fn validates_header_metadata_and_adds_missing_state_fields() {
     let fixture = fixture();
     let description = "x".repeat(41);
     fs::write(
@@ -157,7 +157,10 @@ fn rejects_header_metadata_that_cannot_be_preserved() {
 
     fs::write(
         &fixture.states,
-        "date,subjournal,voucher,status,finalized_hash\n",
+        concat!(
+            "date,subjournal,voucher,status,finalized_hash\n",
+            "2025-01-01,01,000000,P,\n",
+        ),
     )
     .unwrap();
     fs::write(
@@ -169,14 +172,38 @@ fn rejects_header_metadata_that_cannot_be_preserved() {
         ),
     )
     .unwrap();
-    let missing_column = register(
+    let legacy_state = register(
         &fixture,
         "journal-no-description.csv",
         "states-no-description.csv",
     );
-    assert!(!missing_column.status.success());
-    assert!(String::from_utf8_lossy(&missing_column.stderr).contains("needs a description column"));
+    assert!(
+        legacy_state.status.success(),
+        "{}",
+        String::from_utf8_lossy(&legacy_state.stderr)
+    );
+    let mut state_reader =
+        csv::Reader::from_path(fixture.dir.join("states-no-description.csv")).unwrap();
+    let state_headers = state_reader.headers().unwrap().clone();
+    let description = state_headers
+        .iter()
+        .position(|header| header == "description")
+        .unwrap();
+    let states = state_reader
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert_eq!(&states[0][description], "");
+    assert_eq!(&states[1][description], "Purchase");
 
+    fs::write(
+        &fixture.states,
+        concat!(
+            "date,subjournal,voucher,status,finalized_hash\n",
+            "2025-01-01,01,000000,P,\n",
+        ),
+    )
+    .unwrap();
     fs::write(
         &fixture.voucher,
         concat!(
@@ -186,14 +213,28 @@ fn rejects_header_metadata_that_cannot_be_preserved() {
         ),
     )
     .unwrap();
-    let missing_conversion = register(
+    let legacy_conversion = register(
         &fixture,
         "journal-no-conversion.csv",
         "states-no-conversion.csv",
     );
-    assert!(!missing_conversion.status.success());
     assert!(
-        String::from_utf8_lossy(&missing_conversion.stderr).contains("needs a conversion column")
+        legacy_conversion.status.success(),
+        "{}",
+        String::from_utf8_lossy(&legacy_conversion.stderr)
     );
+    let mut state_reader =
+        csv::Reader::from_path(fixture.dir.join("states-no-conversion.csv")).unwrap();
+    let state_headers = state_reader.headers().unwrap().clone();
+    let conversion = state_headers
+        .iter()
+        .position(|header| header == "conversion")
+        .unwrap();
+    let states = state_reader
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert_eq!(&states[0][conversion], "");
+    assert_eq!(&states[1][conversion], "S");
     fs::remove_dir_all(fixture.dir).unwrap();
 }

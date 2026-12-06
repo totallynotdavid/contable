@@ -568,28 +568,30 @@ fn agregar_estado_pendiente(
     conversion: Option<&str>,
 ) -> Result<(Vec<u8>, String, String), Box<dyn Error>> {
     let mut state_reader = csv::Reader::from_reader(state_data);
-    let state_headers = state_reader.headers()?.clone();
+    let mut state_headers = state_reader.headers()?.clone();
     let state_date = column(&state_headers, "date")?;
     let state_subjournal = column(&state_headers, "subjournal")?;
     let state_voucher = column(&state_headers, "voucher")?;
     let state_status = column(&state_headers, "status")?;
     let state_hash = column(&state_headers, "finalized_hash")?;
-    let state_description = state_headers
+    let mut state_description = state_headers
         .iter()
         .position(|header| header == "description");
-    let state_conversion = state_headers
+    let mut state_conversion = state_headers
         .iter()
         .position(|header| header == "conversion");
-    if description.is_some_and(|value| !value.is_empty()) && state_description.is_none() {
-        return Err("state CSV needs a description column to keep voucher_description".into());
+    if description.is_some() && state_description.is_none() {
+        state_headers.push_field("description");
+        state_description = Some(state_headers.len() - 1);
     }
-    if conversion == Some("S") && state_conversion.is_none() {
-        return Err("state CSV needs a conversion column to keep voucher_conversion".into());
+    if conversion.is_some() && state_conversion.is_none() {
+        state_headers.push_field("conversion");
+        state_conversion = Some(state_headers.len() - 1);
     }
     let mut keys = HashSet::new();
     let mut state_rows = Vec::new();
     for row in state_reader.records() {
-        let row = row?;
+        let mut row = row?;
         let key = (
             row[state_subjournal].to_owned(),
             row[state_voucher].to_owned(),
@@ -607,6 +609,9 @@ fn agregar_estado_pendiente(
         }
         if !keys.insert(key) {
             return Err("duplicate voucher status".into());
+        }
+        while row.len() < state_headers.len() {
+            row.push_field("");
         }
         state_rows.push(row);
     }

@@ -2017,12 +2017,13 @@ currencies; each currency group must balance independently.
 To store the voucher header description, add a `voucher_description` column.
 Repeat the same value on every detail row; it may contain at most 40
 characters. Registration removes this column from the journal details and stores
-its value in the state's `description` column. A nonempty description requires
-that column in the state CSV. Conversion commands add `voucher_conversion`
+its value in the state's `description` column, adding that state column when
+needed. Conversion commands add `voucher_conversion`
 (`S` or `N`) to their output; registration stores it in the state's
-`conversion` column. An `S` value requires that state column. If no conversion
-metadata is supplied, registration writes `N` when the state schema has that
-column. Other extra state fields remain blank.
+`conversion` column, adding that state column when needed. Existing state rows
+receive blank values in new metadata columns. If no conversion metadata is
+supplied, registration writes `N` when the state schema has that column. Other
+extra state fields remain blank.
 
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
