@@ -73,6 +73,16 @@ fn parse(data: &[u8]) -> Result<DocumentTypes, Box<dyn Error>> {
     Ok(types)
 }
 
+pub(crate) fn load_names(
+    path: &Path,
+    table_filter: &str,
+) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    Ok(parse(&fs::read(path)?)?
+        .into_iter()
+        .filter_map(|((table, code), (name, _))| (table == table_filter).then_some((code, name)))
+        .collect())
+}
+
 pub(crate) fn load_keys(data: &[u8]) -> Result<HashSet<(String, String)>, Box<dyn Error>> {
     Ok(parse(data)?.into_keys().collect())
 }

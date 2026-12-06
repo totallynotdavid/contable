@@ -175,3 +175,5 @@
   table.hline(stroke: 0.6pt),
   ..total-cells("Total general", general-totals.first()),
 )
+#v(6pt)
+#text(size: 7pt)[Trabajo parcial: los signos, la selección exacta de glosa y la presentación no se han comparado con resultados de CONCAR.]

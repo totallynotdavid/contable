@@ -51,13 +51,17 @@ fn imports_accounts_and_checks_a_native_journal() {
     let imported = command("import-accounts", &[&old]);
     assert!(imported.status.success());
     let mut imported_csv = csv::Reader::from_reader(imported.stdout.as_slice());
+    let imported_headers = imported_csv.headers().unwrap().clone();
     assert_eq!(
-        imported_csv.headers().unwrap(),
+        &imported_headers,
         &csv::StringRecord::from(vec![
             "code",
             "name",
             "type",
             "requires_cost_center",
+            "registration_mode",
+            "debit_destination",
+            "credit_destination",
             "balance_level",
             "annex_type",
             "reference_annex_type",
@@ -85,12 +89,13 @@ fn imports_accounts_and_checks_a_native_journal() {
     assert_eq!(&imported_account[0], "101");
     assert_eq!(&imported_account[1], "Caja");
     assert_eq!(&imported_account[2], "A");
-    assert_eq!(&imported_account[4], "1");
+    let balance_level = control_index(&imported_headers, "balance_level");
+    assert_eq!(&imported_account[balance_level], "1");
     assert!(
         imported_account
             .iter()
-            .skip(5)
-            .all(|value| value.is_empty())
+            .enumerate()
+            .all(|(index, value)| index < 5 || index == balance_level || value.is_empty())
     );
     fs::write(&accounts, imported.stdout).unwrap();
     let header = "date,subjournal,voucher,currency,account,side,amount\n";
@@ -327,7 +332,7 @@ fn imports_and_configures_chart_reference_controls() {
             .contains("balance levels 2 and 3 require an annex type")
     );
 
-    let invalid_area = Command::new(env!("CARGO_BIN_EXE_contable"))
+    let area_for_cost_report = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args([
             "plan-cuentas",
             "configurar-control",
@@ -349,11 +354,21 @@ fn imports_and_configures_chart_reference_controls() {
         ])
         .output()
         .unwrap();
-    assert_eq!(invalid_area.status.code(), Some(1));
-    assert!(invalid_area.stdout.is_empty());
     assert!(
-        String::from_utf8_lossy(&invalid_area.stderr)
-            .contains("area setting is only valid for element 10 accounts")
+        area_for_cost_report.status.success(),
+        "{}",
+        String::from_utf8_lossy(&area_for_cost_report.stderr)
+    );
+    let mut area_accounts = csv::Reader::from_reader(area_for_cost_report.stdout.as_slice());
+    let area_headers = area_accounts.headers().unwrap().clone();
+    let area_row = area_accounts
+        .records()
+        .map(Result::unwrap)
+        .find(|row| &row[control_index(&area_headers, "code")] == "201")
+        .unwrap();
+    assert_eq!(
+        &area_row[control_index(&area_headers, "requires_area")],
+        "S"
     );
     fs::remove_dir_all(dir).unwrap();
 }

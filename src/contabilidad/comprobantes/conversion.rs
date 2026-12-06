@@ -25,11 +25,21 @@ pub fn convertir(
     tipo: TipoConversion<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let data = fs::read(voucher)?;
+    let converted = convertir_bytes(&data, moneda_origen, tipo)?;
+    out.write_all(&converted)?;
+    Ok(())
+}
+
+pub(crate) fn convertir_bytes(
+    data: &[u8],
+    moneda_origen: &str,
+    tipo: TipoConversion<'_>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
     if !matches!(moneda_origen, "MN" | "US") {
         return Err("source currency must be MN or US".into());
     }
-    let data = fs::read(voucher)?;
-    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut unique = HashSet::new();
     if headers
@@ -112,9 +122,7 @@ pub fn convertir(
         }
         writer.write_record(&output_row)?;
     }
-    let converted = writer.into_inner()?;
-    out.write_all(&converted)?;
-    Ok(())
+    Ok(writer.into_inner()?)
 }
 
 pub fn convertir_detalle(

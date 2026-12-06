@@ -17,12 +17,25 @@ fn renders_selected_live_accounts() {
     fs::create_dir(&dir).unwrap();
     let data = dir.join("accounts.csv");
     let pdf = dir.join("report.pdf");
-    fs::write(&data, "_deleted,PCUENTA,PDESCRI\nfalse,101,Caja\ntrue,102,Deleted\nfalse,103,Bancos\nfalse,200,Outside\n").unwrap();
+    fs::write(
+        &data,
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PVNIVEL,PVANEXO,PVCENCOS,PVDOCREF,PFORBAL\nfalse,101,Caja,A,1,0,N,N,10\ntrue,102,Deleted,A,1,0,N,N,10\nfalse,103,Bancos,A,2,0,S,S,10\nfalse,200,Outside,P,1,,,N,20\n",
+    )
+    .unwrap();
     let template = format!("{}/reports/plan-de-cuentas.typ", env!("CARGO_MANIFEST_DIR"));
     let result = Command::new("typst")
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
-        .args(["--input", "start=101", "--input", "end=103"])
+        .args([
+            "--input",
+            "start=101",
+            "--input",
+            "end=103",
+            "--input",
+            "help=S",
+            "--input",
+            "spacing=2",
+        ])
         .arg(template)
         .arg(&pdf)
         .output()
@@ -40,12 +53,28 @@ fn renders_selected_live_accounts() {
     assert!(text.status.success());
     let text = String::from_utf8(text.stdout).unwrap();
     assert!(text.contains("Caja") && text.contains("Bancos"));
+    assert!(text.contains("Ayuda del plan de cuentas") && text.contains("A: activo"));
+    assert!(text.contains("Nivel saldo: 1") && text.contains("Anexo: 0"));
+    assert!(text.contains("Centro costo: No") && text.contains("Balance: 10"));
     assert!(!text.contains("Deleted") && !text.contains("Outside"));
-    fs::write(&data, "code,name\n101,Caja\n103,Bancos\n200,Outside\n").unwrap();
+    fs::write(
+        &data,
+        "code,name,type,balance_level,annex_type,requires_cost_center,requires_document_reference,balance_sheet_format,debit_destination,credit_destination\n101,Caja,A,2,C,true,true,10,201,401\n103,Bancos,A,1,0,false,false,10,,\n200,Outside,P,1,,false,false,20,,\n",
+    )
+    .unwrap();
     let result = Command::new("typst")
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
-        .args(["--input", "start=101", "--input", "end=103"])
+        .args([
+            "--input",
+            "start=101",
+            "--input",
+            "end=103",
+            "--input",
+            "help=N",
+            "--input",
+            "spacing=1",
+        ])
         .arg(format!(
             "{}/reports/plan-de-cuentas.typ",
             env!("CARGO_MANIFEST_DIR")
@@ -65,5 +94,10 @@ fn renders_selected_live_accounts() {
         .unwrap();
     let text = String::from_utf8(text.stdout).unwrap();
     assert!(text.contains("Caja") && text.contains("Bancos") && !text.contains("Outside"));
+    assert!(text.contains("Nivel saldo: 2") && text.contains("Anexo: C"));
+    assert!(text.contains("Centro costo: Sí") && text.contains("Doc. ref.: Sí"));
+    assert!(text.contains("Cuenta cargo: 201") && text.contains("Cuenta abono: 401"));
+    assert!(text.contains("Balance: 10"));
+    assert!(!text.contains("Ayuda del plan de cuentas"));
     fs::remove_dir_all(dir).unwrap();
 }

@@ -23,9 +23,9 @@
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
 #let expected = (
-  "month", "currency", "center_start", "center_end", "sign_change", "cost_center",
-  "cost_center_name", "prior_debit", "prior_credit", "month_debit", "month_credit",
-  "current_debit", "current_credit",
+  "month", "currency", "center_start", "center_end", "sign_change", "scope",
+  "cost_center", "cost_center_name", "prior_debit", "prior_credit", "month_debit",
+  "month_credit", "current_debit", "current_credit",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
   panic("CSV columns do not match the CTCOST05 report")
@@ -37,8 +37,9 @@
   if row.slice(0, 5) != selection {
     panic("CSV contains a different month, currency or selection than requested")
   }
-  let (center, center-name) = row.slice(5, 7)
-  let amounts = row.slice(7)
+  if row.at(5) != "partial" { panic("CTCOST05 scope must be partial") }
+  let (center, center-name) = row.slice(6, 8)
+  let amounts = row.slice(8)
   if center.match(center-pattern) == none { panic("Invalid cost center") }
   if center < center-start or center > center-end {
     panic("CSV cost center is outside the selected range")
@@ -104,4 +105,4 @@
   )))
 }
 #v(6pt)
-#text(size: 7pt)[Hoja de trabajo nativa: el debe (D) y el haber (H) se muestran por separado. El saldo anterior acumula los movimientos del año anteriores al mes seleccionado; el saldo actual lo suma al movimiento del mes. Con cambio de signo todos los importes se muestran con signo contrario.]
+#text(size: 7pt)[Trabajo parcial: la paridad de cálculos y presentación con CONCAR no está verificada. El debe (D) y el haber (H) se muestran por separado. El saldo anterior acumula los movimientos del año anteriores al mes seleccionado; el saldo actual lo suma al movimiento del mes. Con cambio de signo todos los importes se muestran con signo contrario.]

@@ -139,6 +139,7 @@ fn validate_account_entries(
     let headers = reader.headers()?.clone();
     let account = column(&headers, "account")?;
     let cost_center = headers.iter().position(|name| name == "cost_center");
+    let area = headers.iter().position(|name| name == "area");
     for (i, row) in reader.records().enumerate() {
         let row = row?;
         let code = &row[account];
@@ -161,6 +162,10 @@ fn validate_account_entries(
         let center = cost_center.map(|index| &row[index]).unwrap_or("");
         if settings.requires_cost_center && center.is_empty() {
             return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
+        }
+        let area_code = area.map(|index| &row[index]).unwrap_or("");
+        if settings.requires_area == "S" && area_code.is_empty() {
+            return Err(format!("row {}: account {code} requires an area", i + 2).into());
         }
         if !center.is_empty() {
             if !settings.requires_cost_center {
@@ -216,9 +221,10 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     .iter()
     .map(|name| column(&headers, name))
     .collect::<Result<_, _>>()?;
+    let area = headers.iter().position(|name| name == "area");
     let mut out = csv::Writer::from_writer(Vec::new());
     out.write_record([
-        "_deleted", "DSUBDIA", "DCOMPRO", "DCODMON", "DCUENTA", "DDH", "DIMPORT",
+        "_deleted", "DSUBDIA", "DCOMPRO", "DCODMON", "DCUENTA", "DDH", "DIMPORT", "DAREA",
     ])?;
     let mut dates = HashMap::new();
     for (i, row) in reader.records().enumerate() {
@@ -242,6 +248,7 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
             &row[cols[4]],
             &row[cols[5]],
             &row[cols[6]],
+            area.map(|index| &row[index]).unwrap_or(""),
         ])?;
     }
     Ok(out.into_inner()?)

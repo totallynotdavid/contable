@@ -54,7 +54,7 @@ fn imports_and_configures_payment_method_and_tax_rate_settings() {
     let types = dir.join("annex-types.csv");
     fs::write(
         &legacy,
-        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PTASA,PVMEDPAG\nfalse,422101,Detraction,P,1,S\nfalse,401101,Perception,P,2,N\nfalse,10101,Caja,A,,\n",
+        "_deleted,PCUENTA,PDESCRI,PVTIPCTA,PTASA,PVMEDPAG\nfalse,422101,Detraction,P,1,S\nfalse,401101,Perception,P,2,N\nfalse,10101,Caja,A,,\nfalse,10102,Caja no tax,A,0,N\n",
     )
     .unwrap();
     let imported = Command::new(env!("CARGO_BIN_EXE_contable"))
@@ -77,6 +77,8 @@ fn imports_and_configures_payment_method_and_tax_rate_settings() {
     assert_eq!(&rows[1][column("requires_payment_method")], "N");
     assert_eq!(&rows[2][column("tax_rate_type")], "");
     assert_eq!(&rows[2][column("requires_payment_method")], "");
+    assert_eq!(&rows[3][column("tax_rate_type")], "");
+    assert_eq!(&rows[3][column("requires_payment_method")], "N");
     fs::write(&accounts, imported.stdout).unwrap();
     fs::write(&types, "code,name\n").unwrap();
 

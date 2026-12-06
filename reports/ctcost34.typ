@@ -10,37 +10,35 @@
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #let center-start = sys.inputs.at("center-start", default: "")
 #let center-end = sys.inputs.at("center-end", default: "")
-#let center-title = sys.inputs.at("center-title", default: "")
+#let center-level = sys.inputs.at("center-level", default: none)
 #let center-pattern = regex("^[A-Za-z0-9]{1,6}$")
-#let by-range = center-start != "" or center-end != ""
-#if by-range {
-  if center-title != "" { panic("Select a cost-center range or a title, not both") }
-  if center-start.match(center-pattern) == none { panic("Invalid starting cost center") }
-  if center-end.match(center-pattern) == none { panic("Invalid ending cost center") }
-} else if center-title.match(regex("^[A-Za-z0-9]{2,6}$")) == none {
-  panic("Provide center-start and center-end, or a center-title of two to six characters")
-}
-#let selection = (center-start, center-end, center-title)
+#if center-start.match(center-pattern) == none { panic("Invalid starting cost center") }
+#if center-end.match(center-pattern) == none { panic("Invalid ending cost center") }
+#if center-level == none { panic("Provide center-level as 1–5") }
+#if center-level.match(regex("^[1-5]$")) == none { panic("Cost-center level must be 1–5") }
+#let selection = (center-start, center-end, center-level)
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
 #let expected = (
-  "through_month", "currency", "center_start", "center_end", "center_title", "rubric",
-  "rubric_name", "account", "account_name", "month", "debit", "credit",
+  "through_month", "currency", "center_start", "center_end", "center_level",
+  "cost_center", "cost_center_name", "rubric", "rubric_name", "account",
+  "account_name", "month", "debit", "credit",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
   panic("CSV columns do not match the CTCOST34 report")
 }
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
 #let month-pattern = regex("^[0-9]{4}-(0[1-9]|1[0-2])$")
-#let rubrics = (:)
+#let centers = (:)
 #for row in rows.slice(1) {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   if row.at(0) != month or row.at(1) != currency {
     panic("CSV contains a different month or currency than selected")
   }
   if row.slice(2, 5) != selection { panic("CSV contains a different cost-center selection") }
-  let (rubric, rubric-name, account, account-name, row-month, debit, credit) = row.slice(5)
+  let (center-code, center-name, rubric, rubric-name, account, account-name, row-month, debit, credit) = row.slice(5)
+  if center-code == "" { panic("Cost-center group code is required") }
   if rubric == "" { panic("Rubric code is required") }
   if account == "" { panic("Account code is required") }
   if row-month.match(month-pattern) == none or row-month.slice(0, 4) != year or int(row-month.slice(5)) > last-month {
@@ -49,7 +47,9 @@
   for amount in (debit, credit) {
     if amount.match(amount-pattern) == none { panic("Invalid cost amount " + amount) }
   }
-  let group = rubrics.at(rubric, default: (name: rubric-name, accounts: (:)))
+  let center = centers.at(center-code, default: (name: center-name, rubrics: (:)))
+  if center.name != center-name { panic("Cost center " + center-code + " has more than one name") }
+  let group = center.rubrics.at(rubric, default: (name: rubric-name, accounts: (:)))
   if group.name != rubric-name { panic("Rubric " + rubric + " has more than one name") }
   let entry = group.accounts.at(account, default: (name: account-name, months: (:)))
   if entry.name != account-name { panic("Account " + account + " has more than one name") }
@@ -57,7 +57,8 @@
   if index in entry.months { panic("Duplicate CSV row for account " + account + " in " + row-month) }
   entry.months.insert(index, (decimal(debit), decimal(credit)))
   group.accounts.insert(account, entry)
-  rubrics.insert(rubric, group)
+  center.rubrics.insert(rubric, group)
+  centers.insert(center-code, center)
 }
 #let months = range(1, last-month + 1).map(str)
 #let labels = ("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic")
@@ -83,25 +84,37 @@
 #let column-count = 3 + months.len() + 1
 #let grand = (:)
 #let body = ()
-#for (rubric, group) in rubrics {
-  body.push(table.cell(colspan: column-count)[*#rubric #group.name*])
-  let subtotal = (:)
-  for (account, entry) in group.accounts {
-    body += pair-rows(account, entry.name, entry.months)
-    subtotal = add(subtotal, entry.months)
+#for (center-code, center) in centers {
+  let center-label = if center.name == "" {
+    "Centro " + center-code
+  } else {
+    "Centro " + center-code + " " + center.name
   }
-  body.push(table.hline(stroke: 0.4pt))
-  body += pair-rows([], [Total rubro #rubric], subtotal, emphasis: true)
-  grand = add(grand, subtotal)
+  body.push(table.cell(colspan: column-count)[*#center-label*])
+  let center-total = (:)
+  for (rubric, group) in center.rubrics {
+    body.push(table.cell(colspan: column-count)[*#rubric #group.name*])
+    let subtotal = (:)
+    for (account, entry) in group.accounts {
+      body += pair-rows(account, entry.name, entry.months)
+      subtotal = add(subtotal, entry.months)
+    }
+    body.push(table.hline(stroke: 0.4pt))
+    body += pair-rows([], [Total rubro #rubric], subtotal, emphasis: true)
+    center-total = add(center-total, subtotal)
+  }
+  body.push(table.hline(stroke: 0.6pt))
+  body += pair-rows([], [Total centro #center-code], center-total, emphasis: true)
+  grand = add(grand, center-total)
 }
-#let selection-label = if by-range { [Centros: #center-start–#center-end] } else { [Título de centro de costo: #center-title] }
+#let selection-label = [Centros: #center-start–#center-end · nivel #center-level]
 #set document(title: "Consolidado por cuenta de centros de costo")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1.2cm))
 #set text(size: 7.5pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Consolidado por cuenta de centros de costo]]
 #align(center)[CTCOST34 · Al mes: #month · Moneda: #currency · #selection-label]
 #v(6pt)
-#if rubrics.len() == 0 {
+#if centers.len() == 0 {
   align(center)[No hay movimientos asignados a rubros de costo en la selección.]
 } else {
   layout(size => block(width: calc.min(size.width, 9cm + 1.9cm * (months.len() + 1)), table(
@@ -120,4 +133,4 @@
   )))
 }
 #v(6pt)
-#text(size: 7pt)[Hoja de trabajo nativa: debe (D) y haber (H) se muestran por separado. Los movimientos de cada centro de la selección se consolidan por rubro de la Tabla 12 y cuenta.]
+#text(size: 7pt)[Trabajo parcial: la paridad de cálculos y presentación con CONCAR no está verificada. Debe (D) y haber (H) se muestran por separado; los centros del rango se agrupan por prefijo al nivel seleccionado y se consolidan por rubro de la Tabla 12 y cuenta. La agrupación por prefijo es una interpretación nativa, no una regla de legado verificada.]

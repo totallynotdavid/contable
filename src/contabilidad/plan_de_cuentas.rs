@@ -28,6 +28,19 @@ pub(crate) struct AccountSettings {
     pub(crate) tax_rate_type: String,
 }
 
+pub(crate) struct ChartAccountLabel {
+    pub(crate) name: String,
+    pub(crate) reference_currency: String,
+}
+
+pub(crate) fn cost_center_enabled(value: &str, account: &str) -> Result<bool, Box<dyn Error>> {
+    match value.trim() {
+        "" | "false" | "N" => Ok(false),
+        "true" | "S" => Ok(true),
+        _ => Err(format!("invalid cost center setting for account {account}").into()),
+    }
+}
+
 impl AccountSettings {
     fn has_chart_controls(&self) -> bool {
         !self.balance_level.is_empty()
@@ -165,11 +178,6 @@ pub(crate) fn load_account_settings(
         if !matches!(requires_area.as_str(), "" | "S" | "N") {
             return Err(format!("invalid area setting for account {account}").into());
         }
-        if requires_area == "S" && !account.starts_with("10") {
-            return Err(
-                format!("area setting is only valid for element 10 account {account}").into(),
-            );
-        }
         let inflation_adjustment = inflation_adjustment
             .map(|index| row[index].to_owned())
             .unwrap_or_default();
@@ -286,6 +294,9 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
     }
     let cost_center = headers.iter().position(|header| header == "PVCENCOS");
     let controls = [
+        ("PVREGCTA", "registration_mode"),
+        ("PCTACAR", "debit_destination"),
+        ("PCTAABO", "credit_destination"),
         ("PVNIVEL", "balance_level"),
         ("PVANEXO", "annex_type"),
         ("PVANEXO2", "reference_annex_type"),
@@ -361,11 +372,19 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
                 }
             },
         ];
-        fields.extend(control_columns.iter().map(|index| {
-            index
-                .map(|i| row[i].trim_end().to_owned())
-                .unwrap_or_default()
-        }));
+        fields.extend(
+            controls
+                .iter()
+                .zip(&control_columns)
+                .map(|((_, native), index)| {
+                    let value = index.map(|i| row[i].trim_end()).unwrap_or_default();
+                    if *native == "tax_rate_type" && value == "0" {
+                        String::new()
+                    } else {
+                        value.to_owned()
+                    }
+                }),
+        );
         fields.extend(extra.iter().map(|(i, _)| row[*i].to_owned()));
         writer.write_record(fields)?;
     }
@@ -404,6 +423,53 @@ pub fn consultar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dy
     }
     writer.flush()?;
     Ok(())
+}
+
+pub(crate) fn load_catalog(
+    path: &Path,
+) -> Result<HashMap<String, ChartAccountLabel>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let reference_currency = headers
+        .iter()
+        .position(|header| header == "reference_currency");
+    let mut accounts = HashMap::new();
+    for row in reader.records() {
+        let row = row?;
+        let account = row[code].to_owned();
+        let account_name = row[name].to_owned();
+        let currency = reference_currency
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if account.is_empty() || account_name.trim().is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !matches!(currency.as_str(), "" | "MN" | "US") {
+            return Err(format!("invalid reference currency for account {account}").into());
+        }
+        if accounts
+            .insert(
+                account.clone(),
+                ChartAccountLabel {
+                    name: account_name,
+                    reference_currency: currency,
+                },
+            )
+            .is_some()
+        {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+    Ok(accounts)
 }
 
 pub fn agregar(
@@ -638,9 +704,6 @@ pub fn configurar_control(
     if !matches!(requires_area, "S" | "N") {
         return Err("area setting must be S or N".into());
     }
-    if requires_area == "S" && !account.starts_with("10") {
-        return Err("area setting is only valid for element 10 accounts".into());
-    }
     if !matches!(inflation_adjustment, "S" | "N") {
         return Err("inflation adjustment setting must be S or N".into());
     }
@@ -669,7 +732,6 @@ pub fn configurar_control(
     if settings.kind == "X" {
         return Err("title account cannot have posting settings".into());
     }
-
     let mut reader = csv::Reader::from_reader(account_data.as_slice());
     let source_headers = reader.headers()?.clone();
     let code = column(&source_headers, "code")?;

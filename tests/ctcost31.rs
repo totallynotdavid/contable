@@ -206,9 +206,9 @@ fn compares_monthly_currency_totals_by_center_and_table_12_rubric() {
     assert_eq!(
         csv,
         concat!(
-            "year,currency,cost_center,cost_center_name,rubric,rubric_name,2024-01_debit,2024-01_credit,2024-02_debit,2024-02_credit\n",
-            "2024,MN,010,Administración,5100,Materiales de oficina,50.00,3.00,0.00,10.00\n",
-            "2024,MN,011,Operaciones,5200,Servicios,60.00,0.00,40.00,0.00\n",
+            "year,currency,scope,cost_center,cost_center_name,rubric,rubric_name,2024-01_debit,2024-01_credit,2024-02_debit,2024-02_credit\n",
+            "2024,MN,partial,010,Administración,5100,Materiales de oficina,50.00,3.00,0.00,10.00\n",
+            "2024,MN,partial,011,Operaciones,5200,Servicios,60.00,0.00,40.00,0.00\n",
         )
     );
 
@@ -242,9 +242,9 @@ fn selects_us_values_and_rejects_reversed_centers_or_unknown_pagination() {
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
         concat!(
-            "year,currency,cost_center,cost_center_name,rubric,rubric_name,2024-01_debit,2024-01_credit,2024-02_debit,2024-02_credit\n",
-            "2024,US,010,Administración,5100,Materiales de oficina,10.00,0.00,0.00,0.00\n",
-            "2024,US,011,Operaciones,5200,Servicios,0.00,0.00,5.00,0.00\n",
+            "year,currency,scope,cost_center,cost_center_name,rubric,rubric_name,2024-01_debit,2024-01_credit,2024-02_debit,2024-02_credit\n",
+            "2024,US,partial,010,Administración,5100,Materiales de oficina,10.00,0.00,0.00,0.00\n",
+            "2024,US,partial,011,Operaciones,5200,Servicios,0.00,0.00,5.00,0.00\n",
         )
     );
 
