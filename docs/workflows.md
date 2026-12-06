@@ -3075,6 +3075,25 @@ activity in a selected month. The manual specifies the currency and initial and
 final month controls, but not the account selection, net formula, or report
 layout. CSV and Typst therefore preserve both sides and mark parity partial.
 
+Emit the CTDOCU13 monthly voucher report:
+
+```sh
+contable ctdocu13 emitir periods.csv states.csv journal.csv accounts.csv \
+  rates.csv subjournals.csv 2025-03 01 000001 999999 1 > voucher-month.csv
+typst compile --root / --input data=/path/to/voucher-month.csv \
+  --input month=2025-03 reports/ctdocu13.typ voucher-month.pdf
+```
+
+The selected month must be consolidated. The command filters one subjournal and
+an inclusive voucher range. It lists account movements with available document
+references and glosas, separate MN and US debit/credit columns, voucher totals,
+and a general total. Select spacing `1` or `2`; the Typst report changes row
+spacing. The manual does not specify currency layout, sort order, or text
+selection, so the CSV and Typst report mark parity partial. Append an optional
+cost-center CSV after the spacing value when the journal uses cost centers.
+Append `--references ANNEXES DOCUMENT_TYPES` after the center CSV when chart
+settings require those catalogs.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 

@@ -644,6 +644,11 @@ totals for each Table 72 rubric between the selected initial and final months.
 It checks consolidation month by month. The
 [CTLIST12 Typst report](../reports/ctlist12.typ) marks legacy selection, net
 calculation, and comparative layout as unverified.
+[ctdocu13.rs](../src/contabilidad/ctdocu13.rs) checks the selected month through
+the balance workpaper, then emits the chosen subjournal and voucher range with
+account names, movement references, MN/US amounts, and voucher totals. Its
+[Typst report](../reports/ctdocu13.typ) applies the selected line spacing and
+marks the unverified currency and presentation choices as partial.
 [ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
 emits the CTGYP01 selected-month and year-to-date report.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
