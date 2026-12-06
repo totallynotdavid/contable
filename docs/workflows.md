@@ -586,6 +586,25 @@ partial pending those comparisons. Use `--references ANNEXES DOCUMENT_TYPES`
 after an optional cost-center CSV; pass `-` for document types when
 consolidation does not need them.
 
+Create the partial Format 3.5 third-party summary:
+
+```sh
+contable ctlibr35 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 161101 168101 MN N RESUMEN \
+  --references annexes.csv document-types.csv > libro-inventarios-3-5.csv
+typst compile --root / --input data=libro-inventarios-3-5.csv \
+  --input month=2025-03 --input currency=MN --input mode=RESUMEN \
+  --input company="Example Company" \
+  reports/ctlibr35.typ libro-inventarios-3-5.pdf
+```
+
+CTLIBR35 groups selected account balances by annex identity and emits the
+manual's third-party columns, including a blank payment-voucher date column.
+The manual shows `RESUMEN` and mentions a second option, but does not describe
+that option's rows or source date. `DETALLADO` and payment-voucher dates are
+not implemented. Identity mapping and grouping remain partial. The annex CSV
+is required; pass `-` for document types if consolidation does not need them.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh
