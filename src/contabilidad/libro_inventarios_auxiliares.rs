@@ -66,6 +66,7 @@ pub fn emitir(
     mode: &str,
     annex_type_filter: Option<&str>,
     summary_by_annex: bool,
+    include_all_accounts: bool,
     cost_centers: Option<&Path>,
     document_types: Option<&Path>,
     mut out: impl Write,
@@ -105,8 +106,9 @@ pub fn emitir(
             code.as_str() >= account_start
                 && code.as_str() <= account_end
                 && account_settings.get(*code).is_some_and(|settings| {
-                    !settings.annex_type.is_empty()
-                        && annex_type_filter.is_none_or(|kind| settings.annex_type == kind)
+                    include_all_accounts
+                        || (!settings.annex_type.is_empty()
+                            && annex_type_filter.is_none_or(|kind| settings.annex_type == kind))
                 })
         })
         .map(|(code, name)| {
@@ -144,10 +146,13 @@ pub fn emitir(
     )?;
     load_account_balances(&balance_csv, currency, &mut selected_accounts)?;
 
-    let annex_data = fs::read(annexes)?;
-    let clients = anexos::load_report_identities(&annex_data)?;
-    let client_balances =
-        load_client_balances(journal, month, currency, &selected_accounts, &clients)?;
+    let client_balances = if mode == "DETALLADO" || summary_by_annex {
+        let annex_data = fs::read(annexes)?;
+        let clients = anexos::load_report_identities(&annex_data)?;
+        load_client_balances(journal, month, currency, &selected_accounts, &clients)?
+    } else {
+        BTreeMap::new()
+    };
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(HEADERS)?;

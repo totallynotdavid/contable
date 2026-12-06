@@ -35,6 +35,7 @@ pub fn emitir(
         mode,
         None,
         true,
+        false,
         cost_centers,
         document_types,
         out,
