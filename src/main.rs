@@ -745,6 +745,43 @@ fn emitir_ctlibr52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctlibr32(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 13 | 14) {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 13 | 14)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(13) {
+        None
+    } else {
+        optional_path(args, 13)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctlibr32::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctlibr61(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctlibr61::emitir(
         Path::new(&args[2]),
@@ -3678,6 +3715,8 @@ fn main() {
         emitir_ctlibr51(&args)
     } else if args.len() == 10 && args[1] == "ctlibr52" {
         emitir_ctlibr52(&args)
+    } else if matches!(args.len(), 13..=17) && args[1] == "ctlibr32" {
+        emitir_ctlibr32(&args)
     } else if args.len() == 13 && args[1] == "ctlibr61" {
         emitir_ctlibr61(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
@@ -3923,6 +3962,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr52 PERIODS JOURNAL ACCOUNTS SUBJOURNALS YYYY-MM MN|US START END"
+        );
+        eprintln!(
+            "       contable ctlibr32 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS YYYY-MM ACCOUNT_START ACCOUNT_END MN|US S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ctlibr61 JOURNAL ACCOUNTS PERIODS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N S|N YYYY-MM-DD|-"

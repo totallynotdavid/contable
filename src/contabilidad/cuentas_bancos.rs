@@ -45,7 +45,10 @@ struct BankAccounts {
 pub(crate) struct BankAccountDetails {
     pub(crate) code: String,
     pub(crate) description: String,
+    pub(crate) bank_name: String,
+    pub(crate) account_number: String,
     pub(crate) currency: String,
+    pub(crate) financial_entity: String,
     pub(crate) ledger_account: String,
 }
 
@@ -118,7 +121,10 @@ pub(crate) fn load_report_accounts(path: &Path) -> Result<Vec<BankAccountDetails
         .map(|account| BankAccountDetails {
             code: account.values[0].clone(),
             description: account.values[1].clone(),
+            bank_name: account.values[2].clone(),
+            account_number: account.values[3].clone(),
             currency: account.values[4].clone(),
+            financial_entity: account.values[5].clone(),
             ledger_account: account.values[8].clone(),
         })
         .collect())
