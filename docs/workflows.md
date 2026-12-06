@@ -2020,10 +2020,14 @@ characters. Registration removes this column from the journal details and stores
 its value in the state's `description` column, adding that state column when
 needed. Conversion commands add `voucher_conversion`
 (`S` or `N`) to their output; registration stores it in the state's
-`conversion` column, adding that state column when needed. Existing state rows
-receive blank values in new metadata columns. If no conversion metadata is
-supplied, registration writes `N` when the state schema has that column. Other
-extra state fields remain blank.
+`conversion` column, adding that state column when needed. The whole-voucher
+`convertir` command also writes `voucher_conversion_type`,
+`voucher_exchange_rate`, `voucher_exchange_date`, and
+`voucher_rate_selection`. Registration stores these as `conversion_type`,
+`exchange_rate`, `exchange_date`, and `rate_selection` state columns. Existing
+state rows receive blank values in new metadata columns. If no conversion
+metadata is supplied, registration writes `N` when the state schema has that
+column. Other extra state fields remain blank.
 
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
@@ -2066,15 +2070,16 @@ contable comprobantes convertir MN C 3.75 voucher-single-currency.csv \
 ```
 
 The input keeps the journal's detail columns except `currency`; its single
-`amount` column is replaced with `mn_amount,us_amount` in the output, followed
-by `voucher_conversion=S`. All rows must belong to the same dated voucher. The
-native rate convention is moneda
+`amount` column is replaced with `mn_amount,us_amount` in the output. The output
+then carries `voucher_conversion=S` and the selected conversion type, exact
+rate, rate date, and buy/sell/custom selection. All rows must belong to the
+same dated voucher. Registration stores that header metadata in the voucher
+state. The native rate convention is moneda
 nacional per US dollar: MN amounts divide by the rate and US amounts multiply
 by it. Results round to cents, with half values away from zero. The manual's
 page 107 describes multiplication for MN-to-US conversion, which conflicts
 with the rate convention used elsewhere in the native accounting calculations;
-legacy parity remains unverified. Registration does not retain the conversion
-type or rate in voucher state.
+legacy parity remains unverified.
 
 For standard-without-conversion vouchers, select a conversion type per detail
 line or enter both currency amounts manually:
