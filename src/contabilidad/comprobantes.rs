@@ -23,6 +23,16 @@ struct EstadoComprobante {
     hash: String,
 }
 
+#[derive(Default)]
+struct VoucherMetadata {
+    description: Option<String>,
+    conversion: Option<String>,
+    conversion_type: Option<String>,
+    exchange_rate: Option<String>,
+    exchange_date: Option<String>,
+    rate_selection: Option<String>,
+}
+
 pub struct PaymentProgramContext {
     settings: PathBuf,
     methods: PathBuf,
@@ -325,8 +335,7 @@ pub fn registrar(
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
-    let (description, conversion, voucher_template) =
-        split_voucher_metadata(&journal_data, &fs::read(voucher)?)?;
+    let (metadata, voucher_template) = split_voucher_metadata(&journal_data, &fs::read(voucher)?)?;
     let voucher_data = normalize_voucher(&journal_data, &voucher_template)?;
     let account_data = fs::read(accounts)?;
     let subjournal_data = fs::read(subjournals)?;
@@ -348,12 +357,8 @@ pub fn registrar(
         payment_program_data,
         Operacion::Agregar { periods },
     )?;
-    let (updated_states, subjournal, voucher_number) = agregar_estado_pendiente(
-        &state_data,
-        &voucher_data,
-        description.as_deref(),
-        conversion.as_deref(),
-    )?;
+    let (updated_states, subjournal, voucher_number) =
+        agregar_estado_pendiente(&state_data, &voucher_data, &metadata)?;
     let mut inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
         .into_iter()
         .chain(cost_centers)
@@ -402,8 +407,7 @@ pub fn registrar_automatico(
         .as_ref()
         .map(PaymentProgramContext::load)
         .transpose()?;
-    let (description, conversion, voucher_template) =
-        split_voucher_metadata(&journal_data, &voucher_template)?;
+    let (metadata, voucher_template) = split_voucher_metadata(&journal_data, &voucher_template)?;
     let (_, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
@@ -418,12 +422,8 @@ pub fn registrar_automatico(
         payment_program_data,
         Operacion::Agregar { periods },
     )?;
-    let (updated_states, subjournal, voucher_number) = agregar_estado_pendiente(
-        &state_data,
-        &numbered_voucher,
-        description.as_deref(),
-        conversion.as_deref(),
-    )?;
+    let (updated_states, subjournal, voucher_number) =
+        agregar_estado_pendiente(&state_data, &numbered_voucher, &metadata)?;
     let mut inputs: Vec<_> = [
         periods,
         states,
@@ -472,7 +472,7 @@ fn write_registration_outputs(
 fn split_voucher_metadata(
     journal_data: &[u8],
     voucher_data: &[u8],
-) -> Result<(Option<String>, Option<String>, Vec<u8>), Box<dyn Error>> {
+) -> Result<(VoucherMetadata, Vec<u8>), Box<dyn Error>> {
     let mut journal_reader = csv::Reader::from_reader(journal_data);
     let journal_headers = journal_reader.headers()?.clone();
     let mut voucher_reader = csv::Reader::from_reader(voucher_data);
@@ -483,24 +483,51 @@ fn split_voucher_metadata(
     let conversion_column = voucher_headers
         .iter()
         .position(|header| header == "voucher_conversion");
-    if description_column.is_none() && conversion_column.is_none() {
-        return Ok((None, None, voucher_data.to_vec()));
+    let conversion_type_column = voucher_headers
+        .iter()
+        .position(|header| header == "voucher_conversion_type");
+    let exchange_rate_column = voucher_headers
+        .iter()
+        .position(|header| header == "voucher_exchange_rate");
+    let exchange_date_column = voucher_headers
+        .iter()
+        .position(|header| header == "voucher_exchange_date");
+    let rate_selection_column = voucher_headers
+        .iter()
+        .position(|header| header == "voucher_rate_selection");
+    let metadata_columns = [
+        description_column,
+        conversion_column,
+        conversion_type_column,
+        exchange_rate_column,
+        exchange_date_column,
+        rate_selection_column,
+    ];
+    if metadata_columns.iter().all(Option::is_none) {
+        return Ok((VoucherMetadata::default(), voucher_data.to_vec()));
     }
     unique_columns(&voucher_headers, "voucher")?;
     for (column, name) in [
         (description_column, "voucher_description"),
         (conversion_column, "voucher_conversion"),
+        (conversion_type_column, "voucher_conversion_type"),
+        (exchange_rate_column, "voucher_exchange_rate"),
+        (exchange_date_column, "voucher_exchange_date"),
+        (rate_selection_column, "voucher_rate_selection"),
     ] {
         if column.is_some() && journal_headers.iter().any(|header| header == name) {
             return Err(format!("{name} is reserved for voucher header metadata").into());
         }
     }
 
-    let mut description = None;
-    let mut conversion = None;
+    let mut metadata = VoucherMetadata::default();
+    let mut voucher_date = None;
     let mut rows = Vec::new();
     for (index, row) in voucher_reader.records().enumerate() {
         let row = row?;
+        if row.len() != voucher_headers.len() {
+            return Err(format!("row {}: wrong number of columns", index + 2).into());
+        }
         if let Some(column) = description_column {
             let value = row[column].to_owned();
             if value.chars().count() > 40 {
@@ -510,14 +537,13 @@ fn split_voucher_metadata(
                 )
                 .into());
             }
-            if description.as_ref().is_some_and(|first| first != &value) {
-                return Err(format!(
-                    "row {}: voucher description must be identical on every row",
-                    index + 2
-                )
-                .into());
-            }
-            description = Some(value);
+            capture_header_value(
+                &mut metadata.description,
+                &row,
+                column,
+                "voucher description",
+                index + 2,
+            )?;
         }
         if let Some(column) = conversion_column {
             let value = match &row[column] {
@@ -529,22 +555,77 @@ fn split_voucher_metadata(
                     );
                 }
             };
-            if conversion.as_ref().is_some_and(|first| first != &value) {
+            if metadata
+                .conversion
+                .as_ref()
+                .is_some_and(|first| first != &value)
+            {
                 return Err(format!(
                     "row {}: voucher conversion must be identical on every row",
                     index + 2
                 )
                 .into());
             }
-            conversion = Some(value);
+            metadata.conversion = Some(value);
+        }
+        let date_column = voucher_headers.iter().position(|header| header == "date");
+        if let Some(date_column) = date_column {
+            let value = row[date_column].to_owned();
+            if voucher_date.as_ref().is_some_and(|first| first != &value) {
+                return Err(
+                    format!("row {}: input must contain one dated voucher", index + 2).into(),
+                );
+            }
+            voucher_date = Some(value);
+        }
+        for (column, target, name) in [
+            (
+                conversion_type_column,
+                &mut metadata.conversion_type,
+                "conversion type",
+            ),
+            (
+                exchange_rate_column,
+                &mut metadata.exchange_rate,
+                "exchange rate",
+            ),
+            (
+                exchange_date_column,
+                &mut metadata.exchange_date,
+                "exchange date",
+            ),
+            (
+                rate_selection_column,
+                &mut metadata.rate_selection,
+                "rate selection",
+            ),
+        ] {
+            if let Some(column) = column {
+                capture_header_value(target, &row, column, name, index + 2)?;
+            }
         }
         rows.push(row);
+    }
+
+    metadata.conversion_type = nonempty(metadata.conversion_type);
+    metadata.exchange_rate = nonempty(metadata.exchange_rate);
+    metadata.exchange_date = nonempty(metadata.exchange_date);
+    metadata.rate_selection = nonempty(metadata.rate_selection);
+    if metadata.conversion_type.is_some()
+        || metadata.exchange_rate.is_some()
+        || metadata.exchange_date.is_some()
+        || metadata.rate_selection.is_some()
+    {
+        validate_conversion_metadata(
+            &mut metadata,
+            voucher_date.as_deref().ok_or("voucher is missing date")?,
+        )?;
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     let mut headers = csv::StringRecord::new();
     for (index, header) in voucher_headers.iter().enumerate() {
-        if Some(index) != description_column && Some(index) != conversion_column {
+        if !metadata_columns.contains(&Some(index)) {
             headers.push_field(header);
         }
     }
@@ -552,20 +633,93 @@ fn split_voucher_metadata(
     for row in rows {
         let mut detail = csv::StringRecord::new();
         for (index, value) in row.iter().enumerate() {
-            if Some(index) != description_column && Some(index) != conversion_column {
+            if !metadata_columns.contains(&Some(index)) {
                 detail.push_field(value);
             }
         }
         writer.write_record(&detail)?;
     }
-    Ok((description, conversion, writer.into_inner()?))
+    Ok((metadata, writer.into_inner()?))
+}
+
+fn capture_header_value(
+    first: &mut Option<String>,
+    row: &csv::StringRecord,
+    column: usize,
+    name: &str,
+    row_number: usize,
+) -> Result<(), Box<dyn Error>> {
+    let value = row[column].to_owned();
+    if first.as_ref().is_some_and(|initial| initial != &value) {
+        return Err(
+            format!("row {row_number}: voucher {name} must be identical on every row").into(),
+        );
+    }
+    *first = Some(value);
+    Ok(())
+}
+
+fn nonempty(value: Option<String>) -> Option<String> {
+    value.filter(|value| !value.is_empty())
+}
+
+fn validate_conversion_metadata(
+    metadata: &mut VoucherMetadata,
+    voucher_date: &str,
+) -> Result<(), Box<dyn Error>> {
+    let kind = metadata
+        .conversion_type
+        .as_deref()
+        .ok_or("conversion rate fields require voucher_conversion_type")?;
+    let rate = metadata
+        .exchange_rate
+        .as_deref()
+        .ok_or("voucher conversion type requires voucher_exchange_rate")?;
+    super::tipo_cambio::rate_units(rate)?;
+    let date = metadata.exchange_date.as_deref().unwrap_or("");
+    let selection = metadata.rate_selection.as_deref().unwrap_or("");
+    match kind {
+        "M" | "V" => {
+            let expected_selection = if kind == "M" { "buy" } else { "sell" };
+            if date != voucher_date || selection != expected_selection {
+                return Err(
+                    "M/V conversion metadata must use the voucher date and matching rate selection"
+                        .into(),
+                );
+            }
+        }
+        "F" => {
+            if !valid_date(date) || !matches!(selection, "buy" | "sell") {
+                return Err(
+                    "F conversion metadata requires a valid exchange date and buy/sell selection"
+                        .into(),
+                );
+            }
+        }
+        "C" => {
+            if !date.is_empty() || selection != "custom" {
+                return Err(
+                    "C conversion metadata uses a custom rate without a lookup date".into(),
+                );
+            }
+        }
+        _ => return Err("voucher_conversion_type must be M, V, F, or C".into()),
+    }
+    if metadata
+        .conversion
+        .as_deref()
+        .is_some_and(|value| value != "S")
+    {
+        return Err("voucher conversion type requires voucher_conversion=S".into());
+    }
+    metadata.conversion = Some("S".to_owned());
+    Ok(())
 }
 
 fn agregar_estado_pendiente(
     state_data: &[u8],
     voucher_data: &[u8],
-    description: Option<&str>,
-    conversion: Option<&str>,
+    metadata: &VoucherMetadata,
 ) -> Result<(Vec<u8>, String, String), Box<dyn Error>> {
     let mut state_reader = csv::Reader::from_reader(state_data);
     let mut state_headers = state_reader.headers()?.clone();
@@ -580,13 +734,40 @@ fn agregar_estado_pendiente(
     let mut state_conversion = state_headers
         .iter()
         .position(|header| header == "conversion");
-    if description.is_some() && state_description.is_none() {
+    if metadata.description.is_some() && state_description.is_none() {
         state_headers.push_field("description");
         state_description = Some(state_headers.len() - 1);
     }
-    if conversion.is_some() && state_conversion.is_none() {
+    if (metadata.conversion.is_some() || metadata.conversion_type.is_some())
+        && state_conversion.is_none()
+    {
         state_headers.push_field("conversion");
         state_conversion = Some(state_headers.len() - 1);
+    }
+    let mut state_conversion_type = state_headers
+        .iter()
+        .position(|header| header == "conversion_type");
+    let mut state_exchange_rate = state_headers
+        .iter()
+        .position(|header| header == "exchange_rate");
+    let mut state_exchange_date = state_headers
+        .iter()
+        .position(|header| header == "exchange_date");
+    let mut state_rate_selection = state_headers
+        .iter()
+        .position(|header| header == "rate_selection");
+    if metadata.conversion_type.is_some() {
+        for (column, name) in [
+            (&mut state_conversion_type, "conversion_type"),
+            (&mut state_exchange_rate, "exchange_rate"),
+            (&mut state_exchange_date, "exchange_date"),
+            (&mut state_rate_selection, "rate_selection"),
+        ] {
+            if column.is_none() {
+                state_headers.push_field(name);
+                *column = Some(state_headers.len() - 1);
+            }
+        }
     }
     let mut keys = HashSet::new();
     let mut state_rows = Vec::new();
@@ -649,11 +830,29 @@ fn agregar_estado_pendiente(
     pending[state_voucher] = voucher_value.clone();
     pending[state_status] = "P".to_owned();
     pending[state_hash] = String::new();
-    if let (Some(index), Some(value)) = (state_description, description) {
+    if let (Some(index), Some(value)) = (state_description, metadata.description.as_deref()) {
         pending[index] = value.to_owned();
     }
     if let Some(index) = state_conversion {
-        pending[index] = conversion.unwrap_or("N").to_owned();
+        pending[index] = metadata
+            .conversion
+            .as_deref()
+            .unwrap_or(if metadata.conversion_type.is_some() {
+                "S"
+            } else {
+                "N"
+            })
+            .to_owned();
+    }
+    for (column, value) in [
+        (state_conversion_type, metadata.conversion_type.as_deref()),
+        (state_exchange_rate, metadata.exchange_rate.as_deref()),
+        (state_exchange_date, metadata.exchange_date.as_deref()),
+        (state_rate_selection, metadata.rate_selection.as_deref()),
+    ] {
+        if let (Some(column), Some(value)) = (column, value) {
+            pending[column] = value.to_owned();
+        }
     }
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&state_headers)?;
