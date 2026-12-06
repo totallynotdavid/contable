@@ -19,6 +19,25 @@ pub enum TipoConversion<'a> {
     },
 }
 
+struct ConversionMetadata {
+    kind: String,
+    rate: String,
+    date: String,
+    selection: String,
+}
+
+fn has_conversion_metadata(headers: &csv::StringRecord) -> bool {
+    [
+        "voucher_conversion",
+        "voucher_conversion_type",
+        "voucher_exchange_rate",
+        "voucher_exchange_date",
+        "voucher_rate_selection",
+    ]
+    .iter()
+    .any(|reserved| headers.iter().any(|header| header == *reserved))
+}
+
 pub fn convertir(
     voucher: &Path,
     moneda_origen: &str,
@@ -48,7 +67,7 @@ pub(crate) fn convertir_bytes(
     {
         return Err("voucher has empty or duplicate columns".into());
     }
-    if headers.iter().any(|header| header == "voucher_conversion") {
+    if has_conversion_metadata(&headers) {
         return Err("voucher_conversion is reserved for conversion metadata".into());
     }
     if ["currency", "mn_amount", "us_amount"]
@@ -81,15 +100,7 @@ pub(crate) fn convertir_bytes(
         }
     }
 
-    let rate = match tipo {
-        TipoConversion::Diaria { tasas, tipo } => rate_diaria(tasas, voucher_date, tipo)?,
-        TipoConversion::Fecha {
-            tasas,
-            fecha,
-            seleccion,
-        } => rate_fecha(tasas, fecha, seleccion)?,
-        TipoConversion::Especial { tasa } => rate_especial(tasa)?,
-    };
+    let (rate, metadata) = resolve_voucher_rate(voucher_date, tipo)?;
 
     let mut output_headers = csv::StringRecord::new();
     for header in &headers {
@@ -101,6 +112,10 @@ pub(crate) fn convertir_bytes(
         }
     }
     output_headers.push_field("voucher_conversion");
+    output_headers.push_field("voucher_conversion_type");
+    output_headers.push_field("voucher_exchange_rate");
+    output_headers.push_field("voucher_exchange_date");
+    output_headers.push_field("voucher_rate_selection");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -125,9 +140,62 @@ pub(crate) fn convertir_bytes(
             }
         }
         output_row.push_field("S");
+        output_row.push_field(&metadata.kind);
+        output_row.push_field(&metadata.rate);
+        output_row.push_field(&metadata.date);
+        output_row.push_field(&metadata.selection);
         writer.write_record(&output_row)?;
     }
     Ok(writer.into_inner()?)
+}
+
+fn resolve_voucher_rate(
+    voucher_date: &str,
+    tipo: TipoConversion<'_>,
+) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
+    let metadata = match tipo {
+        TipoConversion::Diaria { tasas, tipo } => {
+            let selection = match tipo {
+                "M" => "buy",
+                "V" => "sell",
+                _ => return Err("daily conversion type must be M or V".into()),
+            };
+            ConversionMetadata {
+                kind: tipo.to_owned(),
+                rate: tipo_cambio::resolver_tasa(tasas, voucher_date, "US", selection)?,
+                date: voucher_date.to_owned(),
+                selection: selection.to_owned(),
+            }
+        }
+        TipoConversion::Fecha {
+            tasas,
+            fecha,
+            seleccion,
+        } => ConversionMetadata {
+            kind: "F".to_owned(),
+            rate: rate_fecha_value(tasas, fecha, seleccion)?,
+            date: fecha.to_owned(),
+            selection: seleccion.to_owned(),
+        },
+        TipoConversion::Especial { tasa } => {
+            tipo_cambio::rate_units(tasa)?;
+            ConversionMetadata {
+                kind: "C".to_owned(),
+                rate: tasa.to_owned(),
+                date: String::new(),
+                selection: "custom".to_owned(),
+            }
+        }
+    };
+    let units = tipo_cambio::rate_units(&metadata.rate)?;
+    Ok((units, metadata))
+}
+
+fn rate_fecha_value(tasas: &Path, fecha: &str, seleccion: &str) -> Result<String, Box<dyn Error>> {
+    if !matches!(seleccion, "buy" | "sell") {
+        return Err("rate selection must be buy or sell".into());
+    }
+    tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion)
 }
 
 pub fn convertir_detalle(
@@ -145,7 +213,7 @@ pub fn convertir_detalle(
     {
         return Err("voucher has empty or duplicate columns".into());
     }
-    if headers.iter().any(|header| header == "voucher_conversion") {
+    if has_conversion_metadata(&headers) {
         return Err("voucher_conversion is reserved for conversion metadata".into());
     }
     if ["currency", "amount"]
