@@ -3378,6 +3378,15 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "areas" && args[2] == "acumulado-anual" {
+        contabilidad::areas_acumulado_anual::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if matches!(args.len(), 4 | 5) && args[1] == "tablas-generales" && args[2] == "emitir" {
         contabilidad::tablas_generales::emitir(
             Path::new(&args[3]),
@@ -3494,7 +3503,7 @@ fn main() {
             "       contable ctcost09 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END mensual|acumulado [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv | contable areas asignar-grupo AREAS.csv GROUPS.csv AREA_CODE GROUP_CODE|- | contable areas listar AREAS.csv [QUERY] | contable areas agregar AREAS.csv CODE NAME | contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
+            "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv | contable areas asignar-grupo AREAS.csv GROUPS.csv AREA_CODE GROUP_CODE|- | contable areas acumulado-anual JOURNAL.csv AREAS.csv YYYY MM MN|US | contable areas listar AREAS.csv [QUERY] | contable areas agregar AREAS.csv CODE NAME | contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
         );
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!(

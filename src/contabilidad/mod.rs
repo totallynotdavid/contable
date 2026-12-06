@@ -1,5 +1,6 @@
 pub mod anexos;
 pub mod areas;
+pub mod areas_acumulado_anual;
 pub mod asientos_apertura;
 pub mod asientos_cierre;
 pub mod asientos_diferencia_cambio;
