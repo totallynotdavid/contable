@@ -127,21 +127,26 @@ fn load_rates(path: &Path) -> Result<BTreeMap<(String, String), Rates>, Box<dyn 
     Ok(rates)
 }
 
-fn receipt_headers() -> Vec<&'static str> {
-    honorarios::RECEIPT_HEADERS
-        .into_iter()
-        .chain(PENSION_FIELDS)
-        .collect()
+fn receipt_headers(include_description: bool) -> Vec<&'static str> {
+    let mut headers = honorarios::RECEIPT_HEADERS.to_vec();
+    if include_description {
+        headers.push(honorarios::VOUCHER_DESCRIPTION);
+    }
+    headers.extend(PENSION_FIELDS);
+    headers
 }
 
 fn load_receipt(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let headers_expected = receipt_headers();
+    let headers_expected = receipt_headers(false);
+    let headers_with_description = receipt_headers(true);
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(headers_expected.iter().copied()) {
+    let includes_description = headers.iter().eq(headers_with_description.iter().copied());
+    if !includes_description && headers.iter().ne(headers_expected.iter().copied()) {
         return Err(format!(
-            "pension receipt columns must be {}",
-            headers_expected.join(",")
+            "pension receipt columns must be {} or {}",
+            headers_expected.join(","),
+            headers_with_description.join(",")
         )
         .into());
     }
@@ -149,10 +154,10 @@ fn load_receipt(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> 
         .records()
         .next()
         .ok_or("pension receipt has no rows")??;
-    if record.len() != headers_expected.len() || reader.records().next().is_some() {
+    if record.len() != headers.len() || reader.records().next().is_some() {
         return Err("pension receipt must contain exactly one row".into());
     }
-    Ok(headers
+    let mut receipt: HashMap<String, String> = headers
         .iter()
         .zip(record.iter())
         .map(|(header, value)| {
@@ -165,7 +170,11 @@ fn load_receipt(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> 
                 },
             )
         })
-        .collect())
+        .collect();
+    receipt
+        .entry(honorarios::VOUCHER_DESCRIPTION.to_owned())
+        .or_default();
+    Ok(receipt)
 }
 
 fn required_setting<'a>(
@@ -528,7 +537,7 @@ pub fn generar(
     if !annex_keys.contains(&("H".to_owned(), provider.clone())) {
         return Err("provider must exist in the H annex type".into());
     }
-    honorarios::resolve_memo(&mut receipt, &provider_names)?;
+    honorarios::resolve_memos(&mut receipt, &provider_names)?;
 
     let subjournal = settings
         .iter()
@@ -625,6 +634,13 @@ pub fn generar(
             return Err(format!("journal is missing {header} column").into());
         }
     }
+    if columns.contains_key(honorarios::VOUCHER_DESCRIPTION) {
+        return Err(format!(
+            "{} is reserved for voucher header metadata",
+            honorarios::VOUCHER_DESCRIPTION
+        )
+        .into());
+    }
 
     let mut lines = vec![(expense_account.as_str(), "D", gross, None::<String>)];
     if deductions.rent > 0 {
@@ -658,7 +674,9 @@ pub fn generar(
     }
 
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(&journal_headers)?;
+    let mut voucher_headers = journal_headers.clone();
+    voucher_headers.push_field(honorarios::VOUCHER_DESCRIPTION);
+    writer.write_record(&voucher_headers)?;
     for (index, (account_code, side, amount, institution)) in lines.iter().enumerate() {
         let mut line_receipt = receipt.clone();
         if let Some(institution) = institution {
@@ -682,6 +700,7 @@ pub fn generar(
             let sequence_index = columns["sequence"];
             row[sequence_index] = sequence.to_string();
         }
+        row.push(receipt[honorarios::VOUCHER_DESCRIPTION].clone());
         writer.write_record(row.iter().map(String::as_str))?;
     }
     writer.flush()?;

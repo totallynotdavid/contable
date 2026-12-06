@@ -9,6 +9,7 @@ use std::{
 };
 
 const HEADERS: [&str; 3] = ["section", "code", "value"];
+pub(crate) const VOUCHER_DESCRIPTION: &str = "voucher_description";
 const LIST_HEADERS: [&str; 5] = [
     "section",
     "code",
@@ -440,12 +441,18 @@ fn set_enabled(
 }
 
 fn receipt_rows(receipt: &csv::StringRecord) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    if receipt.len() != RECEIPT_HEADERS.len() {
-        return Err("honorarios receipt must contain twenty fields".into());
+    if receipt.len() != RECEIPT_HEADERS.len() && receipt.len() != RECEIPT_HEADERS.len() + 1 {
+        return Err(format!(
+            "honorarios receipt must contain {} or {} fields",
+            RECEIPT_HEADERS.len(),
+            RECEIPT_HEADERS.len() + 1
+        )
+        .into());
     }
-    Ok(RECEIPT_HEADERS
+    let mut values: HashMap<String, String> = RECEIPT_HEADERS
         .iter()
         .zip(receipt.iter())
+        .take(RECEIPT_HEADERS.len())
         .map(|(header, value)| {
             (
                 (*header).to_owned(),
@@ -456,14 +463,28 @@ fn receipt_rows(receipt: &csv::StringRecord) -> Result<HashMap<String, String>, 
                 },
             )
         })
-        .collect())
+        .collect();
+    let description = if receipt.len() == 21 {
+        receipt[20].to_owned()
+    } else {
+        String::new()
+    };
+    values.insert(
+        VOUCHER_DESCRIPTION.to_owned(),
+        if description == "-" {
+            String::new()
+        } else {
+            description
+        },
+    );
+    Ok(values)
 }
 
-pub(crate) fn resolve_memo(
+pub(crate) fn resolve_memos(
     receipt: &mut HashMap<String, String>,
     provider_names: &BTreeMap<String, String>,
 ) -> Result<(), Box<dyn Error>> {
-    let memo = if receipt["memo"].trim().is_empty() {
+    let automatic = {
         let provider = &receipt["provider"];
         let name = provider_names
             .get(provider)
@@ -474,18 +495,30 @@ pub(crate) fn resolve_memo(
                 "honorarios document number is required to generate the default memo".into(),
             );
         }
-        let memo = format!("{name}, RH{document_number}");
-        if memo.chars().count() > 30 {
-            return Err("automatic honorarios memo exceeds 30 characters; supply a memo".into());
-        }
-        memo
+        format!("{name}, RH{document_number}")
+    };
+    let detail_memo = if receipt["memo"].trim().is_empty() {
+        automatic.clone()
     } else {
         receipt["memo"].clone()
     };
-    if memo.chars().count() > 30 || memo.chars().any(char::is_control) {
-        return Err("honorarios memo must be at most 30 characters and contain no controls".into());
+    let description = if receipt[VOUCHER_DESCRIPTION].trim().is_empty() {
+        automatic
+    } else {
+        receipt[VOUCHER_DESCRIPTION].clone()
+    };
+    for (label, value) in [
+        ("honorarios memo", &detail_memo),
+        ("honorarios voucher description", &description),
+    ] {
+        if value.chars().count() > 30 || value.chars().any(char::is_control) {
+            return Err(
+                format!("{label} must be at most 30 characters and contain no controls").into(),
+            );
+        }
     }
-    receipt.insert("memo".to_owned(), memo);
+    receipt.insert("memo".to_owned(), detail_memo);
+    receipt.insert(VOUCHER_DESCRIPTION.to_owned(), description);
     Ok(())
 }
 
@@ -663,12 +696,15 @@ pub fn generar(
     let annex_keys = anexos::load_keys(&annex_data)?;
     let provider_names = anexos::load_names(&annex_data, "H")?;
     let mut receipt_reader = csv::Reader::from_path(receipt_path)?;
-    if receipt_reader.headers()?.iter().ne(RECEIPT_HEADERS) {
-        return Err(format!(
-            "honorarios receipt columns must be {}",
-            RECEIPT_HEADERS.join(",")
-        )
-        .into());
+    let receipt_headers = receipt_reader.headers()?.clone();
+    let base_headers_match = receipt_headers.iter().eq(RECEIPT_HEADERS);
+    let description_headers_match = receipt_headers
+        .iter()
+        .eq(RECEIPT_HEADERS.iter().copied().chain([VOUCHER_DESCRIPTION]));
+    if !base_headers_match && !description_headers_match {
+        return Err(
+            "honorarios receipt columns must use the documented base or header-glosa schema".into(),
+        );
     }
     let receipt_row = receipt_reader
         .records()
@@ -694,7 +730,7 @@ pub fn generar(
     if !annex_keys.contains(&("H".to_owned(), receipt["provider"].clone())) {
         return Err("provider must exist in the H annex type".into());
     }
-    resolve_memo(&mut receipt, &provider_names)?;
+    resolve_memos(&mut receipt, &provider_names)?;
     let subjournal = single_setting(&settings, "subdiario")?;
     if !subjournals.contains_key(subjournal) {
         return Err(format!("unknown honorarios subjournal {subjournal}").into());
@@ -779,9 +815,16 @@ pub fn generar(
             return Err(format!("journal is missing {header} column").into());
         }
     }
+    if columns.contains_key(VOUCHER_DESCRIPTION) {
+        return Err(
+            format!("{VOUCHER_DESCRIPTION} is reserved for voucher header metadata").into(),
+        );
+    }
 
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(&journal_headers)?;
+    let mut voucher_headers = journal_headers.clone();
+    voucher_headers.push_field(VOUCHER_DESCRIPTION);
+    writer.write_record(&voucher_headers)?;
     let mut lines = vec![(expense_account.as_str(), "D", gross)];
     if withholding > 0 {
         lines.push((tax_account.unwrap(), "H", withholding));
@@ -811,6 +854,7 @@ pub fn generar(
                 &(index + 1).to_string(),
             )?;
         }
+        row.push(receipt[VOUCHER_DESCRIPTION].clone());
         writer.write_record(row.iter().map(String::as_str))?;
     }
     writer.flush()?;
