@@ -671,10 +671,12 @@ remain unverified.
 
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
-withholding. [honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs)
-uses CSV rate and profile data to calculate the manual's income-tax and
-AFP/ONP deductions, supports M/V/F/C exchange conversion, and emits balanced
-voucher lines. The standard registrar performs period, balance, and catalog
-validation. Historical rounding, USD insurance-cap conversion, header
-metadata, PDT/PLAME and AFP Net exports, and full legacy parity remain open.
-The recovered CTHONO01 form's relation to manual section 5.7 is not established.
+withholding. Both voucher generators build the manual's default detail glosa
+from the H-annex name and `RH` receipt reference when `memo` is empty.
+[honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) uses CSV
+rate and profile data to calculate the manual's income-tax and AFP/ONP
+deductions, supports M/V/F/C exchange conversion, and emits balanced voucher
+lines. The standard registrar performs period, balance, and catalog validation.
+Historical rounding, USD insurance-cap conversion, header metadata, PDT/PLAME
+and AFP Net exports, and full legacy parity remain open. The recovered
+CTHONO01 form's relation to manual section 5.7 is not established.

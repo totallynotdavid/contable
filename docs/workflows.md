@@ -1814,10 +1814,13 @@ configured `RH` type and subjournal, and fills enabled account fields from the
 receipt row. Use `AUTO` for automatic voucher numbering. Supply a cost-center
 catalog to registration when required by the chart. The payable account must
 store the provider through its H annex or H reference-annex setting. Use `-`
-for empty optional receipt fields. This original command accepts manually entered withholding and keeps one
-currency. Use the pension-enabled command below for configured calculations and
-pension postings. The header glosa and legacy database mappings remain open.
-PDT/PLAME and AFP Net file generation are not implemented.
+for empty optional receipt fields. An empty `memo` generates the manual's
+default detail glosa from the H-annex name, `RH`, and receipt number. If that
+default exceeds the 30-character field limit, provide a shorter memo. This
+command accepts manually entered withholding and keeps one currency. Use the
+pension-enabled command below for configured calculations and pension
+postings. Header glosa and legacy database mappings remain open. PDT/PLAME and
+AFP Net file generation are not implemented.
 
 ## Generate an honorarios voucher with pension calculations
 
@@ -1884,11 +1887,12 @@ contable honorarios generar-pensiones honorarios.csv accounts.csv annexes.csv   
 
 The generator debits expense by gross, credits configured tax and pension
 accounts, then credits payable for the remaining amount. Pension accounts use
-the institution annex and receipt `RH` document reference. Rates, thresholds,
-and account mappings come from CSV. This implements the documented calculation
-choices; historical rounding, USD insurance-cap conversion, header metadata,
-and full legacy parity remain unverified. PDT/PLAME and AFP Net exports remain
-open.
+the institution annex and receipt `RH` document reference. An empty `memo`
+uses the same manual-defined detail glosa as the standard honorarios path.
+Rates, thresholds, and account mappings come from CSV. This implements the
+documented calculation choices; historical rounding, USD insurance-cap
+conversion, header metadata, and full legacy parity remain unverified.
+PDT/PLAME and AFP Net exports remain open.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
