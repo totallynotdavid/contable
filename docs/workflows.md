@@ -3058,6 +3058,23 @@ journal rows in source order with separate debit and credit amounts. The
 manual does not specify sort order or the treatment of the January opening;
 both reports remain partial until compared with legacy output.
 
+Emit the CTLIST12 annual comparison for an inclusive range within one year:
+
+```sh
+contable ctlist12 emitir periods.csv states.csv journal.csv accounts.csv \
+  rates.csv formats.csv 2025-01 2025-12 MN > income-expense-comparison.csv
+typst compile --root / --input data=/path/to/income-expense-comparison.csv \
+  --input initial-month=2025-01 --input final-month=2025-12 \
+  --input currency=MN reports/ctlist12.typ income-expense-comparison.pdf
+```
+
+The workflow requires every month in the selected range to be consolidated.
+Table 72 account assignments group monthly debit and credit totals by rubric.
+The workpaper includes configured Table 72 rubrics even when they have no
+activity in a selected month. The manual specifies the currency and initial and
+final month controls, but not the account selection, net formula, or report
+layout. CSV and Typst therefore preserve both sides and mark parity partial.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 
