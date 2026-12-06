@@ -626,6 +626,43 @@ fn emitir_ctdiar02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctdocu13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 14 | 15) {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 14 | 15)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(14) {
+        None
+    } else {
+        optional_path(args, 14)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctdocu13::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        &args[13].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdiar03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdiar03::emitir(
         Path::new(&args[2]),
@@ -3631,6 +3668,8 @@ fn main() {
         emitir_ctcost05(&args)
     } else if matches!(args.len(), 11 | 12) && args[1] == "ctdiar02" {
         emitir_ctdiar02(&args)
+    } else if matches!(args.len(), 14..=18) && args[1] == "ctdocu13" && args[2] == "emitir" {
+        emitir_ctdocu13(&args)
     } else if args.len() == 6 && args[1] == "ctdiar03" {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
@@ -3871,6 +3910,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctdiar02 JOURNAL ACCOUNTS SUBJOURNALS MN|US SUBJOURNAL_START SUBJOURNAL_END principal|movimientos S|N S|N [STATES|-]"
+        );
+        eprintln!(
+            "       contable ctdocu13 emitir PERIODS STATES JOURNAL ACCOUNTS RATES SUBJOURNALS YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
         eprintln!(
