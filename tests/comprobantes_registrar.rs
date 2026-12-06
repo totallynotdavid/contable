@@ -288,7 +288,7 @@ fn registers_a_pending_voucher_that_can_be_finalized() {
         fs::read_to_string(&states_out).unwrap(),
         concat!(
             "date,subjournal,voucher,status,finalized_hash,description,conversion\n",
-            "2025-01-02,01,000001,P,,N\n",
+            "2025-01-02,01,000001,P,,,N\n",
         )
     );
     assert_eq!(
