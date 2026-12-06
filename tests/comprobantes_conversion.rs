@@ -219,6 +219,18 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
         .unwrap();
     let state = state_reader.records().next().unwrap().unwrap();
     assert_eq!(&state[conversion], "S");
+    for (header, expected) in [
+        ("conversion_type", "M"),
+        ("exchange_rate", "3.7000000"),
+        ("exchange_date", "2025-01-15"),
+        ("rate_selection", "buy"),
+    ] {
+        let column = state_headers
+            .iter()
+            .position(|name| name == header)
+            .unwrap();
+        assert_eq!(&state[column], expected);
+    }
 
     let missing_rate_voucher = dir.join("missing-rate.csv");
     fs::write(
