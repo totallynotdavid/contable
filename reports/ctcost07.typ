@@ -65,3 +65,5 @@
     )).flatten(),
   )
 }
+#v(6pt)
+#text(size: 7pt)[Trabajo parcial: el filtro de gastos, los signos, los subtotales y el orden de líneas según CONCAR no están verificados.]

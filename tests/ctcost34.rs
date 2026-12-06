@@ -36,7 +36,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const HEADER: &str = "through_month,currency,center_start,center_end,center_title,rubric,rubric_name,account,account_name,month,debit,credit\n";
+const HEADER: &str = "through_month,currency,center_start,center_end,center_level,cost_center,cost_center_name,rubric,rubric_name,account,account_name,month,debit,credit\n";
 
 struct Fixture {
     dir: PathBuf,
@@ -248,52 +248,63 @@ fn compile_report(fixture: &Fixture, name: &str, csv: &str, inputs: &[(&str, &st
 }
 
 #[test]
-fn consolidates_year_to_month_activity_by_rubric_and_account() {
+fn consolidates_year_to_month_activity_by_center_level_rubric_and_account() {
     let fixture = fixture();
-    let cases: [(&str, &str, Centers, &[(&str, &str)], &str); 4] = [
+    let cases: [(&str, &str, Centers, &[(&str, &str)], &str); 3] = [
         (
-            "mn_range",
+            "mn_range_level_two",
             "MN",
-            Centers::Range {
+            Centers {
                 start: "010",
                 end: "020",
+                level: 2,
             },
-            &[("center-start", "010"), ("center-end", "020")],
+            &[
+                ("center-start", "010"),
+                ("center-end", "020"),
+                ("center-level", "2"),
+            ],
             concat!(
-                "2024-02,MN,010,020,,5100,Materiales de oficina,60101,Papelería,2024-01,30.00,5.00\n",
-                "2024-02,MN,010,020,,5100,Materiales de oficina,60101,Papelería,2024-02,12.00,0.00\n",
-                "2024-02,MN,010,020,,5100,Materiales de oficina,60102,Materiales,2024-01,20.00,0.00\n",
-                "2024-02,MN,010,020,,5200,Servicios,60201,Servicios,2024-01,15.00,0.00\n",
-                "2024-02,MN,010,020,,5200,Servicios,60201,Servicios,2024-02,8.00,0.00\n",
+                "2024-02,MN,010,020,2,01,,5100,Materiales de oficina,60101,Papelería,2024-01,30.00,5.00\n",
+                "2024-02,MN,010,020,2,01,,5100,Materiales de oficina,60101,Papelería,2024-02,12.00,0.00\n",
+                "2024-02,MN,010,020,2,01,,5100,Materiales de oficina,60102,Materiales,2024-01,20.00,0.00\n",
+                "2024-02,MN,010,020,2,02,,5200,Servicios,60201,Servicios,2024-01,15.00,0.00\n",
+                "2024-02,MN,010,020,2,02,,5200,Servicios,60201,Servicios,2024-02,8.00,0.00\n",
             ),
         ),
         (
-            "mn_title",
+            "mn_range_level_three",
             "MN",
-            Centers::Title("01"),
-            &[("center-title", "01")],
+            Centers {
+                start: "010",
+                end: "011",
+                level: 3,
+            },
+            &[
+                ("center-start", "010"),
+                ("center-end", "011"),
+                ("center-level", "3"),
+            ],
             concat!(
-                "2024-02,MN,,,01,5100,Materiales de oficina,60101,Papelería,2024-01,30.00,5.00\n",
-                "2024-02,MN,,,01,5100,Materiales de oficina,60101,Papelería,2024-02,12.00,0.00\n",
-                "2024-02,MN,,,01,5100,Materiales de oficina,60102,Materiales,2024-01,20.00,0.00\n",
+                "2024-02,MN,010,011,3,010,Administración,5100,Materiales de oficina,60101,Papelería,2024-01,30.00,5.00\n",
+                "2024-02,MN,010,011,3,010,Administración,5100,Materiales de oficina,60101,Papelería,2024-02,12.00,0.00\n",
+                "2024-02,MN,010,011,3,011,Operaciones,5100,Materiales de oficina,60102,Materiales,2024-01,20.00,0.00\n",
             ),
         ),
         (
-            "mn_full_code_title",
-            "MN",
-            Centers::Title("030"),
-            &[("center-title", "030")],
-            "2024-02,MN,,,030,5300,Viajes,60301,Viajes,2024-01,40.00,0.00\n",
-        ),
-        (
-            "us_range",
+            "us_range_level_three",
             "US",
-            Centers::Range {
+            Centers {
                 start: "010",
                 end: "030",
+                level: 3,
             },
-            &[("center-start", "010"), ("center-end", "030")],
-            "2024-02,US,010,030,,5100,Materiales de oficina,60101,Papelería,2024-01,10.00,0.00\n",
+            &[
+                ("center-start", "010"),
+                ("center-end", "030"),
+                ("center-level", "3"),
+            ],
+            "2024-02,US,010,030,3,010,Administración,5100,Materiales de oficina,60101,Papelería,2024-01,10.00,0.00\n",
         ),
     ];
     for (name, currency, centers, inputs, rows) in cases {
@@ -309,18 +320,20 @@ fn consolidates_year_to_month_activity_by_rubric_and_account() {
 #[test]
 fn rejects_invalid_selections_and_unconsolidated_months() {
     let fixture = fixture();
-    let range = Centers::Range {
+    let range = Centers {
         start: "010",
         end: "020",
+        level: 2,
     };
     let cases = [
         (
             "reversed_range",
             "2024-02",
             "MN",
-            Centers::Range {
+            Centers {
                 start: "020",
                 end: "010",
+                level: 2,
             },
             "cost center start must not be greater than end",
         ),
@@ -328,25 +341,23 @@ fn rejects_invalid_selections_and_unconsolidated_months() {
             "unknown_endpoint",
             "2024-02",
             "MN",
-            Centers::Range {
+            Centers {
                 start: "010",
                 end: "099",
+                level: 2,
             },
             "cost center range endpoints must exist in the cost-center CSV",
         ),
         (
-            "one_character_title",
+            "invalid_center_level_low",
             "2024-02",
             "MN",
-            Centers::Title("0"),
-            "cost center title must contain two to six letters or digits",
-        ),
-        (
-            "title_without_centers",
-            "2024-02",
-            "MN",
-            Centers::Title("09"),
-            "no cost center starts with title 09",
+            Centers {
+                start: "010",
+                end: "020",
+                level: 0,
+            },
+            "cost center level must be between 1 and 5 characters",
         ),
         (
             "unsupported_currency",

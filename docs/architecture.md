@@ -23,6 +23,34 @@ the bank registry and derives previous-day and selected-day balances by the
 bank account's currency. It writes CSV with the requested date and currency
 filter. [ctbanc01.typ](../reports/ctbanc01.typ) renders those balances.
 
+[comprobantes_bancos.rs](../src/contabilidad/comprobantes_bancos.rs) imports
+legacy CBC movement setup and CBD account lines to separate CSV files. It
+maintains the native rows, validates Table 15 types, detail sequences, chart
+accounts, and E/S debit-credit sides. Its bank-voucher generator maps receipt
+concepts to those configured lines, converts MN amounts using the shared rate
+engine, and emits a bimonetary registration template. Table 02 and Table 42
+must both contain the selected bank subjournal. The supplied CBC/CBD tables
+contain no active rows, and the manual does not establish generation order,
+rounding, or aggregation behavior.
+
+[ctcheq01.rs](../src/contabilidad/ctcheq01.rs) builds a manual cheque-voucher
+registration template. It creates the bank credit line and configured
+counter-account lines, checks cheque uniqueness in the journal, converts the
+selected bank currency, and checks both currency balances before emitting the
+template. Payee names require a matching `payee_name` journal column; the
+manual cheque format and legacy output parity remain unverified.
+[ctcheq08.rs](../src/contabilidad/ctcheq08.rs) imports and maintains Table 60
+cheque concepts as account, debit/credit side, and name rows. It validates the
+manual-registration account setting and maps selected concepts into the shared
+cheque-voucher path. The supplied Table 60 sample uses key `CON01`, while
+recovered help strings describe `CTAxx`; imported codes are preserved. Automatic
+voucher and cheque-print parity remain open.
+[ctcheq02.rs](../src/contabilidad/ctcheq02.rs) reads exported PCH01/PCH02 cheque
+rows with the bank registry, filters cheque date and bank-account ranges, and
+emits cheque details and currency totals to CSV. Its
+[Typst report](../reports/ctcheq02.typ) keeps legacy parity partial because
+the state-code behavior and exact layout are unverified.
+
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
 `D` records a definitive close and closes that month and earlier months.
@@ -76,11 +104,19 @@ reference currency, cost-center and area requirements, inflation-adjustment
 flags, primary and alternate report formats, manual or automatic registration,
 payment-method and tax-rate settings, and fixed debit and credit destinations.
 It maps the corresponding `CPL` fields to native columns. Unmapped fields keep
-a `legacy_*` prefix. The area flag is restricted to element 10 accounts. The
-inflation-adjustment flag records the account setting; its workflow remains
-unimplemented. Payment-method and tax reporting are also not implemented. The
-`configurar-control` command checks annex type codes against the catalog owned
-by [anexos.rs](../src/contabilidad/anexos.rs). [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
+a `legacy_*` prefix. The `PVAREA` flag is shared by area and result-account
+cost workflows. The inflation-adjustment flag records the account setting;
+its workflow remains unimplemented. Payment-method and tax reporting are also
+not implemented. `configurar-control` checks annex type codes against the
+catalog owned by [anexos.rs](../src/contabilidad/anexos.rs).
+[plan_de_cuentas_reportes.rs](../src/contabilidad/plan_de_cuentas_reportes.rs)
+emits the manual's section 4.1.4 format-assigned account lists and section
+4.1.5 automatic-account list. [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ)
+renders the section 4.1.3 range, field-name legend, and spacing options. The
+[format report](../reports/plan-cuentas-por-formato.typ)
+and [automatic-account report](../reports/plan-cuentas-automaticas.typ) render
+each workflow separately.
+[formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
 imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The
 primary and alternate format commands check each code against its table and
 the account eligibility required by the manual. `PFORRE1` to Table 12,
@@ -89,8 +125,15 @@ supplied chart. `PFOR03`–`PFOR05` map to alternate balance, function, and natu
 formats from Tables 20, 21, and 23. The supplied chart has no assignments for
 these fields and their catalogs are empty, so no populated runtime example is
 available. Legacy runtime behavior remains unverified.
-[subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 rows
-and owns the native `code,name` catalog. It protects the six manual-listed
+[ctlibr101.rs](../src/contabilidad/ctlibr101.rs) maintains the native CSV
+configuration for cost-register rubrics. It stores filter rubrics with
+subjournal and account code lists, or formula rubrics as supplied text. The
+[ctlibr1013.rs](../src/contabilidad/ctlibr1013.rs) applies monthly journal
+filters to `FIL` rubrics and evaluates `FOR` formulas in configuration order.
+The report marks its legacy calculation and presentation as partial.
+[subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 and
+Table 42 rows to separate `code,name` catalogs. It owns the Table 02 catalog
+and protects the six manual-listed
 system codes from maintenance, checks journal and numbering references before
 deletion, and validates new voucher subjournals. The validator recognizes the
 manual-listed codes as built-ins if an export omits one; it does not add a
@@ -104,14 +147,20 @@ when it assigns numbers during automatic registration.
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
 selects vouchers by year, month, and optional exact key from the state
-and journal CSVs, verifies finalized hashes and currency balances, and leaves
-general description and conversion blank because neither CSV stores those
-fields. Its `eliminar` command checks the open month, then writes the remaining
-journal and status rows to separate new files. It verifies finalized details
-before removing them. Its `registrar` and `registrar-auto` commands validate a
-new voucher and add its pending status row while writing the merged journal and
-updated statuses to separate new files. The automatic command also advances the
-numbering CSV. Voucher add, modification, and registration commands require the
+and journal CSVs, verifies finalized hashes and currency balances, and reports
+the optional description and conversion fields stored in the state CSV. A
+missing or blank conversion field displays as `N`.
+Registration accepts an optional `voucher_description` template column and
+copies it to the new state's `description` field. Conversion commands add a
+`voucher_conversion` flag, which registration stores in the new state's
+`conversion` field. The rate and per-line conversion parameters are not
+captured. Its `eliminar` command checks the open month, then
+writes the remaining journal and status rows to separate new files. It verifies
+finalized details before removing them. Its `registrar` and `registrar-auto`
+commands validate a new voucher and add its pending status row while writing
+the merged journal and updated statuses to separate new files. The automatic
+command also advances the numbering CSV. Voucher add, modification, and
+registration commands require the
 Table 02 catalog and reject unknown subjournal codes. Its `copiar` command
 selects source detail by date, subjournal,
 and voucher, then emits a bimonetary registration template with the same
@@ -354,31 +403,165 @@ The native inputs cannot prove that the legacy final closing voucher was left
 unprocessed.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
+[ctcost05.rs](../src/contabilidad/ctcost05.rs) validates a consolidated month,
+currency, and inclusive center range, then separates prior movement in the
+selected year, selected-month movement, and current-year movement by center.
+The workpaper marks its scope as partial, and
+[ctcost05.typ](../reports/ctcost05.typ) shows that legacy calculation and layout
+parity is unverified.
 [ctcost07.rs](../src/contabilidad/ctcost07.rs) validates a consolidated month,
 selects an inclusive center range, and aggregates finalized journal debit and
 credit by center and Table 12 cost format. The [Typst report](../reports/ctcost07.typ)
-renders the monthly rubric workpaper. Its output keeps debit and credit
-separate; exact legacy subtotals and sign presentation remain unverified.
+renders the monthly rubric workpaper and marks unresolved CONCAR rules. Its
+output keeps debit and credit separate; exact legacy subtotals and sign
+presentation remain unverified.
 [ctcost08.rs](../src/contabilidad/ctcost08.rs) validates a consolidated month,
 selects a currency and inclusive center range, and builds a partial workpaper
 from finalized costed journal rows. It groups by Table 12 format, two-digit
 account title, and register account. It retains debit and credit separately.
 The [Typst report](../reports/ctcost08.typ) renders rubric and account subtotal
-views. Expense filtering, legacy signs, subtotal semantics, and line order are
-not established by the available sources.
+views and marks unresolved CONCAR rules. Expense filtering, legacy signs,
+subtotal semantics, and line order are not established by the available sources.
+[ctcost09.rs](../src/contabilidad/ctcost09.rs) selects the month or an
+implementation-defined January-through-month accumulation and emits a
+columnar workpaper by center and Table 12 rubric. It keeps debit and credit in
+separate columns because the recovered code does not establish the net formula.
+The [Typst report](../reports/ctcost09.typ) marks this output partial; its
+formula and layout have not been compared with a legacy result.
+[ctcost30.rs](../src/contabilidad/ctcost30.rs) validates the consolidated
+months through the selected month and groups monthly debit and credit by cost
+center, Table 12 rubric, and account. It supports rubric or account subtotals
+and optional pagination by center. The [Typst report](../reports/ctcost30.typ)
+renders this annual workpaper and marks its CONCAR parity as unverified. Legacy
+sign and subtotal formulas remain unverified.
 
 [ctcost31.rs](../src/contabilidad/ctcost31.rs) validates the consolidated months
 through the selected month and emits monthly debit and credit columns by center
-and Table 12 cost format. Its [Typst report](../reports/ctcost31.typ) can start
-each center on a new page. The output keeps debit and credit separate because
-legacy net-sign and subtotal rules remain unknown.
+and Table 12 cost format. Its workpaper marks the scope as partial, and its
+[Typst report](../reports/ctcost31.typ) warns that legacy parity remains
+unverified. The report can start each center on a new page. It keeps debit and
+credit separate because legacy net-sign and subtotal rules remain unknown.
+[ctcost32.rs](../src/contabilidad/ctcost32.rs) validates one consolidated month
+and emits document-level center and account movements for the selected ranges.
+It supports principal, movement, or both glosas and the manual's opposite-sign
+option. The [Typst report](../reports/ctcost32.typ) groups the rows by center
+and account and marks the workpaper as partial. Exact legacy text selection,
+amount signs, and report layout remain unverified.
+[ctcost33.rs](../src/contabilidad/ctcost33.rs) validates the months through the
+selected month and consolidates debit and credit by Table 12 cost rubric for
+the selected currency. It skips January's opening subjournal `00`. The
+[Typst report](../reports/ctcost33.typ) marks legacy calculation and layout
+parity as unverified; exact rubric ordering and subtotal behavior remain open.
+[ctcost34.rs](../src/contabilidad/ctcost34.rs) validates the months through the
+selected month and emits monthly debit and credit by cost-center code prefix,
+Table 12 rubric, and account. The manual exposes center levels of one through
+five characters; grouping by prefix is a native interpretation because the
+available source does not show the report algorithm. Its
+[Typst report](../reports/ctcost34.typ) renders center groups, rubric subtotals,
+and account activity, and marks its CONCAR parity as unverified. Exact legacy
+grouping, signs, and subtotal behavior remain unverified.
+[ctcost35.rs](../src/contabilidad/ctcost35.rs) validates the months through the
+selected month and emits monthly debit and credit by center and alternate cost
+format from Table 72. It rejects missing or unnamed alternate formats. The
+[Typst report](../reports/ctcost35.typ) warns that calculation and presentation
+parity are unverified.
+[elementos_costo.rs](../src/contabilidad/elementos_costo.rs) reads the supplied
+journal rows and emits movement and debit/credit balance totals by account and
+cost center for accounts marked as requiring a center. It orders rows by the
+configured debit destination, credit destination, and account code. The
+[Typst report](../reports/elementos-costo.typ) supports page breaks by account
+and marks the output partial; period scope, legacy ordering, and balance
+presentation remain unverified.
+[ctpvc01.rs](../src/contabilidad/ctpvc01.rs) emits cost-center activity by
+account, annex, and Table 12 rubric for an inclusive document-date range. It
+supports the manual's account, annex, and center ranges, summarized output,
+reference-annex display, and account-annex-center or center-account-annex
+ordering. Recovered code filters on `DFECCOM2`, which the legacy report labels
+as document date. The [Typst report](../reports/ctpvc01.typ) marks the
+workpaper partial; legacy summary grouping, amount presentation, and layout
+parity remain unverified.
+[areas.rs](../src/contabilidad/areas.rs) imports the Table 91 area-group catalog
+and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
+the native area catalog. Cost-area reports load area names through the same
+module, and deletion checks supplied journal references.
+[areas_acumulado_anual.rs](../src/contabilidad/areas_acumulado_anual.rs) uses
+that catalog to accumulate annual journal debits and credits through the
+selected month and currency. It includes journal rows without a status filter.
+[areas-acumulado-anual.typ](../reports/areas-acumulado-anual.typ) renders the
+CSV workpaper; account selection and legacy presentation remain unverified.
+[ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
+document-level journal rows by voucher date, center, and area, then groups
+details and totals by area and center. It reads an optional `area` journal
+column and renders through [ctcost41.typ](../reports/ctcost41.typ). The shared
+`PVAREA` chart flag enables the area check for cash-flow accounts and for result
+accounts used in the special area-cost reports.
+[tablas_generales.rs](../src/contabilidad/tablas_generales.rs) emits one
+selected Table General or all active rows from a CTG export as CSV, preserving
+source order. [tablas-generales.typ](../reports/tablas-generales.typ) renders
+the selected catalog as a readable PDF; print, screen, and text layout parity
+remain unverified.
+[ctcost42.rs](../src/contabilidad/ctcost42.rs) aggregates signed US and MN
+journal amounts by center and area and renders through
+[ctcost42.typ](../reports/ctcost42.typ). The area reports mark their scope
+partial because the legacy sign formula and print layout remain unverified.
+[ctcost43.rs](../src/contabilidad/ctcost43.rs) filters document-level rows by
+date, center, and account ranges, then groups debit and credit totals by center
+and account. It accepts principal or movement glosas and writes a CSV workpaper
+for [ctcost43.typ](../reports/ctcost43.typ). The CSV takes the legacy spreadsheet
+output's place; sign, subtotal, and layout parity remain unverified.
+[cuentas_origen_destino.rs](../src/contabilidad/cuentas_origen_destino.rs)
+lists each class-6 account's configured debit and credit destination from the
+chart, and [cuentas-origen-destino.typ](../reports/cuentas-origen-destino.typ)
+renders the mapping. Transfer-table destinations and monetary results are not
+included.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
 CSV maintenance and validates center and account references. It does not create
 postings; automatic destination and transfer-table postings are future
 consolidation work. [export.rs](../src/export.rs) exports legacy tables and
 [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
-exported chart as a PDF. [libro-diario.typ](../reports/libro-diario.typ) and
+exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
+journal rows by currency and inclusive subjournal range. It selects the glosa
+from the stored voucher description or movement memo, and can include voucher,
+subjournal, and general totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups
+the report by subjournal and accepts company-name inputs. Legacy layout parity
+is unverified. [ctdiar01.rs](../src/contabilidad/ctdiar01.rs)
+emits each selected voucher line with MN and US debit and credit columns and
+optional voucher totals.
+[ctdiar01.typ](../reports/ctdiar01.typ) renders that
+workpaper; legacy order and layout remain unverified.
+[ctdiar03.rs](../src/contabilidad/ctdiar03.rs) groups journal debit and credit
+amounts by the selected account-code prefix and currency. Its
+[Typst report](../reports/ctdiar03.typ) is a partial replacement for the
+manual's Libro Diario a 2/3 dígitos report; currency selection, group-name
+fallback, order, and page layout remain unverified.
+[ctdiar04.rs](../src/contabilidad/ctdiar04.rs) adds an inclusive subjournal
+range and groups the same selected-currency amounts by subjournal and account
+prefix, with optional explicit report date. The
+[Typst report](../reports/ctdiar04.typ) marks the output partial; currency
+conversion, grouping labels, ordering, and page layout remain unverified.
+[ctlibr51.rs](../src/contabilidad/ctlibr51.rs) emits the selected voucher
+fields, annex, document references, glosa, and debit/credit amounts to a CSV
+workpaper. [ctlibr51.typ](../reports/ctlibr51.typ) renders it with the manual's
+currency, subjournal, glosa, totals, company-name, and print-date options.
+The official PLE 5.1 text file is generated through
+[ctple51.rs](../src/contabilidad/ctple51.rs).
+[ctlibr52.rs](../src/contabilidad/ctlibr52.rs) selects consolidated journal
+movements by month, currency, and subjournal range.
+[ctlibr52.typ](../reports/ctlibr52.typ) renders a readable workpaper
+separate from the official PLE 5.2 text generated through
+[ctple52.rs](../src/contabilidad/ctple52.rs). Its grouping and legacy report
+parity remain unverified.
+[ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
+by account, optional annex, and optional cost center, with both currencies
+split into debit and credit totals. The
+[Typst report](../reports/ctdiar06.typ) keeps the output partial because the
+legacy net formula and presentation are not established.
+[ctple531.rs](../src/contabilidad/ctple531.rs) stores the correction month,
+voucher key, real date, and real period for omissions from earlier Diario and
+Mayor books. It validates that the correcting voucher exists in the selected
+month and marks the CSV register partial; it does not generate a PLE file.
+[libro-diario.typ](../reports/libro-diario.typ) and
 [libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
 [tabla-cierre.typ](../reports/tabla-cierre.typ) renders the configured closing
 rules from the `asientos-cierre listar` output.
@@ -421,3 +604,37 @@ exact legacy arithmetic and layout parity remain unverified.
 annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
 bank reconciliation comparison CSV. All report templates use Typst to produce
 PDFs.
+
+[ctcpl557.rs](../src/contabilidad/ctcpl557.rs) reads the latest processed month,
+the journal, account chart, subjournals, and optional voucher descriptions. It
+selects MN or US movements and emits a CSV workpaper for selected Diario,
+Diario Simplificado, and Mayor formats, plus the 5.3/5.4 chart-file choices.
+[ctcpl557.typ](../reports/ctcpl557.typ) renders that workpaper. The CSV is not
+an official SUNAT PLE file; electronic field mapping and legacy parity remain
+unverified.
+[ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
+Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
+[ctple51.rs](../src/contabilidad/ctple51.rs) and
+[ctple52.rs](../src/contabilidad/ctple52.rs) expose the format-specific routes.
+The shared writer checks finalized voucher hashes and balances and requires a
+separate voucher map for CUO, entry-number, and cross-book references. It
+aggregates repeated account lines within each voucher and nets the debit and
+credit sides. The generator uses the 2014 SUNAT schemas; current-schema parity,
+legacy mapping, and official 6.1 generation remain open.
+
+[ctlibr61.rs](../src/contabilidad/ctlibr61.rs) emits cumulative monthly ledger
+movements through the latest processed month for a currency and inclusive
+account range. It applies the glosa choice, running balances, and account
+totals. [ctlibr61.typ](../reports/ctlibr61.typ) renders the CSV with company
+name and print-date inputs. The official 6.1 PLE layout and legacy presentation
+remain unverified.
+
+[honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
+account settings and emits a same-currency draft from manually entered
+withholding. [honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs)
+uses CSV rate and profile data to calculate the manual's income-tax and
+AFP/ONP deductions, supports M/V/F/C exchange conversion, and emits balanced
+voucher lines. The standard registrar performs period, balance, and catalog
+validation. Historical rounding, USD insurance-cap conversion, header
+metadata, PDT/PLAME and AFP Net exports, and full legacy parity remain open.
+The recovered CTHONO01 form's relation to manual section 5.7 is not established.

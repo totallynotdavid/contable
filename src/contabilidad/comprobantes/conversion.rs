@@ -25,11 +25,21 @@ pub fn convertir(
     tipo: TipoConversion<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let data = fs::read(voucher)?;
+    let converted = convertir_bytes(&data, moneda_origen, tipo)?;
+    out.write_all(&converted)?;
+    Ok(())
+}
+
+pub(crate) fn convertir_bytes(
+    data: &[u8],
+    moneda_origen: &str,
+    tipo: TipoConversion<'_>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
     if !matches!(moneda_origen, "MN" | "US") {
         return Err("source currency must be MN or US".into());
     }
-    let data = fs::read(voucher)?;
-    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut unique = HashSet::new();
     if headers
@@ -37,6 +47,9 @@ pub fn convertir(
         .any(|header| header.is_empty() || !unique.insert(header))
     {
         return Err("voucher has empty or duplicate columns".into());
+    }
+    if headers.iter().any(|header| header == "voucher_conversion") {
+        return Err("voucher_conversion is reserved for conversion metadata".into());
     }
     if ["currency", "mn_amount", "us_amount"]
         .iter()
@@ -87,6 +100,7 @@ pub fn convertir(
             output_headers.push_field(header);
         }
     }
+    output_headers.push_field("voucher_conversion");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -110,11 +124,10 @@ pub fn convertir(
                 output_row.push_field(&row[column_index]);
             }
         }
+        output_row.push_field("S");
         writer.write_record(&output_row)?;
     }
-    let converted = writer.into_inner()?;
-    out.write_all(&converted)?;
-    Ok(())
+    Ok(writer.into_inner()?)
 }
 
 pub fn convertir_detalle(
@@ -131,6 +144,9 @@ pub fn convertir_detalle(
         .any(|header| header.is_empty() || !unique.insert(header))
     {
         return Err("voucher has empty or duplicate columns".into());
+    }
+    if headers.iter().any(|header| header == "voucher_conversion") {
+        return Err("voucher_conversion is reserved for conversion metadata".into());
     }
     if ["currency", "amount"]
         .iter()
@@ -166,6 +182,11 @@ pub fn convertir_detalle(
             return Err(format!("row {}: input must contain one dated voucher", index + 2).into());
         }
     }
+    let voucher_conversion = if rows.iter().any(|row| !row[conversion_type].is_empty()) {
+        "S"
+    } else {
+        "N"
+    };
 
     let metadata = [conversion_type, rate_date, rate_selection, exchange_rate];
     let mut output_headers = csv::StringRecord::new();
@@ -174,6 +195,7 @@ pub fn convertir_detalle(
             output_headers.push_field(header);
         }
     }
+    output_headers.push_field("voucher_conversion");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -272,6 +294,7 @@ pub fn convertir_detalle(
                 output_row.push_field(&row[column_index]);
             }
         }
+        output_row.push_field(voucher_conversion);
         writer.write_record(&output_row)?;
     }
     out.write_all(&writer.into_inner()?)?;

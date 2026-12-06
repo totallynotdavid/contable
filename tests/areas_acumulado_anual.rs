@@ -1,0 +1,167 @@
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+fn workdir() -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-areas-annual-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    dir
+}
+
+fn cli(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn compile(data: &Path, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg(format!(
+            "{}/reports/areas-acumulado-anual.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
+fn available(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
+#[test]
+fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
+    let dir = workdir();
+    let journal = dir.join("journal.csv");
+    let areas = dir.join("areas.csv");
+    let csv = dir.join("annual-areas.csv");
+    let pdf = dir.join("annual-areas.pdf");
+    fs::write(
+        &journal,
+        concat!(
+            "date,area,currency,side,amount\n",
+            "2025-01-15,001,MN,D,10.00\n",
+            "2025-02-04,001,MN,H,2.00\n",
+            "2025-02-05,010,MN,H,7.50\n",
+            "2025-03-01,002,MN,D,99.00\n",
+            "2024-12-31,002,MN,D,88.00\n",
+            "2025-02-06,002,US,D,5.00\n",
+            "2025-02-07,,MN,D,4.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &areas,
+        "code,name,group_code\n001,Apertura,000\n002,Transferencias,\n010,Cobranza,101\n",
+    )
+    .unwrap();
+
+    let result = cli(&[
+        "areas",
+        "acumulado-anual",
+        journal.to_str().unwrap(),
+        areas.to_str().unwrap(),
+        "2025",
+        "02",
+        "MN",
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(result.stdout.clone()).unwrap(),
+        concat!(
+            "record_type,year,month_limit,currency,area,area_name,debit_total,credit_total,scope\n",
+            "criteria,2025,02,MN,,,,,partial\n",
+            "area_total,2025,02,MN,001,Apertura,10.00,2.00,partial\n",
+            "area_total,2025,02,MN,002,Transferencias,0.00,0.00,partial\n",
+            "area_total,2025,02,MN,010,Cobranza,0.00,7.50,partial\n",
+            "grand_total,2025,02,MN,,,10.00,9.50,partial\n",
+        )
+    );
+    fs::write(&csv, &result.stdout).unwrap();
+
+    if available("typst", &["--version"]) {
+        let rendered = compile(&csv, &pdf);
+        assert!(
+            rendered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rendered.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = Command::new("pdftotext")
+                .arg(&pdf)
+                .arg("-")
+                .output()
+                .unwrap();
+            assert!(text.status.success());
+            let text = String::from_utf8(text.stdout).unwrap();
+            for expected in [
+                "Acumulado anual por área",
+                "2025",
+                "Apertura",
+                "10.00",
+                "Trabajo parcial",
+            ] {
+                assert!(text.contains(expected), "missing {expected:?} in {text}");
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rejects_invalid_periods_and_unknown_areas() {
+    let dir = workdir();
+    let journal = dir.join("journal.csv");
+    let areas = dir.join("areas.csv");
+    fs::write(&areas, "code,name\n001,Apertura\n").unwrap();
+    fs::write(
+        &journal,
+        "date,area,currency,side,amount\n2025-01-15,999,MN,D,10.00\n",
+    )
+    .unwrap();
+
+    let invalid_month = cli(&[
+        "areas",
+        "acumulado-anual",
+        journal.to_str().unwrap(),
+        areas.to_str().unwrap(),
+        "2025",
+        "13",
+        "MN",
+    ]);
+    assert!(!invalid_month.status.success());
+    assert!(String::from_utf8_lossy(&invalid_month.stderr).contains("month limit"));
+
+    let unknown_area = cli(&[
+        "areas",
+        "acumulado-anual",
+        journal.to_str().unwrap(),
+        areas.to_str().unwrap(),
+        "2025",
+        "01",
+        "MN",
+    ]);
+    assert!(!unknown_area.status.success());
+    assert!(String::from_utf8_lossy(&unknown_area.stderr).contains("unknown area 999"));
+    fs::remove_dir_all(dir).unwrap();
+}

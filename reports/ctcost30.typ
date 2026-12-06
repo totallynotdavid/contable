@@ -178,4 +178,4 @@
   )))
 }
 #v(6pt)
-#text(size: 7pt)[Hoja de trabajo nativa: debe (D) y haber (H) se muestran por separado. Los movimientos de enero al mes seleccionado se agrupan por centro de costo, rubro de la Tabla 12 y cuenta.]
+#text(size: 7pt)[Trabajo parcial: la paridad de cálculos y presentación con CONCAR no está verificada. Debe (D) y haber (H) se muestran por separado; los movimientos de enero al mes seleccionado se agrupan por centro de costo, rubro de la Tabla 12 y cuenta.]

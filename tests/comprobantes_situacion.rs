@@ -120,7 +120,7 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
                 "100.00",
                 "100.00",
                 "",
-                "",
+                "N",
                 "F",
             ],
             vec![
@@ -131,7 +131,7 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
                 "25.00",
                 "25.00",
                 "",
-                "",
+                "N",
                 "F",
             ],
             vec![
@@ -142,10 +142,10 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
                 "12.00",
                 "10.00",
                 "",
-                "",
+                "N",
                 "P",
             ],
-            vec!["00", "000004", "2025-01-30", "", "", "", "", "", "P"],
+            vec!["00", "000004", "2025-01-30", "", "", "", "", "N", "P"],
         ]
     );
 
@@ -166,7 +166,7 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
             "12.00",
             "10.00",
             "",
-            "",
+            "N",
             "P",
         ]]
     );

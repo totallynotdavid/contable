@@ -251,6 +251,7 @@ fn write_workpaper(
     let mut header = vec![
         "year".to_owned(),
         "currency".to_owned(),
+        "scope".to_owned(),
         "cost_center".to_owned(),
         "cost_center_name".to_owned(),
         "rubric".to_owned(),
@@ -272,6 +273,7 @@ fn write_workpaper(
         let mut row = vec![
             year.to_owned(),
             currency.to_owned(),
+            "partial".to_owned(),
             center,
             center_name.clone(),
             rubric.clone(),

@@ -9,6 +9,10 @@ use std::{
 
 const HEADERS: [&str; 2] = ["code", "name"];
 const RESERVED: [&str; 6] = ["00", "11", "92", "55", "56", "99"];
+
+pub(crate) fn is_system_code(code: &str) -> bool {
+    RESERVED.contains(&code)
+}
 const MAX_NAME_CHARS: usize = 60;
 
 type Subjournals = BTreeMap<String, String>;
@@ -52,6 +56,10 @@ fn load(data: &[u8]) -> Result<Subjournals, Box<dyn Error>> {
     Ok(subjournals)
 }
 
+pub(crate) fn load_names(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    load(&fs::read(path)?)
+}
+
 fn write(subjournals: Subjournals, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
@@ -76,6 +84,14 @@ pub(crate) fn codigos_validos(data: &[u8]) -> Result<HashSet<String>, Box<dyn Er
 }
 
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    importar_tabla(path, "02", out)
+}
+
+pub fn importar_bancos(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    importar_tabla(path, "42", out)
+}
+
+fn importar_tabla(path: &Path, table_code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
@@ -92,10 +108,13 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut subjournals = Subjournals::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
-        if deleted(&row[is_deleted])? || row.get(table) != Some("02") {
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("row {row_number}: wrong number of table fields").into());
+        }
+        if deleted(&row[is_deleted])? || row.get(table) != Some(table_code) {
             continue;
         }
-        let row_number = index + 2;
         let code = row[code_column].trim_end();
         let name = row[description].trim_end();
         validate(code, name).map_err(|error| format!("row {row_number}: {error}"))?;

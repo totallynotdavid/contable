@@ -21,14 +21,14 @@
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
-#let fixed-headings = ("year", "currency", "cost_center", "cost_center_name", "rubric", "rubric_name")
-#if headings.len() < 8 or headings.slice(0, 6) != fixed-headings {
+#let fixed-headings = ("year", "currency", "scope", "cost_center", "cost_center_name", "rubric", "rubric_name")
+#if headings.len() < 9 or headings.slice(0, 7) != fixed-headings {
   panic("CSV columns do not match the CTCOST31 report")
 }
-#if calc.rem(headings.len() - 6, 2) != 0 { panic("CSV must contain debit and credit columns per month") }
+#if calc.rem(headings.len() - 7, 2) != 0 { panic("CSV must contain debit and credit columns per month") }
 #let amount-pattern = regex("^[0-9]+[.][0-9]{2}$")
 #let period-pattern = regex("^[0-9]{4}-(0[1-9]|1[0-2])_(debit|credit)$")
-#let amount-headings = headings.slice(6)
+#let amount-headings = headings.slice(7)
 #if amount-headings.any(value => value.match(period-pattern) == none) {
   panic("Invalid monthly amount column")
 }
@@ -46,31 +46,33 @@
   if row.at(0) != month.slice(0, 4) or row.at(1) != currency {
     panic("CSV contains a different year or currency than selected")
   }
-  if row.at(2).match(center-pattern) == none { panic("Invalid cost center") }
-  if row.at(2) < center-start or row.at(2) > center-end {
+  if row.at(2) != "partial" { panic("CTCOST31 scope must be partial") }
+  if row.at(3).match(center-pattern) == none { panic("Invalid cost center") }
+  if row.at(3) < center-start or row.at(3) > center-end {
     panic("CSV cost center is outside the selected range")
   }
-  if row.at(3) == "" or row.at(4) == "" { panic("Cost center and rubric names are required") }
-  for amount in row.slice(6) {
+  if row.at(4) == "" { panic("Cost center name is required") }
+  if row.at(5) == "" or row.at(6) == "" { panic("Rubric code and name are required") }
+  for amount in row.slice(7) {
     if amount.match(amount-pattern) == none { panic("Invalid monthly cost amount " + amount) }
   }
   row
 })
-#let center-codes = entries.map(row => row.at(2)).dedup()
+#let center-codes = entries.map(row => row.at(3)).dedup()
 #let amount-columns = range(amount-headings.len()).map(_ => 0.48in)
 #let table-columns = (0.48in, 0.9fr, 0.48in, 0.9fr, 0.42in, 0.85fr, ..amount-columns)
 #let table-align = (left, left, left, left, left, left, ..range(amount-headings.len()).map(_ => right))
 #let render-center(center) = {
-  let center-entries = entries.filter(row => row.at(2) == center)
-  let center-name = center-entries.first().at(3)
+  let center-entries = entries.filter(row => row.at(3) == center)
+  let center-name = center-entries.first().at(4)
   align(left)[*Centro de costo #center · #center-name*]
   table(
     columns: table-columns,
     align: table-align,
     stroke: none,
     inset: (x: 2pt, y: 3pt),
-    table.header(repeat: true, ..headings.slice(2).map(value => [*#value*])),
-    ..center-entries.map(row => row.slice(2)).flatten(),
+    table.header(repeat: true, ..headings.slice(3).map(value => [*#value*])),
+    ..center-entries.map(row => row.slice(3)).flatten(),
   )
 }
 #set document(title: "Comparativo anual de centro de costo por rubro")
@@ -88,3 +90,5 @@
     if paginate == "N" and index + 1 < center-codes.len() { v(6pt) }
   }
 }
+#v(6pt)
+#text(size: 7pt)[Trabajo parcial: la paridad de cálculos y presentación con CONCAR no está verificada.]

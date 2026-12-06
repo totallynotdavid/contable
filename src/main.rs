@@ -473,6 +473,395 @@ fn emitir_ctcost08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcost05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 13 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 13) {
+        return Err("--references must follow the sign-change option".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctcost05::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctdiar02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let states = args.get(11).and_then(|_| optional_path(args, 11));
+    contabilidad::ctdiar02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        states,
+        contabilidad::ctdiar02::Selection {
+            currency: &args[5].to_string_lossy(),
+            subjournal_start: &args[6].to_string_lossy(),
+            subjournal_end: &args[7].to_string_lossy(),
+            glosa: &args[8].to_string_lossy(),
+            voucher_totals: &args[9].to_string_lossy(),
+            extended_name: &args[10].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctdiar03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdiar03::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        contabilidad::ctdiar03::Selection {
+            currency: &args[4].to_string_lossy(),
+            digits: args[5].to_string_lossy().parse()?,
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctdiar04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdiar04::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctdiar04::Selection {
+            currency: &args[5].to_string_lossy(),
+            subjournal_start: &args[6].to_string_lossy(),
+            subjournal_end: &args[7].to_string_lossy(),
+            digits: args[8].to_string_lossy().parse()?,
+            print_date: &args[9].to_string_lossy(),
+            report_date: &args[10].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctdiar06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdiar06::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctdiar06::Selection {
+            subjournal: &args[5].to_string_lossy(),
+            range_type: &args[6].to_string_lossy(),
+            range_start: &args[7].to_string_lossy(),
+            range_end: &args[8].to_string_lossy(),
+            level: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctlibr51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let states = optional_path(args, 5);
+    contabilidad::ctlibr51::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        states,
+        contabilidad::ctlibr51::Selection {
+            currency: &args[6].to_string_lossy(),
+            subjournal_start: &args[7].to_string_lossy(),
+            subjournal_end: &args[8].to_string_lossy(),
+            glosa: &args[9].to_string_lossy(),
+            voucher_totals: &args[10].to_string_lossy(),
+            extended_name: &args[11].to_string_lossy(),
+            print_date: &args[12].to_string_lossy(),
+            report_date: &args[13].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctlibr52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr52::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        contabilidad::ctlibr52::Selection {
+            month: &args[6].to_string_lossy(),
+            currency: &args[7].to_string_lossy(),
+            subjournal_start: &args[8].to_string_lossy(),
+            subjournal_end: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctlibr61(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr61::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        optional_path(args, 5),
+        contabilidad::ctlibr61::Selection {
+            currency: &args[6].to_string_lossy(),
+            account_start: &args[7].to_string_lossy(),
+            account_end: &args[8].to_string_lossy(),
+            glosa: &args[9].to_string_lossy(),
+            extended_name: &args[10].to_string_lossy(),
+            print_date: &args[11].to_string_lossy(),
+            report_date: &args[12].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple531(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match args[2].to_string_lossy().as_ref() {
+        "crear" if args.len() == 3 => contabilidad::ctple531::crear(io::stdout().lock()),
+        "listar" if matches!(args.len(), 4 | 5) => {
+            let report_month = args.get(4).map(|value| value.to_string_lossy());
+            contabilidad::ctple531::listar(
+                Path::new(&args[3]),
+                report_month.as_deref(),
+                io::stdout().lock(),
+            )
+        }
+        "agregar" if args.len() == 11 => contabilidad::ctple531::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        "eliminar" if args.len() == 7 => contabilidad::ctple531::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err("usage: contable ctple531 crear|listar|agregar|eliminar ...".into()),
+    }
+}
+
+fn emitir_ctple51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple51::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple52::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcpl557(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctcpl557::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        optional_path(args, 6),
+        contabilidad::ctcpl557::Selection {
+            currency: &args[7].to_string_lossy(),
+            glosa: &args[8].to_string_lossy(),
+            diario: &args[9].to_string_lossy(),
+            simplificado: &args[10].to_string_lossy(),
+            mayor: &args[11].to_string_lossy(),
+            include_order_accounts: &args[12].to_string_lossy(),
+            chart_diario: &args[13].to_string_lossy(),
+            chart_simplificado: &args[14].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctdiar01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdiar01::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctdiar01::Selection {
+            subjournal_start: &args[5].to_string_lossy(),
+            subjournal_end: &args[6].to_string_lossy(),
+            voucher_totals: &args[7].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 14 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 14) {
+        return Err("--references must follow the report options".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctcost09::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        contabilidad::ctcost09::Selection {
+            month: &args[9].to_string_lossy(),
+            currency: &args[10].to_string_lossy(),
+            center_start: &args[11].to_string_lossy(),
+            center_end: &args[12].to_string_lossy(),
+            mode: &args[13].to_string_lossy(),
+        },
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost41(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let states = optional_path(args, 6);
+    contabilidad::ctcost41::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        states,
+        contabilidad::ctcost41::Selection {
+            date_start: &args[7].to_string_lossy(),
+            date_end: &args[8].to_string_lossy(),
+            center_start: &args[9].to_string_lossy(),
+            center_end: &args[10].to_string_lossy(),
+            area_start: &args[11].to_string_lossy(),
+            area_end: &args[12].to_string_lossy(),
+            change_sign: &args[13].to_string_lossy(),
+            glosa: &args[14].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost42(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctcost42::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        contabilidad::ctcost42::Selection {
+            date_start: &args[6].to_string_lossy(),
+            date_end: &args[7].to_string_lossy(),
+            center_start: &args[8].to_string_lossy(),
+            center_end: &args[9].to_string_lossy(),
+            area_start: &args[10].to_string_lossy(),
+            area_end: &args[11].to_string_lossy(),
+            change_sign: &args[12].to_string_lossy(),
+            page_break: &args[13].to_string_lossy(),
+            spacing: &args[14].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost43(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let states = optional_path(args, 5);
+    contabilidad::ctcost43::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        states,
+        contabilidad::ctcost43::Selection {
+            date_start: &args[6].to_string_lossy(),
+            date_end: &args[7].to_string_lossy(),
+            center_start: &args[8].to_string_lossy(),
+            center_end: &args[9].to_string_lossy(),
+            account_start: &args[10].to_string_lossy(),
+            account_end: &args[11].to_string_lossy(),
+            change_sign: &args[12].to_string_lossy(),
+            glosa: &args[13].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 15 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 15) {
+        return Err("--references must follow the subtotal and pagination options".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let subtotals = match args[13].to_string_lossy().as_ref() {
+        "rubro" => contabilidad::ctcost30::Subtotals::Rubric,
+        "cuenta" => contabilidad::ctcost30::Subtotals::Account,
+        _ => return Err("subtotals must be rubro or cuenta".into()),
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctcost30::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        subtotals,
+        &args[14].to_string_lossy(),
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcost31(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && args.len() != 14 {
@@ -501,6 +890,250 @@ fn emitir_ctcost31(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         &args[13].to_string_lossy(),
         annexes,
         document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost32(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 15 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 15) {
+        return Err("--references must follow the cost-center, account, and glosa options".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctcost32::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        contabilidad::ctcost32::Selection {
+            month: &args[8].to_string_lossy(),
+            center_start: &args[9].to_string_lossy(),
+            center_end: &args[10].to_string_lossy(),
+            account_start: &args[11].to_string_lossy(),
+            account_end: &args[12].to_string_lossy(),
+            glosa: &args[13].to_string_lossy(),
+            opposite_sign: &args[14].to_string_lossy(),
+        },
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 11 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 11) {
+        return Err("--references must follow the currency option".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctcost33::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost34(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 14 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 14) {
+        return Err("--references must follow the cost-center level".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    let center_start = args[11].to_string_lossy().into_owned();
+    let center_end = args[12].to_string_lossy().into_owned();
+    let level = args[13].to_string_lossy().parse::<usize>()?;
+    contabilidad::ctcost34::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        contabilidad::ctcost34::Centers {
+            start: &center_start,
+            end: &center_end,
+            level,
+        },
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost35(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 13 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| index != 13) {
+        return Err("--references must follow the cost-center range".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctcost35::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctpvc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctpvc01::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        contabilidad::ctpvc01::Selection {
+            annex_type: &args[7].to_string_lossy(),
+            account_start: &args[8].to_string_lossy(),
+            account_end: &args[9].to_string_lossy(),
+            annex_start: &args[10].to_string_lossy(),
+            annex_end: &args[11].to_string_lossy(),
+            center_start: &args[12].to_string_lossy(),
+            center_end: &args[13].to_string_lossy(),
+            date_start: &args[14].to_string_lossy(),
+            date_end: &args[15].to_string_lossy(),
+            summarized: &args[16].to_string_lossy(),
+            include_reference: &args[17].to_string_lossy(),
+            order: &args[18].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_cuentas_origen_destino(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::cuentas_origen_destino::emitir(
+        Path::new(&args[2]),
+        contabilidad::cuentas_origen_destino::Selection {
+            currency: &args[3].to_string_lossy(),
+            account_start: &args[4].to_string_lossy(),
+            account_end: &args[5].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctlibr101(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let output = io::stdout().lock();
+    let operation = args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned());
+    match operation.as_deref() {
+        Some("crear") if args.len() == 3 => contabilidad::ctlibr101::crear(output),
+        Some("listar") if args.len() == 4 => {
+            contabilidad::ctlibr101::listar(Path::new(&args[3]), output)
+        }
+        Some("consultar") if args.len() == 5 => contabilidad::ctlibr101::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            output,
+        ),
+        Some("agregar") if args.len() == 10 => contabilidad::ctlibr101::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            output,
+        ),
+        Some("modificar") if args.len() == 10 => contabilidad::ctlibr101::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            output,
+        ),
+        Some("eliminar") if args.len() == 5 => contabilidad::ctlibr101::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            output,
+        ),
+        _ => Err(
+            "usage: contable ctlibr101 crear|listar|consultar|agregar|modificar|eliminar ..."
+                .into(),
+        ),
+    }
+}
+
+fn emitir_ctlibr1013(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr1013::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_elementos_costo(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::elementos_costo::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::elementos_costo::Selection {
+            currency: &args[5].to_string_lossy(),
+            account_start: &args[6].to_string_lossy(),
+            account_end: &args[7].to_string_lossy(),
+            page_break: &args[8].to_string_lossy(),
+        },
         io::stdout().lock(),
     )
 }
@@ -648,6 +1281,11 @@ const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
+const CTCHEQ02_USAGE: &str =
+    "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
+const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RECEIPT CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS MOVEMENTS DETAILS SUBJOURNALS BANK_SUBJOURNALS DOCUMENT_TYPES RATES | contable comprobantes bancos movimientos inicializar|importar|agregar|modificar|eliminar|consultar ... | contable comprobantes bancos detalles inicializar|importar|agregar|modificar|eliminar|consultar ...";
+const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar RECEIPT DETAILS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
+const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -1075,6 +1713,183 @@ fn movimiento_contable_bancario(
     )
 }
 
+fn comprobantes_bancos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::comprobantes_bancos as bancos;
+    let out = io::stdout().lock();
+    let Some(table) = args.get(3) else {
+        return Err(COMPROBANTES_BANCOS_USAGE.into());
+    };
+    let Some(operation) = args.get(4) else {
+        return Err(COMPROBANTES_BANCOS_USAGE.into());
+    };
+
+    match (
+        table.to_string_lossy().as_ref(),
+        operation.to_string_lossy().as_ref(),
+        args.len(),
+    ) {
+        ("generar", _, 15) => bancos::generar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            out,
+        ),
+        ("movimientos", "inicializar", 5) => bancos::inicializar_movimientos(out),
+        ("movimientos", "importar", 6) => bancos::importar_movimientos(Path::new(&args[5]), out),
+        ("movimientos", "agregar", 11) => bancos::agregar_movimiento(
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            out,
+        ),
+        ("movimientos", "modificar", 11) => bancos::modificar_movimiento(
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            out,
+        ),
+        ("movimientos", "eliminar", 9) => bancos::eliminar_movimiento(
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            out,
+        ),
+        ("movimientos", "consultar", 6 | 7) => {
+            let query = args
+                .get(6)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default();
+            bancos::consultar_movimientos(Path::new(&args[5]), query.as_ref(), out)
+        }
+        ("detalles", "inicializar", 5) => bancos::inicializar_detalles(out),
+        ("detalles", "importar", 6) => bancos::importar_detalles(Path::new(&args[5]), out),
+        ("detalles", "agregar", 15) => bancos::agregar_detalle(
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            &args[13].to_string_lossy(),
+            &args[14].to_string_lossy(),
+            out,
+        ),
+        ("detalles", "modificar", 15) => bancos::modificar_detalle(
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            &args[13].to_string_lossy(),
+            &args[14].to_string_lossy(),
+            out,
+        ),
+        ("detalles", "eliminar", 9) => bancos::eliminar_detalle(
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            out,
+        ),
+        ("detalles", "consultar", 8) => bancos::consultar_detalles(
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            out,
+        ),
+        _ => Err(COMPROBANTES_BANCOS_USAGE.into()),
+    }
+}
+
+fn comprobantes_cheques(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 12 || args[3] != "generar" {
+        return Err(COMPROBANTES_CHEQUES_USAGE.into());
+    }
+    contabilidad::ctcheq01::generar(
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        Path::new(&args[10]),
+        Path::new(&args[11]),
+        io::stdout().lock(),
+    )
+}
+
+fn comprobantes_cheques_auto(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctcheq08 as automatic;
+    let text = |index: usize| args[index].to_string_lossy().into_owned();
+    let path = |index: usize| Path::new(&args[index]);
+    match (args.get(3).and_then(|value| value.to_str()), args.len()) {
+        (Some("conceptos"), 5) if args[4] == "inicializar" => {
+            automatic::inicializar(io::stdout().lock())
+        }
+        (Some("conceptos"), 7) if args[4] == "importar" => {
+            automatic::importar(path(5), path(6), io::stdout().lock())
+        }
+        (Some("conceptos"), 11) if matches!(args[4].to_str(), Some("agregar" | "modificar")) => {
+            let run = if args[4] == "agregar" {
+                automatic::agregar
+            } else {
+                automatic::modificar
+            };
+            run(
+                path(5),
+                path(6),
+                &text(7),
+                &text(8),
+                &text(9),
+                &text(10),
+                io::stdout().lock(),
+            )
+        }
+        (Some("conceptos"), 8) if args[4] == "eliminar" => {
+            automatic::eliminar(path(5), path(6), &text(7), io::stdout().lock())
+        }
+        (Some("conceptos"), 7 | 8) if args[4] == "consultar" => {
+            let query = args.get(7).map(|_| text(7)).unwrap_or_default();
+            automatic::consultar(path(5), path(6), &query, io::stdout().lock())
+        }
+        (Some("generar"), 13) => automatic::generar(
+            path(4),
+            path(5),
+            path(6),
+            path(7),
+            path(8),
+            path(9),
+            path(10),
+            path(11),
+            path(12),
+            io::stdout().lock(),
+        ),
+        _ => Err(COMPROBANTES_CHEQUES_AUTO_USAGE.into()),
+    }
+}
+
 fn main() {
     let args: Vec<_> = env::args_os().collect();
     if args.len() == 8
@@ -1331,6 +2146,8 @@ fn main() {
         contabilidad::anexos::importar_tipos(Path::new(&args[4]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "subdiarios" && args[2] == "importar" {
         contabilidad::subdiarios::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "subdiarios" && args[2] == "importar-bancos" {
+        contabilidad::subdiarios::importar_bancos(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5) && args[1] == "subdiarios" && args[2] == "listar"
     {
         contabilidad::subdiarios::listar(
@@ -1365,6 +2182,69 @@ fn main() {
         )
     } else if args.len() == 4 && args[1] == "tipos-documento" && args[2] == "importar" {
         contabilidad::tipos_documento::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 3 && args[1] == "honorarios" && args[2] == "inicializar" {
+        contabilidad::honorarios::inicializar(io::stdout().lock())
+    } else if args.len() == 4
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "inicializar"
+    {
+        contabilidad::honorarios_pensiones::inicializar_tarifas(io::stdout().lock())
+    } else if args.len() == 12 && args[1] == "honorarios" && args[2] == "generar-pensiones" {
+        contabilidad::honorarios_pensiones::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10 && args[1] == "honorarios" && args[2] == "generar" {
+        contabilidad::honorarios::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10 && args[1] == "honorarios" && args[2] == "configurar" {
+        contabilidad::honorarios::configurar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "honorarios" && args[2] == "eliminar" {
+        contabilidad::honorarios::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if (args.len() == 7 || args.len() == 8) && args[1] == "honorarios" && args[2] == "listar"
+    {
+        contabilidad::honorarios::listar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args
+                .get(7)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5
         && args[1] == "tipo-pago-programa"
         && args[2] == "medios"
@@ -2147,6 +3027,21 @@ fn main() {
             &args.get(4).map(|v| v.to_string_lossy()).unwrap_or_default(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "plan-cuentas" && args[2] == "automaticas" {
+        contabilidad::plan_de_cuentas_reportes::automaticas(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "plan-cuentas" && args[2] == "por-formato" {
+        contabilidad::plan_de_cuentas_reportes::por_formato(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if (4..=7).contains(&args.len()) && args[1] == "journal-ledger" {
         contabilidad::libro_mayor::render(
             Path::new(&args[2]),
@@ -2279,6 +3174,12 @@ fn main() {
             Path::new(&args[3]),
             io::stdout().lock(),
         )
+    } else if args.len() >= 5 && args[1] == "comprobantes" && args[2] == "bancos" {
+        comprobantes_bancos(&args)
+    } else if args.len() >= 5 && args[1] == "comprobantes" && args[2] == "cheques" {
+        comprobantes_cheques(&args)
+    } else if args.len() >= 5 && args[1] == "comprobantes" && args[2] == "cheques-auto" {
+        comprobantes_cheques_auto(&args)
     } else if args.len() == 7 && args[1] == "ctbanc01" {
         contabilidad::ctbanc01::emit(
             Path::new(&args[2]),
@@ -2299,6 +3200,17 @@ fn main() {
             &args[8].to_string_lossy(),
             &args[9].to_string_lossy(),
             &args[10].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9 && args[1] == "ctcheq02" {
+        contabilidad::ctcheq02::emit(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if matches!(args.len(), 11 | 12 | 13 | 14 | 15) && args[1] == "sumas-saldos" {
@@ -2335,8 +3247,62 @@ fn main() {
         && args[2] == "centro-rubro-cuenta"
     {
         emitir_ctcost08(&args)
+    } else if matches!(args.len(), 13 | 16) && args[1] == "ctcost05" {
+        emitir_ctcost05(&args)
+    } else if matches!(args.len(), 11 | 12) && args[1] == "ctdiar02" {
+        emitir_ctdiar02(&args)
+    } else if args.len() == 6 && args[1] == "ctdiar03" {
+        emitir_ctdiar03(&args)
+    } else if args.len() == 11 && args[1] == "ctdiar04" {
+        emitir_ctdiar04(&args)
+    } else if args.len() == 14 && args[1] == "ctlibr51" {
+        emitir_ctlibr51(&args)
+    } else if args.len() == 10 && args[1] == "ctlibr52" {
+        emitir_ctlibr52(&args)
+    } else if args.len() == 13 && args[1] == "ctlibr61" {
+        emitir_ctlibr61(&args)
+    } else if args.len() == 10 && args[1] == "ctdiar06" {
+        emitir_ctdiar06(&args)
+    } else if args.len() == 15 && args[1] == "ctcpl557" {
+        emitir_ctcpl557(&args)
+    } else if args.len() >= 3 && args[1] == "ctple531" {
+        emitir_ctple531(&args)
+    } else if args.len() == 13 && args[1] == "ctple51" {
+        emitir_ctple51(&args)
+    } else if args.len() == 13 && args[1] == "ctple52" {
+        emitir_ctple52(&args)
+    } else if args.len() == 8 && args[1] == "ctdiar01" {
+        emitir_ctdiar01(&args)
+    } else if matches!(args.len(), 14 | 17) && args[1] == "ctcost09" {
+        emitir_ctcost09(&args)
+    } else if matches!(args.len(), 15 | 18) && args[1] == "ctcost30" {
+        emitir_ctcost30(&args)
     } else if matches!(args.len(), 14 | 17) && args[1] == "ctcost31" {
         emitir_ctcost31(&args)
+    } else if matches!(args.len(), 15 | 18) && args[1] == "ctcost32" {
+        emitir_ctcost32(&args)
+    } else if matches!(args.len(), 11 | 14) && args[1] == "ctcost33" {
+        emitir_ctcost33(&args)
+    } else if matches!(args.len(), 14 | 17) && args[1] == "ctcost34" {
+        emitir_ctcost34(&args)
+    } else if matches!(args.len(), 13 | 16) && args[1] == "ctcost35" {
+        emitir_ctcost35(&args)
+    } else if args.len() == 15 && args[1] == "ctcost41" {
+        emitir_ctcost41(&args)
+    } else if args.len() == 15 && args[1] == "ctcost42" {
+        emitir_ctcost42(&args)
+    } else if args.len() == 14 && args[1] == "ctcost43" {
+        emitir_ctcost43(&args)
+    } else if args.len() == 19 && args[1] == "ctpvc01" {
+        emitir_ctpvc01(&args)
+    } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
+        emitir_cuentas_origen_destino(&args)
+    } else if args[1] == "ctlibr101" {
+        emitir_ctlibr101(&args)
+    } else if args.len() == 7 && args[1] == "ctlibr1013" {
+        emitir_ctlibr1013(&args)
+    } else if args.len() == 9 && args[1] == "elementos-costo" {
+        emitir_elementos_costo(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
         && args[1] == "balance-comprobacion"
         && args[2] == "ocho"
@@ -2369,10 +3335,70 @@ fn main() {
             &args[2].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if (args.len() == 4 || args.len() == 5) && args[1] == "areas" && args[2] == "listar" {
+        contabilidad::areas::consultar(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "areas" && args[2] == "agregar" {
+        contabilidad::areas::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "areas" && args[2] == "modificar" {
+        contabilidad::areas::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "areas" && args[2] == "eliminar" {
+        contabilidad::areas::eliminar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 4 && args[1] == "areas" && args[2] == "importar" {
+        contabilidad::areas::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "areas" && args[2] == "grupos" && args[3] == "importar"
+    {
+        contabilidad::areas::importar_grupos(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 7 && args[1] == "areas" && args[2] == "asignar-grupo" {
+        contabilidad::areas::asignar_grupo(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "areas" && args[2] == "acumulado-anual" {
+        contabilidad::areas_acumulado_anual::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if matches!(args.len(), 4 | 5) && args[1] == "tablas-generales" && args[2] == "emitir" {
+        contabilidad::tablas_generales::emitir(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
     } else {
-        eprintln!(
-            "usage: {CARGA_INICIAL_USAGE} | {MOVIMIENTOS_CONTABLES_USAGE} | {ESTADOS_CUENTA_USAGE} | {ESTADOS_RELACION_USAGE} | {ESTADOS_IMPRIMIR_USAGE} | {ESTADOS_MOVIMIENTOS_USAGE} | {ESTADO_CONCILIACION_USAGE} | contable conciliacion estados verificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS | contable conciliacion acumular JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] | contable conciliacion comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable comprobantes reabrir PERIODS STATES SUBJOURNAL VOUCHER | contable tipo-cambio resolver M|V RATES DATE CURRENCY | contable tipo-cambio resolver F RATES DATE CURRENCY RATE_DATE buy|sell | contable tipo-cambio resolver C DATE CURRENCY RATE | contable tipo-cambio agregar RATES DATE CURRENCY BUY SELL | contable tipo-cambio modificar RATES DATE CURRENCY BUY SELL | contable tipo-cambio eliminar RATES DATE CURRENCY | contable tipo-cambio consultar RATES DATE CURRENCY | contable tipo-cambio emitir RATES DATE | contable anexos tipos importar CTG.csv | contable anexos tipos listar TYPES.csv [QUERY] | contable anexos tipos agregar TYPES.csv CODE NAME | contable anexos importar CAN.csv TYPES.csv | contable anexos listar ANNEXES.csv TYPES.csv [QUERY] | contable anexos agregar ANNEXES.csv ANNEXES.csv TYPES.csv TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos modificar ANNEXES.csv TYPES.csv ROW TYPE CODE NAME REFERENCE|- RUC|- CURRENCY|- V|A | contable anexos eliminar ANNEXES.csv TYPES.csv ROW | contable subdiarios importar CTG.csv | contable subdiarios listar SUBJOURNALS.csv [QUERY] | contable subdiarios agregar SUBJOURNALS.csv CODE NAME | contable subdiarios modificar SUBJOURNALS.csv CODE NAME | contable subdiarios eliminar SUBJOURNALS.csv JOURNAL.csv NUMERATION.csv CODE | contable tipos-documento importar CTG.csv | contable conciliacion rubros importar CTG.csv | contable cuentas-bancos importar PCU.csv | contable cuentas-bancos agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER CURRENCY FINANCIAL_ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | contable cuentas-bancos modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER CURRENCY FINANCIAL_ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | contable cuentas-bancos eliminar BANK_ACCOUNTS.csv CODE | contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable asientos-cierre importar cp1252|cp850 CCI.dbf CID.dbf [ACCOUNTS.csv] | contable asientos-cierre listar RULES.csv [QUERY] | contable asientos-cierre emitir RULES.csv SEQUENCE | contable asientos-cierre agregar RULES.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre modificar RULES.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER T|S|X ACCOUNT TARGET|- | contable asientos-cierre eliminar RULES.csv ROW | contable asientos-diferencia-cambio importar CTG.csv | contable asientos-diferencia-cambio generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable consolidacion verificar STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable consolidacion consultar PERIODS YYYY-MM | contable consolidacion reabrir PERIODS YYYY-MM | contable comprobantes finalizar PERIODS STATES JOURNAL ACCOUNTS SUBJOURNAL VOUCHER [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes modificar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes consultar JOURNAL SUBJOURNAL VOUCHER | {COMPROBANTES_REGISTRAR_USAGE} | contable plan-cuentas modificar ACCOUNTS JOURNAL CODE NAME TYPE | contable plan-cuentas configurar ACCOUNTS CODE REQUIRES_COST_CENTER M|A DEBIT_DESTINATION|- CREDIT_DESTINATION|- | contable plan-cuentas configurar-control ACCOUNTS TYPES CODE LEVEL|- ANNEX|- REFERENCE_ANNEX|- DOCREF:S|N DUE:S|N DOCREF2:S|N CURRENCY:MN|US|- BANK_RECON:S|N AREA:S|N INFLATION_ADJUSTMENT:S|N PAYMENT_METHOD:S|N TAX_RATE:1|2|- | contable plan-cuentas formatos importar CTG.csv | contable plan-cuentas formatos configurar ACCOUNTS.csv FORMATS.csv CODE BALANCE|- FUNCTION|- NATURE|- COST|- | contable plan-cuentas formatos configurar-alternos ACCOUNTS.csv FORMATS.csv CODE INCOME_EXPENSES|- COSTS|- BALANCE|- FUNCTION|- NATURE|- | contable comprobantes agregar PERIODS JOURNAL.csv VOUCHER.csv ACCOUNTS.csv SUBJOURNALS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable comprobantes agregar-auto PERIODS JOURNAL VOUCHER ACCOUNTS NUMERATION.csv JOURNAL_OUT.csv NUMERATION_OUT.csv SUBJOURNALS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable plan-cuentas agregar ACCOUNTS.csv CODE NAME TYPE | contable plan-cuentas consultar ACCOUNTS.csv [QUERY] | contable centros-costo listar COST_CENTROS.csv [QUERY] | contable transferencias agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT CREDIT FACTOR | contable transferencias modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT CREDIT FACTOR | contable transferencias eliminar TRANSFERS.csv ROW | contable numeracion-comprobantes listar NUMERATION.csv [QUERY] | contable numeracion-comprobantes agregar NUMERATION.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes modificar NUMERATION.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | contable numeracion-comprobantes eliminar NUMERATION.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL | contable balance-comprobacion PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable balance-comprobacion nivel PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM 2|3|4 MN|US [COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES] | contable documentos pendientes|saldo-anexo STATES JOURNAL ACCOUNTS YYYY-MM-DD ACCOUNT_START ACCOUNT_END COST_CENTERS|- ANNEXES DOCUMENT_TYPES [--cancelados] | contable inventory DBF_DIRECTORY | contable export cp1252|cp850 TABLE.dbf | contable export-raw TABLE.dbf | contable check-vouchers DETAILS.csv ACCOUNTS.csv | contable account-totals DETAILS.csv ACCOUNTS.csv | contable journal-check JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES] | contable import-accounts CPL.csv | contable journal-ledger JOURNAL.csv ACCOUNTS.csv [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]"
-        );
+        eprintln!();
+        eprintln!("usage:");
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_USAGE}");
@@ -2386,6 +3412,13 @@ fn main() {
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
         eprintln!("       {CTBANC01_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
+        eprintln!("       {CTCHEQ02_USAGE}");
+        eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
+        eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
+        eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");
+        eprintln!(
+            "       contable honorarios inicializar | contable honorarios tarifas inicializar | contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE | contable honorarios eliminar SETTINGS.csv SECTION CODE | contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY] | contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv | contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
+        );
         eprintln!(
             "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
         );
@@ -2427,8 +3460,96 @@ fn main() {
             "       contable costos centro-rubro-cuenta PERIODS STATES JOURNAL ACCOUNTS FORMATS RATES YYYY-MM MN|US COST_CENTERS CENTER_START CENTER_END rubro|cuenta [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
+            "       contable ctcost05 PERIODS STATES JOURNAL ACCOUNTS RATES COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END S|N [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctdiar02 JOURNAL ACCOUNTS SUBJOURNALS MN|US SUBJOURNAL_START SUBJOURNAL_END principal|movimientos S|N S|N [STATES|-]"
+        );
+        eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
+        eprintln!(
+            "       contable ctdiar04 JOURNAL ACCOUNTS SUBJOURNALS MN|US START END 2|3|8 S|N YYYY-MM-DD|-"
+        );
+        eprintln!(
+            "       contable ctlibr51 JOURNAL ACCOUNTS SUBJOURNALS STATES|- MN|US START END principal|movimientos S|N S|N S|N YYYY-MM-DD|-"
+        );
+        eprintln!(
+            "       contable ctlibr52 PERIODS JOURNAL ACCOUNTS SUBJOURNALS YYYY-MM MN|US START END"
+        );
+        eprintln!(
+            "       contable ctlibr61 JOURNAL ACCOUNTS PERIODS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N S|N YYYY-MM-DD|-"
+        );
+        eprintln!(
+            "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
+        );
+        eprintln!("       contable ctple531 crear > OMISSIONS.csv");
+        eprintln!("       contable ctple531 listar OMISSIONS.csv [REPORT_MONTH]");
+        eprintln!(
+            "       contable ctple531 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
+        );
+        eprintln!(
+            "       contable ctple531 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
+        );
+        eprintln!(
+            "       contable ctple51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple52 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctcpl557 JOURNAL ACCOUNTS SUBJOURNALS PERIODS STATES|- MN|US principal|movimientos S|N S|N S|N S|N all|empty|none all|empty|none"
+        );
+        eprintln!("       contable ctdiar01 JOURNAL ACCOUNTS SUBJOURNALS START END S|N");
+        eprintln!(
+            "       contable ctcost09 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END mensual|acumulado [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv | contable areas asignar-grupo AREAS.csv GROUPS.csv AREA_CODE GROUP_CODE|- | contable areas acumulado-anual JOURNAL.csv AREAS.csv YYYY MM MN|US | contable areas listar AREAS.csv [QUERY] | contable areas agregar AREAS.csv CODE NAME | contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
+        );
+        eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
+        eprintln!(
+            "       contable ctcost30 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END rubro|cuenta S|N [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
             "       contable ctcost31 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END S|N [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!(
+            "       contable ctcost32 PERIODS STATES JOURNAL ACCOUNTS RATES COST_CENTERS YYYY-MM CENTER_START CENTER_END ACCOUNT_START ACCOUNT_END principal|movimientos|ambas S|N [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctcost33 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctcost34 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END LEVEL_1_TO_5 [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctcost35 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctcost41 JOURNAL ACCOUNTS COST_CENTERS AREAS STATES|- DATE_START DATE_END CENTER_START CENTER_END AREA_START AREA_END S|N principal|movimientos|ambas"
+        );
+        eprintln!(
+            "       contable ctcost42 JOURNAL ACCOUNTS COST_CENTERS AREAS DATE_START DATE_END CENTER_START CENTER_END AREA_START AREA_END S|N S|N SPACING_0_TO_9"
+        );
+        eprintln!(
+            "       contable ctcost43 JOURNAL ACCOUNTS COST_CENTERS STATES|- DATE_START DATE_END CENTER_START CENTER_END ACCOUNT_START ACCOUNT_END S|N principal|movimientos|ambas"
+        );
+        eprintln!(
+            "       contable ctpvc01 JOURNAL ACCOUNTS FORMATS COST_CENTERS ANNEXES ANNEX_TYPE ACCOUNT_START ACCOUNT_END ANNEX_START ANNEX_END CENTER_START CENTER_END DATE_START DATE_END S|N S|N cuenta-anexo-centro|centro-cuenta-anexo"
+        );
+        eprintln!(
+            "       contable cuentas-origen-destino ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END"
+        );
+        eprintln!("       contable plan-cuentas automaticas ACCOUNTS ACCOUNT_START ACCOUNT_END");
+        eprintln!(
+            "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
+        );
+        eprintln!(
+            "       contable elementos-costo JOURNAL ACCOUNTS COST_CENTERS MN|US ACCOUNT_START ACCOUNT_END S|N"
+        );
+        eprintln!(
+            "       contable ctlibr101 crear|listar|consultar|agregar|modificar|eliminar ..."
+        );
+        eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         std::process::exit(2);
     };
     if let Err(error) = result {

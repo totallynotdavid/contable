@@ -11,52 +11,32 @@ use std::{
 };
 
 #[derive(Clone, Copy)]
-pub enum Centers<'a> {
-    Range { start: &'a str, end: &'a str },
-    Title(&'a str),
+pub struct Centers<'a> {
+    pub start: &'a str,
+    pub end: &'a str,
+    pub level: usize,
 }
 
 impl<'a> Centers<'a> {
     fn validate(self, centers: &BTreeMap<String, String>) -> Result<(), Box<dyn Error>> {
-        match self {
-            Self::Range { start, end } => {
-                if start > end {
-                    return Err("cost center start must not be greater than end".into());
-                }
-                if !centers.contains_key(start) || !centers.contains_key(end) {
-                    return Err(
-                        "cost center range endpoints must exist in the cost-center CSV".into(),
-                    );
-                }
-            }
-            Self::Title(title) => {
-                if !(2..=6).contains(&title.len())
-                    || !title.bytes().all(|byte| byte.is_ascii_alphanumeric())
-                {
-                    return Err(
-                        "cost center title must contain two to six letters or digits".into(),
-                    );
-                }
-                if !centers.keys().any(|code| code.starts_with(title)) {
-                    return Err(format!("no cost center starts with title {title}").into());
-                }
-            }
+        if self.start > self.end {
+            return Err("cost center start must not be greater than end".into());
+        }
+        if !centers.contains_key(self.start) || !centers.contains_key(self.end) {
+            return Err("cost center range endpoints must exist in the cost-center CSV".into());
+        }
+        if !(1..=5).contains(&self.level) {
+            return Err("cost center level must be between 1 and 5 characters".into());
         }
         Ok(())
     }
 
     fn contains(self, center: &str) -> bool {
-        match self {
-            Self::Range { start, end } => start <= center && center <= end,
-            Self::Title(title) => center.starts_with(title),
-        }
+        self.start <= center && center <= self.end
     }
 
-    fn fields(self) -> [&'a str; 3] {
-        match self {
-            Self::Range { start, end } => [start, end, ""],
-            Self::Title(title) => ["", "", title],
-        }
+    fn group(self, center: &str) -> String {
+        center.chars().take(self.level).collect()
     }
 }
 
@@ -90,7 +70,8 @@ pub fn emitir(
         return Err("currency must be MN or US".into());
     }
     periodos::validar_consolidado(periods, month)?;
-    centers.validate(&centros_costo::load_centers(&fs::read(cost_centers)?)?)?;
+    let center_names = centros_costo::load_centers(&fs::read(cost_centers)?)?;
+    centers.validate(&center_names)?;
     consolidacion::verificar_meses_hasta(
         periods,
         states,
@@ -113,7 +94,9 @@ pub fn emitir(
         "currency",
         "center_start",
         "center_end",
-        "center_title",
+        "center_level",
+        "cost_center",
+        "cost_center_name",
         "rubric",
         "rubric_name",
         "account",
@@ -122,8 +105,12 @@ pub fn emitir(
         "debit",
         "credit",
     ])?;
-    let [center_start, center_end, center_title] = centers.fields();
-    for ((rubric, account, row_month), totals) in totals {
+    let center_level = centers.level.to_string();
+    for ((center, rubric, account, row_month), totals) in totals {
+        let center_name = center_names
+            .get(&center)
+            .map(String::as_str)
+            .unwrap_or_default();
         let rubric_name = format_names
             .get(&rubric)
             .map(String::as_str)
@@ -131,9 +118,11 @@ pub fn emitir(
         writer.write_record([
             month,
             currency,
-            center_start,
-            center_end,
-            center_title,
+            centers.start,
+            centers.end,
+            &center_level,
+            &center,
+            center_name,
             &rubric,
             rubric_name,
             &account,
@@ -199,7 +188,7 @@ fn accumulate(
     currency: &str,
     centers: Centers<'_>,
     accounts: &HashMap<String, Account>,
-) -> Result<BTreeMap<(String, String, String), Totals>, Box<dyn Error>> {
+) -> Result<BTreeMap<(String, String, String, String), Totals>, Box<dyn Error>> {
     let first_month = format!("{}-01", &month[..4]);
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
@@ -209,7 +198,7 @@ fn accumulate(
     let center = column(&headers, "cost_center")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
-    let mut totals = BTreeMap::<(String, String, String), Totals>::new();
+    let mut totals = BTreeMap::<(String, String, String, String), Totals>::new();
 
     for row in reader.records() {
         let row = row?;
@@ -232,6 +221,7 @@ fn accumulate(
         }
         let total = totals
             .entry((
+                centers.group(&row[center]),
                 cost_format.clone(),
                 account_code.to_owned(),
                 row_month.to_owned(),

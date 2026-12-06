@@ -19,10 +19,13 @@ empty value for an unset field. Missing posting settings default to `false`,
 `M`, and no destination.
 
 Import an exported Concar chart with `contable import-accounts`. The importer
-maps `PVCENCOS` to `requires_cost_center`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
+maps `PVCENCOS` to `requires_cost_center`, `PVREGCTA` to `registration_mode`,
+`PCTACAR` and `PCTAABO` to
+`debit_destination` and `credit_destination`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
 `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
 `PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, `PFOR02`,
 `PFOR03`, `PFOR04`, `PFOR05`, `PTASA`, and `PVMEDPAG` to native columns.
+Legacy `PTASA=0` means no tax rate and imports as a blank `tax_rate_type`.
 `PFOR03`–`PFOR05` map to alternate balance, income-by-function, and
 income-by-nature formats, checked against Tables 20, 21, and 23 when configured.
 The importer preserves other source fields with a `legacy_` prefix and keeps
@@ -46,8 +49,78 @@ contable anexos importar CAN.csv annex-types.csv > annexes.csv
 Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
 `SIN ANEXO` and cannot be assigned to an annex record. Add a new type with
 `contable anexos tipos agregar annex-types.csv CODE NAME > annex-types-new.csv`.
-The manual says users can add types and should not modify existing ones; native
-type editing and deletion are not implemented.
+The manual says not to modify existing types; native type editing and deletion
+are not implemented.
+
+Import area and area-group catalogs from Table General:
+
+```sh
+contable areas importar CTG.csv > areas.csv
+contable areas grupos importar CTG.csv > area-groups.csv
+```
+
+The Table 26 importer separates the final three-character Table 91 key from
+the fixed-width area description when it matches an imported group. Maintain an
+area's group through its Table 26 entry:
+
+```sh
+contable areas asignar-grupo areas.csv area-groups.csv 003 101 > areas-grouped.csv
+contable areas asignar-grupo areas-grouped.csv area-groups.csv 003 - > areas-ungrouped.csv
+```
+
+`-` clears the assignment. Table 91 is read-only in the legacy manual, so its
+native command only imports the catalog. Continue maintaining areas from Table 26:
+
+```sh
+contable areas listar areas.csv [QUERY]
+contable areas agregar areas.csv 003 "Administración" > areas-new.csv
+contable areas modificar areas-new.csv 003 "Operaciones" > areas-updated.csv
+contable areas eliminar areas-updated.csv journal.csv 003 > areas-deleted.csv
+```
+
+Area catalogs use `code,name,group_code`; the read and report commands also
+accept the earlier two-column `code,name` format. `group_code` is empty for an
+unassigned area. Area codes contain one to three ASCII letters or digits,
+matching the Table 26 key length, and names contain at most 60 characters. Add
+creates an unassigned area, while modify preserves its group. Group assignment
+requires a code present in the imported Table 91 catalog. Area codes are used by
+the journal `area` field and the cost-by-area reports. Deletion checks the
+supplied journal for area references; combine all relevant years in that file.
+The Table 91 labels and Table 26 links are now represented, while the
+income-and-expense-by-area report and legacy screen behavior remain open.
+
+Emit the annual area totals through the selected month:
+
+```sh
+contable areas acumulado-anual journal.csv areas.csv 2025 03 MN \
+  > annual-area-totals.csv
+typst compile --root / \
+  --input data=/path/to/annual-area-totals.csv \
+  reports/areas-acumulado-anual.typ annual-area-totals.pdf
+```
+
+The report accumulates journal rows by voucher date from January through the
+month limit and emits every configured area, including areas with no activity.
+It selects one currency and leaves unassigned journal rows out. It presents
+debit and credit totals separately because the manual does not specify a net
+formula. It includes every selected journal row because legacy voucher-state
+filtering is unknown. Account selection and exact legacy layout remain
+unverified.
+
+Emit one general table or every active table row from the same CTG export:
+
+```sh
+contable tablas-generales emitir CTG.csv 02 > table-02.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
+typst compile --root / --input data=/path/to/general-tables.csv \
+  reports/tablas-generales.typ general-tables.pdf
+```
+
+The CSV columns are `table,code,name`. An omitted table code or `-` selects all
+tables; otherwise the command selects that exact `TCOD`. It excludes deleted
+rows, removes DBF padding, and retains source record order. The Typst report
+replaces the legacy print, screen, or text destination; output layout parity
+remains unverified.
 
 Import document types from Tables 06 and 15 in the same `CTG` export:
 
@@ -66,6 +139,7 @@ Import and maintain the Table 02 subjournal catalog from the same `CTG` export:
 
 ```sh
 contable subdiarios importar CTG.csv > subjournals.csv
+contable subdiarios importar-bancos CTG.csv > bank-subjournals.csv
 contable subdiarios listar subjournals.csv
 contable subdiarios agregar subjournals.csv A1 "Other book" > subjournals-new.csv
 contable subdiarios modificar subjournals-new.csv A1 "Updated book" \
@@ -83,9 +157,141 @@ recognizes those manual-listed codes as built-ins even when the exported table
 omits one; the supplied export omits `92`. Import does not synthesize that row.
 Deleting another subjournal is blocked while its code appears in the journal or
 numbering CSV.
+Bank vouchers also require their selected code in Table 42. The
+`importar-bancos` command writes those active rows to the same `code,name`
+shape; it does not merge or infer missing Table 02 codes.
 Voucher add, modification, and registration commands require this catalog and
 reject unknown subjournal codes. Automatic numbering uses the same code length
 and character rule.
+
+Emit the bimonetary journal book for a subjournal range:
+
+```sh
+contable ctdiar01 journal.csv accounts.csv subjournals.csv 00 99 S \
+  > ctdiar01.csv
+typst compile --root / --input data=/path/to/ctdiar01.csv \
+  --input subjournal-start=00 --input subjournal-end=99 \
+  --input voucher-totals=S reports/ctdiar01.typ ctdiar01.pdf
+```
+
+The report shows each voucher line in MN and US debit and credit columns. Use
+`S` to add totals by voucher. The manual does not specify row order or exact
+print layout; those remain unverified.
+
+Emit the single-currency journal report by subjournal:
+
+```sh
+contable ctdiar02 journal.csv accounts.csv subjournals.csv MN 00 99 principal \
+  S N states.csv > diario.csv
+typst compile --root / --input data=/path/to/diario.csv \
+  --input company="Example Company" \
+  --input company_extended="Example Company S.A.C." \
+  reports/ctdiar02.typ diario.pdf
+```
+
+Select `MN` or `US`, an inclusive subjournal range, `principal` or
+`movimientos` for the glosa, and `S` or `N` for voucher totals and the extended
+company name. Pass `-` for states when using movement glosas. The CSV groups
+movement, voucher, subjournal, and general totals. Legacy order and print
+layout remain unverified.
+
+Emit the journal summarized by account prefix with the CTDIAR03 workpaper:
+
+```sh
+contable ctdiar03 journal.csv accounts.csv MN 2 > diario-resumido.csv
+typst compile --root / --input data=diario-resumido.csv \
+  reports/ctdiar03.typ diario-resumido.pdf
+```
+
+The command selects `MN` or `US` and groups account codes at two, three, or
+eight characters, matching the recovered form's account-level choices. It
+sums debit and credit amounts for journal lines in the selected currency. CSV
+and Typst replace the legacy print, screen, and text outputs. The workpaper is
+partial: exact currency selection, group-name fallback, ordering, and printed
+layout have not been compared with the legacy program.
+
+Create a readable Format 5.1 journal workpaper:
+
+```sh
+contable ctlibr51 journal.csv accounts.csv subjournals.csv states.csv \
+  MN 00 99 principal S S S 2026-12-06 > formato-51.csv
+typst compile --root / --input data=formato-51.csv \
+  --input company="Example Company" \
+  --input company_extended="Example Company S.A.C." \
+  reports/ctlibr51.typ formato-51.pdf
+```
+
+Choose `MN` or `US`, an inclusive subjournal range, `principal` or
+`movimientos` for the glosa, and `S` or `N` for voucher totals, extended
+company name, and print date. Pass `-` for `states.csv` when using movement
+glosas. If print date is `N`, pass `-` for the date; otherwise pass an explicit
+`YYYY-MM-DD` value. This CSV and PDF are a readable workpaper. Use the `ctple51`
+command below to generate official PLE 5.1 text.
+
+Prepare a partial workpaper for the simplified Libro Diario, Format 5.2:
+
+```sh
+contable ctlibr52 periods.csv journal.csv accounts.csv subjournals.csv \
+  2025-03 MN 00 ZZ > libro-diario-52.csv
+typst compile --root / --input data=libro-diario-52.csv \
+  reports/ctlibr52.typ libro-diario-52.pdf
+```
+
+The selected month must be consolidated. Choose `MN` or `US` and an inclusive
+subjournal range. The CSV and Typst report list matching journal movements
+and preserve input row order. Generate official PLE 5.2 text separately with
+`ctple52` below. Current-schema and legacy parity remain unverified.
+
+Summarize the journal by subjournal and account prefix with CTDIAR04:
+
+```sh
+contable ctdiar04 journal.csv accounts.csv subjournals.csv MN 00 99 2 S \
+  2026-12-06 > resumen-diario.csv
+typst compile --root / --input data=resumen-diario.csv \
+  reports/ctdiar04.typ resumen-diario.pdf
+```
+
+Choose currency, an inclusive subjournal range, account level (2, 3, or 8),
+and whether to show a report date. Pass `-` as the date when the option is
+`N`; supplying the date explicitly keeps the report reproducible. The report
+separates debit and credit totals by subjournal and account. Its currency
+conversion, grouping labels, order, and layout remain partial.
+
+Summarize one subjournal by account, annex, and optional cost center with
+CTDIAR06:
+
+```sh
+contable ctdiar06 journal.csv accounts.csv subjournals.csv 03 fecha \
+  2025-01-01 2025-01-31 cuenta-anexo-centro > subjournal-annex-summary.csv
+typst compile --root / --input data=subjournal-annex-summary.csv \
+  reports/ctdiar06.typ subjournal-annex-summary.pdf
+```
+
+Choose one subjournal, an inclusive voucher-number or date range, and a total
+level: `cuenta`, `cuenta-anexo`, or `cuenta-anexo-centro`. The workpaper keeps
+debit and credit totals separate in both currencies. It omits net totals because
+the legacy sign formula is not established. Voucher ranges compare the CSV
+voucher strings, and summary rows sort by account, annex, and center code; these
+ordering choices and the print layout remain unverified against CONCAR.
+
+Maintain the omission register used when an earlier journal entry is
+regularized in a later month:
+
+```sh
+contable ctple531 crear > omissions.csv
+contable ctple531 agregar omissions.csv journal.csv subjournals.csv \
+  2025-03 03 000145 2025-02-18 - > omissions-next.csv
+contable ctple531 listar omissions-next.csv 2025-03
+contable ctple531 eliminar omissions-next.csv 2025-03 03 000145 \
+  > omissions-clean.csv
+```
+
+The record stores the month being reported, the correcting voucher key, its
+real date, and its real period. `-` uses the month from the real date; pass an
+explicit period when the operator changes the default. Adding a record checks
+that the correcting voucher exists in the selected report month. This CSV is a
+partial register for the later PLE workflow; it does not generate an electronic
+book. Deletion by voucher key is a Contable maintenance operation.
 
 Maintain voucher-number counters against the same catalog:
 
@@ -154,6 +360,186 @@ bank account code field, so deletion cannot check cheque voucher references.
 Commands write a new CSV and leave inputs unchanged. Imported historical rows
 remain readable even when their native number or report order is blank.
 
+Import the bank voucher movement setup from CodeBase tables CBC and CBD:
+
+```sh
+contable export cp1252 /data/CBC01.DBF > CBC01.csv
+contable export cp1252 /data/CBD01.DBF > CBD01.csv
+contable subdiarios importar-bancos CTG.csv > bank-subjournals.csv
+contable comprobantes bancos movimientos importar CBC01.csv \
+  > bank-movements.csv
+contable comprobantes bancos detalles importar CBD01.csv \
+  > bank-movement-details.csv
+```
+
+The master columns are `movement_type,movement_code,description,document_type,legacy_created_at,legacy_modified_at,legacy_user`. The detail columns are `movement_type,movement_code,sequence,description,account,side,line_type`.
+The importer reads CBC `CTIPMOV`, `CCODMOV`, `CDESMOV`, and `CTIPDOC` plus its
+creation metadata. It maps CBD `DTIPMOV`, `DCODMOV`, `DSECUE`, `DDESCRI`,
+`DCUENTA`, `DDH`, and `DTIPLIN`. It drops deleted DBF rows and rejects duplicate
+keys.
+
+Create native setup CSVs or add and maintain rows in the imported files:
+
+```sh
+contable comprobantes bancos movimientos inicializar > bank-movements.csv
+contable comprobantes bancos detalles inicializar > bank-movement-details.csv
+contable comprobantes bancos movimientos agregar bank-movements.csv \
+  document-types.csv E 01 "INTERESES FINANCIEROS" EN > movements-new.csv
+contable comprobantes bancos detalles agregar bank-movement-details.csv \
+  movements-new.csv accounts.csv E 01 1 INTERESES 772101 H S > details-new.csv
+contable comprobantes bancos movimientos consultar movements-new.csv
+contable comprobantes bancos detalles consultar details-new.csv E 01
+contable comprobantes bancos detalles modificar details-new.csv \
+  movements-new.csv accounts.csv E 01 1 INTERESES 772101 H S > details-updated.csv
+contable comprobantes bancos detalles eliminar details-updated.csv E 01 1 \
+  > details-deleted.csv
+contable comprobantes bancos movimientos eliminar movements-new.csv \
+  details-deleted.csv E 01 > movements-deleted.csv
+```
+
+Movement types are `E` (entry) or `S` (exit). The document type must exist in
+Table 15. Detail sequences are one digit, descriptions are at most ten
+characters, and the account must be an active posting account in the chart.
+Entry details use side `H`; exit details use `D`. The manual screenshot shows
+line type `S` as “UNA LINEA”. The importer preserves other one-character line
+types, but their runtime behavior is not documented. Deleting a movement is
+blocked while it has detail rows. The supplied CBC/CBD tables are empty, so
+populated configuration behavior and legacy screen parity remain unverified.
+
+Generate a bank voucher template from a receipt header and its concepts:
+
+```csv
+date,subjournal,voucher,bank_account,movement_type,movement_code,conversion_type,rate_date,rate_selection,custom_rate,document_number,document_date,reference_annex,cost_center,area,payment_method,memo
+2025-01-31,90,AUTO,011,E,01,M,,,,001234,2025-01-31,,,,,INTERESES
+```
+
+```csv
+movement_sequence,amount_mn
+1,150.00
+```
+
+```sh
+contable comprobantes bancos generar \
+  bank-receipt.csv bank-concepts.csv journal.csv accounts.csv \
+  bank-accounts.csv bank-movements.csv bank-movement-details.csv \
+  subjournals.csv bank-subjournals.csv document-types.csv rates.csv \
+  > bank-voucher.csv
+contable comprobantes registrar-auto \
+  periods.csv states.csv journal.csv bank-voucher.csv accounts.csv numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
+  cost-centers.csv annexes.csv document-types.csv
+```
+
+The receipt file has exactly one row and the shown columns. Use `AUTO` with
+`registrar-auto`, or supply a voucher number for manual registration. Each
+concept names a one-digit CBC/CBD detail sequence and a positive `amount_mn`.
+It may also include native journal columns for its document references, annex,
+cost center, area, or payment method. The selected bank subjournal must exist
+in Tables 02 and 42. The bank ledger account must be configured for Table 15.
+The generator writes the bank line first, then the concept lines. Entry
+movements debit the bank and credit their configured accounts; exit movements
+credit the bank and debit their configured accounts. It rejects detail line
+types other than `S`, which the manual labels “UNA LINEA”.
+
+Conversion `M` or `V` uses the voucher-date buy or sell rate. `F` requires a
+rate date and `buy` or `sell`. `C` requires a custom rate. All concept amounts
+start in MN. The result replaces `amount` with `mn_amount,us_amount` and can
+feed the standard registration command. The manual does not establish concept
+aggregation, generated line order, rounding, or exact output parity. The
+supplied CBC/CBD tables have no active rows, so those behaviors remain
+unverified.
+
+Generate a manual cheque-voucher template from one cheque header and its
+counter-account lines:
+
+```csv
+date,subjournal,voucher,bank_account,cheque_number,bank_document_type,currency,area,cost_center,payment_method,reference_annex,payee_annex_type,payee_annex,payee_name,concept,amount,conversion_type,rate_date,rate_selection,custom_rate
+2025-01-31,02,AUTO,011,000123,CH,MN,,,,,P,001234,,Pago factura F001-12,250.00,M,,,,
+```
+
+```csv
+account,annex,side,amount,document_type,document_number,document_date,memo
+4212,,D,250.00,01,F001-12,2025-01-15,Pago factura
+```
+
+```sh
+contable comprobantes cheques generar \
+  cheque.csv cheque-details.csv journal.csv accounts.csv bank-accounts.csv \
+  subjournals.csv document-types.csv rates.csv > cheque-voucher.csv
+contable comprobantes registrar-auto \
+  periods.csv states.csv journal.csv cheque-voucher.csv accounts.csv numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
+  - annexes.csv document-types.csv
+```
+
+The receipt is one row. The currency must match the bank account. The bank
+document type must be an active Table 15 credit type. The cheque number must
+not already appear for that bank account in the journal. Detail lines use
+positive amounts and `D` or `H`; the bank line is `H`. The generator assigns
+four-digit sequences, applies the receipt conversion to all lines, and rejects
+the template unless it balances in MN and US. A payee annex is applied to
+detail accounts with a matching chart annex type. A non-empty `payee_name`
+requires that column in the journal so the value is retained. The manual form
+does not expose a bank document-type field; the CSV requires an active Table 15
+credit type because the legacy mapping is unknown. The manual's cheque print
+format, cheque clearing, and legacy result parity remain open.
+
+Use the Table 60 concept catalog for automatic cheque vouchers:
+
+```sh
+contable export cp1252 /data/CTG01.DBF > CTG01.csv
+contable comprobantes cheques-auto conceptos importar CTG01.csv accounts.csv \
+  > cheque-concepts.csv
+contable comprobantes cheques-auto conceptos consultar \
+  cheque-concepts.csv accounts.csv
+```
+
+The importer keeps active Table 60 rows in `code,account,side,name` form. It
+reads the account from description characters 1–14, the D/H side from
+character 15, and the concept from character 25 onward. The account must exist
+in the chart, be a posting account, and use manual registration. Imported keys
+keep their original codes; the manual help describes `CTAxx`, while the supplied
+company contains `CON01`.
+
+Initialize or maintain the native catalog with add, modify, delete, and query:
+
+```sh
+contable comprobantes cheques-auto conceptos inicializar \
+  > cheque-concepts.csv
+contable comprobantes cheques-auto conceptos agregar \
+  cheque-concepts.csv accounts.csv CTA01 141301 D "Entrega a rendir" \
+  > cheque-concepts-new.csv
+```
+
+Native codes contain one to eight letters or digits. The account must be a
+manual posting account, the side is `D` or `H`, and the concept name contains
+one to 36 characters.
+
+Generate a cheque voucher from Table 60 concepts:
+
+```csv
+concept_code,amount
+CON01,250.00
+```
+
+```sh
+contable comprobantes cheques-auto generar \
+  cheque.csv cheque-concept-lines.csv cheque-concepts.csv journal.csv \
+  accounts.csv bank-accounts.csv subjournals.csv document-types.csv rates.csv \
+  > cheque-voucher.csv
+contable comprobantes registrar-auto \
+  periods.csv states.csv journal.csv cheque-voucher.csv accounts.csv numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
+  - annexes.csv document-types.csv
+```
+
+The receipt uses the manual cheque header schema above. Each selected concept
+supplies a positive amount; the catalog supplies its account and debit/credit
+side. The concept name becomes the detail memo unless the detail CSV supplies
+one. Detail CSVs may also contain native journal fields such as annex and
+document references. The generator uses the same rate selection, cheque
+uniqueness check, and bimonetary balancing path as manual cheques.
+
 Generate the bank movement report for a date and bank-code range:
 
 ```sh
@@ -176,6 +562,28 @@ records the selected dates, bank range, order, and zero-row setting in its
 criteria row, so the Typst output can show the applied filters. The report
 workflow is implemented by [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) and
 [ctbanc02.typ](../reports/ctbanc02.typ).
+
+Generate the issued-cheque report from an exported PCH01 or PCH02 table:
+
+```sh
+contable export cp1252 /data/PCH02.DBF > PCH02.csv
+contable ctcheq02 PCH02.csv bank-accounts.csv \
+  2025-01-01 2025-01-31 011 099 S > issued-cheques.csv
+typst compile --root / \
+  --input data=/path/to/issued-cheques.csv \
+  reports/ctcheq02.typ issued-cheques.pdf
+```
+
+The date and bank-code ranges are inclusive. Use `S` to include the cheque
+concept and `N` to omit it. The report reads `CH_DFECCHE`, `CH_CNUMCTA`,
+`CH_CNUMCHE`, `CH_CNOMCHE`, `CH_CSUBDIA`, `CH_CNUMCOM`, `CH_NIMPOCH`,
+`CH_CCODMON`, `CH_CESTADO`, and `CH_CCONCEP` from the exported cheque table.
+The legacy routine suppresses the concept when `CH_CESTADO` contains `EA`; the
+meaning of that state code remains unknown. The workpaper keeps the raw state
+and source currency code. Legacy state handling and printed layout remain
+partial. The workflow is implemented by
+[ctcheq02.rs](../src/contabilidad/ctcheq02.rs) and
+[ctcheq02.typ](../reports/ctcheq02.typ).
 
 Generate bank balances for a selected date and currency:
 
@@ -957,7 +1365,7 @@ unverified.
 
 Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional
-`cost_center`, `annex`, `reference_annex`, `document_type`, `document_number`,
+`cost_center`, `area`, `annex`, `reference_annex`, `memo`, `document_type`, `document_number`,
 `document_date`, `due_date`, `document_reference_2_type`,
 `document_reference_2_number`, `document_reference_2_date`, and
 `payment_method` columns when needed. Dates use `YYYY-MM-DD`. Each voucher uses
@@ -1012,10 +1420,12 @@ contable plan-cuentas configurar-control \
   > accounts-new.csv
 ```
 
-`requires_area=S` is valid only for accounts in element 10. The manual uses
-`inflation_adjustment` to mark accounts created by inflation correction; this
-flag stores the chart setting only, and no inflation adjustment workflow is
-implemented yet.
+`requires_area` maps to the legacy `PVAREA` flag. The manual describes its
+cash-flow use for element-10 accounts and separately requires the center and
+area checks for result accounts in the special cost-by-area reports. The same
+chart flag supports both workflows. The manual uses `inflation_adjustment` to
+mark accounts created by inflation correction; this flag stores the chart
+setting only, and no inflation adjustment workflow is implemented yet.
 
 `requires_payment_method=S` requires the `payment_method` detail field during
 voucher validation. Its maximum length is eight bytes.
@@ -1072,6 +1482,137 @@ mutation commands accept the same suffix after their optional reference CSVs:
 `agregar-auto`, `modificar`, `registrar`, and `registrar-auto`. The PGP context
 is not persisted in the journal, so supply it again for each mutation.
 Formato 1.2 output also remains unimplemented.
+
+
+## Maintain honorarios setup
+
+Create the native configuration, then set the account, document, subjournal,
+withholding, and expense selections from manual section 4.11:
+
+Replace the class placeholders below with account codes present in your chart.
+The manual describes 46XXXX payable, 40XXXX withholding, and 63XXXX expense
+accounts.
+
+```sh
+contable honorarios inicializar > honorarios.csv
+contable honorarios configurar honorarios.csv accounts.csv document-types.csv \
+  subjournals.csv cuenta-honorario 46XXXX MN > honorarios-new.csv
+contable honorarios configurar honorarios-new.csv accounts.csv document-types.csv \
+  subjournals.csv tipo-documento RH - > honorarios-doc.csv
+contable honorarios configurar honorarios-doc.csv accounts.csv document-types.csv \
+  subjournals.csv subdiario 91 - > honorarios-journal.csv
+contable honorarios configurar honorarios-journal.csv accounts.csv document-types.csv \
+  subjournals.csv parametros retencion-renta 40XXXX > honorarios-params.csv
+contable honorarios configurar honorarios-params.csv accounts.csv document-types.csv \
+  subjournals.csv cuenta-gasto 63XXXX - > honorarios-gasto.csv
+contable honorarios listar honorarios-gasto.csv accounts.csv document-types.csv \
+  subjournals.csv
+```
+
+The settings columns are `section,code,value`. `cuenta-honorario` stores the
+account and its `MN` or `US` reference currency; `-` uses the chart's
+`reference_currency`. `tipo-documento` accepts `RH` from Table 06. `subdiario`
+stores one selected journal and replaces the previous selection. `cuenta-gasto`
+stores expense accounts. `parametros` accepts `retencion-renta` with an account
+code; `retencion-solidaridad` remains a deprecated manual field. Account,
+document, and subjournal descriptions come from their catalogs at list time.
+Prepare a one-currency honorarios voucher draft from the configured accounts:
+
+```csv
+date,voucher,currency,payable_account,provider,document_number,document_date,expense_account,gross,withholding,cost_center,area,due_date,payment_method,annex,reference_annex,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo
+2025-01-15,AUTO,MN,460101,H001,RH01-000123,2025-01-10,630101,1000.00,80.00,-,-,-,-,-,-,-,-,-,Honorarios 000123
+```
+
+```sh
+contable honorarios generar honorarios.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv journal.csv receipt.csv > voucher.csv
+contable comprobantes registrar-auto periods.csv states.csv journal.csv \
+  voucher.csv accounts.csv numbering.csv journal-new.csv states-new.csv \
+  numbering-new.csv subjournals.csv - annexes.csv document-types.csv
+```
+
+The generator debits the selected expense by gross, credits the configured
+retention account by the entered withholding, and credits the payable account
+by the difference. It validates the provider against annex type `H`, uses the
+configured `RH` type and subjournal, and fills enabled account fields from the
+receipt row. Use `AUTO` for automatic voucher numbering. Supply a cost-center
+catalog to registration when required by the chart. The payable account must
+store the provider through its H annex or H reference-annex setting. Use `-`
+for empty optional receipt fields. This original command accepts manually entered withholding and keeps one
+currency. Use the pension-enabled command below for configured calculations and
+pension postings. The header glosa and legacy database mappings remain open.
+PDT/PLAME and AFP Net file generation are not implemented.
+
+## Generate an honorarios voucher with pension calculations
+
+Add the historic rules and accounts to `honorarios.csv`. Values below
+illustrate the supplied 2015 manual; they are examples, not assumed defaults:
+
+```sh
+contable honorarios configurar honorarios.csv accounts.csv document-types.csv   subjournals.csv parametros tasa-retencion-renta 10 > honorarios-rate.csv
+contable honorarios configurar honorarios-rate.csv accounts.csv document-types.csv   subjournals.csv parametros limite-retencion-renta 1500 > honorarios-limit.csv
+contable honorarios configurar honorarios-limit.csv accounts.csv document-types.csv   subjournals.csv parametros rmv 750 > honorarios-rmv.csv
+contable honorarios configurar honorarios-rmv.csv accounts.csv document-types.csv   subjournals.csv parametros tope-prima-seguro 8451.04 > honorarios-cap.csv
+contable honorarios configurar honorarios-cap.csv accounts.csv document-types.csv   subjournals.csv parametros fecha-regimen-pension 2014-08-01 > honorarios-effective.csv
+contable honorarios configurar honorarios-effective.csv accounts.csv document-types.csv   subjournals.csv parametros fecha-limite-afiliacion 1973-08-01 > honorarios-age.csv
+contable honorarios configurar honorarios-age.csv accounts.csv document-types.csv   subjournals.csv parametros anexo-pension V > honorarios-annex.csv
+```
+
+Configure `cuenta-pension` with `afp-aporte`, `afp-comision`,
+`afp-prima`, and `onp-aporte` account codes as needed. Each account must be a
+payable account, use the configured pension annex type, and require document
+reference.
+
+Create the institution rate table:
+
+```sh
+contable honorarios tarifas inicializar > pension-rates.csv
+```
+
+Its columns are `system,institution,contribution_rate,mixed_commission_rate,flow_commission_rate,insurance_rate`.
+The manual's examples include these historical values:
+
+```csv
+system,institution,contribution_rate,mixed_commission_rate,flow_commission_rate,insurance_rate
+02,0005,2.50,0.35,0.35,1.23
+01,0008,5.00,0.00,0.00,0.00
+```
+
+Prepare one receipt row with the base honorarios fields plus the pension profile
+and conversion columns:
+
+```csv
+date,voucher,currency,payable_account,provider,document_number,document_date,expense_account,gross,withholding,cost_center,area,due_date,payment_method,annex,reference_annex,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo,provider_birth_date,pension_system,pension_institution,commission_type,conversion_type,rate_date,rate_selection,custom_rate,calculate_pension,pension_contribution,pension_commission,pension_insurance
+2025-03-10,AUTO,MN,460101,H001,RH01-000123,2025-03-10,630101,1550.00,,-,-,-,-,-,-,-,-,-,Honorarios 000123,1980-09-01,02,0005,FLUJO,M,-,-,-,AUTO,,,
+```
+
+Use pension system `01` for ONP and `02` for AFP. AFP commission type is
+`MIXTA` or `FLUJO`. Blank withholding is calculated only when gross
+converted to soles is greater than the configured retention limit.
+`calculate_pension` accepts `AUTO`, `S`, or `N`: `AUTO` applies rates when
+the receipt date is on or after the regime date and converted gross exceeds the
+RMV. Use `S` to calculate below the RMV; use `N` to disable calculations.
+Explicit withholding or pension amounts override calculated amounts. Providers
+born on or after the affiliation cutoff need a pension system. Providers without
+a pension system cannot have pension deductions.
+
+For MN receipts, pass `-` as the exchange-rate file. For US, `M` and `V` use
+the daily buy or sell rate on the receipt date; `F` uses `rate_date` and
+`rate_selection`; `C` uses `custom_rate`.
+
+Generate balanced journal rows and pass them to the normal registrar:
+
+```sh
+contable honorarios generar-pensiones honorarios.csv accounts.csv annexes.csv   document-types.csv subjournals.csv journal.csv pension-rates.csv rates.csv   pension-receipt.csv > voucher.csv
+```
+
+The generator debits expense by gross, credits configured tax and pension
+accounts, then credits payable for the remaining amount. Pension accounts use
+the institution annex and receipt `RH` document reference. Rates, thresholds,
+and account mappings come from CSV. This implements the documented calculation
+choices; historical rounding, USD insurance-cap conversion, header metadata,
+and full legacy parity remain unverified. PDT/PLAME and AFP Net exports remain
+open.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
@@ -1182,6 +1723,25 @@ two-digit account title, and register account. The manual does not define the
 expense filter, amount signs, or exact subtotal and line-order rules; this
 workpaper is not a claim of legacy parity.
 
+Emit the monthly or year-to-date cost-center and rubric report:
+
+```sh
+contable ctcost09 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  account-formats.csv centers.csv 2025-03 MN 010 099 acumulado \
+  > cost-center-rubrics.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-rubrics.csv \
+  --input month=2025-03 --input currency=MN \
+  --input center-start=010 --input center-end=099 \
+  --input mode=acumulado reports/ctcost09.typ cost-center-rubrics.pdf
+```
+
+Choose `mensual` for the selected month or `acumulado` for the native
+January-through-month calculation. The selected period must be consolidated.
+The CSV puts Table 12 rubrics in paired debit and credit columns and marks the
+scope partial. The legacy accumulation boundary, net formula, and exact column
+layout remain unverified.
+
 Compare cost-center activity by Table 12 rubric from January through a selected
 month:
 
@@ -1202,6 +1762,167 @@ page. The CSV contains one debit and credit column for each month from January
 through the selected month, grouped by center and Table 12 rubric. It keeps the
 sides separate because the legacy net-sign and subtotal rules are not
 established. Exact legacy output parity remains unverified.
+
+Emit cost-center activity by account and annex:
+
+```sh
+contable ctpvc01 journal.csv accounts.csv account-formats.csv centers.csv \
+  annexes.csv 3 60100 69999 000001 999999 001 999 \
+  2025-01-01 2025-03-31 N S cuenta-anexo-centro \
+  > cost-center-annex-account.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-annex-account.csv \
+  --input annex-type=3 \
+  --input account-start=60100 --input account-end=69999 \
+  --input annex-start=000001 --input annex-end=999999 \
+  --input center-start=001 --input center-end=999 \
+  --input date-start=2025-01-01 --input date-end=2025-03-31 \
+  --input summarized=N --input include-reference=S \
+  --input order=cuenta-anexo-centro \
+  reports/ctpvc01.typ cost-center-annex-account.pdf
+```
+
+The date filter uses `document_date`, matching the recovered legacy `DFECCOM2`
+filter and the report's `FEC.DCMTO.` heading. Provide existing account, annex,
+and cost-center range endpoints. Use `S` or `N` for summarized output and
+reference-annex display. Choose `cuenta-anexo-centro` or
+`centro-cuenta-anexo` for the sort order. The report marks the workpaper as
+partial because the legacy summary grouping, amount presentation, and layout
+have not been compared with a legacy result.
+
+Emit the analytical cost-by-area report:
+
+```sh
+contable ctcost41 journal.csv accounts.csv centers.csv areas.csv states.csv \
+  2025-01-01 2025-03-31 001 999 01 99 N ambas > costs-by-area.csv
+typst compile --root / \
+  --input data=/path/to/costs-by-area.csv \
+  --input date-start=2025-01-01 --input date-end=2025-03-31 \
+  --input center-start=001 --input center-end=999 \
+  --input area-start=01 --input area-end=99 \
+  --input change-sign=N --input glosa=ambas \
+  reports/ctcost41.typ costs-by-area.pdf
+```
+
+The report filters voucher dates, cost centers, and Table 26 area codes, then
+lists matching documents in area and center order. `states.csv` supplies the
+principal voucher description when the glosa choice is `principal` or `ambas`;
+use `-` when selecting `movimientos`. The journal needs an `area` column and
+selected account rows need both `requires_cost_center=true` and
+`requires_area=S`. Debit and credit stay separate because the sign formula and
+report layout remain unresolved, so the report is partial.
+
+Emit the summary cost-by-area report:
+
+```sh
+contable ctcost42 journal.csv accounts.csv centers.csv areas.csv \
+  2025-01-01 2025-03-31 001 999 01 99 N S 2 > costs-by-area-summary.csv
+typst compile --root / \
+  --input data=/path/to/costs-by-area-summary.csv \
+  --input date-start=2025-01-01 --input date-end=2025-03-31 \
+  --input center-start=001 --input center-end=999 \
+  --input area-start=01 --input area-end=99 \
+  --input change-sign=N --input page-break=S --input spacing=2 \
+  reports/ctcost42.typ costs-by-area-summary.pdf
+```
+
+The report aggregates matching journal lines by center and area. It requires
+both `requires_cost_center=true` and `requires_area=S`, applies the selected
+sign change to debit-minus-credit totals, and keeps US and MN totals separate.
+`page-break` starts each center on a new page when set to `S`; `spacing` adds
+0 through 9 points to the table's vertical cell padding. The formula and print
+layout remain unverified against CONCAR, so the CSV and report mark the work
+partial.
+
+Emit cost-center expenses by account and document:
+
+```sh
+contable ctcost43 journal.csv accounts.csv centers.csv states.csv \
+  2025-01-01 2025-03-31 001 999 60100 69999 N ambas > costs-by-account.csv
+typst compile --root / \
+  --input data=/path/to/costs-by-account.csv \
+  --input date-start=2025-01-01 --input date-end=2025-03-31 \
+  --input center-start=001 --input center-end=999 \
+  --input account-start=60100 --input account-end=69999 \
+  --input change-sign=N --input glosa=ambas \
+  reports/ctcost43.typ costs-by-account.pdf
+```
+
+The CSV lists cost-center accounts by center, account, voucher date, and
+voucher. It includes principal, movement, or both glosas and separate US/MN
+debit and credit amounts. Use `-` for `states.csv` when selecting
+`movimientos`; principal glosa needs the voucher-state file. CSV replaces the
+legacy spreadsheet output. The workpaper and Typst layout mark legacy sign,
+subtotal, and presentation parity as unresolved.
+
+List class-6 account destinations:
+
+```sh
+contable cuentas-origen-destino accounts.csv MN 60000 69999 \
+  > account-destinations.csv
+typst compile --root / \
+  --input data=/path/to/account-destinations.csv \
+  --input currency=MN --input account-start=60000 --input account-end=69999 \
+  reports/cuentas-origen-destino.typ account-destinations.pdf
+```
+
+The report lists the configured debit and credit destinations for class-6
+accounts in the selected range. The currency records the legacy selection; the
+CSV contains mappings, not amounts. Destination amounts and mappings generated
+by the transfer table remain outside this report's partial scope.
+
+List monthly cost-center movement by document and account:
+
+```sh
+contable ctcost32 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  centers.csv 2025-01 010 099 60100 69999 ambas N \
+  --references annexes.csv document-types.csv > cost-center-movements.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-movements.csv \
+  reports/ctcost32.typ cost-center-movements.pdf
+```
+
+Select a consolidated month, inclusive center and account ranges, `principal`,
+`movimientos`, or `ambas` for glosa, and `S` or `N` for opposite signs. The CSV
+keeps MN and US debit and credit separate and includes account, document, and
+center totals. Legacy amount signs and exact print layout remain unverified.
+
+Consolidate cost-center account activity by center level:
+
+```sh
+contable ctcost34 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  account-formats.csv centers.csv 2025-03 MN 010 099 2 \
+  --references annexes.csv document-types.csv > cost-center-accounts.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-accounts.csv \
+  --input month=2025-03 --input currency=MN \
+  --input center-start=010 --input center-end=099 --input center-level=2 \
+  reports/ctcost34.typ cost-center-accounts.pdf
+```
+
+Select `MN` or `US`, a consolidated month, an inclusive center range, and a
+center level from 1 to 5. The CSV groups centers by the chosen code prefix and
+keeps debit and credit separate by month, Table 12 rubric, and account. Prefix
+grouping is a native interpretation of the level selector; legacy grouping,
+signs, and subtotal rules remain unverified.
+
+Report movements and balances for cost-center accounts:
+
+```sh
+contable elementos-costo journal.csv accounts.csv centers.csv MN 60000 69999 S \
+  > elementos-costo.csv
+typst compile --root / \
+  --input data=/path/to/elementos-costo.csv \
+  --input currency=MN --input account-start=60000 --input account-end=69999 \
+  --input page-break=S reports/elementos-costo.typ elementos-costo.pdf
+```
+
+The workpaper reads all journal rows in the supplied CSV, selects accounts
+marked `requires_cost_center`, and reports movement and debit/credit balance by
+account and center. It orders accounts by configured debit destination, credit
+destination, and account code; `S` starts each account on a new page. The manual
+specifies a currency, account range, and optional page break but no period
+filter. The exact legacy ordering and balance presentation remain unverified.
 
 Maintain the optional transfer table described in section 4.5:
 
@@ -1293,6 +2014,17 @@ The voucher CSV usually has the same columns, in the same order, as the
 journal. It must contain one voucher. It may contain rows in multiple
 currencies; each currency group must balance independently.
 
+To store the voucher header description, add a `voucher_description` column.
+Repeat the same value on every detail row; it may contain at most 40
+characters. Registration removes this column from the journal details and stores
+its value in the state's `description` column, adding that state column when
+needed. Conversion commands add `voucher_conversion`
+(`S` or `N`) to their output; registration stores it in the state's
+`conversion` column, adding that state column when needed. Existing state rows
+receive blank values in new metadata columns. If no conversion metadata is
+supplied, registration writes `N` when the state schema has that column. Other
+extra state fields remain blank.
+
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
 
@@ -1307,9 +2039,9 @@ amounts count as zero; both amounts cannot be zero on one row. The command
 expands each nonzero amount to a native journal row in `MN` or `US` and does not
 calculate an exchange conversion. It validates the combined journal, adds a
 `P` row to the state CSV, and writes both results to new files. It rejects
-duplicate voucher keys and dates in closed months. The pending row keeps any
-extra state columns blank. Output paths must be distinct from each other and
-from every input path.
+duplicate voucher keys and dates in closed months. It sets `conversion` to `N`
+when that state column exists; other extra state columns remain blank. Output
+paths must be distinct from each other and from every input path.
 
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate:
@@ -1334,14 +2066,15 @@ contable comprobantes convertir MN C 3.75 voucher-single-currency.csv \
 ```
 
 The input keeps the journal's detail columns except `currency`; its single
-`amount` column is replaced with `mn_amount,us_amount` in the output. All rows
-must belong to the same dated voucher. The native rate convention is moneda
+`amount` column is replaced with `mn_amount,us_amount` in the output, followed
+by `voucher_conversion=S`. All rows must belong to the same dated voucher. The
+native rate convention is moneda
 nacional per US dollar: MN amounts divide by the rate and US amounts multiply
 by it. Results round to cents, with half values away from zero. The manual's
 page 107 describes multiplication for MN-to-US conversion, which conflicts
 with the rate convention used elsewhere in the native accounting calculations;
-legacy parity remains unverified. Registration does not yet retain the
-conversion type or rate in voucher state.
+legacy parity remains unverified. Registration does not retain the conversion
+type or rate in voucher state.
 
 For standard-without-conversion vouchers, select a conversion type per detail
 line or enter both currency amounts manually:
@@ -1370,13 +2103,16 @@ explicit. `C` reads its custom rate from `exchange_rate`. A blank
 selected, `mn_amount` must be nonzero and `us_amount` must be blank or zero.
 The command applies the same MN-per-US rate convention and cent rounding as
 the standard-with-conversion path, then removes the per-line rate fields from
-the registration template. Voucher state still does not retain those fields;
-legacy calculation parity remains unverified.
+the registration template. It adds `voucher_conversion=S` when at least one
+line uses a conversion type, or `N` when every line is entered manually. The
+registrar stores this flag in the voucher state. It does not retain the rate or
+per-line conversion parameters; legacy calculation parity remains unverified.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use
 `registrar` for manual numbering or `registrar-auto` for automatic numbering;
-both create the pending state row with blank extra fields.
+both create the pending state row. The optional `voucher_description` value is
+stored as `description`; other extra state fields remain blank.
 
 Copy a voucher's detail rows to a new date, then review and register the
 template with automatic numbering:
@@ -1395,7 +2131,8 @@ the voucher date, and sets `voucher` to `AUTO`. It rejects a source whose
 amounts do not balance independently by currency. You can edit the template's
 accounts, annexes, centers, document details, and dates before registration.
 This does not apply the manual's currency conversion or copy its header
-description; registration leaves the new state's extra fields blank.
+description; add a `voucher_description` column to the copy to store one.
+Registration leaves the other extra state fields blank.
 
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
@@ -1459,12 +2196,54 @@ The readable export and the raw archive serve different purposes.
 Generate a chart of accounts from a native accounts CSV or an exported `CPL` table with Typst:
 
 ```sh
-typst compile --root / --input data=/tmp/accounts.csv --input start=101 --input end=101102 reports/plan-de-cuentas.typ /tmp/plan.pdf
+typst compile --root / --input data=/tmp/accounts.csv \
+  --input start=101 --input end=101102 --input help=S --input spacing=2 \
+  reports/plan-de-cuentas.typ /tmp/plan.pdf
 ```
 
 The report excludes deleted rows and sorts account codes as text. The range is
 inclusive; omit `start` or `end` for an open bound. `data` is an absolute path
-under the root passed to Typst.
+under the root passed to Typst. Set `help=S` to print the field-name legend
+described in manual section 4.1.3, including field meanings defined in section
+4.1.1; `help=N` hides it. Each account row shows the chart settings and
+standard and alternate format assignments. `spacing=1` or `spacing=2` selects
+compact or double row spacing, as in manual section 4.1.3. Screen, printer, and
+save-as interactions and exact legacy layout remain unimplemented or
+unverified.
+
+Emit the accounts that only accept automatic postings, as described in manual
+section 4.1.5:
+
+```sh
+contable plan-cuentas automaticas accounts.csv 10000 99999 \
+  > automatic-accounts.csv
+typst compile --root / --input data=/path/to/automatic-accounts.csv \
+  reports/plan-cuentas-automaticas.typ automatic-accounts.pdf
+```
+
+The command filters `registration_mode=A` and applies an inclusive account
+range. Use `-` for an open range bound. Legacy account imports map `PVREGCTA`
+to `registration_mode`; blank legacy values keep the chart's default manual
+mode.
+
+Emit the chart by one configured account-format table, using the summarized or
+complete fields from manual section 4.1.4:
+
+```sh
+contable plan-cuentas por-formato accounts.csv account-formats.csv 10 completos \
+  > accounts-by-format.csv
+typst compile --root / --input data=/path/to/accounts-by-format.csv \
+  --input table=10 --input detail=completos \
+  reports/plan-cuentas-por-formato.typ accounts-by-format.pdf
+```
+
+Choose Table 10, 11, 12, 13, 20, 21, 23, 71, or 72. The command selects
+accounts assigned to that table, sorts by format code and account code, and
+includes the format name when it exists in the imported format catalog. Use
+`resumidos` for account type, annex, and cost-center fields; use `completos`
+for those fields plus balance level, reference annex, document and due-date
+flags, area, currency, adjustment, payment, tax, registration, and destinations.
+Unknown format names remain blank while the assigned code is retained.
 
 Check exported voucher details against an exported chart of accounts:
 
@@ -1543,11 +2322,13 @@ contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
 `00` selects all months in the year. The CSV contains one row per voucher
 currency with `debit_total` and `credit_total`; pending vouchers can have
 different totals. A pending status with no detail has blank currency and totals.
-The `description` and `conversion` columns are blank because the native status
-and journal CSVs do not store the manual's general description or conversion
-flag. Finalized vouchers must match their stored detail hash and balance by
-currency. This checks native CSV integrity and does not establish screen-level
-parity with Concar.
+The `description` and `conversion` columns come from matching state fields when
+present. Registration stores `voucher_description` as `description` and the
+conversion commands' `voucher_conversion` flag as `conversion`. Missing or
+blank conversion state displays `N`. Registration does not capture the rate or
+per-line conversion parameters. Finalized vouchers must match their stored
+detail hash and balance by currency. This checks native CSV integrity and does
+not establish screen-level parity with Concar.
 
 Count vouchers and journal lines by subjournal:
 
@@ -1788,6 +2569,51 @@ level. It does not specify the exact sign presentation, subtotals, or print
 layout. Contable therefore reports each account's debit and credit balances
 without adding format totals. The extended company-name option and Excel/Word
 exports are not implemented. Legacy arithmetic and visual parity remain
+unverified.
+
+Maintain the rubrics for cost-register Format 10.1:
+
+```sh
+contable ctlibr101 crear > cost-rubrics.csv
+contable ctlibr101 agregar cost-rubrics.csv A \
+  "Initial finished-goods inventory" FIL "" 00 20101\|20102 \
+  > cost-rubrics-new.csv
+contable ctlibr101 agregar cost-rubrics-new.csv C \
+  "Net production cost" FOR A+B-C "" "" > cost-rubrics-next.csv
+contable ctlibr101 listar cost-rubrics-next.csv
+contable ctlibr101 consultar cost-rubrics-next.csv inventory
+contable ctlibr101 modificar cost-rubrics-next.csv A \
+  "Updated opening inventory" FIL "" 00 20101\|20102 \
+  > cost-rubrics-updated.csv
+contable ctlibr101 eliminar cost-rubrics-updated.csv C \
+  > cost-rubrics-deleted.csv
+```
+
+Each row stores `code,name,calculation_type,formula,subjournals,accounts`.
+Use `FIL` with pipe-separated code lists or `*` for all codes in a filter, and
+`FOR` with a nonempty formula and empty filter columns. `FOR` formulas use
+previously configured rubric codes, decimal constants with up to two places,
+parentheses, and `+`, `-`, `*`, or `/`. Multiplication and division take
+precedence over addition and subtraction.
+
+Emit the monthly Format 10.1 cost-of-sales workpaper:
+
+```sh
+contable ctlibr1013 cost-rubrics.csv journal.csv accounts.csv 2025-03 MN \
+  > cost-register.csv
+typst compile --root / --input data=/path/to/cost-register.csv \
+  --input month=2025-03 --input currency=MN \
+  reports/ctlibr1013.typ cost-register.pdf
+```
+
+`FIL` rubrics sum selected-month movements matching the configured subjournals
+and accounts. Their balance is debit minus credit. `FOR` rubrics evaluate in
+configuration order; references must name earlier rubrics. Formula values use
+fixed-point cents. Multiplication and division round half away from zero to
+cents after each operation. The report reads all journal rows in the selected
+month.
+It does not filter posting status or supply the legacy RUC and company-name
+header. Legacy period, sign, rounding, and presentation rules remain
 unverified.
 
 Emit the account-register analysis with previous balance and selected-month
@@ -2305,3 +3131,122 @@ The native inputs do not identify whether the legacy final closing voucher 17
 was processed, so the command cannot confirm that it remains unprocessed. The
 manual requires the same plan of accounts in both years; the command compares
 account codes, not names or settings. Legacy output parity remains unverified.
+
+## Prepare electronic book workpapers
+
+Select the electronic books and chart details for the latest processed month:
+
+```sh
+contable ctcpl557 journal.csv accounts.csv subjournals.csv periods.csv \
+  states.csv MN movimientos S N S S all empty > electronic-books.csv
+typst compile --input data=electronic-books.csv \
+  reports/ctcpl557.typ electronic-books.pdf
+```
+
+The three book flags select Diario 5.1, Diario Simplificado 5.2, and Mayor 6.1.
+Use `S` or `N` for each. The next flag includes off-balance accounts when set to
+`S`. The 5.3 and 5.4 options accept `all`, `empty`, or `none`. Use `-` for the
+states path when `glosa` is `movimientos`; `principal` requires a states CSV.
+If it has no `description` column, principal glosa values are blank.
+
+The CSV selects movements from the latest processed month by currency and
+glosa. It carries journal rows under each selected book label and account rows
+for each `all` chart option. Its `line` value follows sorted subjournal and
+voucher order. The output is a partial review workpaper. It does not generate
+official SUNAT PLE text files, and its fields and legacy ordering remain
+unverified.
+
+## Generate the PLE format 5.1 Diario file
+
+Generate the format 5.1 text file for a definitively consolidated month:
+
+```sh
+mkdir -p ./ple
+contable ctple51 journal.csv accounts.csv periods.csv states.csv \
+  ple-vouchers.csv 2025-03 MN 03 principal 20123456789 ./ple
+```
+
+The command writes the PLE file into the existing output directory and prints
+its path. For the sample arguments, the output is:
+
+```text
+./ple/LE2012345678920250300050100001111.TXT
+```
+
+Create a voucher mapping file with one CUO and entry number per voucher:
+
+```csv
+subjournal,voucher,cuo,entry_number,sales_reference,purchase_reference,consignment_reference
+01,000001,202503-01,M001,,,
+```
+The command refuses to overwrite an existing file. `accounts.csv` uses the
+normalized `code,name,type` chart. The chart code is the two-digit Table 17
+value. The RUC has eleven digits.
+
+The mapping CSV requires `subjournal`, `voucher`, `cuo`, and `entry_number`.
+CUO values must be unique. The entry number starts with `A`, `M`, or `C` and
+has up to ten characters. The three book-reference columns may be empty. The
+command checks the selected month is closed, verifies finalized voucher hashes
+and balances, and requires every emitted voucher to have a mapping. `principal`
+uses the voucher description when the state CSV has one; `movimientos` uses the
+line memo. The selected glosa must be nonempty. The command groups repeated
+account lines within each voucher and nets debit against credit because format
+5.1 identifies rows by voucher and
+account and does not allow both amount fields to be nonzero. Different line
+memos on repeated account rows cause an error.
+
+The output has thirteen fields separated by `|` and follows the 2014 SUNAT
+format 5.1 structure named by the supplied manual for PLE 4.0 and 5.0. It uses
+the selected `MN` or `US` amount and corresponding filename currency flag.
+The 6.1 PLE file, current-schema parity, character encoding, and legacy
+identifier mapping remain unverified. The file uses UTF-8 without a BOM; PLE
+encoding acceptance is unverified. The [SUNAT format specification]
+[sunat-ple-2014] defines the record separators, fields, and filename structure.
+
+[sunat-ple-2014]: <https://www.sunat.gob.pe/legislacion/superin/2014/anexo-121-2014.pdf>
+
+## Generate the PLE format 5.2 Diario Simplificado file
+
+Use the same closed-month inputs and voucher mapping as format 5.1:
+
+```sh
+mkdir -p ./ple
+contable ctple52 journal.csv accounts.csv periods.csv states.csv \
+  ple-vouchers.csv 2025-03 MN 03 principal 20123456789 ./ple
+```
+
+The command writes a format 5.2 file into the existing output directory and
+prints its path. With the sample arguments, the name is:
+
+```text
+./ple/LE2012345678920250300050200001111.TXT
+```
+
+The command uses the same thirteen-field Diario record structure, selected
+currency, chart code, glosa, voucher references, and validation rules as
+format 5.1. Its file name identifies book 050200. The 5.2 implementation uses
+the 2014 SUNAT schema; current-schema acceptance and legacy identifier mapping
+remain unverified.
+
+## Emit the Libro Mayor workpaper
+
+Select a currency, inclusive account range, glosa, and report header options:
+
+```sh
+contable ctlibr61 journal.csv accounts.csv periods.csv states.csv \
+  MN ACCOUNT_START ACCOUNT_END principal S S 2026-12-06 > mayor.csv
+typst compile --input data=mayor.csv \
+  --input company="Company name" \
+  --input company_extended="Extended company name" \
+  reports/ctlibr61.typ mayor.pdf
+```
+
+The command takes its period from the latest processed month. It includes
+journal lines through that month, groups them by account, and keeps a running
+debit-minus-credit balance. `principal` reads voucher descriptions from the
+states CSV when its `description` column is present; `movimientos` reads the
+journal memo. The two `S` or `N` flags select the extended company name and
+print date. Use `-` for the report date when print date is `N`.
+
+This is a partial readable workpaper. It does not emit the official SUNAT 6.1
+text file, and legacy field mapping, grouping, and layout remain unverified.
