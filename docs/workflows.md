@@ -541,6 +541,28 @@ cost-center CSV after the extended-name option when the journal uses centers;
 append `--references ANNEXES DOCUMENT_TYPES` after that when chart settings
 require those catalogs.
 
+Create the Format 3.3 client balance workpaper:
+
+```sh
+contable ctlibr33 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 121201 133112 MN N DETALLADO \
+  --references annexes.csv document-types.csv > libro-inventarios-3-3.csv
+typst compile --root / --input data=libro-inventarios-3-3.csv \
+  --input month=2025-03 --input currency=MN --input mode=DETALLADO \
+  --input company="Example Company" \
+  reports/ctlibr33.typ libro-inventarios-3-3.pdf
+```
+
+Choose a consolidated month, inclusive account range, currency `MN` or `US`,
+extended-company-name flag, and `RESUMEN` or `DETALLADO`. Detailed mode groups
+the selected client-annex accounts by client and emits the signed balance;
+summary mode emits signed balances by chart account. The report uses an
+11-digit RUC as document number and displays document type `6` for that shape.
+This mapping and summary grouping are not established as exact legacy rules.
+Both outputs are partial. Append a cost-center CSV before `--references` when
+the journal uses centers; the annex CSV is required for client identity, and
+the document-type CSV may be `-` when it is not needed for consolidation.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh
