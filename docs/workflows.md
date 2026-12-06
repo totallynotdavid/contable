@@ -1816,11 +1816,15 @@ catalog to registration when required by the chart. The payable account must
 store the provider through its H annex or H reference-annex setting. Use `-`
 for empty optional receipt fields. An empty `memo` generates the manual's
 default detail glosa from the H-annex name, `RH`, and receipt number. If that
-default exceeds the 30-character field limit, provide a shorter memo. This
-command accepts manually entered withholding and keeps one currency. Use the
-pension-enabled command below for configured calculations and pension
-postings. Header glosa and legacy database mappings remain open. PDT/PLAME and
-AFP Net file generation are not implemented.
+default exceeds the 30-character field limit, provide a shorter value for the
+affected glosa. You may append `voucher_description` after `memo` to supply a
+separate voucher-header glosa; if omitted or blank, it uses the same default.
+The generator carries that header value as `voucher_description` metadata for
+the registrar, which stores it in voucher state. This command accepts manually
+entered withholding and keeps one currency. Use the pension-enabled command
+below for configured calculations and pension postings. Legacy database
+mappings remain open. PDT/PLAME and AFP Net file generation are not
+implemented.
 
 ## Generate an honorarios voucher with pension calculations
 
@@ -1858,11 +1862,12 @@ system,institution,contribution_rate,mixed_commission_rate,flow_commission_rate,
 ```
 
 Prepare one receipt row with the base honorarios fields plus the pension profile
-and conversion columns:
+and conversion columns. An optional `voucher_description` column can be placed
+after `memo` and before `provider_birth_date`:
 
 ```csv
-date,voucher,currency,payable_account,provider,document_number,document_date,expense_account,gross,withholding,cost_center,area,due_date,payment_method,annex,reference_annex,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo,provider_birth_date,pension_system,pension_institution,commission_type,conversion_type,rate_date,rate_selection,custom_rate,calculate_pension,pension_contribution,pension_commission,pension_insurance
-2025-03-10,AUTO,MN,460101,H001,RH01-000123,2025-03-10,630101,1550.00,,-,-,-,-,-,-,-,-,-,Honorarios 000123,1980-09-01,02,0005,FLUJO,M,-,-,-,AUTO,,,
+date,voucher,currency,payable_account,provider,document_number,document_date,expense_account,gross,withholding,cost_center,area,due_date,payment_method,annex,reference_annex,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo,voucher_description,provider_birth_date,pension_system,pension_institution,commission_type,conversion_type,rate_date,rate_selection,custom_rate,calculate_pension,pension_contribution,pension_commission,pension_insurance
+2025-03-10,AUTO,MN,460101,H001,RH01-000123,2025-03-10,630101,1550.00,,-,-,-,-,-,-,-,-,-,Honorarios detalle,-,1980-09-01,02,0005,FLUJO,M,-,-,-,AUTO,,,
 ```
 
 Use pension system `01` for ONP and `02` for AFP. AFP commission type is
@@ -1888,11 +1893,13 @@ contable honorarios generar-pensiones honorarios.csv accounts.csv annexes.csv   
 The generator debits expense by gross, credits configured tax and pension
 accounts, then credits payable for the remaining amount. Pension accounts use
 the institution annex and receipt `RH` document reference. An empty `memo`
-uses the same manual-defined detail glosa as the standard honorarios path.
+uses the same manual-defined detail glosa as the standard honorarios path. An
+empty or omitted `voucher_description` uses that default for the voucher header;
+the generated `voucher_description` metadata is stored in voucher state.
 Rates, thresholds, and account mappings come from CSV. This implements the
 documented calculation choices; historical rounding, USD insurance-cap
-conversion, header metadata, and full legacy parity remain unverified.
-PDT/PLAME and AFP Net exports remain open.
+conversion, remaining legacy metadata, and full legacy parity remain
+unverified. PDT/PLAME and AFP Net exports remain open.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
