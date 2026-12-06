@@ -3042,6 +3042,22 @@ legacy net formula. The shared P&L loader excludes January subjournal `00`; its
 use in CTLIST10 has not been compared with legacy output. The CSV and Typst
 report mark this work partial.
 
+List the monthly journal movements assigned to Table 71:
+
+```sh
+contable ctlist11 emitir periods.csv states.csv journal.csv accounts.csv \
+  rates.csv formats.csv 2025-03 MN > income-expense-movements.csv
+typst compile --root / --input data=/path/to/income-expense-movements.csv \
+  --input month=2025-03 --input currency=MN \
+  reports/ctlist11.typ income-expense-movements.pdf
+```
+
+CTLIST11 uses the same consolidated month, currency, Table 71 account
+assignments, and January-opening exclusion as CTLIST10. It lists matching
+journal rows in source order with separate debit and credit amounts. The
+manual does not specify sort order or the treatment of the January opening;
+both reports remain partial until compared with legacy output.
+
 Emit an eight-digit account balance for one currency and group the rows by
 their first two account digits:
 

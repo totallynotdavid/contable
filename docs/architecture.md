@@ -634,6 +634,11 @@ and expense rubrics.
 activity by rubric while preserving debit and credit totals. The
 [CTLIST10 Typst report](../reports/ctlist10.typ) marks the work partial because
 the legacy net formula and January-opening treatment have not been compared.
+[ctlist11.rs](../src/contabilidad/ctlist11.rs) emits the journal rows behind
+the selected month's Table 71 report. The
+[CTLIST11 Typst report](../reports/ctlist11.typ) keeps debit and credit
+separate and marks the output partial because legacy row selection, order, and
+opening treatment remain unverified.
 [ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
 emits the CTGYP01 selected-month and year-to-date report.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
