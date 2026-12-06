@@ -125,22 +125,21 @@ pub(crate) fn load_names(
         .collect())
 }
 
-pub(crate) struct ClientReportIdentity {
+pub(crate) struct ReportIdentity {
     pub(crate) name: String,
     pub(crate) ruc: String,
 }
 
-pub(crate) fn load_client_report_identities(
+pub(crate) fn load_report_identities(
     data: &[u8],
-) -> Result<BTreeMap<String, ClientReportIdentity>, Box<dyn Error>> {
+) -> Result<BTreeMap<(String, String), ReportIdentity>, Box<dyn Error>> {
     Ok(parse(data)?
         .records
         .into_values()
-        .filter(|annex| annex.kind == "C")
         .map(|annex| {
             (
-                annex.code,
-                ClientReportIdentity {
+                (annex.kind, annex.code),
+                ReportIdentity {
                     name: annex.name,
                     ruc: annex.ruc,
                 },
