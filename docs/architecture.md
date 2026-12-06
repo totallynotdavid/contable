@@ -145,14 +145,19 @@ purchase subjournals, general purchase settings, unaffected expense accounts,
 and other-tax accounts. Its validator joins these settings to the chart, Table
 06 document types, Table 02 subjournals, and provider annexes. Legacy table
 import remains unimplemented. The recovered VB6 menu identifies CTMOVI09 as
-Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; see
+Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; recovered form
+strings identify CTMOVF09 for §5.5; see
 [legacy-binary-analysis.md](legacy-binary-analysis.md). The manual's §5.3
 purchase-provision workflow is implemented in
 [ctmovi09.rs](../src/contabilidad/ctmovi09.rs). The generator joins purchase
 settings to the chart, annex, Table 06, Table 02, cost-center, and area catalogs.
 It prepares one purchase voucher with generated IGV, optional ISC and payable
 rows, plus user-supplied asset or expense rows. It stores purchase-register
-metadata in purchase-prefixed journal columns. [ctmovi45.rs](../src/contabilidad/ctmovi45.rs)
+metadata in purchase-prefixed journal columns. [ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
+implements the partial §5.5 no-credit purchase flow. It folds IGV into
+user-entered cost or expense details and omits a separate IGV posting. It
+requires a purchase subjournal on register column 4. ISC handling and legacy
+output parity remain unverified. [ctmovi45.rs](../src/contabilidad/ctmovi45.rs)
 implements a partial §5.4 cash-purchase flow: purchase-register documents,
 separate unaffected-account postings, cash IGV and perception postings,
 cancellation and extra journal lines. It rejects mixed document sides and

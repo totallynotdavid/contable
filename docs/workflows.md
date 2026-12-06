@@ -365,6 +365,28 @@ It checks cost-center and area codes against `centers.csv` and
 cost-center requirements again. Use the existing voucher conversion workflow
 before registration when the document needs currency conversion.
 
+Generate a purchase voucher without IGV input credit (§5.5) with CTMOVF09:
+
+```sh
+contable ctmovf09 preparar-journal journal.csv > journal-prepared.csv
+contable ctmovf09 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv \
+  journal-prepared.csv header.csv details.csv > voucher.csv
+```
+
+Use a purchase subjournal configured for purchase-register column `4`. The
+header and details use the same CSV columns as §5.3. CTMOVF09 emits the payable
+line for `total_amount` and does not emit an IGV account line. User-entered
+expense or asset details must sum to `net_amount + igv_amount`, so the
+non-creditable IGV remains in cost or expense. A positive ISC amount still
+uses the configured ISC account as in the §5.3 generator. The voucher must
+balance before output is written.
+
+The manual does not show a CTMOVF09 sample journal or exact ISC posting detail.
+Separate ISC treatment and legacy output parity remain unverified. The
+workflow is partial pending comparison with a usable legacy result.
+
 Generate a cash-purchase voucher (§5.4) with CTMOVI45:
 
 ```sh
