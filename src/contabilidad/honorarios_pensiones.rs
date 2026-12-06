@@ -499,36 +499,36 @@ pub fn generar(
     let settings = honorarios::parse(&fs::read(settings_path)?)?;
     let accounts_data = fs::read(accounts_path)?;
     let accounts = plan_de_cuentas::load_account_settings(&accounts_data)?;
-    let annex_keys = anexos::load_keys(&fs::read(annexes_path)?)?;
+    let annex_data = fs::read(annexes_path)?;
+    let annex_keys = anexos::load_keys(&annex_data)?;
+    let provider_names = anexos::load_names(&annex_data, "H")?;
     let document_types = tipos_documento::load_names(document_types_path, "06")?;
     let subjournals = subdiarios::load_names(subjournals_path)?;
     let rates = load_rates(pension_rates_path)?;
-    let receipt = load_receipt(receipt_path)?;
+    let mut receipt = load_receipt(receipt_path)?;
 
-    let date = &receipt["date"];
-    let voucher = &receipt["voucher"];
-    let currency = &receipt["currency"];
-    let provider = &receipt["provider"];
-    let payable_account = &receipt["payable_account"];
-    let expense_account = &receipt["expense_account"];
+    let date = receipt["date"].clone();
+    let voucher = receipt["voucher"].clone();
+    let currency = receipt["currency"].clone();
+    let provider = receipt["provider"].clone();
+    let payable_account = receipt["payable_account"].clone();
+    let expense_account = receipt["expense_account"].clone();
     let gross = cents(&receipt["gross"])?;
-    if !comprobantes::valid_date(date)
+    if !comprobantes::valid_date(&date)
         || voucher.is_empty()
         || !matches!(currency.as_str(), "MN" | "US")
         || gross <= 0
     {
         return Err("invalid honorarios date, voucher, currency, or gross".into());
     }
-    if receipt["memo"].trim().is_empty()
-        || receipt["memo"].chars().count() > 30
-        || receipt["memo"].chars().any(char::is_control)
-        || receipt["document_number"].is_empty()
-        || !comprobantes::valid_date(&receipt["document_date"])
+    if receipt["document_number"].is_empty() || !comprobantes::valid_date(&receipt["document_date"])
     {
-        return Err(
-            "receipt needs a valid document number/date and a one-to-thirty-character memo".into(),
-        );
+        return Err("receipt needs a valid document number and issue date".into());
     }
+    if !annex_keys.contains(&("H".to_owned(), provider.clone())) {
+        return Err("provider must exist in the H annex type".into());
+    }
+    honorarios::resolve_memo(&mut receipt, &provider_names)?;
 
     let subjournal = settings
         .iter()
@@ -544,9 +544,9 @@ pub fn generar(
         return Err("configure document type RH from Table 06 before generating a receipt".into());
     }
 
-    let payable_currency = honorarios::setting(&settings, "cuenta-honorario", payable_account)
+    let payable_currency = honorarios::setting(&settings, "cuenta-honorario", &payable_account)
         .ok_or_else(|| format!("honorario account {payable_account} is not configured"))?;
-    if payable_currency != currency {
+    if payable_currency != currency.as_str() {
         return Err(
             format!("receipt currency must match payable account {payable_account}").into(),
         );
@@ -554,12 +554,9 @@ pub fn generar(
     if !settings.contains_key(&("cuenta-gasto".to_owned(), expense_account.clone())) {
         return Err(format!("expense account {expense_account} is not configured").into());
     }
-    validate_posting_account(&accounts, payable_account, "P")?;
-    validate_posting_account(&accounts, expense_account, "G")?;
-    if !annex_keys.contains(&("H".to_owned(), provider.clone())) {
-        return Err("provider must exist in the H annex type".into());
-    }
-    let payable_settings = &accounts[payable_account];
+    validate_posting_account(&accounts, &payable_account, "P")?;
+    validate_posting_account(&accounts, &expense_account, "G")?;
+    let payable_settings = &accounts[&payable_account];
     if payable_settings.annex_type != "H" && payable_settings.reference_annex_type != "H" {
         return Err(
             "payable account must store the provider as an H annex or reference annex".into(),

@@ -459,6 +459,36 @@ fn receipt_rows(receipt: &csv::StringRecord) -> Result<HashMap<String, String>, 
         .collect())
 }
 
+pub(crate) fn resolve_memo(
+    receipt: &mut HashMap<String, String>,
+    provider_names: &BTreeMap<String, String>,
+) -> Result<(), Box<dyn Error>> {
+    let memo = if receipt["memo"].trim().is_empty() {
+        let provider = &receipt["provider"];
+        let name = provider_names
+            .get(provider)
+            .ok_or("provider must exist in the H annex type")?;
+        let document_number = &receipt["document_number"];
+        if document_number.is_empty() {
+            return Err(
+                "honorarios document number is required to generate the default memo".into(),
+            );
+        }
+        let memo = format!("{name}, RH{document_number}");
+        if memo.chars().count() > 30 {
+            return Err("automatic honorarios memo exceeds 30 characters; supply a memo".into());
+        }
+        memo
+    } else {
+        receipt["memo"].clone()
+    };
+    if memo.chars().count() > 30 || memo.chars().any(char::is_control) {
+        return Err("honorarios memo must be at most 30 characters and contain no controls".into());
+    }
+    receipt.insert("memo".to_owned(), memo);
+    Ok(())
+}
+
 pub(crate) fn make_line(
     columns: &HashMap<String, usize>,
     headers_len: usize,
@@ -629,7 +659,9 @@ pub fn generar(
     let accounts = plan_de_cuentas::load_account_settings(&accounts_data)?;
     let subjournals = subdiarios::load_names(subjournals_path)?;
     let document_types = tipos_documento::load_names(document_types_path, "06")?;
-    let annex_keys = anexos::load_keys(&fs::read(annexes_path)?)?;
+    let annex_data = fs::read(annexes_path)?;
+    let annex_keys = anexos::load_keys(&annex_data)?;
+    let provider_names = anexos::load_names(&annex_data, "H")?;
     let mut receipt_reader = csv::Reader::from_path(receipt_path)?;
     if receipt_reader.headers()?.iter().ne(RECEIPT_HEADERS) {
         return Err(format!(
@@ -645,26 +677,24 @@ pub fn generar(
     if receipt_reader.records().next().is_some() {
         return Err("honorarios receipt must contain exactly one row".into());
     }
-    let receipt = receipt_rows(&receipt_row)?;
+    let mut receipt = receipt_rows(&receipt_row)?;
     let date = &receipt["date"];
     let voucher = &receipt["voucher"];
-    let currency = &receipt["currency"];
+    let currency = receipt["currency"].clone();
     if !comprobantes::valid_date(date)
         || voucher.is_empty()
         || !matches!(currency.as_str(), "MN" | "US")
     {
         return Err("invalid honorarios voucher date, number, or currency".into());
     }
-    if receipt["memo"].trim().is_empty()
-        || receipt["memo"].chars().count() > 30
-        || receipt["memo"].chars().any(char::is_control)
-        || receipt["document_number"].is_empty()
-        || !comprobantes::valid_date(&receipt["document_date"])
+    if receipt["document_number"].is_empty() || !comprobantes::valid_date(&receipt["document_date"])
     {
-        return Err(
-            "receipt needs a valid document number/date and a one-to-thirty-character memo".into(),
-        );
+        return Err("receipt needs a valid document number and issue date".into());
     }
+    if !annex_keys.contains(&("H".to_owned(), receipt["provider"].clone())) {
+        return Err("provider must exist in the H annex type".into());
+    }
+    resolve_memo(&mut receipt, &provider_names)?;
     let subjournal = single_setting(&settings, "subdiario")?;
     if !subjournals.contains_key(subjournal) {
         return Err(format!("unknown honorarios subjournal {subjournal}").into());
@@ -677,7 +707,7 @@ pub fn generar(
     let payable_account = &receipt["payable_account"];
     let payable_currency = setting(&settings, "cuenta-honorario", payable_account)
         .ok_or_else(|| format!("honorario account {payable_account} is not configured"))?;
-    if payable_currency != currency {
+    if payable_currency != currency.as_str() {
         return Err(
             format!("receipt currency must match payable account {payable_account}").into(),
         );
@@ -698,9 +728,6 @@ pub fn generar(
     let tax_account = setting(&settings, "parametros", "retencion-renta");
     if withholding > 0 && tax_account.is_none() {
         return Err("configure retencion-renta before recording a withholding".into());
-    }
-    if !annex_keys.contains(&("H".to_owned(), receipt["provider"].clone())) {
-        return Err("provider must exist in the H annex type".into());
     }
     for (account, expected_type) in [
         (payable_account.as_str(), "P"),
