@@ -164,6 +164,42 @@ Voucher add, modification, and registration commands require this catalog and
 reject unknown subjournal codes. Automatic numbering uses the same code length
 and character rule.
 
+Maintain the documented purchase parameters under the legacy CTCOMP01 module:
+
+```sh
+contable ctcomp01 inicializar cuentas > purchase-accounts.csv
+contable ctcomp01 inicializar documentos > purchase-documents.csv
+contable ctcomp01 inicializar subdiarios > purchase-subjournals.csv
+contable ctcomp01 inicializar parametros > purchase-settings.csv
+contable ctcomp01 inicializar gastos-inafectos > unaffected-accounts.csv
+contable ctcomp01 inicializar otros-impuestos > other-tax-accounts.csv
+
+contable ctcomp01 agregar cuentas purchase-accounts.csv 421001 MN \
+  > purchase-accounts-new.csv
+contable ctcomp01 agregar documentos purchase-documents.csv 01 D S \
+  > purchase-documents-new.csv
+contable ctcomp01 agregar subdiarios purchase-subjournals.csv 08 1 001 N \
+  > purchase-subjournals-new.csv
+contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
+  > purchase-settings-new.csv
+
+contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
+  purchase-subjournals-new.csv purchase-settings-new.csv unaffected-accounts.csv \
+  other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
+  > purchase-parameters-check.csv
+```
+
+Purchase account rows store the account and its MN/US currency. Document rows
+store the Table 06 code, debit/credit side for the tax line, and whether the
+voucher requires a due date. Subjournal rows map the manual's purchase-register
+column and PDB fields. The one-row settings file stores the generic provider,
+ISC/IGV accounts and rate, and the cash-purchase IGV, reference annex, and
+perception account. `gastos-inafectos` and `otros-impuestos` hold their account
+lists. `validar` checks these references against the chart, annex, Table 06,
+and Table 02 CSVs. Replace `IGV_RATE` with the rate configured for the company.
+The manual's legacy table import mapping and the purchase voucher generator
+remain open.
+
 Emit the bimonetary journal book for a subjournal range:
 
 ```sh

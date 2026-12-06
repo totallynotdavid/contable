@@ -139,6 +139,12 @@ deletion, and validates new voucher subjournals. The validator recognizes the
 manual-listed codes as built-ins if an export omits one; it does not add a
 synthetic row to the catalog. Automatic numbering accepts the same one- or
 two-character alphanumeric codes.
+[ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
+parameters as six CSV catalogs: purchase accounts, purchase document types,
+purchase subjournals, general purchase settings, unaffected expense accounts,
+and other-tax accounts. Its validator joins these settings to the chart, Table
+06 document types, Table 02 subjournals, and provider annexes. Legacy table
+import and the CTMOVI09 purchase voucher generator remain unimplemented.
 [numeracion_comprobantes.rs](../src/contabilidad/numeracion_comprobantes.rs)
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog
