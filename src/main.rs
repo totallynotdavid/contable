@@ -1233,6 +1233,34 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
 
+fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctmovf09;
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "preparar-journal" => {
+            ctmovf09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
+        }
+        (Some(command), 16) if command == "generar" => ctmovf09::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            Path::new(&args[15]),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTMOVF09_USAGE.into()),
+    }
+}
+
+const CTMOVF09_USAGE: &str = "contable ctmovf09 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
+
 fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi45;
     match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
@@ -3544,6 +3572,8 @@ fn main() {
         ejecutar_parametros_ventas(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi09" {
         ejecutar_ctmovi09(&args)
+    } else if args.len() >= 3 && args[1] == "ctmovf09" {
+        ejecutar_ctmovf09(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi45" {
         ejecutar_ctmovi45(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi12" {
@@ -3667,6 +3697,7 @@ fn main() {
         eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {CTMOVI09_USAGE}");
+        eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTMOVI12_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");

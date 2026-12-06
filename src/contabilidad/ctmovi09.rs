@@ -173,6 +173,80 @@ pub fn generar(
     details_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    generar_modo(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header_path,
+        details_path,
+        true,
+        "ctmovi09",
+        out,
+    )
+}
+
+pub fn generar_sin_credito_fiscal(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    details_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    generar_modo(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header_path,
+        details_path,
+        false,
+        "ctmovf09",
+        out,
+    )
+}
+
+fn generar_modo(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    details_path: &Path,
+    igv_creditable: bool,
+    module_name: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
     let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
     let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
@@ -227,8 +301,15 @@ pub fn generar(
         return Err(format!("purchase account {payable_account} currency must be MN or US").into());
     }
     let subjournal = header["subjournal"].clone();
-    if !purchase_subjournals.iter().any(|row| row[0] == *subjournal) {
-        return Err(format!("subjournal {subjournal} is not configured for purchases").into());
+    let purchase_subjournal = purchase_subjournals
+        .iter()
+        .find(|row| row[0] == *subjournal)
+        .ok_or_else(|| format!("subjournal {subjournal} is not configured for purchases"))?;
+    if !igv_creditable && purchase_subjournal[1] != "4" {
+        return Err(format!(
+            "CTMOVF09 requires purchase subjournal {subjournal} to use register column 4"
+        )
+        .into());
     }
 
     let document_type = header["document_type"].clone();
@@ -300,7 +381,10 @@ pub fn generar(
     }
     let igv_account = settings["igv_account"].as_str();
     let isc_account = settings["isc_account"].as_str();
-    for (label, code, required) in [("IGV", igv_account, true), ("ISC", isc_account, false)] {
+    for (label, code, required) in [
+        ("IGV", igv_account, igv_creditable),
+        ("ISC", isc_account, false),
+    ] {
         if required && code.is_empty() {
             return Err(format!("configure the {label} account before purchase entry").into());
         }
@@ -332,8 +416,19 @@ pub fn generar(
         .checked_add(igv)
         .and_then(|value| value.checked_add(isc))
         .ok_or("purchase total overflow")?;
-    if detail_total != net {
-        return Err("expense and asset detail amounts must equal net_amount".into());
+    let detail_total_expected = if igv_creditable {
+        net
+    } else {
+        net.checked_add(igv)
+            .ok_or("purchase detail total overflow")?
+    };
+    if detail_total != detail_total_expected {
+        return Err(if igv_creditable {
+            "expense and asset detail amounts must equal net_amount"
+        } else {
+            "CTMOVF09 expense and asset detail amounts must equal net_amount + igv_amount"
+        }
+        .into());
     }
     if calculated_total != total {
         return Err("total_amount must equal net_amount + igv_amount + isc_amount".into());
@@ -378,9 +473,10 @@ pub fn generar(
     unique_headers(&journal_headers, "journal")?;
     for field in JOURNAL_PURCHASE_FIELDS {
         if !journal_headers.iter().any(|header| header == field) {
-            return Err(
-                format!("journal is missing {field}; run ctmovi09 preparar-journal first").into(),
-            );
+            return Err(format!(
+                "journal is missing {field}; run {module_name} preparar-journal first"
+            )
+            .into());
         }
     }
     let mut columns = HashMap::new();
@@ -402,7 +498,7 @@ pub fn generar(
     writer.write_record(&journal_headers)?;
     let header = header_with_values(header, provider_name, ruc, &settings)?;
     let mut generated = Vec::new();
-    if igv > 0 {
+    if igv_creditable && igv > 0 {
         generated.push((
             igv_account,
             tax_side,
