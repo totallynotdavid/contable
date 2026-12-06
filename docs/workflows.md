@@ -518,6 +518,29 @@ subjournal range. The CSV and Typst report list matching journal movements
 and preserve input row order. Generate official PLE 5.2 text separately with
 `ctple52` below. Current-schema and legacy parity remain unverified.
 
+Create the Format 3.2 cash and bank account balance workpaper:
+
+```sh
+contable ctlibr32 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  bank-accounts.csv 2025-03 101101 105102 MN N > libro-inventarios-3-2.csv
+typst compile --root / --input data=/path/to/libro-inventarios-3-2.csv \
+  --input month=2025-03 --input currency=MN \
+  --input company="Example Company" \
+  --input company_extended="Example Company S.A.C." \
+  reports/ctlibr32.typ libro-inventarios-3-2.pdf
+```
+
+The month must be consolidated. Choose an inclusive ledger-account range,
+currency `MN` or `US`, and `S` or `N` for the extended company name. The native
+command takes `YYYY-MM` so the year is explicit. It emits account balances from
+the consolidated trial balance and detail balances by matching journal annex,
+ledger account, and bank currency. It includes every chart account in the range,
+including accounts without movement. The legacy report's year selection, bank
+detail allocation, ordering, and printed layout remain unverified. Append a
+cost-center CSV after the extended-name option when the journal uses centers;
+append `--references ANNEXES DOCUMENT_TYPES` after that when chart settings
+require those catalogs.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh

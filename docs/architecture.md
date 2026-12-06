@@ -592,6 +592,13 @@ movements by month, currency, and subjournal range.
 separate from the official PLE 5.2 text generated through
 [ctple52.rs](../src/contabilidad/ctple52.rs). Its grouping and legacy report
 parity remain unverified.
+[ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
+from the consolidated trial balance to bank details from
+[cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs). It emits ledger
+account totals and bank-detail balances in the selected currency.
+[ctlibr32.typ](../reports/ctlibr32.typ) renders the Format 3.2 workpaper with
+the extended-company-name option. Bank detail allocation and legacy layout
+remain unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
