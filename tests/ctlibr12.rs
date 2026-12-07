@@ -264,6 +264,7 @@ fn reports_selected_bank_movements_with_payment_and_counterparty_details() {
         let report_text = fs::read_to_string(text).unwrap();
         assert!(report_text.contains("Cuenta corriente"));
         assert!(report_text.contains("Proveedor Uno S.A."));
+        assert!(report_text.contains("20123456789"));
         assert!(report_text.contains("TRX-556"));
     }
 }
