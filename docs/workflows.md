@@ -3972,3 +3972,26 @@ annex and document catalogs. It includes all rows in the selected month and
 does not add a prior balance. The manual does not establish opening balances,
 posting-state selection, signs, or printed layout, so the CSV and Typst report
 mark parity as partial.
+
+## Emit the CTMAYO04 summarized ledger
+
+Section 7.5.6 groups the ledger at two digits, three digits, or full account
+codes for a selected currency and inclusive month range:
+
+```sh
+contable ctmayo04 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-01 2025-12 3 MN centers.csv --references annexes.csv document-types.csv \
+  > ctmayo04.csv
+typst compile --root / --input data=ctmayo04.csv \
+  --input month-start=2025-01 --input month-end=2025-12 \
+  --input digits=3 --input currency=MN \
+  reports/ctmayo04.typ ctmayo04.pdf
+```
+
+The report includes each selected group's opening balance, monthly debit and
+credit, and closing balance. The 2- and 3-digit modes require the matching
+chart title account; 8 digits reports each posted chart account. The final
+month must be consolidated, and the balance validator checks the period
+history through it. The manual and recovered form establish the digit choices
+and month range, but do not settle row inclusion, carry-forward treatment,
+signs, or layout, so the output marks parity as partial.

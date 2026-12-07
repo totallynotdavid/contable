@@ -683,6 +683,10 @@ December movement by account and annex. It groups each selected account-annex
 pair, keeps MN and US balances separate, and includes journal document fields.
 [ctmayo03.typ](../reports/ctmayo03.typ) marks opening balances, posting-state
 selection, signs, and layout as unverified.
+[ctmayo04.rs](../src/contabilidad/ctmayo04.rs) groups section 7.5.6 ledger
+balances by 2-, 3-, or full-account digits across a selected month range and
+currency. Its Typst report marks period selection, balance treatment, and
+layout parity as partial.
 [tabla-cierre.typ](../reports/tabla-cierre.typ) renders the configured closing
 rules from the `asientos-cierre listar` output.
 [anexos.typ](../reports/anexos.typ) renders the native annex list.
