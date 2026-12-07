@@ -4335,6 +4335,28 @@ describes an Excel report but does not specify its accumulator cut, balance
 field mapping, or printed layout. These choices remain partial pending a
 populated legacy comparison.
 
+Emit the §8.4.10 account statement for configured automatic accounts:
+
+```sh
+contable ctanac05 states.csv journal.csv accounts.csv annexes.csv \
+  C A000 A999 2025-01-01 2025-12-31 principal > ctanac05.csv
+typst compile --root / --input data=ctanac05.csv \
+  reports/ctanac05.typ ctanac05.pdf
+```
+
+Select an annex type, inclusive annex bounds, voucher-date bounds, and
+`principal` or `movimiento` glosa. Use `-` for an open annex bound. The report
+keeps MN and US debit, credit, and running balances separate. It includes
+finalized vouchers and validates their hashes. Account rows come from the
+chart's `debit_destination` and `credit_destination` fields for source accounts
+with the selected annex type; each destination must use that annex type. The
+transfer table is not read. The manual says a general parameter exposes the
+legacy menu entry; this CLI runs the report directly and does not model that
+menu flag. Running balances start at zero for the selected date range. The
+recovered handler sorts by annex, account, and voucher date. The manual does
+not specify opening-balance behavior or the printed layout, so the report
+remains partial pending a populated legacy comparison.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
