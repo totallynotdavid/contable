@@ -16,6 +16,7 @@ pub mod comprobantes_bancos;
 pub mod conciliacion;
 pub mod consolidacion;
 pub mod ctbala03;
+pub mod ctbala04;
 pub mod ctbanc01;
 pub mod ctbanc02;
 pub mod ctcheq01;

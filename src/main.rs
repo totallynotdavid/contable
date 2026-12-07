@@ -392,6 +392,27 @@ fn emitir_ctbala03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let include_zero_rubrics = yes_no(&args[9], "include-zero-rubrics")?;
+    let include_order_accounts = yes_no(&args[10], "include-order-accounts")?;
+    let page_break_passive = yes_no(&args[12], "page-break-passive")?;
+    contabilidad::ctbala04::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        include_zero_rubrics,
+        include_order_accounts,
+        &args[11].to_string_lossy(),
+        page_break_passive,
+        &args[13].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ganancias_perdidas_mes_acumulado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -4399,6 +4420,8 @@ fn main() {
         emitir_balance_general_doce_meses(&args)
     } else if matches!(args.len(), 18 | 19 | 21 | 22) && args[1] == "ctbala03" {
         emitir_ctbala03(&args)
+    } else if args.len() == 14 && args[1] == "ctbala04" {
+        emitir_ctbala04(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
         && args[2] == "mes-acumulado"
@@ -4680,6 +4703,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbala03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20|31 S|N S|N S|N S|N dos-columnas|continuo S|N es|en [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctbala04 PERIODS ACCOUNTS FORMATS BALANCES YYYY-MM MN|US 10|20 S|N S|N dos-columnas|continuo S|N es|en"
         );
         eprintln!(
             "       contable ganancias-perdidas mes-acumulado PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
