@@ -4237,6 +4237,24 @@ then orders movements by voucher date, account, annex, subjournal, and voucher.
 Selection and printed layout remain unverified against a populated legacy
 result.
 
+Build the §8.4.4 account statement by annex in one currency:
+
+```sh
+contable estado-cuenta anexo states.csv journal.csv accounts.csv annexes.csv \
+  MN C A1 A9 2025-01-01 2025-12-31 principal > annex-statement-mn.csv
+typst compile --root / --input data=annex-statement-mn.csv \
+  reports/ctanac03.typ annex-statement-mn.pdf
+```
+
+Select `MN` or `US`, an annex type, inclusive annex bounds, inclusive voucher
+date bounds, and the principal or movement glosa. The report includes
+finalized vouchers, validates their hashes, and groups movements by annex and
+account. It keeps the selected currency's debit and credit amounts and totals
+only; it does not convert currency. Applying the selected currency to journal
+detail and using voucher date are native choices until checked against a
+populated §8.4.4 result. Legacy calculations and printed layout remain
+unverified.
+
 Build the §8.4.5 bimonetary account statement by annex:
 
 ```sh

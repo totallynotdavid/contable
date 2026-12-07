@@ -922,8 +922,11 @@ renders the CSV with a visible partial-parity notice; its cutoff date and annual
 bands remain native choices.
 [estado-cuenta-documento.typ](../reports/estado-cuenta-documento.typ) renders
 document movement details with optional annex columns and per-document totals.
-[ctanac03.typ](../reports/ctanac03.typ) renders movements and MN/US totals by
-annex and account.
+[ctanac03.rs](../src/contabilidad/ctanac03.rs) emits the §8.4.4
+single-currency and §8.4.5 bimonetary account statements by annex and account.
+It selects finalized journal detail and preserves the requested native
+currency. [ctanac03.typ](../reports/ctanac03.typ) renders either currency mode;
+the date basis and legacy calculations remain unverified.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 

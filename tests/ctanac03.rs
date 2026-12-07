@@ -153,6 +153,26 @@ fn report(fixture: &Fixture, filters: Filters<'_>) -> Output {
         .unwrap()
 }
 
+fn single_currency_report(fixture: &Fixture, currency: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["estado-cuenta", "anexo"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .arg(&fixture.accounts)
+        .arg(&fixture.annexes)
+        .args([
+            currency,
+            "C",
+            "A1",
+            "A1",
+            "2025-01-01",
+            "2025-02-28",
+            "principal",
+        ])
+        .output()
+        .unwrap()
+}
+
 fn default_filters() -> Filters<'static> {
     Filters {
         annex_type: "C",
@@ -217,6 +237,11 @@ fn groups_finalized_annex_movements_with_native_currency_totals_and_renders_pdf(
         String::from_utf8_lossy(&output.stderr)
     );
     let rows = records(&output);
+    let header_count = csv::Reader::from_reader(output.stdout.as_slice())
+        .headers()
+        .unwrap()
+        .len();
+    assert_eq!(header_count, 23);
     let kind = index(&output, "record_type");
     let voucher = index(&output, "voucher");
     let annex = index(&output, "annex");
@@ -351,5 +376,121 @@ fn rejects_unknown_annexes_invalid_dates_and_glosa_modes() {
     );
     assert!(!invalid_glosa.status.success());
     assert!(String::from_utf8_lossy(&invalid_glosa.stderr).contains("glosa mode"));
+
+    let invalid_currency = single_currency_report(&fixture, "EUR");
+    assert!(!invalid_currency.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_currency.stderr).contains("currency must be MN or US")
+    );
+
+    let journal = fs::read_to_string(&fixture.journal).unwrap();
+    let unsupported_currency = journal.replace(
+        "2025-02-20,00,000004,001,MN,120101",
+        "2025-02-20,00,000004,001,EUR,120101",
+    );
+    fs::write(&fixture.journal, unsupported_currency).unwrap();
+    let unsupported_currency = single_currency_report(&fixture, "US");
+    assert!(!unsupported_currency.status.success());
+    let error = String::from_utf8_lossy(&unsupported_currency.stderr);
+    assert!(
+        error.contains("unsupported currency") || error.contains("invalid currency"),
+        "{error}"
+    );
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn filters_one_currency_and_renders_the_selected_currency_only() {
+    let fixture = fixture();
+    let output = single_currency_report(&fixture, "US");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let rows = records(&output);
+    let kind = index(&output, "record_type");
+    let currency = index(&output, "filter_currency");
+    let mn_debit = index(&output, "mn_debit");
+    let mn_credit = index(&output, "mn_credit");
+    let us_debit = index(&output, "us_debit");
+    let us_credit = index(&output, "us_credit");
+    assert_eq!(rows[0].len(), 24);
+    assert_eq!(&rows[0][currency], "US");
+    let details: Vec<_> = rows.iter().filter(|row| &row[kind] == "detail").collect();
+    let account_totals: Vec<_> = rows
+        .iter()
+        .filter(|row| &row[kind] == "account_total")
+        .collect();
+    let annex_totals: Vec<_> = rows
+        .iter()
+        .filter(|row| &row[kind] == "annex_total")
+        .collect();
+    assert_eq!(details.len(), 1);
+    assert_eq!(&details[0][us_credit], "50.00");
+    assert_eq!(&details[0][mn_debit], "");
+    assert_eq!(&details[0][mn_credit], "");
+    assert_eq!(account_totals.len(), 1);
+    assert_eq!(&account_totals[0][us_credit], "50.00");
+    assert_eq!(&account_totals[0][mn_debit], "");
+    assert_eq!(&account_totals[0][mn_credit], "");
+    assert_eq!(annex_totals.len(), 1);
+    assert_eq!(&annex_totals[0][us_credit], "50.00");
+    assert_eq!(&annex_totals[0][us_debit], "0.00");
+    assert_eq!(&annex_totals[0][mn_debit], "");
+    assert_eq!(&annex_totals[0][mn_credit], "");
+
+    let mn_output = single_currency_report(&fixture, "MN");
+    assert!(
+        mn_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&mn_output.stderr)
+    );
+    let mn_rows = records(&mn_output);
+    let mn_kind = index(&mn_output, "record_type");
+    let mn_currency = index(&mn_output, "filter_currency");
+    let mn_details: Vec<_> = mn_rows
+        .iter()
+        .filter(|row| &row[mn_kind] == "detail")
+        .collect();
+    assert_eq!(&mn_rows[0][mn_currency], "MN");
+    assert_eq!(mn_details.len(), 2);
+    assert!(
+        mn_details
+            .iter()
+            .all(|row| &row[us_debit] == "" && &row[us_credit] == "")
+    );
+    let mn_account_total = mn_rows
+        .iter()
+        .find(|row| &row[mn_kind] == "account_total")
+        .unwrap();
+    assert_eq!(&mn_account_total[us_debit], "");
+    assert_eq!(&mn_account_total[us_credit], "");
+
+    if !available("typst", "--version") || !available("pdftotext", "-v") {
+        eprintln!("skipping PDF text check: typst and pdftotext are required");
+        fs::remove_dir_all(fixture.directory).unwrap();
+        return;
+    }
+    let csv_path = fixture.directory.join("unimoneda.csv");
+    let pdf_path = fixture.directory.join("unimoneda.pdf");
+    fs::write(&csv_path, &output.stdout).unwrap();
+    let rendered = compile(&csv_path, &pdf_path);
+    assert!(
+        rendered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&rendered.stderr)
+    );
+    let text = pdf_text(&pdf_path);
+    assert!(text.contains("Single-currency account statement"), "{text}");
+    assert!(
+        text.contains("US debit") && text.contains("US credit"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("MN debit") && !text.contains("MN credit"),
+        "{text}"
+    );
+    assert!(text.contains("50.00"), "{text}");
     fs::remove_dir_all(fixture.directory).unwrap();
 }
