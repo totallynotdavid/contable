@@ -62,6 +62,10 @@ remain unverified.
 [ctcheq04.rs](../src/contabilidad/ctcheq04.rs) imports and maintains the
 `FORMATC` cheque-voucher field layout as native CSV. The original field codes
 remain intact where their runtime meaning is not recovered.
+[ctcheq05.rs](../src/contabilidad/ctcheq05.rs) applies supported `FORMATC`
+controls to the selected cheque and journal rows; [ctcheq05.typ](../reports/ctcheq05.typ)
+renders the positioned text as a Typst document. Unsupported controls are
+listed in the output metadata.
 [ctcheq06.rs](../src/contabilidad/ctcheq06.rs) selects an inclusive cheque range,
 joins each PCH row to its journal voucher, and emits voucher details and
 currency totals. [ctcheq06.typ](../reports/ctcheq06.typ) renders the selected
