@@ -933,6 +933,34 @@ fn emitir_ctdocu13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_estado_cuenta_documento(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::estado_cuenta_documento::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        contabilidad::estado_cuenta_documento::Selection {
+            document_type_start: &args[8].to_string_lossy(),
+            document_number_start: &args[9].to_string_lossy(),
+            document_type_end: &args[10].to_string_lossy(),
+            document_number_end: &args[11].to_string_lossy(),
+            account_start: &args[12].to_string_lossy(),
+            account_end: &args[13].to_string_lossy(),
+            annex_start: &args[14].to_string_lossy(),
+            annex_end: &args[15].to_string_lossy(),
+            date_start: &args[16].to_string_lossy(),
+            date_end: &args[17].to_string_lossy(),
+            glosa_mode: &args[18].to_string_lossy(),
+            print_annex: &args[19].to_string_lossy(),
+            print_document_totals: &args[20].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdiar03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdiar03::emitir(
         Path::new(&args[2]),
@@ -4946,6 +4974,8 @@ fn main() {
         emitir_ctdiar02(&args)
     } else if matches!(args.len(), 14..=18) && args[1] == "ctdocu13" && args[2] == "emitir" {
         emitir_ctdocu13(&args)
+    } else if args.len() == 21 && args[1] == "estado-cuenta" && args[2] == "documento" {
+        emitir_estado_cuenta_documento(&args)
     } else if args.len() == 6 && args[1] == "ctdiar03" {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
@@ -5321,6 +5351,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctdocu13 emitir PERIODS STATES JOURNAL ACCOUNTS RATES SUBJOURNALS YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable estado-cuenta documento STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES DOC_TYPE_START DOC_NUMBER_START DOC_TYPE_END DOC_NUMBER_END ACCOUNT_START ACCOUNT_END ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento S|N S|N"
         );
         eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
         eprintln!(
