@@ -3710,6 +3710,37 @@ parameters, or extended company header. Table 3.20 output is not implemented;
 the Typst report replaces print and spreadsheet output without claiming legacy
 layout or arithmetic parity.
 
+Emit the historical and adjusted profit and loss report:
+
+```sh
+contable ganancias-perdidas historico-ajustado periods.csv states.csv \
+  journal.csv accounts.csv rates.csv formats.csv adjustments.csv \
+  2024-03 MN 11 ambos N es > /tmp/ganancias-perdidas-ajustado.csv
+typst compile --root / \
+  --input data=/tmp/ganancias-perdidas-ajustado.csv \
+  --input month=2024-03 --input currency=MN --input table=11 \
+  --input columns=ambos --input include-zero=N --input language=es \
+  reports/ganancias-perdidas-historico-ajustado.typ \
+  /tmp/ganancias-perdidas-ajustado.pdf
+```
+
+The adjustment CSV has `month,currency,account,side,amount` columns. Use a
+nonnegative amount and side `D`, `H`, `+`, or `-`. The command accepts tables
+`11`, `13`, `21`, and `23`; choose `mes`, `acumulado`, or `ambos`, `S` or `N`
+to include zero rubrics, and `es` or `en` for the report language. Accumulated
+adjustment amounts cover January through the selected month. Nonzero
+adjustments require the account's `inflation_adjustment=S` and a valid
+assignment in the selected table. Append a cost-center CSV after the language
+when the journal uses centers. Append `--references ANNEXES DOCUMENT_TYPES`
+after the center when chart settings require those catalogs. Pass `-` when no
+centers apply.
+
+The CSV keeps historical, adjustment, and adjusted debit and credit values
+separate. It uses the historical/adjusted account selection from the selected
+Function or Nature table and the supplied adjustment rows. CTFACT calculations,
+the net rubric formula, exact account selection, extended company header, and
+legacy print layout remain unverified.
+
 Emit account-level profit and loss analysis for the selected month:
 
 ```sh

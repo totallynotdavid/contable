@@ -177,7 +177,7 @@ fn accumulate(
     Ok(totals)
 }
 
-fn belongs_to_format(code: &str, account: &Account, format_table: &str) -> bool {
+pub(crate) fn belongs_to_format(code: &str, account: &Account, format_table: &str) -> bool {
     match format_table {
         "11" | "21" => account.kind == "G",
         "13" | "23" => code
