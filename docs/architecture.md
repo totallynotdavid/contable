@@ -741,12 +741,19 @@ marks the unverified currency and presentation choices as partial.
 emits the CTGYP01 selected-month and year-to-date report.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
 emits the CTGYP05 account analysis for one month and applies the ACM filter.
+[ctgyp03.rs](../src/contabilidad/ctgyp03.rs) validates the selected final
+month, selects the CTGYP03 Function or Nature account assignments, and emits
+monthly debit/credit columns for the inclusive month range. Its
+[Typst report](../reports/ctgyp03.typ) groups months for the 80-column form and
+shows the selected range together for 132 columns.
 The
 [month/acumulado](../reports/ganancias-perdidas-mes-acumulado.typ) and
 [analysis](../reports/ganancias-perdidas-analisis.typ) entrypoints use the
 [shared Typst template](../reports/ganancias-perdidas-common.typ). Neither
 calculates net rubric totals or the legacy's unspecified report parameters;
 exact legacy arithmetic and layout parity remain unverified.
+The CTGYP03 workflow and CSV contract are in
+[workflows](workflows.md#compare-profit-and-loss-by-month).
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
 [saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
 annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a

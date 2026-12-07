@@ -3344,6 +3344,38 @@ format join, but not net rubric totals, the extended company header, or print
 layout. The report keeps debit and credit amounts separate and does not claim
 legacy arithmetic or presentation parity.
 
+## Compare profit and loss by month
+
+```sh
+contable ctgyp03 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-01 2024-12 MN funcion 80 > ctgyp03.csv
+typst compile --root / --input data=/path/to/ctgyp03.csv \
+  --input from=2024-01 --input to=2024-12 --input currency=MN \
+  --input statement=funcion --input form=80 \
+  reports/ctgyp03.typ ctgyp03.pdf
+```
+
+Example CSV for a two-month selection:
+
+```csv
+scope,format_table,format_code,format_name,account,account_name,type,currency,2024-01_debit,2024-01_credit,2024-02_debit,2024-02_credit
+partial,11,4000,Ventas,4010,Ventas,G,MN,0.00,50.00,0.00,20.00
+```
+
+Choose one calendar year, inclusive initial and final months, currency `MN` or
+`US`, statement `funcion` or `naturaleza`, and form `80` or `132`. Function
+uses Table 11 and type `G` accounts. Nature uses Table 13 and account codes
+starting with `6` through `9`. January subjournal `00` is excluded. Append a
+cost-center CSV after the form when the journal uses centers; append
+`--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
+require those catalogs. Pass `-` when no centers apply.
+
+The CSV marks its scope `partial` and keeps each account's monthly debit and
+credit values separate. The Typst report splits an 80-column selection into
+groups of six months; the 132-column form shows the selected months together.
+Rubric totals, zero-line parameters, extended company name, signs, and legacy
+layout remain unverified.
+
 Emit the CTLIST10 income-and-expense summary for one month:
 
 ```sh
