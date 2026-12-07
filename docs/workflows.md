@@ -3974,8 +3974,31 @@ conversion is not implemented. The manual does not identify which date controls
 the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
 This command follows §8.3.2 and includes documents with nonzero journal-currency
 balances. Its native grouping uses stored document dates and reference fields;
-legacy output parity is unverified. `Pendientes x Regularizar` is not
-implemented because its foreign-exchange matching rule is not fully specified.
+legacy output parity is unverified.
+
+Emit the CTDOCU02 analytical document report from §8.3.1:
+
+```sh
+contable ctdocu02 states.csv journal.csv accounts.csv 2024-03-31 \
+  120000 479999 pendientes-y-cancelados S - annexes.csv document-types.csv \
+  > ctdocu02.csv
+typst compile --root / --input data=ctdocu02.csv \
+  reports/ctdocu02.typ ctdocu02.pdf
+```
+
+The inclusive account range selects balance-level-3 documents. Choose
+`pendientes-contable` for nonzero balances, `pendientes-regularizar` for
+documents whose balance returns to zero on a later voucher date, `pendientes`
+for both groups, or `pendientes-y-cancelados` to include all documents with
+activity. `S` includes the reference-annex code; `N` omits it. The report emits
+document rows, annex and account subtotals, and currency totals.
+
+The manual defines a regularized document as one cancelled on a date different
+from its provision date. This implementation treats the first voucher date
+that opens a nonzero document balance as its provision date and the voucher
+date that returns it to zero as its cancellation date. It prints MN and US
+balances in separate rows without conversion. Those interpretations, exact
+legacy bimonetary arithmetic, and printed layout remain unverified.
 
 Render either report CSV as a PDF with Typst:
 

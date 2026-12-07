@@ -863,6 +863,11 @@ The CTGYP03 workflow and CSV contract are in
 pending-document, annex-balance, and debt-aging CSVs.
 [documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
 the due-date portfolio CSV.
+[ctdocu02.rs](../src/contabilidad/documentos_pendientes/ctdocu02.rs) implements
+the CTDOCU02 analytical document selections, reference-annex toggle, and
+document/annex/account totals. Its regularization date and per-currency rows are
+native choices; [ctdocu02.typ](../reports/ctdocu02.typ) marks their parity as
+partial.
 [ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
 finalized level-3 balances for Table 94 receivable accounts and groups overdue
 documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)
