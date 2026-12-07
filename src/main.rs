@@ -1103,6 +1103,26 @@ fn emitir_ctanre02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctanre03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctanre03::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        contabilidad::ctanre03::Selection {
+            annex_type: &args[6].to_string_lossy(),
+            annex_start: &args[7].to_string_lossy(),
+            annex_end: &args[8].to_string_lossy(),
+            date_start: &args[9].to_string_lossy(),
+            date_end: &args[10].to_string_lossy(),
+            account_start: &args[11].to_string_lossy(),
+            account_end: &args[12].to_string_lossy(),
+            glosa_mode: &args[13].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctanac06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctanac06::emitir(
         Path::new(&args[2]),
@@ -3126,6 +3146,7 @@ const CTANAC05_USAGE: &str = "contable ctanac05 STATES JOURNAL ACCOUNTS ANNEXES 
 const CTANAC06_USAGE: &str = "contable ctanac06 STATES JOURNAL ACCOUNTS ANNEXES ANNEX_START ANNEX_END DATE_START DATE_END principal|movimiento";
 const CTANRE02_USAGE: &str = "contable ctanre02 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS ANNEX_TYPE ANNEX_START|- ANNEX_END|- CENTER_START|- CENTER_END|- ACCOUNT_START|- ACCOUNT_END|- DATE_START DATE_END MN|US anual|acumulado";
 const CTANRE01_USAGE: &str = "contable ctanre01 STATES JOURNAL ACCOUNTS ANNEXES REFERENCE_ANNEX_TYPE ANNEX_START ANNEX_END DATE_START DATE_END ACCOUNT_START ACCOUNT_END";
+const CTANRE03_USAGE: &str = "contable ctanre03 STATES JOURNAL ACCOUNTS ANNEXES REFERENCE_ANNEX_TYPE ANNEX_START ANNEX_END DATE_START DATE_END ACCOUNT_START ACCOUNT_END principal|movimiento";
 const CTDOCU18_USAGE: &str = "contable ctdocu18 STATES|- JOURNAL ACCOUNTS COST_CENTERS|- 2|3 ACCOUNT_START ACCOUNT_END DATE_START DATE_END principal|movimiento chico|grande S|N S|N";
 const CTDOCU21_USAGE: &str = "contable ctdocu21 STATES JOURNAL ACCOUNTS ANNEXES ACCOUNT S|N ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento|ambas S|N";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
@@ -5286,6 +5307,8 @@ fn main() {
         emitir_ctanre02(&args)
     } else if args.len() == 13 && args[1] == "ctanre01" {
         emitir_ctanre01(&args)
+    } else if args.len() == 14 && args[1] == "ctanre03" {
+        emitir_ctanre03(&args)
     } else if args.len() == 6 && args[1] == "ctdiar03" {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
@@ -5689,6 +5712,7 @@ fn main() {
         eprintln!("       {CTANAC06_USAGE}");
         eprintln!("       {CTANRE01_USAGE}");
         eprintln!("       {CTANRE02_USAGE}");
+        eprintln!("       {CTANRE03_USAGE}");
         eprintln!("       {CTDOCU18_USAGE}");
         eprintln!("       {CTDOCU21_USAGE}");
         eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
