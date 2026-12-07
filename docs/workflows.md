@@ -2318,8 +2318,9 @@ unverified.
 
 Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional
-`cost_center`, `area`, `annex`, `reference_annex`, `memo`, `document_type`, `document_number`,
-`document_date`, `due_date`, `document_reference_2_type`,
+`cost_center`, `area`, `annex`, `reference_annex`, `memo`, `document_type`,
+`document_number`, `bank_reference`, `document_date`, `due_date`,
+`document_reference_2_type`,
 `document_reference_2_number`, `document_reference_2_date`, and
 `payment_method` columns when needed. Dates use `YYYY-MM-DD`. Each voucher uses
 one date within a subjournal. Side is `D` or `+` for debit, and `H` or `-` for
@@ -4988,6 +4989,38 @@ movement.
 This is a partial readable workpaper. It does not emit the official SUNAT
 Format 1.1 PLE file; operation numbering, field mapping, and legacy layout
 remain unverified.
+
+## Emit the current-account movement workpaper
+
+Select a consolidated month and bank account from the bank-account catalog:
+
+```sh
+contable ctlibr12 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  bank-accounts.csv 2026-12 BCP principal S S 2026-12-31 \
+  --references annexes.csv document-types.csv > banco.csv
+typst compile --root / --input data=banco.csv \
+  --input company="Company name" \
+  --input company_extended="Extended company name" \
+  reports/ctlibr12.typ banco.pdf
+```
+
+Append `--references ANNEXES|- DOCUMENT_TYPES|-` when chart settings enable
+those voucher fields. Use `-` for a missing catalog. The selected bank account
+supplies the bank name, financial-entity code, account
+number, currency, and class-10 ledger account. The command derives the opening
+balance from earlier journal entries, then reports the selected month's
+movements and running balance. `principal` uses the voucher description from
+the states CSV when its `description` column is present; `movimientos` uses the
+journal memo. Payment method and the optional `bank_reference` column come
+from the selected bank journal lines. Counterparty name and RUC come from
+annexes on the other voucher lines when the account chart identifies their
+annex type. Missing identity data stays blank; multiple identities are shown
+as `varios`.
+
+Bank-account entries that share the selected ledger account and currency are
+rejected because the journal cannot identify which bank account a movement
+belongs to. This is a partial readable workpaper. It does not emit the official
+SUNAT Format 1.2 PLE file or validate its table codes and operation state.
 
 ## Emit the Libro Mayor workpaper
 

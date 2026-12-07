@@ -1064,6 +1064,15 @@ from vouchers with selected cash movements.
 [ctlibr11.typ](../reports/ctlibr11.typ) renders the partial workpaper; it does
 not generate the SUNAT Format 1.1 PLE file.
 
+[ctlibr12.rs](../src/contabilidad/ctlibr12.rs) selects one bank account from
+the bank-account catalog and reuses CTLIBR11's consolidated-month balances for
+its linked class-10 ledger account. It adds the bank header, payment method,
+bank reference, related accounts, and available counterparty identity from
+the journal and annex catalog. It rejects bank-account records that share a
+ledger account and currency because journal rows cannot distinguish them.
+[ctlibr12.typ](../reports/ctlibr12.typ) renders the partial current-account
+workpaper; it does not generate a SUNAT Format 1.2 PLE file.
+
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
 withholding. Both voucher generators build the manual's default detail and
