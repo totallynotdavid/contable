@@ -49,6 +49,17 @@ struct Budget {
     us: i128,
 }
 
+pub(crate) struct ReportBudgetRow {
+    pub project_type: String,
+    pub project: String,
+    pub year: String,
+    pub month: String,
+    pub partida_type: String,
+    pub partida: String,
+    pub amount_mn: i128,
+    pub amount_us: i128,
+}
+
 pub struct Selection<'a> {
     pub project_type: &'a str,
     pub project_start: &'a str,
@@ -62,6 +73,26 @@ pub fn inicializar(out: impl Write) -> Result<(), Box<dyn Error>> {
 pub fn exportar(path: &Path, annexes_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let identities = load_annexes(annexes_path)?;
     write_budgets(&load(&fs::read(path)?, &identities)?, out)
+}
+
+pub(crate) fn read_report_rows(
+    data: &[u8],
+    annexes: &[u8],
+) -> Result<Vec<ReportBudgetRow>, Box<dyn Error>> {
+    let identities = anexos::load_report_identities(annexes)?;
+    Ok(load(data, &identities)?
+        .into_iter()
+        .map(|(key, amount)| ReportBudgetRow {
+            project_type: key.project_type,
+            project: key.project,
+            year: key.year,
+            month: key.month,
+            partida_type: key.partida_type,
+            partida: key.partida,
+            amount_mn: amount.mn,
+            amount_us: amount.us,
+        })
+        .collect())
 }
 
 pub fn listar(

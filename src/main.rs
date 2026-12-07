@@ -730,6 +730,28 @@ fn emitir_cpproa01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
+fn emitir_ctproa05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    contabilidad::ctproa05::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        contabilidad::ctproa05::Selection {
+            project_type: &text(9),
+            project: &text(10),
+            month: &text(11),
+            cost_center_start: &text(12),
+            cost_center_end: &text(13),
+            currency: &text(14),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctpres12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let centers = optional_path(args, 5);
     let rates = optional_path(args, 6);
@@ -3619,6 +3641,7 @@ const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CEN
 const CTPRES15_USAGE: &str = "contable ctpres15 PERIODS STATES BUDGET.csv JOURNAL.csv ACCOUNTS.csv FORMATS.csv RATES.csv COST_CENTERS.csv|- ANNEXES.csv|- DOCUMENT_TYPES.csv|- MN|US YYYY-MM RATE_DATE|- funcion|naturaleza standard|alternate S|N";
 const CTPRES16_USAGE: &str = "contable ctpres16 BUDGET.csv JOURNAL.csv ACCOUNTS.csv RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- auto|income|cost-center summary|summary-detail|detail SUMMARY_DIGITS DETAIL_DIGITS BREAK_DIGITS ACCOUNT_START|- ACCOUNT_END|- S|N TITLE1 TITLE2";
 const CPPROA01_USAGE: &str = "contable cpproa01 inicializar | exportar BUDGET.csv ANNEXES.csv | listar BUDGET.csv ANNEXES.csv PROJECT|- YEAR|- MONTH|- PARTIDA|- | consultar BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT YEAR MONTH PARTIDA_TYPE PARTIDA | buscar BUDGET.csv ANNEXES.csv QUERY | agregar|modificar BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT YEAR MONTH PARTIDA_TYPE PARTIDA AMOUNT_MN AMOUNT_US | eliminar BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT YEAR MONTH PARTIDA_TYPE PARTIDA | importar BUDGET.csv INPUT.csv ANNEXES.csv overwrite|new-only | reporte BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT_START|- PROJECT_END|-";
+const CTPROA05_USAGE: &str = "contable ctproa05 PERIODS.csv STATES.csv PROJECT_BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv ANNEXES.csv PROJECT_TYPE PROJECT YYYY-MM CENTER_START|- CENTER_END|- MN|US";
 const CTPRES12_USAGE: &str = "contable ctpres12 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTPRES17_USAGE: &str = "contable ctpres17 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTCUEN02_USAGE: &str =
@@ -5731,6 +5754,8 @@ fn main() {
         emitir_ctpres15(&args)
     } else if args.len() == 19 && args[1] == "ctpres16" {
         emitir_ctpres16(&args)
+    } else if args.len() == 15 && args[1] == "ctproa05" {
+        emitir_ctproa05(&args)
     } else if args.len() >= 3 && args[1] == "cpproa01" {
         emitir_cpproa01(&args)
     } else if args.len() == 15 && args[1] == "ctpres12" {
@@ -6158,6 +6183,7 @@ fn main() {
         eprintln!("       {CTPRES15_USAGE}");
         eprintln!("       {CTPRES16_USAGE}");
         eprintln!("       {CPPROA01_USAGE}");
+        eprintln!("       {CTPROA05_USAGE}");
         eprintln!("       {CTPRES12_USAGE}");
         eprintln!("       {CTPRES17_USAGE}");
         eprintln!(
