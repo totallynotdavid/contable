@@ -15,6 +15,7 @@ pub mod comprobantes;
 pub mod comprobantes_bancos;
 pub mod conciliacion;
 pub mod consolidacion;
+pub mod cpproa01;
 pub mod ctanac02;
 pub mod ctanac03;
 pub mod ctanac04;
