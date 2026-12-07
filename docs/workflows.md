@@ -3930,3 +3930,23 @@ print date. Use `-` for the report date when print date is `N`.
 
 This is a partial readable workpaper. It does not emit the official SUNAT 6.1
 text file, and legacy field mapping, grouping, and layout remain unverified.
+
+## Emit the bimonetary Libro Mayor
+
+Section 7.5.1 selects an inclusive account range and one of the two glosa
+sources. The report keeps MN and US movements and balances in separate columns.
+Supply `-` for the states path when selecting `movimientos` glosa.
+
+```sh
+contable libro-mayor-bimoneda journal.csv accounts.csv states.csv \
+  ACCOUNT_START ACCOUNT_END principal S 2026-12-07 > libro-mayor-bimoneda.csv
+typst compile --input data=libro-mayor-bimoneda.csv \
+  --input company="Company name" \
+  reports/libro-mayor-bimoneda.typ libro-mayor-bimoneda.pdf
+```
+
+Set the print-date flag to `N` and use `-` as the date to omit it. If journal
+rows need reference validation, append the optional cost-center catalog before
+`--references annexes.csv document-types.csv`. The CSV/Typst output is partial;
+the manual does not establish opening balances, ordering, signs, or exact
+printed columns, and no populated legacy comparison is available.

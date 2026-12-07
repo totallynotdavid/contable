@@ -17,6 +17,7 @@ contable journal-check journal.csv accounts.csv
 - Report monthly general balances and movements with Typst.
 - Report monthly and year-to-date profit and loss account activity with Typst.
 - Analyze profit and loss account activity by rubric, with optional ACM accounts.
+- Emit a readable bimonetary Libro Mayor with Typst.
 - Maintain and emit user-defined financial ratios from account and rubric operands.
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
 - Compare cost-center activity by Table 12 rubric through a selected month.

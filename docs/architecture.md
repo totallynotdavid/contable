@@ -673,6 +673,11 @@ Mayor books. It validates that the correcting voucher exists in the selected
 month and marks the CSV register partial; it does not generate a PLE file.
 [libro-diario.typ](../reports/libro-diario.typ) and
 [libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
+[libro_mayor_bimoneda.rs](../src/contabilidad/libro_mayor_bimoneda.rs) emits
+the section 7.5.1 ledger across MN and US in one workpaper. It validates the
+native journal, applies the account range and selected principal or movement
+glosa, and keeps separate running balances and totals by currency. Its Typst
+report marks legacy sign, order, and layout parity as partial.
 [tabla-cierre.typ](../reports/tabla-cierre.typ) renders the configured closing
 rules from the `asientos-cierre listar` output.
 [anexos.typ](../reports/anexos.typ) renders the native annex list.
