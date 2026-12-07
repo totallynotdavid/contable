@@ -122,6 +122,21 @@ The recovered 2027 menu names this workflow CTAREA08; the supplied 2023 menu
 uses CTAREA04 for its area-account entry. The account ordering, legacy signs,
 status filtering, and report layout remain unverified.
 
+Prepare the monthly area income-and-expense workpaper:
+
+```sh
+contable ctarea03 journal.csv accounts.csv areas.csv 2025-03 MN \
+  > area-month.csv
+typst compile --root / --input data=/path/to/area-month.csv \
+  reports/ctarea03.typ area-month.pdf
+```
+
+The manual selects a month and currency; the recovered form labels the period
+field “Año-Mes.” This workpaper emits gross debit and credit totals by account
+and assigned area. It does not yet apply Table 71 account classification or
+Table 91 area groups. Sign formulas, consolidation filtering, and legacy
+presentation also remain unverified.
+
 Emit the annual area totals through the selected month:
 
 ```sh
