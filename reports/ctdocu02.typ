@@ -1,7 +1,7 @@
 #let source = sys.inputs.at("data", default: none)
-#if source == none or source == "" { panic("Provide --input data=/path/to/ctdocu02.csv") }
+#if source == none or source == "" { panic("Provide --input data=/path/to/document-report.csv") }
 #let rows = csv(source)
-#if rows.len() < 2 { panic("CTDOCU02 CSV needs a header and criteria row") }
+#if rows.len() < 2 { panic("document report CSV needs a header and criteria row") }
 #let expected = (
   "record_type", "parity", "cutoff_date", "document_selection",
   "include_reference_annex", "account", "account_name", "annex_type", "annex",
@@ -13,44 +13,44 @@
 )
 #let headings = rows.first()
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
-  panic("CSV columns do not match CTDOCU02")
+  panic("CSV columns do not match the document report contract")
 }
 #let records = rows.slice(1)
 #let criteria_rows = records.filter(row => row.at(0) == "criteria")
-#if criteria_rows.len() != 1 { panic("CTDOCU02 needs one criteria row") }
+#if criteria_rows.len() != 1 { panic("document report needs one criteria row") }
 #let criteria = criteria_rows.first()
-#if criteria.at(1) != "partial" { panic("CTDOCU02 criteria row is missing its partial marker") }
+#if criteria.at(1) != "partial" { panic("document report criteria row is missing its partial marker") }
 #let report_code = criteria.at(25)
-#if report_code not in ("CTDOCU02", "CTDOCU03") { panic("Invalid document report code") }
+#if report_code not in ("CTDOCU02", "CTDOCU03", "CTDOCU16") { panic("Invalid document report code") }
 #if criteria.at(4) not in ("true", "false") { panic("Invalid reference annex option") }
 #let cutoff = criteria.at(2)
 #let selection = criteria.at(3)
 #let include_reference = criteria.at(4) == "true"
 #let date_pattern = regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 #let amount_pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
-#if cutoff.match(date_pattern) == none { panic("Invalid CTDOCU02 cutoff date") }
+#if cutoff.match(date_pattern) == none { panic("Invalid document report cutoff date") }
 #if selection not in ("pendientes-contable", "pendientes-regularizar", "pendientes", "pendientes-y-cancelados") {
-  panic("Invalid CTDOCU02 selection")
+  panic("Invalid document report selection")
 }
 #let entries = records.filter(row => row.at(0) == "detail")
 #let totals = records.filter(row => row.at(0) in ("annex_total", "account_total", "grand_total"))
 #if totals.filter(row => row.at(0) == "grand_total").len() != 2 {
-  panic("CTDOCU02 needs MN and US grand totals")
+  panic("document report needs MN and US grand totals")
 }
 #for row in records {
   if row.len() != expected.len() or row.at(1) != "partial" {
-    panic("CTDOCU02 row is malformed or missing its partial marker")
+    panic("document report row is malformed or missing its partial marker")
   }
   if row.at(0) == "detail" or row.at(0) in ("annex_total", "account_total", "grand_total") {
-    if row.at(18) not in ("", "MN", "US") { panic("Invalid CTDOCU02 currency") }
+    if row.at(18) not in ("", "MN", "US") { panic("Invalid document report currency") }
     for value in (row.at(19), row.at(20), row.at(21)) {
-      if value.match(amount_pattern) == none { panic("Invalid CTDOCU02 amount " + value) }
+      if value.match(amount_pattern) == none { panic("Invalid document report amount " + value) }
     }
   } else if row.at(0) != "criteria" {
-    panic("Invalid CTDOCU02 record type " + row.at(0))
+    panic("Invalid document report record type " + row.at(0))
   }
   if row.at(0) == "detail" and row.at(22) not in ("pending", "cancelled") {
-    panic("Invalid CTDOCU02 document status")
+    panic("Invalid document report status")
   }
 }
 #let selection-label = (

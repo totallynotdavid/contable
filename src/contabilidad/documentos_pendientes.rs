@@ -12,6 +12,7 @@ use std::{
 
 pub mod ctdocu02;
 pub mod ctdocu03;
+pub mod ctdocu16;
 pub mod ctvenc02;
 
 #[derive(Clone, Default)]

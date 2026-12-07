@@ -880,6 +880,12 @@ partial.
 CTDOCU03 annex-type and inclusive annex-range filters through the shared
 document report engine. [ctdocu03.typ](../reports/ctdocu03.typ) uses the shared
 CSV contract and reports the selected scope.
+[ctdocu16.rs](../src/contabilidad/documentos_pendientes/ctdocu16.rs) exposes
+the recovered CTDOCU16 “Por Anexo - Documento” workflow over the shared
+document report engine. Its pending selector includes only nonzero original
+currency balances, and the report includes the reference annex. The
+[ctdocu16.typ](../reports/ctdocu16.typ) entrypoint uses the shared Typst
+contract and marks parity partial.
 [ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
 finalized level-3 balances for Table 94 receivable accounts and groups overdue
 documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)

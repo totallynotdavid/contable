@@ -3998,9 +3998,10 @@ Amounts stay in the currency recorded on journal lines. These reports do not
 convert currencies or produce the manual's bimonetary totals because voucher
 conversion is not implemented. The manual does not identify which date controls
 the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
-This command follows §8.3.2 and includes documents with nonzero journal-currency
-balances. Its native grouping uses stored document dates and reference fields;
-legacy output parity is unverified.
+This generic command includes documents with nonzero journal-currency balances.
+Its native grouping uses stored document dates and reference fields; legacy
+output parity is unverified. The menu-mapped CTDOCU16 workflow is documented
+below.
 
 Emit the CTDOCU02 analytical document report from §8.3.1:
 
@@ -4025,6 +4026,24 @@ that opens a nonzero document balance as its provision date and the voucher
 date that returns it to zero as its cancellation date. It prints MN and US
 balances in separate rows without conversion. Those interpretations, exact
 legacy bimonetary arithmetic, and printed layout remain unverified.
+
+Emit the CTDOCU16 “Por Anexo - Documento” report from §8.3.2:
+
+```sh
+contable ctdocu16 states.csv journal.csv accounts.csv 2024-03-31 \
+  120000 479999 pendientes-y-cancelados - annexes.csv document-types.csv \
+  > ctdocu16.csv
+typst compile --root / --input data=ctdocu16.csv \
+  reports/ctdocu16.typ ctdocu16.pdf
+```
+
+The command supports the four document selections and an inclusive account
+range. It always includes the reference annex. For CTDOCU16, `pendientes`
+selects documents with a nonzero balance in their original journal currency;
+the regularization selector remains separate. The report emits per-currency
+balances and subtotals as CSV. The manual describes MN and US balances, but
+does not establish bimonetary conversion, the cutoff date field, or exact
+printed layout. These behaviors remain partial.
 
 Filter the CTDOCU03 report by annex type and range for §8.3.3:
 

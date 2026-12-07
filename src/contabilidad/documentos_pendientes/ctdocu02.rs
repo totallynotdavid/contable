@@ -147,7 +147,12 @@ pub fn emitir(
                 .as_ref()
                 .zip(document_history.cancellation_date.as_ref())
                 .is_some_and(|(provision, cancellation)| provision != cancellation);
-        if !selected(selection.document_selection, balance, regularized) {
+        if !selected(
+            selection.report_code,
+            selection.document_selection,
+            balance,
+            regularized,
+        ) {
             continue;
         }
         let account_name = names
@@ -172,8 +177,8 @@ pub fn emitir(
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
-    if !matches!(selection.report_code, "CTDOCU02" | "CTDOCU03") {
-        return Err("report code must be CTDOCU02 or CTDOCU03".into());
+    if !matches!(selection.report_code, "CTDOCU02" | "CTDOCU03" | "CTDOCU16") {
+        return Err("report code must be CTDOCU02, CTDOCU03, or CTDOCU16".into());
     }
     if selection.report_code == "CTDOCU03" && selection.annex_type_filter.is_none() {
         return Err("CTDOCU03 requires an annex type".into());
@@ -200,11 +205,18 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn selected(selection: DocumentSelection, balance: i128, regularized: bool) -> bool {
+fn selected(
+    report_code: &str,
+    selection: DocumentSelection,
+    balance: i128,
+    regularized: bool,
+) -> bool {
     match selection {
         DocumentSelection::PendingAccounting => balance != 0,
         DocumentSelection::PendingForRegularization => regularized,
-        DocumentSelection::Pending => balance != 0 || regularized,
+        DocumentSelection::Pending => {
+            balance != 0 || matches!(report_code, "CTDOCU02" | "CTDOCU03") && regularized
+        }
         DocumentSelection::PendingAndCancelled => true,
     }
 }
