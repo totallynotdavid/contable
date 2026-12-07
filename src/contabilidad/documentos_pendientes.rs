@@ -1,16 +1,16 @@
 use crate::{
-    contabilidad::{comprobantes, consolidacion, plan_de_cuentas},
+    contabilidad::{anexos, comprobantes, consolidacion, plan_de_cuentas},
     vouchers::{cents, column, money},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Totals {
     debit: i128,
     credit: i128,
@@ -45,6 +45,49 @@ struct DocumentKey {
 }
 
 type DocumentTotals = BTreeMap<DocumentKey, Totals>;
+
+const AGING_HEADERS: [&str; 23] = [
+    "record_type",
+    "parity",
+    "portfolio",
+    "currency",
+    "cutoff_date",
+    "document_selection",
+    "annex_type",
+    "annex",
+    "annex_name",
+    "account",
+    "account_name",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "aging",
+    "due_days",
+    "bucket",
+    "debit",
+    "credit",
+    "balance",
+    "overdue_ranges",
+    "upcoming_ranges",
+];
+
+struct AgingParameters {
+    receivables: BTreeSet<String>,
+    payables: BTreeSet<String>,
+    overdue: Vec<u32>,
+    upcoming: Vec<u32>,
+}
+
+struct AgingRow {
+    key: DocumentKey,
+    totals: Totals,
+    account_name: String,
+    annex_name: String,
+    aging: String,
+    due_days: Option<u32>,
+    bucket: String,
+}
 
 pub fn pendientes(
     states: &Path,
@@ -193,6 +236,466 @@ pub fn saldo_anexo(
     }
     writer.flush()?;
     Ok(())
+}
+
+pub fn antiguedad(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    table94: &Path,
+    annexes_path: &Path,
+    document_types: &Path,
+    cutoff: &str,
+    portfolio: &str,
+    currency: &str,
+    selection: &str,
+    annex_start: &str,
+    annex_end: &str,
+    sort_by_name: bool,
+    include_annex_summary: bool,
+    cost_centers: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(portfolio, "cobrar" | "pagar") {
+        return Err("portfolio must be cobrar or pagar".into());
+    }
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    if !matches!(selection, "vencidos" | "por-vencer" | "ambos") {
+        return Err("document selection must be vencidos, por-vencer, or ambos".into());
+    }
+    let annex_start = normalize_annex_bound(annex_start)?;
+    let annex_end = normalize_annex_bound(annex_end)?;
+    if let (Some(start), Some(end)) = (annex_start, annex_end)
+        && start > end
+    {
+        return Err("annex range start must not be after end".into());
+    }
+
+    let parameters = read_aging_parameters(table94)?;
+    let accounts_in_portfolio = if portfolio == "cobrar" {
+        &parameters.receivables
+    } else {
+        &parameters.payables
+    };
+    if accounts_in_portfolio.is_empty() {
+        return Err(format!("Table 94 has no accounts configured for {portfolio}").into());
+    }
+    let (documents, account_names) = cargar(
+        states,
+        journal,
+        accounts,
+        cutoff,
+        Filters {
+            account_start: "-",
+            account_end: "-",
+        },
+        &["3"],
+        cost_centers,
+        Some(annexes_path),
+        Some(document_types),
+    )?;
+    let annex_identities = anexos::load_report_identities(&fs::read(annexes_path)?)?;
+
+    let mut entries = Vec::new();
+    for (key, totals) in documents {
+        if totals.debit == totals.credit
+            || key.currency != currency
+            || !accounts_in_portfolio.contains(&key.account)
+            || annex_start.is_some_and(|start| key.annex.as_str() < start)
+            || annex_end.is_some_and(|end| key.annex.as_str() > end)
+        {
+            continue;
+        }
+        let (aging, due_days, bucket) = if key.due_date.is_empty() {
+            if selection != "ambos" {
+                continue;
+            }
+            (
+                "sin_vencimiento".to_owned(),
+                None,
+                "Sin vencimiento".to_owned(),
+            )
+        } else {
+            if !comprobantes::valid_date(&key.due_date) {
+                return Err(format!("invalid due date {}", key.due_date).into());
+            }
+            let difference = civil_day(cutoff) - civil_day(&key.due_date);
+            if difference > 0 {
+                if selection == "por-vencer" {
+                    continue;
+                }
+                let days = u32::try_from(difference).map_err(|_| "days overdue overflow")?;
+                let bucket = aging_bucket(days, &parameters.overdue, true);
+                ("vencido".to_owned(), Some(days), bucket)
+            } else {
+                if selection == "vencidos" {
+                    continue;
+                }
+                let days = u32::try_from(-difference).map_err(|_| "days until due overflow")?;
+                let bucket = aging_bucket(days, &parameters.upcoming, false);
+                ("por_vencer".to_owned(), Some(days), bucket)
+            }
+        };
+        let account_name = account_names
+            .get(&key.account)
+            .ok_or_else(|| format!("unknown account {}", key.account))?
+            .clone();
+        let annex_name = annex_identities
+            .get(&(key.annex_type.clone(), key.annex.clone()))
+            .map(|identity| identity.name.clone())
+            .unwrap_or_default();
+        entries.push(AgingRow {
+            key,
+            totals,
+            account_name,
+            annex_name,
+            aging,
+            due_days,
+            bucket,
+        });
+    }
+
+    if sort_by_name {
+        entries.sort_by(|left, right| {
+            (&left.annex_name, &left.key).cmp(&(&right.annex_name, &right.key))
+        });
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(AGING_HEADERS)?;
+    writer.write_record(aging_record(
+        "criteria",
+        portfolio,
+        currency,
+        cutoff,
+        selection,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        &format_ranges(&parameters.overdue),
+        &format_ranges(&parameters.upcoming),
+    ))?;
+
+    let mut summary: BTreeMap<(String, String, String, String, String, String), Totals> =
+        BTreeMap::new();
+    for entry in &entries {
+        let balance = entry
+            .totals
+            .debit
+            .checked_sub(entry.totals.credit)
+            .ok_or("document balance overflow")?;
+        writer.write_record(aging_record(
+            "detail",
+            portfolio,
+            currency,
+            cutoff,
+            selection,
+            &entry.key.annex_type,
+            &entry.key.annex,
+            &entry.annex_name,
+            &entry.key.account,
+            &entry.account_name,
+            &entry.key.document_type,
+            &entry.key.document_number,
+            &entry.key.document_date,
+            &entry.key.due_date,
+            &entry.aging,
+            &entry
+                .due_days
+                .map(|days| days.to_string())
+                .unwrap_or_default(),
+            &entry.bucket,
+            &money(entry.totals.debit),
+            &money(entry.totals.credit),
+            &money(balance),
+            "",
+            "",
+        ))?;
+        if include_annex_summary {
+            let totals = summary
+                .entry((
+                    entry.key.annex_type.clone(),
+                    entry.key.annex.clone(),
+                    entry.annex_name.clone(),
+                    currency.to_owned(),
+                    entry.aging.clone(),
+                    entry.bucket.clone(),
+                ))
+                .or_default();
+            totals.debit = totals
+                .debit
+                .checked_add(entry.totals.debit)
+                .ok_or("annex debit total overflow")?;
+            totals.credit = totals
+                .credit
+                .checked_add(entry.totals.credit)
+                .ok_or("annex credit total overflow")?;
+        }
+    }
+    if sort_by_name {
+        let mut summaries: Vec<_> = summary.into_iter().collect();
+        summaries.sort_by(|left, right| {
+            (&left.0.2, &left.0.0, &left.0.1, &left.0.4, &left.0.5)
+                .cmp(&(&right.0.2, &right.0.0, &right.0.1, &right.0.4, &right.0.5))
+        });
+        write_annex_aging_summary(
+            &mut writer,
+            summaries,
+            portfolio,
+            currency,
+            cutoff,
+            selection,
+        )?;
+    } else {
+        write_annex_aging_summary(
+            &mut writer,
+            summary.into_iter().collect(),
+            portfolio,
+            currency,
+            cutoff,
+            selection,
+        )?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn aging_record(
+    record_type: &str,
+    portfolio: &str,
+    currency: &str,
+    cutoff: &str,
+    selection: &str,
+    annex_type: &str,
+    annex: &str,
+    annex_name: &str,
+    account: &str,
+    account_name: &str,
+    document_type: &str,
+    document_number: &str,
+    document_date: &str,
+    due_date: &str,
+    aging: &str,
+    due_days: &str,
+    bucket: &str,
+    debit: &str,
+    credit: &str,
+    balance: &str,
+    overdue_ranges: &str,
+    upcoming_ranges: &str,
+) -> [String; AGING_HEADERS.len()] {
+    [
+        record_type,
+        "partial",
+        portfolio,
+        currency,
+        cutoff,
+        selection,
+        annex_type,
+        annex,
+        annex_name,
+        account,
+        account_name,
+        document_type,
+        document_number,
+        document_date,
+        due_date,
+        aging,
+        due_days,
+        bucket,
+        debit,
+        credit,
+        balance,
+        overdue_ranges,
+        upcoming_ranges,
+    ]
+    .map(str::to_owned)
+}
+
+fn write_annex_aging_summary(
+    writer: &mut csv::Writer<impl Write>,
+    rows: Vec<((String, String, String, String, String, String), Totals)>,
+    portfolio: &str,
+    currency: &str,
+    cutoff: &str,
+    selection: &str,
+) -> Result<(), Box<dyn Error>> {
+    for ((annex_type, annex, annex_name, _, aging, bucket), totals) in rows {
+        let balance = totals
+            .debit
+            .checked_sub(totals.credit)
+            .ok_or("annex aging balance overflow")?;
+        writer.write_record(aging_record(
+            "summary",
+            portfolio,
+            currency,
+            cutoff,
+            selection,
+            &annex_type,
+            &annex,
+            &annex_name,
+            "",
+            "Resumen por anexo",
+            "",
+            "",
+            "",
+            "",
+            &aging,
+            "",
+            &bucket,
+            &money(totals.debit),
+            &money(totals.credit),
+            &money(balance),
+            "",
+            "",
+        ))?;
+    }
+    Ok(())
+}
+
+fn read_aging_parameters(path: &Path) -> Result<AgingParameters, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(["table", "code", "name"]) {
+        return Err("Table 94 CSV columns must be table,code,name".into());
+    }
+    let mut rows = BTreeMap::new();
+    for row in reader.records() {
+        let row = row?;
+        if row.len() != 3 {
+            return Err("Table 94 CSV row has the wrong number of columns".into());
+        }
+        if row[0].trim() != "94" {
+            continue;
+        }
+        let code = row[1].trim().to_owned();
+        if code.is_empty() {
+            return Err("Table 94 code must not be empty".into());
+        }
+        if rows
+            .insert(code.clone(), row[2].trim().to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate Table 94 code {code}").into());
+        }
+    }
+    let mut receivables = BTreeSet::new();
+    let mut payables = BTreeSet::new();
+    for index in 1..=4 {
+        for (prefix, accounts) in [("COB", &mut receivables), ("PAG", &mut payables)] {
+            let code = format!("{prefix}{index:02}");
+            if let Some(account) = rows.get(&code).filter(|value| !value.is_empty()) {
+                if account.len() > 8 || !account.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return Err(
+                        format!("Table 94 {code} must name a one-to-eight digit account").into(),
+                    );
+                }
+                accounts.insert(account.clone());
+            }
+        }
+    }
+    let overdue = parse_aging_ranges(
+        rows.get("RVEN")
+            .ok_or("Table 94 is missing RVEN overdue ranges")?,
+        "RVEN",
+    )?;
+    let upcoming = parse_aging_ranges(
+        rows.get("RPVE")
+            .ok_or("Table 94 is missing RPVE upcoming ranges")?,
+        "RPVE",
+    )?;
+    Ok(AgingParameters {
+        receivables,
+        payables,
+        overdue,
+        upcoming,
+    })
+}
+
+fn parse_aging_ranges(value: &str, code: &str) -> Result<Vec<u32>, Box<dyn Error>> {
+    let mut ranges = Vec::new();
+    for part in value.split(',') {
+        let range = part
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| format!("Table 94 {code} must contain comma-separated day ranges"))?;
+        if range == 0 || ranges.last().is_some_and(|previous| *previous >= range) {
+            return Err(
+                format!("Table 94 {code} ranges must be positive and strictly increasing").into(),
+            );
+        }
+        ranges.push(range);
+    }
+    if ranges.is_empty() {
+        return Err(format!("Table 94 {code} must contain at least one day range").into());
+    }
+    Ok(ranges)
+}
+
+fn format_ranges(ranges: &[u32]) -> String {
+    ranges
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn aging_bucket(days: u32, ranges: &[u32], overdue: bool) -> String {
+    let mut start = if overdue { 1 } else { 0 };
+    for range in ranges {
+        if days <= *range {
+            return format!(
+                "{start}-{range} dias {}",
+                if overdue { "vencidos" } else { "por vencer" }
+            );
+        }
+        start = range + 1;
+    }
+    format!(
+        ">{} dias {}",
+        ranges.last().unwrap(),
+        if overdue { "vencidos" } else { "por vencer" }
+    )
+}
+
+fn normalize_annex_bound(value: &str) -> Result<Option<&str>, Box<dyn Error>> {
+    match value {
+        "-" => Ok(None),
+        code if !code.trim().is_empty()
+            && code == code.trim()
+            && code.chars().count() <= 18
+            && !code.chars().any(char::is_control) =>
+        {
+            Ok(Some(code))
+        }
+        _ => Err("annex bound must be - or up to eighteen unpadded characters".into()),
+    }
+}
+
+fn civil_day(value: &str) -> i64 {
+    let year = value[0..4].parse::<i64>().unwrap();
+    let month = value[5..7].parse::<i64>().unwrap();
+    let day = value[8..10].parse::<i64>().unwrap();
+    let year = year - i64::from(month <= 2);
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era
 }
 
 fn cargar(
