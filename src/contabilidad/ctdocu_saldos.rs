@@ -9,6 +9,7 @@ pub(crate) struct Balance {
     pub(crate) source_row: usize,
     pub(crate) account: String,
     pub(crate) account_name: String,
+    pub(crate) annex_type: String,
     pub(crate) annex: String,
     pub(crate) annex_name: String,
     pub(crate) usd_prior: i128,
@@ -28,6 +29,45 @@ pub(crate) fn load(
     if !matches!(level, "2" | "3") {
         return Err("balance level must be 2 or 3".into());
     }
+    load_filtered(
+        balances_path,
+        accounts_path,
+        annexes_path,
+        Some(level),
+        None,
+        account_start,
+        account_end,
+    )
+}
+
+pub(crate) fn load_for_annex_type(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    annex_type: &str,
+    account_start: &str,
+    account_end: &str,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
+    load_filtered(
+        balances_path,
+        accounts_path,
+        annexes_path,
+        None,
+        Some(annex_type),
+        account_start,
+        account_end,
+    )
+}
+
+fn load_filtered(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    level: Option<&str>,
+    selected_annex_type: Option<&str>,
+    account_start: &str,
+    account_end: &str,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
     if account_start.is_empty()
         || account_end.is_empty()
         || account_start.len() > 8
@@ -47,6 +87,16 @@ pub(crate) fn load(
         }
     }
     let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    if let Some(annex_type) = selected_annex_type {
+        for account in [account_start, account_end] {
+            let account_settings = settings
+                .get(account)
+                .ok_or_else(|| format!("unknown account {account}"))?;
+            if account_settings.kind == "X" || account_settings.annex_type != annex_type {
+                return Err("account range does not match annex type".into());
+            }
+        }
+    }
     let annex_identities = anexos::load_report_identities(&fs::read(annexes_path)?)?;
 
     let data = fs::read(balances_path)?;
@@ -78,12 +128,20 @@ pub(crate) fn load(
         let Some(account_settings) = settings.get(account_code) else {
             continue;
         };
-        if account_settings.balance_level != level {
+        if level.is_some_and(|level| account_settings.balance_level != level) {
+            continue;
+        }
+        if selected_annex_type.is_some_and(|annex_type| {
+            account_settings.kind == "X" || account_settings.annex_type != annex_type
+        }) {
             continue;
         }
 
         let annex_code = row[annex].trim();
         let annex_type = row[annex_type].trim();
+        if selected_annex_type.is_some_and(|selected| annex_type != selected) {
+            continue;
+        }
         let annex_name = annex_identities
             .get(&(annex_type.to_owned(), annex_code.to_owned()))
             .map(|identity| identity.name.as_str())
@@ -92,6 +150,7 @@ pub(crate) fn load(
             source_row,
             account: account_code.to_owned(),
             account_name: account_name.clone(),
+            annex_type: annex_type.to_owned(),
             annex: annex_code.to_owned(),
             annex_name: annex_name.to_owned(),
             usd_prior: amount(&row[usd_prior], source_row, "USD prior")?,
