@@ -16,6 +16,7 @@ pub mod conversion;
 mod detalle;
 pub mod faltantes;
 pub mod relacion;
+pub mod reporte;
 
 #[derive(Clone)]
 struct EstadoComprobante {

@@ -243,6 +243,13 @@ under their persisted MN and US currencies. The
 complete and two-page modes with one to three signature lines. The native
 journal contract has no required source-currency marker or detail sequence, so
 the report does not pair lines or claim visual parity. Its
+[reporte.rs](../src/contabilidad/comprobantes/reporte.rs) sibling reuses the
+same voucher selection and integrity checks, then adds state metadata, native
+journal detail fields, and per-currency totals. The
+[reporte-comprobantes.typ](../reports/reporte-comprobantes.typ) template renders
+the voucher summaries and details with one- or two-line spacing. It uses a
+stored sequence when available and otherwise numbers lines in journal order.
+The source currency and exact legacy layout remain unverified. The
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and document references against the native annex and
 document type catalogs. It maps the legacy detail field `DMEDPAG` to the native

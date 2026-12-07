@@ -3213,6 +3213,27 @@ source-currency marker or detail sequence, so the report shows the persisted MN
 and US rows separately and does not infer paired amounts. Its layout and output
 parity with CONCAR remain unverified.
 
+Emit the voucher detail report for one subjournal and inclusive voucher range:
+
+```sh
+contable comprobantes reporte states.csv journal.csv 01 000001 999999 1 \
+  subjournals.csv > voucher-report.csv
+typst compile --root . --input data=../voucher-report.csv \
+  reports/reporte-comprobantes.typ voucher-report.pdf
+```
+
+Use spacing `1` or `2`. An optional `subjournals.csv` adds the selected
+subjournal name; pass `-` or omit it to show the code only. Voucher ranges
+compare stored text values, so use endpoints with a consistent width. The CSV
+contains voucher rows, detail rows, and debit/credit totals by currency. Detail
+rows include account, currency, debit or credit, and available annex, cost
+center, document, area, and glosa fields. The report uses a stored `sequence`
+when present, otherwise it numbers detail rows in journal order. It reads `memo`
+or `glosa` for the detail description. Finalized hashes and currency balances
+are checked before output. Since the native format does not identify the source
+currency, the report lists the currency stored on each journal line. Its field
+layout and output parity with CONCAR remain unverified.
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
