@@ -669,6 +669,27 @@ eight-digit identity number and `6` for an eleven-digit number. This mapping,
 row order, zero-balance selection, and report layout remain partial. Append a
 cost-center CSV before `--references` when the journal uses centers.
 
+Create the Format 3.12 provider workpaper:
+
+```sh
+contable ctlibr312 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 421101 424102 MN N DETALLADO --references annexes.csv document-types.csv \
+  > libro-inventarios-3-12.csv
+typst compile --root / --input data=libro-inventarios-3-12.csv \
+  --input month=2025-03 --input currency=MN --input mode=DETALLADO \
+  --input company="Example Company" \
+  --input company_extended="Example Company S.A.C." \
+  reports/ctlibr312.typ libro-inventarios-3-12.pdf
+```
+
+The report filters a consolidated month, inclusive account range, currency,
+and extended-company-name setting. It supports the manual's summary and
+detailed choices. Summary groups by chart account; detail groups by provider
+annex and includes its identity fields. The manual does not specify grouping,
+balance signs, zero-balance selection, identity-document mapping, or exact
+presentation. The CSV marks both modes partial. Append a cost-center CSV before
+`--references` when the journal uses centers.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh

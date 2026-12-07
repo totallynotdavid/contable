@@ -625,6 +625,12 @@ worker annex type `T` and groups consolidated balances by account and worker.
 [ctlibr311.typ](../reports/ctlibr311.typ) renders worker identity, account
 subtotals, and the final balance. Identity mapping and legacy row order remain
 unverified.
+[ctlibr312.rs](../src/contabilidad/ctlibr312.rs) selects chart accounts with
+provider annex type `P` and reuses the shared auxiliary-ledger calculation for
+summary and provider-detail modes. It writes provider-specific CSV columns and
+record names. [ctlibr312.typ](../reports/ctlibr312.typ) renders both modes;
+identity mapping, sign, zero-balance selection, and legacy layout remain
+unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
