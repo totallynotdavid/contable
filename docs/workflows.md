@@ -4357,6 +4357,27 @@ recovered handler sorts by annex, account, and voucher date. The manual does
 not specify opening-balance behavior or the printed layout, so the report
 remains partial pending a populated legacy comparison.
 
+Build the §8.4.11 statement by reference annex:
+
+```sh
+contable ctanac06 states.csv journal.csv accounts.csv annexes.csv \
+  C A1 A9 2025-01-01 2025-12-31 120101 129999 principal > ctanac06.csv
+typst compile --root . --input data=ctanac06.csv \
+  reports/ctanac06.typ ctanac06.pdf
+```
+
+The command selects a reference-annex type, inclusive annex and account
+ranges, inclusive voucher dates, and principal or movement glosa. The type
+must match the account's `reference_annex_type`. The recovered routine indexes
+by reference annex, account, and voucher date. This implementation keeps
+journal order for equal keys.
+The command includes finalized, hash-verified vouchers and omits pending
+vouchers. It writes native MN and US amounts separately, with account subtotals
+and debit-minus-credit running balances. These status and balance rules are
+native behavior choices; the manual does not define them. The CSV and Typst
+report mark parity partial because legacy calculations and printed layout have
+not been compared with a populated result.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
