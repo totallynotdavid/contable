@@ -22,6 +22,7 @@ contable journal-check journal.csv accounts.csv
 - Maintain and emit user-defined financial ratios from account and rubric operands.
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
 - Compare cost-center activity by Table 12 rubric through a selected month.
+- Emit account-annex balance reports in one or both currencies with Typst.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.

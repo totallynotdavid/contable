@@ -905,12 +905,16 @@ account-annex statements from journal movements, with opening and running
 balances by currency, date and annex filters, and the recovered glosa modes.
 It uses voucher date and UTC print time as native choices; its
 [Typst report](../reports/ctdocu04.typ) marks parity partial.
-[ctdocu10.rs](../src/contabilidad/ctdocu10.rs) renders the CTDOCU10
-bimonetary balance report from exported `CTANAR` rows, the native account
-chart, and annex identities. It filters balance levels 2 or 3 and account
-ranges, carries the source table's prior/current MN and USD values, and supports
-per-account pagination and an optional UTC print timestamp. Its [Typst
-report](../reports/ctdocu10.typ) marks calculation and layout parity partial.
+[ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
+`CTANAR` rows and joins account and annex identities.
+[ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
+account-annex balance report. [ctdocu10.rs](../src/contabilidad/ctdocu10.rs)
+renders both MN and USD balances. Both filter balance levels 2 or 3 and
+account ranges, support per-account pagination and an optional UTC print
+timestamp, and use the existing accumulator values. Their [Typst
+reports](../reports/ctdocu09.typ) and [CTDOCU10
+report](../reports/ctdocu10.typ) mark legacy calculation and layout parity
+partial.
 [ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
 finalized level-3 balances for Table 94 receivable accounts and groups overdue
 documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)
