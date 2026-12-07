@@ -620,6 +620,11 @@ loads book-value and amortization account settings, intangible type names, and
 annex metadata from CSV, then joins cumulative journal balances by annex.
 [ctlibr89.typ](../reports/ctlibr89.typ) renders the Format 3.9 workpaper;
 balance signs, net calculation, and legacy ordering remain unverified.
+[ctlibr311.rs](../src/contabilidad/ctlibr311.rs) selects chart accounts with
+worker annex type `T` and groups consolidated balances by account and worker.
+[ctlibr311.typ](../reports/ctlibr311.typ) renders worker identity, account
+subtotals, and the final balance. Identity mapping and legacy row order remain
+unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The

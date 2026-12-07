@@ -648,6 +648,27 @@ amortization. The manual names the two configured columns but does not specify
 these sign and net formulas; verify them against a legacy report before claiming
 parity. Append a cost-center CSV before `--references` when needed.
 
+Create the Format 3.11 remuneration payable workpaper:
+
+```sh
+contable ctlibr311 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 411101 415102 MN N --references annexes.csv document-types.csv \
+  > libro-inventarios-3-11.csv
+typst compile --root / --input data=libro-inventarios-3-11.csv \
+  --input month=2025-03 --input currency=MN \
+  --input company="Example Company" \
+  --input company_extended="Example Company S.A.C." \
+  reports/ctlibr311.typ libro-inventarios-3-11.pdf
+```
+
+The report filters a consolidated month, inclusive account range, currency,
+and extended-company-name setting. It groups signed balances by chart account
+and worker annex, then emits worker code, name, document type and number, each
+account subtotal, and the final total. Document type `1` is inferred for an
+eight-digit identity number and `6` for an eleven-digit number. This mapping,
+row order, zero-balance selection, and report layout remain partial. Append a
+cost-center CSV before `--references` when the journal uses centers.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh
