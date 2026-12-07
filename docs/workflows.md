@@ -1248,6 +1248,31 @@ partial. The workflow is implemented by
 [ctcheq02.rs](../src/contabilidad/ctcheq02.rs) and
 [ctcheq02.typ](../reports/ctcheq02.typ).
 
+Generate the creditor cheque report from an exported PCH01 or PCH02 table and
+the native annex list:
+
+```sh
+contable export cp1252 /data/PCH02.DBF > PCH02.csv
+contable ctcheq09 PCH02.csv annexes.csv \
+  2025-01-01 2025-01-31 ANNEX_TYPE_START ANNEX_CODE_START \
+  ANNEX_TYPE_END ANNEX_CODE_END > creditor-cheques.csv
+typst compile --root / \
+  --input data=/path/to/creditor-cheques.csv \
+  reports/ctcheq09.typ creditor-cheques.pdf
+```
+
+Use `annexes.csv` from the annex import steps above. The date and annex ranges
+are inclusive. Annexes are ordered by type and code; both endpoints must exist
+in `annexes.csv`. The report reads
+`CH_DFECCHE`, `CH_CNUMCHE`, `CH_CSUBDIA`, `CH_CNUMCOM`, `CH_CNOMCHE`,
+`CH_CCONCEP`, `CH_NIMPOCH`, `CH_CCODMON`, `CH_CVANEXO`, `CH_CCODIGO`, and
+`CH_CESTADO` from the exported cheque table. It skips deleted and undated rows,
+and excludes states containing `EA`, following recovered CTCHEQ09 logic. The
+meaning of `EA`, exact state handling, and printed parity remain unverified.
+The workflow is implemented by
+[ctcheq09.rs](../src/contabilidad/ctcheq09.rs) and
+[ctcheq09.typ](../reports/ctcheq09.typ).
+
 Generate bank balances for a selected date and currency:
 
 ```sh
