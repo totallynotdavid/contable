@@ -36,9 +36,10 @@ const REPORT_HEADERS: [&str; 20] = [
 ];
 const CHEQUES: &str = concat!(
     "_deleted,CH_DFECCHE,CH_CNUMCHE,CH_CSUBDIA,CH_CNUMCOM,CH_CNOMCHE,CH_CCONCEP,CH_NIMPOCH,CH_CCODMON,CH_CVANEXO,CH_CCODIGO,CH_CESTADO\n",
-    "false,20250101,0002,01,000002,Proveedor Uno,Factura A,125.00,MN,P,0001,E\n",
-    "false,2025-01-02,0003,01,000003,Proveedor Dos,Factura B,25.50,US,P,0002,E\n",
-    "false,2025-01-03,0004,01,000004,Proveedor Uno,Anulado,999.99,MN,P,0001,EA\n",
+    "false,20250101,0002,01,000002,Proveedor Uno,Factura A,125.00,MN,P,0001,P\n",
+    "false,2025-01-02,0003,01,000003,Proveedor Dos,Factura B,25.50,US,P,0002,P\n",
+    "false,2025-01-03,0004,01,000004,Proveedor Uno,Anulado,999.99,MN,P,0001,A\n",
+    "false,2025-01-04,0008,01,000008,Proveedor Uno,Estado E,1.00,MN,P,0001,E\n",
     "true,2025-01-02,0005,01,000005,Proveedor Uno,Borrado,500.00,MN,P,0001,E\n",
     "false,2024-12-31,0006,01,000006,Proveedor Uno,Fuera de fecha,75.00,MN,P,0001,E\n",
     "false,2025-01-02,0007,01,000007,Cliente Uno,Cliente,80.00,MN,C,0001,E\n"
@@ -149,7 +150,9 @@ fn filters_cheques_by_date_and_annex_range_and_totals_each_currency() {
     assert_eq!(value(&rows[5], "amount_us"), "25.50");
     assert_eq!(value(&rows[5], "amount_mn"), "125.00");
     assert_eq!(value(&rows[5], "cheque_count"), "2");
-    assert!(!String::from_utf8(result).unwrap().contains("Anulado"));
+    let report = String::from_utf8(result).unwrap();
+    assert!(!report.contains("Anulado"));
+    assert!(!report.contains("Estado E"));
     fs::remove_dir_all(fixture.directory).unwrap();
 }
 
@@ -242,5 +245,6 @@ fn renders_the_report_with_typst() {
     assert!(text.contains("Proveedor Uno"));
     assert!(text.contains("125.00"));
     assert!(text.contains("25.50"));
+    assert!(text.contains("Paridad parcial"));
     fs::remove_dir_all(fixture.directory).unwrap();
 }

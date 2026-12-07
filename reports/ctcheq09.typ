@@ -85,6 +85,7 @@ if criteria.at(filter-state-excluded) != "EA" { panic("Invalid excluded cheque s
 #align(center)[#text(size: 15pt, weight: "bold")[Reporte de Cheques por Acreedor]]
 #align(center)[Cheques girados entre #criteria.at(filter-date-start) y #criteria.at(filter-date-end)]
 #align(center)[Anexos #criteria.at(filter-annex-start-type) / #criteria.at(filter-annex-start-code) a #criteria.at(filter-annex-end-type) / #criteria.at(filter-annex-end-code)]
+#align(center)[*Paridad parcial: la exclusión E/A viene del código recuperado; la presentación exacta no está verificada.*]
 #v(8pt)
 #if details.len() == 0 {
   align(center)[No cheques matched the selected filters.]
