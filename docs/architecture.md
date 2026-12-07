@@ -1049,6 +1049,12 @@ the generated monthly sales register in CSV. Its columns preserve the recovered
 57-field `VT_*` table and its document key is type, series, and number. It does
 not generate the monthly register; the field declarations and key are recovered
 from CTREGV11/CTREGV12, while edit parity and legacy output remain unverified.
+[ctregv13.rs](../src/contabilidad/ctregv13.rs) prepares the 14.1 sales-register
+workpaper from that monthly CSV and supports the recovered five sort keys,
+document-date totals, subjournal summary, and selected currency.
+[ctregv13.typ](../reports/ctregv13.typ) presents the selected raw currency
+fields. Register generation, exact amount mapping, grouping, and printed parity
+remain open.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and

@@ -1179,6 +1179,26 @@ CTREGV12 does not generate the monthly archive. CTREGV11 generation, the sales
 amount mapping, and exact legacy edit/output parity remain unimplemented or
 unverified.
 
+Prepare the manual's 14.1 sales-register workpaper and readable report with
+CTREGV13:
+
+```sh
+contable ctregv13 sales-register.csv 2025-03 MN 2 S S \
+  "Example Company" "Example Company S.A.C." S > sales-report.csv
+typst compile --root / --input data=sales-report.csv \
+  reports/ctregv13.typ sales-report.pdf
+```
+
+`sales-register.csv` is the generated monthly archive selected for the given
+month. Choose currency `MN` or `US` and order `1` through `5`: document key,
+document date, voucher date, annex, or subjournal plus document date. The
+recovered form only enables totals by document date with order `2`. The optional
+subjournal summary follows the detail rows. The report reads persisted amount
+fields and keeps recalculated base, recalculated IGV, discount, and ICBPER
+separate. It does not recalculate them. The workpaper and Typst report mark
+parity partial; monthly generation, amount classification, summary placement,
+and exact printed layout remain open.
+
 Maintain voucher-number counters against the same catalog:
 
 ```sh
