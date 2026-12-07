@@ -3802,6 +3802,32 @@ groups of six months; the 132-column form shows the selected months together.
 Rubric totals, zero-line parameters, extended company name, signs, and legacy
 layout remain unverified.
 
+## Emit profit and loss by cost-center line
+
+```sh
+contable ctgyp13 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv general-tables.csv cost-centers.csv 2024-02 MN funcion \
+  estandar 10 ambos > ctgyp13.csv
+typst compile --root / --input data=/path/to/ctgyp13.csv \
+  reports/ctgyp13.typ ctgyp13.pdf
+```
+
+Choose a consolidated month, currency `MN` or `US`, statement `funcion` or
+`naturaleza`, format `estandar` or `alternativo`, a two-digit line, and columns
+`mes`, `acumulado`, or `ambos`. The normalized general-table CSV must include a
+Table 04 row keyed `GYP11-XX` for Function or `GYP13-XX` for Nature. The report
+selects Table 05 centers whose first two code characters match `XX`. Function
+uses account format Table 11 or 21; Nature uses Table 13 or 23. Only accounts
+marked `requires_cost_center=true` are included. Append
+`--references ANNEXES DOCUMENT_TYPES` when chart validation needs those
+catalogs.
+
+The CSV begins with a metadata row and then lists monthly and year-to-date
+debit and credit activity by selected center and assigned account format. It
+excludes January subjournal `00`. The Typst report displays the requested
+columns and keeps debit and credit separate. Net rubric formulas, zero-line
+selection, and exact legacy account and layout parity remain unverified.
+
 Emit the CTLIST10 income-and-expense summary for one month:
 
 ```sh
