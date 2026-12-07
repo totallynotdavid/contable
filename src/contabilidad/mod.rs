@@ -110,6 +110,7 @@ pub mod ctple;
 pub mod ctple51;
 pub mod ctple52;
 pub mod ctple531;
+pub mod ctpres30;
 pub mod ctpvc01;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;

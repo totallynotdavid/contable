@@ -5067,3 +5067,48 @@ the date, or `S YYYY-MM-DD` to print the supplied date. The ledger includes
 all selected journal rows and calculates a running balance in the selected
 currency. Exact columns, ordering, date defaults, and legacy parity remain
 unverified, so the report marks itself partial.
+
+## Maintain budgets with CTPRES30
+
+Section 9.1 maintains a monthly budget by cost center/account or by profit-and-
+loss account format. A CSV row represents one account and month:
+
+```csv
+period,currency,basis,cost_center,statement,account,amount
+2025-01,MN,cost-center,001,,601001,1200.00
+2025-01,MN,income,,13,601001,1200.00
+```
+
+Create an empty budget file and add or edit rows by writing a new file:
+
+```sh
+contable ctpres30 inicializar > budget.csv
+contable ctpres30 agregar budget.csv accounts.csv cost-centers.csv \
+  2025-01 MN cost-center 001 - 601001 1200.00 > budget-next.csv
+contable ctpres30 modificar budget-next.csv accounts.csv cost-centers.csv \
+  2025-01 MN cost-center 001 - 601001 1350.00 > budget-updated.csv
+```
+
+Use `income` with statement `11` (function), `13` (nature), `21` (alternate
+function), or `23` (alternate nature). Set cost center to `-` for income
+budgets; set statement to `-` for cost-center budgets. Account eligibility
+comes from the chart's cost-center flag or selected income-statement format.
+Cost-center codes come from `cost-centers.csv`. `listar` accepts optional
+period, basis, center, and account filters. `exportar` writes the complete
+file. `eliminar` takes the same key fields as `agregar` without the amount.
+
+Import mode `overwrite` replaces matching keys; `new-only` keeps existing
+rows and adds only new keys. The input file uses the same seven columns:
+
+```sh
+contable ctpres30 importar budget.csv budget-input.csv accounts.csv \
+  cost-centers.csv overwrite > budget-updated.csv
+```
+
+The budget file holds one currency, matching the legacy General Table 93MONPRE
+setting. The native `period` field uses `YYYY-MM`; the exact legacy encoding
+of six-character `PR_MES2` is not recovered. Amounts are nonnegative and have
+at most two decimals. The manual's Shift+arrow bulk-entry gesture is replaced
+by explicit CSV rows for each account and month. This command maintains
+budgets; it does not emit the budget and execution reports in sections 9.3
+onward. The period mapping remains partial.
