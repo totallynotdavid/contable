@@ -43,6 +43,7 @@ pub mod ctdiar06;
 pub mod ctdocu13;
 pub mod ctlibr101;
 pub mod ctlibr1013;
+pub mod ctlibr311;
 pub mod ctlibr32;
 pub mod ctlibr33;
 pub mod ctlibr34;
