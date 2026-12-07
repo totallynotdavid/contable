@@ -3950,3 +3950,25 @@ rows need reference validation, append the optional cost-center catalog before
 `--references annexes.csv document-types.csv`. The CSV/Typst output is partial;
 the manual does not establish opening balances, ordering, signs, or exact
 printed columns, and no populated legacy comparison is available.
+
+## Emit the CTMAYO03 account-annex movement
+
+Section 7.5.4 reports December movements by account and annex in MN and US for
+an inclusive account range:
+
+```sh
+contable ctmayo03 journal.csv accounts.csv annexes.csv 2025-12 \
+  121001 129999 --references centers.csv document-types.csv \
+  > ctmayo03.csv
+typst compile --root / --input data=ctmayo03.csv --input month=2025-12 \
+  reports/ctmayo03.typ ctmayo03.pdf
+```
+
+Pass `-` for either optional reference catalog when it is not needed. The
+annex catalog is required to name each account-annex group. The CSV lists
+December journal rows with an annex, grouped by account and annex, then emits
+an annex total. It validates the journal, account references, and supplied
+annex and document catalogs. It includes all rows in the selected month and
+does not add a prior balance. The manual does not establish opening balances,
+posting-state selection, signs, or printed layout, so the CSV and Typst report
+mark parity as partial.
