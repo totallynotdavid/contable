@@ -1357,6 +1357,27 @@ The manual reserves format changes for a consultant. The formatted cheque
 printer that consumes this layout is not implemented yet.
 See [ctcheq04.rs](../src/contabilidad/ctcheq04.rs).
 
+Print a custom cheque-voucher layout for an inclusive cheque range:
+
+```sh
+contable ctcheq05 PCH01.csv bank-accounts.csv journal.csv annexes.csv \
+  accounts.csv cheque-format.csv 011 000001 000010 12 > custom-cheques.csv
+typst compile --root / \
+  --input data=custom-cheques.csv \
+  reports/ctcheq05.typ custom-cheques.pdf
+```
+
+`cheque-format.csv` uses the native columns created by `ctcheq04 importar`.
+The command reuses the manual cheque range selection and journal joins. It
+positions supported cheque, voucher, account, annex, and detail values using
+the format row and column fields. Set printer density to 10, 12, 15, or 20
+characters per inch; it defaults to 12. The CSV includes source text lines and
+lists visible controls whose values are not recovered. The Typst output marks
+parity partial. Amount-in-words, company name, exchange conversion, printer
+control sequences, and exact layout behavior remain unverified. See
+[ctcheq05.rs](../src/contabilidad/ctcheq05.rs) and
+[ctcheq05.typ](../reports/ctcheq05.typ).
+
 Generate bank balances for a selected date and currency:
 
 ```sh
