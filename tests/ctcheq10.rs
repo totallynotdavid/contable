@@ -7,8 +7,9 @@ use std::{
 
 const BANKS: &str = concat!(
     "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
-    "011,Current account,Bank One,001,MN,002,1,,10401\n",
+    "011,Current account,Bank One,001,XX,002,1,,10401\n",
     "012,US account,Bank Two,002,US,003,1,,10402\n",
+    "013,Any-currency account,Bank Three,003,XX,004,1,,10403\n",
 );
 
 const CHEQUES: &str = concat!(
@@ -66,6 +67,22 @@ fn lists_all_non_deleted_cheques_for_one_bank_account_in_source_order() {
     );
     let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
     let headers = reader.headers().unwrap().clone();
+    assert_eq!(
+        headers.iter().collect::<Vec<_>>(),
+        vec![
+            "record_type",
+            "parity",
+            "account",
+            "account_description",
+            "account_currency",
+            "ledger_account",
+            "cheque_date",
+            "cheque_number",
+            "amount",
+            "payee_name",
+            "state",
+        ]
+    );
     let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
     let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
     let kind = field("record_type");
@@ -85,6 +102,32 @@ fn lists_all_non_deleted_cheques_for_one_bank_account_in_source_order() {
     assert_eq!(&details[1][amount], "25.50");
     assert_eq!(&details[1][state], "A");
     assert!(rows.iter().all(|row| &row[parity] == "partial"));
+    fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn accepts_catalog_account_currency_without_converting_cheques() {
+    let fixture = fixture();
+    let output = run(&fixture, "013");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
+    let kind = headers
+        .iter()
+        .position(|header| header == "record_type")
+        .unwrap();
+    let currency = headers
+        .iter()
+        .position(|header| header == "account_currency")
+        .unwrap();
+    let criteria = rows.iter().find(|row| &row[kind] == "criteria").unwrap();
+    assert_eq!(&criteria[currency], "XX");
+    assert_eq!(rows.iter().filter(|row| &row[kind] == "cheque").count(), 0);
     fs::remove_dir_all(fixture.directory).unwrap();
 }
 
@@ -128,6 +171,7 @@ fn renders_the_inquiry_with_typst() {
     for expected in [
         "CTCHEQ10",
         "Current account",
+        "XX",
         "Proveedor Uno",
         "125.00",
         "Paridad parcial",
