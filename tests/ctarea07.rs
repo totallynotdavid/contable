@@ -48,7 +48,7 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let directory = std::env::temp_dir().join(format!(
-        "contable-ctarea06-{}-{}",
+        "contable-ctarea07-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -115,7 +115,7 @@ fn run(
     date_end: &str,
 ) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["ctarea06"])
+        .args(["ctarea07"])
         .arg(&fixture.states)
         .arg(&fixture.journal)
         .arg(&fixture.accounts)
@@ -186,15 +186,15 @@ fn carries_opening_balances_and_reports_only_open_documents_in_area_range() {
     assert_eq!(&grand_total[debit], "100.00");
     assert_eq!(&grand_total[credit], "30.00");
 
-    let data = fixture.directory.join("ctarea06.csv");
-    let pdf = fixture.directory.join("ctarea06.pdf");
+    let data = fixture.directory.join("ctarea07.csv");
+    let pdf = fixture.directory.join("ctarea07.pdf");
     fs::write(&data, output.stdout).unwrap();
     if available("typst", &["--version"]) {
         let rendered = Command::new("typst")
             .args(["compile", "--root", "/", "--input"])
             .arg(format!("data={}", data.display()))
             .arg(format!(
-                "{}/reports/ctarea06.typ",
+                "{}/reports/ctarea07.typ",
                 env!("CARGO_MANIFEST_DIR")
             ))
             .arg(&pdf)
