@@ -38,6 +38,7 @@ const HEADERS: [&str; 23] = [
 
 #[derive(Clone, Copy)]
 pub struct Selection<'a> {
+    pub currency: Option<&'a str>,
     pub annex_type: &'a str,
     pub annex_start: &'a str,
     pub annex_end: &'a str,
@@ -135,6 +136,12 @@ pub fn emitir(
 }
 
 fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
+    if selection
+        .currency
+        .is_some_and(|currency| !matches!(currency, "MN" | "US"))
+    {
+        return Err("currency must be MN or US".into());
+    }
     if selection.annex_type.len() != 1
         || !selection
             .annex_type
@@ -422,6 +429,18 @@ fn load_movements(
         if account_info.kind == "X" || account_info.annex_type != selection.annex_type {
             continue;
         }
+        let row_currency = row
+            .get(currency)
+            .ok_or_else(|| format!("row {row_number}: missing currency"))?;
+        if !matches!(row_currency, "MN" | "US") {
+            return Err(format!("row {row_number}: unsupported currency {row_currency}").into());
+        }
+        if selection
+            .currency
+            .is_some_and(|selected| row_currency != selected)
+        {
+            continue;
+        }
         let identity_key = (selection.annex_type.to_owned(), annex_code.to_owned());
         let annex_identity = annex_identities.get(&identity_key).ok_or_else(|| {
             format!(
@@ -447,10 +466,7 @@ fn load_movements(
             "H" | "-" => (0, value),
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let currency = row[currency].to_owned();
-        if !matches!(currency.as_str(), "MN" | "US") {
-            return Err(format!("row {row_number}: unsupported currency {currency}").into());
-        }
+        let currency = row_currency.to_owned();
         let glosa = if selection.glosa_mode == "principal" {
             state.description.clone()
         } else {
@@ -485,6 +501,10 @@ fn write_report(
     mut movements: Vec<Movement>,
     selection: &Selection<'_>,
 ) -> Result<(), Box<dyn Error>> {
+    let mut headers = HEADERS.to_vec();
+    if selection.currency.is_some() {
+        headers.push("filter_currency");
+    }
     movements.sort_by(|left, right| {
         (
             &left.annex,
@@ -514,8 +534,8 @@ fn write_report(
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(HEADERS)?;
-    let mut criteria = vec![String::new(); HEADERS.len()];
+    writer.write_record(&headers)?;
+    let mut criteria = vec![String::new(); headers.len()];
     criteria[0] = "criteria".to_owned();
     criteria[1] = "partial".to_owned();
     criteria[17] = selection.annex_type.to_owned();
@@ -524,6 +544,9 @@ fn write_report(
     criteria[20] = selection.date_start.to_owned();
     criteria[21] = selection.date_end.to_owned();
     criteria[22] = selection.glosa_mode.to_owned();
+    if let Some(currency) = selection.currency {
+        criteria[23] = currency.to_owned();
+    }
     writer.write_record(criteria)?;
 
     let mut current_annex: Option<(String, String, Totals)> = None;
@@ -541,6 +564,8 @@ fn write_report(
                     &current_code,
                     &current_name,
                     total,
+                    headers.len(),
+                    selection.currency,
                 )?;
                 current_annex = Some((annex.clone(), annex_name.clone(), Totals::default()));
             } else {
@@ -555,7 +580,7 @@ fn write_report(
             if let Some((_, _, annex_total)) = current_annex.as_mut() {
                 annex_total.add(&movement.currency, movement.debit, movement.credit)?;
             }
-            let mut record = detail_record(&movement);
+            let mut record = detail_record(&movement, headers.len());
             writer.write_record(&mut record)?;
         }
         let mut record = total_record(
@@ -566,19 +591,29 @@ fn write_report(
             &account,
             &account_name,
             account_total,
+            headers.len(),
+            selection.currency,
         );
         writer.write_record(&mut record)?;
     }
     if let Some((annex, name, total)) = current_annex {
-        write_annex_total(&mut writer, selection.annex_type, &annex, &name, total)?;
+        write_annex_total(
+            &mut writer,
+            selection.annex_type,
+            &annex,
+            &name,
+            total,
+            headers.len(),
+            selection.currency,
+        )?;
     }
     writer.flush()?;
     out.write_all(&writer.into_inner()?)?;
     Ok(())
 }
 
-fn detail_record(movement: &Movement) -> Vec<String> {
-    let mut record = vec![String::new(); HEADERS.len()];
+fn detail_record(movement: &Movement, field_count: usize) -> Vec<String> {
+    let mut record = vec![String::new(); field_count];
     record[0] = "detail".to_owned();
     record[1] = "partial".to_owned();
     record[2] = movement.annex_type.clone();
@@ -610,8 +645,10 @@ fn total_record(
     account: &str,
     account_name: &str,
     totals: Totals,
+    field_count: usize,
+    currency: Option<&str>,
 ) -> Vec<String> {
-    let mut record = vec![String::new(); HEADERS.len()];
+    let mut record = vec![String::new(); field_count];
     record[0] = record_type.to_owned();
     record[1] = "partial".to_owned();
     record[2] = annex_type.to_owned();
@@ -619,10 +656,14 @@ fn total_record(
     record[4] = annex_name.to_owned();
     record[5] = account.to_owned();
     record[6] = account_name.to_owned();
-    record[12] = money(totals.mn_debit);
-    record[13] = money(totals.mn_credit);
-    record[14] = money(totals.us_debit);
-    record[15] = money(totals.us_credit);
+    if currency.is_none() || currency == Some("MN") {
+        record[12] = money(totals.mn_debit);
+        record[13] = money(totals.mn_credit);
+    }
+    if currency.is_none() || currency == Some("US") {
+        record[14] = money(totals.us_debit);
+        record[15] = money(totals.us_credit);
+    }
     record
 }
 
@@ -632,8 +673,20 @@ fn write_annex_total(
     annex: &str,
     annex_name: &str,
     totals: Totals,
+    field_count: usize,
+    currency: Option<&str>,
 ) -> Result<(), Box<dyn Error>> {
-    let record = total_record("annex_total", annex_type, annex, annex_name, "", "", totals);
+    let record = total_record(
+        "annex_total",
+        annex_type,
+        annex,
+        annex_name,
+        "",
+        "",
+        totals,
+        field_count,
+        currency,
+    );
     writer.write_record(record)?;
     Ok(())
 }
