@@ -690,6 +690,26 @@ balance signs, zero-balance selection, identity-document mapping, or exact
 presentation. The CSV marks both modes partial. Append a cost-center CSV before
 `--references` when the journal uses centers.
 
+Create the Format 3.13 other payables workpaper:
+
+```sh
+contable ctlibr313 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 461101 469102 MN N DETALLADO --references annexes.csv document-types.csv \
+  > libro-inventarios-3-13.csv
+typst compile --root / --input data=libro-inventarios-3-13.csv \
+  --input month=2025-03 --input currency=MN --input mode=DETALLADO \
+  --input company="Example Company" \
+  --input company_extended="Example Company S.A.C." \
+  reports/ctlibr313.typ libro-inventarios-3-13.pdf
+```
+
+The report filters a consolidated month, inclusive account range, currency,
+and extended-company-name setting. It supports summary by chart account and
+detail by each account's configured annex type and code. The manual does not
+specify annex assignment, grouping, sign, identity mapping, zero-balance
+selection, or exact presentation. The CSV marks both modes partial. Append a
+cost-center CSV before `--references` when the journal uses centers.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh

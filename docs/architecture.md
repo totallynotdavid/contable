@@ -631,6 +631,12 @@ summary and provider-detail modes. It writes provider-specific CSV columns and
 record names. [ctlibr312.typ](../reports/ctlibr312.typ) renders both modes;
 identity mapping, sign, zero-balance selection, and legacy layout remain
 unverified.
+[ctlibr313.rs](../src/contabilidad/ctlibr313.rs) selects accounts with
+configured annex types and reuses the same summary/detail engine for Format
+3.13. It gives detailed rows generic annex names and keys. The
+[Typst report](../reports/ctlibr313.typ) renders account summaries or annex
+details; annex assignment, identity, signs, zero-balance selection, and legacy
+layout remain unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
