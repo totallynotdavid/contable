@@ -696,6 +696,14 @@ rules from the `asientos-cierre listar` output.
 [anexos.typ](../reports/anexos.typ) renders the native annex list.
 [balance-comprobacion.typ](../reports/balance-comprobacion.typ) renders
 consolidated analytical balances.
+[ctbala03.rs](../src/contabilidad/ctbala03.rs) validates the selected
+consolidated month, joins account balances to standard Table 10, alternate
+Table 20, or official format 3.1, and aggregates by account type and rubric. Its
+[Typst report](../reports/ctbala03.typ) renders side-by-side or continuous
+sections. Opening-only mode reads January subjournal 00 balances; its
+interaction with order accounts remains unverified. The report marks rubric
+formulas and legacy layout as partial. CTBALA04 is a separate
+historical/adjusted report.
 [balance_general_analitico.rs](../src/contabilidad/balance_general_analitico.rs)
 joins cumulative account balances to the selected Table 10 or Table 20 account
 format and emits a CSV workpaper. Its Typst template
