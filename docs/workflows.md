@@ -122,6 +122,30 @@ The recovered 2027 menu names this workflow CTAREA08; the supplied 2023 menu
 uses CTAREA04 for its area-account entry. The account ordering, legacy signs,
 status filtering, and report layout remain unverified.
 
+List pending documents by area with CTAREA06:
+
+```sh
+contable ctarea06 states.csv journal.csv accounts.csv areas.csv annexes.csv \
+  document-types.csv 2024-02-01 2024-02-28 MN 001 099 \
+  area-cuenta-anexo ambas - > pending-by-area.csv
+typst compile --root / --input data=pending-by-area.csv \
+  reports/ctarea06.typ pending-by-area.pdf
+```
+
+The manual screenshot gives subtotal choices `area-cuenta-anexo`,
+`area-cuenta`, and `area-anexo`, and glosa choices `principal`, `movimientos`,
+and `ambas`. The report selects MN or US and an inclusive area range. It
+computes balance-level-3 document balances from finalized journal rows through
+the final date. Rows in the date range use voucher dates; an opening balance
+before the start date carries into each document's running balance. Principal
+glosa comes from voucher descriptions in `states.csv`; movement glosa comes
+from journal memos. `-` means no cost-center catalog is needed.
+
+The manual does not name the date field or describe how it computes pending
+balances. Voucher-date filtering, balance-level-3 grouping, and opening balance
+carry-forward are native choices. They and the report layout remain partial
+until compared with a populated legacy output.
+
 Prepare the monthly area income-and-expense workpaper:
 
 ```sh
