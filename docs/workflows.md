@@ -4017,6 +4017,31 @@ generated-balance snapshot, convert currency, or match legacy output. The
 manual does not specify the precise day-boundary labels or the handling of
 documents without a due date; these choices remain partial.
 
+Build the CTVENC02 monthly, quarterly, or annual receivable aging report from
+§8.3.8:
+
+```sh
+contable ctvenc02 states.csv journal.csv accounts.csv table-94.csv \
+  annexes.csv document-types.csv 2024-03-31 MN mensual detalle cliente \
+  - - - > ctvenc02.csv
+typst compile --root / --input data=ctvenc02.csv \
+  reports/ctvenc02.typ ctvenc02.pdf
+```
+
+The command uses Table 94 `COB01`–`COB04` receivable accounts, selects `MN` or
+`US`, and applies inclusive annex bounds. `detalle` lists documents;
+`resumen` groups by `cliente`, `cuenta`, or `cuenta-cliente`. `DAYS` is `-` for
+period defaults or four comma-separated increasing thresholds. Monthly defaults
+to 30/60/90/120 days; quarterly defaults to 90/180/270/360. Annual mode requires
+`DAYS` to be `-` and uses 365/730/1095/1460-day bands as a native choice.
+
+The report includes overdue and undated receivable balances. It excludes
+documents due after the explicit `AS_OF` date. The manual fixes the portfolio
+to receivables and allows direct day thresholds, but does not define the cutoff
+date or annual bands. These choices and the printed values remain partial until
+compared with populated legacy output. `-` in the optional final position means
+no cost-center catalog.
+
 Build a pending-documents-by-due-date report from §8.3.6:
 
 ```sh
