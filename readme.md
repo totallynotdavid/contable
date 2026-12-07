@@ -40,6 +40,7 @@ contable journal-check journal.csv accounts.csv
   and Typst.
 - Maintain additional PLE 14.1 sales records in CSV with CTCPL510.
 - Consult, search, and modify generated sales-register rows with CTREGV12.
+- Prepare the 14.1 sales-register workpaper and Typst report with CTREGV13.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.

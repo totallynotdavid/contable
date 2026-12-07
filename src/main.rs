@@ -2246,6 +2246,31 @@ fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn emitir_ctregv13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 11 {
+        return Err("usage: contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
+    }
+    let extended_company = if args[9] == "-" {
+        String::new()
+    } else {
+        args[9].to_string_lossy().into_owned()
+    };
+    contabilidad::ctregv13::emitir(
+        Path::new(&args[2]),
+        contabilidad::ctregv13::Selection {
+            month: &args[3].to_string_lossy(),
+            currency: &args[4].to_string_lossy(),
+            order: &args[5].to_string_lossy(),
+            total_by_date: &args[6].to_string_lossy(),
+            subjournal_summary: &args[7].to_string_lossy(),
+            company: &args[8].to_string_lossy(),
+            company_extended: &extended_company,
+            use_extended_company: &args[10].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple51::emitir(
         Path::new(&args[2]),
@@ -5959,6 +5984,8 @@ fn main() {
         emitir_ctcpl510(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv13" {
+        emitir_ctregv13(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
         emitir_ctple51(&args)
     } else if args.len() == 13 && args[1] == "ctple52" {
@@ -6423,6 +6450,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv12 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
+        );
+        eprintln!(
+            "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
         eprintln!(
             "       contable ctple51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"

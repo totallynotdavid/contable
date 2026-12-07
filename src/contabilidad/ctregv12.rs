@@ -99,8 +99,8 @@ const TIPDOC: usize = 5;
 const SERDOC: usize = 6;
 const NUMDOC: usize = 7;
 
-type Registro = Vec<String>;
-type Registros = Vec<Registro>;
+pub(crate) type Registro = Vec<String>;
+pub(crate) type Registros = Vec<Registro>;
 type Clave = (String, String, String);
 
 pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -171,7 +171,7 @@ pub fn modificar(
     escribir(&filas, out)
 }
 
-fn leer(path: &Path) -> Result<Registros, Box<dyn Error>> {
+pub(crate) fn leer(path: &Path) -> Result<Registros, Box<dyn Error>> {
     let mut lector = csv::Reader::from_path(path)?;
     if lector
         .headers()?
@@ -202,6 +202,10 @@ fn leer(path: &Path) -> Result<Registros, Box<dyn Error>> {
         filas.push(fila);
     }
     Ok(filas)
+}
+
+pub(crate) fn indice(nombre: &str) -> Option<usize> {
+    CAMPOS.iter().position(|campo| campo.nombre == nombre)
 }
 
 fn leer_entrada(path: &Path) -> Result<Registro, Box<dyn Error>> {
