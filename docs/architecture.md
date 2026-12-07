@@ -647,6 +647,10 @@ for Format 3.15 and emits account-level balances for Level 2 or annex/document
 balances for Level 3. [ctlibr315.typ](../reports/ctlibr315.typ) renders the
 configured workpaper; document grouping, signs, zero-balance selection, and
 legacy layout remain unverified.
+[ctlibr317.rs](../src/contabilidad/ctlibr317.rs) filters the consolidated
+balance workpaper by currency and the manual's Include Order Accounts option.
+[ctlibr317.typ](../reports/ctlibr317.typ) renders the Format 3.17 account
+balances and totals; official grouping and layout parity remain unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The

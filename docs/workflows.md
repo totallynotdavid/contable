@@ -769,6 +769,23 @@ and whether to show a report date. Pass `-` as the date when the option is
 separates debit and credit totals by subjournal and account. Its currency
 conversion, grouping labels, order, and layout remain partial.
 
+Emit the Format 3.17 inventory and balance trial balance:
+
+```sh
+contable ctlibr317 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 MN N --references annexes.csv document-types.csv \
+  > libro-inventarios-3-17.csv
+typst compile --root / --input data=libro-inventarios-3-17.csv \
+  --input month=2025-03 --input currency=MN --input include_order=N \
+  --input company="Example Company" \
+  reports/ctlibr317.typ libro-inventarios-3-17.pdf
+```
+
+The report emits cumulative account movements and debit/credit balances for
+the selected month and currency. Set Include Order Accounts to `S` to retain
+chart accounts of type `O`, or `N` to omit them. The manual documents these
+filters; official grouping and presentation parity remain partial.
+
 Summarize one subjournal by account, annex, and optional cost center with
 CTDIAR06:
 
