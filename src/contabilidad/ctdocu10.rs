@@ -1,14 +1,8 @@
 use crate::{
-    contabilidad::{anexos, plan_de_cuentas},
-    vouchers::{cents, column, deleted, money},
+    contabilidad::ctdocu_saldos::{self, Balance},
+    vouchers::money,
 };
-use std::{
-    collections::{BTreeMap, HashMap},
-    error::Error,
-    fs,
-    io::Write,
-    path::Path,
-};
+use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 use time::{OffsetDateTime, format_description};
 
 const HEADERS: [&str; 16] = [
@@ -39,19 +33,6 @@ pub struct Selection<'a> {
     pub print_datetime: &'a str,
 }
 
-#[derive(Clone)]
-struct Balance {
-    source_row: usize,
-    account: String,
-    account_name: String,
-    annex: String,
-    annex_name: String,
-    usd_prior: i128,
-    usd_current: i128,
-    mn_prior: i128,
-    mn_current: i128,
-}
-
 #[derive(Clone, Copy, Default)]
 struct Totals {
     usd_prior: i128,
@@ -80,10 +61,6 @@ impl Totals {
             .ok_or("MN current balance overflow")?;
         Ok(())
     }
-
-    fn is_zero(self) -> bool {
-        self.usd_prior == 0 && self.usd_current == 0 && self.mn_prior == 0 && self.mn_current == 0
-    }
 }
 
 pub fn emitir(
@@ -94,30 +71,14 @@ pub fn emitir(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(selection)?;
-    let account_data = fs::read(accounts)?;
-    let account_names = load_account_names(&account_data)?;
-    if !account_names.contains_key(selection.account_start) {
-        return Err(format!("unknown account {}", selection.account_start).into());
-    }
-    if !account_names.contains_key(selection.account_end) {
-        return Err(format!("unknown account {}", selection.account_end).into());
-    }
-    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
-    let annex_identities = anexos::load_report_identities(&fs::read(annexes)?)?;
-    let mut balances = load_balances(
+    let balances = ctdocu_saldos::load(
         balances,
-        &account_names,
-        &settings,
-        &annex_identities,
-        selection,
+        accounts,
+        annexes,
+        selection.level,
+        selection.account_start,
+        selection.account_end,
     )?;
-    balances.sort_by(|left, right| {
-        (&left.account, &left.annex, left.source_row).cmp(&(
-            &right.account,
-            &right.annex,
-            right.source_row,
-        ))
-    });
 
     let printed_at = if selection.print_datetime == "S" {
         let format = format_description::parse_borrowed::<3>(
@@ -151,106 +112,6 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
         return Err("print-datetime must be S or N".into());
     }
     Ok(())
-}
-
-fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = BTreeMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        let account = row[code].trim();
-        let account_name = row[name].trim();
-        if account.is_empty() || account_name.is_empty() {
-            return Err(format!("account row {} has no code or name", index + 2).into());
-        }
-        if names
-            .insert(account.to_owned(), account_name.to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {account}").into());
-        }
-    }
-    Ok(names)
-}
-
-fn load_balances(
-    path: &Path,
-    account_names: &BTreeMap<String, String>,
-    settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
-    annex_identities: &BTreeMap<(String, String), anexos::ReportIdentity>,
-    selection: Selection<'_>,
-) -> Result<Vec<Balance>, Box<dyn Error>> {
-    let data = fs::read(path)?;
-    let mut reader = csv::Reader::from_reader(data.as_slice());
-    let headers = reader.headers()?.clone();
-    let account = column(&headers, "AACUENTA")?;
-    let annex = column(&headers, "AACODANE")?;
-    let annex_type = column(&headers, "AAVANEXO")?;
-    let usd_prior = column(&headers, "AAUSSALAN")?;
-    let usd_current = column(&headers, "AAUSSALDO")?;
-    let mn_prior = column(&headers, "AAMNSALAN")?;
-    let mn_current = column(&headers, "AAMNSALDO")?;
-    let is_deleted = column(&headers, "_deleted")?;
-    let mut balances = Vec::new();
-
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        let source_row = index + 2;
-        if deleted(&row[is_deleted])? {
-            continue;
-        }
-        let account_code = row[account].trim();
-        if account_code < selection.account_start || account_code > selection.account_end {
-            continue;
-        }
-        let Some(account_name) = account_names.get(account_code) else {
-            continue;
-        };
-        let Some(account_settings) = settings.get(account_code) else {
-            continue;
-        };
-        if account_settings.balance_level != selection.level {
-            continue;
-        }
-        let annex_code = row[annex].trim();
-        let annex_type = row[annex_type].trim();
-        let annex_name = annex_identities
-            .get(&(annex_type.to_owned(), annex_code.to_owned()))
-            .map(|identity| identity.name.as_str())
-            .unwrap_or_default();
-        let balance = Balance {
-            source_row,
-            account: account_code.to_owned(),
-            account_name: account_name.clone(),
-            annex: annex_code.to_owned(),
-            annex_name: annex_name.to_owned(),
-            usd_prior: amount(&row[usd_prior], source_row, "USD prior")?,
-            usd_current: amount(&row[usd_current], source_row, "USD current")?,
-            mn_prior: amount(&row[mn_prior], source_row, "MN prior")?,
-            mn_current: amount(&row[mn_current], source_row, "MN current")?,
-        };
-        let totals = Totals {
-            usd_prior: balance.usd_prior,
-            usd_current: balance.usd_current,
-            mn_prior: balance.mn_prior,
-            mn_current: balance.mn_current,
-        };
-        if !totals.is_zero() {
-            balances.push(balance);
-        }
-    }
-    Ok(balances)
-}
-
-fn amount(value: &str, row: usize, field: &str) -> Result<i128, Box<dyn Error>> {
-    if value.trim().is_empty() {
-        return Ok(0);
-    }
-    cents(value.trim())
-        .map_err(|error| format!("row {row}: invalid {field} balance: {error}").into())
 }
 
 fn write_report(

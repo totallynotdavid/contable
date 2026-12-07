@@ -4086,7 +4086,8 @@ Render bimonetary account-annex balances from the exported CTANAR table:
 
 ```sh
 contable export cp850 /data/CTANAR.DBF > CTANAR.csv
-contable ctdocu10 CTANAR.csv accounts.csv annexes.csv 3 101000 479999 N S > ctdocu10.csv
+contable ctdocu10 CTANAR.csv accounts.csv annexes.csv 3 \
+  101000 479999 N S > ctdocu10.csv
 typst compile --root / --input data=ctdocu10.csv \
   reports/ctdocu10.typ ctdocu10.pdf
 ```
@@ -4101,6 +4102,24 @@ snapshot; it does not recalculate it from journal entries. The manual and
 recovered code identify the selected levels, account filter, balance fields,
 pagination option, and timestamp option. Legacy balance formulas, snapshot
 timing, and exact page layout remain unverified.
+
+Render account-annex balances in one selected currency:
+
+```sh
+contable ctdocu09 CTANAR.csv accounts.csv annexes.csv MN 3 \
+  101000 479999 N S > ctdocu09.csv
+typst compile --root / --input data=ctdocu09.csv \
+  reports/ctdocu09.typ ctdocu09.pdf
+```
+
+Choose `MN` or `US`, balance level `2` or `3`, then an inclusive account
+range. The first `S|N` flag paginates by account; the second includes or omits
+the current UTC print timestamp. The report uses the selected currency's prior
+and current CTANAR balances, and derives monthly movement as current minus
+prior. It reads the existing accumulator snapshot and does not recalculate it
+from journal entries. The recovered handler uses the prior/current fields but
+does not establish the movement formula. Snapshot timing, movement arithmetic,
+and exact page layout remain unverified.
 
 Render either report CSV as a PDF with Typst:
 
