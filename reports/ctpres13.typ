@@ -63,7 +63,6 @@
 #set document(title: "Reporte de presupuesto · CTPRES13")
 #set page(paper: "a3", flipped: true, numbering: "1", margin: (x: 0.8cm, y: 0.8cm))
 #set text(size: 7pt)
-#set par(leading: if criteria.at(8) == "1" { 0.45em } else { 0.9em })
 #align(center)[#text(size: 15pt, weight: "bold")[Reporte de Presupuesto · CTPRES13]]
 #align(center)[#criteria.at(4)–#criteria.at(5) · Moneda: #criteria.at(2) · Quiebre por centro: #criteria.at(7) · Día T. Cambio: #criteria.at(6)]
 #v(5pt)
@@ -78,7 +77,7 @@
     columns: columns,
     align: alignments,
     stroke: none,
-    inset: (x: 2pt, y: 2pt),
+    inset: (x: 2pt, y: if criteria.at(8) == "1" { 2pt } else { 5pt }),
     table.header(repeat: true, ..headers),
     ..report-rows.map(row => cells(row)).flatten(),
   )
