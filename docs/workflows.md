@@ -2855,6 +2855,12 @@ needed. Conversion commands add `voucher_conversion`
 state rows receive blank values in new metadata columns. If no conversion
 metadata is supplied, registration writes `N` when the state schema has that
 column. Other extra state fields remain blank.
+Whole-voucher conversion adds `voucher_source_currency` (`MN` or `US`) to its
+output. Per-line conversion records a source when all detail rows have the same
+source; mixed manually entered currencies leave it blank. Registration stores
+the value in the state's `source_currency` column. A manually prepared
+bimonetary voucher can set `voucher_source_currency` to `MN` or `US`, repeated
+on each row.
 
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
@@ -3256,6 +3262,22 @@ native journal format stores amounts by currency but has no required
 source-currency marker or detail sequence, so the report shows the persisted MN
 and US rows separately and does not infer paired amounts. Its layout and output
 parity with CONCAR remain unverified.
+
+Emit a conditional voucher report in the voucher's source currency:
+
+```sh
+contable ctmovi08 states.csv journal.csv 01 010001 019999 2 media S \
+  > voucher-conditional.csv
+typst compile --root . --input data=voucher-conditional.csv \
+  reports/ctmovi08.typ voucher-conditional.pdf
+```
+
+Choose one to three signature lines, `completa` for one voucher per page, or
+`media` for two vouchers per page. Use `S` or `N` to include or hide detail
+glosas. The report uses the state's `source_currency`; when that field is
+blank or absent, it infers a currency only if the voucher has journal rows in
+one currency. A legacy voucher with both currencies and no source marker fails
+with an error. Exact legacy layout and output parity remain unverified.
 
 Emit the voucher detail report for one subjournal and inclusive voucher range:
 
