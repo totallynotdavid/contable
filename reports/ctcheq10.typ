@@ -17,10 +17,8 @@
 #let date = index("cheque_date")
 #let number = index("cheque_number")
 #let amount = index("amount")
-#let source-currency = index("source_currency")
 #let payee = index("payee_name")
 #let state = index("state")
-#let filter-account = index("filter_account")
 #let date-pattern = regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
 #let criteria = none
@@ -44,37 +42,31 @@
   }
 }
 #if criteria == none { panic("Missing bank account criteria") }
-#if criteria.at(account) == "" or criteria.at(filter-account) != criteria.at(account) {
-  panic("Invalid bank account criteria")
-}
-#if criteria.at(account-currency) != "MN" and criteria.at(account-currency) != "US" {
-  panic("Invalid account currency")
-}
+#if criteria.at(account) == "" { panic("Invalid bank account criteria") }
 #set document(title: "CTCHEQ10 cheque inquiry")
 #set page(paper: "a4", numbering: "1", margin: (x: 1.4cm, y: 1.2cm))
 #set text(size: 9pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Consulta Cheques por Cuenta Banco · CTCHEQ10]]
 #align(center)[Cuenta #criteria.at(account) · #criteria.at(description) · #criteria.at(account-currency)]
 #align(center)[Cuenta contable: #criteria.at(ledger-account)]
-#align(center)[*Paridad parcial: el orden y el formato exacto de la grilla no están verificados.*]
+#align(center)[*Paridad parcial: el orden de filas y el formato visual no están verificados.*]
 #v(8pt)
 #if cheques.len() == 0 {
   align(center)[No hay cheques para la cuenta seleccionada.]
 } else {
   table(
-    columns: (0.78in, 0.75in, 0.75in, 1fr, 0.8in, 0.55in, 0.45in),
-    align: (left, left, right, left, left, left, left),
+    columns: (1in, 0.8in, 0.8in, 0.9in, 1fr, 0.55in),
+    align: (left, left, left, right, left, left),
     inset: (x: 3pt, y: 2pt),
     stroke: none,
-    table.header(repeat: true, [*Fecha*], [*Cheque*], [*Importe*], [*Beneficiario*], [*Moneda*], [*Estado*], [*Banco*]),
+    table.header(repeat: true, [*Cuenta*], [*Fecha*], [*Cheque*], [*Importe*], [*Beneficiario*], [*Estado*]),
     ..cheques.map(row => (
+      row.at(account),
       row.at(date),
       row.at(number),
       row.at(amount),
       row.at(payee),
-      row.at(source-currency),
       row.at(state),
-      row.at(account),
     )).flatten(),
   )
 }
