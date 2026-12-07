@@ -1132,5 +1132,9 @@ CSV keyed by project and partida annex types, codes, year, and month. It
 preserves both currency amounts and enforces the manual's 0000/00 total against
 all monthly allocations. Its [Typst report](../reports/cpproa01.typ) marks
 parity partial because General Table 93 setup, report sorting, and the legacy
-spreadsheet layout remain unverified. The separate CTPROA05 project-execution
-report remains unimplemented.
+spreadsheet layout remain unverified. [ctproa05.rs](../src/contabilidad/ctproa05.rs)
+reads that budget and finalized journal CSV to report monthly and year-to-date
+execution by project partida for a selected month, currency, and cost-center
+range. It requires a consolidation preview for the selected month or a
+definitive close through that month. It marks the report partial because the
+legacy signs, cost-center allocation, and layout are not verified.
