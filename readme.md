@@ -23,7 +23,7 @@ contable journal-check journal.csv accounts.csv
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
 - Compare cost-center activity by Table 12 rubric through a selected month.
 - Emit account-annex balance reports in one or both currencies with Typst.
-- Emit annex, reference-annex, and cost-center statements with Typst.
+- Emit annex and cost-center statements with Typst.
 - Emit account-level statements by balance level with Typst.
 - Emit columnar annex/account balances in MN, US, or both with Typst.
 - Report configured automatic account activity by annex with running balances.

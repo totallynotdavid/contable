@@ -4357,26 +4357,28 @@ recovered handler sorts by annex, account, and voucher date. The manual does
 not specify opening-balance behavior or the printed layout, so the report
 remains partial pending a populated legacy comparison.
 
-Build the §8.4.11 statement by reference annex:
+Build the §8.4.14 general annex-account statement:
 
 ```sh
 contable ctanac06 states.csv journal.csv accounts.csv annexes.csv \
-  C A1 A9 2025-01-01 2025-12-31 120101 129999 principal > ctanac06.csv
+  A1 A9 2025-01-01 2025-12-31 principal > ctanac06.csv
 typst compile --root . --input data=ctanac06.csv \
   reports/ctanac06.typ ctanac06.pdf
 ```
 
-The command selects a reference-annex type, inclusive annex and account
-ranges, inclusive voucher dates, and principal or movement glosa. The type
-must match the account's `reference_annex_type`. The recovered routine indexes
-by reference annex, account, and voucher date. This implementation keeps
-journal order for equal keys.
-The command includes finalized, hash-verified vouchers and omits pending
-vouchers. It writes native MN and US amounts separately, with account subtotals
-and debit-minus-credit running balances. These status and balance rules are
-native behavior choices; the manual does not define them. The CSV and Typst
-report mark parity partial because legacy calculations and printed layout have
-not been compared with a populated result.
+The command selects inclusive annex and voucher-date ranges, plus principal or
+movement glosa. It uses the regular `annex` field and the annex type assigned to
+each account. The recovered CTANAC06 form is captioned “Estado Cuenta por
+Anexo /Cuenta”; its index orders rows by annex, account, and voucher date. The
+manual maps the general annex-account statement to §8.4.14, while §8.4.11 is a
+separate reference-annex workflow handled by CTANRE01.
+
+This workpaper includes finalized, hash-verified vouchers and omits pending
+vouchers. It writes native MN and US movements, account subtotals, and
+debit-minus-credit running balances initialized at zero within the selected
+date range. The manual does not specify opening balances, balance formulas, or
+the printed layout. Those native choices and the added document fields remain
+partial until compared with a populated legacy result.
 
 Reopen a closed month before reopening or writing vouchers in it:
 
