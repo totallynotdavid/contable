@@ -623,6 +623,31 @@ its rows or the provision calculation. `DETALLADO`, account selection rules,
 and provision formulas remain open. Treat this as a partial account-balance
 workpaper, not a calculated allowance report.
 
+Create the Format 3.9 intangible balance workpaper:
+
+```sh
+contable ctlibr89 emitir periods.csv states.csv journal.csv accounts.csv rates.csv \
+  intangible-book-accounts.csv intangible-types.csv intangible-annexes.csv \
+  2025-03 001 099 MN --references annexes.csv document-types.csv \
+  > libro-inventarios-3-9.csv
+typst compile --root / --input data=libro-inventarios-3-9.csv \
+  --input month=2025-03 --input currency=MN \
+  --input company="Example Company" \
+  reports/ctlibr89.typ libro-inventarios-3-9.pdf
+```
+
+`intangible-book-accounts.csv` contains `column,account` rows for `01` (book
+value) and `02` (accumulated amortization). Both chart accounts must be
+non-title accounts configured with annex type `I`. `intangible-types.csv`
+contains `code,name` rows from Table L2. `intangible-annexes.csv` contains
+`code,name,start_date,intangible_type` rows; start dates use `YYYY-MM-DD`.
+The report filters a consolidated month, an inclusive intangible-annex code
+range, and currency `MN` or `US`. It computes book value as debit less credit,
+accumulated amortization as credit less debit, and net value as book value less
+amortization. The manual names the two configured columns but does not specify
+these sign and net formulas; verify them against a legacy report before claiming
+parity. Append a cost-center CSV before `--references` when needed.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh

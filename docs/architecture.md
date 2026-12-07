@@ -615,7 +615,11 @@ numbers. The [Format 3.3](../reports/ctlibr33.typ) and
 identity mapping as partial. [Format 3.5](../reports/ctlibr35.typ) leaves the
 detail option and payment-voucher date open. [Format 3.6](../reports/ctlibr36.typ)
 labels the account-balance summary partial until the provision formula and
-detail option are recovered.
+detail option are recovered. [ctlibr89.rs](../src/contabilidad/ctlibr89.rs)
+loads book-value and amortization account settings, intangible type names, and
+annex metadata from CSV, then joins cumulative journal balances by annex.
+[ctlibr89.typ](../reports/ctlibr89.typ) renders the Format 3.9 workpaper;
+balance signs, net calculation, and legacy ordering remain unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
