@@ -4380,6 +4380,29 @@ and Typst report mark parity partial because the opening balance, exact sort,
 calculations, and printed layout have not been compared with populated legacy
 output.
 
+Build the §8.4.12 annual reference-annex/cost-center/account workpaper:
+
+```sh
+contable ctanre02 states.csv journal.csv accounts.csv annexes.csv centers.csv \
+  C A1 A9 001 999 120101 129999 2025-01-01 2025-12-31 MN anual > ctanre02.csv
+typst compile --root . --input data=ctanre02.csv reports/ctanre02.typ ctanre02.pdf
+```
+
+The command selects a configured reference-annex type and inclusive annex,
+cost-center, account, and voucher-date ranges. Use `-` for an open code bound.
+It selects one currency and either `anual` or `acumulado`. Contable currently
+interprets `anual` as the selected date range with monthly totals, and
+`acumulado` as January 1 through the ending date. It includes finalized,
+hash-verified vouchers, filters out title accounts, and groups movements by
+reference annex, cost center, and account. Detail rows include the regular
+annex as well as the reference annex. The CSV reports movement amounts and
+balances that start at zero within each group.
+
+The manual describes a selected month and annual/accumulated output; the
+recovered form exposes date and account bounds. The exact mode formulas,
+opening balances, order, and printed layout remain unknown. The CSV and Typst
+report mark parity partial until populated legacy output can be compared.
+
 Build the §8.4.14 general annex-account statement:
 
 ```sh
