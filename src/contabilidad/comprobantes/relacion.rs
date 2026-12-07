@@ -73,6 +73,88 @@ pub fn por_subdiario(
     )
 }
 
+pub(crate) fn validar_hasta(
+    states: &Path,
+    journal: &Path,
+    date_end: &str,
+) -> Result<(), Box<dyn Error>> {
+    if !valid_date(date_end) {
+        return Err("end date must be YYYY-MM-DD".into());
+    }
+    let mut state_reader = csv::Reader::from_path(states)?;
+    let state_headers = state_reader.headers()?.clone();
+    let state_date = column(&state_headers, "date")?;
+    let state_subjournal = column(&state_headers, "subjournal")?;
+    let state_voucher = column(&state_headers, "voucher")?;
+    let state_status = column(&state_headers, "status")?;
+    let state_hash = column(&state_headers, "finalized_hash")?;
+    let mut statuses = HashMap::new();
+    for row in state_reader.records() {
+        let row = row?;
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        let date = row[state_date].to_owned();
+        let status = row[state_status].to_owned();
+        let hash = row[state_hash].to_owned();
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !valid_date(&date)
+            || !matches!(status.as_str(), "P" | "F")
+            || (status == "P" && !hash.is_empty())
+            || (status == "F" && hash.is_empty())
+        {
+            return Err("invalid voucher status row".into());
+        }
+        if statuses
+            .insert(key.clone(), EstadoComprobante { date, status, hash })
+            .is_some()
+        {
+            return Err(format!("duplicate voucher status {}/{}", key.0, key.1).into());
+        }
+    }
+
+    let mut journal_reader = csv::Reader::from_path(journal)?;
+    let journal_headers = journal_reader.headers()?.clone();
+    let date = column(&journal_headers, "date")?;
+    let subjournal = column(&journal_headers, "subjournal")?;
+    let voucher = column(&journal_headers, "voucher")?;
+    let mut details = HashMap::<(String, String), Vec<csv::StringRecord>>::new();
+    for (index, row) in journal_reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        let row_date = row.get(date).ok_or("missing voucher date")?;
+        let subjournal_code = row.get(subjournal).ok_or("missing subjournal")?;
+        let voucher_code = row.get(voucher).ok_or("missing voucher number")?;
+        if !valid_date(row_date) || subjournal_code.is_empty() || voucher_code.is_empty() {
+            return Err(format!("row {row_number}: invalid voucher detail").into());
+        }
+        if row_date > date_end {
+            continue;
+        }
+        let key = (subjournal_code.to_owned(), voucher_code.to_owned());
+        let Some(status) = statuses.get(&key) else {
+            return Err(format!("missing status for voucher {}/{}", key.0, key.1).into());
+        };
+        if status.date != row_date {
+            return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
+        }
+        details.entry(key).or_default().push(row);
+    }
+
+    for (key, status) in &statuses {
+        if status.date.as_str() > date_end || status.status != "F" {
+            continue;
+        }
+        let rows = details
+            .get(key)
+            .ok_or_else(|| format!("missing details for voucher {}/{}", key.0, key.1))?;
+        validar_comprobante_finalizado(&journal_headers, rows, &status.hash)?;
+    }
+    Ok(())
+}
+
 fn emitir(
     states: &Path,
     journal: &Path,
