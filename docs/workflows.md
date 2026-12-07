@@ -107,6 +107,26 @@ formula. It includes every selected journal row because legacy voucher-state
 filtering is unknown. Account selection and exact legacy layout remain
 unverified.
 
+Emit the area movement report for an inclusive date range:
+
+```sh
+contable ctarea02 journal.csv accounts.csv areas.csv states.csv \
+  2025-01-01 2025-03-31 MN movimientos > area-movements.csv
+typst compile --root / \
+  --input data=/path/to/area-movements.csv \
+  --input date-start=2025-01-01 --input date-end=2025-03-31 \
+  --input currency=MN --input glosa=movimientos \
+  reports/ctarea02.typ area-movements.pdf
+```
+
+`states.csv` may be `-` when selecting `movimientos`; `principal` and `ambas`
+require its voucher-description rows. The report filters journal rows by date
+and currency, groups them by assigned area, and lists account movements with
+debit and credit amounts. Movement glosa is the default in the legacy form.
+The report leaves unassigned-area rows out and does not convert currencies. It
+includes journal rows regardless of consolidation status. Area ordering,
+legacy sign presentation, and exact report layout remain unverified.
+
 Emit one general table or every active table row from the same CTG export:
 
 ```sh
