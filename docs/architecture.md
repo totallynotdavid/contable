@@ -116,6 +116,10 @@ date. It verifies voucher hashes and reference catalogs without requiring a
 month-close run. `pendientes` reports balance-level-3 accounts. `saldo-anexo`
 aggregates balance levels 2 and 3 by annex and journal currency. Neither report
 converts amounts or matches foreign-exchange regularizations.
+The same module builds the debt-aging workpaper from finalized document
+balances and Table 94's account and day-range settings. It keeps the journal's
+signed balances and reports documents without due dates separately when the
+selection includes both overdue and upcoming documents.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
@@ -829,11 +833,12 @@ calculates net rubric totals or the legacy's unspecified report parameters;
 exact legacy arithmetic and layout parity remain unverified.
 The CTGYP03 workflow and CSV contract are in
 [workflows](workflows.md#compare-profit-and-loss-by-month).
-[documentos-pendientes.typ](../reports/documentos-pendientes.typ) and
-[saldo-anexo.typ](../reports/saldo-anexo.typ) render the pending-document and
-annex-balance CSVs. [conciliacion.typ](../reports/conciliacion.typ) renders a
-bank reconciliation comparison CSV. All report templates use Typst to produce
-PDFs.
+[documentos-pendientes.typ](../reports/documentos-pendientes.typ),
+[saldo-anexo.typ](../reports/saldo-anexo.typ), and
+[documentos-antiguedad.typ](../reports/documentos-antiguedad.typ) render the
+pending-document, annex-balance, and debt-aging CSVs.
+[conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
+comparison CSV. All report templates use Typst to produce PDFs.
 
 [ctcpl557.rs](../src/contabilidad/ctcpl557.rs) reads the latest processed month,
 the journal, account chart, subjournals, and optional voucher descriptions. It

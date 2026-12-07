@@ -3912,6 +3912,34 @@ typst compile --root / --input data=/tmp/annex-balances.csv \
 The templates preserve CSV row order, show the cutoff date, and handle an
 empty report. The pending-document PDF labels zero-balance rows `Cancelado`.
 
+Build the debt-aging report with Table 94 settings:
+
+```sh
+contable export cp1252 /data/CTG01.DBF > CTG01.csv
+contable tablas-generales emitir CTG01.csv 94 > table-94.csv
+contable documentos antiguedad states.csv journal.csv accounts.csv \
+  table-94.csv annexes.csv document-types.csv 2024-03-31 cobrar MN ambos \
+  - - nombre resumen - > aging.csv
+typst compile --root / --input data=aging.csv \
+  --input cutoff=2024-03-31 reports/documentos-antiguedad.typ aging.pdf
+```
+
+Choose `cobrar` or `pagar`, `MN` or `US`, and `vencidos`, `por-vencer`, or
+`ambos`. Table 94 supplies accounts `COB01`–`COB04` and `PAG01`–`PAG04`, plus
+the `RVEN` overdue-day ranges and `RPVE` upcoming-day ranges. Annex bounds are
+inclusive; use `-` for either open bound. `nombre` sorts by annex name and
+`cuenta` sorts by account and document fields. `resumen` adds per-annex totals
+for each aging band; `detalle` omits those rows. The final `-` means no
+cost-center catalog.
+
+The report uses finalized voucher dates through the cutoff and places each
+nonzero document balance in an aging band based on its due date. `ambos` also
+shows a `Sin vencimiento` band for balances with no due date. Balances retain
+their signed debit-minus-credit values. This does not reproduce the legacy
+generated-balance snapshot, convert currency, or match legacy output. The
+manual does not specify the precise day-boundary labels or the handling of
+documents without a due date; these choices remain partial.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
