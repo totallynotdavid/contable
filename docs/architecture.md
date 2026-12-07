@@ -945,6 +945,11 @@ totals, and partial-parity notice.
 selected annexes into account columns for MN, US, or both currencies. It uses
 the current accumulator values; the accumulator cut and the legacy report
 layout remain unverified in [ctanac04.typ](../reports/ctanac04.typ).
+[ctanac05.rs](../src/contabilidad/ctanac05.rs) selects the chart's fixed debit
+and credit destinations for an annex type, then filters finalized movements
+through the shared annex statement reader. It adds signed running MN and US
+balances by account and annex; [ctanac05.typ](../reports/ctanac05.typ) renders
+the report.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
