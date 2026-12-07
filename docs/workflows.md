@@ -5289,3 +5289,34 @@ The CSV and Typst report mark parity partial: that aggregation choice, journal
 date and opening-balance treatment, account signs, selection of finalized
 vouchers, budget and conversion rules, positive-balance behavior, and printed
 layout still need comparison with a populated legacy result.
+
+## Maintain project budgets with CPPROA01
+
+Sections 9.8 and 9.8.1 require project and partida annexes. The native CSV
+stores both annex type codes with the project, year, month, partida, and the MN
+and US amounts:
+
+```sh
+contable cpproa01 inicializar > project-budget.csv
+contable cpproa01 agregar project-budget.csv annexes.csv R PROY001 0000 00 D PART001 \
+  60000.00 2000.00 > project-budget-next.csv
+contable cpproa01 agregar project-budget-next.csv annexes.csv R PROY001 2025 01 D PART001 \
+  5000.00 150.00 > project-budget-updated.csv
+contable cpproa01 reporte project-budget-updated.csv annexes.csv R PROY001 PROY999 \
+  > cpproa01.csv
+typst compile --root / --input data=cpproa01.csv \
+  reports/cpproa01.typ cpproa01.pdf
+```
+
+The example types `R` and `D` follow the manual's example; pass the types
+configured for your project and partida annexes. The report takes the project
+type because the project range must select a single annex type. Enter the
+overall total as year `0000`, month `00`. For each project/partida, the sum of
+all monthly rows cannot exceed that total in either currency. The command also
+supports modify, delete, exact consultation, search, list, export, and CSV
+import. Its report CSV and Typst output mark parity partial: General Table 93
+control setup, the original spreadsheet layout, and exact report sorting still
+need comparison with populated legacy data. Enter the `0000/00` total before its
+monthly rows; the command needs the total to validate the cap after each
+change. The separate §9.8.2 CTPROA05 execution report is not part of this
+command.

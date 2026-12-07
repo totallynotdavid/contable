@@ -629,6 +629,107 @@ fn emitir_ctpres16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_cpproa01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::cpproa01::{self, KeyInput, Selection};
+    let text = |index: usize| args[index].to_string_lossy();
+    match args[2].to_string_lossy().as_ref() {
+        "inicializar" if args.len() == 3 => cpproa01::inicializar(io::stdout().lock()),
+        "exportar" if args.len() == 5 => cpproa01::exportar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        "listar" if args.len() == 9 => cpproa01::listar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &text(5),
+            &text(6),
+            &text(7),
+            &text(8),
+            io::stdout().lock(),
+        ),
+        "consultar" if args.len() == 11 => cpproa01::consultar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            KeyInput {
+                project_type: &text(5),
+                project: &text(6),
+                year: &text(7),
+                month: &text(8),
+                partida_type: &text(9),
+                partida: &text(10),
+            },
+            io::stdout().lock(),
+        ),
+        "buscar" if args.len() == 6 => cpproa01::buscar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &text(5),
+            io::stdout().lock(),
+        ),
+        "agregar" | "modificar" if args.len() == 13 => {
+            let key = KeyInput {
+                project_type: &text(5),
+                project: &text(6),
+                year: &text(7),
+                month: &text(8),
+                partida_type: &text(9),
+                partida: &text(10),
+            };
+            if args[2] == "agregar" {
+                cpproa01::agregar(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    key,
+                    &text(11),
+                    &text(12),
+                    io::stdout().lock(),
+                )
+            } else {
+                cpproa01::modificar(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    key,
+                    &text(11),
+                    &text(12),
+                    io::stdout().lock(),
+                )
+            }
+        }
+        "eliminar" if args.len() == 11 => cpproa01::eliminar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            KeyInput {
+                project_type: &text(5),
+                project: &text(6),
+                year: &text(7),
+                month: &text(8),
+                partida_type: &text(9),
+                partida: &text(10),
+            },
+            io::stdout().lock(),
+        ),
+        "importar" if args.len() == 7 => cpproa01::importar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        "reporte" if args.len() == 8 => cpproa01::reporte(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Selection {
+                project_type: &text(5),
+                project_start: &text(6),
+                project_end: &text(7),
+            },
+            io::stdout().lock(),
+        ),
+        _ => Err(CPPROA01_USAGE.into()),
+    }
+}
+
 fn emitir_ctpres12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let centers = optional_path(args, 5);
     let rates = optional_path(args, 6);
@@ -3517,6 +3618,7 @@ const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.cs
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
 const CTPRES15_USAGE: &str = "contable ctpres15 PERIODS STATES BUDGET.csv JOURNAL.csv ACCOUNTS.csv FORMATS.csv RATES.csv COST_CENTERS.csv|- ANNEXES.csv|- DOCUMENT_TYPES.csv|- MN|US YYYY-MM RATE_DATE|- funcion|naturaleza standard|alternate S|N";
 const CTPRES16_USAGE: &str = "contable ctpres16 BUDGET.csv JOURNAL.csv ACCOUNTS.csv RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- auto|income|cost-center summary|summary-detail|detail SUMMARY_DIGITS DETAIL_DIGITS BREAK_DIGITS ACCOUNT_START|- ACCOUNT_END|- S|N TITLE1 TITLE2";
+const CPPROA01_USAGE: &str = "contable cpproa01 inicializar | exportar BUDGET.csv ANNEXES.csv | listar BUDGET.csv ANNEXES.csv PROJECT|- YEAR|- MONTH|- PARTIDA|- | consultar BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT YEAR MONTH PARTIDA_TYPE PARTIDA | buscar BUDGET.csv ANNEXES.csv QUERY | agregar|modificar BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT YEAR MONTH PARTIDA_TYPE PARTIDA AMOUNT_MN AMOUNT_US | eliminar BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT YEAR MONTH PARTIDA_TYPE PARTIDA | importar BUDGET.csv INPUT.csv ANNEXES.csv overwrite|new-only | reporte BUDGET.csv ANNEXES.csv PROJECT_TYPE PROJECT_START|- PROJECT_END|-";
 const CTPRES12_USAGE: &str = "contable ctpres12 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTPRES17_USAGE: &str = "contable ctpres17 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTCUEN02_USAGE: &str =
@@ -5629,6 +5731,8 @@ fn main() {
         emitir_ctpres15(&args)
     } else if args.len() == 19 && args[1] == "ctpres16" {
         emitir_ctpres16(&args)
+    } else if args.len() >= 3 && args[1] == "cpproa01" {
+        emitir_cpproa01(&args)
     } else if args.len() == 15 && args[1] == "ctpres12" {
         emitir_ctpres12(&args)
     } else if args.len() == 15 && args[1] == "ctpres17" {
@@ -6053,6 +6157,7 @@ fn main() {
         eprintln!("       {CTPRES13_USAGE}");
         eprintln!("       {CTPRES15_USAGE}");
         eprintln!("       {CTPRES16_USAGE}");
+        eprintln!("       {CPPROA01_USAGE}");
         eprintln!("       {CTPRES12_USAGE}");
         eprintln!("       {CTPRES17_USAGE}");
         eprintln!(

@@ -1127,3 +1127,10 @@ because account signs, voucher selection, budget and conversion rules, and
 legacy layout remain unverified. The native workpaper sums all income-budget
 statement formats by account because the recovered form has no format
 selector; the legacy behavior is unknown.
+[cpproa01.rs](../src/contabilidad/cpproa01.rs) owns the §9.8 project-budget
+CSV keyed by project and partida annex types, codes, year, and month. It
+preserves both currency amounts and enforces the manual's 0000/00 total against
+all monthly allocations. Its [Typst report](../reports/cpproa01.typ) marks
+parity partial because General Table 93 setup, report sorting, and the legacy
+spreadsheet layout remain unverified. The separate CTPROA05 project-execution
+report remains unimplemented.
