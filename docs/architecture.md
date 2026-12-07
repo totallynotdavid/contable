@@ -50,6 +50,9 @@ rows with the bank registry, filters cheque date and bank-account ranges, and
 emits cheque details and currency totals to CSV. Its
 [Typst report](../reports/ctcheq02.typ) keeps legacy parity partial because
 the state-code behavior and exact layout are unverified.
+[ctcheq09.rs](../src/contabilidad/ctcheq09.rs) joins exported PCH rows with the
+native annex list and writes the creditor report CSV. Its
+[Typst report](../reports/ctcheq09.typ) renders those records.
 
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
