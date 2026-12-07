@@ -2077,6 +2077,7 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv";
+const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
 
 fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovf09;
@@ -4782,6 +4783,18 @@ fn main() {
         ejecutar_ctcomp01(&args)
     } else if args.len() >= 3 && args[1] == "ventas-parametros" {
         ejecutar_parametros_ventas(&args)
+    } else if args.len() == 10 && args[1] == "ctmovi08" {
+        contabilidad::ctmovi08::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctmovi09" {
         ejecutar_ctmovi09(&args)
     } else if args.len() >= 3 && args[1] == "ctmovf09" {
@@ -4953,6 +4966,7 @@ fn main() {
         eprintln!("       {CTBANC01_USAGE}");
         eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
+        eprintln!("       {CTMOVI08_USAGE}");
         eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");
