@@ -2217,6 +2217,35 @@ fn emitir_ctcpl510(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
+fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args[2].to_string_lossy().as_ref() {
+        "crear" if args.len() == 3 => contabilidad::ctregv12::crear(io::stdout().lock()),
+        "listar" if args.len() == 4 => {
+            contabilidad::ctregv12::listar(Path::new(&args[3]), io::stdout().lock())
+        }
+        "buscar" if args.len() == 5 => {
+            contabilidad::ctregv12::buscar(Path::new(&args[3]), &text(4), io::stdout().lock())
+        }
+        "consultar" if args.len() == 7 => contabilidad::ctregv12::consultar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        "modificar" if args.len() == 8 => contabilidad::ctregv12::modificar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        ),
+        _ => Err("usage: contable ctregv12 crear|listar|buscar|consultar|modificar ...".into()),
+    }
+}
+
 fn emitir_ctple51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple51::emitir(
         Path::new(&args[2]),
@@ -5928,6 +5957,8 @@ fn main() {
         emitir_ctple531(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl510" {
         emitir_ctcpl510(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv12" {
+        ejecutar_ctregv12(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
         emitir_ctple51(&args)
     } else if args.len() == 13 && args[1] == "ctple52" {
@@ -6384,6 +6415,15 @@ fn main() {
             "       contable ctcpl510 consultar|eliminar SALES_ADDITIONALS.csv DECLARATION_PERIOD VOUCHER_SUBJOURNAL VOUCHER SEQUENCE_TYPE SEQUENCE"
         );
         eprintln!("       contable ctcpl510 agregar|modificar SALES_ADDITIONALS.csv ENTRY.csv");
+        eprintln!("       contable ctregv12 crear > SALES_REGISTER.csv");
+        eprintln!("       contable ctregv12 listar SALES_REGISTER.csv");
+        eprintln!("       contable ctregv12 buscar SALES_REGISTER.csv QUERY");
+        eprintln!(
+            "       contable ctregv12 consultar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER"
+        );
+        eprintln!(
+            "       contable ctregv12 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
+        );
         eprintln!(
             "       contable ctple51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
         );
