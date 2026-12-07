@@ -199,6 +199,21 @@ over the selected months. The recovered form also exposes spacing and a title.
 Opening balances, status filters, the legacy grouping and percentage formulas,
 and printed layout still need comparison with populated CONCAR output.
 
+Print the annual month-by-account movement report with CTCUEN04:
+
+```sh
+contable ctcuen04 journal.csv accounts.csv MN 101101 799999 2025-01 2025-12 \
+  > annual-month-account.csv
+typst compile --root / --input data=/path/to/annual-month-account.csv \
+  reports/ctcuen04.typ annual-month-account.pdf
+```
+
+The report emits one row per account and month with prior balance, debit,
+credit, net movement, and current balance. It uses subjournal 00 as the opening
+entry and carries all earlier signed journal amounts into the first selected
+month. Voucher-date selection, handling of other opening/adjustment journals,
+status filtering, and exact printed layout remain unverified against CONCAR.
+
 Prepare the monthly area income-and-expense workpaper:
 
 ```sh
