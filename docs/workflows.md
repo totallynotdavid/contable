@@ -3161,6 +3161,34 @@ Pending vouchers without details have blank totals and `no_details`. Finalized
 rows must match their stored hash. The Typst layout is native; legacy report
 layout and output parity are unverified.
 
+Emit bimonetary vouchers for one subjournal and inclusive voucher range:
+
+```sh
+contable comprobantes bimoneda states.csv journal.csv 01 000001 999999 \
+  3 completa 40 > voucher-bimoneda.csv
+typst compile --root . --input data=../voucher-bimoneda.csv \
+  reports/comprobantes-bimoneda.typ voucher-bimoneda.pdf
+
+contable comprobantes bimoneda states.csv journal.csv 01 000001 999999 \
+  2 media 40 > voucher-bimoneda-media.csv
+typst compile --root . --input data=../voucher-bimoneda-media.csv \
+  reports/comprobantes-bimoneda.typ voucher-bimoneda-media.pdf
+```
+
+Choose 1, 2, or 3 signature lines and `completa` or `media` page mode. Complete
+mode puts separate MN and US detail lists on one page per voucher. Half-page
+mode prints each voucher on two pages, one per currency. The final argument
+limits each detail glosa to that many characters; the report reads `memo`, or
+`glosa` when `memo` is absent. Voucher ranges compare stored text values, so use
+values with a consistent width. The CSV contains
+`criteria`, `voucher`, and `detail` records. Detail rows contain
+`currency,account,side,amount,memo`; criteria rows include the selection and
+presentation settings. Finalized voucher hashes and currency balances are checked before output. The
+native journal format stores amounts by currency but has no required
+source-currency marker or detail sequence, so the report shows the persisted MN
+and US rows separately and does not infer paired amounts. Its layout and output
+parity with CONCAR remain unverified.
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
