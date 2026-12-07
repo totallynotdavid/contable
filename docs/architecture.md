@@ -894,6 +894,11 @@ document report engine. Its pending selector includes only nonzero original
 currency balances, and the report includes the reference annex. The
 [ctdocu16.typ](../reports/ctdocu16.typ) entrypoint uses the shared Typst
 contract and marks parity partial.
+[ctdocu04.rs](../src/contabilidad/ctdocu04.rs) emits CTDOCU04 account and
+account-annex statements from journal movements, with opening and running
+balances by currency, date and annex filters, and the recovered glosa modes.
+It uses voucher date and UTC print time as native choices; its
+[Typst report](../reports/ctdocu04.typ) marks parity partial.
 [ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
 finalized level-3 balances for Table 94 receivable accounts and groups overdue
 documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)

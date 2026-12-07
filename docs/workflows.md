@@ -4062,6 +4062,26 @@ MN and US values remain separate without conversion. The manual gives the
 filters but does not specify cutoff semantics, bimonetary arithmetic, or exact
 layout. These choices remain partial.
 
+Emit the CTDOCU04 account statement from §8.4.1:
+
+```sh
+contable ctdocu04 journal.csv accounts.csv states.csv cost-centers.csv \
+  annexes.csv document-types.csv 2024-01-01 2024-12-31 101000 479999 \
+  cuenta-anexo ambas S N A0001 A9999 > ctdocu04.csv
+typst compile --root / --input data=ctdocu04.csv \
+  reports/ctdocu04.typ ctdocu04.pdf
+```
+
+Use `-` for an optional catalog or for either open annex bound. The report
+accepts inclusive voucher-date and account ranges, optional annex bounds, the
+`cuenta` or `cuenta-anexo` grouping, and `principal`, `movimientos`, or `ambas`
+glosa. The first `S|N` flag includes or omits the current UTC print timestamp;
+the second selects large or standard format. The report calculates balances
+before the start date and carries them into the selected period. MN and US
+amounts stay separate. It reads current journal rows without requiring a
+period-close state. The manual does not define the cutoff field or exact
+grouping and layout; balance and presentation parity remain unverified.
+
 Render either report CSV as a PDF with Typst:
 
 ```sh
