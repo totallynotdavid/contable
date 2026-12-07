@@ -1001,6 +1001,30 @@ fn emitir_estado_cuenta_anexo(
     )
 }
 
+fn emitir_ctanac02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctanac02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        contabilidad::ctanac02::Selection {
+            annex_type: &args[8].to_string_lossy(),
+            annex: &args[9].to_string_lossy(),
+            cost_title: &args[10].to_string_lossy(),
+            cost_start: &args[11].to_string_lossy(),
+            cost_end: &args[12].to_string_lossy(),
+            account_start: &args[13].to_string_lossy(),
+            account_end: &args[14].to_string_lossy(),
+            date_start: &args[15].to_string_lossy(),
+            date_end: &args[16].to_string_lossy(),
+            glosa_mode: &args[17].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdiar03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdiar03::emitir(
         Path::new(&args[2]),
@@ -2940,6 +2964,7 @@ const CTDOCU10_USAGE: &str =
     "contable ctdocu10 CTANAR ACCOUNTS ANNEXES 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
 const CTDOCU09_USAGE: &str =
     "contable ctdocu09 CTANAR ACCOUNTS ANNEXES MN|US 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
+const CTANAC02_USAGE: &str = "contable ctanac02 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS GENERAL_TABLES ANNEX_TYPE ANNEX_CODE COST_TITLE_CODE COST_START COST_END ACCOUNT_START ACCOUNT_END DATE_START DATE_END principal|movimiento";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -5082,6 +5107,8 @@ fn main() {
         emitir_ctanac03(&args)
     } else if args.len() == 14 && args[1] == "estado-cuenta" && args[2] == "anexo" {
         emitir_estado_cuenta_anexo(&args)
+    } else if args.len() == 18 && args[1] == "ctanac02" {
+        emitir_ctanac02(&args)
     } else if args.len() == 6 && args[1] == "ctdiar03" {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
@@ -5473,6 +5500,7 @@ fn main() {
         eprintln!(
             "       contable estado-cuenta anexo STATES JOURNAL ACCOUNTS ANNEXES MN|US ANNEX_TYPE ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento"
         );
+        eprintln!("       {CTANAC02_USAGE}");
         eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
         eprintln!(
             "       contable ctdiar04 JOURNAL ACCOUNTS SUBJOURNALS MN|US START END 2|3|8 S|N YYYY-MM-DD|-"
