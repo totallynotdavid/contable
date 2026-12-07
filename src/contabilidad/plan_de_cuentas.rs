@@ -1,7 +1,7 @@
 use super::formatos_cuenta;
 use crate::vouchers::{column, deleted};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
@@ -277,6 +277,45 @@ pub(crate) fn load_account_settings(
         }
     }
     Ok(accounts_by_code)
+}
+
+pub(crate) fn fixed_destinations_for_annex_type(
+    accounts: &[u8],
+    annex_type: &str,
+) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let headers = csv::Reader::from_reader(accounts).headers()?.clone();
+    for required in ["annex_type", "debit_destination", "credit_destination"] {
+        if !headers.iter().any(|header| header == required) {
+            return Err(format!("account CSV needs {required} for CTANAC05").into());
+        }
+    }
+
+    let settings = load_account_settings(accounts)?;
+    let mut destinations = BTreeSet::new();
+    for (source, source_settings) in &settings {
+        if source_settings.annex_type != annex_type {
+            continue;
+        }
+        for destination in [
+            &source_settings.debit_destination,
+            &source_settings.credit_destination,
+        ] {
+            if destination.is_empty() {
+                continue;
+            }
+            let target = settings
+                .get(destination)
+                .ok_or_else(|| format!("account {source} has unknown destination {destination}"))?;
+            if target.annex_type != annex_type {
+                return Err(format!(
+                    "account {source} destination {destination} must use annex type {annex_type}"
+                )
+                .into());
+            }
+            destinations.insert(destination.clone());
+        }
+    }
+    Ok(destinations)
 }
 
 pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {

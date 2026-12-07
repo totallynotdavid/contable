@@ -3,7 +3,7 @@ use crate::{
     vouchers::{cents, column, money},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
     io::Write,
@@ -108,6 +108,26 @@ pub fn emitir(
     accounts_path: &Path,
     annexes_path: &Path,
     selection: Selection<'_>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_con_cuentas(
+        states_path,
+        journal,
+        accounts_path,
+        annexes_path,
+        selection,
+        None,
+        out,
+    )
+}
+
+pub(crate) fn emitir_con_cuentas(
+    states_path: &Path,
+    journal: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    selection: Selection<'_>,
+    account_filter: Option<&BTreeSet<String>>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
@@ -130,6 +150,7 @@ pub fn emitir(
         &annex_names,
         &states,
         &selection,
+        account_filter,
     )?;
     write_report(&mut out, movements, &selection)?;
     Ok(())
@@ -385,6 +406,7 @@ fn load_movements(
     annex_names: &BTreeMap<String, String>,
     states: &HashMap<(String, String), VoucherState>,
     selection: &Selection<'_>,
+    account_filter: Option<&BTreeSet<String>>,
 ) -> Result<Vec<Movement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
@@ -423,6 +445,9 @@ fn load_movements(
             continue;
         }
         let account_code = row.get(account).ok_or("missing account code")?;
+        if account_filter.is_some_and(|accounts| !accounts.contains(account_code)) {
+            continue;
+        }
         let account_info = accounts
             .get(account_code)
             .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
