@@ -124,6 +124,14 @@ It also builds a due-date portfolio workpaper from finalized document
 balances, with an explicit accounting cutoff and filters for portfolio, annex
 type, annex range, and due-date range. The account mapping reuses Table 94's
 receivable/payable lists.
+[estado_cuenta_documento.rs](../src/contabilidad/estado_cuenta_documento.rs)
+builds the §8.4.6 statement from finalized voucher rows. It validates voucher
+hashes, joins account and annex names with Table 06 document names, then filters
+by document, account, annex, and voucher-date ranges. It keeps debit and credit
+amounts separate by currency and selects either voucher descriptions or
+movement memos for the glosa. It can emit per-document totals; it does not
+convert currencies. The date field and report layout remain unverified against
+legacy output.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
@@ -891,6 +899,8 @@ finalized level-3 balances for Table 94 receivable accounts and groups overdue
 documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)
 renders the CSV with a visible partial-parity notice; its cutoff date and annual
 bands remain native choices.
+[estado-cuenta-documento.typ](../reports/estado-cuenta-documento.typ) renders
+document movement details with optional annex columns and per-document totals.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
