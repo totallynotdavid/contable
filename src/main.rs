@@ -2520,6 +2520,29 @@ fn emitir_documentos_antiguedad(
     )
 }
 
+fn emitir_ctvenc02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::documentos_pendientes::ctvenc02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        optional_path(args, 16),
+        contabilidad::documentos_pendientes::ctvenc02::Selection {
+            as_of_date: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+            period: &args[10].to_string_lossy(),
+            display: &args[11].to_string_lossy(),
+            group_by: &args[12].to_string_lossy(),
+            annex_start: &args[13].to_string_lossy(),
+            annex_end: &args[14].to_string_lossy(),
+            day_ranges: &args[15].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_documentos_por_vencimiento(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -2594,6 +2617,7 @@ const COMPROBANTES_COPIAR_USAGE: &str =
     "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE";
 const DOCUMENTOS_ANTIGUEDAD_USAGE: &str = "contable documentos antiguedad STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES CUTOFF cobrar|pagar MN|US vencidos|por-vencer|ambos ANNEX_START ANNEX_END nombre|cuenta resumen|detalle [COST_CENTERS|-]";
 const DOCUMENTOS_VENCIMIENTO_USAGE: &str = "contable documentos por-vencimiento STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF cobrar|pagar ANNEX_TYPE|- ANNEX_START ANNEX_END DUE_DATE_START DUE_DATE_END [COST_CENTERS|-]";
+const CTVENC02_USAGE: &str = "contable ctvenc02 STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF MN|US mensual|trimestral|anual detalle|resumen cliente|cuenta|cuenta-cliente ANNEX_START ANNEX_END DAYS|- [COST_CENTERS|-]";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -4868,6 +4892,8 @@ fn main() {
         emitir_documentos_pendientes(&args)
     } else if matches!(args.len(), 17 | 18) && args[1] == "documentos" && args[2] == "antiguedad" {
         emitir_documentos_antiguedad(&args)
+    } else if matches!(args.len(), 16 | 17) && args[1] == "ctvenc02" {
+        emitir_ctvenc02(&args)
     } else if matches!(args.len(), 16 | 17)
         && args[1] == "documentos"
         && args[2] == "por-vencimiento"
@@ -5189,6 +5215,7 @@ fn main() {
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!("       {DOCUMENTOS_ANTIGUEDAD_USAGE}");
         eprintln!("       {DOCUMENTOS_VENCIMIENTO_USAGE}");
+        eprintln!("       {CTVENC02_USAGE}");
         eprintln!(
             "       contable ctcost30 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END rubro|cuenta S|N [--references ANNEXES DOCUMENT_TYPES]"
         );
