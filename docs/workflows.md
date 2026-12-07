@@ -4403,6 +4403,26 @@ recovered form exposes date and account bounds. The exact mode formulas,
 opening balances, order, and printed layout remain unknown. The CSV and Typst
 report mark parity partial until populated legacy output can be compared.
 
+Emit the §8.4.13 daily-balance account statement:
+
+```sh
+contable ctdocu21 states.csv journal.csv accounts.csv annexes.csv \
+  120101 S A0001 A0999 2025-01-01 2025-12-31 ambas S \
+  > ctdocu21.csv
+typst compile --root / --input data=ctdocu21.csv \
+  reports/ctdocu21.typ ctdocu21.pdf
+```
+
+Select one account, optionally select an inclusive annex range, choose voucher
+dates, choose principal, movement, or both glosas, and include the UTC print
+time if needed. Use `N - -` to include every annex. The report carries
+finalized movements before the selected date range into each annex opening
+balance and keeps MN and US running balances separate. `states.csv` needs
+`status` and `finalized_hash`; principal glosa also needs `description`.
+Movement glosa uses `memo` or `glosa` from the journal. Glosa mapping, balance
+signs, annex ordering, and printed layout remain partial pending populated
+legacy output (manual §8.4.13, pp.414–415).
+
 Build the §8.4.14 general annex-account statement:
 
 ```sh

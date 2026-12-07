@@ -911,6 +911,12 @@ range, keeps MN and US amounts separate, and supports per-account pagination
 and an optional UTC print timestamp. Voucher date, balance calculations, form
 size, and exact layout remain unverified in the
 [Typst report](../reports/ctdocu18.typ).
+[ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
+annex, and document statement. It selects one account, optionally filters an
+inclusive annex range, carries finalized balances before the date range into
+each annex opening, and prints separate MN and US running balances. The
+[Typst report](../reports/ctdocu21.typ) marks the glosa mapping, balance signs,
+legacy order, and layout partial.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
