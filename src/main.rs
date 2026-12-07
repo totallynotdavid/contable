@@ -961,6 +961,24 @@ fn emitir_estado_cuenta_documento(
     )
 }
 
+fn emitir_ctanac03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctanac03::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        contabilidad::ctanac03::Selection {
+            annex_type: &args[7].to_string_lossy(),
+            annex_start: &args[8].to_string_lossy(),
+            annex_end: &args[9].to_string_lossy(),
+            date_start: &args[10].to_string_lossy(),
+            date_end: &args[11].to_string_lossy(),
+            glosa_mode: &args[12].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdiar03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdiar03::emitir(
         Path::new(&args[2]),
@@ -5019,6 +5037,8 @@ fn main() {
         emitir_ctdocu13(&args)
     } else if args.len() == 21 && args[1] == "estado-cuenta" && args[2] == "documento" {
         emitir_estado_cuenta_documento(&args)
+    } else if args.len() == 13 && args[1] == "estado-cuenta" && args[2] == "anexo-bimoneda" {
+        emitir_ctanac03(&args)
     } else if args.len() == 6 && args[1] == "ctdiar03" {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
@@ -5401,6 +5421,9 @@ fn main() {
         );
         eprintln!(
             "       contable estado-cuenta documento STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES DOC_TYPE_START DOC_NUMBER_START DOC_TYPE_END DOC_NUMBER_END ACCOUNT_START ACCOUNT_END ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento S|N S|N"
+        );
+        eprintln!(
+            "       contable estado-cuenta anexo-bimoneda STATES JOURNAL ACCOUNTS ANNEXES ANNEX_TYPE ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento"
         );
         eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
         eprintln!(

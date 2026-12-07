@@ -132,6 +132,12 @@ amounts separate by currency and selects either voucher descriptions or
 movement memos for the glosa. It can emit per-document totals; it does not
 convert currencies. The date field and report layout remain unverified against
 legacy output.
+[ctanac03.rs](../src/contabilidad/ctanac03.rs) builds the §8.4.5 bimonetary
+account statement by annex. It filters finalized voucher rows by annex type,
+annex-code range, and voucher-date range, then groups movements and native
+currency totals by annex and account. It selects either the voucher description
+or movement memo as glosa; report parity remains unverified against legacy
+output.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
@@ -912,6 +918,8 @@ renders the CSV with a visible partial-parity notice; its cutoff date and annual
 bands remain native choices.
 [estado-cuenta-documento.typ](../reports/estado-cuenta-documento.typ) renders
 document movement details with optional annex columns and per-document totals.
+[ctanac03.typ](../reports/ctanac03.typ) renders movements and MN/US totals by
+annex and account.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
