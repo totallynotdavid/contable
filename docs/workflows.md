@@ -4317,6 +4317,24 @@ from journal rows, keeping MN and US separate. Voucher-date selection,
 balance calculations, paper size, and exact printed layout remain unverified
 against legacy output.
 
+Emit the §8.4.9 columnar annex/account balance report:
+
+```sh
+contable export cp850 /data/CTANAR.DBF > CTANAR.csv
+contable ctanac04 CTANAR.csv accounts.csv annexes.csv \
+  C A000 A999 101000 129999 BIM > ctanac04.csv
+typst compile --root / --input data=ctanac04.csv \
+  reports/ctanac04.typ ctanac04.pdf
+```
+
+Select an annex type, inclusive annex and account ranges, and `MN`, `US`, or
+`BIM`. The report shows each selected account as a column; `BIM` adds separate
+MN and US columns for each account. It reads current balances from the CTANAR
+snapshot and does not recalculate them from journal entries. The manual
+describes an Excel report but does not specify its accumulator cut, balance
+field mapping, or printed layout. These choices remain partial pending a
+populated legacy comparison.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh

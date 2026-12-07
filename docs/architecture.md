@@ -941,6 +941,10 @@ The title-to-center-code rule, native amount mapping, subtotal behavior, and
 printed layout remain unverified against a populated legacy result.
 [ctanac02.typ](../reports/ctanac02.typ) renders the statement with its filters,
 totals, and partial-parity notice.
+[ctanac04.rs](../src/contabilidad/ctanac04.rs) reads CTANAR balances and pivots
+selected annexes into account columns for MN, US, or both currencies. It uses
+the current accumulator values; the accumulator cut and the legacy report
+layout remain unverified in [ctanac04.typ](../reports/ctanac04.typ).
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 

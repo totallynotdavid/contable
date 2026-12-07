@@ -25,6 +25,7 @@ contable journal-check journal.csv accounts.csv
 - Emit account-annex balance reports in one or both currencies with Typst.
 - Emit annex, cost-center, and account statements with Typst.
 - Emit account-level statements by balance level with Typst.
+- Emit columnar annex/account balances in MN, US, or both with Typst.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
 - Generate a chart of accounts with Typst.
