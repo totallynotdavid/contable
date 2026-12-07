@@ -524,6 +524,10 @@ parity remain unverified.
 and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
 the native area catalog. Cost-area reports load area names through the same
 module, and deletion checks supplied journal references.
+[ctarea01.rs](../src/contabilidad/ctarea01.rs) aggregates selected journal
+rows by area and currency, keeps debit and credit totals separate, and writes
+the CSV consumed by [ctarea01.typ](../reports/ctarea01.typ). The manual's
+income/expense account mapping and legacy presentation remain unverified.
 [areas_acumulado_anual.rs](../src/contabilidad/areas_acumulado_anual.rs) uses
 that catalog to accumulate annual journal debits and credits through the
 selected month and currency. It includes journal rows without a status filter.
