@@ -272,6 +272,35 @@ fn includes_all_annexes_when_selection_is_disabled_and_rejects_invalid_ranges() 
 }
 
 #[test]
+fn uses_principal_glosa_and_includes_the_utc_print_timestamp() {
+    let fixture = fixture();
+    let output = report(
+        &fixture,
+        "S",
+        "A1",
+        "A1",
+        "2025-01-01",
+        "2025-01-03",
+        "principal",
+        "S",
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let kind = index(&output, "record_type");
+    let rows = records(&output);
+    let criteria = rows.iter().find(|row| &row[kind] == "criteria").unwrap();
+    let printed_at = &criteria[index(&output, "printed_at")];
+    assert_eq!(printed_at.len(), 23);
+    assert!(printed_at.ends_with(" UTC"));
+    let details: Vec<_> = rows.iter().filter(|row| &row[kind] == "detail").collect();
+    assert_eq!(&details[0][index(&output, "glosa")], "Principal credit");
+    fs::remove_dir_all(&fixture.directory).unwrap();
+}
+
+#[test]
 fn renders_the_daily_balance_report_to_pdf() {
     if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
         eprintln!("skipping PDF check: typst and pdftotext are required");
