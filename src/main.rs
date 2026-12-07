@@ -2530,6 +2530,8 @@ const CTCHEQ02_USAGE: &str =
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";
 const TABLAS_GENERALES_CABECERAS_USAGE: &str = "contable tablas-generales cabeceras importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
 const CTCHEQ10_USAGE: &str = "contable ctcheq10 PCH_CSV BANK_ACCOUNTS BANK_ACCOUNT";
+const CTCHEQ06_USAGE: &str =
+    "contable ctcheq06 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES BANK_ACCOUNT CHEQUE_START CHEQUE_END";
 const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RECEIPT CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS MOVEMENTS DETAILS SUBJOURNALS BANK_SUBJOURNALS DOCUMENT_TYPES RATES | contable comprobantes bancos movimientos inicializar|importar|agregar|modificar|eliminar|consultar ... | contable comprobantes bancos detalles inicializar|importar|agregar|modificar|eliminar|consultar ...";
 const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar RECEIPT DETAILS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
@@ -4481,6 +4483,17 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 9 && args[1] == "ctcheq06" {
+        contabilidad::ctcheq06::emit(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if matches!(args.len(), 11 | 12 | 13 | 14 | 15) && args[1] == "sumas-saldos" {
         emitir_sumas_saldos(&args)
     } else if matches!(args.len(), 12 | 13 | 15 | 16)
@@ -4784,6 +4797,7 @@ fn main() {
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {CTCHEQ09_USAGE}");
         eprintln!("       {CTCHEQ10_USAGE}");
+        eprintln!("       {CTCHEQ06_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");

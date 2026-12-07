@@ -1311,6 +1311,28 @@ workflow partial. Use
 [ctcheq10.rs](../src/contabilidad/ctcheq10.rs) and
 [ctcheq10.typ](../reports/ctcheq10.typ).
 
+Print manual cheque vouchers for an inclusive cheque-number range:
+
+```sh
+contable export cp1252 /data/PCH01.DBF > PCH01.csv
+contable ctcheq06 PCH01.csv bank-accounts.csv journal.csv annexes.csv \
+  011 000001 000010 > /data/manual-cheque-vouchers.csv
+typst compile --root / \
+  --input data=/data/manual-cheque-vouchers.csv \
+  reports/ctcheq06.typ manual-cheque-vouchers.pdf
+```
+
+Both cheque endpoints must exist for the selected bank account. The command
+skips deleted rows and selects cheque numbers inclusively. It sorts by cheque
+year and number, matching the recovered lookup index within the selected bank
+account. It joins `CH_CSUBDIA` and `CH_CNUMCOM` to journal `subjournal` and
+`voucher`, and includes the linked journal lines and currency totals. It resolves
+the cheque annex through `annexes.csv` and shows the cheque payee. It keeps
+`CH_CESTADO` and `CH_CSITUAC` as raw values; the recovered annulment condition
+does not identify their field mapping. Exact field mapping and print layout
+remain partial. See [ctcheq06.rs](../src/contabilidad/ctcheq06.rs) and
+[ctcheq06.typ](../reports/ctcheq06.typ).
+
 Generate bank balances for a selected date and currency:
 
 ```sh

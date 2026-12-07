@@ -59,6 +59,10 @@ exact report layout remain unverified.
 bank-account code and writes the six recovered grid fields to CSV. Its Typst
 report preserves their field order; legacy row ordering and visual formatting
 remain unverified.
+[ctcheq06.rs](../src/contabilidad/ctcheq06.rs) selects an inclusive cheque range,
+joins each PCH row to its journal voucher, and emits voucher details and
+currency totals. [ctcheq06.typ](../reports/ctcheq06.typ) renders the selected
+manual cheque vouchers; field mapping and print layout remain partial.
 
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
