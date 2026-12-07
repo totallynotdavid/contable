@@ -9,6 +9,7 @@ pub mod balance_comprobacion_ocho;
 pub mod balance_general_analisis;
 pub mod balance_general_analitico;
 pub mod balance_general_doce_meses;
+pub mod cabeceras_tablas_generales;
 pub mod centros_costo;
 pub mod comprobantes;
 pub mod comprobantes_bancos;
