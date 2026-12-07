@@ -102,6 +102,11 @@ impl Fixture {
                 "table,code,name\n",
                 "10,1101,Assets\n",
                 "10,2101,Equity\n",
+                "10,3101,Other assets\n",
+                "10,4101,Other liabilities\n",
+                "10,5101,Current assets\n",
+                "10,6101,Current liabilities\n",
+                "10,7101,Equity reserves\n",
                 "11,1201,Expenses by function\n",
                 "11,1301,Revenue by function\n",
                 "13,6101,Expenses by nature\n",
@@ -383,6 +388,51 @@ fn rejects_daily_profit_and_loss_and_invalid_series_flags() {
     );
     assert!(!invalid.status.success());
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("invert must be S or N"));
+}
+
+#[test]
+fn accepts_six_rubric_series_and_rejects_a_seventh() {
+    let fixture = Fixture::new();
+    fixture.write_selections(concat!(
+        "code,invert\n",
+        "1101,N\n",
+        "2101,N\n",
+        "3101,N\n",
+        "4101,N\n",
+        "5101,N\n",
+        "6101,N\n",
+    ));
+    let accepted = fixture.emit(
+        "2024-01", "2024-02", "MN", "balance", "rubric", "monthly", "bar", "none",
+    );
+    assert_success(&accepted);
+    let rows = records(&accepted);
+    let record_type = column(&accepted, "record_type");
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row.get(record_type) == Some("series"))
+            .count(),
+        6
+    );
+
+    fixture.write_selections(concat!(
+        "code,invert\n",
+        "1101,N\n",
+        "2101,N\n",
+        "3101,N\n",
+        "4101,N\n",
+        "5101,N\n",
+        "6101,N\n",
+        "7101,N\n",
+    ));
+    let rejected = fixture.emit(
+        "2024-01", "2024-02", "MN", "balance", "rubric", "monthly", "bar", "none",
+    );
+    assert!(!rejected.status.success());
+    assert!(
+        String::from_utf8_lossy(&rejected.stderr)
+            .contains("select between one and six accounts or rubrics")
+    );
 }
 
 #[test]
