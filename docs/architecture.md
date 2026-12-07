@@ -1069,3 +1069,12 @@ lines. The standard registrar performs period, balance, and catalog validation.
 Historical rounding, USD insurance-cap conversion, remaining header metadata,
 PDT/PLAME and AFP Net exports, and full legacy parity remain open. The
 recovered CTHONO01 form's relation to manual section 5.7 is not established.
+
+The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
+operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
+§9.1 monthly budget rows keyed by period, currency, basis, center, statement
+format, and account. It checks account eligibility against the imported chart
+and center catalog. CSV import supports overwrite and add-new-only modes. The
+new period representation and six-character `PR_MES2` mapping remain
+unverified. The module does not emit the budget and execution reports in
+manual sections 9.3 onward.

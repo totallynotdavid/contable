@@ -30,6 +30,7 @@ contable journal-check journal.csv accounts.csv
   CTGRAF01.
 - Emit account-level statements by balance level with Typst.
 - Emit columnar annex/account balances in MN, US, or both with Typst.
+- Maintain monthly cost-center and profit-and-loss budgets in CSV.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
