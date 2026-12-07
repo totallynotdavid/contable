@@ -1881,6 +1881,28 @@ fn emitir_ctlibr61(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctlibr11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr11::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        contabilidad::ctlibr11::Selection {
+            month: &args[7].to_string_lossy(),
+            account_start: &args[8].to_string_lossy(),
+            account_end: &args[9].to_string_lossy(),
+            currency: &args[10].to_string_lossy(),
+            glosa: &args[11].to_string_lossy(),
+            extended_name: &args[12].to_string_lossy(),
+            print_date: &args[13].to_string_lossy(),
+            report_date: &args[14].to_string_lossy(),
+            contra_summary: &args[15].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple531(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     match args[2].to_string_lossy().as_ref() {
         "crear" if args.len() == 3 => contabilidad::ctple531::crear(io::stdout().lock()),
@@ -5598,6 +5620,8 @@ fn main() {
         emitir_ctlibr316(&args)
     } else if args.len() == 13 && args[1] == "ctlibr61" {
         emitir_ctlibr61(&args)
+    } else if args.len() == 16 && args[1] == "ctlibr11" {
+        emitir_ctlibr11(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -6030,6 +6054,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr61 JOURNAL ACCOUNTS PERIODS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N S|N YYYY-MM-DD|-"
+        );
+        eprintln!(
+            "       contable ctlibr11 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US principal|movimientos S|N S|N YYYY-MM-DD|- S|N"
         );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"

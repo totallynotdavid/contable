@@ -1056,6 +1056,14 @@ totals. [ctlibr61.typ](../reports/ctlibr61.typ) renders the CSV with company
 name and print-date inputs. The official 6.1 PLE layout and legacy presentation
 remain unverified.
 
+[ctlibr11.rs](../src/contabilidad/ctlibr11.rs) validates the selected
+consolidated month, accumulates prior class-10 journal lines as each account's
+opening balance, and emits current-month movements, running balances, and
+account totals. Its optional contra-account summary groups non-class-10 lines
+from vouchers with selected cash movements.
+[ctlibr11.typ](../reports/ctlibr11.typ) renders the partial workpaper; it does
+not generate the SUNAT Format 1.1 PLE file.
+
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
 withholding. Both voucher generators build the manual's default detail and

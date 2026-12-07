@@ -4961,6 +4961,34 @@ format 5.1. Its file name identifies book 050200. The 5.2 implementation uses
 the 2014 SUNAT schema; current-schema acceptance and legacy identifier mapping
 remain unverified.
 
+## Emit the cash movement workpaper
+
+Select a consolidated month, class-10 account range, currency, glosa, and
+report options:
+
+```sh
+contable ctlibr11 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2026-12 ACCOUNT_START ACCOUNT_END MN principal S S 2026-12-07 S > caja.csv
+typst compile --root / --input data=caja.csv \
+  --input company="Company name" \
+  --input company_extended="Extended company name" \
+  reports/ctlibr11.typ caja.pdf
+```
+
+The command checks that the month is consolidated. It reports selected-month
+movements and calculates each account's opening balance from earlier journal
+lines in the selected currency. `principal` uses the voucher description from
+the states CSV when its `description` column is present; `movimientos` uses the
+journal memo. The two `S` or `N` flags select the extended company name and
+print date. Use `-` for the report date when print date is `N`. The final flag
+prints the optional contra-account summary when set to `S`. That summary adds
+non-class-10 lines once for each voucher that contains a selected cash
+movement.
+
+This is a partial readable workpaper. It does not emit the official SUNAT
+Format 1.1 PLE file; operation numbering, field mapping, and legacy layout
+remain unverified.
+
 ## Emit the Libro Mayor workpaper
 
 Select a currency, inclusive account range, glosa, and report header options:
