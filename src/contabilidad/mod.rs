@@ -17,6 +17,7 @@ pub mod conciliacion;
 pub mod consolidacion;
 pub mod ctarea01;
 pub mod ctarea02;
+pub mod ctarea03;
 pub mod ctarea08;
 pub mod ctbala03;
 pub mod ctbala04;
