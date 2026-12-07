@@ -122,6 +122,7 @@ pub mod ctpres17;
 pub mod ctpres30;
 pub mod ctproa05;
 pub mod ctpvc01;
+pub mod ctregv12;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;
 pub mod documentos_pendientes;

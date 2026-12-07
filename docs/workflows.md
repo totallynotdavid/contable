@@ -1157,6 +1157,28 @@ The native register marks each row partial. It keeps the legacy fields in CSV
 for the later PLE 14.1 generator, which is not implemented yet. Legacy field
 mapping and validation parity remain open.
 
+Consult and modify an already generated monthly sales register with CTREGV12:
+
+```sh
+contable ctregv12 listar sales-register.csv
+contable ctregv12 consultar sales-register.csv 01 B001 000123
+contable ctregv12 buscar sales-register.csv "Cliente Demo"
+contable ctregv12 modificar sales-register.csv 01 B001 000123 entry.csv \
+  > sales-register-next.csv
+```
+
+`sales-register.csv` is the CSV export for the month selected from the legacy
+monthly archive. The format keeps the 57 recovered `VT_*` columns in DBF order;
+date fields use `YYYY-MM-DD`. `entry.csv` uses the same header and contains one
+complete replacement row. The lookup key is document type, series, and number,
+matching the recovered CTREGV12 index. Keep the generated source until the new
+CSV is reviewed. The manual says that generating the month again replaces its
+manual edits (§7.6.3, pp.279–280).
+
+CTREGV12 does not generate the monthly archive. CTREGV11 generation, the sales
+amount mapping, and exact legacy edit/output parity remain unimplemented or
+unverified.
+
 Maintain voucher-number counters against the same catalog:
 
 ```sh
