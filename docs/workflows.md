@@ -1132,6 +1132,31 @@ that the correcting voucher exists in the selected report month. This CSV is a
 partial register for the later PLE workflow; it does not generate an electronic
 book. Deletion by voucher key is a Contable maintenance operation.
 
+Maintain the additional 14.1 sales records used for PLE omissions and
+corrections with CTCPL510:
+
+```sh
+contable ctcpl510 crear > sales-additionals.csv
+contable ctcpl510 agregar sales-additionals.csv entry.csv > sales-next.csv
+contable ctcpl510 listar sales-next.csv 2025-03
+contable ctcpl510 consultar sales-next.csv 2025-03 05 010001 M 001
+contable ctcpl510 buscar sales-next.csv "Cliente Demo"
+```
+
+`entry.csv` uses the header emitted by `crear` and contains one row. The key is
+the declaration period, voucher subjournal and number, sequence type, and
+sequence. The manual uses subjournals 05 or 06, defaults the sequence type to
+`M`, and uses state 8 for an omission or 9 for a correction. The rectified
+period is derived from the document date. Credit and debit notes require all
+four reference-document fields. `total_amount` is calculated from ISC, exports,
+IGV, taxable base, other taxes, exempt sales, and unaffected sales; leave it
+blank in a new entry. `modificar` takes an entry CSV with the existing key;
+`eliminar` accepts the same key fields as `consultar`.
+
+The native register marks each row partial. It keeps the legacy fields in CSV
+for the later PLE 14.1 generator, which is not implemented yet. Legacy field
+mapping and validation parity remain open.
+
 Maintain voucher-number counters against the same catalog:
 
 ```sh

@@ -1039,6 +1039,11 @@ Diario Simplificado, and Mayor formats, plus the 5.3/5.4 chart-file choices.
 [ctcpl557.typ](../reports/ctcpl557.typ) renders that workpaper. The CSV is not
 an official SUNAT PLE file; electronic field mapping and legacy parity remain
 unverified.
+[ctcpl510.rs](../src/contabilidad/ctcpl510.rs) maintains PLE 5.0 sales
+omissions and corrections in CSV. It derives the rectified period, calculates
+the total, and keeps status 8/9, voucher sequence, currency, and reference
+fields for the separate 14.1 text generator. The generator and exact legacy
+validation remain open.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and
