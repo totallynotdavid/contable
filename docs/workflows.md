@@ -4298,6 +4298,25 @@ the entered center range. Amount mapping, subtotal rules, and printed layout
 remain partial pending comparison with populated legacy output (manual
 §8.4.7, p.407).
 
+Emit the §8.4.8 account statement by balance level:
+
+```sh
+contable ctdocu18 states.csv journal.csv accounts.csv cost-centers.csv \
+  2 101000 129999 2025-01-01 2025-12-31 principal chico N N \
+  > ctdocu18.csv
+typst compile --root / --input data=ctdocu18.csv \
+  reports/ctdocu18.typ ctdocu18.pdf
+```
+
+Select balance level `2` or `3`, inclusive account and voucher-date ranges,
+principal or movement glosa, the small or large form, and whether to paginate
+by account or print the current UTC date and time. Use `-` for the states file
+when selecting movement glosa or for the cost-center catalog when the journal
+has no cost-center entries. The report calculates opening and running balances
+from journal rows, keeping MN and US separate. Voucher-date selection,
+balance calculations, paper size, and exact printed layout remain unverified
+against legacy output.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh

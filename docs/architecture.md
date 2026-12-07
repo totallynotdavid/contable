@@ -905,6 +905,12 @@ account-annex statements from journal movements, with opening and running
 balances by currency, date and annex filters, and the recovered glosa modes.
 It uses voucher date and UTC print time as native choices; its
 [Typst report](../reports/ctdocu04.typ) marks parity partial.
+[ctdocu18.rs](../src/contabilidad/ctdocu18.rs) emits CTDOCU18 statements for
+balance-level-2 or level-3 accounts. It filters an account and voucher-date
+range, keeps MN and US amounts separate, and supports per-account pagination
+and an optional UTC print timestamp. Voucher date, balance calculations, form
+size, and exact layout remain unverified in the
+[Typst report](../reports/ctdocu18.typ).
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
