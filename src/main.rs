@@ -3020,6 +3020,21 @@ fn emitir_ctcuen04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcuen02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctcuen02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        contabilidad::ctcuen02::Selection {
+            year: &args[4].to_string_lossy(),
+            currency: &args[5].to_string_lossy(),
+            account: &args[6].to_string_lossy(),
+            month_start: &args[7].to_string_lossy(),
+            month_end: &args[8].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdocu16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let document_selection = match args[8].to_str() {
         Some("pendientes-contable") => {
@@ -3206,6 +3221,8 @@ const CTCUEN01_USAGE: &str =
 const CTCUEN04_USAGE: &str =
     "contable ctcuen04 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
+const CTCUEN02_USAGE: &str =
+    "contable ctcuen02 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_2_OR_3_DIGITS MONTH_START MONTH_END";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -5533,6 +5550,8 @@ fn main() {
         emitir_ctdocu21(&args)
     } else if args.len() == 10 && args[1] == "ctcuen01" {
         emitir_ctcuen01(&args)
+    } else if args.len() == 9 && args[1] == "ctcuen02" {
+        emitir_ctcuen02(&args)
     } else if args.len() == 9 && args[1] == "ctcuen04" {
         emitir_ctcuen04(&args)
     } else if args.len() == 12 && args[1] == "ctdocu16" {
@@ -5894,6 +5913,7 @@ fn main() {
         eprintln!("       {CTDOCU10_USAGE}");
         eprintln!("       {CTDOCU16_USAGE}");
         eprintln!("       {CTCUEN01_USAGE}");
+        eprintln!("       {CTCUEN02_USAGE}");
         eprintln!("       {CTCUEN04_USAGE}");
         eprintln!(
             "       contable ctcost30 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END rubro|cuenta S|N [--references ANNEXES DOCUMENT_TYPES]"
