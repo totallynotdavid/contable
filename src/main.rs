@@ -1885,9 +1885,29 @@ fn emitir_ctarea06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
+        contabilidad::ctarea06::Selection {
+            date_start: &args[7].to_string_lossy(),
+            date_end: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+            area_start: &args[10].to_string_lossy(),
+            area_end: &args[11].to_string_lossy(),
+            subtotal: &args[12].to_string_lossy(),
+            glosa: &args[13].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctarea07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctarea07::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
         Path::new(&args[7]),
         optional_path(args, 15),
-        contabilidad::ctarea06::Selection {
+        contabilidad::ctarea07::Selection {
             date_start: &args[8].to_string_lossy(),
             date_end: &args[9].to_string_lossy(),
             currency: &args[10].to_string_lossy(),
@@ -3741,6 +3761,10 @@ fn comprobantes_cheques_auto(
 
 fn main() {
     let args: Vec<_> = env::args_os().collect();
+    if args.len() < 2 {
+        eprintln!("contable: command required");
+        std::process::exit(2);
+    }
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -5330,8 +5354,10 @@ fn main() {
         emitir_ctarea01(&args)
     } else if args.len() == 10 && args[1] == "ctarea02" {
         emitir_ctarea02(&args)
-    } else if matches!(args.len(), 15 | 16) && args[1] == "ctarea06" {
+    } else if args.len() == 14 && args[1] == "ctarea06" {
         emitir_ctarea06(&args)
+    } else if matches!(args.len(), 15 | 16) && args[1] == "ctarea07" {
+        emitir_ctarea07(&args)
     } else if args.len() == 10 && args[1] == "ctarea08" {
         emitir_ctarea08(&args)
     } else if args.len() == 7 && args[1] == "ctarea03" {
@@ -5759,7 +5785,10 @@ fn main() {
             "       contable ctarea02 JOURNAL ACCOUNTS AREAS STATES|- DATE_START DATE_END MN|US principal|movimientos|ambas"
         );
         eprintln!(
-            "       contable ctarea06 STATES JOURNAL ACCOUNTS AREAS ANNEXES DOCUMENT_TYPES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas [COST_CENTERS|-]"
+            "       contable ctarea06 STATES JOURNAL ACCOUNTS AREAS ANNEXES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas"
+        );
+        eprintln!(
+            "       contable ctarea07 STATES JOURNAL ACCOUNTS AREAS ANNEXES DOCUMENT_TYPES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas [COST_CENTERS|-]"
         );
         eprintln!(
             "       contable ctarea08 JOURNAL ACCOUNTS AREAS DATE_START DATE_END AREA_START AREA_END MN|US"
