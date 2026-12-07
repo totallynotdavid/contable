@@ -3154,6 +3154,41 @@ layout separates movement and balance values from the account-format assignments
 80-column split, so these native layouts have not been compared with legacy output.
 Inventory-book calculations remain unimplemented.
 
+## Emit the general balance by rubric
+
+```sh
+contable ctbala04 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-03 MN 10 N N dos-columnas N es > balance-general.csv
+typst compile --root / --input data=/path/to/balance-general.csv \
+  --input month=2024-03 --input currency=MN --input table=10 \
+  --input mode=dos-columnas --input include-zero=N --input include-order=N \
+  --input page-break-passive=N --input language=es \
+  reports/ctbala04.typ balance-general.pdf
+```
+
+Example CSV:
+
+```csv
+scope,month,currency,format_table,account_type,format_code,format_name,debit_balance,credit_balance
+partial,2024-03,MN,10,A,1100,Activo corriente,120.00,0.00
+```
+
+The month must be consolidated. Select currency `MN` or `US`, standard Table
+`10` or alternate Table `20`, include-zero-rubrics and include-order-accounts
+switches (`S` or `N`), print mode `dos-columnas` or `continuo`, passive page
+break (`S` or `N`), and language `es` or `en`. A passive page break requires
+continuous mode. Append a cost-center CSV after the language when the journal
+uses centers; append `--references ANNEXES DOCUMENT_TYPES` after the center
+when chart settings require those catalogs. Pass `-` when no centers apply.
+
+The two-column report places Assets and Liabilities/equity side by side.
+Continuous mode lists them in sequence and may start Liabilities on a new page.
+The order-account switch adds mapped type `O` accounts. The zero-rubric switch
+adds every selected format code to both balance sections. The CSV and Typst
+report mark this output partial. Notes, date/time, extended company name,
+official-format selection, rubric formulas, and legacy layout remain
+unimplemented or unverified.
+
 Emit the accumulated analytical general balance from the standard Table 10 or
 alternate Table 20 account format:
 
