@@ -836,6 +836,14 @@ marks the unverified currency and presentation choices as partial.
 emits the CTGYP01 selected-month and year-to-date report.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
 emits the CTGYP05 account analysis for one month and applies the ACM filter.
+[ganancias_perdidas_historico_ajustado.rs](../src/contabilidad/ganancias_perdidas_historico_ajustado.rs)
+groups historical activity and supplied ACM adjustment rows by the selected
+Function or Nature rubric. Its
+[Typst report](../reports/ganancias-perdidas-historico-ajustado.typ) renders
+monthly and year-to-date sections. The adjustment calculation, net rubric
+formula, exact account selection, and legacy layout remain unverified; the
+workflow and CSV contract are in
+[workflows](workflows.md#emit-the-historical-and-adjusted-profit-and-loss-report).
 [ctgyp03.rs](../src/contabilidad/ctgyp03.rs) validates the selected final
 month, selects the CTGYP03 Function or Nature account assignments, and emits
 monthly debit/credit columns for the inclusive month range. Its
