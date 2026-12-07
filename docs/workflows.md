@@ -166,6 +166,22 @@ balances. Voucher-date filtering, balance-level-3 grouping, and opening balance
 carry-forward are native choices. They and the report layout remain partial
 until compared with a populated legacy output.
 
+Print the annual movement report by account with CTCUEN01:
+
+```sh
+contable ctcuen01 journal.csv accounts.csv 2025 MN 101101 799999 01 12 \
+  > annual-account-movement.csv
+typst compile --root / --input data=/path/to/annual-account-movement.csv \
+  reports/ctcuen01.typ annual-account-movement.pdf
+```
+
+The report selects one currency, an inclusive account range, and an inclusive
+month range in the supplied year. It takes subjournal 00 or 92 entries as
+opening balances, keeps monthly debit and credit separate, calculates net as
+debit minus credit, and carries that balance forward. The manual does not ask
+for a year, and the opening treatment, zero-month rows, account order, and
+printed layout have not been compared with a populated CONCAR result.
+
 Prepare the monthly area income-and-expense workpaper:
 
 ```sh
