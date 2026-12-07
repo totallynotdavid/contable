@@ -4357,6 +4357,29 @@ recovered handler sorts by annex, account, and voucher date. The manual does
 not specify opening-balance behavior or the printed layout, so the report
 remains partial pending a populated legacy comparison.
 
+Build the §8.4.11 statement by reference annex:
+
+```sh
+contable ctanre01 states.csv journal.csv accounts.csv annexes.csv \
+  C A1 A9 2025-01-01 2025-12-31 120101 129999 > ctanre01.csv
+typst compile --root . --input data=ctanre01.csv \
+  reports/ctanre01.typ ctanre01.pdf
+```
+
+The command selects a reference-annex type, inclusive annex and account
+ranges, and inclusive voucher dates. The type must match the account's
+`reference_annex_type`. The recovered handler indexes by reference-annex type,
+reference-annex code, and voucher date. Contable groups details by reference
+annex and account, then orders voucher dates within each group. It reads the
+journal's `cost_center` and `memo` or `glosa` fields; the recovered form has no
+glosa selector, so movement glosa is a native choice. The command includes
+finalized, hash-verified vouchers and omits pending vouchers. It writes MN and
+US amounts separately, account subtotals, and debit-minus-credit running
+balances. The manual does not define these status and balance rules. The CSV
+and Typst report mark parity partial because the opening balance, exact sort,
+calculations, and printed layout have not been compared with populated legacy
+output.
+
 Build the §8.4.14 general annex-account statement:
 
 ```sh
