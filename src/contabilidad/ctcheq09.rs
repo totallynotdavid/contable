@@ -194,7 +194,12 @@ fn read_cheques(
         if date.as_str() < date_start || date.as_str() > date_end {
             continue;
         }
-        if row[state_column].to_ascii_uppercase().contains("EA") {
+        // CH_CESTADO is one character, so the recovered InStr("EA", status)
+        // condition checks whether it is E or A.
+        if matches!(
+            row[state_column].trim().to_ascii_uppercase().as_str(),
+            "E" | "A"
+        ) {
             continue;
         }
 

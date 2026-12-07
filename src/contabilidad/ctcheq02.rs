@@ -135,7 +135,8 @@ pub fn emit(
         let amount =
             cents(&record[amount_column]).map_err(|error| format!("row {source_row}: {error}"))?;
         let state = record[state_column].trim().to_owned();
-        let concept = if include_concept && !state.to_ascii_uppercase().contains("EA") {
+        let suppress_concept = matches!(state.to_ascii_uppercase().as_str(), "E" | "A");
+        let concept = if include_concept && !suppress_concept {
             record[concept_column].trim().to_owned()
         } else {
             String::new()
