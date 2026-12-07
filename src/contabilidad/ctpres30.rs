@@ -30,6 +30,15 @@ struct Budget {
     amount: i128,
 }
 
+pub(crate) struct ReportRow {
+    pub period: String,
+    pub currency: String,
+    pub basis: String,
+    pub cost_center: String,
+    pub account: String,
+    pub amount: i128,
+}
+
 #[derive(Default)]
 struct Account {
     is_title: bool,
@@ -348,6 +357,20 @@ fn load(data: &[u8]) -> Result<BTreeMap<Key, Budget>, Box<dyn Error>> {
     Ok(budgets)
 }
 
+pub(crate) fn read_report_rows(data: &[u8]) -> Result<Vec<ReportRow>, Box<dyn Error>> {
+    Ok(load(data)?
+        .into_values()
+        .map(|budget| ReportRow {
+            period: budget.key.period,
+            currency: budget.key.currency,
+            basis: budget.key.basis,
+            cost_center: budget.key.cost_center,
+            account: budget.key.account,
+            amount: budget.amount,
+        })
+        .collect())
+}
+
 fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -410,7 +433,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     Ok(accounts)
 }
 
-fn validate_period(value: &str) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validate_period(value: &str) -> Result<(), Box<dyn Error>> {
     let Some((year, month)) = value.split_once('-') else {
         return Err("budget period must be YYYY-MM".into());
     };

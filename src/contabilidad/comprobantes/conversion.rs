@@ -418,7 +418,11 @@ fn rate_especial(tasa: &str) -> Result<i128, Box<dyn Error>> {
     tipo_cambio::rate_units(tasa)
 }
 
-fn convert_amount(amount: i128, rate: i128, source_currency: &str) -> Result<i128, &'static str> {
+pub(crate) fn convert_amount(
+    amount: i128,
+    rate: i128,
+    source_currency: &str,
+) -> Result<i128, &'static str> {
     let (numerator, denominator) = match source_currency {
         "MN" => (
             amount
