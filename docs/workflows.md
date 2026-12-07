@@ -4417,9 +4417,11 @@ Select one account, optionally select an inclusive annex range, choose voucher
 dates, choose principal, movement, or both glosas, and include the UTC print
 time if needed. Use `N - -` to include every annex. The report carries
 finalized movements before the selected date range into each annex opening
-balance and keeps MN and US running balances separate. Balance signs, annex
-ordering, and printed layout remain partial pending populated legacy output
-(manual §8.4.13, pp.414–415).
+balance and keeps MN and US running balances separate. `states.csv` needs
+`status` and `finalized_hash`; principal glosa also needs `description`.
+Movement glosa uses `memo` or `glosa` from the journal. Glosa mapping, balance
+signs, annex ordering, and printed layout remain partial pending populated
+legacy output (manual §8.4.13, pp.414–415).
 
 Build the §8.4.14 general annex-account statement:
 

@@ -915,8 +915,8 @@ size, and exact layout remain unverified in the
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
 each annex opening, and prints separate MN and US running balances. The
-[Typst report](../reports/ctdocu21.typ) marks the balance signs, legacy order,
-and layout partial.
+[Typst report](../reports/ctdocu21.typ) marks the glosa mapping, balance signs,
+legacy order, and layout partial.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
