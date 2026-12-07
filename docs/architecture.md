@@ -964,6 +964,16 @@ chart's reference-annex type and the selected annex, voucher-date, and account
 ranges, then writes separate MN and US movements and running balances. The
 [Typst report](../reports/ctanre01.typ) renders the CSV and marks parity
 partial.
+[ctanre02.rs](../src/contabilidad/ctanre02.rs) builds the §8.4.12 annual
+reference-annex, cost-center, and account workpaper. It filters by configured
+reference-annex type, annex range, cost-center range, account range, date range,
+and one currency. Annual mode uses the selected date range and adds monthly
+totals; accumulated mode starts on January 1 of the ending year. These mode
+semantics are native interpretations: the manual specifies a month and annual
+or accumulated output, while the recovered form exposes date and account
+bounds. Detail rows retain both the reference annex used for grouping and the
+regular annex written in the legacy workpaper. The report starts running
+balances at zero and marks parity partial.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
