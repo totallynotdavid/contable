@@ -958,6 +958,12 @@ type, annex, and account; its MN and US running balances start at zero within
 the selected range. The manual does not specify opening balances, balance
 formulas, or printed layout. The
 [Typst report](../reports/ctanac06.typ) marks those parts partial.
+[ctanre01.rs](../src/contabilidad/ctanre01.rs) builds the §8.4.11
+statement by reference annex. It filters finalized, hash-verified rows by the
+chart's reference-annex type and the selected annex, voucher-date, and account
+ranges, then writes separate MN and US movements and running balances. The
+[Typst report](../reports/ctanre01.typ) renders the CSV and marks parity
+partial.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
