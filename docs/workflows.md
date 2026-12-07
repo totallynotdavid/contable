@@ -710,6 +710,25 @@ specify annex assignment, grouping, sign, identity mapping, zero-balance
 selection, or exact presentation. The CSV marks both modes partial. Append a
 cost-center CSV before `--references` when the journal uses centers.
 
+Create the Format 3.14 workers' social benefits workpaper:
+
+```sh
+contable ctlibr314 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2025-03 471101 479102 MN --references annexes.csv document-types.csv \
+  > libro-inventarios-3-14.csv
+typst compile --root / --input data=libro-inventarios-3-14.csv \
+  --input month=2025-03 --input currency=MN \
+  --input company="Example Company" \
+  reports/ctlibr314.typ libro-inventarios-3-14.pdf
+```
+
+The report filters consolidated worker-annex balances by month, inclusive
+account range, and currency. It emits worker identity, account subtotals, and a
+final total. The manual page does not list a company-name or summary/detail
+control, so this command uses the regular company name and emits worker detail.
+Worker-annex assignment, sign, document mapping, zero-balance selection, and
+legacy presentation remain partial.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh

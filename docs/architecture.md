@@ -637,6 +637,11 @@ configured annex types and reuses the same summary/detail engine for Format
 [Typst report](../reports/ctlibr313.typ) renders account summaries or annex
 details; annex assignment, identity, signs, zero-balance selection, and legacy
 layout remain unverified.
+[ctlibr314.rs](../src/contabilidad/ctlibr314.rs) reuses the worker-balance
+calculation for account 47 and labels its detail rows as worker benefits.
+[ctlibr314.typ](../reports/ctlibr314.typ) renders worker identity and account
+totals. Worker-annex assignment, signs, row order, and legacy layout remain
+unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
