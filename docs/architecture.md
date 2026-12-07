@@ -1076,5 +1076,9 @@ operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
 format, and account. It checks account eligibility against the imported chart
 and center catalog. CSV import supports overwrite and add-new-only modes. The
 new period representation and six-character `PR_MES2` mapping remain
-unverified. The module does not emit the budget and execution reports in
-manual sections 9.3 onward.
+unverified. [ctpres13.rs](../src/contabilidad/ctpres13.rs) reads those rows for
+the §9.3 budget report, groups them by account or center/account, applies the
+selected daily sale rate through the shared conversion routine, and emits a
+CSV workpaper for [ctpres13.typ](../reports/ctpres13.typ). Conversion rounding,
+period mapping, account ordering, and legacy report layout remain unverified.
+The §9.4 budget execution report is not implemented.

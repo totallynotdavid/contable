@@ -5110,5 +5110,25 @@ setting. The native `period` field uses `YYYY-MM`; the exact legacy encoding
 of six-character `PR_MES2` is not recovered. Amounts are nonnegative and have
 at most two decimals. The manual's Shift+arrow bulk-entry gesture is replaced
 by explicit CSV rows for each account and month. This command maintains
-budgets; it does not emit the budget and execution reports in sections 9.3
-onward. The period mapping remains partial.
+budgets; it does not emit the execution report in section 9.4. The period
+mapping remains partial.
+
+## Report budgets with CTPRES13
+
+Section 9.3 reports budget amounts for an inclusive month range in MN or US.
+It can keep cost centers as separate breaks. Use the sale rate for the selected
+date when the report currency differs from the budget currency:
+
+```sh
+contable ctpres13 budget.csv accounts.csv cost-centers.csv rates.csv \
+  MN 2025-01 2025-12 2025-12-31 S 1 > ctpres13.csv
+typst compile --root / --input data=ctpres13.csv \
+  reports/ctpres13.typ ctpres13.pdf
+```
+
+Pass `-` for `RATES.csv` and `RATE_DATE` when source and report currencies are
+the same. Use `N` to combine centers by account; `S` keeps each center and adds
+center totals. Set spacing to `1` or `2`. The CSV uses one column per selected
+month and includes account names and monthly and overall totals. It marks
+parity as partial. The exact `PR_MES2` mapping, legacy conversion precision,
+account ordering, and printed layout remain unverified.
