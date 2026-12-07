@@ -996,6 +996,14 @@ or accumulated output, while the recovered form exposes date and account
 bounds. Detail rows retain both the reference annex used for grouping and the
 regular annex written in the legacy workpaper. The report starts running
 balances at zero and marks parity partial.
+[ctanre03.rs](../src/contabilidad/ctanre03.rs) builds the manual's §8.4.16 wide
+reference-annex statement. It filters by configured reference-annex type,
+annex, voucher date, and account; selects principal or movement glosa; and
+prints MN and US debit/credit columns without a net balance. It groups by
+reference annex and account and includes finalized, hash-verified vouchers.
+Subtotals and row ordering are native choices. The
+[Typst report](../reports/ctanre03.typ) marks parity partial until its totals
+and printed layout can be compared with populated legacy output.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
