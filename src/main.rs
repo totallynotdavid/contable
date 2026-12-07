@@ -2533,6 +2533,7 @@ const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-
 const TABLAS_GENERALES_CABECERAS_USAGE: &str = "contable tablas-generales cabeceras importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
 const CTCHEQ10_USAGE: &str = "contable ctcheq10 PCH_CSV BANK_ACCOUNTS BANK_ACCOUNT";
 const CTCHEQ04_USAGE: &str = "contable ctcheq04 importar FORMATC.csv | listar FORMAT.csv [QUERY] | consultar FORMAT.csv CONTROL | agregar FORMAT.csv CONTROL ROW COLUMN VALUE_TYPE DISPLAY_FORMAT WIDTH FIELD_STATE FIELD_KIND LABEL | modificar FORMAT.csv CONTROL FIELD VALUE | eliminar FORMAT.csv CONTROL";
+const CTCHEQ05_USAGE: &str = "contable ctcheq05 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES ACCOUNTS CHEQUE_FORMAT BANK_ACCOUNT CHEQUE_START CHEQUE_END [10|12|15|20_CPI]";
 const CTCHEQ06_USAGE: &str =
     "contable ctcheq06 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES BANK_ACCOUNT CHEQUE_START CHEQUE_END";
 const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RECEIPT CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS MOVEMENTS DETAILS SUBJOURNALS BANK_SUBJOURNALS DOCUMENT_TYPES RATES | contable comprobantes bancos movimientos inicializar|importar|agregar|modificar|eliminar|consultar ... | contable comprobantes bancos detalles inicializar|importar|agregar|modificar|eliminar|consultar ...";
@@ -4553,6 +4554,24 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if (args.len() == 11 || args.len() == 12) && args[1] == "ctcheq05" {
+        let characters_per_inch = args
+            .get(11)
+            .map(|value| value.to_string_lossy().parse::<usize>().unwrap_or(0))
+            .unwrap_or(12);
+        contabilidad::ctcheq05::emit(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            characters_per_inch,
+            io::stdout().lock(),
+        )
     } else if args.len() == 9 && args[1] == "ctcheq06" {
         contabilidad::ctcheq06::emit(
             Path::new(&args[2]),
@@ -4870,6 +4889,7 @@ fn main() {
         eprintln!("       {CTCHEQ09_USAGE}");
         eprintln!("       {CTCHEQ10_USAGE}");
         eprintln!("       {CTCHEQ04_USAGE}");
+        eprintln!("       {CTCHEQ05_USAGE}");
         eprintln!("       {CTCHEQ06_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
