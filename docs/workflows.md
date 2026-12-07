@@ -4082,6 +4082,26 @@ amounts stay separate. It reads current journal rows without requiring a
 period-close state. The manual does not define the cutoff field or exact
 grouping and layout; balance and presentation parity remain unverified.
 
+Render bimonetary account-annex balances from the exported CTANAR table:
+
+```sh
+contable export cp850 /data/CTANAR.DBF > CTANAR.csv
+contable ctdocu10 CTANAR.csv accounts.csv annexes.csv 3 101000 479999 N S > ctdocu10.csv
+typst compile --root / --input data=ctdocu10.csv \
+  reports/ctdocu10.typ ctdocu10.pdf
+```
+
+Use `annexes.csv` from the annex import workflow. Select balance level `2` or
+`3`, then an inclusive account range. The first `S|N` flag paginates by
+account; the second includes or omits the current UTC print timestamp. CTANAR
+supplies prior/current USD and MN balances and the annex type/code; the annex
+table supplies descriptions. The report sorts rows by account and annex and
+omits rows whose four balances are all zero. It reads the existing accumulator
+snapshot; it does not recalculate it from journal entries. The manual and
+recovered code identify the selected levels, account filter, balance fields,
+pagination option, and timestamp option. Legacy balance formulas, snapshot
+timing, and exact page layout remain unverified.
+
 Render either report CSV as a PDF with Typst:
 
 ```sh
