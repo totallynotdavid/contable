@@ -1096,3 +1096,8 @@ uses the shared conversion routine for budget amounts and emits a workpaper for
 [ctpres12.typ](../reports/ctpres12.typ). Journal-date selection, normal-side
 signs, opening treatment, voucher status selection, and legacy layout remain
 unverified.
+[ctpres17.rs](../src/contabilidad/ctpres17.rs) shares that selection and
+aggregation for §9.5, then reports execution minus budget as the signed
+remaining balance. Its [Typst report](../reports/ctpres17.typ) marks parity
+partial because the manual does not specify the percentage formula or exact
+display signs.

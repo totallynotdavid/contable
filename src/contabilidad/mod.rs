@@ -113,6 +113,7 @@ pub mod ctple52;
 pub mod ctple531;
 pub mod ctpres12;
 pub mod ctpres13;
+pub mod ctpres17;
 pub mod ctpres30;
 pub mod ctpvc01;
 pub mod cuentas_bancos;
