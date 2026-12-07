@@ -3740,6 +3740,10 @@ fn comprobantes_cheques_auto(
 
 fn main() {
     let args: Vec<_> = env::args_os().collect();
+    if args.len() < 2 {
+        eprintln!("contable: command required");
+        std::process::exit(2);
+    }
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
