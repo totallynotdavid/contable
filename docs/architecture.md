@@ -233,6 +233,13 @@ range, and status. It reports debit and credit totals by currency and checks
 finalized hashes. The
 [relacion-comprobantes.typ](../reports/relacion-comprobantes.typ) template
 renders the derived CSV; its layout has no verified legacy comparison. Its
+[bimoneda.rs](../src/contabilidad/comprobantes/bimoneda.rs) sibling reuses that
+voucher selection and integrity validation, then emits journal details grouped
+under their persisted MN and US currencies. The
+[comprobantes-bimoneda.typ](../reports/comprobantes-bimoneda.typ) report supports
+complete and two-page modes with one to three signature lines. The native
+journal contract has no required source-currency marker or detail sequence, so
+the report does not pair lines or claim visual parity. Its
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and document references against the native annex and
 document type catalogs. It maps the legacy detail field `DMEDPAG` to the native
