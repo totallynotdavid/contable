@@ -4198,6 +4198,24 @@ then orders movements by voucher date, account, annex, subjournal, and voucher.
 Selection and printed layout remain unverified against a populated legacy
 result.
 
+Build the §8.4.5 bimonetary account statement by annex:
+
+```sh
+contable estado-cuenta anexo-bimoneda states.csv journal.csv accounts.csv \
+  annexes.csv C A1 A9 2025-01-01 2025-12-31 principal > annex-statement.csv
+typst compile --root / --input data=annex-statement.csv \
+  reports/ctanac03.typ annex-statement.pdf
+```
+
+The annex type selects the account group and Table 07 annex names. Annex bounds
+are inclusive text codes; use `-` for an open bound. Date bounds are inclusive
+voucher dates. `principal` prints the voucher description; `movimiento` prints
+the journal memo or glosa. The report includes finalized vouchers, validates
+their hashes, and groups detail by annex and account. It prints account and
+annex totals with MN and US amounts in separate debit and credit columns. It
+does not convert currencies. Legacy filters and printed layout remain partial
+until compared with a populated CTANAC03 result.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
