@@ -658,13 +658,13 @@ fn reported_variance(
     }
 }
 
-fn variance(budget: i128, execution: i128) -> Result<i128, Box<dyn Error>> {
+pub(crate) fn variance(budget: i128, execution: i128) -> Result<i128, Box<dyn Error>> {
     budget
         .checked_sub(execution)
         .ok_or_else(|| "budget variance overflow".into())
 }
 
-fn percent_budget(execution: i128, budget: i128) -> Result<String, Box<dyn Error>> {
+pub(crate) fn percent_budget(execution: i128, budget: i128) -> Result<String, Box<dyn Error>> {
     if budget == 0 {
         return Ok(String::new());
     }
