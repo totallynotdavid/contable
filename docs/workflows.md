@@ -3193,8 +3193,45 @@ adds every selected format code to both balance sections. The CSV and Typst
 report mark this output partial. Notes, date/time, extended company name,
 report-title selection, rubric formulas, official 3.1 layout, and opening-only
 interactions with order accounts remain unimplemented or unverified. CTBALA04 is the separate
-historical/adjusted balance report; its historical, adjustment, and adjusted
-columns are not implemented here.
+historical/adjusted balance report.
+
+Emit the historical and adjusted general balance:
+
+```sh
+contable ctbala04 periods.csv accounts.csv formats.csv balances.csv \
+  2024-03 MN 10 N N dos-columnas N es > balance-historico.csv
+typst compile --root / --input data=/path/to/balance-historico.csv \
+  --input month=2024-03 --input currency=MN --input table=10 \
+  --input mode=dos-columnas --input include-zero=N --input include-order=N \
+  --input page-break-passive=N --input language=es \
+  reports/ctbala04.typ balance-historico.pdf
+```
+
+The `balances.csv` columns are:
+
+```csv
+month,currency,account,historical,adjustment
+2024-03,MN,10101,125.00,0.00
+```
+
+The month must be consolidated. The command selects one currency, month, and
+Table 10 or Table 20 account assignment. It joins each row to the chart of
+accounts and the selected format catalog. `historical` and `adjustment` are
+signed account values supplied by the input CSV. The command rejects a nonzero
+adjustment when the chart does not mark the account `inflation_adjustment=S`.
+It sums both columns by account type and rubric, then sets `adjusted` to their
+sum. Duplicate account rows for the selected month and currency are rejected.
+Rows for other months or currencies are ignored.
+
+Use `S` or `N` for zero rubrics and order accounts. Choose `dos-columnas` or
+`continuo`; a passive-section page break requires continuous mode. Set the
+language to `es` or `en`. Accounts without a matching rubric are omitted.
+
+The supplied data does not establish how CTFACT indices produce the legacy
+adjustment value. This workpaper therefore consumes historical and adjustment
+amounts from CSV rather than calculating inflation adjustments. The output is
+partial; notes, date/time, extended company name, exact legacy account
+selection, and print layout remain unverified.
 
 Emit the accumulated analytical general balance from the standard Table 10 or
 alternate Table 20 account format:
