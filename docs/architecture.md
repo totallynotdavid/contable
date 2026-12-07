@@ -939,6 +939,13 @@ reports monthly debit and credit separately, and calculates net as debit minus
 credit. The original UI does not ask for a year, and opening/month selection,
 zero-month rows, and printed layout remain unverified in
 [ctcuen01.typ](../reports/ctcuen01.typ).
+[ctcuen02.rs](../src/contabilidad/ctcuen02.rs) emits the manual's §8.5.2
+annual movement for one two- or three-digit account. It groups journal rows
+with the selected account prefix, carries subjournals 00 and 92 as opening
+balances, and writes monthly debit, credit, net, and current balance fields.
+The CLI's explicit year and prefix grouping are native choices; opening
+behavior and printed layout remain unverified in
+[ctcuen02.typ](../reports/ctcuen02.typ).
 [ctcuen04.rs](../src/contabilidad/ctcuen04.rs) emits monthly account rows
 with an opening balance, debit, credit, net movement, and carried current
 balance. Subjournal 00 is treated as opening; period selection uses the journal

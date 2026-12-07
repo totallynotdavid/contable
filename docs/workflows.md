@@ -182,6 +182,24 @@ debit minus credit, and carries that balance forward. The manual does not ask
 for a year, and the opening treatment, zero-month rows, account order, and
 printed layout have not been compared with a populated CONCAR result.
 
+Print movement for one two- or three-digit account with CTCUEN02:
+
+```sh
+contable ctcuen02 journal.csv accounts.csv 2025 MN 10 01 12 \
+  > annual-account-movement-2-3.csv
+typst compile --root / \
+  --input data=/path/to/annual-account-movement-2-3.csv \
+  reports/ctcuen02.typ annual-account-movement-2-3.pdf
+```
+
+The report selects one two- or three-digit account, currency, year, and
+inclusive month range. It groups journal rows whose account codes begin with
+the selected code. Subjournals 00 and 92 contribute to opening balance; other
+rows contribute separate debit and credit amounts, net debit minus credit,
+and a carried balance. The manual does not ask for a year. Prefix grouping,
+opening treatment, zero-month rows, and printed layout remain unverified
+without a populated CONCAR output.
+
 Generate the annual net account balance report with CTBALA10:
 
 ```sh
