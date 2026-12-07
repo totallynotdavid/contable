@@ -1241,10 +1241,11 @@ The date and bank-code ranges are inclusive. Use `S` to include the cheque
 concept and `N` to omit it. The report reads `CH_DFECCHE`, `CH_CNUMCTA`,
 `CH_CNUMCHE`, `CH_CNOMCHE`, `CH_CSUBDIA`, `CH_CNUMCOM`, `CH_NIMPOCH`,
 `CH_CCODMON`, `CH_CESTADO`, and `CH_CCONCEP` from the exported cheque table.
-The legacy routine suppresses the concept when `CH_CESTADO` contains `EA`; the
-meaning of that state code remains unknown. The workpaper keeps the raw state
-and source currency code. Legacy state handling and printed layout remain
-partial. The workflow is implemented by
+The recovered routine searches the literal `EA` for the one-character
+`CH_CESTADO` value and suppresses the concept for states `E` and `A`. Their
+meaning remains unknown. The workpaper keeps the raw state and source currency
+code. Legacy state handling and printed layout remain partial. The workflow is
+implemented by
 [ctcheq02.rs](../src/contabilidad/ctcheq02.rs) and
 [ctcheq02.typ](../reports/ctcheq02.typ).
 
@@ -1267,8 +1268,9 @@ in `annexes.csv`. The report reads
 `CH_DFECCHE`, `CH_CNUMCHE`, `CH_CSUBDIA`, `CH_CNUMCOM`, `CH_CNOMCHE`,
 `CH_CCONCEP`, `CH_NIMPOCH`, `CH_CCODMON`, `CH_CVANEXO`, `CH_CCODIGO`, and
 `CH_CESTADO` from the exported cheque table. It skips deleted and undated rows,
-and excludes states containing `EA`, following recovered CTCHEQ09 logic. The
-meaning of `EA`, exact state handling, and printed parity remain unverified.
+and excludes the one-character states `E` and `A`, following the recovered
+`InStr("EA", CH_CESTADO)` condition. Their meaning and exact printed parity
+remain unverified. The Typst report marks this result as partial.
 The workflow is implemented by
 [ctcheq09.rs](../src/contabilidad/ctcheq09.rs) and
 [ctcheq09.typ](../reports/ctcheq09.typ).

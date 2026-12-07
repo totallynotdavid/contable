@@ -52,7 +52,9 @@ emits cheque details and currency totals to CSV. Its
 the state-code behavior and exact layout are unverified.
 [ctcheq09.rs](../src/contabilidad/ctcheq09.rs) joins exported PCH rows with the
 native annex list and writes the creditor report CSV. Its
-[Typst report](../reports/ctcheq09.typ) renders those records.
+[Typst report](../reports/ctcheq09.typ) renders those records and marks parity
+partial. The recovered routine excludes states E and A; their meaning and the
+exact report layout remain unverified.
 
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
