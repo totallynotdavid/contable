@@ -1,0 +1,149 @@
+use crate::{
+    contabilidad::{anexos, plan_de_cuentas},
+    vouchers::{cents, column, deleted},
+};
+use std::{collections::BTreeMap, error::Error, fs, path::Path};
+
+#[derive(Clone)]
+pub(crate) struct Balance {
+    pub(crate) source_row: usize,
+    pub(crate) account: String,
+    pub(crate) account_name: String,
+    pub(crate) annex: String,
+    pub(crate) annex_name: String,
+    pub(crate) usd_prior: i128,
+    pub(crate) usd_current: i128,
+    pub(crate) mn_prior: i128,
+    pub(crate) mn_current: i128,
+}
+
+pub(crate) fn load(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    level: &str,
+    account_start: &str,
+    account_end: &str,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
+    if !matches!(level, "2" | "3") {
+        return Err("balance level must be 2 or 3".into());
+    }
+    if account_start.is_empty()
+        || account_end.is_empty()
+        || account_start.len() > 8
+        || account_end.len() > 8
+        || account_start > account_end
+    {
+        return Err(
+            "account range must be ordered and use codes of at most eight characters".into(),
+        );
+    }
+
+    let account_data = fs::read(accounts_path)?;
+    let account_names = load_account_names(&account_data)?;
+    for account in [account_start, account_end] {
+        if !account_names.contains_key(account) {
+            return Err(format!("unknown account {account}").into());
+        }
+    }
+    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let annex_identities = anexos::load_report_identities(&fs::read(annexes_path)?)?;
+
+    let data = fs::read(balances_path)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "AACUENTA")?;
+    let annex = column(&headers, "AACODANE")?;
+    let annex_type = column(&headers, "AAVANEXO")?;
+    let usd_prior = column(&headers, "AAUSSALAN")?;
+    let usd_current = column(&headers, "AAUSSALDO")?;
+    let mn_prior = column(&headers, "AAMNSALAN")?;
+    let mn_current = column(&headers, "AAMNSALDO")?;
+    let is_deleted = column(&headers, "_deleted")?;
+    let mut rows = Vec::new();
+
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let source_row = index + 2;
+        if deleted(&row[is_deleted])? {
+            continue;
+        }
+        let account_code = row[account].trim();
+        if account_code < account_start || account_code > account_end {
+            continue;
+        }
+        let Some(account_name) = account_names.get(account_code) else {
+            continue;
+        };
+        let Some(account_settings) = settings.get(account_code) else {
+            continue;
+        };
+        if account_settings.balance_level != level {
+            continue;
+        }
+
+        let annex_code = row[annex].trim();
+        let annex_type = row[annex_type].trim();
+        let annex_name = annex_identities
+            .get(&(annex_type.to_owned(), annex_code.to_owned()))
+            .map(|identity| identity.name.as_str())
+            .unwrap_or_default();
+        let balance = Balance {
+            source_row,
+            account: account_code.to_owned(),
+            account_name: account_name.clone(),
+            annex: annex_code.to_owned(),
+            annex_name: annex_name.to_owned(),
+            usd_prior: amount(&row[usd_prior], source_row, "USD prior")?,
+            usd_current: amount(&row[usd_current], source_row, "USD current")?,
+            mn_prior: amount(&row[mn_prior], source_row, "MN prior")?,
+            mn_current: amount(&row[mn_current], source_row, "MN current")?,
+        };
+        if balance.usd_prior != 0
+            || balance.usd_current != 0
+            || balance.mn_prior != 0
+            || balance.mn_current != 0
+        {
+            rows.push(balance);
+        }
+    }
+    rows.sort_by(|left, right| {
+        (&left.account, &left.annex, left.source_row).cmp(&(
+            &right.account,
+            &right.annex,
+            right.source_row,
+        ))
+    });
+    Ok(rows)
+}
+
+fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let mut names = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let account = row[code].trim();
+        let account_name = row[name].trim();
+        if account.is_empty() || account_name.is_empty() {
+            return Err(format!("account row {} has no code or name", index + 2).into());
+        }
+        if names
+            .insert(account.to_owned(), account_name.to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+    Ok(names)
+}
+
+fn amount(value: &str, row: usize, field: &str) -> Result<i128, Box<dyn Error>> {
+    if value.trim().is_empty() {
+        return Ok(0);
+    }
+    cents(value.trim())
+        .map_err(|error| format!("row {row}: invalid {field} balance: {error}").into())
+}
