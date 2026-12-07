@@ -4026,6 +4026,23 @@ date that returns it to zero as its cancellation date. It prints MN and US
 balances in separate rows without conversion. Those interpretations, exact
 legacy bimonetary arithmetic, and printed layout remain unverified.
 
+Filter the CTDOCU03 report by annex type and range for §8.3.3:
+
+```sh
+contable ctdocu03 states.csv journal.csv accounts.csv 2024-03-31 \
+  120000 479999 pendientes-y-cancelados C A0001 A9999 - \
+  annexes.csv document-types.csv > ctdocu03.csv
+typst compile --root / --input data=ctdocu03.csv \
+  reports/ctdocu03.typ ctdocu03.pdf
+```
+
+The command takes the same four document selections as CTDOCU02, plus one
+annex type and an inclusive annex range. It emits the matching document rows
+and totals by annex, account, and currency. The cutoff remains voucher date;
+MN and US values remain separate without conversion. The manual gives the
+filters but does not specify cutoff semantics, bimonetary arithmetic, or exact
+layout. These choices remain partial.
+
 Render either report CSV as a PDF with Typst:
 
 ```sh

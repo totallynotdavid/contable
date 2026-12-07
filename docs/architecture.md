@@ -876,6 +876,10 @@ the CTDOCU02 analytical document selections, reference-annex toggle, and
 document/annex/account totals. Its regularization date and per-currency rows are
 native choices; [ctdocu02.typ](../reports/ctdocu02.typ) marks their parity as
 partial.
+[ctdocu03.rs](../src/contabilidad/documentos_pendientes/ctdocu03.rs) applies
+CTDOCU03 annex-type and inclusive annex-range filters through the shared
+document report engine. [ctdocu03.typ](../reports/ctdocu03.typ) uses the shared
+CSV contract and reports the selected scope.
 [ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
 finalized level-3 balances for Table 94 receivable accounts and groups overdue
 documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)
