@@ -46,6 +46,14 @@ fn optional_path(args: &[std::ffi::OsString], index: usize) -> Option<&Path> {
         .map(Path::new)
 }
 
+fn yes_no(value: &std::ffi::OsStr, option: &str) -> Result<bool, Box<dyn std::error::Error>> {
+    match value.to_str() {
+        Some("S") => Ok(true),
+        Some("N") => Ok(false),
+        _ => Err(format!("{option} must be S or N").into()),
+    }
+}
+
 fn payment_program_context(
     args: &[std::ffi::OsString],
     marker: usize,
@@ -330,6 +338,49 @@ fn emitir_balance_general_doce_meses(
         &args[11].to_string_lossy(),
         &args[12].to_string_lossy(),
         &args[13].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 16 | 17) {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 16 | 17)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(16) {
+        None
+    } else {
+        optional_path(args, 16)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    let include_zero_rubrics = yes_no(&args[11], "include-zero-rubrics")?;
+    let include_order_accounts = yes_no(&args[12], "include-order-accounts")?;
+    let page_break_passive = yes_no(&args[14], "page-break-passive")?;
+    contabilidad::ctbala04::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        include_zero_rubrics,
+        include_order_accounts,
+        &args[13].to_string_lossy(),
+        page_break_passive,
+        &args[15].to_string_lossy(),
         cost_centers,
         annexes,
         document_types,
@@ -4342,6 +4393,8 @@ fn main() {
         && args[2] == "doce-meses"
     {
         emitir_balance_general_doce_meses(&args)
+    } else if matches!(args.len(), 16 | 17 | 19 | 20) && args[1] == "ctbala04" {
+        emitir_ctbala04(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
         && args[2] == "mes-acumulado"
@@ -4620,6 +4673,9 @@ fn main() {
         );
         eprintln!(
             "       contable balance-general doce-meses PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|M 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctbala04 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|N S|N dos-columnas|continuo S|N es|en [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ganancias-perdidas mes-acumulado PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
