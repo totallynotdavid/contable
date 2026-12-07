@@ -1333,6 +1333,30 @@ does not identify their field mapping. Exact field mapping and print layout
 remain partial. See [ctcheq06.rs](../src/contabilidad/ctcheq06.rs) and
 [ctcheq06.typ](../reports/ctcheq06.typ).
 
+Maintain the cheque-voucher field layout:
+
+```sh
+contable export cp1252 /data/FORMATC.DBF > FORMATC.csv
+contable ctcheq04 importar FORMATC.csv > cheque-format.csv
+contable ctcheq04 listar cheque-format.csv NOMCHE
+contable ctcheq04 modificar cheque-format.csv txtNOMCHE row 054 \
+  > cheque-format-updated.csv
+contable ctcheq04 agregar cheque-format-updated.csv txtOBS 056 022 T - 12 V H \
+  "Observación" > cheque-format-new.csv
+contable ctcheq04 eliminar cheque-format-new.csv txtOBS \
+  > cheque-format-clean.csv
+```
+
+The importer skips deleted records and maps `FCAMPO`, `FFILA`, `FCOLUMNA`,
+`FTIPFORM`, `FFORMATO`, `FLONCAM`, `FESTCAM`, `FTIPCAM`, and `FTEXTO` to
+the native CSV columns. `listar` matches a control name or label. `consultar`
+selects one exact control. `modificar` changes one field; use `-` to clear an
+optional value. Rows and columns use three-digit values from `000` to `999`.
+The CSV preserves the state and kind codes without inferring their meaning.
+The manual reserves format changes for a consultant. The formatted cheque
+printer that consumes this layout is not implemented yet.
+See [ctcheq04.rs](../src/contabilidad/ctcheq04.rs).
+
 Generate bank balances for a selected date and currency:
 
 ```sh
