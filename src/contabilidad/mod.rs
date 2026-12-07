@@ -95,6 +95,7 @@ pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;
 pub mod documentos_pendientes;
 pub mod elementos_costo;
+pub mod estado_cuenta_documento;
 pub mod formatos_cuenta;
 pub mod ganancias_perdidas;
 pub mod ganancias_perdidas_analisis;

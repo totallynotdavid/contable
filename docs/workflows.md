@@ -4150,6 +4150,34 @@ not name the date field; this implementation applies it to the due date based
 on the report title. Those choices and the resulting amounts remain partial
 until compared with a populated legacy report.
 
+Build the §8.4.6 account statement by document:
+
+```sh
+contable estado-cuenta documento states.csv journal.csv accounts.csv \
+  annexes.csv document-types.csv FA 000123 FA 000123 120101 120101 \
+  A1 A1 2025-01-01 2025-02-28 principal S S > statement.csv
+typst compile --root / --input data=statement.csv \
+  reports/estado-cuenta-documento.typ statement.pdf
+```
+
+The document bounds are pairs of Table 06 type and document number. Codes and
+numbers keep their text form, including leading zeroes. The account bounds
+select an inclusive chart range and compare account codes as text. Every
+posting account in that range must use the same nonempty annex type. Annex
+bounds are inclusive and compare codes as text; use `-` for an open bound. The
+date bounds are inclusive voucher dates, a native choice because the manual
+does not identify the date field.
+
+`principal` prints the voucher description; `movimiento` prints the journal's
+`memo` or `glosa`. The first `S|N` flag includes annex columns in the PDF; the
+second adds debit and credit totals per document and currency. CSV details
+always retain annex codes and names. The report includes finalized vouchers
+and validates their stored hashes. It omits pending vouchers and keeps MN and
+US amounts separate without conversion. It groups by document type and number,
+then orders movements by voucher date, account, annex, subjournal, and voucher.
+Selection and printed layout remain unverified against a populated legacy
+result.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh
