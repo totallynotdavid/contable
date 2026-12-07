@@ -88,6 +88,7 @@ pub mod parametros_ventas;
 pub mod periodos;
 pub mod plan_de_cuentas;
 pub mod plan_de_cuentas_reportes;
+pub mod ratios;
 pub mod subdiarios;
 pub mod sumas_saldos;
 pub mod tablas_generales;

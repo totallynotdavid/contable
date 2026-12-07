@@ -1977,6 +1977,93 @@ fn emitir_ctlibr101(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::erro
     }
 }
 
+fn emitir_ratios(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let operation = args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned());
+    if operation.as_deref() == Some("emitir") && args.len() >= 12 {
+        return emitir_ratios_workpaper(args);
+    }
+    let output = io::stdout().lock();
+    match operation.as_deref() {
+        Some("crear") if args.len() == 3 => contabilidad::ratios::crear(output),
+        Some("listar") if args.len() == 4 => {
+            contabilidad::ratios::listar(Path::new(&args[3]), output)
+        }
+        Some("consultar") if args.len() == 5 => contabilidad::ratios::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            output,
+        ),
+        Some("agregar") if args.len() == 9 => contabilidad::ratios::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            output,
+        ),
+        Some("modificar-item") if args.len() == 8 => contabilidad::ratios::modificar_item(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            output,
+        ),
+        Some("eliminar") if args.len() == 5 => contabilidad::ratios::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            output,
+        ),
+        Some("eliminar-item") if args.len() == 6 => contabilidad::ratios::eliminar_item(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            output,
+        ),
+        _ => Err("usage: contable ratios crear|listar|consultar|agregar|modificar-item|eliminar|eliminar-item|emitir ...".into()),
+    }
+}
+
+fn emitir_ratios_workpaper(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 12 | 13) {
+        return Err("ratio reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 12 | 13)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = match references {
+        Some(13) => Some(Path::new(&args[12])),
+        Some(12) => None,
+        None if args.len() == 13 => Some(Path::new(&args[12])),
+        None => None,
+        _ => unreachable!(),
+    };
+    let annexes = references.map(|index| Path::new(&args[index + 1]));
+    let document_types = references.map(|index| Path::new(&args[index + 2]));
+    contabilidad::ratios::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctlibr1013(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctlibr1013::emitir(
         Path::new(&args[2]),
@@ -4208,6 +4295,8 @@ fn main() {
         ejecutar_ctmovi12(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
+    } else if args[1] == "ratios" {
+        emitir_ratios(&args)
     } else if args[1] == "ctlibr101" {
         emitir_ctlibr101(&args)
     } else if args.len() == 7 && args[1] == "ctlibr1013" {
