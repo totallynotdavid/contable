@@ -1044,6 +1044,11 @@ omissions and corrections in CSV. It derives the rectified period, calculates
 the total, and keeps status 8/9, voucher sequence, currency, and reference
 fields for the separate 14.1 text generator. The generator and exact legacy
 validation remain open.
+[ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
+the generated monthly sales register in CSV. Its columns preserve the recovered
+57-field `VT_*` table and its document key is type, series, and number. It does
+not generate the monthly register; the field declarations and key are recovered
+from CTREGV11/CTREGV12, while edit parity and legacy output remain unverified.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and

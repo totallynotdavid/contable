@@ -39,6 +39,7 @@ contable journal-check journal.csv accounts.csv
 - Report project budget execution by month and cost-center range with CTPROA05
   and Typst.
 - Maintain additional PLE 14.1 sales records in CSV with CTCPL510.
+- Consult, search, and modify generated sales-register rows with CTREGV12.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
