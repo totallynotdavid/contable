@@ -183,6 +183,13 @@ separate unaffected-account postings, cash IGV and perception postings,
 cancellation and extra journal lines. It rejects mixed document sides and
 currencies while combined posting and per-document conversion behavior remain
 unknown. Deduction postings and legacy output parity remain incomplete.
+[ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
+written by that generator, uses the provider name and RUC snapshots in the
+journal, and renders the monthly purchase report with four manual sort keys
+through [ctcomco1.typ](../reports/ctcomco1.typ).
+The report collapses matching register markers on taxable and unaffected
+detail rows. It derives IGV from the stored subtotal and bases. Per-document
+exchange rates and exact legacy layout remain unavailable.
 [numeracion_comprobantes.rs](../src/contabilidad/numeracion_comprobantes.rs)
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog
