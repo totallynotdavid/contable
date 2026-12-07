@@ -2593,11 +2593,51 @@ fn emitir_ctdocu02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Some(Path::new(&args[11])),
         Some(Path::new(&args[12])),
         contabilidad::documentos_pendientes::ctdocu02::Selection {
+            report_code: "CTDOCU02",
             cutoff_date: &args[5].to_string_lossy(),
             account_start: &args[6].to_string_lossy(),
             account_end: &args[7].to_string_lossy(),
             document_selection,
             include_reference_annex,
+            annex_type_filter: None,
+            annex_start: "-",
+            annex_end: "-",
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctdocu03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let document_selection = match args[8].to_str() {
+        Some("pendientes-contable") => {
+            contabilidad::documentos_pendientes::ctdocu02::DocumentSelection::PendingAccounting
+        }
+        Some("pendientes-regularizar") => {
+            contabilidad::documentos_pendientes::ctdocu02::DocumentSelection::PendingForRegularization
+        }
+        Some("pendientes") => {
+            contabilidad::documentos_pendientes::ctdocu02::DocumentSelection::Pending
+        }
+        Some("pendientes-y-cancelados") => {
+            contabilidad::documentos_pendientes::ctdocu02::DocumentSelection::PendingAndCancelled
+        }
+        _ => return Err("invalid CTDOCU03 document selection".into()),
+    };
+    contabilidad::documentos_pendientes::ctdocu03::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        optional_path(args, 12),
+        Some(Path::new(&args[13])),
+        Some(Path::new(&args[14])),
+        contabilidad::documentos_pendientes::ctdocu03::Selection {
+            cutoff_date: &args[5].to_string_lossy(),
+            account_start: &args[6].to_string_lossy(),
+            account_end: &args[7].to_string_lossy(),
+            document_selection,
+            annex_type: &args[9].to_string_lossy(),
+            annex_start: &args[10].to_string_lossy(),
+            annex_end: &args[11].to_string_lossy(),
         },
         io::stdout().lock(),
     )
@@ -2734,7 +2774,8 @@ const COMPROBANTES_COPIAR_USAGE: &str =
 const DOCUMENTOS_ANTIGUEDAD_USAGE: &str = "contable documentos antiguedad STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES CUTOFF cobrar|pagar MN|US vencidos|por-vencer|ambos ANNEX_START ANNEX_END nombre|cuenta resumen|detalle [COST_CENTERS|-]";
 const DOCUMENTOS_VENCIMIENTO_USAGE: &str = "contable documentos por-vencimiento STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF cobrar|pagar ANNEX_TYPE|- ANNEX_START ANNEX_END DUE_DATE_START DUE_DATE_END [COST_CENTERS|-]";
 const CTVENC02_USAGE: &str = "contable ctvenc02 STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF MN|US mensual|trimestral|anual detalle|resumen cliente|cuenta|cuenta-cliente ANNEX_START ANNEX_END DAYS|- [COST_CENTERS|-]";
-const CTDOCU02_USAGE: &str = "contable ctdocu02 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados REFERENCE_ANNEX:S|N COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
+const CTDOCU02_USAGE: &str = "contable ctdocu02 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados S|N COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
+const CTDOCU03_USAGE: &str = "contable ctdocu03 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados ANNEX_TYPE ANNEX_START ANNEX_END COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -5020,6 +5061,8 @@ fn main() {
         emitir_ctvenc02(&args)
     } else if args.len() == 13 && args[1] == "ctdocu02" {
         emitir_ctdocu02(&args)
+    } else if args.len() == 15 && args[1] == "ctdocu03" {
+        emitir_ctdocu03(&args)
     } else if matches!(args.len(), 16 | 17)
         && args[1] == "documentos"
         && args[2] == "por-vencimiento"
@@ -5349,6 +5392,7 @@ fn main() {
         eprintln!("       {DOCUMENTOS_VENCIMIENTO_USAGE}");
         eprintln!("       {CTVENC02_USAGE}");
         eprintln!("       {CTDOCU02_USAGE}");
+        eprintln!("       {CTDOCU03_USAGE}");
         eprintln!(
             "       contable ctcost30 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END rubro|cuenta S|N [--references ANNEXES DOCUMENT_TYPES]"
         );
