@@ -5186,3 +5186,22 @@ credit-normal and other accounts as debit-normal, and it uses the journal date.
 The manual does not define these calculation details, opening treatment,
 consolidated-voucher selection, account ordering, or the printed layout. The
 report marks parity partial.
+
+## Report budget execution with sign change using CTPRES17
+
+Section 9.5 uses the same month, currency, account depth, cost-center break,
+and rate-day controls as the budget execution report, but displays the balance
+to execute with a negative sign:
+
+```sh
+contable ctpres17 budget.csv journal.csv accounts.csv cost-centers.csv rates.csv \
+  MN 2025-06 2025-06-30 8 S 001 099 1 > ctpres17.csv
+typst compile --root / --input data=ctpres17.csv reports/ctpres17.typ ctpres17.pdf
+```
+
+The command shares CTPRES12's budget and execution selection. It calculates
+the signed balance as execution minus budget and its percentage as that
+balance divided by budget, so an unspent balance is negative. The manual says
+the percentage changes sign but does not define its formula. Account signs,
+journal-date selection, opening treatment, voucher status selection, and
+legacy layout remain unverified; the report marks parity partial.
