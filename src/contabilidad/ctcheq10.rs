@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{collections::HashSet, error::Error, io::Write, path::Path};
 
-const HEADERS: [&str; 13] = [
+const HEADERS: [&str; 11] = [
     "record_type",
     "parity",
     "account",
@@ -14,10 +14,8 @@ const HEADERS: [&str; 13] = [
     "cheque_date",
     "cheque_number",
     "amount",
-    "source_currency",
     "payee_name",
     "state",
-    "filter_account",
 ];
 
 const PARITY: &str = "partial";
@@ -26,7 +24,6 @@ struct Cheque {
     date: String,
     number: String,
     amount: i128,
-    source_currency: String,
     payee_name: String,
     state: String,
 }
@@ -45,14 +42,6 @@ pub fn emit(
         .into_iter()
         .find(|account| account.code == account_code)
         .ok_or_else(|| format!("bank account {account_code} does not exist"))?;
-    if !matches!(account.currency.as_str(), "MN" | "US") {
-        return Err(format!(
-            "bank account {account_code} has unsupported currency {}",
-            account.currency
-        )
-        .into());
-    }
-
     let mut reader = csv::Reader::from_path(cheques_path)?;
     let headers = reader.headers()?.clone();
     let mut unique_headers = HashSet::new();
@@ -67,7 +56,6 @@ pub fn emit(
     let date_column = column(&headers, "CH_DFECCHE")?;
     let number_column = column(&headers, "CH_CNUMCHE")?;
     let amount_column = column(&headers, "CH_NIMPOCH")?;
-    let currency_column = column(&headers, "CH_CCODMON")?;
     let payee_column = column(&headers, "CH_CNOMCHE")?;
     let state_column = column(&headers, "CH_CESTADO")?;
 
@@ -89,7 +77,6 @@ pub fn emit(
             date,
             number: row[number_column].trim().to_owned(),
             amount,
-            source_currency: row[currency_column].trim().to_owned(),
             payee_name: row[payee_column].trim_end().to_owned(),
             state: row[state_column].trim().to_owned(),
         });
@@ -104,7 +91,6 @@ pub fn emit(
     criteria[3] = account.description.clone();
     criteria[4] = account.currency.clone();
     criteria[5] = account.ledger_account.clone();
-    criteria[12] = account.code.clone();
     writer.write_record(criteria)?;
     for cheque in &cheques {
         write_cheque(&mut writer, &account, cheque)?;
@@ -145,10 +131,8 @@ fn write_cheque(
         &cheque.date,
         &cheque.number,
         &amount,
-        &cheque.source_currency,
         &cheque.payee_name,
         &cheque.state,
-        &account.code,
     ])?;
     Ok(())
 }
