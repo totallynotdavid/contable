@@ -32,6 +32,7 @@ pub mod ctarea07;
 pub mod ctarea08;
 pub mod ctbala03;
 pub mod ctbala04;
+pub mod ctbala10;
 pub mod ctbanc01;
 pub mod ctbanc02;
 pub mod ctcheq01;
