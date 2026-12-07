@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 19] = [
+const HEADERS: [&str; 20] = [
     "record_type",
     "scope",
     "account_start",
@@ -21,6 +21,7 @@ const HEADERS: [&str; 19] = [
     "account",
     "account_name",
     "date",
+    "currency",
     "subjournal",
     "voucher",
     "memo",
@@ -418,6 +419,7 @@ fn write_movement(
         movement.account.clone(),
         movement.account_name.clone(),
         movement.date.clone(),
+        movement.currency.clone(),
         movement.subjournal.clone(),
         movement.voucher.clone(),
         movement.memo.clone(),
@@ -443,12 +445,12 @@ fn write_total(
     row[1] = "partial".to_owned();
     row[7] = account.to_owned();
     row[8] = account_name.to_owned();
-    row[13] = money(totals.mn.debit);
-    row[14] = money(totals.mn.credit);
-    row[15] = money(totals.mn.balance);
-    row[16] = money(totals.us.debit);
-    row[17] = money(totals.us.credit);
-    row[18] = money(totals.us.balance);
+    row[14] = money(totals.mn.debit);
+    row[15] = money(totals.mn.credit);
+    row[16] = money(totals.mn.balance);
+    row[17] = money(totals.us.debit);
+    row[18] = money(totals.us.credit);
+    row[19] = money(totals.us.balance);
     writer.write_record(row)?;
     Ok(())
 }

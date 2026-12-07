@@ -3935,7 +3935,8 @@ text file, and legacy field mapping, grouping, and layout remain unverified.
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa
 sources. The report keeps MN and US movements and balances in separate columns.
-Supply `-` for the states path when selecting `movimientos` glosa.
+Each movement also records its source currency. Supply `-` for the states path
+when selecting `movimientos` glosa.
 
 ```sh
 contable libro-mayor-bimoneda journal.csv accounts.csv states.csv \
@@ -3995,3 +3996,21 @@ month must be consolidated, and the balance validator checks the period
 history through it. The manual and recovered form establish the digit choices
 and month range, but do not settle row inclusion, carry-forward treatment,
 signs, or layout, so the output marks parity as partial.
+
+## Emit the CTMAYO05 large-format ledger
+
+Section 7.5.5 selects a currency, inclusive account range, glosa mode, and
+whether to print the report date:
+
+```sh
+contable ctmayo05 journal.csv accounts.csv states.csv MN 101001 129999 ambas S 2025-12-31 > ctmayo05.csv
+typst compile --root / --input data=ctmayo05.csv --input currency=MN --input glosa=ambas reports/ctmayo05.typ ctmayo05.pdf
+```
+
+Use `principal`, `movimientos`, or `ambas`. The principal glosa comes from
+the voucher state file; the movement glosa comes from journal rows. Pass `-`
+for the states file when selecting movement glosas only. Use `N -` to omit
+the date, or `S YYYY-MM-DD` to print the supplied date. The ledger includes
+all selected journal rows and calculates a running balance in the selected
+currency. Exact columns, ordering, date defaults, and legacy parity remain
+unverified, so the report marks itself partial.

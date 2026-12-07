@@ -687,6 +687,10 @@ selection, signs, and layout as unverified.
 balances by 2-, 3-, or full-account digits across a selected month range and
 currency. Its Typst report marks period selection, balance treatment, and
 layout parity as partial.
+[ctmayo05.rs](../src/contabilidad/ctmayo05.rs) emits the section 7.5.5
+single-currency large-format ledger. It reuses the validated CTMAYO01 journal
+selection and supports principal, movement, or both glosas, plus an optional
+report date.
 [tabla-cierre.typ](../reports/tabla-cierre.typ) renders the configured closing
 rules from the `asientos-cierre listar` output.
 [anexos.typ](../reports/anexos.typ) renders the native annex list.

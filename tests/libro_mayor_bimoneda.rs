@@ -87,6 +87,10 @@ fn emits_and_renders_mn_and_us_balances_through_the_cli() {
     let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
     let headers = reader.headers().unwrap().clone();
     let account = headers.iter().position(|value| value == "account").unwrap();
+    let transaction_currency = headers
+        .iter()
+        .position(|value| value == "currency")
+        .unwrap();
     let record_type = headers
         .iter()
         .position(|value| value == "record_type")
@@ -113,6 +117,8 @@ fn emits_and_renders_mn_and_us_balances_through_the_cli() {
         .filter(|row| row.get(record_type) == Some("movement") && row.get(account) == Some("101"))
         .collect::<Vec<_>>();
     assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].get(transaction_currency), Some("MN"));
+    assert_eq!(rows[1].get(transaction_currency), Some("US"));
     assert_eq!(rows[0].get(mn_debit), Some("100.00"));
     assert_eq!(rows[0].get(mn_balance), Some("100.00"));
     assert_eq!(rows[0].get(us_balance), Some("0.00"));
