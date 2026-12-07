@@ -122,14 +122,31 @@ The recovered 2027 menu names this workflow CTAREA08; the supplied 2023 menu
 uses CTAREA04 for its area-account entry. The account ordering, legacy signs,
 status filtering, and report layout remain unverified.
 
-List pending documents by area with CTAREA06:
+List area account movements with CTAREA06:
 
 ```sh
 contable ctarea06 states.csv journal.csv accounts.csv areas.csv annexes.csv \
+  2024-02-01 2024-02-28 MN 001 099 area-cuenta-anexo ambas \
+  > area-account-statement.csv
+typst compile --root / --input data=/path/to/area-account-statement.csv \
+  reports/ctarea06.typ area-account-statement.pdf
+```
+
+The statement filters by the inclusive voucher-date range, selected currency,
+and inclusive area range. It includes journal rows for accounts marked as
+requiring an area and supports the manual's three subtotal groups and three
+glosa choices. Its range balance starts at zero. The manual does not specify
+opening balance, signs, sort order, or exact subtotal calculations, so those
+remain unverified.
+
+List pending documents by area with CTAREA07:
+
+```sh
+contable ctarea07 states.csv journal.csv accounts.csv areas.csv annexes.csv \
   document-types.csv 2024-02-01 2024-02-28 MN 001 099 \
   area-cuenta-anexo ambas - > pending-by-area.csv
 typst compile --root / --input data=pending-by-area.csv \
-  reports/ctarea06.typ pending-by-area.pdf
+  reports/ctarea07.typ pending-by-area.pdf
 ```
 
 The manual screenshot gives subtotal choices `area-cuenta-anexo`,
@@ -139,7 +156,10 @@ computes balance-level-3 document balances from finalized journal rows through
 the final date. Rows in the date range use voucher dates; an opening balance
 before the start date carries into each document's running balance. Principal
 glosa comes from voucher descriptions in `states.csv`; movement glosa comes
-from journal memos. `-` means no cost-center catalog is needed.
+from journal memos. `-` means no cost-center catalog is needed. The recovered
+2027 CTAREA07 form also asks for annex type, account range, and exercise; this
+implementation follows the older manual's selection and does not apply those
+additional filters.
 
 The manual does not name the date field or describe how it computes pending
 balances. Voucher-date filtering, balance-level-3 grouping, and opening balance
