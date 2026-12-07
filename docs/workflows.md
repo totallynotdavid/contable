@@ -4273,6 +4273,31 @@ annex totals with MN and US amounts in separate debit and credit columns. It
 does not convert currencies. Legacy filters and printed layout remain partial
 until compared with a populated CTANAC03 result.
 
+Emit the CTANAC02 statement by annex, cost center, and account:
+
+```sh
+contable export cp1252 /data/CTG01.DBF > CTG.csv
+contable tablas-generales emitir CTG.csv 04 > cost-titles.csv
+contable ctanac02 states.csv journal.csv accounts.csv annexes.csv \
+  cost-centers.csv cost-titles.csv C A0001 01 010 019 60000 69999 \
+  2025-01-01 2025-12-31 principal > ctanac02.csv
+typst compile --root / --input data=ctanac02.csv \
+  reports/ctanac02.typ ctanac02.pdf
+```
+
+The command selects one annex, a Table 04 cost title, inclusive cost-center
+and account ranges, voucher dates, and principal or movement glosa. It includes
+finalized hash-verified vouchers with the selected annex type. Debits are
+positive and credits negative in separate MN and US amount columns. Rows sort
+by annex, cost center, account, document date, voucher, and detail sequence;
+the report shows account, center, and grand totals. Voucher date controls the
+range while document date appears in the detail, following the recovered
+CTANAC02 handler. Recovered code does not show how the Table 04 title selects
+center codes, so this command validates and displays the title while filtering
+the entered center range. Amount mapping, subtotal rules, and printed layout
+remain partial pending comparison with populated legacy output (manual
+§8.4.7, p.407).
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh

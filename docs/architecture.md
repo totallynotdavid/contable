@@ -927,6 +927,14 @@ single-currency and §8.4.5 bimonetary account statements by annex and account.
 It selects finalized journal detail and preserves the requested native
 currency. [ctanac03.typ](../reports/ctanac03.typ) renders either currency mode;
 the date basis and legacy calculations remain unverified.
+[ctanac02.rs](../src/contabilidad/ctanac02.rs) builds the §8.4.7 statement for
+one annex, a Table 04 cost title, cost-center and account ranges, and voucher
+dates. It reads finalized journal rows, selects principal or movement glosa,
+prints signed MN and US amounts separately, and totals by account and center.
+The title-to-center-code rule, native amount mapping, subtotal behavior, and
+printed layout remain unverified against a populated legacy result.
+[ctanac02.typ](../reports/ctanac02.typ) renders the statement with its filters,
+totals, and partial-parity notice.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
