@@ -4423,6 +4423,31 @@ recovered form exposes date and account bounds. The exact mode formulas,
 opening balances, order, and printed layout remain unknown. The CSV and Typst
 report mark parity partial until populated legacy output can be compared.
 
+Build the §8.4.16 wide reference-annex statement:
+
+```sh
+contable ctanre03 states.csv journal.csv accounts.csv annexes.csv \
+  C A1 A9 2025-01-01 2025-12-31 120101 129999 movimiento > ctanre03.csv
+typst compile --root . --input data=ctanre03.csv \
+  reports/ctanre03.typ ctanre03.pdf
+```
+
+Select the reference-annex type, inclusive annex and account ranges, inclusive
+voucher-date range, and `principal` or `movimiento` glosa. The account's
+`reference_annex_type` must match the selected type. Principal glosa comes from
+`description` in `states.csv`; movement glosa comes from journal `memo` or
+`glosa`. The report carries annex, document, and cost-center fields when the
+journal supplies them. It includes finalized, hash-verified vouchers and keeps
+MN and US debit and credit amounts separate, without a net balance.
+
+The manual says this format shows charges and credits instead of a net total.
+The recovered CTANRE03 handler indexes by reference-annex type, annex, and
+voucher date; its printed heading includes account, voucher date, annex,
+document, cost center, glosa, and MN/US debit and credit columns. Contable
+groups selected rows by reference annex and account, then adds subtotals.
+Those totals, ordering, and exact Typst layout have not been compared with
+populated legacy output, so parity remains partial.
+
 Emit the §8.4.13 daily-balance account statement:
 
 ```sh
