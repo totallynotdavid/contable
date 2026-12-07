@@ -651,6 +651,11 @@ legacy layout remain unverified.
 balance workpaper by currency and the manual's Include Order Accounts option.
 [ctlibr317.typ](../reports/ctlibr317.typ) renders the Format 3.17 account
 balances and totals; official grouping and layout parity remain unverified.
+[ctlibr316.rs](../src/contabilidad/ctlibr316.rs) reads yearly capital settings
+and shareholder rows, then joins them to consolidated account 50 balances for
+annex type `A`. [ctlibr316.typ](../reports/ctlibr316.typ) shows the configured
+share counts, share type, identity, and ledger balance; legacy allocation and
+report composition remain unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The

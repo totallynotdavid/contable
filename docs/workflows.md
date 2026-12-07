@@ -786,6 +786,34 @@ the selected month and currency. Set Include Order Accounts to `S` to retain
 chart accounts of type `O`, or `N` to omit them. The manual documents these
 filters; official grouping and presentation parity remain partial.
 
+Maintain the Format 3.16 yearly capital details as CSV and emit the report:
+
+```csv
+year,nominal_value_per_share,shares_subscribed,shares_paid,shareholder_count
+2025,10.00,1000,800,2
+```
+
+```csv
+annex_code,share_type,share_count
+SH001,01,600
+SH002,02,400
+```
+
+```sh
+contable ctlibr316 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  capital.csv shareholders.csv share-types.csv 2025 MN \
+  --references annexes.csv document-types.csv > libro-inventarios-3-16.csv
+typst compile --root / --input data=libro-inventarios-3-16.csv \
+  --input year=2025 --input currency=MN --input company="Example Company" \
+  reports/ctlibr316.typ libro-inventarios-3-16.pdf
+```
+
+`share-types.csv` contains `code,name` rows for Table L4. Shareholder codes
+must resolve to annex type `A`; account 50 ledger accounts must also use annex
+type `A`. The report lists configured shares and the matching cumulative
+ledger balance per shareholder. Legacy allocation and exact report composition
+remain partial.
+
 Summarize one subjournal by account, annex, and optional cost center with
 CTDIAR06:
 
