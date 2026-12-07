@@ -729,6 +729,31 @@ control, so this command uses the regular company name and emits worker detail.
 Worker-annex assignment, sign, document mapping, zero-balance selection, and
 legacy presentation remain partial.
 
+Configure the Format 3.15 account level and emit its workpaper:
+
+```csv
+account,level
+491101,2
+491102,3
+```
+
+```sh
+contable ctlibr315 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  deferred-gains-accounts.csv 2025-03 MN \
+  --references annexes.csv document-types.csv > libro-inventarios-3-15.csv
+typst compile --root / --input data=libro-inventarios-3-15.csv \
+  --input month=2025-03 --input currency=MN \
+  --input company="Example Company" \
+  reports/ctlibr315.typ libro-inventarios-3-15.pdf
+```
+
+Each configured account uses Level `2` for cumulative account totals or Level
+`3` for cumulative balances grouped by configured annex, document type, and
+document number. Configuration rows must name account 49 codes; Level 3
+accounts must have an annex type. The manual establishes these two levels but
+does not specify document key composition, balance signs, zero-balance
+selection, ordering, or report layout. These remain partial.
+
 Summarize the journal by subjournal and account prefix with CTDIAR04:
 
 ```sh

@@ -642,6 +642,11 @@ calculation for account 47 and labels its detail rows as worker benefits.
 [ctlibr314.typ](../reports/ctlibr314.typ) renders worker identity and account
 totals. Worker-annex assignment, signs, row order, and legacy layout remain
 unverified.
+[ctlibr315.rs](../src/contabilidad/ctlibr315.rs) reads account/level settings
+for Format 3.15 and emits account-level balances for Level 2 or annex/document
+balances for Level 3. [ctlibr315.typ](../reports/ctlibr315.typ) renders the
+configured workpaper; document grouping, signs, zero-balance selection, and
+legacy layout remain unverified.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
