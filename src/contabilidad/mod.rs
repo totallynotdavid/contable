@@ -83,6 +83,7 @@ pub mod honorarios;
 pub mod honorarios_pensiones;
 mod libro_inventarios_auxiliares;
 pub mod libro_mayor;
+pub mod libro_mayor_bimoneda;
 pub mod numeracion_comprobantes;
 pub mod parametros_ventas;
 pub mod periodos;

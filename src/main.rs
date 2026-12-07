@@ -2090,6 +2090,47 @@ fn emitir_elementos_costo(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
     )
 }
 
+fn emitir_libro_mayor_bimoneda(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 10 | 11) {
+        return Err("ledger reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 10 | 11)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = match references {
+        Some(11) => Some(Path::new(&args[10])),
+        Some(10) => None,
+        None if args.len() == 11 => Some(Path::new(&args[10])),
+        None => None,
+        _ => unreachable!(),
+    };
+    let annexes = references.map(|index| Path::new(&args[index + 1]));
+    let document_types = references.map(|index| Path::new(&args[index + 2]));
+    let states = (args[4] != "-").then(|| Path::new(&args[4]));
+    contabilidad::libro_mayor_bimoneda::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        states,
+        cost_centers,
+        annexes,
+        document_types,
+        contabilidad::libro_mayor_bimoneda::Selection {
+            account_start: &args[5].to_string_lossy(),
+            account_end: &args[6].to_string_lossy(),
+            glosa: &args[7].to_string_lossy(),
+            print_date: &args[8].to_string_lossy(),
+            report_date: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_balance_comprobacion_nivel(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -4003,6 +4044,8 @@ fn main() {
             optional_path(&args, 6),
             io::stdout().lock(),
         )
+    } else if args.len() >= 10 && args[1] == "libro-mayor-bimoneda" {
+        emitir_libro_mayor_bimoneda(&args)
     } else if (args.len() == 4 || args.len() == 5)
         && args[1] == "centros-costo"
         && args[2] == "listar"
