@@ -4692,13 +4692,13 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 8 && args[1] == "areas" && args[2] == "acumulado-anual" {
-        contabilidad::areas_acumulado_anual::emitir(
+    } else if args.len() == 7 && args[1] == "ctarea05" {
+        contabilidad::ctarea05::emitir(
+            Path::new(&args[2]),
             Path::new(&args[3]),
-            Path::new(&args[4]),
+            &args[4].to_string_lossy(),
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if matches!(args.len(), 4 | 5) && args[1] == "tablas-generales" && args[2] == "emitir" {
@@ -4891,8 +4891,18 @@ fn main() {
         eprintln!(
             "       contable ctcost09 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END mensual|acumulado [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       contable ctarea05 JOURNAL.csv AREAS.csv YYYY MM MN|US");
         eprintln!(
-            "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv | contable areas asignar-grupo AREAS.csv GROUPS.csv AREA_CODE GROUP_CODE|- | contable areas acumulado-anual JOURNAL.csv AREAS.csv YYYY MM MN|US | contable areas listar AREAS.csv [QUERY] | contable areas agregar AREAS.csv CODE NAME | contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
+            "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv"
+        );
+        eprintln!(
+            "       contable areas asignar-grupo AREAS.csv GROUPS.csv AREA_CODE GROUP_CODE|-"
+        );
+        eprintln!(
+            "       contable areas listar AREAS.csv [QUERY] | contable areas agregar AREAS.csv CODE NAME"
+        );
+        eprintln!(
+            "       contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
         );
         eprintln!("       contable ctarea01 JOURNAL AREAS DATE_START DATE_END MN|US");
         eprintln!(

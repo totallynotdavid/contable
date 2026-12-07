@@ -8,11 +8,11 @@
 #if rows.len() < 3 { panic("The CSV needs a header, criteria row, and grand total") }
 #let headings = rows.first()
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
-  panic("CSV columns do not match the annual area report")
+  panic("CSV columns do not match CTAREA05")
 }
 #let criteria = rows.at(1)
 #if criteria.len() != headings.len() or criteria.at(0) != "criteria" or criteria.at(8) != "partial" {
-  panic("The annual area criteria row is missing")
+  panic("The CTAREA05 criteria row is missing")
 }
 #let year = criteria.at(1)
 #let month = criteria.at(2)
@@ -24,10 +24,10 @@
 #let records = rows.slice(2).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   if row.at(0) != "area_total" and row.at(0) != "grand_total" {
-    panic("Invalid annual area record type")
+    panic("Invalid CTAREA05 record type")
   }
   if row.at(1) != year or row.at(2) != month or row.at(3) != currency or row.at(8) != "partial" {
-    panic("Annual area row does not match the criteria")
+    panic("CTAREA05 row does not match the criteria")
   }
   if row.at(6).match(amount-pattern) == none or row.at(7).match(amount-pattern) == none {
     panic("Invalid annual area amount")
@@ -39,12 +39,12 @@
 })
 #let area-rows = records.filter(row => row.at(0) == "area_total")
 #let grand-rows = records.filter(row => row.at(0) == "grand_total")
-#if grand-rows.len() != 1 { panic("The annual area report needs one grand total") }
+#if grand-rows.len() != 1 { panic("The CTAREA05 report needs one grand total") }
 #let grand-total = grand-rows.first()
-#set document(title: "Acumulado anual por área")
+#set document(title: "Acumulado anual por área · CTAREA05")
 #set page(paper: "a4", numbering: "1", margin: (x: 1.5cm, y: 1.5cm))
 #set text(size: 9pt)
-#align(center)[#text(size: 14pt, weight: "bold")[Acumulado anual por área]]
+#align(center)[#text(size: 14pt, weight: "bold")[Acumulado anual por área · CTAREA05]]
 #align(center)[Ejercicio: #year · Mes límite: #month · Moneda: #currency]
 #v(8pt)
 #if area-rows.len() == 0 {

@@ -1,6 +1,5 @@
 pub mod anexos;
 pub mod areas;
-pub mod areas_acumulado_anual;
 pub mod asientos_apertura;
 pub mod asientos_cierre;
 pub mod asientos_diferencia_cambio;
@@ -18,6 +17,7 @@ pub mod consolidacion;
 pub mod ctarea01;
 pub mod ctarea02;
 pub mod ctarea03;
+pub mod ctarea05;
 pub mod ctarea08;
 pub mod ctbala03;
 pub mod ctbala04;

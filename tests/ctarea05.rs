@@ -7,7 +7,7 @@ use std::{
 
 fn workdir() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "contable-areas-annual-{}-{}",
+        "contable-ctarea05-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -30,7 +30,7 @@ fn compile(data: &Path, pdf: &Path) -> Output {
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
         .arg(format!(
-            "{}/reports/areas-acumulado-anual.typ",
+            "{}/reports/ctarea05.typ",
             env!("CARGO_MANIFEST_DIR")
         ))
         .arg(pdf)
@@ -73,8 +73,7 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
     .unwrap();
 
     let result = cli(&[
-        "areas",
-        "acumulado-anual",
+        "ctarea05",
         journal.to_str().unwrap(),
         areas.to_str().unwrap(),
         "2025",
@@ -141,8 +140,7 @@ fn rejects_invalid_periods_and_unknown_areas() {
     .unwrap();
 
     let invalid_month = cli(&[
-        "areas",
-        "acumulado-anual",
+        "ctarea05",
         journal.to_str().unwrap(),
         areas.to_str().unwrap(),
         "2025",
@@ -153,8 +151,7 @@ fn rejects_invalid_periods_and_unknown_areas() {
     assert!(String::from_utf8_lossy(&invalid_month.stderr).contains("month limit"));
 
     let unknown_area = cli(&[
-        "areas",
-        "acumulado-anual",
+        "ctarea05",
         journal.to_str().unwrap(),
         areas.to_str().unwrap(),
         "2025",
