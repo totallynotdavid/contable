@@ -704,6 +704,11 @@ sections. Opening-only mode reads January subjournal 00 balances; its
 interaction with order accounts remains unverified. The report marks rubric
 formulas and legacy layout as partial. CTBALA04 is a separate
 historical/adjusted report.
+[ctbala04.rs](../src/contabilidad/ctbala04.rs) groups supplied historical and
+ACM adjustment values by the selected Table 10 or Table 20 rubric. It computes
+the adjusted column by adding the supplied values. The
+[Typst report](../reports/ctbala04.typ) renders the two print modes and order
+accounts. CTFACT adjustment calculation and legacy value parity remain open.
 [balance_general_analitico.rs](../src/contabilidad/balance_general_analitico.rs)
 joins cumulative account balances to the selected Table 10 or Table 20 account
 format and emits a CSV workpaper. Its Typst template
