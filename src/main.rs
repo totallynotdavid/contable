@@ -2695,6 +2695,22 @@ fn emitir_ctdocu04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctdocu10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdocu10::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctdocu10::Selection {
+            level: &args[5].to_string_lossy(),
+            account_start: &args[6].to_string_lossy(),
+            account_end: &args[7].to_string_lossy(),
+            page_by_account: &args[8].to_string_lossy(),
+            print_datetime: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdocu16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let document_selection = match args[8].to_str() {
         Some("pendientes-contable") => {
@@ -2863,6 +2879,8 @@ const CTDOCU02_USAGE: &str = "contable ctdocu02 STATES JOURNAL ACCOUNTS AS_OF AC
 const CTDOCU03_USAGE: &str = "contable ctdocu03 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados ANNEX_TYPE ANNEX_START ANNEX_END COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
 const CTDOCU16_USAGE: &str = "contable ctdocu16 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
 const CTDOCU04_USAGE: &str = "contable ctdocu04 JOURNAL ACCOUNTS STATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- DATE_START DATE_END ACCOUNT_START ACCOUNT_END cuenta|cuenta-anexo principal|movimientos|ambas S|N S|N ANNEX_START ANNEX_END";
+const CTDOCU10_USAGE: &str =
+    "contable ctdocu10 CTANAR ACCOUNTS ANNEXES 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -5154,6 +5172,8 @@ fn main() {
         emitir_ctdocu03(&args)
     } else if args.len() == 18 && args[1] == "ctdocu04" {
         emitir_ctdocu04(&args)
+    } else if args.len() == 10 && args[1] == "ctdocu10" {
+        emitir_ctdocu10(&args)
     } else if args.len() == 12 && args[1] == "ctdocu16" {
         emitir_ctdocu16(&args)
     } else if matches!(args.len(), 16 | 17)
@@ -5490,6 +5510,7 @@ fn main() {
         eprintln!("       {CTDOCU02_USAGE}");
         eprintln!("       {CTDOCU03_USAGE}");
         eprintln!("       {CTDOCU04_USAGE}");
+        eprintln!("       {CTDOCU10_USAGE}");
         eprintln!("       {CTDOCU16_USAGE}");
         eprintln!(
             "       contable ctcost30 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END rubro|cuenta S|N [--references ANNEXES DOCUMENT_TYPES]"

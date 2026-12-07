@@ -55,6 +55,7 @@ pub mod ctdiar03;
 pub mod ctdiar04;
 pub mod ctdiar06;
 pub mod ctdocu04;
+pub mod ctdocu10;
 pub mod ctdocu13;
 pub mod ctgyp03;
 pub mod ctgyp13;
