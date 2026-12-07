@@ -814,6 +814,12 @@ ACM adjustment values by the selected Table 10 or Table 20 rubric. It computes
 the adjusted column by adding the supplied values. The
 [Typst report](../reports/ctbala04.typ) renders the two print modes and order
 accounts. CTFACT adjustment calculation and legacy value parity remain open.
+[ctbala10.rs](../src/contabilidad/ctbala10.rs) emits the annual net-account
+balance workpaper for a currency, account range, month range, and account-prefix
+break. It carries signed journal amounts into month-end balances and supports
+the recovered decimal, spacing, and percentage controls. The percentage
+formulas and opening-balance treatment are native choices pending comparison;
+[ctbala10.typ](../reports/ctbala10.typ) keeps that parity status visible.
 [balance_general_analitico.rs](../src/contabilidad/balance_general_analitico.rs)
 joins cumulative account balances to the selected Table 10 or Table 20 account
 format and emits a CSV workpaper. Its Typst template

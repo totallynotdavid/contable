@@ -182,6 +182,23 @@ debit minus credit, and carries that balance forward. The manual does not ask
 for a year, and the opening treatment, zero-month rows, account order, and
 printed layout have not been compared with a populated CONCAR result.
 
+Generate the annual net account balance report with CTBALA10:
+
+```sh
+contable ctbala10 journal.csv accounts.csv MN 101101 799999 2025-01 2025-12 \
+  0 S vertical 1 "Movimiento neto de cuentas" > annual-net-account.csv
+typst compile --root / --input data=/path/to/annual-net-account.csv \
+  reports/ctbala10.typ annual-net-account.pdf
+```
+
+The report keeps journal amounts through each selected month, groups by the
+selected account prefix, and emits the month-end net balance. The CSV preserves
+cents; `S` or `N` controls only displayed decimals. Vertical percentages use
+the net total for the month; horizontal percentages use each account's total
+over the selected months. The recovered form also exposes spacing and a title.
+Opening balances, status filters, the legacy grouping and percentage formulas,
+and printed layout still need comparison with populated CONCAR output.
+
 Prepare the monthly area income-and-expense workpaper:
 
 ```sh

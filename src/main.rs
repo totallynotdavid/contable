@@ -413,6 +413,27 @@ fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbala10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let decimals = yes_no(&args[10], "decimals")?;
+    contabilidad::ctbala10::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        contabilidad::ctbala10::Selection {
+            currency: &args[4].to_string_lossy(),
+            account_start: &args[5].to_string_lossy(),
+            account_end: &args[6].to_string_lossy(),
+            month_start: &args[7].to_string_lossy(),
+            month_end: &args[8].to_string_lossy(),
+            break_digits: &args[9].to_string_lossy(),
+            decimals,
+            percentage_mode: &args[11].to_string_lossy(),
+            spacing: &args[12].to_string_lossy(),
+            title: &args[13].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ganancias_perdidas_mes_acumulado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3167,6 +3188,7 @@ const CTDOCU18_USAGE: &str = "contable ctdocu18 STATES|- JOURNAL ACCOUNTS COST_C
 const CTDOCU21_USAGE: &str = "contable ctdocu21 STATES JOURNAL ACCOUNTS ANNEXES ACCOUNT S|N ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento|ambas S|N";
 const CTCUEN01_USAGE: &str =
     "contable ctcuen01 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
+const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -5263,6 +5285,8 @@ fn main() {
         emitir_ctbala03(&args)
     } else if args.len() == 14 && args[1] == "ctbala04" {
         emitir_ctbala04(&args)
+    } else if args.len() == 14 && args[1] == "ctbala10" {
+        emitir_ctbala10(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
         && args[2] == "mes-acumulado"
@@ -5669,6 +5693,7 @@ fn main() {
         eprintln!(
             "       contable ctbala04 PERIODS ACCOUNTS FORMATS BALANCES YYYY-MM MN|US 10|20 S|N S|N dos-columnas|continuo S|N es|en"
         );
+        eprintln!("       {CTBALA10_USAGE}");
         eprintln!(
             "       contable ganancias-perdidas mes-acumulado PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
