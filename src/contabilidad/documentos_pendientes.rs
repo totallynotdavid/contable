@@ -10,6 +10,7 @@ use std::{
     path::Path,
 };
 
+pub mod ctdocu02;
 pub mod ctvenc02;
 
 #[derive(Clone, Default)]
