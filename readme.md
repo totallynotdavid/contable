@@ -26,6 +26,8 @@ contable journal-check journal.csv accounts.csv
 - Emit annex and cost-center statements with Typst.
 - Emit account statements by reference annex with Typst.
 - Emit annual reference-annex, cost-center, and account workpapers with Typst.
+- Graph selected financial-statement accounts or rubrics by period with
+  CTGRAF01.
 - Emit account-level statements by balance level with Typst.
 - Emit columnar annex/account balances in MN, US, or both with Typst.
 - Report configured automatic account activity by annex with running balances.

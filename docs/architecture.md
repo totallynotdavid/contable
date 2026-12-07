@@ -951,6 +951,13 @@ with an opening balance, debit, credit, net movement, and carried current
 balance. Subjournal 00 is treated as opening; period selection uses the journal
 date. Opening recognition, status filtering, signs, and exact presentation
 remain partial in [ctcuen04.typ](../reports/ctcuen04.typ).
+[ctgraf01.rs](../src/contabilidad/ctgraf01.rs) builds the manual's financial
+graph workpaper from selected accounts or primary format rubrics. It validates
+the selected closing month, then emits cumulative signed Balance General values
+or signed period movements for P&L function/nature. The Typst report renders a
+2D sparkline or relative bars; pie charts, 3D charts, interactive simulation,
+account-sign formulas, opening rules, and legacy presentation remain
+unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency

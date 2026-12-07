@@ -232,6 +232,33 @@ entry and carries all earlier signed journal amounts into the first selected
 month. Voucher-date selection, handling of other opening/adjustment journals,
 status filtering, and exact printed layout remain unverified against CONCAR.
 
+Prepare a financial graph workpaper with CTGRAF01:
+
+```csv
+code,invert
+101101,N
+201101,S
+```
+
+```sh
+contable ctgraf01 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv graph-series.csv 2025-01 2025-12 MN balance account monthly bar \
+  "Saldos seleccionados" "Mes" "Importe" none > financial-graph.csv
+typst compile --root / --input data=/path/to/financial-graph.csv \
+  reports/ctgraf01.typ financial-graph.pdf
+```
+
+The selection file accepts one to six account or rubric codes and an `invert`
+flag (`S` or `N`) per row. Balance General accepts annual, monthly, or daily
+periods; function and nature results accept annual or monthly periods. Account
+mode reads account codes. Rubric mode reads primary Table 10, 11, or 13 codes.
+The report shows cumulative signed balances for Balance General and signed
+period movements for function or nature. `thousands` scales displayed values;
+`line` and `bar` choose a sparkline or relative bar view. The manual's pie and
+3D options and interactive simulations are not implemented. Account signs,
+opening treatment, period formulas, and visual parity remain unverified against
+populated CONCAR output.
+
 Prepare the monthly area income-and-expense workpaper:
 
 ```sh
