@@ -1118,3 +1118,12 @@ detail, and budget currency conversion. Its
 [Typst report](../reports/ctpres15.typ) marks parity partial because account
 signs, voucher selection, variance and conversion rules, and legacy layout
 remain unverified.
+[ctpres16.rs](../src/contabilidad/ctpres16.rs) builds the §9.7 analytical
+budget workpaper through an inclusive month limit and account range. It groups
+the results as summary, summary/detail, or account detail and emits prior,
+current-month, and accumulated execution alongside budget and remaining
+balance. Its [Typst report](../reports/ctpres16.typ) marks parity partial
+because account signs, voucher selection, budget and conversion rules, and
+legacy layout remain unverified. The native workpaper sums all income-budget
+statement formats by account because the recovered form has no format
+selector; the legacy behavior is unknown.

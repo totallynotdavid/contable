@@ -5262,3 +5262,30 @@ monthly budget and journal amounts, their variance, and execution as a share of
 budget. Its CSV and Typst output mark parity partial. The legacy account signs,
 consolidated-voucher selection, annual accumulation, conversion precision,
 variance formula, and printed layout remain unverified.
+
+## Report analytical budget execution with CTPRES16
+
+Section 9.7 compares budget and journal execution through an inclusive month
+limit and an account range. It supports summary, summary with detail, and
+detailed output, with account levels and break digits selected for the view:
+
+```sh
+contable ctpres16 budget.csv journal.csv accounts.csv rates.csv \
+  MN 2025-06 2025-06-30 auto detail 2 2 3 600000 699999 N \
+  "Gastos administrativos" "Área de soporte" > ctpres16.csv
+typst compile --root / --input data=ctpres16.csv \
+  reports/ctpres16.typ ctpres16.pdf
+```
+
+Pass `-` for an unused rate file or rate date. Select `income` or
+`cost-center` when the budget file contains both bases; `auto` accepts a file
+with only one. The workpaper shows the budget accumulated through the limit,
+execution before the limit month, execution in that month, execution total,
+remaining budget, and execution as a percentage of budget. If the currencies
+differ, the command converts budget amounts with the selected daily sale rate.
+For `income` budgets, rows from each stored statement format are summed by
+account because the recovered CTPRES16 form has no statement-format selector.
+The CSV and Typst report mark parity partial: that aggregation choice, journal
+date and opening-balance treatment, account signs, selection of finalized
+vouchers, budget and conversion rules, positive-balance behavior, and printed
+layout still need comparison with a populated legacy result.

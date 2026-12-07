@@ -34,6 +34,7 @@ contable journal-check journal.csv accounts.csv
 - Report monthly budgets in MN or US with CTPRES13 and Typst.
 - Compare budget execution with CTPRES12 and CTPRES17, and compare execution
   by function or nature with CTPRES15; all have Typst reports.
+- Report analytical budget execution with CTPRES16 and Typst.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
