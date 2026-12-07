@@ -926,6 +926,13 @@ inclusive annex range, carries finalized balances before the date range into
 each annex opening, and prints separate MN and US running balances. The
 [Typst report](../reports/ctdocu21.typ) marks the glosa mapping, balance signs,
 legacy order, and layout partial.
+[ctcuen01.rs](../src/contabilidad/ctcuen01.rs) emits the annual account
+movement workpaper for an explicit year, currency, account range, and month
+range. It uses journal entries in subjournals 00 and 92 as opening balances,
+reports monthly debit and credit separately, and calculates net as debit minus
+credit. The original UI does not ask for a year, and opening/month selection,
+zero-month rows, and printed layout remain unverified in
+[ctcuen01.typ](../reports/ctcuen01.typ).
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
