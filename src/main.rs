@@ -670,6 +670,42 @@ fn emitir_ctgyp03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
+fn emitir_ctgyp13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && args.len() != 16 {
+        return Err("CTGYP13 expects 14 arguments after the command".into());
+    }
+    if references != references.filter(|index| *index == 16) {
+        return Err("--references must follow the CTGYP13 selections".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctgyp13::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        contabilidad::ctgyp13::Selection {
+            month: &args[10].to_string_lossy(),
+            currency: &args[11].to_string_lossy(),
+            statement: &args[12].to_string_lossy(),
+            format_variant: &args[13].to_string_lossy(),
+            line_code: &args[14].to_string_lossy(),
+            columns: &args[15].to_string_lossy(),
+        },
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcost07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && args.len() != 13 {
@@ -4808,6 +4844,8 @@ fn main() {
         emitir_ganancias_perdidas_analisis(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctgyp03" {
         emitir_ctgyp03(&args)
+    } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp13" {
+        emitir_ctgyp13(&args)
     } else if matches!(args.len(), 11..=15) && args[1] == "ctlist10" && args[2] == "emitir" {
         emitir_ctlist10(&args)
     } else if matches!(args.len(), 11..=15) && args[1] == "ctlist11" && args[2] == "emitir" {
@@ -5168,6 +5206,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctgyp03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US funcion|naturaleza 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctgyp13 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ctlist10 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"

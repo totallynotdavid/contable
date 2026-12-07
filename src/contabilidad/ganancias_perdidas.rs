@@ -14,12 +14,19 @@ pub(crate) struct Account {
     pub(crate) kind: String,
     pub(crate) format_code: String,
     pub(crate) inflation_adjustment: String,
+    pub(crate) requires_cost_center: bool,
 }
 
 pub(crate) struct Workpaper {
     pub(crate) accounts: HashMap<String, Account>,
     pub(crate) format_names: HashMap<String, String>,
     pub(crate) totals: BTreeMap<String, Totals>,
+}
+
+pub(crate) struct CenterWorkpaper {
+    pub(crate) accounts: HashMap<String, Account>,
+    pub(crate) format_names: HashMap<String, String>,
+    pub(crate) totals: BTreeMap<(String, String), Totals>,
 }
 
 pub(crate) struct Totals {
@@ -54,13 +61,7 @@ pub(crate) fn load_workpaper(
     annexes: Option<&Path>,
     document_types: Option<&Path>,
 ) -> Result<Workpaper, Box<dyn Error>> {
-    if !matches!(currency, "MN" | "US") {
-        return Err("currency must be MN or US".into());
-    }
-    if !matches!(format_table, "11" | "13" | "21" | "23" | "71" | "72") {
-        return Err("account format table must be 11, 13, 21, 23, 71, or 72".into());
-    }
-    validate_month(month)?;
+    validate_selection(month, currency, format_table)?;
     balance_comprobacion::emitir(
         periods,
         states,
@@ -86,6 +87,70 @@ pub(crate) fn load_workpaper(
         format_names: load_format_names(formats, format_table)?,
         totals,
     })
+}
+
+pub(crate) fn load_center_workpaper(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    formats: &Path,
+    month: &str,
+    currency: &str,
+    format_table: &str,
+    cost_centers_path: &Path,
+    selected_centers: &BTreeMap<String, String>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<CenterWorkpaper, Box<dyn Error>> {
+    validate_selection(month, currency, format_table)?;
+    balance_comprobacion::emitir(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        balance_comprobacion::Filters {
+            currency: Some(currency),
+            ..balance_comprobacion::Filters::default()
+        },
+        Some(cost_centers_path),
+        annexes,
+        document_types,
+        std::io::sink(),
+    )?;
+
+    let account_data = fs::read(accounts)?;
+    let accounts = load_accounts(&account_data, format_table)?;
+    let totals = accumulate_by_center(
+        journal,
+        month,
+        currency,
+        format_table,
+        selected_centers,
+        &accounts,
+    )?;
+    Ok(CenterWorkpaper {
+        accounts,
+        format_names: load_format_names(formats, format_table)?,
+        totals,
+    })
+}
+
+fn validate_selection(
+    month: &str,
+    currency: &str,
+    format_table: &str,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    if !matches!(format_table, "11" | "13" | "21" | "23" | "71" | "72") {
+        return Err("account format table must be 11, 13, 21, 23, 71, or 72".into());
+    }
+    validate_month(month)
 }
 
 fn validate_month(month: &str) -> Result<(), Box<dyn Error>> {
@@ -177,6 +242,93 @@ fn accumulate(
     Ok(totals)
 }
 
+fn accumulate_by_center(
+    journal: &Path,
+    selected_month: &str,
+    currency: &str,
+    format_table: &str,
+    selected_centers: &BTreeMap<String, String>,
+    accounts: &HashMap<String, Account>,
+) -> Result<BTreeMap<(String, String), Totals>, Box<dyn Error>> {
+    let data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let source_currency = column(&headers, "currency")?;
+    let account_column = column(&headers, "account")?;
+    let center_column = column(&headers, "cost_center")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let year = &selected_month[..4];
+    let mut totals = BTreeMap::<(String, String), Totals>::new();
+
+    for row in reader.records() {
+        let row = row?;
+        let date_value = &row[date];
+        let period = date_value
+            .get(..7)
+            .ok_or("journal date must use YYYY-MM-DD")?;
+        if period.len() != 7
+            || &period[..4] != year
+            || period > selected_month
+            || &row[source_currency] != currency
+        {
+            continue;
+        }
+        if date_value.len() < 10 || date_value.as_bytes().get(7) != Some(&b'-') {
+            return Err("journal date must use YYYY-MM-DD".into());
+        }
+        if period.ends_with("-01") && &row[subjournal] == "00" {
+            continue;
+        }
+
+        let center_code = &row[center_column];
+        if !selected_centers.contains_key(center_code) {
+            continue;
+        }
+        let account_code = &row[account_column];
+        let account = accounts
+            .get(account_code)
+            .ok_or_else(|| format!("unknown account {account_code}"))?;
+        if !belongs_to_format(account_code, account, format_table)
+            || account.format_code.is_empty()
+            || !account.requires_cost_center
+        {
+            continue;
+        }
+
+        let amount = cents(&row[amount])?;
+        let total = totals
+            .entry((center_code.to_owned(), account_code.to_owned()))
+            .or_default();
+        let (debit, credit) = match &row[side] {
+            "D" | "+" => (amount, 0),
+            "H" | "-" => (0, amount),
+            _ => return Err("invalid debit/credit side".into()),
+        };
+        total.accumulated_debit = total
+            .accumulated_debit
+            .checked_add(debit)
+            .ok_or("accumulated debit overflow")?;
+        total.accumulated_credit = total
+            .accumulated_credit
+            .checked_add(credit)
+            .ok_or("accumulated credit overflow")?;
+        if period == selected_month {
+            total.month_debit = total
+                .month_debit
+                .checked_add(debit)
+                .ok_or("monthly debit overflow")?;
+            total.month_credit = total
+                .month_credit
+                .checked_add(credit)
+                .ok_or("monthly credit overflow")?;
+        }
+    }
+    Ok(totals)
+}
+
 pub(crate) fn belongs_to_format(code: &str, account: &Account, format_table: &str) -> bool {
     match format_table {
         "11" | "21" => account.kind == "G",
@@ -201,6 +353,9 @@ fn load_accounts(
     let inflation_adjustment = headers
         .iter()
         .position(|header| header == "inflation_adjustment");
+    let requires_cost_center = headers
+        .iter()
+        .position(|header| header == "requires_cost_center");
     let format_column = column(
         &headers,
         match format_table {
@@ -225,6 +380,12 @@ fn load_accounts(
                 .and_then(|index| row.get(index))
                 .unwrap_or_default()
                 .to_owned(),
+            requires_cost_center: super::plan_de_cuentas::cost_center_enabled(
+                requires_cost_center
+                    .and_then(|index| row.get(index))
+                    .unwrap_or_default(),
+                &account_code,
+            )?,
         };
         if accounts.insert(account_code.clone(), account).is_some() {
             return Err(format!("duplicate account {account_code}").into());
