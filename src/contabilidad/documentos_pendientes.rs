@@ -72,6 +72,31 @@ const AGING_HEADERS: [&str; 23] = [
     "upcoming_ranges",
 ];
 
+const DUE_DATE_HEADERS: [&str; 22] = [
+    "record_type",
+    "parity",
+    "as_of_date",
+    "portfolio",
+    "annex_type_filter",
+    "annex_start",
+    "annex_end",
+    "due_date_start",
+    "due_date_end",
+    "annex_type",
+    "annex",
+    "annex_name",
+    "account",
+    "account_name",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "currency",
+    "debit",
+    "credit",
+    "balance",
+];
+
 struct AgingParameters {
     receivables: BTreeSet<String>,
     payables: BTreeSet<String>,
@@ -87,6 +112,13 @@ struct AgingRow {
     aging: String,
     due_days: Option<u32>,
     bucket: String,
+}
+
+struct DueDateRow {
+    key: DocumentKey,
+    totals: Totals,
+    account_name: String,
+    annex_name: String,
 }
 
 pub fn pendientes(
@@ -474,6 +506,228 @@ pub fn antiguedad(
     Ok(())
 }
 
+pub fn por_vencimiento(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    table94: &Path,
+    annexes_path: &Path,
+    document_types: &Path,
+    as_of: &str,
+    portfolio: &str,
+    annex_type: &str,
+    annex_start: &str,
+    annex_end: &str,
+    due_date_start: &str,
+    due_date_end: &str,
+    cost_centers: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(portfolio, "cobrar" | "pagar") {
+        return Err("portfolio must be cobrar or pagar".into());
+    }
+    if !comprobantes::valid_date(due_date_start) || !comprobantes::valid_date(due_date_end) {
+        return Err("due date bounds must use YYYY-MM-DD".into());
+    }
+    if due_date_start > due_date_end {
+        return Err("due date range start must not be after end".into());
+    }
+    let annex_start = normalize_annex_bound(annex_start)?;
+    let annex_end = normalize_annex_bound(annex_end)?;
+    if let (Some(start), Some(end)) = (annex_start, annex_end)
+        && start > end
+    {
+        return Err("annex range start must not be after end".into());
+    }
+    let annex_type = match annex_type {
+        "-" => None,
+        code if !code.trim().is_empty()
+            && code == code.trim()
+            && !code.chars().any(char::is_control) =>
+        {
+            Some(code)
+        }
+        _ => {
+            return Err("annex type must be - or an unpadded code".into());
+        }
+    };
+
+    let table94_rows = read_table94(table94)?;
+    let (receivables, payables) = read_portfolio_accounts(&table94_rows)?;
+    let portfolio_accounts = if portfolio == "cobrar" {
+        &receivables
+    } else {
+        &payables
+    };
+    if portfolio_accounts.is_empty() {
+        return Err(format!("Table 94 has no accounts configured for {portfolio}").into());
+    }
+    let (documents, account_names) = cargar(
+        states,
+        journal,
+        accounts,
+        as_of,
+        Filters {
+            account_start: "-",
+            account_end: "-",
+        },
+        &["3"],
+        cost_centers,
+        Some(annexes_path),
+        Some(document_types),
+    )?;
+    let annex_identities = anexos::load_report_identities(&fs::read(annexes_path)?)?;
+    if annex_type.is_some_and(|code| {
+        !annex_identities
+            .keys()
+            .any(|(known_type, _)| known_type == code)
+    }) {
+        return Err(format!("unknown annex type {}", annex_type.unwrap()).into());
+    }
+
+    let mut entries = Vec::new();
+    for (key, totals) in documents {
+        if totals.debit == totals.credit
+            || !portfolio_accounts.contains(&key.account)
+            || annex_type.is_some_and(|annex_type| key.annex_type != annex_type)
+            || key.annex.is_empty()
+            || annex_start.is_some_and(|start| key.annex.as_str() < start)
+            || annex_end.is_some_and(|end| key.annex.as_str() > end)
+            || key.due_date.is_empty()
+        {
+            continue;
+        }
+        if !comprobantes::valid_date(&key.due_date) {
+            return Err(format!("invalid due date {}", key.due_date).into());
+        }
+        if key.due_date.as_str() < due_date_start || key.due_date.as_str() > due_date_end {
+            continue;
+        }
+        let account_name = account_names
+            .get(&key.account)
+            .ok_or_else(|| format!("unknown account {}", key.account))?
+            .clone();
+        let annex_name = annex_identities
+            .get(&(key.annex_type.clone(), key.annex.clone()))
+            .map(|identity| identity.name.clone())
+            .unwrap_or_default();
+        entries.push(DueDateRow {
+            key,
+            totals,
+            account_name,
+            annex_name,
+        });
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(DUE_DATE_HEADERS)?;
+    writer.write_record(due_date_record(
+        "criteria",
+        as_of,
+        portfolio,
+        annex_type.unwrap_or(""),
+        annex_start.unwrap_or(""),
+        annex_end.unwrap_or(""),
+        due_date_start,
+        due_date_end,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ))?;
+    for entry in entries {
+        let balance = entry
+            .totals
+            .debit
+            .checked_sub(entry.totals.credit)
+            .ok_or("document balance overflow")?;
+        writer.write_record(due_date_record(
+            "detail",
+            as_of,
+            portfolio,
+            annex_type.unwrap_or(""),
+            annex_start.unwrap_or(""),
+            annex_end.unwrap_or(""),
+            due_date_start,
+            due_date_end,
+            &entry.key.annex_type,
+            &entry.key.annex,
+            &entry.annex_name,
+            &entry.key.account,
+            &entry.account_name,
+            &entry.key.document_type,
+            &entry.key.document_number,
+            &entry.key.document_date,
+            &entry.key.due_date,
+            &entry.key.currency,
+            &money(entry.totals.debit),
+            &money(entry.totals.credit),
+            &money(balance),
+        ))?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn due_date_record(
+    record_type: &str,
+    as_of: &str,
+    portfolio: &str,
+    annex_type_filter: &str,
+    annex_start: &str,
+    annex_end: &str,
+    due_date_start: &str,
+    due_date_end: &str,
+    annex_type: &str,
+    annex: &str,
+    annex_name: &str,
+    account: &str,
+    account_name: &str,
+    document_type: &str,
+    document_number: &str,
+    document_date: &str,
+    due_date: &str,
+    currency: &str,
+    debit: &str,
+    credit: &str,
+    balance: &str,
+) -> [String; DUE_DATE_HEADERS.len()] {
+    [
+        record_type,
+        "partial",
+        as_of,
+        portfolio,
+        annex_type_filter,
+        annex_start,
+        annex_end,
+        due_date_start,
+        due_date_end,
+        annex_type,
+        annex,
+        annex_name,
+        account,
+        account_name,
+        document_type,
+        document_number,
+        document_date,
+        due_date,
+        currency,
+        debit,
+        credit,
+        balance,
+    ]
+    .map(str::to_owned)
+}
+
 fn aging_record(
     record_type: &str,
     portfolio: &str,
@@ -568,6 +822,27 @@ fn write_annex_aging_summary(
 }
 
 fn read_aging_parameters(path: &Path) -> Result<AgingParameters, Box<dyn Error>> {
+    let rows = read_table94(path)?;
+    let (receivables, payables) = read_portfolio_accounts(&rows)?;
+    let overdue = parse_aging_ranges(
+        rows.get("RVEN")
+            .ok_or("Table 94 is missing RVEN overdue ranges")?,
+        "RVEN",
+    )?;
+    let upcoming = parse_aging_ranges(
+        rows.get("RPVE")
+            .ok_or("Table 94 is missing RPVE upcoming ranges")?,
+        "RPVE",
+    )?;
+    Ok(AgingParameters {
+        receivables,
+        payables,
+        overdue,
+        upcoming,
+    })
+}
+
+fn read_table94(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     if reader.headers()?.iter().ne(["table", "code", "name"]) {
         return Err("Table 94 CSV columns must be table,code,name".into());
@@ -592,6 +867,12 @@ fn read_aging_parameters(path: &Path) -> Result<AgingParameters, Box<dyn Error>>
             return Err(format!("duplicate Table 94 code {code}").into());
         }
     }
+    Ok(rows)
+}
+
+fn read_portfolio_accounts(
+    rows: &BTreeMap<String, String>,
+) -> Result<(BTreeSet<String>, BTreeSet<String>), Box<dyn Error>> {
     let mut receivables = BTreeSet::new();
     let mut payables = BTreeSet::new();
     for index in 1..=4 {
@@ -607,22 +888,7 @@ fn read_aging_parameters(path: &Path) -> Result<AgingParameters, Box<dyn Error>>
             }
         }
     }
-    let overdue = parse_aging_ranges(
-        rows.get("RVEN")
-            .ok_or("Table 94 is missing RVEN overdue ranges")?,
-        "RVEN",
-    )?;
-    let upcoming = parse_aging_ranges(
-        rows.get("RPVE")
-            .ok_or("Table 94 is missing RPVE upcoming ranges")?,
-        "RPVE",
-    )?;
-    Ok(AgingParameters {
-        receivables,
-        payables,
-        overdue,
-        upcoming,
-    })
+    Ok((receivables, payables))
 }
 
 fn parse_aging_ranges(value: &str, code: &str) -> Result<Vec<u32>, Box<dyn Error>> {
