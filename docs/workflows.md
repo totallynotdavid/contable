@@ -86,8 +86,25 @@ creates an unassigned area, while modify preserves its group. Group assignment
 requires a code present in the imported Table 91 catalog. Area codes are used by
 the journal `area` field and the cost-by-area reports. Deletion checks the
 supplied journal for area references; combine all relevant years in that file.
-The Table 91 labels and Table 26 links are now represented, while the
-income-and-expense-by-area report and legacy screen behavior remain open.
+The Table 91 labels and Table 26 links are now represented. CTAREA01 reports
+gross debit and credit movements by area; the manual's income/expense mapping
+and legacy screen behavior remain open.
+
+Summarize area movements for an inclusive date range:
+
+```sh
+contable ctarea01 journal.csv areas.csv 2025-01-01 2025-03-31 MN \
+  > area-summary.csv
+typst compile --root / --input data=/path/to/area-summary.csv \
+  reports/ctarea01.typ area-summary.pdf
+```
+
+The report selects journal rows by voucher date and currency, skips
+unassigned-area rows, and presents gross debit and credit totals for every
+configured area plus a grand total. It does not convert currencies or filter
+on consolidation status. The manual describes income and expense totals but
+does not specify their account-selection or sign formula; this workpaper leaves
+those amounts separate and marks that gap in the output.
 
 Emit the annual area totals through the selected month:
 
