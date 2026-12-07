@@ -673,9 +673,14 @@ fn percent_budget(execution: i128, budget: i128) -> Result<String, Box<dyn Error
         .ok_or("budget percentage overflow")?;
     let mut rounded = numerator / budget;
     let remainder = numerator % budget;
-    if remainder.unsigned_abs() >= (budget / 2 + budget % 2) as u128 {
+    let denominator = budget.unsigned_abs();
+    if remainder.unsigned_abs() >= denominator / 2 + denominator % 2 {
         rounded = rounded
-            .checked_add(if numerator < 0 { -1 } else { 1 })
+            .checked_add(if (numerator < 0) != (budget < 0) {
+                -1
+            } else {
+                1
+            })
             .ok_or("budget percentage overflow")?;
     }
     let magnitude = rounded.unsigned_abs();
