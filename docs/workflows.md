@@ -5320,3 +5320,33 @@ need comparison with populated legacy data. Enter the `0000/00` total before its
 monthly rows; the command needs the total to validate the cap after each
 change. The separate §9.8.2 CTPROA05 execution report is not part of this
 command.
+
+## Report project budget execution with CTPROA05
+
+CTPROA05 implements the separate execution report in §9.8.2. It reads the
+project budgets maintained by CPPROA01, the voucher journal and state files,
+the chart of accounts, cost centers, annexes, and consolidation status:
+
+```sh
+contable ctproa05 periods.csv states.csv project-budget.csv journal.csv \
+  accounts.csv cost-centers.csv annexes.csv R PROY001 2025-01 001 099 MN \
+  > ctproa05.csv
+typst compile --root / --input data=ctproa05.csv \
+  reports/ctproa05.typ ctproa05.pdf
+```
+
+The selected month must have a consolidation preview or be within the
+definitive close. The command verifies finalized voucher hashes through month
+end and reads the selected project's rows using the chart's project and
+reference-partida annex types. It reports annual total,
+selected-month and year-to-date budgets, selected-month and year-to-date
+execution, and the year-to-date budget balance in MN or US. Cost-center bounds
+are inclusive; use `- -` to include all centers. Execution is combined across
+the selected center range by partida.
+
+The CSV and Typst output mark parity partial. The native report signs execution
+as debit minus credit and calculates balance as budget-to-date minus
+execution-to-date. The recovered routine exposes corresponding monthly,
+accumulated, and total fields, but the original sign formulas, account and
+center accumulation, and exact printed layout remain unverified. No populated
+legacy result was supplied for comparison.
