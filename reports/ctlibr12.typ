@@ -101,6 +101,8 @@
       "",
       "",
       "",
+      "",
+      "",
       row.at(index("opening_balance")),
     )
   } else if kind == "account_total" {
@@ -109,6 +111,8 @@
       "",
       "",
       "TOTAL CUENTA",
+      "",
+      "",
       "",
       "",
       row.at(index("debit")),
@@ -122,7 +126,9 @@
       row.at(index("payment_method")),
       row.at(index("memo")),
       row.at(index("counterparty_name")),
+      row.at(index("counterparty_ruc")),
       row.at(index("bank_reference")),
+      row.at(index("related_accounts")),
       row.at(index("debit")),
       row.at(index("credit")),
       row.at(index("running_balance")),
@@ -145,14 +151,14 @@
   align(center)[No hay saldos ni movimientos de cuenta corriente en el período seleccionado.]
 } else {
   table(
-    columns: (0.8in, 0.8in, 0.55in, 1.4fr, 1.1fr, 0.8in, 0.65in, 0.65in, 0.75in),
-    align: (left, left, left, left, left, left, right, right, right),
+    columns: (0.7in, 0.65in, 0.4in, 1.2fr, 0.9fr, 0.75in, 0.65in, 0.9fr, 0.55in, 0.55in, 0.65in),
+    align: (left, left, left, left, left, left, left, left, right, right, right),
     stroke: none,
     inset: (x: 3pt, y: 2.5pt),
     table.header(
       repeat: true,
       [*Fecha*], [*Comprobante*], [*Medio*], [*Descripción*], [*Girador o beneficiario*],
-      [*Documento*], [*Debe*], [*Haber*], [*Saldo*],
+      [*RUC/ID*], [*Doc. banco*], [*Cta. relacionada*], [*Debe*], [*Haber*], [*Saldo*],
     ),
     ..display-rows.map(row => row).flatten(),
   )
