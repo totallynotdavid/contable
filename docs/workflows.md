@@ -5132,3 +5132,29 @@ center totals. Set spacing to `1` or `2`. The CSV uses one column per selected
 month and includes account names and monthly and overall totals. It marks
 parity as partial. The exact `PR_MES2` mapping, legacy conversion precision,
 account ordering, and printed layout remain unverified.
+
+## Compare budget execution with CTPRES12
+
+Section 9.4 compares the selected month's budget and execution with the
+accumulated amounts through that month. The output uses the selected month as
+the limit and accumulates from January of that year:
+
+```sh
+contable ctpres12 budget.csv journal.csv accounts.csv cost-centers.csv rates.csv \
+  MN 2025-06 2025-06-30 8 S 001 099 1 > ctpres12.csv
+typst compile --root / --input data=ctpres12.csv reports/ctpres12.typ ctpres12.pdf
+```
+
+Choose `2`, `3`, or `8` account digits. With `S`, CTPRES12 uses cost-center
+budgets and requires an inclusive center range; with `N`, it uses income-format
+budgets and combines by account. If the report currency differs from the budget
+currency, pass the selected month's rate date and a rates CSV. The budget is
+converted with the US sale rate. Pass `-` for unused center or rate paths and
+dates. Percentages show execution as a share of budget, so budget equals 100%.
+
+The workpaper sums the current journal's selected-currency rows through the
+month limit. Its native sign convention treats accounts beginning with `7` as
+credit-normal and other accounts as debit-normal, and it uses the journal date.
+The manual does not define these calculation details, opening treatment,
+consolidated-voucher selection, account ordering, or the printed layout. The
+report marks parity partial.

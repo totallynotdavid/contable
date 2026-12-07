@@ -1081,4 +1081,10 @@ the §9.3 budget report, groups them by account or center/account, applies the
 selected daily sale rate through the shared conversion routine, and emits a
 CSV workpaper for [ctpres13.typ](../reports/ctpres13.typ). Conversion rounding,
 period mapping, account ordering, and legacy report layout remain unverified.
-The §9.4 budget execution report is not implemented.
+[ctpres12.rs](../src/contabilidad/ctpres12.rs) compares the selected month's
+budget and journal execution with the year-to-date accumulation. A cost-center
+break selects center budgets; otherwise it selects income-format budgets. It
+uses the shared conversion routine for budget amounts and emits a workpaper for
+[ctpres12.typ](../reports/ctpres12.typ). Journal-date selection, normal-side
+signs, opening treatment, voucher status selection, and legacy layout remain
+unverified.
