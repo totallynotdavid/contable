@@ -524,6 +524,29 @@ legacy output are not implemented or verified. The cash-purchase workflow is
 therefore partial; the total and posting-side rules above are the portable
 generator's explicit contract pending comparison with a usable legacy result.
 
+Emit the cash-purchase report (§5.13.7) for a voucher month:
+
+```sh
+contable ctcomco1 journal.csv 2025-01 proveedor > purchases.csv
+typst compile --root . --input data=purchases.csv \
+  reports/ctcomco1.typ purchases.pdf
+```
+
+Choose `proveedor` to sort by provider code, document type, and number;
+`documento` to sort by type and number; `fecha` to sort by document date, type,
+and number; or `subdiario` to sort by subjournal, type, and number. The month
+filters by journal voucher date. The report includes rows with a nonempty
+`cash_purchase_register_column` and reads the provider name and RUC captured in
+`purchase_provider_name` and `purchase_ruc`. It shows document issue and due
+dates, voucher, sequence, register column, currency, bases, IGV, perception,
+and total paid. CTMOVI45 may repeat the same register values on the taxable and
+unaffected rows for one document; matching rows collapse into one report entry
+and conflicting copies fail. The report derives IGV as
+`cash_purchase_subtotal - taxable_base - unaffected_base` and requires
+`total_paid = cash_purchase_subtotal + perception`. The native cash-purchase
+workflow does not store per-document exchange rates, and exact legacy output
+parity remains unverified.
+
 Emit the bimonetary journal book for a subjournal range:
 
 ```sh
