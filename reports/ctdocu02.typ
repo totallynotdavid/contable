@@ -8,7 +8,8 @@
   "annex_name", "reference_annex", "document_type", "document_number",
   "document_date", "due_date", "reference_2_type", "reference_2_number",
   "reference_2_date", "currency", "debit", "credit", "balance", "status",
-  "provision_date", "cancellation_date",
+  "provision_date", "cancellation_date", "report_code", "annex_type_filter",
+  "annex_start", "annex_end",
 )
 #let headings = rows.first()
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
@@ -19,6 +20,8 @@
 #if criteria_rows.len() != 1 { panic("CTDOCU02 needs one criteria row") }
 #let criteria = criteria_rows.first()
 #if criteria.at(1) != "partial" { panic("CTDOCU02 criteria row is missing its partial marker") }
+#let report_code = criteria.at(25)
+#if report_code not in ("CTDOCU02", "CTDOCU03") { panic("Invalid document report code") }
 #if criteria.at(4) not in ("true", "false") { panic("Invalid reference annex option") }
 #let cutoff = criteria.at(2)
 #let selection = criteria.at(3)
@@ -56,11 +59,18 @@
   "pendientes": "Pendientes",
   "pendientes-y-cancelados": "Pendientes y cancelados",
 ).at(selection)
-#set document(title: "Reporte Documentos Analítico · CTDOCU02")
+#let report-title = "Reporte Documentos Analítico · " + report_code
+#set document(title: report-title)
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1cm))
 #set text(size: 7pt)
-#align(center)[#text(size: 14pt, weight: "bold")[Reporte Documentos Analítico · CTDOCU02]]
+#align(center)[#text(size: 14pt, weight: "bold")[#report-title]]
 #align(center)[Saldo al #cutoff · #selection-label]
+#if report_code == "CTDOCU03" {
+  let annex-type = criteria.at(26)
+  let annex-start = criteria.at(27)
+  let annex-end = criteria.at(28)
+  align(center)[Tipo de anexo: #annex-type · Rango de anexos: #if annex-start == "" { "inicio" } else { annex-start }–#if annex-end == "" { "fin" } else { annex-end }]
+}
 #v(5pt)
 #if entries.len() == 0 {
   align(center)[No hay documentos para los filtros indicados.]
