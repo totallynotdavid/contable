@@ -97,6 +97,7 @@ pub mod elementos_costo;
 pub mod formatos_cuenta;
 pub mod ganancias_perdidas;
 pub mod ganancias_perdidas_analisis;
+pub mod ganancias_perdidas_historico_ajustado;
 pub mod ganancias_perdidas_mes_acumulado;
 pub mod honorarios;
 pub mod honorarios_pensiones;
