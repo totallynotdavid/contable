@@ -184,6 +184,22 @@ typst compile --root / --input data=/path/to/general-tables.csv \
   reports/tablas-generales.typ general-tables.pdf
 ```
 
+Import and maintain general-table headers from an exported CTTABE table:
+
+```sh
+contable export cp1252 /data/CTTABE.DBF > CTTABE.csv
+contable tablas-generales cabeceras importar CTTABE.csv > table-headers.csv
+contable tablas-generales cabeceras consultar table-headers.csv 02
+contable tablas-generales cabeceras modificar-descripcion \
+  table-headers.csv 02 "Updated table description" > table-headers-new.csv
+```
+
+Import keeps active rows, maps `TCLAVE`, `TDESDET`, `TLONGUI`, and `TTIPO` to
+the native header fields, and preserves other source columns with a `legacy_`
+prefix. Query one table by code or change its description; both commands keep
+the remaining rows and legacy metadata. The manual documents table lookup and
+description entry, but not the exact screen layout.
+
 The CSV columns are `table,code,name`. An omitted table code or `-` selects all
 tables; otherwise the command selects that exact `TCOD`. It excludes deleted
 rows, removes DBF padding, and retains source record order. The Typst report

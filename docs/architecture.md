@@ -563,6 +563,9 @@ selected Table General or all active rows from a CTG export as CSV, preserving
 source order. [tablas-generales.typ](../reports/tablas-generales.typ) renders
 the selected catalog as a readable PDF; print, screen, and text layout parity
 remain unverified.
+[cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
+imports CTTABE headers, supports lookup and description changes, and preserves
+unmapped legacy fields.
 [ctcost42.rs](../src/contabilidad/ctcost42.rs) aggregates signed US and MN
 journal amounts by center and area and renders through
 [ctcost42.typ](../reports/ctcost42.typ). The area reports mark their scope
