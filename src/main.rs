@@ -576,6 +576,33 @@ fn emitir_ctpres13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctpres15(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let centers = optional_path(args, 9);
+    let annexes = optional_path(args, 10);
+    let document_types = optional_path(args, 11);
+    contabilidad::ctpres15::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        centers,
+        annexes,
+        document_types,
+        contabilidad::ctpres15::Selection {
+            currency: &args[12].to_string_lossy(),
+            month: &args[13].to_string_lossy(),
+            rate_date: &args[14].to_string_lossy(),
+            statement: &args[15].to_string_lossy(),
+            format_style: &args[16].to_string_lossy(),
+            detail_accounts: &args[17].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctpres12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let centers = optional_path(args, 5);
     let rates = optional_path(args, 6);
@@ -3434,6 +3461,7 @@ const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_S
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
 const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
+const CTPRES15_USAGE: &str = "contable ctpres15 PERIODS STATES BUDGET.csv JOURNAL.csv ACCOUNTS.csv FORMATS.csv RATES.csv COST_CENTERS.csv|- ANNEXES.csv|- DOCUMENT_TYPES.csv|- MN|US YYYY-MM RATE_DATE|- funcion|naturaleza standard|alternate S|N";
 const CTPRES12_USAGE: &str = "contable ctpres12 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTPRES17_USAGE: &str = "contable ctpres17 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTCUEN02_USAGE: &str =
@@ -5542,6 +5570,8 @@ fn main() {
         emitir_ctpres30(&args)
     } else if args.len() == 12 && args[1] == "ctpres13" {
         emitir_ctpres13(&args)
+    } else if args.len() == 18 && args[1] == "ctpres15" {
+        emitir_ctpres15(&args)
     } else if args.len() == 15 && args[1] == "ctpres12" {
         emitir_ctpres12(&args)
     } else if args.len() == 15 && args[1] == "ctpres17" {
@@ -5962,6 +5992,7 @@ fn main() {
         eprintln!("       {CTGRAF01_USAGE}");
         eprintln!("       {CTPRES30_USAGE}");
         eprintln!("       {CTPRES13_USAGE}");
+        eprintln!("       {CTPRES15_USAGE}");
         eprintln!("       {CTPRES12_USAGE}");
         eprintln!("       {CTPRES17_USAGE}");
         eprintln!(

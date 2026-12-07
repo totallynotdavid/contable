@@ -35,6 +35,7 @@ pub(crate) struct ReportRow {
     pub currency: String,
     pub basis: String,
     pub cost_center: String,
+    pub statement: String,
     pub account: String,
     pub amount: i128,
 }
@@ -365,6 +366,7 @@ pub(crate) fn read_report_rows(data: &[u8]) -> Result<Vec<ReportRow>, Box<dyn Er
             currency: budget.key.currency,
             basis: budget.key.basis,
             cost_center: budget.key.cost_center,
+            statement: budget.key.statement,
             account: budget.key.account,
             amount: budget.amount,
         })

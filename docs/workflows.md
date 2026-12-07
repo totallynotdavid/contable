@@ -5205,3 +5205,27 @@ balance divided by budget, so an unspent balance is negative. The manual says
 the percentage changes sign but does not define its formula. Account signs,
 journal-date selection, opening treatment, voucher status selection, and
 legacy layout remain unverified; the report marks parity partial.
+
+## Compare budget and profit and loss with CTPRES15
+
+Section 9.6 compares account-based budget entries with the selected month's
+profit and loss statement. Choose function or nature and its standard or
+alternate format:
+
+```sh
+contable ctpres15 periods.csv states.csv budget.csv journal.csv accounts.csv \
+  formats.csv rates.csv - - - MN 2025-06 2025-06-30 funcion standard S \
+  > ctpres15.csv
+typst compile --root / --input data=ctpres15.csv \
+  reports/ctpres15.typ ctpres15.pdf
+```
+
+Use `funcion` or `naturaleza`, `standard` or `alternate`, and `S` to show
+account details or `N` to show only format totals. The command maps these
+choices to Tables 11, 13, 21, and 23. Use `-` for an unused exchange-rate date
+or optional cost-center, annex, and document-type files. When budget and report
+currencies differ, provide the rate date and the rate CSV. The report contains
+monthly budget and journal amounts, their variance, and execution as a share of
+budget. Its CSV and Typst output mark parity partial. The legacy account signs,
+consolidated-voucher selection, annual accumulation, conversion precision,
+variance formula, and printed layout remain unverified.

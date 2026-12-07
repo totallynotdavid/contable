@@ -32,8 +32,8 @@ contable journal-check journal.csv accounts.csv
 - Emit columnar annex/account balances in MN, US, or both with Typst.
 - Maintain monthly cost-center and profit-and-loss budgets in CSV.
 - Report monthly budgets in MN or US with CTPRES13 and Typst.
-- Compare budget execution with CTPRES12 and report the negative remaining
-  balance with CTPRES17, both with Typst.
+- Compare budget execution with CTPRES12 and CTPRES17, and compare execution
+  by function or nature with CTPRES15; all have Typst reports.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.

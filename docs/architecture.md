@@ -1101,3 +1101,11 @@ aggregation for §9.5, then reports execution minus budget as the signed
 remaining balance. Its [Typst report](../reports/ctpres17.typ) marks parity
 partial because the manual does not specify the percentage formula or exact
 display signs.
+
+[ctpres15.rs](../src/contabilidad/ctpres15.rs) joins account-based budgets to
+the selected month's profit and loss workpaper by function or nature format.
+It supports standard and alternate Tables 11, 13, 21, and 23, optional account
+detail, and budget currency conversion. Its
+[Typst report](../reports/ctpres15.typ) marks parity partial because account
+signs, voucher selection, variance and conversion rules, and legacy layout
+remain unverified.
