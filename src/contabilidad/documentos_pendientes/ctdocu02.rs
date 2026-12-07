@@ -1,5 +1,6 @@
 use super::{
-    DocumentKey, Filters, Totals, cargar, cents, column, normalize_filters, plan_de_cuentas, value,
+    DocumentKey, Filters, Totals, cargar, cents, column, normalize_annex_bound, normalize_filters,
+    plan_de_cuentas, value,
 };
 use crate::{
     contabilidad::{anexos, comprobantes},
@@ -7,7 +8,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-const HEADERS: [&str; 25] = [
+const HEADERS: [&str; 29] = [
     "record_type",
     "parity",
     "cutoff_date",
@@ -33,6 +34,10 @@ const HEADERS: [&str; 25] = [
     "status",
     "provision_date",
     "cancellation_date",
+    "report_code",
+    "annex_type_filter",
+    "annex_start",
+    "annex_end",
 ];
 
 #[derive(Clone, Copy)]
@@ -56,11 +61,15 @@ impl DocumentSelection {
 
 #[derive(Clone, Copy)]
 pub struct Selection<'a> {
+    pub report_code: &'static str,
     pub cutoff_date: &'a str,
     pub account_start: &'a str,
     pub account_end: &'a str,
     pub document_selection: DocumentSelection,
     pub include_reference_annex: bool,
+    pub annex_type_filter: Option<&'a str>,
+    pub annex_start: &'a str,
+    pub annex_end: &'a str,
 }
 
 #[derive(Clone, Default)]
@@ -116,6 +125,14 @@ pub fn emitir(
         if totals.debit == 0 && totals.credit == 0 {
             continue;
         }
+        if selection
+            .annex_type_filter
+            .is_some_and(|annex_type| key.annex_type != annex_type)
+            || selection.annex_start != "-" && key.annex.as_str() < selection.annex_start
+            || selection.annex_end != "-" && key.annex.as_str() > selection.annex_end
+        {
+            continue;
+        }
         let document_history = history.get(&key).cloned().unwrap_or_default();
         if document_history.balance != balance {
             return Err(format!(
@@ -155,6 +172,12 @@ pub fn emitir(
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
+    if !matches!(selection.report_code, "CTDOCU02" | "CTDOCU03") {
+        return Err("report code must be CTDOCU02 or CTDOCU03".into());
+    }
+    if selection.report_code == "CTDOCU03" && selection.annex_type_filter.is_none() {
+        return Err("CTDOCU03 requires an annex type".into());
+    }
     if !comprobantes::valid_date(selection.cutoff_date) {
         return Err("cutoff date must be YYYY-MM-DD".into());
     }
@@ -162,6 +185,18 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
         account_start: selection.account_start,
         account_end: selection.account_end,
     })?;
+    let annex_start = normalize_annex_bound(selection.annex_start)?;
+    let annex_end = normalize_annex_bound(selection.annex_end)?;
+    if let (Some(start), Some(end)) = (annex_start, annex_end)
+        && start > end
+    {
+        return Err("annex range start must not be after end".into());
+    }
+    if let Some(annex_type) = selection.annex_type_filter
+        && (annex_type.len() != 1 || !annex_type.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+    {
+        return Err("annex type must be one alphanumeric character".into());
+    }
     Ok(())
 }
 
@@ -408,6 +443,18 @@ fn criteria_record(selection: Selection<'_>) -> Vec<String> {
         },
     ];
     row.resize(HEADERS.len(), String::new());
+    row[25] = selection.report_code.to_owned();
+    row[26] = selection.annex_type_filter.unwrap_or("").to_owned();
+    row[27] = if selection.annex_start == "-" {
+        String::new()
+    } else {
+        selection.annex_start.to_owned()
+    };
+    row[28] = if selection.annex_end == "-" {
+        String::new()
+    } else {
+        selection.annex_end.to_owned()
+    };
     row
 }
 
