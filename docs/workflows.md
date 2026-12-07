@@ -3940,6 +3940,29 @@ generated-balance snapshot, convert currency, or match legacy output. The
 manual does not specify the precise day-boundary labels or the handling of
 documents without a due date; these choices remain partial.
 
+Build a pending-documents-by-due-date report from §8.3.6:
+
+```sh
+contable export cp1252 /data/CTG01.DBF > CTG01.csv
+contable tablas-generales emitir CTG01.csv 94 > table-94.csv
+contable documentos por-vencimiento states.csv journal.csv accounts.csv \
+  table-94.csv annexes.csv document-types.csv 2024-03-31 cobrar C A000 A999 \
+  2024-01-01 2024-03-31 > due-dates.csv
+typst compile --root / --input data=due-dates.csv \
+  reports/documentos-vencimiento.typ due-dates.pdf
+```
+
+The command selects `cobrar` or `pagar`, an annex type (`-` for all),
+inclusive annex bounds (`-` for either open end), and inclusive due-date
+bounds. It reports all journal currencies as separate document balances. The
+explicit `AS_OF` date limits finalized voucher dates; this is a native control
+because §8.3.6 does not specify an accounting cutoff. The command uses Table
+94's `COB01`–`COB04` or `PAG01`–`PAG04` accounts to map the portfolio. The manual
+does not state that mapping in §8.3.6. It also describes a date range but does
+not name the date field; this implementation applies it to the due date based
+on the report title. Those choices and the resulting amounts remain partial
+until compared with a populated legacy report.
+
 Reopen a closed month before reopening or writing vouchers in it:
 
 ```sh

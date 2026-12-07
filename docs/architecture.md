@@ -120,6 +120,10 @@ The same module builds the debt-aging workpaper from finalized document
 balances and Table 94's account and day-range settings. It keeps the journal's
 signed balances and reports documents without due dates separately when the
 selection includes both overdue and upcoming documents.
+It also builds a due-date portfolio workpaper from finalized document
+balances, with an explicit accounting cutoff and filters for portfolio, annex
+type, annex range, and due-date range. The account mapping reuses Table 94's
+receivable/payable lists.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
 codes, names and types from an exported Concar chart. It owns native chart
@@ -837,6 +841,8 @@ The CTGYP03 workflow and CSV contract are in
 [saldo-anexo.typ](../reports/saldo-anexo.typ), and
 [documentos-antiguedad.typ](../reports/documentos-antiguedad.typ) render the
 pending-document, annex-balance, and debt-aging CSVs.
+[documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
+the due-date portfolio CSV.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
