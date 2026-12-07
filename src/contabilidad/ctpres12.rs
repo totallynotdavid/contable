@@ -47,6 +47,12 @@ pub struct Selection<'a> {
     pub spacing: &'a str,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum VarianceConvention {
+    BudgetMinusExecution,
+    ExecutionMinusBudget,
+}
+
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct GroupKey {
     center: String,
@@ -78,6 +84,28 @@ pub fn emitir(
     centers_path: Option<&Path>,
     rates_path: Option<&Path>,
     selection: Selection<'_>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_con_variance(
+        budget_path,
+        journal_path,
+        accounts_path,
+        centers_path,
+        rates_path,
+        selection,
+        VarianceConvention::BudgetMinusExecution,
+        out,
+    )
+}
+
+pub(crate) fn emitir_con_variance(
+    budget_path: &Path,
+    journal_path: &Path,
+    accounts_path: &Path,
+    centers_path: Option<&Path>,
+    rates_path: Option<&Path>,
+    selection: Selection<'_>,
+    variance_convention: VarianceConvention,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let account_digits = validate_selection(selection)?;
@@ -191,6 +219,7 @@ pub fn emitir(
         &budget_currency,
         selection,
         basis,
+        variance_convention,
         &mut out,
     )
 }
@@ -434,11 +463,20 @@ fn write_report<W: Write>(
     budget_currency: &str,
     selection: Selection<'_>,
     basis: &str,
+    variance_convention: VarianceConvention,
     out: W,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(HEADERS)?;
-    let mut criteria = vec![String::new(); HEADERS.len()];
+    let mut headers = HEADERS;
+    if matches!(
+        variance_convention,
+        VarianceConvention::ExecutionMinusBudget
+    ) {
+        headers[18] = "month_percent_variance";
+        headers[22] = "accumulated_percent_variance";
+    }
+    writer.write_record(headers)?;
+    let mut criteria = vec![String::new(); headers.len()];
     criteria[0] = "criteria".to_owned();
     criteria[1] = "partial".to_owned();
     criteria[2] = selection.currency.to_owned();
@@ -483,6 +521,7 @@ fn write_report<W: Write>(
             budget_currency,
             selection,
             basis,
+            variance_convention,
         )?;
     }
 
@@ -502,6 +541,7 @@ fn write_report<W: Write>(
                 budget_currency,
                 selection,
                 basis,
+                variance_convention,
             )?;
         }
     }
@@ -517,6 +557,7 @@ fn write_report<W: Write>(
             budget_currency,
             selection,
             basis,
+            variance_convention,
         )?;
     }
     writer.flush()?;
@@ -557,6 +598,7 @@ fn write_row<W: Write>(
     budget_currency: &str,
     selection: Selection<'_>,
     basis: &str,
+    variance_convention: VarianceConvention,
 ) -> Result<(), Box<dyn Error>> {
     let mut row = vec![String::new(); HEADERS.len()];
     row[0] = record_type.to_owned();
@@ -576,18 +618,44 @@ fn write_row<W: Write>(
     row[14] = account_name.to_owned();
     row[15] = money(amounts.month_budget);
     row[16] = money(amounts.month_execution);
-    row[17] = money(variance(amounts.month_budget, amounts.month_execution)?);
-    row[18] = percent_budget(amounts.month_execution, amounts.month_budget)?;
+    let (month_variance, month_percentage) = reported_variance(
+        amounts.month_budget,
+        amounts.month_execution,
+        variance_convention,
+    )?;
+    row[17] = money(month_variance);
+    row[18] = month_percentage;
     row[19] = money(amounts.accumulated_budget);
     row[20] = money(amounts.accumulated_execution);
-    row[21] = money(variance(
+    let (accumulated_variance, accumulated_percentage) = reported_variance(
         amounts.accumulated_budget,
         amounts.accumulated_execution,
-    )?);
-    row[22] = percent_budget(amounts.accumulated_execution, amounts.accumulated_budget)?;
+        variance_convention,
+    )?;
+    row[21] = money(accumulated_variance);
+    row[22] = accumulated_percentage;
     row[23] = selection.spacing.to_owned();
     writer.write_record(row)?;
     Ok(())
+}
+
+fn reported_variance(
+    budget: i128,
+    execution: i128,
+    convention: VarianceConvention,
+) -> Result<(i128, String), Box<dyn Error>> {
+    match convention {
+        VarianceConvention::BudgetMinusExecution => Ok((
+            variance(budget, execution)?,
+            percent_budget(execution, budget)?,
+        )),
+        VarianceConvention::ExecutionMinusBudget => {
+            let variance = execution
+                .checked_sub(budget)
+                .ok_or("budget variance overflow")?;
+            Ok((variance, percent_budget(variance, budget)?))
+        }
+    }
 }
 
 fn variance(budget: i128, execution: i128) -> Result<i128, Box<dyn Error>> {
