@@ -106,6 +106,22 @@ on consolidation status. The manual describes income and expense totals but
 does not specify their account-selection or sign formula; this workpaper leaves
 those amounts separate and marks that gap in the output.
 
+Summarize account movements by area for a date range and area range:
+
+```sh
+contable ctarea08 journal.csv accounts.csv areas.csv \
+  2025-01-01 2025-03-31 001 099 MN > area-account-summary.csv
+typst compile --root / --input data=/path/to/area-account-summary.csv \
+  reports/ctarea08.typ area-account-summary.pdf
+```
+
+The report filters by voucher date, area code, and currency, then totals each
+account/area pair and emits area and grand totals. It keeps debit and credit
+separate and does not convert currencies or filter on consolidation status.
+The recovered 2027 menu names this workflow CTAREA08; the supplied 2023 menu
+uses CTAREA04 for its area-account entry. The account ordering, legacy signs,
+status filtering, and report layout remain unverified.
+
 Emit the annual area totals through the selected month:
 
 ```sh

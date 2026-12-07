@@ -528,6 +528,10 @@ module, and deletion checks supplied journal references.
 rows by area and currency, keeps debit and credit totals separate, and writes
 the CSV consumed by [ctarea01.typ](../reports/ctarea01.typ). The manual's
 income/expense account mapping and legacy presentation remain unverified.
+[ctarea08.rs](../src/contabilidad/ctarea08.rs) selects account movements by
+date, area range, and currency, then emits account/area, area, and grand totals
+for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
+area-account workflow CTAREA04; the recovered 2027 menu uses CTAREA08.
 [areas_acumulado_anual.rs](../src/contabilidad/areas_acumulado_anual.rs) uses
 that catalog to accumulate annual journal debits and credits through the
 selected month and currency. It includes journal rows without a status filter.

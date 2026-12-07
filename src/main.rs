@@ -1598,6 +1598,22 @@ fn emitir_ctarea02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctarea08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctarea08::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctarea08::Selection {
+            date_start: &args[5].to_string_lossy(),
+            date_end: &args[6].to_string_lossy(),
+            area_start: &args[7].to_string_lossy(),
+            area_end: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcost42(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctcost42::emitir(
         Path::new(&args[2]),
@@ -4556,6 +4572,8 @@ fn main() {
         emitir_ctarea01(&args)
     } else if args.len() == 10 && args[1] == "ctarea02" {
         emitir_ctarea02(&args)
+    } else if args.len() == 10 && args[1] == "ctarea08" {
+        emitir_ctarea08(&args)
     } else if args.len() == 15 && args[1] == "ctcost42" {
         emitir_ctcost42(&args)
     } else if args.len() == 14 && args[1] == "ctcost43" {
@@ -4864,6 +4882,9 @@ fn main() {
         eprintln!("       contable ctarea01 JOURNAL AREAS DATE_START DATE_END MN|US");
         eprintln!(
             "       contable ctarea02 JOURNAL ACCOUNTS AREAS STATES|- DATE_START DATE_END MN|US principal|movimientos|ambas"
+        );
+        eprintln!(
+            "       contable ctarea08 JOURNAL ACCOUNTS AREAS DATE_START DATE_END AREA_START AREA_END MN|US"
         );
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!(
