@@ -2514,6 +2514,7 @@ const COMPROBANTES_COPIAR_USAGE: &str =
     "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
+const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
 const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES JOURNAL";
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
@@ -3996,6 +3997,20 @@ fn main() {
             &args[10].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if (args.len() == 9 || args.len() == 10)
+        && args[1] == "comprobantes"
+        && args[2] == "reporte"
+    {
+        contabilidad::comprobantes::reporte::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            optional_path(&args, 9),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 7 || args.len() == 9)
         && args[1] == "comprobantes"
         && args[2] == "situacion"
@@ -4836,6 +4851,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_CONVERTIR_DETALLE_USAGE}");
         eprintln!("       {COMPROBANTES_RELACION_USAGE}");
         eprintln!("       {COMPROBANTES_BIMONEDA_USAGE}");
+        eprintln!("       {COMPROBANTES_REPORTE_USAGE}");
         eprintln!("       {COMPROBANTES_TOTALES_USAGE}");
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
