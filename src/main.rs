@@ -1569,6 +1569,22 @@ fn emitir_ctcost41(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctarea02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctarea02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        optional_path(args, 5),
+        contabilidad::ctarea02::Selection {
+            date_start: &args[6].to_string_lossy(),
+            date_end: &args[7].to_string_lossy(),
+            currency: &args[8].to_string_lossy(),
+            glosa: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcost42(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctcost42::emitir(
         Path::new(&args[2]),
@@ -4523,6 +4539,8 @@ fn main() {
         emitir_ctcost35(&args)
     } else if args.len() == 15 && args[1] == "ctcost41" {
         emitir_ctcost41(&args)
+    } else if args.len() == 10 && args[1] == "ctarea02" {
+        emitir_ctarea02(&args)
     } else if args.len() == 15 && args[1] == "ctcost42" {
         emitir_ctcost42(&args)
     } else if args.len() == 14 && args[1] == "ctcost43" {
@@ -4827,6 +4845,9 @@ fn main() {
         );
         eprintln!(
             "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv | contable areas asignar-grupo AREAS.csv GROUPS.csv AREA_CODE GROUP_CODE|- | contable areas acumulado-anual JOURNAL.csv AREAS.csv YYYY MM MN|US | contable areas listar AREAS.csv [QUERY] | contable areas agregar AREAS.csv CODE NAME | contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
+        );
+        eprintln!(
+            "       contable ctarea02 JOURNAL ACCOUNTS AREAS STATES|- DATE_START DATE_END MN|US principal|movimientos|ambas"
         );
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!(

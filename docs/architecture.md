@@ -529,6 +529,11 @@ that catalog to accumulate annual journal debits and credits through the
 selected month and currency. It includes journal rows without a status filter.
 [areas-acumulado-anual.typ](../reports/areas-acumulado-anual.typ) renders the
 CSV workpaper; account selection and legacy presentation remain unverified.
+[ctarea02.rs](../src/contabilidad/ctarea02.rs) selects journal movements by
+inclusive voucher date and currency, then groups them by assigned area. It
+supports the manual's principal, movement, and combined glosa options and
+writes debit/credit totals to [ctarea02.typ](../reports/ctarea02.typ). Legacy
+ordering and sign presentation remain unverified.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
