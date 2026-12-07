@@ -113,6 +113,22 @@ pub fn emitir(
     accounts: &Path,
     rates: &Path,
     selection: Selection<'_>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_con_referencias(
+        periods, states, journal, accounts, rates, None, None, selection, out,
+    )
+}
+
+pub fn emitir_con_referencias(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    selection: Selection<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(selection)?;
@@ -136,8 +152,8 @@ pub fn emitir(
             ..balance_comprobacion::Filters::default()
         },
         None,
-        None,
-        None,
+        annexes,
+        document_types,
         std::io::sink(),
     )?;
 
