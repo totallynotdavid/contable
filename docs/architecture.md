@@ -939,6 +939,11 @@ reports monthly debit and credit separately, and calculates net as debit minus
 credit. The original UI does not ask for a year, and opening/month selection,
 zero-month rows, and printed layout remain unverified in
 [ctcuen01.typ](../reports/ctcuen01.typ).
+[ctcuen04.rs](../src/contabilidad/ctcuen04.rs) emits monthly account rows
+with an opening balance, debit, credit, net movement, and carried current
+balance. Subjournal 00 is treated as opening; period selection uses the journal
+date. Opening recognition, status filtering, signs, and exact presentation
+remain partial in [ctcuen04.typ](../reports/ctcuen04.typ).
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
