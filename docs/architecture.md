@@ -260,8 +260,15 @@ voucher selection and integrity validation, then emits journal details grouped
 under their persisted MN and US currencies. The
 [comprobantes-bimoneda.typ](../reports/comprobantes-bimoneda.typ) report supports
 complete and two-page modes with one to three signature lines. The native
-journal contract has no required source-currency marker or detail sequence, so
-the report does not pair lines or claim visual parity. Its
+journal has no required source-currency marker or detail sequence, so the
+bimonetary report prints persisted MN and US rows without pairing them.
+Whole-voucher and per-line conversion metadata preserve source currency in
+voucher state for [ctmovi08.rs](../src/contabilidad/ctmovi08.rs), the manual's
+conditional report. It uses that marker or infers currency when the journal
+contains only one; older multi-currency vouchers without a marker remain
+unreportable. Its [Typst report](../reports/ctmovi08.typ) supports the manual's
+one- or two-voucher page modes, signature counts, and optional detail glosas;
+exact legacy layout remains unverified. The
 [reporte.rs](../src/contabilidad/comprobantes/reporte.rs) sibling reuses the
 same voucher selection and integrity checks, then adds state metadata, native
 journal detail fields, and per-currency totals. The

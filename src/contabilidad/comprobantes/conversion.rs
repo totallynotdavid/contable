@@ -33,6 +33,7 @@ fn has_conversion_metadata(headers: &csv::StringRecord) -> bool {
         "voucher_exchange_rate",
         "voucher_exchange_date",
         "voucher_rate_selection",
+        "voucher_source_currency",
     ]
     .iter()
     .any(|reserved| headers.iter().any(|header| header == *reserved))
@@ -116,6 +117,7 @@ pub(crate) fn convertir_bytes(
     output_headers.push_field("voucher_exchange_rate");
     output_headers.push_field("voucher_exchange_date");
     output_headers.push_field("voucher_rate_selection");
+    output_headers.push_field("voucher_source_currency");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -144,6 +146,7 @@ pub(crate) fn convertir_bytes(
         output_row.push_field(&metadata.rate);
         output_row.push_field(&metadata.date);
         output_row.push_field(&metadata.selection);
+        output_row.push_field(moneda_origen);
         writer.write_record(&output_row)?;
     }
     Ok(writer.into_inner()?)
@@ -255,6 +258,28 @@ pub fn convertir_detalle(
     } else {
         "N"
     };
+    let (mut source_mn, mut source_us, mut source_unknown) = (false, false, false);
+    if voucher_conversion == "S" {
+        for row in &rows {
+            if !row[conversion_type].is_empty() {
+                source_mn = true;
+                continue;
+            }
+            let mn = super::optional_cents(&row[mn_amount])? != 0;
+            let us = super::optional_cents(&row[us_amount])? != 0;
+            match (mn, us) {
+                (true, false) => source_mn = true,
+                (false, true) => source_us = true,
+                (true, true) => source_unknown = true,
+                (false, false) => {}
+            }
+        }
+    }
+    let voucher_source_currency = match (source_mn, source_us, source_unknown) {
+        (true, false, false) => "MN",
+        (false, true, false) => "US",
+        _ => "",
+    };
 
     let metadata = [conversion_type, rate_date, rate_selection, exchange_rate];
     let mut output_headers = csv::StringRecord::new();
@@ -264,6 +289,7 @@ pub fn convertir_detalle(
         }
     }
     output_headers.push_field("voucher_conversion");
+    output_headers.push_field("voucher_source_currency");
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
@@ -363,6 +389,7 @@ pub fn convertir_detalle(
             }
         }
         output_row.push_field(voucher_conversion);
+        output_row.push_field(voucher_source_currency);
         writer.write_record(&output_row)?;
     }
     out.write_all(&writer.into_inner()?)?;

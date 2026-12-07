@@ -33,6 +33,7 @@ struct VoucherMetadata {
     exchange_rate: Option<String>,
     exchange_date: Option<String>,
     rate_selection: Option<String>,
+    source_currency: Option<String>,
 }
 
 pub struct PaymentProgramContext {
@@ -497,6 +498,9 @@ fn split_voucher_metadata(
     let rate_selection_column = voucher_headers
         .iter()
         .position(|header| header == "voucher_rate_selection");
+    let source_currency_column = voucher_headers
+        .iter()
+        .position(|header| header == "voucher_source_currency");
     let metadata_columns = [
         description_column,
         conversion_column,
@@ -504,6 +508,7 @@ fn split_voucher_metadata(
         exchange_rate_column,
         exchange_date_column,
         rate_selection_column,
+        source_currency_column,
     ];
     if metadata_columns.iter().all(Option::is_none) {
         return Ok((VoucherMetadata::default(), voucher_data.to_vec()));
@@ -516,6 +521,7 @@ fn split_voucher_metadata(
         (exchange_rate_column, "voucher_exchange_rate"),
         (exchange_date_column, "voucher_exchange_date"),
         (rate_selection_column, "voucher_rate_selection"),
+        (source_currency_column, "voucher_source_currency"),
     ] {
         if column.is_some() && journal_headers.iter().any(|header| header == name) {
             return Err(format!("{name} is reserved for voucher header metadata").into());
@@ -606,6 +612,15 @@ fn split_voucher_metadata(
                 capture_header_value(target, &row, column, name, index + 2)?;
             }
         }
+        if let Some(column) = source_currency_column {
+            capture_header_value(
+                &mut metadata.source_currency,
+                &row,
+                column,
+                "source currency",
+                index + 2,
+            )?;
+        }
         rows.push(row);
     }
 
@@ -613,6 +628,14 @@ fn split_voucher_metadata(
     metadata.exchange_rate = nonempty(metadata.exchange_rate);
     metadata.exchange_date = nonempty(metadata.exchange_date);
     metadata.rate_selection = nonempty(metadata.rate_selection);
+    metadata.source_currency = nonempty(metadata.source_currency);
+    if metadata
+        .source_currency
+        .as_deref()
+        .is_some_and(|value| !matches!(value, "MN" | "US"))
+    {
+        return Err("voucher_source_currency must be MN or US".into());
+    }
     if metadata.conversion_type.is_some()
         || metadata.exchange_rate.is_some()
         || metadata.exchange_date.is_some()
@@ -758,6 +781,9 @@ fn agregar_estado_pendiente(
     let mut state_rate_selection = state_headers
         .iter()
         .position(|header| header == "rate_selection");
+    let mut state_source_currency = state_headers
+        .iter()
+        .position(|header| header == "source_currency");
     if metadata.conversion_type.is_some() {
         for (column, name) in [
             (&mut state_conversion_type, "conversion_type"),
@@ -770,6 +796,10 @@ fn agregar_estado_pendiente(
                 *column = Some(state_headers.len() - 1);
             }
         }
+    }
+    if metadata.source_currency.is_some() && state_source_currency.is_none() {
+        state_headers.push_field("source_currency");
+        state_source_currency = Some(state_headers.len() - 1);
     }
     let mut keys = HashSet::new();
     let mut state_rows = Vec::new();
@@ -855,6 +885,11 @@ fn agregar_estado_pendiente(
         if let (Some(column), Some(value)) = (column, value) {
             pending[column] = value.to_owned();
         }
+    }
+    if let (Some(column), Some(value)) =
+        (state_source_currency, metadata.source_currency.as_deref())
+    {
+        pending[column] = value.to_owned();
     }
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&state_headers)?;

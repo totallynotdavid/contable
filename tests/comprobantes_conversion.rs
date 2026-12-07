@@ -142,6 +142,16 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
     ]);
     assert!(from_dollars.status.success());
     assert_eq!(amount(&from_dollars, "mn_amount"), "92.50");
+    let mut from_dollars_reader = csv::Reader::from_reader(from_dollars.stdout.as_slice());
+    let from_dollars_headers = from_dollars_reader.headers().unwrap().clone();
+    let source_currency = from_dollars_headers
+        .iter()
+        .position(|header| header == "voucher_source_currency")
+        .unwrap();
+    assert_eq!(
+        &from_dollars_reader.records().next().unwrap().unwrap()[source_currency],
+        "US"
+    );
 
     let rounding_voucher = dir.join("rounding.csv");
     fs::write(
@@ -217,8 +227,13 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
         .iter()
         .position(|header| header == "conversion")
         .unwrap();
+    let source_currency = state_headers
+        .iter()
+        .position(|header| header == "source_currency")
+        .unwrap();
     let state = state_reader.records().next().unwrap().unwrap();
     assert_eq!(&state[conversion], "S");
+    assert_eq!(&state[source_currency], "MN");
     for (header, expected) in [
         ("conversion_type", "M"),
         ("exchange_rate", "3.7000000"),
@@ -231,6 +246,44 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
             .unwrap();
         assert_eq!(&state[column], expected);
     }
+
+    let manual_source = dir.join("manual-source.csv");
+    fs::write(
+        &manual_source,
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,voucher_source_currency\n",
+            "2025-01-15,01,000005,101,D,0.00,25.00,US\n",
+            "2025-01-15,01,000005,201,H,0.00,25.00,US\n",
+        ),
+    )
+    .unwrap();
+    let manual_journal_out = dir.join("journal-manual.csv");
+    let manual_states_out = dir.join("states-manual.csv");
+    let manually_registered = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar"])
+        .arg(&periods)
+        .arg(&states_out)
+        .arg(&journal_out)
+        .arg(&manual_source)
+        .arg(&accounts)
+        .arg(&manual_journal_out)
+        .arg(&manual_states_out)
+        .arg(&subjournals)
+        .output()
+        .unwrap();
+    assert!(
+        manually_registered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&manually_registered.stderr)
+    );
+    let mut manual_state_reader = csv::Reader::from_path(&manual_states_out).unwrap();
+    let manual_state_headers = manual_state_reader.headers().unwrap().clone();
+    let manual_source_currency = manual_state_headers
+        .iter()
+        .position(|header| header == "source_currency")
+        .unwrap();
+    let manual_state = manual_state_reader.records().last().unwrap().unwrap();
+    assert_eq!(&manual_state[manual_source_currency], "US");
 
     let missing_rate_voucher = dir.join("missing-rate.csv");
     fs::write(

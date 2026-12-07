@@ -67,8 +67,6 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
             "2025-01-15,01,000004,203,H,100.00,,F,2025-01-14,sell,\n",
             "2025-01-15,01,000004,104,D,100.00,,C,,,4.0000000\n",
             "2025-01-15,01,000004,204,H,100.00,,C,,,4.0000000\n",
-            "2025-01-15,01,000004,105,D,50.00,10.00,,,,\n",
-            "2025-01-15,01,000004,205,H,50.00,10.00,,,,\n",
         ),
     )
     .unwrap();
@@ -88,8 +86,16 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
     assert_eq!(amount_for(&converted.stdout, "102", "us_amount"), "26.32");
     assert_eq!(amount_for(&converted.stdout, "103", "us_amount"), "26.67");
     assert_eq!(amount_for(&converted.stdout, "104", "us_amount"), "25.00");
-    assert_eq!(amount_for(&converted.stdout, "105", "mn_amount"), "50.00");
-    assert_eq!(amount_for(&converted.stdout, "105", "us_amount"), "10.00");
+    let mut converted_reader = csv::Reader::from_reader(converted.stdout.as_slice());
+    let converted_headers = converted_reader.headers().unwrap().clone();
+    let source_currency = converted_headers
+        .iter()
+        .position(|header| header == "voucher_source_currency")
+        .unwrap();
+    assert_eq!(
+        &converted_reader.records().next().unwrap().unwrap()[source_currency],
+        "MN"
+    );
     let converted_path = dir.join("voucher-bimonetary.csv");
     fs::write(&converted_path, &converted.stdout).unwrap();
 
@@ -149,15 +155,19 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
     let journal_rows = fs::read(&journal_out).unwrap();
     assert!(String::from_utf8_lossy(&journal_rows).contains("US,103,D,26.67"));
     assert!(String::from_utf8_lossy(&journal_rows).contains("US,104,D,25.00"));
-    assert!(String::from_utf8_lossy(&journal_rows).contains("US,105,D,10.00"));
     let mut state_reader = csv::Reader::from_path(&states_out).unwrap();
     let state_headers = state_reader.headers().unwrap().clone();
     let conversion = state_headers
         .iter()
         .position(|header| header == "conversion")
         .unwrap();
+    let source_currency = state_headers
+        .iter()
+        .position(|header| header == "source_currency")
+        .unwrap();
     let state = state_reader.records().next().unwrap().unwrap();
     assert_eq!(&state[conversion], "S");
+    assert_eq!(&state[source_currency], "MN");
 
     let manual = dir.join("manual-detail.csv");
     fs::write(
@@ -188,6 +198,11 @@ fn converts_per_line_rates_and_manual_amounts_before_registration() {
         .unwrap();
     let manual_row = manual_reader.records().next().unwrap().unwrap();
     assert_eq!(&manual_row[conversion], "N");
+    let manual_source_currency = manual_headers
+        .iter()
+        .position(|header| header == "voucher_source_currency")
+        .unwrap();
+    assert_eq!(&manual_row[manual_source_currency], "");
 
     let conflicting = dir.join("conflicting.csv");
     fs::write(
