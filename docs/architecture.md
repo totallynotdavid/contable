@@ -588,6 +588,11 @@ income/expense account mapping and legacy presentation remain unverified.
 date, area range, and currency, then emits account/area, area, and grand totals
 for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
 area-account workflow CTAREA04; the recovered 2027 menu uses CTAREA08.
+[ctarea06.rs](../src/contabilidad/ctarea06.rs) lists pending balance-level-3
+documents by area and supports the manual's three subtotal groups and three
+glosa selections. It carries opening balances and voucher movements through an
+inclusive date range into [ctarea06.typ](../reports/ctarea06.typ). The manual
+does not define the report's date field or balance rule; these remain partial.
 [ctarea05.rs](../src/contabilidad/ctarea05.rs) uses that catalog to accumulate
 annual journal debits and credits through the selected month and currency. It
 includes journal rows without a status filter. The
