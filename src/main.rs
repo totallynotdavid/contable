@@ -466,6 +466,93 @@ fn emitir_ctgraf01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctpres30::{self, KeyInput};
+
+    let verb = args[2].to_string_lossy();
+    match (verb.as_ref(), args.len()) {
+        ("inicializar", 3) => ctpres30::inicializar(io::stdout().lock()),
+        ("exportar", 4) => ctpres30::exportar(Path::new(&args[3]), io::stdout().lock()),
+        ("listar", 4..=8) => {
+            let filter = |index: usize| {
+                args.get(index)
+                    .map(|value| value.to_string_lossy().into_owned())
+                    .filter(|value| value != "-")
+            };
+            let period = filter(4);
+            let basis = filter(5);
+            let center = filter(6);
+            let account = filter(7);
+            ctpres30::listar(
+                Path::new(&args[3]),
+                period.as_deref(),
+                basis.as_deref(),
+                center.as_deref(),
+                account.as_deref(),
+                io::stdout().lock(),
+            )
+        }
+        ("agregar" | "modificar", 13) => {
+            let values = (6..=12)
+                .map(|index| args[index].to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            let key = KeyInput {
+                period: &values[0],
+                currency: &values[1],
+                basis: &values[2],
+                cost_center: &values[3],
+                statement: &values[4],
+                account: &values[5],
+            };
+            if verb == "agregar" {
+                ctpres30::agregar(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    key,
+                    &values[6],
+                    io::stdout().lock(),
+                )
+            } else {
+                ctpres30::modificar(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    key,
+                    &values[6],
+                    io::stdout().lock(),
+                )
+            }
+        }
+        ("eliminar", 10) => {
+            let values = (4..=8)
+                .map(|index| args[index].to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            ctpres30::eliminar(
+                Path::new(&args[3]),
+                KeyInput {
+                    period: &values[0],
+                    currency: &values[1],
+                    basis: &values[2],
+                    cost_center: &values[3],
+                    statement: &values[4],
+                    account: &args[9].to_string_lossy(),
+                },
+                io::stdout().lock(),
+            )
+        }
+        ("importar", 8) => ctpres30::importar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTPRES30_USAGE.into()),
+    }
+}
+
 fn emitir_ganancias_perdidas_mes_acumulado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -3254,6 +3341,7 @@ const CTCUEN04_USAGE: &str =
     "contable ctcuen04 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
+const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
 const CTCUEN02_USAGE: &str =
     "contable ctcuen02 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_2_OR_3_DIGITS MONTH_START MONTH_END";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
@@ -5356,6 +5444,8 @@ fn main() {
         emitir_ctbala10(&args)
     } else if matches!(args.len(), 20..=23) && args[1] == "ctgraf01" {
         emitir_ctgraf01(&args)
+    } else if args.len() >= 3 && args[1] == "ctpres30" {
+        emitir_ctpres30(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
         && args[2] == "mes-acumulado"
@@ -5768,6 +5858,7 @@ fn main() {
         );
         eprintln!("       {CTBALA10_USAGE}");
         eprintln!("       {CTGRAF01_USAGE}");
+        eprintln!("       {CTPRES30_USAGE}");
         eprintln!(
             "       contable ganancias-perdidas mes-acumulado PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
