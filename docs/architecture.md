@@ -950,6 +950,13 @@ and credit destinations for an annex type, then filters finalized movements
 through the shared annex statement reader. It adds signed running MN and US
 balances by account and annex; [ctanac05.typ](../reports/ctanac05.typ) renders
 the report.
+[ctanac06.rs](../src/contabilidad/ctanac06.rs) builds the §8.4.11 statement by
+reference annex. It filters finalized, hash-verified rows by the chart's
+reference-annex type and the selected annex, voucher-date, and account ranges.
+It orders movements by reference annex, account, and voucher date, then writes
+separate MN and US movements and running balances. The
+[Typst report](../reports/ctanac06.typ) renders the CSV and marks parity
+partial.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
