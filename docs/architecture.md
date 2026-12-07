@@ -855,6 +855,11 @@ The CTGYP03 workflow and CSV contract are in
 pending-document, annex-balance, and debt-aging CSVs.
 [documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
 the due-date portfolio CSV.
+[ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
+finalized level-3 balances for Table 94 receivable accounts and groups overdue
+documents into selected day bands. [ctvenc02.typ](../reports/ctvenc02.typ)
+renders the CSV with a visible partial-parity notice; its cutoff date and annual
+bands remain native choices.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
