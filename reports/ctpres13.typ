@@ -51,11 +51,18 @@
   let label = if row.at(0) == "detail" { "Presupuesto" }
     else if row.at(0) == "center_total" { "Total centro" }
     else { "Total general" }
+  let description = if row.at(0) == "center_total" {
+    row.at(10)
+  } else if row.at(0) == "detail" and criteria.at(7) == "S" and row.at(10) != "" and row.at(10) != "SIN CENTRO" {
+    row.at(12) + " · " + row.at(10)
+  } else {
+    row.at(12)
+  }
   (
     label,
     row.at(9),
     row.at(11),
-    row.at(12) + if row.at(10) == "" { "" } else { " · " + row.at(10) },
+    description,
     ..row.slice(13, row.len() - 1).map(value => [#value]),
     [#row.last()],
   )

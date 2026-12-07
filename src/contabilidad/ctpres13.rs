@@ -306,7 +306,7 @@ fn write_report(
         &mut writer,
         "grand_total",
         "",
-        "TOTAL GENERAL",
+        "",
         "",
         "",
         &grand_total,
