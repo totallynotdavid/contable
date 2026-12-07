@@ -10,18 +10,17 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 30] = [
+const HEADERS: [&str; 28] = [
     "record_type",
     "parity",
     "annex_type",
-    "annex_start",
-    "annex_end",
-    "date_start",
-    "date_end",
-    "account_start",
-    "account_end",
-    "reference_annex",
-    "reference_annex_name",
+    "filter_annex_start",
+    "filter_annex_end",
+    "filter_date_start",
+    "filter_date_end",
+    "glosa_mode",
+    "annex",
+    "annex_name",
     "account",
     "account_name",
     "date",
@@ -36,35 +35,32 @@ const HEADERS: [&str; 30] = [
     "currency",
     "mn_debit",
     "mn_credit",
-    "mn_balance",
+    "mn_range_balance",
     "us_debit",
     "us_credit",
-    "us_balance",
-    "glosa_mode",
+    "us_range_balance",
 ];
 
 #[derive(Clone, Copy)]
 pub struct Selection<'a> {
-    pub annex_type: &'a str,
     pub annex_start: &'a str,
     pub annex_end: &'a str,
     pub date_start: &'a str,
     pub date_end: &'a str,
-    pub account_start: &'a str,
-    pub account_end: &'a str,
     pub glosa_mode: &'a str,
 }
 
 struct Account {
     name: String,
     kind: String,
-    reference_annex_type: String,
+    annex_type: String,
 }
 
 struct Movement {
     source_row: usize,
-    reference_annex: String,
-    reference_annex_name: String,
+    annex_type: String,
+    annex: String,
+    annex_name: String,
     account: String,
     account_name: String,
     date: String,
@@ -153,11 +149,6 @@ pub fn emitir(
     }
 
     let accounts = load_accounts(&accounts_data)?;
-    for account in [selection.account_start, selection.account_end] {
-        if !accounts.contains_key(account) {
-            return Err(format!("unknown account {account}").into());
-        }
-    }
     let annexes = anexos::load_report_identities(&annexes_data)?;
     validate_annex_range(selection, &annexes)?;
     let states = load_states(states_path, selection.glosa_mode == "principal")?;
@@ -165,15 +156,17 @@ pub fn emitir(
     let mut movements = load_movements(&journal_data, &accounts, &annexes, &states, selection)?;
     movements.sort_by(|left, right| {
         (
-            &left.reference_annex,
+            &left.annex,
             &left.account,
             &left.date,
+            &left.annex_type,
             left.source_row,
         )
             .cmp(&(
-                &right.reference_annex,
+                &right.annex,
                 &right.account,
                 &right.date,
+                &right.annex_type,
                 right.source_row,
             ))
     });
@@ -181,27 +174,14 @@ pub fn emitir(
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
-    if selection.annex_type.len() != 1
-        || !selection
-            .annex_type
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric())
-    {
-        return Err("annex type must be one alphanumeric character".into());
-    }
     for (value, label, max_len) in [
         (selection.annex_start, "start annex", 18),
         (selection.annex_end, "end annex", 18),
-        (selection.account_start, "start account", 8),
-        (selection.account_end, "end account", 8),
     ] {
         validate_code(value, label, max_len)?;
     }
     if selection.annex_start > selection.annex_end {
         return Err("annex range start must not be after end".into());
-    }
-    if selection.account_start > selection.account_end {
-        return Err("account range start must not be after end".into());
     }
     for (label, date) in [
         ("start date", selection.date_start),
@@ -261,7 +241,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
                 Account {
                     name: account_name.to_owned(),
                     kind: account_kind.to_owned(),
-                    reference_annex_type: account_settings.reference_annex_type.clone(),
+                    annex_type: account_settings.annex_type.clone(),
                 },
             )
             .is_some()
@@ -276,15 +256,9 @@ fn validate_annex_range(
     selection: Selection<'_>,
     annexes: &BTreeMap<(String, String), anexos::ReportIdentity>,
 ) -> Result<(), Box<dyn Error>> {
-    if !annexes
-        .keys()
-        .any(|(annex_type, _)| annex_type == selection.annex_type)
-    {
-        return Err(format!("unknown annex type {}", selection.annex_type).into());
-    }
     for annex in [selection.annex_start, selection.annex_end] {
-        if !annexes.contains_key(&(selection.annex_type.to_owned(), annex.to_owned())) {
-            return Err(format!("unknown annex {}/{}", selection.annex_type, annex).into());
+        if !annexes.keys().any(|(_, code)| code == annex) {
+            return Err(format!("unknown annex {annex}").into());
         }
     }
     Ok(())
@@ -427,7 +401,7 @@ fn load_movements(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
-    let reference_annex = column(&headers, "reference_annex")?;
+    let annex = column(&headers, "annex")?;
     let sequence = optional_column(&headers, "sequence");
     let document_type = optional_column(&headers, "document_type");
     let document_number = optional_column(&headers, "document_number");
@@ -449,13 +423,10 @@ fn load_movements(
             );
         }
         let account_code = row[account].trim();
-        if account_code < selection.account_start || account_code > selection.account_end {
-            continue;
-        }
         let account_info = accounts
             .get(account_code)
             .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
-        if account_info.kind == "X" || account_info.reference_annex_type != selection.annex_type {
+        if account_info.kind == "X" || account_info.annex_type.is_empty() {
             continue;
         }
         let posting_date = row[date].trim();
@@ -477,16 +448,21 @@ fn load_movements(
         if state.status != "F" {
             continue;
         }
-        let annex_code = row[reference_annex].trim();
+        let annex_code = row[annex].trim();
         if annex_code.is_empty() {
-            return Err(format!("row {row_number}: missing reference annex").into());
+            return Err(format!("row {row_number}: missing annex").into());
         }
         if annex_code < selection.annex_start || annex_code > selection.annex_end {
             continue;
         }
         let annex_identity = annexes
-            .get(&(selection.annex_type.to_owned(), annex_code.to_owned()))
-            .ok_or_else(|| format!("row {row_number}: unknown reference annex {annex_code}"))?;
+            .get(&(account_info.annex_type.clone(), annex_code.to_owned()))
+            .ok_or_else(|| {
+                format!(
+                    "row {row_number}: unknown annex {}/{}",
+                    account_info.annex_type, annex_code
+                )
+            })?;
         let raw_amount = cents(row[amount].trim())
             .map_err(|error| format!("row {row_number}: invalid amount: {error}"))?;
         let (debit, credit) = match row[side].trim() {
@@ -512,8 +488,9 @@ fn load_movements(
         };
         movements.push(Movement {
             source_row: row_number,
-            reference_annex: annex_code.to_owned(),
-            reference_annex_name: annex_identity.name.clone(),
+            annex_type: account_info.annex_type.clone(),
+            annex: annex_code.to_owned(),
+            annex_name: annex_identity.name.clone(),
             account: account_code.to_owned(),
             account_name: account_info.name.clone(),
             date: posting_date.to_owned(),
@@ -541,17 +518,21 @@ fn write_report(
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(HEADERS)?;
     writer.write_record(criteria_row(selection))?;
-    let mut groups = BTreeMap::<(String, String), Vec<&Movement>>::new();
+    let mut groups = BTreeMap::<(String, String, String), Vec<&Movement>>::new();
     for movement in movements {
         groups
-            .entry((movement.reference_annex.clone(), movement.account.clone()))
+            .entry((
+                movement.annex_type.clone(),
+                movement.annex.clone(),
+                movement.account.clone(),
+            ))
             .or_default()
             .push(movement);
     }
     let mut grand = Totals::default();
-    for ((annex, account), entries) in groups {
-        let first = entries.first().ok_or("empty reference-annex group")?;
-        let annex_name = first.reference_annex_name.clone();
+    for ((annex_type, annex, account), entries) in groups {
+        let first = entries.first().ok_or("empty annex group")?;
+        let annex_name = first.annex_name.clone();
         let account_name = first.account_name.clone();
         let mut period = Totals::default();
         let mut running = Totals::default();
@@ -563,6 +544,7 @@ fn write_report(
         grand.add_totals(period)?;
         writer.write_record(summary_row(
             "subtotal",
+            &annex_type,
             &annex,
             &annex_name,
             &account,
@@ -574,6 +556,7 @@ fn write_report(
     }
     writer.write_record(summary_row(
         "grand_total",
+        "",
         "",
         "TOTAL GENERAL",
         "",
@@ -591,14 +574,11 @@ fn criteria_row(selection: Selection<'_>) -> Vec<String> {
     let mut row = vec![String::new(); HEADERS.len()];
     row[0] = "criteria".to_owned();
     row[1] = "partial".to_owned();
-    row[2] = selection.annex_type.to_owned();
     row[3] = selection.annex_start.to_owned();
     row[4] = selection.annex_end.to_owned();
     row[5] = selection.date_start.to_owned();
     row[6] = selection.date_end.to_owned();
-    row[7] = selection.account_start.to_owned();
-    row[8] = selection.account_end.to_owned();
-    row[29] = selection.glosa_mode.to_owned();
+    row[7] = selection.glosa_mode.to_owned();
     row
 }
 
@@ -606,47 +586,49 @@ fn detail_row(movement: &Movement, running: Totals) -> Vec<String> {
     let mut row = vec![String::new(); HEADERS.len()];
     row[0] = "detail".to_owned();
     row[1] = "partial".to_owned();
-    row[9] = movement.reference_annex.clone();
-    row[10] = movement.reference_annex_name.clone();
-    row[11] = movement.account.clone();
-    row[12] = movement.account_name.clone();
-    row[13] = movement.date.clone();
-    row[14] = movement.subjournal.clone();
-    row[15] = movement.voucher.clone();
-    row[16] = movement.sequence.clone();
-    row[17] = movement.document_type.clone();
-    row[18] = movement.document_number.clone();
-    row[19] = movement.document_date.clone();
-    row[20] = movement.due_date.clone();
-    row[21] = movement.glosa.clone();
-    row[22] = movement.currency.clone();
+    row[2] = movement.annex_type.clone();
+    row[8] = movement.annex.clone();
+    row[9] = movement.annex_name.clone();
+    row[10] = movement.account.clone();
+    row[11] = movement.account_name.clone();
+    row[12] = movement.date.clone();
+    row[13] = movement.subjournal.clone();
+    row[14] = movement.voucher.clone();
+    row[15] = movement.sequence.clone();
+    row[16] = movement.document_type.clone();
+    row[17] = movement.document_number.clone();
+    row[18] = movement.document_date.clone();
+    row[19] = movement.due_date.clone();
+    row[20] = movement.glosa.clone();
+    row[21] = movement.currency.clone();
+    row[22] = money(if movement.currency == "MN" {
+        movement.debit
+    } else {
+        0
+    });
     row[23] = money(if movement.currency == "MN" {
-        movement.debit
-    } else {
-        0
-    });
-    row[24] = money(if movement.currency == "MN" {
         movement.credit
     } else {
         0
     });
-    row[25] = money(running.mn.balance);
+    row[24] = money(running.mn.balance);
+    row[25] = money(if movement.currency == "US" {
+        movement.debit
+    } else {
+        0
+    });
     row[26] = money(if movement.currency == "US" {
-        movement.debit
-    } else {
-        0
-    });
-    row[27] = money(if movement.currency == "US" {
         movement.credit
     } else {
         0
     });
-    row[28] = money(running.us.balance);
+    row[27] = money(running.us.balance);
     row
 }
 
 fn summary_row(
     record_type: &str,
+    annex_type: &str,
     annex: &str,
     annex_name: &str,
     account: &str,
@@ -658,17 +640,18 @@ fn summary_row(
     let mut row = vec![String::new(); HEADERS.len()];
     row[0] = record_type.to_owned();
     row[1] = "partial".to_owned();
-    row[9] = annex.to_owned();
-    row[10] = annex_name.to_owned();
-    row[11] = account.to_owned();
-    row[12] = account_name.to_owned();
-    row[21] = label.to_owned();
-    row[23] = money(period.mn.debit);
-    row[24] = money(period.mn.credit);
-    row[25] = money(closing.mn.balance);
-    row[26] = money(period.us.debit);
-    row[27] = money(period.us.credit);
-    row[28] = money(closing.us.balance);
+    row[2] = annex_type.to_owned();
+    row[8] = annex.to_owned();
+    row[9] = annex_name.to_owned();
+    row[10] = account.to_owned();
+    row[11] = account_name.to_owned();
+    row[20] = label.to_owned();
+    row[22] = money(period.mn.debit);
+    row[23] = money(period.mn.credit);
+    row[24] = money(closing.mn.balance);
+    row[25] = money(period.us.debit);
+    row[26] = money(period.us.credit);
+    row[27] = money(closing.us.balance);
     row
 }
 
