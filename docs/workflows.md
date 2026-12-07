@@ -140,11 +140,11 @@ presentation also remain unverified.
 Emit the annual area totals through the selected month:
 
 ```sh
-contable areas acumulado-anual journal.csv areas.csv 2025 03 MN \
+contable ctarea05 journal.csv areas.csv 2025 03 MN \
   > annual-area-totals.csv
 typst compile --root / \
   --input data=/path/to/annual-area-totals.csv \
-  reports/areas-acumulado-anual.typ annual-area-totals.pdf
+  reports/ctarea05.typ annual-area-totals.pdf
 ```
 
 The report accumulates journal rows by voucher date from January through the

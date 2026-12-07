@@ -532,11 +532,11 @@ income/expense account mapping and legacy presentation remain unverified.
 date, area range, and currency, then emits account/area, area, and grand totals
 for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
 area-account workflow CTAREA04; the recovered 2027 menu uses CTAREA08.
-[areas_acumulado_anual.rs](../src/contabilidad/areas_acumulado_anual.rs) uses
-that catalog to accumulate annual journal debits and credits through the
-selected month and currency. It includes journal rows without a status filter.
-[areas-acumulado-anual.typ](../reports/areas-acumulado-anual.typ) renders the
-CSV workpaper; account selection and legacy presentation remain unverified.
+[ctarea05.rs](../src/contabilidad/ctarea05.rs) uses that catalog to accumulate
+annual journal debits and credits through the selected month and currency. It
+includes journal rows without a status filter. The
+[ctarea05.typ](../reports/ctarea05.typ) report renders the CSV workpaper;
+account selection and legacy presentation remain unverified.
 [ctarea02.rs](../src/contabilidad/ctarea02.rs) selects journal movements by
 inclusive voucher date and currency, then groups them by assigned area. It
 supports the manual's principal, movement, and combined glosa options and
