@@ -824,6 +824,44 @@ typst compile --root / --input data=subjournal-annex-summary.csv \
   reports/ctdiar06.typ subjournal-annex-summary.pdf
 ```
 
+## User-defined ratios
+
+Create the ratio catalog and define its items in sequence. `B` operands refer
+to Table 10 rubrics, `F` and `N` to Tables 11 and 13, `C` to chart accounts,
+`V` to numeric constants, and `I` to earlier items in the same ratio. Formulas
+support parentheses and `+`, `-`, `*`, and `/`.
+
+```sh
+contable ratios crear > ratios.csv
+contable ratios agregar ratios.csv liquidez "Liquidez corriente" 01 B1101 "Caja y bancos" > ratios.next.csv && mv ratios.next.csv ratios.csv
+contable ratios agregar ratios.csv liquidez "Liquidez corriente" 02 B1201 "Cuentas por cobrar" > ratios.next.csv && mv ratios.next.csv ratios.csv
+contable ratios agregar ratios.csv liquidez "Liquidez corriente" 03 I01/I02 "Relación de caja y cuentas por cobrar" > ratios.next.csv && mv ratios.next.csv ratios.csv
+```
+
+Use `listar`, `consultar`, `modificar-item`, `eliminar-item`, and `eliminar` to
+maintain the CSV. Each maintenance command writes the complete catalog to
+standard output; write to a new file before replacing the input.
+
+Emit the configured formulas for a consolidated month and currency:
+
+```sh
+contable ratios emitir ratios.csv periods.csv states.csv journal.csv accounts.csv rates.csv formats.csv \
+  2025-12 MN > ratios-report.csv
+typst compile --root / --input data=ratios-report.csv --input month=2025-12 \
+  --input currency=MN --input company="Example Company" reports/ratios.typ ratios.pdf
+```
+
+When journal rows use cost centers or document references, append the matching
+catalog paths after `MN`: the optional cost-center catalog first, then
+`--references annexes.csv document-types.csv`.
+
+Contable currently resolves `C` from debit less credit balance, `B` from
+Table 10 debit less credit balance, and `F`/`N` from accumulated debit less
+credit activity through the selected month. Item references must point to an
+earlier item. The manual does not specify the period controls, operand signs,
+accumulation boundaries, or spreadsheet layout; this workpaper and report are
+partial until compared with a legacy result.
+
 Choose one subjournal, an inclusive voucher-number or date range, and a total
 level: `cuenta`, `cuenta-anexo`, or `cuenta-anexo-centro`. The workpaper keeps
 debit and credit totals separate in both currencies. It omits net totals because

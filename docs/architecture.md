@@ -656,6 +656,12 @@ and shareholder rows, then joins them to consolidated account 50 balances for
 annex type `A`. [ctlibr316.typ](../reports/ctlibr316.typ) shows the configured
 share counts, share type, identity, and ledger balance; legacy allocation and
 report composition remain unverified.
+[ratios.rs](../src/contabilidad/ratios.rs) maintains user-defined ratio
+formulas and evaluates them against account balances and Tables 10, 11, and 13.
+Its operands use the shared consolidated-balance and profit/loss loaders. The
+[Typst report](../reports/ratios.typ) includes the formula, each item's value,
+and a partial-parity notice; legacy signs, accumulation, account selection,
+and spreadsheet layout have not been compared.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
 split into debit and credit totals. The
