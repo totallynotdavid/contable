@@ -110,7 +110,7 @@
 #align(center)[Fechas de comprobante #criteria.at(8)–#criteria.at(9) · Glosa: #criteria.at(10)]
 #if criteria.at(11) == "S" { align(right)[Fecha y hora de emisión: #criteria.at(12)] }
 #v(5pt)
-#text(size: 8pt)[Trabajo parcial. Los saldos incluyen movimientos finalizados anteriores al rango. Signos, orden heredado y presentación exacta siguen sin verificar.]
+#text(size: 8pt)[Trabajo parcial. Los saldos incluyen movimientos finalizados anteriores al rango. La glosa, los signos, el orden heredado y la presentación exacta siguen sin verificar.]
 #v(7pt)
 #if annex-groups.len() == 0 {
   align(center)[No hay movimientos para la cuenta, anexos y fechas seleccionados.]
