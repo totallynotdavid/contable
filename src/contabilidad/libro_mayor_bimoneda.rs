@@ -152,7 +152,7 @@ pub fn emitir(
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());
     }
-    let account_names = load_account_names(&chart)?;
+    let account_names = load_account_names(&account_data)?;
     for account in [selection.account_start, selection.account_end] {
         if !account_names.contains_key(account) {
             return Err(format!("unknown account {account}").into());
@@ -210,8 +210,8 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
 fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let code = column(&headers, "PCUENTA")?;
-    let name = column(&headers, "PNOMBRE")?;
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;

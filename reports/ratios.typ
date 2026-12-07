@@ -31,7 +31,8 @@
     criteria = row
   } else if row.at(index("record_type")) == "ratio_item" {
     if criteria == none { panic("Report criteria must precede ratio rows") }
-    if row.at(index("parity")) != "partial"
+    if (
+      row.at(index("parity")) != "partial"
       or row.at(index("period")) != month
       or row.at(index("currency")) != currency
       or row.at(index("ratio_code")).match(code-pattern) == none
@@ -39,7 +40,8 @@
       or row.at(index("item_sequence")).match(sequence-pattern) == none
       or row.at(index("formula")) == ""
       or row.at(index("item_description")) == ""
-      or row.at(index("value")).match(value-pattern) == none {
+      or row.at(index("value")).match(value-pattern) == none
+    ) {
       panic("Invalid or unmarked ratio result")
     }
     entries.push(row)
@@ -48,9 +50,11 @@
   }
 }
 #if criteria == none { panic("Missing report criteria") }
-#if criteria.at(index("parity")) != "partial"
+#if (
+  criteria.at(index("parity")) != "partial"
   or criteria.at(index("period")) != month
-  or criteria.at(index("currency")) != currency {
+  or criteria.at(index("currency")) != currency
+  ) {
   panic("CSV contains different report criteria or is not marked partial")
 }
 #let company = sys.inputs.at("company", default: "")

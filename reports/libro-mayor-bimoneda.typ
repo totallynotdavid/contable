@@ -28,11 +28,13 @@
     if criteria != none { panic("Duplicate report criteria") }
     criteria = row
   } else if kind == "movement" {
-    if row.at(index("account")) == ""
+    if (
+      row.at(index("account")) == ""
       or row.at(index("account_name")) == ""
       or row.at(index("date")).match(date-pattern) == none
       or row.at(index("subjournal")) == ""
-      or row.at(index("voucher")) == "" {
+      or row.at(index("voucher")) == ""
+    ) {
       panic("Invalid movement identity")
     }
     for field in ("mn_debit", "mn_credit", "mn_balance", "us_debit", "us_credit", "us_balance") {
@@ -51,10 +53,12 @@
   }
 }
 #if criteria == none { panic("Missing report criteria") }
-#if criteria.at(index("account_start")) == ""
+#if (
+  criteria.at(index("account_start")) == ""
   or criteria.at(index("account_end")) == ""
   or criteria.at(index("account_start")) > criteria.at(index("account_end"))
-  or (criteria.at(index("glosa")) != "principal" and criteria.at(index("glosa")) != "movimientos") {
+  or (criteria.at(index("glosa")) != "principal" and criteria.at(index("glosa")) != "movimientos")
+  ) {
   panic("Invalid report selection")
 }
 #if criteria.at(index("print_date")) != "S" and criteria.at(index("print_date")) != "N" {
