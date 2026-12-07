@@ -28,6 +28,7 @@ pub mod ctcheq01;
 pub mod ctcheq02;
 pub mod ctcheq08;
 pub mod ctcheq09;
+pub mod ctcheq10;
 pub mod ctcomp01;
 pub mod ctcost05;
 pub mod ctcost07;

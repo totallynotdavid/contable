@@ -1291,6 +1291,26 @@ The workflow is implemented by
 [ctcheq09.rs](../src/contabilidad/ctcheq09.rs) and
 [ctcheq09.typ](../reports/ctcheq09.typ).
 
+Query cheques for one bank account:
+
+```sh
+contable export cp1252 /data/PCH01.DBF > PCH01.csv
+contable ctcheq10 PCH01.csv bank-accounts.csv 011 > bank-cheques.csv
+typst compile --root / \
+  --input data=/path/to/bank-cheques.csv \
+  reports/ctcheq10.typ bank-cheques.pdf
+```
+
+The selected account must exist in `bank-accounts.csv`. The inquiry reads
+`CH_CNUMCTA`, `CH_DFECCHE`, `CH_CNUMCHE`, `CH_NIMPOCH`, `CH_CCODMON`,
+`CH_CNOMCHE`, and `CH_CESTADO` from PCH01 or PCH02. It skips deleted rows and
+keeps blank dates visible. The account currency and ledger account come from
+the bank-account catalog; cheque currency and state remain as exported. Rows
+retain source order because the legacy grid's order within one account is not
+established. The Typst report marks this workflow partial. Use
+[ctcheq10.rs](../src/contabilidad/ctcheq10.rs) and
+[ctcheq10.typ](../reports/ctcheq10.typ).
+
 Generate bank balances for a selected date and currency:
 
 ```sh

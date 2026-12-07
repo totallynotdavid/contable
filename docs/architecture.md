@@ -55,6 +55,9 @@ native annex list and writes the creditor report CSV. Its
 [Typst report](../reports/ctcheq09.typ) renders those records and marks parity
 partial. The recovered routine excludes states E and A; their meaning and the
 exact report layout remain unverified.
+[ctcheq10.rs](../src/contabilidad/ctcheq10.rs) filters exported PCH rows by one
+bank-account code, writes the grid fields to CSV, and renders them with
+[ctcheq10.typ](../reports/ctcheq10.typ). The exact grid order remains unknown.
 
 [periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
 monthly consolidation state. `P` records a preview and leaves the month open;
