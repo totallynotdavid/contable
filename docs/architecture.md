@@ -542,6 +542,11 @@ inclusive voucher date and currency, then groups them by assigned area. It
 supports the manual's principal, movement, and combined glosa options and
 writes debit/credit totals to [ctarea02.typ](../reports/ctarea02.typ). Legacy
 ordering and sign presentation remain unverified.
+[ctarea03.rs](../src/contabilidad/ctarea03.rs) selects a calendar month and
+currency, groups assigned-area journal rows by account, and writes gross
+debit/credit totals to [ctarea03.typ](../reports/ctarea03.typ). Its current
+scope and limitations are documented in
+[workflows.md](workflows.md#prepare-the-monthly-area-income-and-expense-workpaper).
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
