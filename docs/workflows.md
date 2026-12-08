@@ -859,6 +859,23 @@ reclassification. CTREGC23's optional COA-Sunat output and Excel export are
 not implemented. Annex-type ordering, total calculations, and exact layout
 remain unverified against legacy output.
 
+Emit the compact internal purchase-register workpaper (§7.7.6.2) with
+CTREGC34:
+
+```sh
+contable ctregc34 purchases-final.csv 2025-01 MN 1 > purchase-book-small.csv
+typst compile --root . --input data=purchase-book-small.csv \
+  reports/ctregc34.typ purchase-book-small.pdf
+```
+
+Select `MN` or `US` and one of the six order choices recovered from CTREGC34's
+form. The manual lists four choices. The report shows document and due dates,
+type and number, provider name, purchase column, stored taxable and unaffected
+bases, total, and accounting voucher. Its exchange-rate column is blank because
+the monthly purchase archive does not store that value. This internal report
+is partial; its calculations, ordering details, and printed layout remain
+unverified.
+
 Prepare the DUA reclassification worksheet for §7.7.4.2 with CTREGC28:
 
 ```sh
