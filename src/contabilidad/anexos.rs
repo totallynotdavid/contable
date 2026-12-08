@@ -130,6 +130,57 @@ pub(crate) struct ReportIdentity {
     pub(crate) ruc: String,
 }
 
+pub(crate) struct PdbIdentity {
+    pub(crate) name: String,
+    pub(crate) ruc: String,
+    pub(crate) person_type: String,
+    pub(crate) paternal_surname: String,
+    pub(crate) maternal_surname: String,
+    pub(crate) given_names: String,
+    pub(crate) identity_document_type: String,
+    pub(crate) identity_document_number: String,
+}
+
+pub(crate) fn load_pdb_identities(
+    data: &[u8],
+) -> Result<BTreeMap<(String, String), PdbIdentity>, Box<dyn Error>> {
+    let table = parse(data)?;
+    let legacy_headers = table.legacy_headers;
+    let field = |annex: &Annex, name: &str| {
+        legacy_headers
+            .iter()
+            .position(|header| header == name)
+            .and_then(|index| annex.legacy.get(index))
+            .cloned()
+            .unwrap_or_default()
+    };
+    Ok(table
+        .records
+        .into_iter()
+        .map(|(key, annex)| {
+            let person_type = field(&annex, "legacy_cao_atiptra");
+            let paternal_surname = field(&annex, "legacy_cao_apaterno");
+            let maternal_surname = field(&annex, "legacy_cao_amaterno");
+            let given_names = field(&annex, "legacy_cao_anombre");
+            let identity_document_type = field(&annex, "legacy_cao_adocide");
+            let identity_document_number = field(&annex, "legacy_cao_anumide");
+            (
+                key,
+                PdbIdentity {
+                    name: annex.name,
+                    ruc: annex.ruc,
+                    person_type,
+                    paternal_surname,
+                    maternal_surname,
+                    given_names,
+                    identity_document_type,
+                    identity_document_number,
+                },
+            )
+        })
+        .collect())
+}
+
 pub(crate) fn load_report_identities(
     data: &[u8],
 ) -> Result<BTreeMap<(String, String), ReportIdentity>, Box<dyn Error>> {
@@ -361,7 +412,60 @@ fn legacy_values(
         .collect()
 }
 
-pub fn importar(path: &Path, types_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+struct ComplementaryTable {
+    headers: Vec<String>,
+    records: BTreeMap<(String, String), Vec<String>>,
+}
+
+fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("empty or duplicate complementary annex column".into());
+    }
+    let is_deleted = column(&headers, "_deleted")?;
+    let kind = column(&headers, "AVANEXO")?;
+    let code = column(&headers, "ACODANE")?;
+    let mapped = [is_deleted, kind, code];
+    let legacy_headers = headers
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !mapped.contains(index))
+        .map(|(_, header)| format!("legacy_cao_{}", header.to_ascii_lowercase()))
+        .collect::<Vec<_>>();
+    let mut records = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if deleted(&row[is_deleted])? {
+            continue;
+        }
+        let row_number = index + 2;
+        let key = (row[kind].to_owned(), row[code].to_owned());
+        let values = legacy_values(&headers, &row, &mapped);
+        if records.insert(key.clone(), values).is_some() {
+            return Err(format!(
+                "complementary annex row {row_number}: duplicate annex {}/{}",
+                key.0, key.1
+            )
+            .into());
+        }
+    }
+    Ok(ComplementaryTable {
+        headers: legacy_headers,
+        records,
+    })
+}
+
+pub fn importar(
+    path: &Path,
+    types_path: &Path,
+    complementary_path: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let types = read_types(types_path)?;
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
@@ -383,12 +487,23 @@ pub fn importar(path: &Path, types_path: &Path, out: impl Write) -> Result<(), B
     let mapped = [
         is_deleted, kind, code, name, reference, ruc, currency, status,
     ];
-    let legacy_headers: Vec<_> = headers
+    let mut legacy_headers: Vec<_> = headers
         .iter()
         .enumerate()
         .filter(|(index, _)| !mapped.contains(index))
         .map(|(_, header)| format!("legacy_{}", header.to_ascii_lowercase()))
         .collect();
+    let complementary = complementary_path.map(leer_complementaria).transpose()?;
+    if let Some(complementary) = &complementary {
+        if complementary
+            .headers
+            .iter()
+            .any(|header| legacy_headers.contains(header))
+        {
+            return Err("complementary annex columns collide with preserved CAN fields".into());
+        }
+        legacy_headers.extend(complementary.headers.iter().cloned());
+    }
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -396,15 +511,27 @@ pub fn importar(path: &Path, types_path: &Path, out: impl Write) -> Result<(), B
             continue;
         }
         let row_number = index + 2;
+        let kind_value = row[kind].to_owned();
+        let code_value = row[code].to_owned();
+        let mut legacy = legacy_values(&headers, &row, &mapped);
+        if let Some(complementary) = &complementary {
+            legacy.extend(
+                complementary
+                    .records
+                    .get(&(kind_value.clone(), code_value.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| vec![String::new(); complementary.headers.len()]),
+            );
+        }
         let annex = Annex {
-            kind: row[kind].to_owned(),
-            code: row[code].to_owned(),
+            kind: kind_value,
+            code: code_value,
             name: row[name].to_owned(),
             reference: row[reference].to_owned(),
             ruc: row[ruc].to_owned(),
             currency: row[currency].to_owned(),
             status: row[status].to_owned(),
-            legacy: legacy_values(&headers, &row, &mapped),
+            legacy,
         };
         validate_shape(&annex).map_err(|error| format!("row {row_number}: {error}"))?;
         if !types.contains_key(&annex.kind) {

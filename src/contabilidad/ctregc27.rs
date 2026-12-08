@@ -48,7 +48,7 @@ const JOURNAL_COLUMNS: [&str; 32] = [
     "cash_purchase_perception",
     "cash_purchase_total_paid",
 ];
-pub(crate) const REGISTER_COLUMNS: [&str; 31] = [
+pub(crate) const REGISTER_COLUMNS: [&str; 32] = [
     "record_type",
     "parity",
     "month",
@@ -80,6 +80,7 @@ pub(crate) const REGISTER_COLUMNS: [&str; 31] = [
     "payment_method",
     "external_purchase",
     "external_service_document_number",
+    "pdb_destination",
 ];
 
 type Indexes = HashMap<&'static str, usize>;
@@ -119,6 +120,7 @@ struct Compra {
     deduction_amount: i128,
     payment_method: String,
     external_purchase: String,
+    pdb_destination: String,
 }
 
 impl Compra {
@@ -166,6 +168,7 @@ impl Compra {
             self.payment_method.as_str(),
             self.external_purchase.as_str(),
             "",
+            self.pdb_destination.as_str(),
         ])?;
         Ok(())
     }
@@ -174,6 +177,7 @@ impl Compra {
 #[derive(Clone)]
 struct SubdiarioCompra {
     purchase_column: String,
+    pdb_destination: String,
     external_purchase: String,
 }
 
@@ -459,6 +463,7 @@ impl Compra {
             deduction_amount: amount_at(row, indexes["purchase_deduction_amount"], row_number)?,
             payment_method: row[indexes["payment_method"]].to_owned(),
             external_purchase: config.external_purchase.clone(),
+            pdb_destination: config.pdb_destination.clone(),
         })
     }
 }
@@ -576,6 +581,7 @@ fn leer_subdiarios(path: &Path) -> Result<HashMap<String, SubdiarioCompra>, Box<
         }
         let value = SubdiarioCompra {
             purchase_column: row[1].to_owned(),
+            pdb_destination: row[2].to_owned(),
             external_purchase: row[3].to_owned(),
         };
         if subjournals.insert(row[0].to_owned(), value).is_some() {

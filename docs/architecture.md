@@ -232,15 +232,30 @@ parity remain unverified.
 purchase-register workpaper from the provision and cash-purchase metadata in
 the journal. It keeps journal currency and uses the configured unaffected
 accounts when separating provision bases. The manual's Normal and Adjusted
-recalculation, complete legacy register schema, PDB/COA generation, source
+recalculation, complete legacy register schema, PDB/COA text generation, source
 currency pairing, and legacy calculation parity remain open. It adds the
-non-domiciled service-document field to the CSV with an empty initial value.
+non-domiciled service-document field to the CSV with an empty initial value and
+preserves the configured PDB destination and external-purchase flag.
 [ctregc22.rs](../src/contabilidad/ctregc22.rs) lists, searches, consults, and
 modifies the generated archive by voucher/document identity. It supports IGV
 and the non-domiciled service-document number, writes a replacement CSV, and
 leaves the document total unchanged because the manual does not specify its
 recalculation. The remaining legacy fields, selection details, and archive
 parity are unverified.
+[ctpdb01.rs](../src/contabilidad/ctpdb01.rs) prepares a partial PDB Compras
+review from the purchase archive, active Table 06 codes, and supplier annexes.
+It excludes SUNAT document type 02, groups other documents by provider,
+currency, PDB destination, and external-purchase flag, and emits provider
+consistency flags from optional CAO data. It flags each missing required name
+field and keeps MN and US totals separate.
+Recovered `FRefresca` builds the purchase grid from RUC, subjournal, voucher,
+voucher date, document, document date, currency, taxable base, and unaffected
+base fields (`decompiled.vb:544045–544090`). `FREPPDT01` checks the person
+classes and stored consistency flags (`decompiled.vb:541050–541252`); the manual
+also defines PNSDOC. The text writer's field mapping was not recovered.
+The PDB text layout, destination-specific field mapping, soles conversion,
+selection details, and exact printed parity remain open;
+[ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.
 [ctregc23.rs](../src/contabilidad/ctregc23.rs) filters that archive by month and
 currency, applies the six recovered register orders, and writes a partial CSV
 for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums the stored
