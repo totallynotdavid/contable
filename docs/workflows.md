@@ -86,9 +86,55 @@ creates an unassigned area, while modify preserves its group. Group assignment
 requires a code present in the imported Table 91 catalog. Area codes are used by
 the journal `area` field and the cost-by-area reports. Deletion checks the
 supplied journal for area references; combine all relevant years in that file.
-The Table 91 labels and Table 26 links are now represented. CTAREA01 reports
-gross debit and credit movements by area; the manual's income/expense mapping
-and legacy screen behavior remain open.
+The Table 91 labels and Table 26 links are now represented.
+
+Maintain cash-flow rubrics with CTFLUJ01 and assign their areas with CTFLUJ02:
+
+```sh
+contable ctfluj01 actividades importar CTG.csv > cashflow-activities.csv
+contable ctfluj01 rubros importar rubrics-legacy.csv rubric-areas-legacy.csv \
+  cashflow-activities.csv areas.csv > cashflow.csv
+contable ctfluj01 rubros listar cashflow.csv cashflow-activities.csv codigo
+contable ctfluj01 rubros agregar cashflow.csv cashflow-activities.csv \
+  1101 "Caja y Bancos" P + > cashflow-new.csv
+contable ctfluj01 rubros modificar cashflow-new.csv cashflow-activities.csv \
+  1101 "Caja y bancos" P + > cashflow-updated.csv
+contable ctfluj01 rubros consultar cashflow-updated.csv \
+  cashflow-activities.csv 1101
+contable ctfluj01 rubros listar cashflow-updated.csv \
+  cashflow-activities.csv descripcion banco
+contable ctfluj02 areas asignar cashflow-new.csv areas.csv 1101 001 \
+  > cashflow-area.csv
+contable ctfluj02 areas modificar cashflow-area.csv areas.csv 1101 001 \
+  "Caja y bancos operativos" > cashflow-area-updated.csv
+contable ctfluj02 areas listar cashflow-area-updated.csv 1101
+contable ctfluj02 areas eliminar cashflow-area-updated.csv 1101 001 \
+  > cashflow-area-deleted.csv
+contable ctfluj01 rubros eliminar cashflow-area-deleted.csv 1101 \
+  > cashflow-deleted.csv
+```
+
+CTFLUJ01 imports active Table 27 entries from the Table General export. Its
+rubric import reads the recovered `FE_CCODRUB`, `FE_CNOMRUB`, `FE_CTIPACT`,
+and `FE_CSIGNO` fields, plus `FA_CCODRUB` and `FA_CCODARE` from the area
+assignment export. The native `cashflow.csv` stores rubric and area records;
+deleting a rubric removes its area assignments in the same output. Rubrics
+require a Table 27 activity and a `+` income or `-` expense sign. Codes ending
+in `00` are titles and codes ending in `99` are totals; the manual says neither
+type should have areas. The manual also reserves 2001, 2101B, and 2101G as
+no-area lines for the total, opening cash, and inflation adjustment. Those
+special codes may omit a Table 27 activity. CTFLUJ01 can list by code or
+description and search by rubric or area text.
+
+CTFLUJ02 validates an assigned area against the imported Table 26 catalog and
+uses its name as the initial description. The description can then be edited.
+The recovered legacy area-assignment record contains the rubric and area
+codes, so import initializes descriptions from Table 26; edits made only in the
+legacy screen cannot be recovered from those fields. The cash-flow report
+(CTFLUJ03) is not implemented yet, and no report parity claim is made.
+
+CTAREA01 reports gross debit and credit movements by area. The manual's
+income/expense account mapping and CTAREA01 screen behavior remain open.
 
 Summarize area movements for an inclusive date range:
 

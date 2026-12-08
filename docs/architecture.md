@@ -639,6 +639,11 @@ currency, groups assigned-area journal rows by account, and writes gross
 debit/credit totals to [ctarea03.typ](../reports/ctarea03.typ). Its current
 scope and limitations are documented in
 [workflows.md](workflows.md#prepare-the-monthly-area-income-and-expense-workpaper).
+[ctfluj01.rs](../src/contabilidad/ctfluj01.rs) maintains CTFLUJ01 cash-flow
+rubrics and imports active Table 27 activities. [ctfluj02.rs](../src/contabilidad/ctfluj02.rs)
+maintains the areas assigned to each rubric. Their single CSV workpaper keeps
+rubrics and area assignments together so deleting a rubric also removes its
+areas. The reports that consume this configuration are still pending.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
