@@ -430,7 +430,7 @@ pub(crate) fn has_no_areas(code: &str) -> bool {
 }
 
 fn special_rubric(code: &str) -> bool {
-    matches!(code, "2001" | "2101B" | "2101G")
+    matches!(code, "2001" | "2101B" | "2101G" | "2201G")
 }
 
 pub(crate) fn validate_area_code(code: &str) -> Result<(), Box<dyn Error>> {
