@@ -39,6 +39,7 @@ const SALES_METADATA: [&str; 19] = [
     "sales_reference_igv_amount",
     "sales_reference_base_amount",
 ];
+const OPTIONAL_SALES_METADATA: [&str; 1] = ["sales_icbper_amount"];
 
 pub struct Selection<'a> {
     pub month: &'a str,
@@ -190,10 +191,15 @@ fn columns(headers: &csv::StringRecord) -> Result<Columns, Box<dyn Error>> {
                     .into()
             })
     };
-    let sales = SALES_METADATA
+    let mut sales: HashMap<_, _> = SALES_METADATA
         .iter()
         .map(|field| Ok((*field, index(field)?)))
         .collect::<Result<HashMap<_, _>, Box<dyn Error>>>()?;
+    for field in OPTIONAL_SALES_METADATA {
+        if let Some(index) = headers.iter().position(|header| header == field) {
+            sales.insert(field, index);
+        }
+    }
     Ok(Columns {
         date: index("date")?,
         subjournal: index("subjournal")?,
@@ -224,10 +230,19 @@ fn make_register_row(
     sales_accounts: &[Vec<String>],
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let first = rows.first().ok_or("sales voucher has no journal rows")?;
-    let metadata = |field: &str| first[columns.sales[field]].as_str();
+    let metadata = |field: &str| {
+        columns
+            .sales
+            .get(field)
+            .map(|index| first[*index].as_str())
+            .unwrap_or("")
+    };
     for row in rows.iter().skip(1) {
-        for field in SALES_METADATA {
-            if row[columns.sales[field]] != first[columns.sales[field]] {
+        for field in SALES_METADATA.iter().chain(OPTIONAL_SALES_METADATA.iter()) {
+            let Some(index) = columns.sales.get(field) else {
+                continue;
+            };
+            if row[*index] != first[*index] {
                 return Err(format!(
                     "sales voucher {subjournal}/{voucher} has inconsistent {field}"
                 )
@@ -369,12 +384,14 @@ fn make_register_row(
     let isc = nonnegative_amount(metadata("sales_isc_amount"), "sales ISC")?;
     let igv = nonnegative_amount(metadata("sales_igv_amount"), "sales IGV")?;
     let other = nonnegative_amount(metadata("sales_other_non_base_amount"), "other sales taxes")?;
+    let icbper = nonnegative_amount(metadata("sales_icbper_amount"), "sales ICBPER")?;
     let total = amount(metadata("sales_total_amount"), "sales total")?;
     let expected_total = base
         .checked_sub(discount)
         .and_then(|value| value.checked_add(isc))
         .and_then(|value| value.checked_add(igv))
         .and_then(|value| value.checked_add(other))
+        .and_then(|value| value.checked_add(icbper))
         .ok_or("sales total overflow")?;
     if total <= 0 || total != expected_total {
         return Err(format!("sales voucher {subjournal}/{voucher} stored total does not match its persisted components").into());
@@ -394,7 +411,7 @@ fn make_register_row(
         ("ISC", isc),
         ("OTR", other),
         ("EXPO", export_base),
-        ("ICBPER", 0),
+        ("ICBPER", icbper),
     ] {
         set(&mut result, &format!("{prefix}{suffix}"), &money(value))?;
     }

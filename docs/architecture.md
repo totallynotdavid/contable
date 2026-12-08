@@ -1267,8 +1267,10 @@ interface exposes six; addition sort keys and printed layout remain partial.
 [ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
 sales archive from CTMOVI12 journal metadata. It supports debit-side taxable
 sales, `INAFECTA` lines, and external-sale subjournals; these map to
-`VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`. Currency conversion, base recalculation,
-credit documents, `EXONERADA` sales, and exact legacy output remain open.
+`VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`. It copies persisted ICBPER amounts to
+the journal currency's `VT_MNICBPER` or `VT_USICBPER` field and validates them
+against the stored total. Currency conversion, base recalculation, credit
+documents, `EXONERADA` sales, and exact legacy output remain open.
 [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
 this CSV archive. The recovered `VT_*` field declarations and document key are
 type, series, and number; edit parity remains unverified.
