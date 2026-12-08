@@ -2271,28 +2271,44 @@ fn emitir_ctregv11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctregv13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_registro_ventas(args, "ctregv13")
+}
+
+fn emitir_ctregv33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_registro_ventas(args, "ctregv33")
+}
+
+fn emitir_registro_ventas(
+    args: &[std::ffi::OsString],
+    report: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 11 {
-        return Err("usage: contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
+        return Err(format!("usage: contable {report} SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)").into());
     }
     let extended_company = if args[9] == "-" {
         String::new()
     } else {
         args[9].to_string_lossy().into_owned()
     };
-    contabilidad::ctregv13::emitir(
-        Path::new(&args[2]),
-        contabilidad::ctregv13::Selection {
-            month: &args[3].to_string_lossy(),
-            currency: &args[4].to_string_lossy(),
-            order: &args[5].to_string_lossy(),
-            total_by_date: &args[6].to_string_lossy(),
-            subjournal_summary: &args[7].to_string_lossy(),
-            company: &args[8].to_string_lossy(),
-            company_extended: &extended_company,
-            use_extended_company: &args[10].to_string_lossy(),
-        },
-        io::stdout().lock(),
-    )
+    let selection = contabilidad::ctregv13::Selection {
+        month: &args[3].to_string_lossy(),
+        currency: &args[4].to_string_lossy(),
+        order: &args[5].to_string_lossy(),
+        total_by_date: &args[6].to_string_lossy(),
+        subjournal_summary: &args[7].to_string_lossy(),
+        company: &args[8].to_string_lossy(),
+        company_extended: &extended_company,
+        use_extended_company: &args[10].to_string_lossy(),
+    };
+    match report {
+        "ctregv13" => {
+            contabilidad::ctregv13::emitir(Path::new(&args[2]), selection, io::stdout().lock())
+        }
+        "ctregv33" => {
+            contabilidad::ctregv33::emitir(Path::new(&args[2]), selection, io::stdout().lock())
+        }
+        _ => unreachable!("report route is registered explicitly"),
+    }
 }
 
 fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -6053,6 +6069,8 @@ fn main() {
         emitir_ctregv11(&args)
     } else if args.len() >= 3 && args[1] == "ctregv13" {
         emitir_ctregv13(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv33" {
+        emitir_ctregv33(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
         emitir_ctcpl514(&args)
     } else if args.len() >= 3 && args[1] == "ctplec22" {
@@ -6527,6 +6545,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+        );
+        eprintln!(
+            "       contable ctregv33 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
