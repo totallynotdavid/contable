@@ -1,9 +1,7 @@
-#[path = "../src/contabilidad/honorarios_plame.rs"]
-mod honorarios_plame;
-
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::{Command, Output},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -29,12 +27,28 @@ fn records(path: &std::path::Path, contents: &str) {
     fs::write(path, contents).unwrap();
 }
 
+fn generate(period: &str, records_path: &Path, output_dir: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["honorarios", "plame", "generar", period, "20123456789"])
+        .arg(records_path)
+        .arg(output_dir)
+        .output()
+        .unwrap()
+}
+
+fn error_text(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
 #[test]
 fn initializes_the_documented_monthly_input() {
-    let mut output = Vec::new();
-    honorarios_plame::inicializar(&mut output).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["honorarios", "plame", "inicializar"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", error_text(&output));
     assert_eq!(
-        String::from_utf8(output).unwrap(),
+        String::from_utf8(output.stdout).unwrap(),
         "provider_document_type,provider_document_number,paternal_surname,maternal_surname,names,domiciled,double_tax_treaty,receipt_type,series,number,total_service_amount,issue_date,payment_date,rent_withholding,pension_regime,pension_amount\n"
     );
 }
@@ -44,9 +58,8 @@ fn writes_current_sunat_provider_and_paid_receipt_layouts() {
     let dir = temp_dir();
     let input = dir.join("records.csv");
     records(&input, INPUT);
-    let mut summary = Vec::new();
-
-    honorarios_plame::generar("202503", "20123456789", &input, &dir, &mut summary).unwrap();
+    let output = generate("202503", &input, &dir);
+    assert!(output.status.success(), "{}", error_text(&output));
 
     assert_eq!(
         fs::read_to_string(dir.join("060120250320123456789.ps4")).unwrap(),
@@ -57,7 +70,7 @@ fn writes_current_sunat_provider_and_paid_receipt_layouts() {
         "06|20123456789|R|E001|00000001|1000.50|03/03/2025|10/03/2025|1|2|12.50\n06|20123456789|R|E001|00000002|250|04/03/2025|15/03/2025|0|3|\n7|AB123|O|||50|05/03/2025|20/03/2025|0|3|\n"
     );
     assert!(
-        String::from_utf8(summary)
+        String::from_utf8(output.stdout)
             .unwrap()
             .contains("2 providers, 3 receipts")
     );
@@ -70,10 +83,9 @@ fn rejects_receipts_paid_outside_the_requested_period_without_writing() {
     let input = dir.join("records.csv");
     let outside_period = INPUT.replace("2025-03-10", "2025-04-10");
     records(&input, &outside_period);
-    let error = honorarios_plame::generar("202503", "20123456789", &input, &dir, Vec::new())
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("payment date is outside the requested period"));
+    let output = generate("202503", &input, &dir);
+    assert!(!output.status.success());
+    assert!(error_text(&output).contains("payment date is outside the requested period"));
     assert!(!dir.join("060120250320123456789.ps4").exists());
     assert!(!dir.join("060120250320123456789.4ta").exists());
     fs::remove_dir_all(dir).unwrap();
@@ -84,11 +96,10 @@ fn rejects_provider_document_types_not_enabled_for_service_providers() {
     let dir = temp_dir();
     let input = dir.join("records.csv");
     records(&input, &INPUT.replace("06,20123456789", "09,20123456789"));
-    let error = honorarios_plame::generar("202503", "20123456789", &input, &dir, Vec::new())
-        .unwrap_err()
-        .to_string();
+    let output = generate("202503", &input, &dir);
+    assert!(!output.status.success());
 
-    assert!(error.contains("unsupported provider document type 09"));
+    assert!(error_text(&output).contains("unsupported provider document type 09"));
     assert!(!dir.join("060120250320123456789.ps4").exists());
     fs::remove_dir_all(dir).unwrap();
 }
@@ -104,7 +115,8 @@ fn preserves_the_table_3_provider_code() {
     );
     records(&input, &contents);
 
-    honorarios_plame::generar("202503", "20123456789", &input, &dir, Vec::new()).unwrap();
+    let output = generate("202503", &input, &dir);
+    assert!(output.status.success(), "{}", error_text(&output));
 
     let providers = fs::read_to_string(dir.join("060120250320123456789.ps4")).unwrap();
     assert!(providers.contains("1|12345678|Quispe|Huaman|Ana|2|0\n"));
@@ -121,11 +133,10 @@ fn rejects_conflicting_provider_identity_rows() {
     );
     records(&input, &contents);
 
-    let error = honorarios_plame::generar("202503", "20123456789", &input, &dir, Vec::new())
-        .unwrap_err()
-        .to_string();
+    let output = generate("202503", &input, &dir);
+    assert!(!output.status.success());
 
-    assert!(error.contains("provider identity differs"));
+    assert!(error_text(&output).contains("provider identity differs"));
     assert!(!dir.join("060120250320123456789.ps4").exists());
     fs::remove_dir_all(dir).unwrap();
 }
@@ -137,11 +148,10 @@ fn rejects_duplicate_receipt_references() {
     let contents = INPUT.replace("00000002,250", "00000001,250");
     records(&input, &contents);
 
-    let error = honorarios_plame::generar("202503", "20123456789", &input, &dir, Vec::new())
-        .unwrap_err()
-        .to_string();
+    let output = generate("202503", &input, &dir);
+    assert!(!output.status.success());
 
-    assert!(error.contains("duplicate receipt reference"));
+    assert!(error_text(&output).contains("duplicate receipt reference"));
     assert!(!dir.join("060120250320123456789.ps4").exists());
     fs::remove_dir_all(dir).unwrap();
 }
@@ -154,11 +164,10 @@ fn refuses_to_overwrite_either_generated_file() {
     let receipt_path = dir.join("060120250320123456789.4ta");
     fs::write(&receipt_path, "keep this file\n").unwrap();
 
-    let error = honorarios_plame::generar("202503", "20123456789", &input, &dir, Vec::new())
-        .unwrap_err()
-        .to_string();
+    let output = generate("202503", &input, &dir);
+    assert!(!output.status.success());
 
-    assert!(error.contains("output file already exists"));
+    assert!(error_text(&output).contains("output file already exists"));
     assert!(!dir.join("060120250320123456789.ps4").exists());
     assert_eq!(
         fs::read_to_string(receipt_path).unwrap(),
