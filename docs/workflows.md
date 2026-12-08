@@ -4846,12 +4846,18 @@ keeps MN and US debit, credit, and running balances separate. It includes
 finalized vouchers and validates their hashes. Account rows come from the
 chart's `debit_destination` and `credit_destination` fields for source accounts
 with the selected annex type; each destination must use that annex type. The
-transfer table is not read. The manual says a general parameter exposes the
-legacy menu entry; this CLI runs the report directly and does not model that
-menu flag. Running balances start at zero for the selected date range. The
-recovered handler sorts by annex, account, and voucher date. The manual does
-not specify opening-balance behavior or the printed layout, so the report
-remains partial pending a populated legacy comparison.
+transfer table is not read. The recovered handler starts MN and US running
+balances at zero for the selected range, adds debits, subtracts credits, and
+resets the balance for each account before accumulating annex totals. It sorts
+by annex, account, and voucher date.
+
+The manual's parameter reference is inconsistent across revisions. Section
+8.4.10 in v2.2 says the report requires "Reporte adicional en análisis de
+Cuenta". Section 12.15, on a page labeled v2.0, maps that parameter to CTDOCU06.
+The recovered CTANAC05 click handler shows no visible parameter check. This CLI
+runs the report directly and does not enforce that unresolved menu setting.
+The manual does not specify the printed layout, and no populated legacy output
+is available here for comparison, so the report remains partial.
 
 Build the §8.4.11 statement by reference annex:
 
