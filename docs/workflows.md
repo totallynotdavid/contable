@@ -6772,3 +6772,21 @@ values. Re-running the command on migrated files leaves the five-digit codes
 intact. The migration updates only the 26 code pairs recovered from CTDETRA01;
 it does not rebuild the full
 Table 28 description/rate catalog or change native purchase-posting behavior.
+
+## Transfer configuration between installations
+
+Package the native configuration CSV files for transfer to another Contable
+installation, following manual section 12.13.1:
+
+```sh
+contable transferir-configuracion exportar contable-config-31 \
+  accounts.csv annexes.csv exchange-rates.csv general-tables.csv
+contable transferir-configuracion verificar contable-config-31
+```
+
+The output directory contains those four CSV files and `manifest.csv`. The
+manifest records each file's byte length and SHA-256 digest. Export requires a
+new output directory whose parent already exists; source files stay unchanged.
+Export and verification check CSV syntax, required columns, file lengths, and
+hashes. Use the transferred CSV paths as inputs on the receiving installation.
+This workflow does not merge the files into an existing dataset.
