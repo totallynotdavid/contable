@@ -1219,9 +1219,9 @@ document date for sorting. The manual lists four sort choices and the recovered
 interface exposes six; addition sort keys and printed layout remain partial.
 [ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
 sales archive from CTMOVI12 journal metadata. It supports debit-side taxable
-sales and external-sale subjournals; the latter place the stored base in
-`VT_*EXPO`. Currency conversion, base recalculation, credit documents,
-`EXONERADA`/`INAFECTA` sales types, and exact legacy output remain open.
+sales, `INAFECTA` lines, and external-sale subjournals; these map to
+`VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`. Currency conversion, base recalculation,
+credit documents, `EXONERADA` sales, and exact legacy output remain open.
 [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
 this CSV archive. The recovered `VT_*` field declarations and document key are
 type, series, and number; edit parity remains unverified.
