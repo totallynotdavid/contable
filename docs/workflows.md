@@ -123,8 +123,11 @@ require a Table 27 activity and a `+` income or `-` expense sign. Codes ending
 in `00` are titles and codes ending in `99` are totals; the manual says neither
 type should have areas. The manual also reserves 2001, 2101B, and 2101G as
 no-area lines for the total, opening cash, and inflation adjustment. Those
-special codes may omit a Table 27 activity. CTFLUJ01 can list by code or
-description and search by rubric or area text.
+special codes may omit a Table 27 activity. The recovered CTFLUJ03 code checks
+2201G for the inflation adjustment while the manual names 2101G; both codes
+are kept as no-area special rows until a populated legacy example settles the
+difference. CTFLUJ01 can list by code or description and search by rubric or
+area text.
 
 CTFLUJ02 validates an assigned area against the imported Table 26 catalog and
 uses its name as the initial description. The description can then be edited.
