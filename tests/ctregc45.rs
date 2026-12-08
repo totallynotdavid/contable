@@ -39,7 +39,8 @@ const ARCHIVE_COLUMNS: [&str; 31] = [
     "external_service_document_number",
 ];
 
-const ANNOTATION_COLUMNS: [&str; 9] = [
+const ANNOTATION_COLUMNS: [&str; 10] = [
+    "archive_record",
     "month",
     "voucher_date",
     "subjournal",
@@ -126,7 +127,7 @@ fn fixture() -> (PathBuf, PathBuf) {
         .unwrap();
     writer
         .write_record(archive_row(
-            "0002", "MN", "F001-002", "200.00", "36.00", "236.00",
+            "0002", "MN", "F001-002", "200.00", "", "236.00",
         ))
         .unwrap();
     writer
@@ -180,7 +181,7 @@ fn prepares_manual_values_and_emits_partial_reintegro_workpaper() {
     for (index, row) in records.drain(..).enumerate() {
         let mut values = row.iter().map(str::to_owned).collect::<Vec<_>>();
         if index == 0 {
-            values[8] = "15.25".to_owned();
+            values[9] = "15.25".to_owned();
         }
         writer.write_record(values).unwrap();
     }
@@ -211,7 +212,7 @@ fn prepares_manual_values_and_emits_partial_reintegro_workpaper() {
     assert_eq!(records[2].get(index("manual_reintegro_amount")), Some(""));
     assert_eq!(records[2].get(index("reintegro_status")), Some("sin-dato"));
     assert_eq!(records[3].get(index("taxable_base_total")), Some("300.00"));
-    assert_eq!(records[3].get(index("igv_total")), Some("54.00"));
+    assert_eq!(records[3].get(index("igv_total")), Some(""));
     assert_eq!(
         records[3].get(index("manual_reintegro_total")),
         Some("15.25")
@@ -251,6 +252,7 @@ fn rejects_missing_annotations_for_selected_purchase_rows() {
     writer.write_record(ANNOTATION_COLUMNS).unwrap();
     writer
         .write_record([
+            "1",
             "2025-01",
             "2025-01-15",
             "08",
@@ -268,5 +270,75 @@ fn rejects_missing_annotations_for_selected_purchase_rows() {
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("reintegro CSV is missing"));
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn distinguishes_duplicate_archive_rows_and_keeps_incomplete_totals_blank() {
+    let directory = workdir();
+    let archive = directory.join("purchases.csv");
+    let row = archive_row("0001", "MN", "F001-001", "100.00", "18.00", "118.00");
+    let mut writer = csv::Writer::from_path(&archive).unwrap();
+    writer.write_record(ARCHIVE_COLUMNS).unwrap();
+    writer.write_record(&row).unwrap();
+    writer.write_record(&row).unwrap();
+    writer.flush().unwrap();
+
+    let prepared = prepare(&archive, "2025-01");
+    assert!(
+        prepared.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepared.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(prepared.stdout.as_slice());
+    let records = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+    assert_eq!(records[0].get(0), Some("1"));
+    assert_eq!(records[1].get(0), Some("2"));
+
+    let annotations = directory.join("reintegro.csv");
+    let mut writer = csv::Writer::from_path(&annotations).unwrap();
+    writer.write_record(ANNOTATION_COLUMNS).unwrap();
+    for (index, record) in records.iter().enumerate() {
+        let mut values = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        values[9] = if index == 0 { "10.00" } else { "20.00" }.to_owned();
+        writer.write_record(values).unwrap();
+    }
+    writer.flush().unwrap();
+
+    let output = emit(&archive, &annotations, "MN");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let manual_index = headers
+        .iter()
+        .position(|header| header == "manual_reintegro_amount")
+        .unwrap();
+    let records = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+    assert_eq!(records.len(), 4);
+    assert_eq!(records[1].get(manual_index), Some("10.00"));
+    assert_eq!(records[2].get(manual_index), Some("20.00"));
+    assert_eq!(records[3].get(23), Some("30.00"));
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn rejects_invalid_purchase_dates_before_preparing_annotations() {
+    let directory = workdir();
+    let archive = directory.join("purchases.csv");
+    let mut row = archive_row("0001", "MN", "F001-001", "100.00", "18.00", "118.00");
+    row[5] = "2025-02-30".to_owned();
+    let mut writer = csv::Writer::from_path(&archive).unwrap();
+    writer.write_record(ARCHIVE_COLUMNS).unwrap();
+    writer.write_record(row).unwrap();
+    writer.flush().unwrap();
+
+    let output = prepare(&archive, "2025-01");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("purchase voucher date is invalid"));
     fs::remove_dir_all(directory).unwrap();
 }
