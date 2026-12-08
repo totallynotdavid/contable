@@ -1,5 +1,49 @@
 use crate::vouchers::column;
-use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
+use std::{collections::BTreeMap, env, error::Error, io::Write, path::Path};
+use time::{OffsetDateTime, format_description::parse_borrowed};
+
+const HEADERS: [&str; 6] = ["month", "status", "date", "time", "user", "type"];
+
+#[derive(Clone, Default)]
+struct Period {
+    status: String,
+    date: String,
+    time: String,
+    user: String,
+    kind: String,
+}
+
+impl Period {
+    fn recorded(status: &str, kind: &str) -> Result<Self, Box<dyn Error>> {
+        let now = OffsetDateTime::now_utc();
+        let date = now.format(&parse_borrowed::<3>("[year]-[month]-[day]")?)?;
+        let time = now.format(&parse_borrowed::<3>("[hour]:[minute]:[second]")?)?;
+        let user = [env::var("USER"), env::var("USERNAME")]
+            .into_iter()
+            .filter_map(Result::ok)
+            .map(|value| value.trim().to_owned())
+            .find(|value| !value.is_empty() && !value.contains(['\n', '\r']))
+            .unwrap_or_else(|| "unknown".to_owned());
+        Ok(Self {
+            status: status.to_owned(),
+            date,
+            time,
+            user,
+            kind: kind.to_owned(),
+        })
+    }
+
+    fn reported_kind(&self) -> &str {
+        if !self.kind.is_empty() {
+            return &self.kind;
+        }
+        match self.status.as_str() {
+            "P" => "PREVIO",
+            "D" => "DEFINITIVO",
+            _ => "",
+        }
+    }
+}
 
 pub fn validar_abierto(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
@@ -11,7 +55,9 @@ pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error
     validar_mes(month)?;
     let periods = leer(path)?;
     if ultimo_cierre(&periods).is_some_and(|closed_through| month <= closed_through)
-        || periods.get(month).is_some_and(|status| status == "P")
+        || periods
+            .get(month)
+            .is_some_and(|period| period.status == "P")
     {
         return Ok(());
     }
@@ -21,7 +67,10 @@ pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error
 pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
     let periods = leer(path)?;
-    if periods.get(month).is_some_and(|status| status == "D") {
+    if periods
+        .get(month)
+        .is_some_and(|period| period.status == "D")
+    {
         return Ok(());
     }
     Err(format!("accounting month {month} is not definitively consolidated").into())
@@ -39,26 +88,38 @@ pub fn ultimo_procesado(path: &Path) -> Result<String, Box<dyn Error>> {
 pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
     let periods = leer(path)?;
-    let status = if ultimo_cierre(&periods).is_some_and(|closed_through| month <= closed_through) {
-        "D"
-    } else if periods.get(month).is_some_and(|status| status == "P") {
-        "P"
+    let latest_closed = periods
+        .iter()
+        .filter(|(_, period)| period.status == "D")
+        .next_back();
+    let (status, record) = if let Some((closed_through, period)) = latest_closed
+        && month <= closed_through.as_str()
+    {
+        ("D", Some(period))
+    } else if let Some(period) = periods.get(month).filter(|period| period.status == "P") {
+        ("P", Some(period))
     } else {
-        ""
-    };
-    let kind = match status {
-        "P" => "PREVIO",
-        "D" => "DEFINITIVO",
-        _ => "",
+        ("", None)
     };
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(["month", "status", "date", "time", "user", "type"])?;
-    writer.write_record([month, status, "", "", "", kind])?;
+    writer.write_record(HEADERS)?;
+    if let Some(record) = record {
+        writer.write_record([
+            month,
+            status,
+            record.date.as_str(),
+            record.time.as_str(),
+            record.user.as_str(),
+            record.reported_kind(),
+        ])?;
+    } else {
+        writer.write_record([month, "", "", "", "", ""])?;
+    }
     writer.flush()?;
     Ok(())
 }
 
-fn require_open(periods: &BTreeMap<String, String>, month: &str) -> Result<(), Box<dyn Error>> {
+fn require_open(periods: &BTreeMap<String, Period>, month: &str) -> Result<(), Box<dyn Error>> {
     if let Some(closed_through) = ultimo_cierre(periods)
         && month <= closed_through
     {
@@ -82,7 +143,12 @@ pub fn registrar(
     if status == "D" {
         periods.retain(|period, _| period.as_str() > month);
     }
-    periods.insert(month.to_owned(), status.to_owned());
+    let kind = if status == "P" {
+        "PREVIO"
+    } else {
+        "DEFINITIVO"
+    };
+    periods.insert(month.to_owned(), Period::recorded(status, kind)?);
     escribir(&periods, out)
 }
 
@@ -95,34 +161,57 @@ pub fn reabrir(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn 
     }
     let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
     periods.clear();
-    periods.insert(prior_month, "D".to_owned());
+    periods.insert(prior_month, Period::recorded("D", "REAPERTURA")?);
     escribir(&periods, out)
 }
 
-fn leer(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(["month", "status"]) {
-        return Err("consolidation CSV columns must be month,status".into());
-    }
-    let month = column(&headers, "month")?;
-    let status = column(&headers, "status")?;
+    let has_audit = if headers.iter().eq(["month", "status"]) {
+        false
+    } else if headers.iter().eq(HEADERS) {
+        true
+    } else {
+        return Err(
+            "consolidation CSV columns must be month,status or month,status,date,time,user,type"
+                .into(),
+        );
+    };
+    let month_column = column(&headers, "month")?;
+    let status_column = column(&headers, "status")?;
     let mut periods = BTreeMap::new();
     for row in reader.records() {
         let row = row?;
-        let period = row[month].to_owned();
-        let state = row[status].to_owned();
-        validar_mes(&period)?;
-        if !matches!(state.as_str(), "P" | "D") {
-            return Err(format!("invalid consolidation status for {period}").into());
+        let month = row[month_column].to_owned();
+        let status = row[status_column].to_owned();
+        validar_mes(&month)?;
+        if !matches!(status.as_str(), "P" | "D") {
+            return Err(format!("invalid consolidation status for {month}").into());
         }
-        if periods.insert(period.clone(), state).is_some() {
-            return Err(format!("duplicate consolidation month {period}").into());
+        let period = if has_audit {
+            let period = Period {
+                status,
+                date: row[2].to_owned(),
+                time: row[3].to_owned(),
+                user: row[4].to_owned(),
+                kind: row[5].to_owned(),
+            };
+            validate_audit(&month, &period)?;
+            period
+        } else {
+            Period {
+                status,
+                ..Period::default()
+            }
+        };
+        if periods.insert(month.clone(), period).is_some() {
+            return Err(format!("duplicate consolidation month {month}").into());
         }
     }
     if periods
         .values()
-        .filter(|status| status.as_str() == "D")
+        .filter(|period| period.status == "D")
         .count()
         > 1
     {
@@ -131,27 +220,60 @@ fn leer(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
     if ultimo_cierre(&periods).is_some_and(|closed_through| {
         periods
             .iter()
-            .any(|(month, status)| status == "P" && month.as_str() <= closed_through)
+            .any(|(month, period)| period.status == "P" && month.as_str() <= closed_through)
     }) {
         return Err("preview month must be later than the definitive month".into());
     }
     Ok(periods)
 }
 
-fn escribir(periods: &BTreeMap<String, String>, out: impl Write) -> Result<(), Box<dyn Error>> {
+fn validate_audit(month: &str, period: &Period) -> Result<(), Box<dyn Error>> {
+    let fields = [&period.date, &period.time, &period.user, &period.kind];
+    let populated = fields.iter().filter(|field| !field.is_empty()).count();
+    if populated != 0 && populated != fields.len() {
+        return Err(format!("incomplete consolidation audit fields for {month}").into());
+    }
+    if populated == 0 {
+        return Ok(());
+    }
+    let date_format = parse_borrowed::<3>("[year]-[month]-[day]")?;
+    let time_format = parse_borrowed::<3>("[hour]:[minute]:[second]")?;
+    time::Date::parse(&period.date, &date_format)
+        .map_err(|_| format!("invalid consolidation date for {month}"))?;
+    time::Time::parse(&period.time, &time_format)
+        .map_err(|_| format!("invalid consolidation time for {month}"))?;
+    let valid_kind = match period.status.as_str() {
+        "P" => period.kind == "PREVIO",
+        "D" => matches!(period.kind.as_str(), "DEFINITIVO" | "REAPERTURA"),
+        _ => false,
+    };
+    if !valid_kind {
+        return Err(format!("invalid consolidation type for {month}").into());
+    }
+    Ok(())
+}
+
+fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(["month", "status"])?;
-    for (month, status) in periods {
-        writer.write_record([month, status])?;
+    writer.write_record(HEADERS)?;
+    for (month, period) in periods {
+        writer.write_record([
+            month.as_str(),
+            period.status.as_str(),
+            period.date.as_str(),
+            period.time.as_str(),
+            period.user.as_str(),
+            period.kind.as_str(),
+        ])?;
     }
     writer.flush()?;
     Ok(())
 }
 
-fn ultimo_cierre(periods: &BTreeMap<String, String>) -> Option<&str> {
+fn ultimo_cierre(periods: &BTreeMap<String, Period>) -> Option<&str> {
     periods
         .iter()
-        .filter(|(_, status)| status.as_str() == "D")
+        .filter(|(_, period)| period.status == "D")
         .map(|(month, _)| month.as_str())
         .max()
 }
