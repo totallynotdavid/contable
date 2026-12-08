@@ -29,7 +29,7 @@ const SALES_SETTINGS: [&str; 6] = [
 ];
 const SALES_ACCOUNTS: [&str; 2] = ["account", "sales_type"];
 const RATE_HEADERS: [&str; 2] = ["code", "rate"];
-const HEADER_FIELDS: [&str; 36] = [
+const HEADER_FIELDS: [&str; 39] = [
     "date",
     "voucher",
     "receivable_account",
@@ -66,7 +66,11 @@ const HEADER_FIELDS: [&str; 36] = [
     "tax_base",
     "memo",
     "detail_memo",
+    "icbper_account",
+    "icbper_amount",
+    "icbper_annex",
 ];
+const OPTIONAL_HEADER_FIELDS: [&str; 3] = ["icbper_account", "icbper_amount", "icbper_annex"];
 const DETAIL_FIELDS: [&str; 16] = [
     "account",
     "amount",
@@ -123,6 +127,7 @@ const JOURNAL_SALES_FIELDS: [&str; 19] = [
     "sales_reference_igv_amount",
     "sales_reference_base_amount",
 ];
+const OPTIONAL_JOURNAL_SALES_FIELDS: [&str; 1] = ["sales_icbper_amount"];
 
 type Row = HashMap<String, String>;
 
@@ -145,6 +150,7 @@ pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Erro
     for field in JOURNAL_VOUCHER_FIELDS
         .into_iter()
         .chain(JOURNAL_SALES_FIELDS)
+        .chain(OPTIONAL_JOURNAL_SALES_FIELDS)
     {
         if !headers.iter().any(|header| header == field) {
             headers.push_field(field);
@@ -201,7 +207,12 @@ pub fn generar(
         return Err("sales settings must contain exactly one row".into());
     }
     let settings = map_row(&SALES_SETTINGS, settings_rows[0].clone());
-    let mut header = read_one(header_path, &HEADER_FIELDS, "sales header")?;
+    let mut header = read_one(
+        header_path,
+        &HEADER_FIELDS,
+        &OPTIONAL_HEADER_FIELDS,
+        "sales header",
+    )?;
     let details = read_many(details_path, &DETAIL_FIELDS, "sales details")?;
     if details.is_empty() {
         return Err("sales details must contain at least one row".into());
@@ -370,6 +381,10 @@ pub fn generar(
     if other > 0 && account_codes["other non-base"].is_empty() {
         return Err("configure an other non-base account before entering an amount".into());
     }
+    let icbper = nonnegative_amount(&header["icbper_amount"], "icbper_amount")?;
+    if icbper > 0 && header["icbper_account"].trim().is_empty() {
+        return Err("icbper_account is required when icbper_amount is positive".into());
+    }
     let total = positive_amount(&header["total_amount"], "total_amount")?;
     let is_boleta = document_name.to_uppercase().contains("BOLETA");
     let sales_account_catalog: HashMap<_, _> = sales_accounts
@@ -401,9 +416,10 @@ pub fn generar(
         .and_then(|value| value.checked_add(isc))
         .and_then(|value| value.checked_add(igv))
         .and_then(|value| value.checked_add(other))
+        .and_then(|value| value.checked_add(icbper))
         .ok_or("sales total overflow")?;
     if calculated_total <= 0 || calculated_total != total {
-        return Err("total_amount must equal sales value minus discount plus ISC, IGV, and other non-base amounts".into());
+        return Err("total_amount must equal sales value minus discount plus ISC, IGV, other non-base, and ICBPER amounts".into());
     }
     if !is_boleta && header["igv_rate_code"] == "0" && igv > 0 {
         return Err("IGV amount must be zero for rate code 0".into());
@@ -428,6 +444,7 @@ pub fn generar(
     header.insert("isc_amount".to_owned(), money(isc));
     header.insert("discount_amount".to_owned(), money(discount));
     header.insert("other_non_base_amount".to_owned(), money(other));
+    header.insert("icbper_amount".to_owned(), money(icbper));
     header.insert("total_amount".to_owned(), money(total));
     if !header["memo"].is_empty()
         && (header["memo"].chars().count() > 30 || header["memo"].chars().any(char::is_control))
@@ -450,6 +467,15 @@ pub fn generar(
                 format!("journal is missing {field}; run ctmovi12 preparar-journal first").into(),
             );
         }
+    }
+    if icbper > 0
+        && !journal_headers
+            .iter()
+            .any(|header| header == OPTIONAL_JOURNAL_SALES_FIELDS[0])
+    {
+        return Err(
+            "journal is missing sales_icbper_amount; run ctmovi12 preparar-journal first".into(),
+        );
     }
     let columns: HashMap<_, _> = journal_headers
         .iter()
@@ -581,6 +607,30 @@ pub fn generar(
         )?;
         output_rows.push(row);
         sequence += 1;
+    }
+    if icbper > 0 {
+        let mut generated = Row::new();
+        generated.insert("account".to_owned(), header["icbper_account"].clone());
+        generated.insert("annex".to_owned(), header["icbper_annex"].clone());
+        let row = make_line(
+            &columns,
+            &journal_headers,
+            &account_settings,
+            &annex_keys,
+            &document_names,
+            &cost_centers,
+            &areas,
+            &header,
+            &generated,
+            &date,
+            &subjournal,
+            &voucher,
+            currency,
+            posting_side,
+            icbper,
+            &sequence,
+        )?;
+        output_rows.push(row);
     }
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(&journal_headers)?;
@@ -806,6 +856,14 @@ fn make_line(
     ]) {
         set_required(columns, &mut row, target, &header[source])?;
     }
+    if columns.contains_key(OPTIONAL_JOURNAL_SALES_FIELDS[0]) {
+        set_required(
+            columns,
+            &mut row,
+            OPTIONAL_JOURNAL_SALES_FIELDS[0],
+            &header["icbper_amount"],
+        )?;
+    }
     Ok(row)
 }
 
@@ -858,8 +916,53 @@ fn read_catalog(path: &Path, headers: &[&str]) -> Result<Vec<Vec<String>>, Box<d
     Ok(rows)
 }
 
-fn read_one(path: &Path, headers: &[&str], label: &str) -> Result<Row, Box<dyn Error>> {
-    let mut rows = read_many(path, headers, label)?;
+fn read_one(
+    path: &Path,
+    headers: &[&str],
+    optional_headers: &[&str],
+    label: &str,
+) -> Result<Row, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let actual_headers = reader.headers()?.clone();
+    unique_headers(&actual_headers, label)?;
+    let full_header = actual_headers.iter().eq(headers.iter().copied());
+    let legacy_header = actual_headers
+        .iter()
+        .eq(headers[..headers.len() - optional_headers.len()]
+            .iter()
+            .copied());
+    if !full_header && !legacy_header {
+        return Err(format!("{label} columns do not match the supported format").into());
+    }
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != actual_headers.len() {
+            return Err(format!(
+                "{label} row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        let mut row: Row = actual_headers
+            .iter()
+            .zip(record.iter())
+            .map(|(field, value)| {
+                (
+                    field.to_owned(),
+                    if value == "-" {
+                        String::new()
+                    } else {
+                        value.to_owned()
+                    },
+                )
+            })
+            .collect();
+        for field in optional_headers {
+            row.entry((*field).to_owned()).or_default();
+        }
+        rows.push(row);
+    }
     if rows.len() != 1 {
         return Err(format!("{label} must contain exactly one row").into());
     }
