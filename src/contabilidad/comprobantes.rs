@@ -790,7 +790,6 @@ fn validate_detail_conversion_metadata(
     rows: &[csv::StringRecord],
     voucher_conversion: Option<&str>,
 ) -> Result<(), Box<dyn Error>> {
-    let voucher_date = column(headers, "date")?;
     let conversion_type = column(headers, "conversion_type")?;
     let rate_date = column(headers, "rate_date")?;
     let rate_selection = column(headers, "rate_selection")?;
@@ -809,9 +808,9 @@ fn validate_detail_conversion_metadata(
                 .all(|value| value.is_empty()) => {}
             "M" | "V" => {
                 let expected_selection = if kind == "M" { "buy" } else { "sell" };
-                if rate_date_value != &row[voucher_date] || selection != expected_selection {
+                if !valid_date(rate_date_value) || selection != expected_selection {
                     return Err(format!(
-                        "row {}: M/V detail conversion must use the voucher date and matching rate selection",
+                        "row {}: M/V detail conversion requires a valid rate date and matching rate selection",
                         index + 2
                     )
                     .into());

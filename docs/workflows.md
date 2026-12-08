@@ -3594,9 +3594,11 @@ explicit. `C` reads its custom rate from `exchange_rate`. A blank
 selected, `mn_amount` must be nonzero and `us_amount` must be blank or zero.
 The command applies the same MN-per-US rate convention and cent rounding as the
 standard-with-conversion path. Its output retains each line's conversion type,
-resolved rate date, buy/sell/custom selection, and exact rate. For `M` and `V`,
-the rate date is the voucher date; for `F`, it is the selected rate date; for
-`C`, the date is blank. It adds `voucher_conversion=S` when at least one line
+resolved rate date, buy/sell/custom selection, and exact rate. For newly
+converted `M` and `V` lines, the rate date is the voucher date; for `F`, it is
+the selected rate date; for `C`, the date is blank. Copying a voucher retains
+the date and rate used for its original conversion. It adds
+`voucher_conversion=S` when at least one line
 uses a conversion type, or `N` when every line is entered manually. On
 registration, these per-line fields become journal detail columns, with blank
 values for existing journal rows and for later voucher lines without a
