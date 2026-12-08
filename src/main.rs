@@ -6417,6 +6417,49 @@ fn main() {
             Some(payment_program_context(&args, 16)),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "plan-cuentas-sunat" && args[2] == "inicializar" {
+        contabilidad::plan_cuentas_sunat::inicializar(io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "plan-cuentas-sunat" && args[2] == "importar" {
+        contabilidad::plan_cuentas_sunat::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "plan-cuentas-sunat" && args[2] == "listar" {
+        contabilidad::plan_cuentas_sunat::listar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "plan-cuentas-sunat" && args[2] == "ordenar" {
+        contabilidad::plan_cuentas_sunat::ordenar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "plan-cuentas-sunat" && args[2] == "consultar" {
+        contabilidad::plan_cuentas_sunat::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "plan-cuentas-sunat" && args[2] == "buscar" {
+        contabilidad::plan_cuentas_sunat::buscar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "plan-cuentas-sunat" && args[2] == "eliminar" {
+        contabilidad::plan_cuentas_sunat::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "plan-cuentas-sunat" && args[2] == "agregar" {
+        contabilidad::plan_cuentas_sunat::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "plan-cuentas-sunat" && args[2] == "modificar" {
+        contabilidad::plan_cuentas_sunat::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 8 && args[1] == "plan-cuentas" && args[2] == "modificar" {
         contabilidad::plan_de_cuentas::modificar(
             Path::new(&args[3]),
@@ -7803,6 +7846,9 @@ fn main() {
         eprintln!("       contable plan-cuentas automaticas ACCOUNTS ACCOUNT_START ACCOUNT_END");
         eprintln!(
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
+        );
+        eprintln!(
+            "       contable plan-cuentas-sunat inicializar|importar|listar|ordenar|buscar|consultar|agregar|modificar|eliminar ..."
         );
         eprintln!(
             "       contable elementos-costo JOURNAL ACCOUNTS COST_CENTERS MN|US ACCOUNT_START ACCOUNT_END S|N"

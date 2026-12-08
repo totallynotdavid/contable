@@ -179,6 +179,7 @@ pub mod libro_mayor_bimoneda;
 pub mod numeracion_comprobantes;
 pub mod parametros_ventas;
 pub mod periodos;
+pub mod plan_cuentas_sunat;
 pub mod plan_de_cuentas;
 pub mod plan_de_cuentas_reportes;
 pub mod ratios;

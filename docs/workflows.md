@@ -3199,6 +3199,29 @@ Tasa 2 descriptions; the supplied chart has no populated `PTASA` or
 `PVMEDPAG` values, and tax calculation and payment-method reporting remain
 unimplemented.
 
+Maintain the separate SUNAT chart used by PDT Renta Anual (§11.5.1):
+
+```sh
+contable plan-cuentas-sunat inicializar > sunat-accounts.csv
+contable plan-cuentas-sunat importar downloaded-plan.csv > sunat-accounts.csv
+contable plan-cuentas-sunat listar sunat-accounts.csv
+contable plan-cuentas-sunat ordenar sunat-accounts.csv
+contable plan-cuentas-sunat buscar sunat-accounts.csv "current assets"
+contable plan-cuentas-sunat consultar sunat-accounts.csv 10
+contable plan-cuentas-sunat agregar sunat-accounts.csv 101 "Current assets" 2 \
+  > sunat-accounts-new.csv
+```
+
+The native file has `code,name,indicator`. Codes contain two to four digits;
+indicators are 1 (REI debit/credit), 2 (general-ledger sums and
+transfer/cancellation debit/credit), or 3 (those fields plus additions and
+deductions). `importar` validates a CSV in this native schema. The manual does
+not specify the SUNAT download's file format, so Excel and DBF imports are not
+implemented. Each maintenance command writes a complete replacement CSV to
+standard output and leaves its input unchanged. This independent catalog does
+not yet implement company-account assignments, trial-balance preview, or PDT
+export (§11.5.2–§11.5.4).
+
 Import the payment-method catalog from Table 51 and the per-program settings
 from either PGP table:
 

@@ -161,6 +161,11 @@ renders the section 4.1.3 range, field-name legend, and spacing options. The
 [format report](../reports/plan-cuentas-por-formato.typ)
 and [automatic-account report](../reports/plan-cuentas-automaticas.typ) render
 each workflow separately.
+[plan_cuentas_sunat.rs](../src/contabilidad/plan_cuentas_sunat.rs) maintains
+the independent SUNAT chart used by PDT Renta Anual §11.5.1. It validates the
+native code, description, and indicator fields and provides CSV import,
+maintenance, lookup, and alphabetical ordering. The official download format,
+company-account equivalences, and trial-balance generation remain open.
 [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
 imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The
 primary and alternate format commands check each code against its table and
