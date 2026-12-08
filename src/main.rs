@@ -2453,6 +2453,38 @@ fn emitir_ctpatn01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
+fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctpatn03::{self, Selection};
+
+    if args.len() != 15 {
+        return Err("usage: contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
+    }
+    let month = args[9].to_string_lossy();
+    let currency = args[10].to_string_lossy();
+    let format = args[11].to_string_lossy();
+    let company = args[12].to_string_lossy();
+    let company_extended = args[13].to_string_lossy();
+    let use_extended_company = args[14].to_string_lossy();
+    ctpatn03::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        optional_path(args, 5),
+        optional_path(args, 6),
+        optional_path(args, 7),
+        Path::new(&args[8]),
+        Selection {
+            month: &month,
+            currency: &currency,
+            format: &format,
+            company: &company,
+            company_extended: &company_extended,
+            use_extended_company: &use_extended_company,
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| index != 14 || args.len() != 17)
@@ -6539,6 +6571,8 @@ fn main() {
         emitir_ctfluj03(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpatn01") {
         emitir_ctpatn01(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctpatn03") {
+        emitir_ctpatn03(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -7052,6 +7086,9 @@ fn main() {
         eprintln!("       contable ctpatn01 eliminar ITEMS.csv CODE ACCOUNT");
         eprintln!("       contable ctpatn01 consultar ITEMS.csv CODE");
         eprintln!("       contable ctpatn01 listar ITEMS.csv [QUERY]");
+        eprintln!(
+            "       contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+        );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
