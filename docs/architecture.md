@@ -243,8 +243,10 @@ warehouse-entry accounting path. It filters selected warehouse PE item rows by
 supplier and inclusive PE-date range, then delegates purchase, tax, account,
 and voucher validation to CTMOVI09. Its journal extension records each source
 PE, date, and item to prevent reposting and preserve line provenance. Warehouse
-data enters through CSV; the external SISALM/MODCOM DBF layout and valuation
-parity remain unverified.
+data enters through CSV. Optional M/V/C/F exchange conversion reuses the shared
+voucher converter and emits its standard bimonetary voucher shape. The external
+SISALM/MODCOM DBF layout, item valuation, and exact legacy output remain
+unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
 purchase-register workpaper from the provision and cash-purchase metadata in
 the journal. It keeps journal currency and uses the configured unaffected

@@ -746,16 +746,18 @@ contable ctmovi38 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv journal-parts.csv \
   purchase-header.csv warehouse-parts.csv selected-parts.csv \
-  2025-01-01 2025-01-31 > voucher.csv
+  2025-01-01 2025-01-31 - > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv \
   journal-parts.csv voucher.csv accounts.csv numbering.csv \
   journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
   centers.csv annexes.csv document-types.csv
 ```
 
-The purchase header uses the same 32-column format as the §5.3 purchase
-workflow. `selected-parts.csv` has one `entry_part` column. The warehouse
-export has these columns; it contains one row per valued PE item:
+The purchase header accepts the same 32-column format as the §5.3 purchase
+workflow. To request currency conversion, append these four columns in this
+order: `conversion_type,rate_date,rate_selection,custom_rate`. Leave them empty
+for an unconverted voucher. `selected-parts.csv` has one `entry_part` column.
+The warehouse export has these columns; it contains one row per valued PE item:
 
 ```csv
 entry_part,entry_date,entry_item,provider,account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
@@ -774,6 +776,14 @@ This CSV boundary replaces the Windows-only link to Real Systems warehouse
 software. The recovered manual and binary do not establish the external PE
 file schema, item-cost calculation, or exact voucher layout. Those parity
 details remain open; the command does not claim to read SISALM or MODCOM DBFs.
+The optional header columns use the shared voucher conversion rules: M/V read
+the daily rate on the voucher date, C uses `custom_rate`, and F uses
+`rate_date` with `rate_selection` set to `buy` or `sell`. For M, V, and F,
+pass the rate table path as the final argument; C and unconverted vouchers can
+omit this argument or pass `-`. Converted output uses `mn_amount` and
+`us_amount` and carries the shared conversion metadata. The PE item amounts
+must already be valued; this command does not infer warehouse costing or the
+legacy purchase calculation.
 
 Generate a cash-purchase voucher (§5.4) with CTMOVI45:
 
