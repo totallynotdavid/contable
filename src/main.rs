@@ -2274,6 +2274,25 @@ fn emitir_ctregv13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     emitir_registro_ventas(args, "ctregv13")
 }
 
+fn emitir_ctregv15(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 10 {
+        return Err("usage: contable ctregv15 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY".into());
+    }
+    contabilidad::ctregv15::emitir(
+        Path::new(&args[2]),
+        contabilidad::ctregv15::Selection {
+            month: &args[3].to_string_lossy(),
+            currency: &args[4].to_string_lossy(),
+            order: &args[5].to_string_lossy(),
+            print_voucher_number: &args[6].to_string_lossy(),
+            print_datetime: &args[7].to_string_lossy(),
+            subjournal_summary: &args[8].to_string_lossy(),
+            company: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctregv33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     emitir_registro_ventas(args, "ctregv33")
 }
@@ -6069,6 +6088,8 @@ fn main() {
         emitir_ctregv11(&args)
     } else if args.len() >= 3 && args[1] == "ctregv13" {
         emitir_ctregv13(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv15" {
+        emitir_ctregv15(&args)
     } else if args.len() >= 3 && args[1] == "ctregv33" {
         emitir_ctregv33(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
@@ -6545,6 +6566,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+        );
+        eprintln!(
+            "       contable ctregv15 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY"
         );
         eprintln!(
             "       contable ctregv33 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"

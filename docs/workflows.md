@@ -1223,6 +1223,23 @@ rows in a native-only CTREGV11 archive. The workpaper and Typst report mark
 parity partial; monthly generation outside its supported subset, amount
 classification, summary placement, and exact printed layout remain open.
 
+Emit the internal small-format sales register with CTREGV15:
+
+```sh
+contable ctregv15 sales-register.csv 2025-03 MN 1 S N S \
+  "Example Company" > sales-small.csv
+typst compile --root / --input data=sales-small.csv \
+  reports/ctregv15.typ sales-small.pdf
+```
+
+Choose currency `MN` or `US` and one of the five recovered sort keys: document
+key, document date, voucher date, customer, or subjournal plus document date.
+Set the voucher-number, emission date-time, and subjournal-summary options to
+`S` or `N`. The timestamp uses UTC. The report reads the stored monthly sales
+archive and leaves currency conversion and amount recalculation untouched. The
+small-format columns are partial because no populated legacy output is
+available for comparison.
+
 Emit the standard sales and income register through CTREGV33:
 
 ```sh
