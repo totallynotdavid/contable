@@ -3447,6 +3447,27 @@ stores one selected journal and replaces the previous selection. `cuenta-gasto`
 stores expense accounts. `parametros` accepts `retencion-renta` with an account
 code; `retencion-solidaridad` remains a deprecated manual field. Account,
 document, and subjournal descriptions come from their catalogs at list time.
+
+## Import Planilla honorarios tables
+
+Import the electronic payroll tables from `PLANILLA.DBF` into the general-table
+CSV:
+
+```sh
+contable export cp1252 /data/CTG01.DBF > general-tables.csv
+contable ctcuar06 importar /data/PLANILLA.DBF general-tables.csv \
+  > general-tables-updated.csv
+```
+
+`general-tables.csv` uses the exported Table General columns, including
+`_deleted`. The importer copies active `R2` and `R6` rows with `TCOD`,
+`TCLAVE`, `TDESCRI`, `TFECHA`, and `THORA`. It replaces active `R2` and `R6`
+rows in the destination, preserves deleted rows and other table codes, and
+marks imported rows active. It decodes DBF text as Windows-1252 and keeps
+`TFECHA` in the eight-digit DBF date form. The source file must be named
+`PLANILLA.DBF`; imported rows are ordered by `TCOD` and `TCLAVE`. The relation
+between these tables and PLAME calculation inputs is not established.
+
 Prepare a one-currency honorarios voucher draft from the configured accounts:
 
 ```csv
