@@ -643,7 +643,11 @@ scope and limitations are documented in
 rubrics and imports active Table 27 activities. [ctfluj02.rs](../src/contabilidad/ctfluj02.rs)
 maintains the areas assigned to each rubric. Their single CSV workpaper keeps
 rubrics and area assignments together so deleting a rubric also removes its
-areas. The reports that consume this configuration are still pending.
+areas. [ctfluj03.rs](../src/contabilidad/ctfluj03.rs) validates finalized
+vouchers through the selected month and groups gross debit/credit by configured
+rubric and activity; [ctfluj03.typ](../reports/ctfluj03.typ) renders the
+workpaper. Special opening-cash and inflation rows remain uncalculated, and the
+legacy accumulator formulas and printed layouts are still unverified.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal

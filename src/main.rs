@@ -2343,6 +2343,49 @@ fn emitir_ctfluj02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
+fn emitir_ctfluj03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctfluj03::{self, Selection};
+
+    if args.len() != 18 {
+        return Err("usage: contable ctfluj03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- FLOW.csv ACTIVITIES.csv YYYY-MM MN|US conasev|318 acumulado|mes COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N) SHOW_CODES(S|N)".into());
+    }
+    let optional_path =
+        |index: usize| (args[index] != "-").then(|| Path::new(args[index].as_os_str()));
+    let company_extended = if args[15] == "-" {
+        String::new()
+    } else {
+        args[15].to_string_lossy().into_owned()
+    };
+    let month = args[10].to_string_lossy();
+    let currency = args[11].to_string_lossy();
+    let format = args[12].to_string_lossy();
+    let basis = args[13].to_string_lossy();
+    let company = args[14].to_string_lossy();
+    let use_extended_company = args[16].to_string_lossy();
+    let show_codes = args[17].to_string_lossy();
+    ctfluj03::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        optional_path(5),
+        optional_path(6),
+        optional_path(7),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        Selection {
+            month: &month,
+            currency: &currency,
+            format: &format,
+            basis: &basis,
+            company: &company,
+            company_extended: &company_extended,
+            use_extended_company: &use_extended_company,
+            show_codes: &show_codes,
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| index != 14 || args.len() != 17)
@@ -6425,6 +6468,8 @@ fn main() {
         emitir_ctfluj01(&args)
     } else if args.get(1).is_some_and(|command| command == "ctfluj02") {
         emitir_ctfluj02(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctfluj03") {
+        emitir_ctfluj03(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -6924,6 +6969,9 @@ fn main() {
         );
         eprintln!("       contable ctfluj02 areas eliminar FLOW.csv RUBRIC AREA");
         eprintln!("       contable ctfluj02 areas listar FLOW.csv RUBRIC");
+        eprintln!(
+            "       contable ctfluj03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- FLOW.csv ACTIVITIES.csv YYYY-MM MN|US conasev|318 acumulado|mes COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N) SHOW_CODES(S|N)"
+        );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
