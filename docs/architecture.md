@@ -391,7 +391,10 @@ table checks and exact import parity remain partial. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and
-currency balances. Voucher add, modification,
+currency balances. Its receiving command requires matching source and target
+schemas, validates each voucher against destination catalogs and open periods,
+then preserves the transferred status and metadata. Status preservation is a
+native choice because the manual does not specify it. Voucher add, modification,
 and registration commands require the
 Table 02 catalog and reject unknown subjournal codes. Its `copiar` command
 selects source detail by date, subjournal, and voucher, then emits a bimonetary

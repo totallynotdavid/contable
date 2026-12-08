@@ -4005,8 +4005,27 @@ their existing schemas and row order. Every selected voucher must have one
 matching status row. Pending rows are copied as stored; finalized rows must
 pass the journal hash and currency-balance checks. Both output paths must be
 new and distinct from each other and the inputs. This CSV pair replaces the
-legacy header/detail DBF transfer files; the receiving workflow and legacy
-selection/layout parity remain open.
+legacy header/detail DBF transfer files; exact legacy selection/layout parity
+remains open.
+
+Load that pair into another Contable dataset after selecting the destination
+period, chart, and subjournal catalogs:
+
+```sh
+contable comprobantes cargar-transferencia periods-target.csv states-target.csv \
+  journal-target.csv accounts.csv subjournals.csv journal-transfer.csv \
+  states-transfer.csv journal-new.csv states-new.csv centers.csv annexes.csv \
+  document-types.csv
+```
+
+The target and transfer journal schemas and state schemas must match exactly.
+Every transferred voucher needs one matching P/F state row. The import validates
+the target month, subjournal, accounts, supported references, and per-currency
+balance before writing either output. It preserves the source status and voucher
+metadata; finalized hashes are checked before import. Output paths must be new
+and distinct from every input. Status preservation and validation rules are
+native choices because §12.13.4 does not specify them; exact legacy import
+parity remains unverified.
 
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate:

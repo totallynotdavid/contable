@@ -1,4 +1,7 @@
-use super::{valid_date, validar_comprobante_finalizado, write_new_files};
+use super::{
+    Operacion, guardar_datos, unique_columns, valid_date, validar_comprobante_finalizado,
+    write_new_files,
+};
 use crate::vouchers::column;
 use std::{
     collections::{HashMap, HashSet},
@@ -66,6 +69,242 @@ pub fn por_subdiario(
         states_output,
         out,
     )
+}
+
+pub fn cargar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    subjournals: &Path,
+    transfer_journal: &Path,
+    transfer_states: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let accounts_data = fs::read(accounts)?;
+    let subjournals_data = fs::read(subjournals)?;
+    let cost_centers_data = cost_centers.map(fs::read).transpose()?;
+    let annexes_data = annexes.map(fs::read).transpose()?;
+    let document_types_data = document_types.map(fs::read).transpose()?;
+
+    let mut journal_data = fs::read(journal)?;
+    let mut target_journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    let target_journal_headers = target_journal_reader.headers()?.clone();
+    unique_columns(&target_journal_headers, "journal")?;
+    let transfer_journal_data = fs::read(transfer_journal)?;
+    let mut transfer_journal_reader = csv::Reader::from_reader(transfer_journal_data.as_slice());
+    let transfer_journal_headers = transfer_journal_reader.headers()?.clone();
+    unique_columns(&transfer_journal_headers, "transfer journal")?;
+    if target_journal_headers != transfer_journal_headers {
+        return Err("target and transfer journal schemas must match".into());
+    }
+    let date_column = column(&transfer_journal_headers, "date")?;
+    let subjournal_column = column(&transfer_journal_headers, "subjournal")?;
+    let voucher_column = column(&transfer_journal_headers, "voucher")?;
+    let transfer_rows = transfer_journal_reader
+        .records()
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut groups = Vec::<VoucherGroup>::new();
+    let mut positions = HashMap::<VoucherKey, usize>::new();
+    for (index, row) in transfer_rows.iter().enumerate() {
+        if row.len() != transfer_journal_headers.len() {
+            return Err(format!(
+                "transfer journal row {}: wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        let date = &row[date_column];
+        let subjournal = &row[subjournal_column];
+        let voucher = &row[voucher_column];
+        if !valid_date(date) || subjournal.is_empty() || voucher.is_empty() {
+            return Err(format!(
+                "transfer journal row {}: invalid voucher key or date",
+                index + 2
+            )
+            .into());
+        }
+        let key = (subjournal.to_owned(), voucher.to_owned());
+        if let Some(position) = positions.get(&key).copied() {
+            let group = &mut groups[position];
+            if group.date != *date {
+                return Err(format!("voucher {}/{} has more than one date", key.0, key.1).into());
+            }
+            group.rows.push(row.clone());
+        } else {
+            positions.insert(key.clone(), groups.len());
+            groups.push(VoucherGroup {
+                key,
+                date: date.to_owned(),
+                rows: vec![row.clone()],
+            });
+        }
+    }
+    if groups.is_empty() {
+        return Err("transfer journal has no vouchers".into());
+    }
+
+    let mut target_states_reader = csv::Reader::from_path(states)?;
+    let target_states_headers = target_states_reader.headers()?.clone();
+    unique_columns(&target_states_headers, "states")?;
+    let mut transfer_states_reader = csv::Reader::from_path(transfer_states)?;
+    let transfer_states_headers = transfer_states_reader.headers()?.clone();
+    unique_columns(&transfer_states_headers, "transfer states")?;
+    if target_states_headers != transfer_states_headers {
+        return Err("target and transfer state schemas must match".into());
+    }
+    let state_date = column(&transfer_states_headers, "date")?;
+    let state_subjournal = column(&transfer_states_headers, "subjournal")?;
+    let state_voucher = column(&transfer_states_headers, "voucher")?;
+    let status = column(&transfer_states_headers, "status")?;
+    let finalized_hash = column(&transfer_states_headers, "finalized_hash")?;
+
+    let mut existing_states = Vec::new();
+    let mut occupied_keys = HashSet::new();
+    for row in target_states_reader.records() {
+        let row = row?;
+        if row.len() != target_states_headers.len() {
+            return Err("target states have a row with the wrong number of columns".into());
+        }
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        if key.0.is_empty() || key.1.is_empty() || !occupied_keys.insert(key) {
+            return Err("target states contain an empty or duplicate voucher key".into());
+        }
+        existing_states.push(row);
+    }
+
+    let group_keys = groups
+        .iter()
+        .map(|group| group.key.clone())
+        .collect::<HashSet<_>>();
+    let mut imported_states = HashMap::<VoucherKey, csv::StringRecord>::new();
+    let mut imported_state_order = Vec::new();
+    for (index, row) in transfer_states_reader.records().enumerate() {
+        let row = row?;
+        if row.len() != transfer_states_headers.len() {
+            return Err(
+                format!("transfer state row {}: wrong number of columns", index + 2).into(),
+            );
+        }
+        let key = (
+            row[state_subjournal].to_owned(),
+            row[state_voucher].to_owned(),
+        );
+        if !group_keys.contains(&key) {
+            return Err(format!(
+                "transfer state has no journal details for {}/{}",
+                key.0, key.1
+            )
+            .into());
+        }
+        if occupied_keys.contains(&key) || imported_states.contains_key(&key) {
+            return Err(format!("voucher {}/{} already exists", key.0, key.1).into());
+        }
+        let state_status = &row[status];
+        if !valid_date(&row[state_date])
+            || !matches!(state_status, "P" | "F")
+            || (state_status == "P" && !row[finalized_hash].is_empty())
+            || (state_status == "F" && row[finalized_hash].is_empty())
+        {
+            return Err(format!("invalid transfer state for voucher {}/{}", key.0, key.1).into());
+        }
+        imported_states.insert(key.clone(), row.clone());
+        imported_state_order.push(key);
+    }
+    if imported_states.len() != groups.len() {
+        return Err("every transferred voucher must have exactly one state row".into());
+    }
+
+    let mut summaries = Vec::with_capacity(groups.len());
+    for group in &groups {
+        let state = imported_states.get(&group.key).ok_or_else(|| {
+            format!(
+                "missing transfer state for voucher {}/{}",
+                group.key.0, group.key.1
+            )
+        })?;
+        if state[state_date] != group.date {
+            return Err(
+                format!("date mismatch for voucher {}/{}", group.key.0, group.key.1).into(),
+            );
+        }
+        if &state[status] == "F" {
+            validar_comprobante_finalizado(
+                &transfer_journal_headers,
+                &group.rows,
+                &state[finalized_hash],
+            )?;
+        }
+        let mut voucher_writer = csv::Writer::from_writer(Vec::new());
+        voucher_writer.write_record(&transfer_journal_headers)?;
+        for row in &group.rows {
+            voucher_writer.write_record(row)?;
+        }
+        journal_data = guardar_datos(
+            &journal_data,
+            &voucher_writer.into_inner()?,
+            &accounts_data,
+            &subjournals_data,
+            cost_centers_data.as_deref(),
+            annexes_data.as_deref(),
+            document_types_data.as_deref(),
+            None,
+            Operacion::Agregar { periods },
+        )?;
+        summaries.push((group, state));
+    }
+
+    let mut states_writer = csv::Writer::from_writer(Vec::new());
+    states_writer.write_record(&target_states_headers)?;
+    for row in &existing_states {
+        states_writer.write_record(row)?;
+    }
+    for key in imported_state_order {
+        states_writer.write_record(&imported_states[&key])?;
+    }
+    let states_data = states_writer.into_inner()?;
+
+    let mut inputs = vec![
+        periods,
+        states,
+        journal,
+        accounts,
+        subjournals,
+        transfer_journal,
+        transfer_states,
+    ];
+    inputs.extend(cost_centers);
+    inputs.extend(annexes);
+    inputs.extend(document_types);
+    write_new_files(
+        &[
+            (journal_output, &journal_data),
+            (states_output, &states_data),
+        ],
+        &inputs,
+    )?;
+
+    let mut summary = csv::Writer::from_writer(Vec::new());
+    summary.write_record(["subjournal", "voucher", "date", "status", "detail_lines"])?;
+    for (group, state) in summaries {
+        summary.write_record([
+            group.key.0.as_str(),
+            group.key.1.as_str(),
+            group.date.as_str(),
+            &state[status],
+            &group.rows.len().to_string(),
+        ])?;
+    }
+    out.write_all(&summary.into_inner()?)?;
+    Ok(())
 }
 
 enum Seleccion<'a> {
