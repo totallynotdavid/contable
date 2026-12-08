@@ -146,6 +146,7 @@ pub mod ctregv11;
 pub mod ctregv12;
 pub mod ctregv13;
 pub mod ctregv15;
+pub mod ctregv18;
 pub mod ctregv33;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;
