@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas},
+    contabilidad::{balance_comprobacion, comprobantes, consolidacion, periodos, plan_de_cuentas},
     vouchers::{self, column},
 };
 use plan_de_cuentas::AccountSettings;
@@ -452,6 +452,102 @@ pub fn generar(
     }
     out.write_all(&output_vouchers.into_inner()?)?;
     Ok(())
+}
+
+pub fn verificar_saldos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) || &month[5..7] != "12"
+    {
+        return Err("closing month must be December in YYYY-12 format".into());
+    }
+    periodos::validar_definitivo(periods, month)?;
+
+    let mut balance_report = Vec::new();
+    balance_comprobacion::emitir_monedas(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        Some("60"),
+        Some("99999999"),
+        cost_centers,
+        annexes,
+        document_types,
+        &mut balance_report,
+    )?;
+
+    let mut reader = csv::Reader::from_reader(balance_report.as_slice());
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "account")?;
+    let name = column(&headers, "name")?;
+    let kind = column(&headers, "type")?;
+    let balances = [
+        column(&headers, "mn_debit_balance")?,
+        column(&headers, "mn_credit_balance")?,
+        column(&headers, "us_debit_balance")?,
+        column(&headers, "us_credit_balance")?,
+    ];
+    let fields = [
+        account,
+        name,
+        kind,
+        balances[0],
+        balances[1],
+        balances[2],
+        balances[3],
+    ];
+    let mut findings = Vec::new();
+    for row in reader.records() {
+        let row = row?;
+        let mut nonzero = false;
+        for index in balances {
+            nonzero |= vouchers::cents(&row[index])? != 0;
+        }
+        if nonzero {
+            findings.push(
+                fields
+                    .iter()
+                    .map(|index| row[*index].to_owned())
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "account",
+        "name",
+        "type",
+        "mn_debit_balance",
+        "mn_credit_balance",
+        "us_debit_balance",
+        "us_credit_balance",
+    ])?;
+    for finding in &findings {
+        writer.write_record(finding)?;
+    }
+    writer.flush()?;
+    if findings.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "December closing leaves {} account(s) with nonzero balances from account 60 onward",
+            findings.len()
+        )
+        .into())
+    }
 }
 
 fn matches_pattern(pattern: &str, account: &str) -> bool {

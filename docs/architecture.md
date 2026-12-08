@@ -509,7 +509,9 @@ when a later configured voucher already exists. Monthly consolidation state
 cannot prove that each prior voucher was consolidated separately. This is a
 native calculation; the manual and empty sample journal do not establish exact
 legacy aggregation or line ordering. `X` operation sequences are not
-generated.
+generated. Its `verificar-saldos` command checks for nonzero MN or US balances
+from account code `60` onward after definitive December consolidation, as
+required by manual §5.14.4 step 7.
 [asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
 documented prerequisites for an opening entry. It requires prior-year journal
 data and checks prior December's
