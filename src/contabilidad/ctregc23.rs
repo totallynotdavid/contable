@@ -105,10 +105,14 @@ impl Order {
             Self::SubjournalDocumentDateBreak => (
                 field(left, ctregc22::SUBJOURNAL),
                 field(left, ctregc22::DOCUMENT_DATE),
+                field(left, ctregc22::DOCUMENT_TYPE),
+                field(left, ctregc22::DOCUMENT_NUMBER),
             )
                 .cmp(&(
                     field(right, ctregc22::SUBJOURNAL),
                     field(right, ctregc22::DOCUMENT_DATE),
+                    field(right, ctregc22::DOCUMENT_TYPE),
+                    field(right, ctregc22::DOCUMENT_NUMBER),
                 )),
         }
     }

@@ -3596,6 +3596,7 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
+const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC28_USAGE: &str = concat!(
     "contable ctregc28 preparar ARCHIVE.csv YYYY-MM\n",
     "       contable ctregc28 emitir ARCHIVE.csv DUA_RECLASSIFICATION.csv YYYY-MM MN|US ORDER(1-6)",
@@ -6887,6 +6888,14 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "ctregc34" {
+        contabilidad::ctregc34::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctregc28" {
         ejecutar_ctregc28(&args)
     } else if args.len() >= 3 && args[1] == "ctregc22" {
@@ -7086,6 +7095,7 @@ fn main() {
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
+        eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC28_USAGE}");
         eprintln!("{CTREGC22_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
