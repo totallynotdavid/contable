@@ -208,6 +208,12 @@ separate unaffected-account postings, cash IGV and perception postings,
 cancellation and extra journal lines. It rejects mixed document sides and
 currencies while combined posting and per-document conversion behavior remain
 unknown. Deduction postings and legacy output parity remain incomplete.
+[ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
+purchase-register workpaper from the provision and cash-purchase metadata in
+the journal. It keeps journal currency and uses the configured unaffected
+accounts when separating provision bases. The manual's Normal and Adjusted
+recalculation, complete legacy register schema, PDB/COA generation, source
+currency pairing, and archive maintenance remain open.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys

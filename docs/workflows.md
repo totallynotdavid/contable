@@ -785,6 +785,30 @@ legacy output are not implemented or verified. The cash-purchase workflow is
 therefore partial; the total and posting-side rules above are the portable
 generator's explicit contract pending comparison with a usable legacy result.
 
+Generate a monthly purchase-register CSV workpaper (§7.7.2) with CTREGC27:
+
+```sh
+contable ctmovi45 preparar-journal journal.csv > journal-purchases.csv
+contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
+  unaffected-accounts.csv 2025-01 sin-recalculo > purchases-2025-01.csv
+```
+
+The command selects voucher dates in the requested month. It includes purchase
+provisions using the register column configured for their subjournal, and cash
+purchase documents using the column saved by CTMOVI45. It reads the stored
+purchase amounts and rate, separates provision bases using the configured
+unaffected accounts, preserves journal currency, and writes one row per
+document. An empty `unaffected-accounts.csv` contains only the `account` header.
+The output marks every row `partial` and records the source as `provision` or
+`contado`.
+
+Only `sin-recalculo` is implemented. The manual's Normal and Adjusted base
+recalculation modes, the full legacy monthly DBF layout, PDB/COA exports,
+cross-currency source pairing, and generated-register maintenance are not
+implemented. Month selection uses journal voucher date; legacy selection and
+calculation parity remain unverified. This CSV is an intermediate register
+workpaper, not the official printed or electronic purchase book.
+
 Emit the cash-purchase report (§5.13.7) for a voucher month:
 
 ```sh

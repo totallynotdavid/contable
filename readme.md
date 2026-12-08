@@ -44,6 +44,7 @@ contable journal-check journal.csv accounts.csv
 - Emit the standard sales and income register with CTREGV33 and Typst.
 - Review monthly sales with CTCPL510 additions through CTPLEC22 and Typst.
 - Generate a partial PLE 14.1 sales file and CSV/Typst review with CTCPL514.
+- Generate a partial monthly purchase-register workpaper with CTREGC27.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
