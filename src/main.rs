@@ -5059,6 +5059,40 @@ fn main() {
             document_types,
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "asientos-fasb52" && args[2] == "crear" {
+        contabilidad::asientos_fasb52::crear(io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "listar" {
+        contabilidad::asientos_fasb52::listar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "asientos-fasb52" && args[2] == "consultar" {
+        contabilidad::asientos_fasb52::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "agregar" {
+        contabilidad::asientos_fasb52::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "modificar" {
+        contabilidad::asientos_fasb52::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "asientos-fasb52" && args[2] == "eliminar" {
+        contabilidad::asientos_fasb52::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "importar" {
         contabilidad::asientos_fasb52::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 10 || args.len() == 13)
@@ -6407,7 +6441,7 @@ fn main() {
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!(
-            "       contable asientos-fasb52 importar CTG.csv | contable asientos-fasb52 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable asientos-diferencia-cambio crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM"

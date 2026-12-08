@@ -500,9 +500,10 @@ native interpretation and needs comparison with a populated legacy result.
 [asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
 renders those candidates as a review report; it does not print a generated
 voucher or claim parity with the legacy print action.
-[asientos_fasb52.rs](../src/contabilidad/asientos_fasb52.rs) imports Table 58
-and calculates month-end adjustment candidates from finalized balances, the
-configured reference currency, and the UZ close rate. Its signed balances and
+[asientos_fasb52.rs](../src/contabilidad/asientos_fasb52.rs) imports and
+maintains Table 58 settings, then calculates month-end adjustment candidates
+from finalized balances, the configured reference currency, and the UZ close
+rate. Its signed balances and
 cent rounding are native rules; it does not select gain/loss postings or
 register vouchers. [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders
 the candidate CSV for review and validates its report fields; visual parity
