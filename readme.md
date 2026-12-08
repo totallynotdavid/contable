@@ -56,6 +56,8 @@ contable journal-check journal.csv accounts.csv
   Typst.
 - Prepare a partial CTREGC45 reintegro workpaper from reviewed CSV amounts and
   render it with Typst.
+- Emit the partial CTREGC04 small bimonetary purchase workpaper from the monthly
+  archive and reviewed conversion values.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.

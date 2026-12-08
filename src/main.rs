@@ -3694,6 +3694,10 @@ const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
     "contable ctregc38 JOURNAL.csv ACCOUNTS.csv AREAS.csv YYYY-MM MN|US AREA_FROM AREA_TO";
+const CTREGC04_USAGE: &str = concat!(
+    "contable ctregc04 preparar ARCHIVE.csv YYYY-MM MN|US\n",
+    "       contable ctregc04 emitir ARCHIVE.csv USD_VALUES.csv YYYY-MM MN|US ORDER(1-6)",
+);
 const CTREGC44_USAGE: &str = "contable ctregc44 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC45_USAGE: &str = concat!(
     "contable ctregc45 preparar ARCHIVE.csv YYYY-MM\n",
@@ -3790,6 +3794,27 @@ fn ejecutar_ctregc45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             io::stdout().lock(),
         ),
         _ => Err(CTREGC45_USAGE.into()),
+    }
+}
+
+fn ejecutar_ctregc04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 6) if command == "preparar" => contabilidad::ctregc04::preparar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            io::stdout().lock(),
+        ),
+        (Some(command), 8) if command == "emitir" => contabilidad::ctregc04::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &text(5),
+            &text(6),
+            &text(7),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTREGC04_USAGE.into()),
     }
 }
 
@@ -7036,6 +7061,8 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctregc04" {
+        ejecutar_ctregc04(&args)
     } else if args.len() == 6 && args[1] == "ctregc44" {
         contabilidad::ctregc44::emitir(
             Path::new(&args[2]),
