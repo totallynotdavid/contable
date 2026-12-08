@@ -1223,6 +1223,36 @@ rows in a native-only CTREGV11 archive. The workpaper and Typst report mark
 parity partial; monthly generation outside its supported subset, amount
 classification, summary placement, and exact printed layout remain open.
 
+Generate the first supported subset of the PLE 14.1 sales-book file with
+CTCPL514:
+
+```sh
+mkdir -p ./ple
+contable ctcpl514 sales-register.csv ple-vouchers.csv sales-additions.csv \
+  2025-03 20123456789 ./ple
+typst compile --root / --input data=./ple/LE2012345678920250300140100001111-review.csv \
+  --input month=2025-03 --input ruc=20123456789 \
+  reports/ctcpl514.typ sales-ple-review.pdf
+```
+
+`sales-register.csv` is the CTREGV11 archive for the selected month. The
+voucher map uses the columns documented under `ctple51` and supplies each
+sales voucher's CUO and entry number. `sales-additions.csv` is the CTCPL510
+catalog; create an empty one with `contable ctcpl510 crear > sales-additions.csv`
+when that month has no correction or omission rows. The command writes the
+official 35-field PLE text file and a same-field CSV review copy into the
+existing output directory. It refuses to overwrite either file.
+
+This slice accepts MN invoice type `01` rows with no base discount. It rejects
+US rows, other document or tax categories, and selected-month CTCPL510
+additions instead of silently omitting them. The field layout follows the
+current 35-field schema from [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
+The installed module is labelled PLE 5.2 in the recovered menu; exact version
+and field-mapping parity remain unverified. The manual documents text output
+and requires the monthly sales archive first (§7.6.5.2, pp.288–289). The
+Typst report is a readable review only; it does not alter the official PLE
+file.
+
 Maintain voucher-number counters against the same catalog:
 
 ```sh

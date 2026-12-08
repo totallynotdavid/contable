@@ -1057,6 +1057,13 @@ document-date totals, subjournal summary, and selected currency.
 [ctregv13.typ](../reports/ctregv13.typ) presents the selected raw currency
 fields. Register generation, exact amount mapping, grouping, and printed parity
 remain open.
+[ctcpl514.rs](../src/contabilidad/ctcpl514.rs) maps supported CTREGV11 monthly
+sales rows to the 35-field PLE 14.1 schema and joins CUO and entry numbers from
+the shared voucher map. It emits the official text file and a CSV review copy.
+The first slice accepts MN invoice type 01 rows and rejects unsupported
+currencies, correction records, and selected-month CTCPL510 additions. The
+Typst report reviews the CSV copy; legacy field mapping and exact output parity
+remain partial.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and
