@@ -2179,6 +2179,30 @@ fn emitir_ctregb03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctregb04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let cost_centers = optional_path(args, 5);
+    let annexes = optional_path(args, 6);
+    let document_types = optional_path(args, 7);
+    contabilidad::ctregb04::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        cost_centers,
+        annexes,
+        document_types,
+        contabilidad::ctregb04::Selection {
+            month: &args[8].to_string_lossy(),
+            account_start: &args[9].to_string_lossy(),
+            account_end: &args[10].to_string_lossy(),
+            currency: &args[11].to_string_lossy(),
+            glosa_mode: &args[12].to_string_lossy(),
+            spacing: &args[13].to_string_lossy(),
+            print_date: &args[14].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| index != 14 || args.len() != 17)
@@ -6255,6 +6279,8 @@ fn main() {
         emitir_ctregb02(&args)
     } else if args.len() == 16 && args[1] == "ctregb03" {
         emitir_ctregb03(&args)
+    } else if args.len() == 15 && args[1] == "ctregb04" {
+        emitir_ctregb04(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -6729,6 +6755,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregb03 STATES JOURNAL ACCOUNTS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- YYYY-MM ACCOUNT_START ACCOUNT_END MN|US|XX principal|movimientos|ambas SUMMARY:S|N PRINT_DATE:S|N EXTENDED_COMPANY:S|N"
+        );
+        eprintln!(
+            "       contable ctregb04 STATES JOURNAL ACCOUNTS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- YYYY-MM ACCOUNT_START ACCOUNT_END MN|US|XX principal|movimientos|ambas 1|2 S|N"
         );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"

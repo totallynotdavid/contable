@@ -128,6 +128,7 @@ pub mod ctpvc01;
 pub mod ctregb01;
 pub mod ctregb02;
 pub mod ctregb03;
+pub mod ctregb04;
 pub mod ctregv11;
 pub mod ctregv12;
 pub mod ctregv13;
