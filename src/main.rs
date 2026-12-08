@@ -3690,6 +3690,8 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
+const DAOT_COMPRAS_USAGE: &str =
+    "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
@@ -3716,6 +3718,22 @@ const CTREGC22_USAGE: &str = concat!(
 );
 const CTCOMCO1_USAGE: &str =
     "contable ctcomco1 JOURNAL YYYY-MM proveedor|documento|fecha|subdiario";
+
+fn emitir_daot_compras(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 16 {
+        return Err(DAOT_COMPRAS_USAGE.into());
+    }
+    let archives = args[4..]
+        .iter()
+        .map(|path| Path::new(path).to_path_buf())
+        .collect::<Vec<_>>();
+    contabilidad::daot_compras::emitir(
+        &args[2].to_string_lossy(),
+        &args[3].to_string_lossy(),
+        &archives,
+        io::stdout().lock(),
+    )
+}
 
 fn ejecutar_ctregc22(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy();
@@ -7048,6 +7066,8 @@ fn main() {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.get(1).is_some_and(|command| command == "daot-compras") {
+        emitir_daot_compras(&args)
     } else if args.len() == 6 && args[1] == "ctregc23" {
         contabilidad::ctregc23::emitir(
             Path::new(&args[2]),
@@ -7287,6 +7307,7 @@ fn main() {
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
+        eprintln!("       {DAOT_COMPRAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC38_USAGE}");

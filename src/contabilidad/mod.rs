@@ -159,6 +159,7 @@ pub mod ctregv21;
 pub mod ctregv33;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;
+pub mod daot_compras;
 pub mod documentos_pendientes;
 pub mod elementos_costo;
 pub mod estado_cuenta_documento;
