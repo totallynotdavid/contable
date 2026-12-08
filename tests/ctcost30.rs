@@ -13,6 +13,7 @@ mod contabilidad {
     pub mod centros_costo;
     pub mod comprobantes;
     pub mod consolidacion;
+    pub mod ctcopi07;
     pub mod ctcost30;
     pub mod formatos_cuenta;
     pub mod numeracion_comprobantes;

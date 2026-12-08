@@ -3987,7 +3987,7 @@ Copy a voucher's detail rows to a new date, then review and register the
 template with automatic numbering:
 
 ```sh
-contable comprobantes copiar journal.csv 01 000123 2024-12-31 2025-01-02 \
+contable ctcopi07 journal.csv 01 000123 2024-12-31 2025-01-02 \
   "Monthly rent" \
   > voucher-template.csv
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
@@ -3995,9 +3995,10 @@ contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   states-new.csv numbering-new.csv subjournals.csv
 ```
 
-The source key includes its date, subjournal, and voucher number. The copy
-keeps every source detail and currency amount, retains the subjournal, changes
-the voucher date, and sets `voucher` to `AUTO`. Pass an optional header
+CTCOPI07 owns voucher copying. `comprobantes copiar` remains an alias. The
+source key includes its date, subjournal, and voucher number. The copy keeps
+every source detail and currency amount, retains the subjournal, changes the
+voucher date, and sets `voucher` to `AUTO`. Pass an optional header
 description to add `voucher_description` metadata; registration stores it in
 the voucher state's `description` column. The description can contain at most
 40 characters. The command rejects a source whose amounts do not balance

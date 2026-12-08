@@ -4633,6 +4633,8 @@ const ESTADOS_MOVIMIENTOS_USAGE: &str = "contable conciliacion estados movimient
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
+const CTCOPI07_USAGE: &str =
+    "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
 const DOCUMENTOS_ANTIGUEDAD_USAGE: &str = "contable documentos antiguedad STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES CUTOFF cobrar|pagar MN|US vencidos|por-vencer|ambos ANNEX_START ANNEX_END nombre|cuenta resumen|detalle [COST_CENTERS|-]";
 const DOCUMENTOS_VENCIMIENTO_USAGE: &str = "contable documentos por-vencimiento STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF cobrar|pagar ANNEX_TYPE|- ANNEX_START ANNEX_END DUE_DATE_START DUE_DATE_END [COST_CENTERS|-]";
 const CTVENC02_USAGE: &str = "contable ctvenc02 STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF MN|US mensual|trimestral|anual detalle|resumen cliente|cuenta|cuenta-cliente ANNEX_START ANNEX_END DAYS|- [COST_CENTERS|-]";
@@ -6259,6 +6261,17 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 7 | 8) && args[1] == "ctcopi07" {
+        let description = args.get(7).map(|value| value.to_string_lossy());
+        contabilidad::ctcopi07::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            description.as_deref(),
+            io::stdout().lock(),
+        )
     } else if matches!(args.len(), 8 | 9) && args[1] == "comprobantes" && args[2] == "copiar" {
         let description = args.get(8).map(|value| value.to_string_lossy());
         contabilidad::comprobantes::copiar(
@@ -7439,6 +7452,7 @@ fn main() {
         eprintln!("usage:");
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
+        eprintln!("       {CTCOPI07_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_DETALLE_USAGE}");
         eprintln!("       {COMPROBANTES_RELACION_USAGE}");
