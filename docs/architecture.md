@@ -648,6 +648,11 @@ vouchers through the selected month and groups gross debit/credit by configured
 rubric and activity; [ctfluj03.typ](../reports/ctfluj03.typ) renders the
 workpaper. Special opening-cash and inflation rows remain uncalculated, and the
 legacy accumulator formulas and printed layouts are still unverified.
+[ctpatn01.rs](../src/contabilidad/ctpatn01.rs) maintains equity statement
+rubrics keyed by rubric and chart account, imports the recovered CTPATN01
+fields, and writes the native CSV configuration. Its audit fields are preserved
+on import but not refreshed by native edits. The related CTPATN03 equity
+statement report remains unimplemented.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal

@@ -162,6 +162,33 @@ also remain blank until the Table 10/11 mapping and legacy accumulator behavior
 are recovered. The Typst output marks these limits and does not claim legacy
 calculation or layout parity.
 
+## Maintain equity statement items
+
+Create the CSV table or import the converted CTPATN01 fields:
+
+```sh
+contable ctpatn01 crear > equity-items.csv
+contable ctpatn01 importar CTPATN01.csv accounts.csv > equity-items.csv
+contable ctpatn01 agregar equity-items.csv accounts.csv 01 \
+  "Capital social" 50101 > equity-items-new.csv
+contable ctpatn01 modificar equity-items-new.csv accounts.csv 01 50101 \
+  "Capital emitido" 50102 > equity-items-updated.csv
+contable ctpatn01 eliminar equity-items-updated.csv 01 50102 \
+  > equity-items-deleted.csv
+contable ctpatn01 consultar equity-items-new.csv 01
+contable ctpatn01 listar equity-items-new.csv capital
+```
+
+The native CSV stores `rubric_code`, `description`, and `account_code`, plus
+the imported `created_on`, `modified_on`, `created_by`, and `modified_by`
+values. The recovered fields are `CN_CCODRUB` (12 characters), `CN_CCTAPAT`
+(8), and `CN_CDESRUB` (50). Import reads them and the four audit fields from
+the legacy table, then skips deleted rows. The recovered index key is the
+rubric/account pair, so a rubric can map to several accounts. The chart account
+must exist when adding or importing a row. The manual recommends sequential
+rubric codes but does not require them. New or edited rows do not receive user
+audit stamps because the portable CLI has no legacy user identity.
+
 CTAREA01 reports gross debit and credit movements by area. The manual's
 income/expense account mapping and CTAREA01 screen behavior remain open.
 
