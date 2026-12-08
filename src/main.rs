@@ -5133,6 +5133,38 @@ fn main() {
             references.and_then(|index| optional_path(&args, index + 2)),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "asientos-diferencia-cambio" && args[2] == "crear" {
+        contabilidad::asientos_diferencia_cambio::crear(io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "asientos-diferencia-cambio" && args[2] == "listar" {
+        contabilidad::asientos_diferencia_cambio::listar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "asientos-diferencia-cambio" && args[2] == "consultar" {
+        contabilidad::asientos_diferencia_cambio::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "asientos-diferencia-cambio" && args[2] == "agregar" {
+        contabilidad::asientos_diferencia_cambio::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "asientos-diferencia-cambio" && args[2] == "modificar" {
+        contabilidad::asientos_diferencia_cambio::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "asientos-diferencia-cambio" && args[2] == "eliminar" {
+        contabilidad::asientos_diferencia_cambio::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 4 && args[1] == "asientos-diferencia-cambio" && args[2] == "importar" {
         contabilidad::asientos_diferencia_cambio::importar(Path::new(&args[3]), io::stdout().lock())
     } else if matches!(args.len(), 10 | 11 | 13 | 14)
@@ -6375,6 +6407,9 @@ fn main() {
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!(
             "       contable asientos-fasb52 importar CTG.csv | contable asientos-fasb52 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable asientos-diferencia-cambio crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM"
         );
         eprintln!(
             "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"

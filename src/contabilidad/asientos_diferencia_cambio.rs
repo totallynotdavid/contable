@@ -98,6 +98,73 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     write_parameters(&parameters, out)
 }
 
+pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_parameters(&Parameters::new(), out)
+}
+
+pub fn listar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_parameters(&parse_parameters(&fs::read(path)?)?, out)
+}
+
+pub fn consultar(path: &Path, key: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let parameters = parse_parameters(&fs::read(path)?)?;
+    let parameter = parameters
+        .get(key)
+        .ok_or_else(|| format!("table 55 parameter {key} not found"))?;
+    write_parameters(
+        &Parameters::from([(key.to_owned(), parameter.clone())]),
+        out,
+    )
+}
+
+pub fn agregar(
+    path: &Path,
+    key: &str,
+    value: &str,
+    description: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut parameters = parse_parameters(&fs::read(path)?)?;
+    let parameter = Parameter {
+        value: value.trim().to_owned(),
+        description: description.trim().to_owned(),
+    };
+    validate_parameter(key, &parameter)?;
+    if parameters.contains_key(key) {
+        return Err(format!("table 55 parameter {key} already exists").into());
+    }
+    parameters.insert(key.to_owned(), parameter);
+    write_parameters(&parameters, out)
+}
+
+pub fn modificar(
+    path: &Path,
+    key: &str,
+    value: &str,
+    description: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut parameters = parse_parameters(&fs::read(path)?)?;
+    if !parameters.contains_key(key) {
+        return Err(format!("table 55 parameter {key} not found").into());
+    }
+    let parameter = Parameter {
+        value: value.trim().to_owned(),
+        description: description.trim().to_owned(),
+    };
+    validate_parameter(key, &parameter)?;
+    parameters.insert(key.to_owned(), parameter);
+    write_parameters(&parameters, out)
+}
+
+pub fn eliminar(path: &Path, key: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut parameters = parse_parameters(&fs::read(path)?)?;
+    if parameters.remove(key).is_none() {
+        return Err(format!("table 55 parameter {key} not found").into());
+    }
+    write_parameters(&parameters, out)
+}
+
 fn parse_legacy_parameter(key: &str, raw: &str) -> Result<(String, String), Box<dyn Error>> {
     if key == "SUB" {
         let mut fields = raw.splitn(2, char::is_whitespace);

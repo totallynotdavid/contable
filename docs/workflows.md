@@ -4896,10 +4896,38 @@ the first-stage candidate file after consolidating the selected month:
 
 ```sh
 contable asientos-diferencia-cambio importar CTG.csv > exchange-difference-parameters.csv
+```
+
+Create an empty file instead when setting up a new configuration:
+
+```sh
+contable asientos-diferencia-cambio crear > exchange-difference-parameters.csv
+```
+
+Maintain the configuration and then build candidates:
+
+```sh
+contable asientos-diferencia-cambio agregar exchange-difference-parameters.csv CTA01 601 "Foreign exchange expense" > exchange-difference-parameters.next.csv && mv exchange-difference-parameters.next.csv exchange-difference-parameters.csv
+contable asientos-diferencia-cambio consultar exchange-difference-parameters.csv CTA01
+contable asientos-diferencia-cambio modificar exchange-difference-parameters.csv CTA01 601 "Foreign exchange expense" > exchange-difference-parameters.next.csv && mv exchange-difference-parameters.next.csv exchange-difference-parameters.csv
+contable asientos-diferencia-cambio eliminar exchange-difference-parameters.csv CTA01 > exchange-difference-parameters.next.csv && mv exchange-difference-parameters.next.csv exchange-difference-parameters.csv
+contable asientos-diferencia-cambio listar exchange-difference-parameters.csv
 contable asientos-diferencia-cambio generar-diferencia \
   periods.csv states.csv journal.csv accounts.csv rates.csv \
   exchange-difference-parameters.csv 2024-03 > exchange-difference-candidates.csv
 ```
+
+`crear` writes an empty parameter CSV. `agregar`, `modificar`, and `eliminar`
+read the current file and write the complete replacement CSV to standard
+output. Write that output to a separate file and replace the original only
+after the command succeeds; redirecting to the input path truncates it before
+the command can read it. `consultar` emits one key and `listar` emits all keys.
+Keys are `CTA01` through `CTA99` for configured accounts, `XGA` for the gain
+account, `XGP` for the loss account, and `SUB` for subjournal 55. Account keys
+require a 1–8 digit account code and a nonempty description. `SUB` must have
+value `55` and a nonempty description. The parameter file can remain
+incomplete during maintenance; candidate generation checks that the required
+settings exist.
 
 The importer keeps active Table 55 account, subjournal, gain, and loss settings.
 Candidate generation requires the configured subjournal 55 and valid posting
