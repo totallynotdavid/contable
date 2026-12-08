@@ -186,6 +186,11 @@ fn validate_flow(
     flow: &ctfluj01::Flow,
     activities: &BTreeMap<String, String>,
 ) -> Result<(), Box<dyn Error>> {
+    for code in ["P", "V", "F"] {
+        if !activities.contains_key(code) {
+            return Err(format!("Table 27 cash-flow activity {code} is required").into());
+        }
+    }
     for rubric in flow.rubrics.values() {
         if !rubric.activity_code.is_empty() && !activities.contains_key(&rubric.activity_code) {
             return Err(format!(
@@ -319,6 +324,10 @@ fn write_report(
                 .add(totals.get(&rubric.code).copied().unwrap_or_default())?;
         }
     }
+    let mut activity_total = Amounts::default();
+    for code in ["P", "V", "F"] {
+        activity_total.add(activity_totals.get(code).copied().unwrap_or_default())?;
+    }
 
     for rubric in flow.rubrics.values() {
         let activity_name = activities
@@ -326,23 +335,24 @@ fn write_report(
             .map(String::as_str)
             .unwrap_or("");
         let amount = totals.get(&rubric.code).copied().unwrap_or_default();
-        let (record_type, amount, status) =
-            if matches!(rubric.code.as_str(), "2001" | "2101B" | "2101G" | "2201G") {
-                ("special", Amounts::default(), "not_calculated")
-            } else if rubric.code.ends_with("00") {
-                ("rubric", Amounts::default(), "title")
-            } else if rubric.code.ends_with("99") {
-                let prefix = &rubric.code[..rubric.code.len() - 2];
-                let mut total = Amounts::default();
-                for (code, amounts) in totals {
-                    if code.starts_with(prefix) && is_detail_rubric(code) {
-                        total.add(*amounts)?;
-                    }
+        let (record_type, amount, status) = if rubric.code == "2001" {
+            ("special", activity_total, "gross_total")
+        } else if matches!(rubric.code.as_str(), "2101B" | "2101G" | "2201G") {
+            ("special", Amounts::default(), "not_calculated")
+        } else if rubric.code.ends_with("00") {
+            ("rubric", Amounts::default(), "title")
+        } else if rubric.code.ends_with("99") {
+            let prefix = &rubric.code[..rubric.code.len() - 2];
+            let mut total = Amounts::default();
+            for (code, amounts) in totals {
+                if code.starts_with(prefix) && is_detail_rubric(code) {
+                    total.add(*amounts)?;
                 }
-                ("group_total", total, "gross_total")
-            } else {
-                ("rubric", amount, "gross_movement")
-            };
+            }
+            ("group_total", total, "gross_total")
+        } else {
+            ("rubric", amount, "gross_movement")
+        };
         writer.write_record([
             record_type.to_owned(),
             selection.month.to_owned(),
