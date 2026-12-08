@@ -36,6 +36,13 @@ struct VoucherMetadata {
     source_currency: Option<String>,
 }
 
+const DETAIL_CONVERSION_COLUMNS: [&str; 4] = [
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "exchange_rate",
+];
+
 pub struct PaymentProgramContext {
     settings: PathBuf,
     methods: PathBuf,
@@ -339,6 +346,11 @@ pub fn registrar(
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
     let (metadata, voucher_template) = split_voucher_metadata(&journal_data, &fs::read(voucher)?)?;
+    let journal_data = retain_detail_conversion_columns(
+        &journal_data,
+        &voucher_template,
+        metadata.conversion.as_deref(),
+    )?;
     let voucher_data = normalize_voucher(&journal_data, &voucher_template)?;
     let account_data = fs::read(accounts)?;
     let subjournal_data = fs::read(subjournals)?;
@@ -411,6 +423,11 @@ pub fn registrar_automatico(
         .map(PaymentProgramContext::load)
         .transpose()?;
     let (metadata, voucher_template) = split_voucher_metadata(&journal_data, &voucher_template)?;
+    let journal_data = retain_detail_conversion_columns(
+        &journal_data,
+        &voucher_template,
+        metadata.conversion.as_deref(),
+    )?;
     let (_, numbered_voucher, updated_numbering) =
         number_voucher(&voucher_template, &numbering_data, &subjournal_data)?;
     let numbered_voucher = normalize_voucher(&journal_data, &numbered_voucher)?;
@@ -665,6 +682,124 @@ fn split_voucher_metadata(
         writer.write_record(&detail)?;
     }
     Ok((metadata, writer.into_inner()?))
+}
+
+fn retain_detail_conversion_columns(
+    journal_data: &[u8],
+    voucher_data: &[u8],
+    voucher_conversion: Option<&str>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut voucher_reader = csv::Reader::from_reader(voucher_data);
+    let voucher_headers = voucher_reader.headers()?.clone();
+    let voucher_columns = unique_columns(&voucher_headers, "voucher")?;
+    let present = DETAIL_CONVERSION_COLUMNS
+        .iter()
+        .filter_map(|name| voucher_columns.get(*name).copied())
+        .collect::<Vec<_>>();
+    if present.is_empty() {
+        return Ok(journal_data.to_vec());
+    }
+    if present.len() != DETAIL_CONVERSION_COLUMNS.len() {
+        return Err("per-line conversion metadata requires conversion_type, rate_date, rate_selection, and exchange_rate".into());
+    }
+
+    let mut journal_reader = csv::Reader::from_reader(journal_data);
+    let journal_headers = journal_reader.headers()?.clone();
+    let journal_columns = unique_columns(&journal_headers, "journal")?;
+    let date = column(&voucher_headers, "date")?;
+    let rows = voucher_reader.records().collect::<Result<Vec<_>, _>>()?;
+    for (index, row) in rows.iter().enumerate() {
+        if row.len() != voucher_headers.len() {
+            return Err(format!("row {}: wrong number of columns", index + 2).into());
+        }
+        let conversion_type = &row[present[0]];
+        let rate_date = &row[present[1]];
+        let rate_selection = &row[present[2]];
+        let exchange_rate = &row[present[3]];
+        match conversion_type {
+            "" if [rate_date, rate_selection, exchange_rate]
+                .iter()
+                .all(|value| value.is_empty()) => {}
+            "M" | "V" => {
+                let expected_selection = if conversion_type == "M" {
+                    "buy"
+                } else {
+                    "sell"
+                };
+                if rate_date != &row[date] || rate_selection != expected_selection {
+                    return Err(format!(
+                        "row {}: M/V detail conversion must use the voucher date and matching rate selection",
+                        index + 2
+                    )
+                    .into());
+                }
+                super::tipo_cambio::rate_units(exchange_rate)?;
+            }
+            "F" => {
+                if !valid_date(rate_date) || !matches!(rate_selection, "buy" | "sell") {
+                    return Err(format!(
+                        "row {}: F detail conversion requires a valid rate date and buy/sell selection",
+                        index + 2
+                    )
+                    .into());
+                }
+                super::tipo_cambio::rate_units(exchange_rate)?;
+            }
+            "C" => {
+                if !rate_date.is_empty() || rate_selection != "custom" {
+                    return Err(format!(
+                        "row {}: C detail conversion requires a custom rate without a lookup date",
+                        index + 2
+                    )
+                    .into());
+                }
+                super::tipo_cambio::rate_units(exchange_rate)?;
+            }
+            "" => {
+                return Err(
+                    format!("row {}: rate fields require a conversion type", index + 2).into(),
+                );
+            }
+            _ => {
+                return Err(format!(
+                    "row {}: conversion type must be M, V, C, F, or blank",
+                    index + 2
+                )
+                .into());
+            }
+        }
+    }
+    if rows.iter().any(|row| !row[present[0]].is_empty()) && voucher_conversion != Some("S") {
+        return Err("per-line conversion requires voucher_conversion=S".into());
+    }
+
+    let missing = DETAIL_CONVERSION_COLUMNS
+        .iter()
+        .filter(|name| !journal_columns.contains_key(**name))
+        .copied()
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(journal_data.to_vec());
+    }
+
+    let journal_rows = journal_reader.records().collect::<Result<Vec<_>, _>>()?;
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    let mut output_headers = journal_headers.clone();
+    for name in &missing {
+        output_headers.push_field(name);
+    }
+    writer.write_record(&output_headers)?;
+    for (index, row) in journal_rows.into_iter().enumerate() {
+        if row.len() != journal_headers.len() {
+            return Err(format!("journal row {}: wrong number of columns", index + 2).into());
+        }
+        let mut output_row = row;
+        for _ in &missing {
+            output_row.push_field("");
+        }
+        writer.write_record(&output_row)?;
+    }
+    Ok(writer.into_inner()?)
 }
 
 fn capture_header_value(
