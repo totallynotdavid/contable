@@ -6479,6 +6479,8 @@ fn main() {
             Some(payment_program_context(&args, 16)),
             io::stdout().lock(),
         )
+    } else if args.len() >= 4 && args[1] == "ctbals02" {
+        contabilidad::ctbals02::run(&args[2..], io::stdout().lock())
     } else if args.len() == 14 && args[1] == "plan-cuentas-sunat" && args[2] == "pendientes" {
         contabilidad::plan_cuentas_sunat::previo::pendientes(
             Path::new(&args[3]),

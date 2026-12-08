@@ -14,6 +14,7 @@ use std::{
     path::Path,
 };
 
+const PENDING_HEADERS: [&str; 2] = ["company_account", "company_name"];
 const PREVIEW_HEADERS: [&str; 14] = [
     "sunat_account",
     "sunat_name",
@@ -30,8 +31,6 @@ const PREVIEW_HEADERS: [&str; 14] = [
     "additions",
     "deductions",
 ];
-
-const PENDING_HEADERS: [&str; 2] = ["company_account", "company_name"];
 
 #[derive(Clone, Copy, Default)]
 struct Totals {
