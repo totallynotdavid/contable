@@ -55,8 +55,8 @@
   inset: (x: 3pt, y: 2pt),
   table.header(repeat: true,
     [*Subdiario*], [*Comprobante*], [*Fecha*], [*Glosa*],
-    [*Activo + pasivo + patrimonio + resultados Debe*],
-    [*Activo + pasivo + patrimonio + resultados Haber*],
+    [*Activo + pasivo + patrimonio + ganancias y pérdidas Debe*],
+    [*Activo + pasivo + patrimonio + ganancias y pérdidas Haber*],
     [*Otras cuentas Debe*], [*Otras cuentas Haber*], [*Revisar*],
   ),
   ..detail-rows.map(row => (
