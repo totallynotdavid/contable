@@ -58,6 +58,8 @@ contable journal-check journal.csv accounts.csv
   render it with Typst.
 - Emit the partial CTREGC04 small bimonetary purchase workpaper from the monthly
   archive and reviewed conversion values.
+- Compare stored monthly purchase totals by provider with a partial CSV/Typst
+  workpaper.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.

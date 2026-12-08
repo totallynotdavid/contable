@@ -3698,6 +3698,7 @@ const CTREGC04_USAGE: &str = concat!(
     "contable ctregc04 preparar ARCHIVE.csv YYYY-MM MN|US\n",
     "       contable ctregc04 emitir ARCHIVE.csv USD_VALUES.csv YYYY-MM MN|US ORDER(1-6)",
 );
+const CTLIST14_USAGE: &str = "contable ctlist14 ARCHIVE.csv START_YYYY-MM END_YYYY-MM MN|US";
 const CTREGC44_USAGE: &str = "contable ctregc44 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC45_USAGE: &str = concat!(
     "contable ctregc45 preparar ARCHIVE.csv YYYY-MM\n",
@@ -3816,6 +3817,19 @@ fn ejecutar_ctregc04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         ),
         _ => Err(CTREGC04_USAGE.into()),
     }
+}
+
+fn ejecutar_ctlist14(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 6 {
+        return Err(CTLIST14_USAGE.into());
+    }
+    contabilidad::ctlist14::emitir(
+        Path::new(&args[2]),
+        &args[3].to_string_lossy(),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        io::stdout().lock(),
+    )
 }
 
 fn ejecutar_ctmovi12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -7063,6 +7077,8 @@ fn main() {
         )
     } else if args.len() >= 3 && args[1] == "ctregc04" {
         ejecutar_ctregc04(&args)
+    } else if args.len() >= 2 && args[1] == "ctlist14" {
+        ejecutar_ctlist14(&args)
     } else if args.len() == 6 && args[1] == "ctregc44" {
         contabilidad::ctregc44::emitir(
             Path::new(&args[2]),
@@ -7274,6 +7290,7 @@ fn main() {
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC38_USAGE}");
+        eprintln!("       {CTLIST14_USAGE}");
         eprintln!("       {CTREGC44_USAGE}");
         eprintln!("       {CTREGC45_USAGE}");
         eprintln!("       {CTREGC28_USAGE}");

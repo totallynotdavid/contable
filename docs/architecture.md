@@ -253,6 +253,9 @@ layout remain unknown.
 [ctregc04.rs](../src/contabilidad/ctregc04.rs) emits the small bimonetary
 purchase-register workpaper from a monthly archive and keyed annotations. The
 [ctregc04.typ](../reports/ctregc04.typ) template renders its partial report.
+[ctlist14.rs](../src/contabilidad/ctlist14.rs) groups stored purchase totals by
+provider and archive month for the [ctlist14.typ](../reports/ctlist14.typ)
+comparison report.
 [ctregc28.rs](../src/contabilidad/ctregc28.rs) builds a keyed DUA
 reclassification worksheet from the same archive and joins entered MN/US
 amounts into the additional report column for [ctregc28.typ](../reports/ctregc28.typ).

@@ -946,6 +946,21 @@ boleta subtotal option is not reproduced because the available archive does not
 expose a verified boleta classification rule. Exchange-rate selection, the
 conversion formula, and exact legacy layout remain unverified.
 
+Compare stored purchases by provider with CTLIST14 (§7.7.6.6):
+
+```sh
+contable ctlist14 purchases-final.csv 2025-01 2025-12 MN > provider-purchases.csv
+typst compile --root . --input data=provider-purchases.csv \
+  reports/ctlist14.typ provider-purchases.pdf
+```
+
+The report groups archive `total_amount` by provider and accounting month for
+the selected currency. Its twelve-month maximum follows the recovered report
+structure. The 2015 manual says CTLIST14 stopped being used after the DAOT
+Compras process was added. The manual does not define its calculation or layout;
+the provider key, amount formula, ordering, and legacy output parity remain
+unverified.
+
 Emit the purchase register by category (area) (§7.7.6.7) with CTREGC38:
 
 ```sh
