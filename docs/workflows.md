@@ -1024,6 +1024,27 @@ foreign-provider filter because CTREGC22 does not retain provider person type,
 or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file. Treat this as a partial
 review workpaper, not a DAOT declaration.
 
+Review annual DAOT sales totals with `daot-ventas` (§11.3):
+
+```sh
+contable daot-ventas 2025 R \
+  sales-2025-01.csv sales-2025-02.csv sales-2025-03.csv \
+  sales-2025-04.csv sales-2025-05.csv sales-2025-06.csv \
+  sales-2025-07.csv sales-2025-08.csv sales-2025-09.csv \
+  sales-2025-10.csv sales-2025-11.csv sales-2025-12.csv \
+  > daot-sales.csv
+typst compile --root . --input data=daot-sales.csv \
+  reports/daot-ventas.typ daot-sales.pdf
+```
+
+Pass one CTREGV12 monthly archive for each accounting month from January
+through December. The report includes rows whose document date falls in the
+requested year and groups totals by customer and invoice currency. MN and US
+amounts remain separate because the monthly archive does not provide a verified
+DAOT conversion rule. It also lacks annex person type, so the foreign-customer
+filter cannot be applied. The report does not maintain annex data or generate
+PDTVENT, INGRESOS.TXT, or a PDT file. Treat this as a partial review workpaper.
+
 Emit the cash-purchase report (§5.13.7) for a voucher month:
 
 ```sh
