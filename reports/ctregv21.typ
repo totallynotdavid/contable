@@ -1,5 +1,5 @@
 #let source = sys.inputs.at("data", default: none)
-#if source == none or source == "" { panic("Provide --input data=/path/to/ctregv13.csv") }
+#if source == none or source == "" { panic("Provide --input data=/path/to/ctregv21.csv") }
 #let rows = csv(source)
 #if rows.len() < 2 { panic("CTREGV21 CSV needs a header and criteria row") }
 #let headings = rows.first()
