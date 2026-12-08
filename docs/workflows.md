@@ -859,6 +859,29 @@ reclassification. CTREGC23's optional COA-Sunat output and Excel export are
 not implemented. Annex-type ordering, total calculations, and exact layout
 remain unverified against legacy output.
 
+Prepare the DUA reclassification worksheet for §7.7.4.2 with CTREGC28:
+
+```sh
+contable ctregc28 preparar purchases-final.csv 2025-01 \
+  > dua-reclassification.csv
+contable ctregc28 emitir purchases-final.csv dua-reclassification.csv \
+  2025-01 MN 1 > purchase-book-dua.csv
+typst compile --root . --input data=purchase-book-dua.csv \
+  reports/ctregc28.typ purchase-book-dua.pdf
+```
+
+The template contains one row for each purchase in the selected month. Enter
+the MN and US reclassification amounts from the supporting purchase record;
+the report chooses one currency and one of the six CTREGC23 orders. Empty
+amounts remain blank and do not count as zero. The total is a subtotal of the
+amounts entered. The supplied decompilation shows the report reading
+`VT_MNIMPOR` and `VT_USIMPOR`
+(`decompiled.vb:478561–478562, 478951–478952`), but the monthly archive does
+not preserve those fields, so this workflow keeps them in a separate CSV
+instead of deriving values. This is a partial review report, not the official
+SUNAT book; the legacy mapping, selection behavior, and printed layout remain
+unverified.
+
 Emit the cash-purchase report (§5.13.7) for a voucher month:
 
 ```sh
