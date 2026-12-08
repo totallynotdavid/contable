@@ -3471,6 +3471,11 @@ contable plan-cuentas formatos configurar-alternos accounts-alternate-income-exp
   10101 - - 2001 - - > accounts-alternate-balance.csv
 ```
 
+The importer writes `table,code,name,alternate_code`. Table 10 descriptions use
+characters 1–35 as the rubric name and characters 57–60 as the alternate
+rubric code, following the manual's fixed description fields. Other tables
+leave `alternate_code` blank. Existing three-column catalogs remain valid.
+
 The fields map to Tables 10 (balance sheet), 11 (income by function), 13
 (income by nature), and 12 (cost). A balance-sheet format applies to A/P
 accounts; an income-by-function format applies to G accounts; an income-by-
@@ -4579,10 +4584,13 @@ require those catalogs. Pass `-` before `--references` when no centers apply.
 
 The manual identifies the report's cumulative month and analytical account
 level. It does not specify the exact sign presentation, subtotals, or print
-layout. Contable therefore reports each account's debit and credit balances
-without adding format totals. The extended company-name option and Excel/Word
-exports are not implemented. Legacy arithmetic and visual parity remain
-unverified.
+layout. For Table 10, an asset with a credit balance moves to its configured
+alternate rubric in the liabilities/equity section, and a liability with a
+debit balance moves to its alternate rubric in the assets section. Without an
+alternate rubric, the account stays in its assigned section. Contable reports
+each account's debit and credit balances without adding format totals. The
+extended company-name option and Excel/Word exports are not implemented. Legacy
+arithmetic and visual parity remain unverified.
 
 Maintain the rubrics for cost-register Format 10.1:
 
