@@ -3989,6 +3989,25 @@ cost centers, and per-currency balance. Table 26, Table S1 and tax-rate catalog
 validation, legacy import ordering, and exact legacy validation parity remain
 open.
 
+Transfer vouchers to another Contable dataset as two CSV files, one with the
+selected journal details and one with their status and voucher metadata:
+
+```sh
+contable comprobantes transferir-csv mes states.csv journal.csv 2024-05 \
+  journal-transfer.csv states-transfer.csv
+contable comprobantes transferir-csv subdiario states.csv journal.csv \
+  2024 01 000100 000150 journal-transfer.csv states-transfer.csv
+```
+
+The month selection uses `YYYY-MM`. The subjournal selection uses the voucher
+date year and an inclusive lexical voucher-number range. The source CSVs keep
+their existing schemas and row order. Every selected voucher must have one
+matching status row. Pending rows are copied as stored; finalized rows must
+pass the journal hash and currency-balance checks. Both output paths must be
+new and distinct from each other and the inputs. This CSV pair replaces the
+legacy header/detail DBF transfer files; the receiving workflow and legacy
+selection/layout parity remain open.
+
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate:
 

@@ -18,6 +18,7 @@ mod detalle;
 pub mod faltantes;
 pub mod relacion;
 pub mod reporte;
+pub mod transferencia_csv;
 
 #[derive(Clone)]
 struct EstadoComprobante {
