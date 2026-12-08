@@ -1501,3 +1501,11 @@ execution by project partida for a selected month, currency, and cost-center
 range. It requires a consolidation preview for the selected month or a
 definitive close through that month. It marks the report partial because the
 legacy signs, cost-center allocation, and layout are not verified.
+
+[ctdetr01.rs](../src/contabilidad/ctdetr01.rs) migrates the recovered Table 28
+detraction-code references in four legacy CSV exports. It rewrites each CSV
+export under its original filename into a new directory. The source exports
+remain available for review.
+Its recovered mapping is limited to the 26 three-digit code pairs; the full
+replacement catalog and native purchase-posting behavior remain outside this
+utility.

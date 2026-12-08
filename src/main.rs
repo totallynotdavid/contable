@@ -2951,6 +2951,21 @@ fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn ejecutar_ctdetr01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 8 || args[2] != "migrar" {
+        return Err("usage: contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR".into());
+    }
+    contabilidad::ctdetr01::migrar(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        io::stdout().lock(),
+    )?;
+    Ok(())
+}
+
 fn emitir_ctcpl535(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 7 {
         return Err("usage: contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)".into());
@@ -7563,6 +7578,8 @@ fn main() {
         ejecutar_ctmovf09(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi45" {
         ejecutar_ctmovi45(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctdetr01") {
+        ejecutar_ctdetr01(&args)
     } else if args.len() == 8 && args[1] == "ctregc27" && args[2] == "generar" {
         contabilidad::ctregc27::generar(
             Path::new(&args[3]),
@@ -8185,6 +8202,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)"
+        );
+        eprintln!(
+            "       contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctplec22 SALES_REGISTER.csv SALES_ADDITIONALS.csv YYYY-MM MN|US ORDER(1,2,4,5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
