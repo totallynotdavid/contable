@@ -26,9 +26,9 @@ impl FormatoDiario {
 }
 
 #[derive(Clone)]
-struct VoucherReference {
-    cuo: String,
-    entry_number: String,
+pub(crate) struct VoucherReference {
+    pub(crate) cuo: String,
+    pub(crate) entry_number: String,
     sales_reference: String,
     purchase_reference: String,
     consignment_reference: String,
@@ -230,7 +230,7 @@ fn load_account_codes(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>> {
     Ok(accounts)
 }
 
-fn load_voucher_references(
+pub(crate) fn load_voucher_references(
     data: &[u8],
 ) -> Result<BTreeMap<(String, String), VoucherReference>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);

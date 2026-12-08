@@ -2295,6 +2295,21 @@ fn emitir_ctregv13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 8 {
+        return Err("usage: contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR".into());
+    }
+    contabilidad::ctcpl514::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        Path::new(&args[7]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple51::emitir(
         Path::new(&args[2]),
@@ -6012,6 +6027,8 @@ fn main() {
         emitir_ctregv11(&args)
     } else if args.len() >= 3 && args[1] == "ctregv13" {
         emitir_ctregv13(&args)
+    } else if args.len() >= 3 && args[1] == "ctcpl514" {
+        emitir_ctcpl514(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
         emitir_ctple51(&args)
     } else if args.len() == 13 && args[1] == "ctple52" {
@@ -6482,6 +6499,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+        );
+        eprintln!(
+            "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctple51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
