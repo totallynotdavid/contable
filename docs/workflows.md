@@ -189,6 +189,28 @@ must exist when adding or importing a row. The manual recommends sequential
 rubric codes but does not require them. New or edited rows do not receive user
 audit stamps because the portable CLI has no legacy user identity.
 
+## Report equity statement movements
+
+After preparing `equity-items.csv` with `ctpatn01`, emit the partial workpaper:
+
+```sh
+contable ctpatn03 states.csv journal.csv accounts.csv cost-centers.csv \
+  annexes.csv document-types.csv equity-items.csv 2025-12 MN conasev \
+  "Example Company" - N > equity-workpaper.csv
+typst compile --root . --input data=../equity-workpaper.csv \
+  reports/ctpatn03.typ equity-workpaper.pdf
+```
+
+Pass `-` when the journal uses no cost-center, annex, or document-type
+references; otherwise supply the matching CSV files.
+Use `MN` or `US`, `conasev` or `3.19`, and `S` or `N` for the extended
+company name option. The report validates vouchers through the selected cutoff,
+then emits gross debit and credit totals by configured rubric/account for the
+selected currency. It currently assumes a calendar-year start and preserves the
+format selection in the CSV. The formula for net changes, opening and closing
+balances, fiscal-year boundaries, legacy selection rules, and format-specific
+layouts remain unknown; the Typst output labels these results partial.
+
 CTAREA01 reports gross debit and credit movements by area. The manual's
 income/expense account mapping and CTAREA01 screen behavior remain open.
 

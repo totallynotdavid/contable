@@ -19,17 +19,21 @@ const HEADERS: [&str; 7] = [
 type Key = (String, String);
 
 #[derive(Clone)]
-struct Item {
-    rubric_code: String,
-    description: String,
-    account_code: String,
-    created_on: String,
-    modified_on: String,
-    created_by: String,
-    modified_by: String,
+pub(crate) struct Item {
+    pub(crate) rubric_code: String,
+    pub(crate) description: String,
+    pub(crate) account_code: String,
+    pub(crate) created_on: String,
+    pub(crate) modified_on: String,
+    pub(crate) created_by: String,
+    pub(crate) modified_by: String,
 }
 
 type Items = BTreeMap<Key, Item>;
+
+pub(crate) fn load_items(path: &Path) -> Result<Vec<Item>, Box<dyn Error>> {
+    Ok(read_items(&fs::read(path)?)?.into_values().collect())
+}
 
 pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
     write_items(&Items::new(), out)

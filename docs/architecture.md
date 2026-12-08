@@ -651,8 +651,13 @@ legacy accumulator formulas and printed layouts are still unverified.
 [ctpatn01.rs](../src/contabilidad/ctpatn01.rs) maintains equity statement
 rubrics keyed by rubric and chart account, imports the recovered CTPATN01
 fields, and writes the native CSV configuration. Its audit fields are preserved
-on import but not refreshed by native edits. The related CTPATN03 equity
-statement report remains unimplemented.
+on import but not refreshed by native edits.
+[ctpatn03.rs](../src/contabilidad/ctpatn03.rs) emits the gross debit and credit
+movements for those rubric/account mappings through the selected month, in MN
+or US; [ctpatn03.typ](../reports/ctpatn03.typ) renders that workpaper. The
+calendar-year accumulation start is a documented assumption; net changes,
+opening/closing balances, and the CONASEV/3.19 layouts remain unimplemented or
+unverified.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
