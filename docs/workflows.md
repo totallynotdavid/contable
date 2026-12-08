@@ -1674,6 +1674,25 @@ explain how CTREGV16 identifies the operations or amount for which the State
 assumes IGV, or which columns it prints. Those rules remain partial and are not
 inferred from the register fields.
 
+Emit the legacy SUNAT export sales register with CTREGV17:
+
+```sh
+contable ctregv17 sales-register.csv 2025-03 MN 2 S \
+  "Example Company" "Example Company S.A.C." S > sales-export-register.csv
+typst compile --root / --input data=sales-export-register.csv \
+  reports/ctregv17.typ sales-export-register.pdf
+```
+
+Choose currency `MN` or `US`, one of the five recovered sort keys, and whether
+to total by document date. The extended company name is optional. An [earlier
+IGV-rate update note](https://ru.scribd.com/doc/251066128/Manual-IGV) describes
+a fixed subjournal summary, which this report includes. The manual identifies
+this as the export-register specification in effect through June 2010, but
+does not define row selection or report columns. The workpaper keeps stored
+export amounts and does not infer which operations belong in that register;
+the CSV/Typst output does not reproduce the legacy print, screen, text, or
+spreadsheet options. Row selection, layout, and output parity remain partial.
+
 Emit the bimonetary sales register with CTREGV18:
 
 ```sh
