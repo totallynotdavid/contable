@@ -814,9 +814,20 @@ date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancell
 `purchases.csv` uses one row per register document:
 
 ```csv
-account,unaffected_account,provider,ruc,provider_name,document_type,document_number,document_date,due_date,document_currency,purchase_column,taxable_base,unaffected_base,igv_amount,perception_amount,total_paid,igv_rate,account_tax_rate_type,igv_annex,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,memo
-632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros
+account,unaffected_account,provider,ruc,provider_name,document_type,document_number,document_date,due_date,document_currency,purchase_column,taxable_base,unaffected_base,igv_amount,perception_amount,total_paid,igv_rate,account_tax_rate_type,igv_annex,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,memo,conversion_type,rate_date,rate_selection,custom_rate
+632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros,,,,
 ```
+
+The original 27-column format remains valid. To enable per-document conversion,
+append `conversion_type,rate_date,rate_selection,custom_rate`. The voucher
+header currency is the posting currency; `document_currency` is the source
+currency of that register document. If they match, leave all four conversion
+fields empty. If they differ, select M (daily buy), V (daily sell), C (custom
+rate), or F (buy/sell on `rate_date`). F also requires `rate_selection` to be
+`buy` or `sell`; C uses only `custom_rate`. Append the rate-table CSV as the
+last command argument when any document uses M, V, or F; pass `-` or omit it
+when all documents use C or no conversion. One voucher may include documents
+in either source currency.
 
 Use `-` for blank optional values. `extra-details.csv` has the same columns as
 the §5.3 detail CSV; it may contain only its header when no extra lines are
@@ -832,19 +843,25 @@ from the taxable purchase account. The generator emits the configured
 cash-purchase IGV and perception accounts on the document type's configured
 side, then a cancellation row on the opposite side. It requires
 `total_paid = taxable_base + unaffected_base + igv_amount + perception_amount`
-and balances the complete journal before writing output. `extra-details.csv`
+in the document currency. For documents whose currency differs from the
+voucher, CTMOVI45 converts taxable base, unaffected base, IGV, and perception
+separately through the shared M/V/C/F converter, then recomputes `total_paid`
+from those converted components in voucher currency. It balances the complete
+journal before writing output. `extra-details.csv`
 uses the standard purchase detail columns for journal lines that should not
 appear in the purchase register. The generated register lines retain the
 selected purchase column, both base amounts, subtotal, perception, total paid,
-cost center, and area in `cash_purchase_*` journal columns.
+cost center, area, source document currency, and applied conversion metadata in
+`cash_purchase_*` journal columns. Register amount fields are in voucher
+currency after conversion.
 
-CTMOVI45 currently accepts documents in the voucher currency only; it has no
-per-document conversion step. The manual's
-per-document exchange conversion, multiple document-side combinations in one
-voucher, ICBPER/other-tax controls visible in the recovered form, and exact
-legacy output are not implemented or verified. The cash-purchase workflow is
-therefore partial; the total and posting-side rules above are the portable
-generator's explicit contract pending comparison with a usable legacy result.
+The manual describes exchange conversion for each purchase document, but its
+exact component rounding and total calculation are not confirmed against a
+populated legacy result. Multiple document-side combinations in one voucher,
+ICBPER/other-tax controls visible in the recovered form, and exact legacy
+output are not implemented or verified. The cash-purchase workflow remains
+partial; its component-wise conversion and posting rules are the portable
+generator's current contract pending legacy comparison.
 
 Generate a monthly purchase-register CSV workpaper (§7.7.2) with CTREGC27:
 
