@@ -1155,6 +1155,14 @@ balances and selected-month movements. The manual identifies this format as
 current only through June 2010. The legacy balance calculation, contra-account
 pairing, and printed layout remain unverified.
 
+[ctregb04.rs](../src/contabilidad/ctregb04.rs) implements the Libro Bancos
+con Voucher Referencial report with an inclusive account range, selected month,
+MN/US/both currency output, three glosa choices, line spacing, and optional
+system date. It carries earlier journal rows into opening balances and emits
+selected-month movements. Optional reference-voucher and exchange-rate journal
+columns are preserved when supplied; their mapping to legacy data remains
+unverified.
+
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
 withholding. Both voucher generators build the manual's default detail and

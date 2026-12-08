@@ -5354,6 +5354,32 @@ was current through June 2010 (§7.8.5, pp.338–339). Balance rules, account
 ordering, source-field mapping, contra-account pairing, and printed layout
 remain unverified. CSV and Typst output are marked partial.
 
+## Emit the Libro Bancos con Voucher Referencial workpaper
+
+Select the month, inclusive account range, report currency, glosa mode, line
+spacing, and print-date option:
+
+```sh
+contable ctregb04 states.csv journal.csv accounts.csv centers.csv annexes.csv \
+  document-types.csv 2026-12 101 109 XX ambas 1 S > bancos-referenciales.csv
+typst compile --root / --input data=bancos-referenciales.csv \
+  reports/ctregb04.typ bancos-referenciales.pdf
+```
+
+The report supports `MN`, `US`, or `XX` (both native currencies), the
+`principal`, `movimientos`, and `ambas` glosa choices, spacing `1` or `2`, and
+an optional UTC print date. Use `-` for an optional catalog that is not
+required. The command validates finalized voucher hashes and currency balances
+through the selected month, then reports prior balances and monthly movements.
+If the journal CSV supplies `reference_subjournal`, `reference_voucher`, and
+`exchange_rate`, the workpaper carries those values through to the report.
+
+The manual lists the account range, spacing, glosa, three report modes, and
+optional system date (manual §7.8.6, pp.340–341). The recovered form identifies
+the modes as MN, US, and bimonetary, and confirms reference-voucher and exchange
+rate columns. The exact mapping of those values, balance rules, account order,
+and printed layout remain unverified. CSV and Typst output are marked partial.
+
 ## Emit the current-account movement workpaper
 
 Select a consolidated month and bank account from the bank-account catalog:
