@@ -1640,10 +1640,12 @@ typst compile --root / --input data=sales-igv-assumed.csv \
 Choose currency `MN` or `US` and one of the five recovered sort keys: document
 key, document date, voucher date, customer, or subjournal plus document date.
 Date totals require order `2`. The workpaper shows the stored IGV and
-recalculated IGV amounts without converting currency. The manual does not
+recalculated IGV amounts without converting currency. An [earlier IGV-rate
+update note](https://ru.scribd.com/doc/251066128/Manual-IGV) describes a fixed
+subjournal summary, which this report includes. The current manual does not
 explain how CTREGV16 identifies the operations or amount for which the State
-assumes IGV, nor its report columns or any fixed subjournal summary. Those
-rules remain partial and are not inferred from the register fields.
+assumes IGV, or which columns it prints. Those rules remain partial and are not
+inferred from the register fields.
 
 Emit the bimonetary sales register with CTREGV18:
 
