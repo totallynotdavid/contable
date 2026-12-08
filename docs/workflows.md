@@ -924,10 +924,10 @@ separately. The summary groups by customer, PDB destination, and external-sale
 flag so the configured destination remains visible. This grouping is a review
 choice; exact legacy grouping is not established. CTREGV11 uses the configured
 subjournal flag, which the manual defines as identifying exports; it does not
-infer external status from voucher rows. It places the stored sales base in the
-export field. CTPDB02 does not generate the official PDB text file or convert
-US amounts to soles. Document serialization, legacy ordering, and printed
-parity remain open.
+infer external status from voucher rows. It places external sales bases in the
+export field and `INAFECTA` sales-account amounts in the unaffected field.
+CTPDB02 does not generate the official PDB text file or convert US amounts to
+soles. Document serialization, legacy ordering, and printed parity remain open.
 
 Prepare the monthly PDB exchange-rate review for CTPDB04:
 
@@ -1777,15 +1777,16 @@ contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
 
 This interim generator uses the persisted sales metadata, configured register
 column, and subjournal's external-sale flag. It supports debit-side taxable
-vouchers from ordinary subjournals and export vouchers from subjournals marked
-external. Export vouchers place the stored sales base in `VT_*EXPO` and leave
-`VT_*AFEC` at zero. Export sales-account types may be blank or
-`EXPORTACION`; `EXONERADA` and `INAFECTA` types remain unsupported. It writes
-amounts in each voucher's native currency and leaves converted currency fields
-blank. `N` disables base recalculation; the manual's recalculation formula and
-centavos adjustment are not implemented. Credit notes remain unsupported. The
-register column must fit the recovered one-character `VT_COLUM` field. The
-sales document number is
+column, and subjournal's external-sale flag. It supports debit-side taxable
+vouchers from ordinary subjournals, `INAFECTA` lines from ordinary subjournals,
+and export vouchers from subjournals marked external. It writes those bases to
+`VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`, respectively. External export sales may
+use blank or `EXPORTACION` sales-account types. `EXONERADA` remains unsupported.
+The generator writes amounts in each voucher's native currency and leaves
+converted currency fields blank. `N` disables base recalculation; the manual's
+recalculation formula and centavos adjustment are not implemented. Credit
+notes remain unsupported. The register column must fit the recovered
+one-character `VT_COLUM` field. The sales document number is
 split at `-`; without one, the first three characters are treated as its
 series. This series rule is provisional for sales input.
 
@@ -1809,9 +1810,9 @@ manual edits (§7.6.3, pp.279–280).
 
 CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. The command
 does not yet handle currency conversion, base recalculation, credit documents,
-or `EXONERADA` and `INAFECTA` sales account categories. The manual identifies
-external-sale subjournals as exports; the generator maps the persisted sales
-base to `VT_*EXPO` for those rows. Other original amount mappings, archive row
+or `EXONERADA` sales account categories. It maps `INAFECTA` lines to
+`VT_*INAF`; the manual identifies external-sale subjournals as exports, whose
+persisted base maps to `VT_*EXPO`. Other original amount mappings, archive row
 selection, and exact output parity remain unverified.
 
 Prepare the manual's 14.1 sales-register workpaper and readable report with
