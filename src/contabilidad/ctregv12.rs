@@ -208,6 +208,10 @@ pub(crate) fn indice(nombre: &str) -> Option<usize> {
     CAMPOS.iter().position(|campo| campo.nombre == nombre)
 }
 
+pub(crate) fn blank_record() -> Registro {
+    vec![String::new(); CAMPOS.len()]
+}
+
 fn leer_entrada(path: &Path) -> Result<Registro, Box<dyn Error>> {
     let filas = leer(path)?;
     if filas.len() != 1 {
@@ -216,7 +220,7 @@ fn leer_entrada(path: &Path) -> Result<Registro, Box<dyn Error>> {
     Ok(filas.into_iter().next().expect("one row was checked"))
 }
 
-fn validar_fila(fila: &[String]) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validar_fila(fila: &[String]) -> Result<(), Box<dyn Error>> {
     if fila.len() != CAMPOS.len() {
         return Err(format!("sales register row must have {} fields", CAMPOS.len()).into());
     }
@@ -290,7 +294,7 @@ fn clave_fila(fila: &[String]) -> Clave {
     )
 }
 
-fn escribir<W: Write>(filas: &[Registro], out: W) -> Result<(), Box<dyn Error>> {
+pub(crate) fn escribir<W: Write>(filas: &[Registro], out: W) -> Result<(), Box<dyn Error>> {
     let mut escritor = csv::Writer::from_writer(out);
     escritor.write_record(CAMPOS.iter().map(|campo| campo.nombre))?;
     for fila in filas {

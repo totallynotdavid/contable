@@ -2246,6 +2246,30 @@ fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn emitir_ctregv11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 10 {
+        return Err("usage: contable ctregv11 JOURNAL.csv RECEIVABLE_ACCOUNTS.csv SALES_DOCUMENTS.csv SALES_SUBJOURNALS.csv SALES_ACCOUNTS.csv YYYY-MM RECALCULATE_BASE(N) CENTS_ADJUSTMENT|-".into());
+    }
+    let adjustment = if args[9] == "-" {
+        String::new()
+    } else {
+        args[9].to_string_lossy().into_owned()
+    };
+    contabilidad::ctregv11::generar(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        contabilidad::ctregv11::Selection {
+            month: &args[7].to_string_lossy(),
+            recalculate_base: &args[8].to_string_lossy(),
+            cents_adjustment: &adjustment,
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctregv13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 11 {
         return Err("usage: contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
@@ -5984,6 +6008,8 @@ fn main() {
         emitir_ctcpl510(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv11" {
+        emitir_ctregv11(&args)
     } else if args.len() >= 3 && args[1] == "ctregv13" {
         emitir_ctregv13(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
@@ -6450,6 +6476,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv12 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
+        );
+        eprintln!(
+            "       contable ctregv11 JOURNAL RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SALES_ACCOUNTS YYYY-MM N CENTS_ADJUSTMENT|-"
         );
         eprintln!(
             "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"

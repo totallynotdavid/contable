@@ -183,6 +183,7 @@ pub fn emitir(
     validate_selection(&selection)?;
     let columns = columns(selection.currency)?;
     let mut source = ctregv12::leer(register_path)?;
+    source.retain(|row| has_currency_amounts(row, columns, selection.currency));
     source.sort_by_key(|row| sort_key(row, columns, selection.order));
 
     let mut output = Vec::<Vec<String>>::with_capacity(source.len() + 4);
@@ -385,6 +386,28 @@ fn row_amounts(row: &[String], columns: AmountColumns) -> Result<Amounts, Box<dy
     let mut amounts = Amounts::default();
     amounts.add_row(row, columns)?;
     Ok(amounts)
+}
+
+fn has_currency_amounts(row: &[String], columns: Columns, currency: &str) -> bool {
+    if row[columns.transaction_currency] == currency {
+        return true;
+    }
+    // Legacy archives can carry converted amounts; CTREGV11's native-only rows leave these blank.
+    [
+        columns.amounts.taxable_base,
+        columns.amounts.recalculated_base,
+        columns.amounts.exports,
+        columns.amounts.unaffected,
+        columns.amounts.igv,
+        columns.amounts.recalculated_igv,
+        columns.amounts.isc,
+        columns.amounts.other_taxes,
+        columns.amounts.discount,
+        columns.amounts.icbper,
+        columns.amounts.total,
+    ]
+    .into_iter()
+    .any(|index| !row[index].is_empty())
 }
 
 fn amount(row: &[String], index: usize) -> Result<i128, Box<dyn Error>> {
