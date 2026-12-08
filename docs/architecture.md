@@ -226,6 +226,12 @@ currency, applies the six recovered register orders, and writes a partial CSV
 for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums the stored
 amount fields. The source does not preserve all official 8.1 fields, and exact
 sorting, totals, group breaks, and report layout remain unverified.
+[ctregc28.rs](../src/contabilidad/ctregc28.rs) builds a keyed DUA
+reclassification worksheet from the same archive and joins entered MN/US
+amounts into the additional report column for [ctregc28.typ](../reports/ctregc28.typ).
+The worksheet preserves missing values as blank and totals only supplied
+amounts; the legacy amount mapping, selection behavior, and printed layout
+remain unverified.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys

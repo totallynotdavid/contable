@@ -7,7 +7,7 @@ use std::{cmp::Ordering, error::Error, io::Write, path::Path};
 const SOURCE_COLUMNS_START: usize = 4;
 
 #[derive(Clone, Copy)]
-enum Order {
+pub(crate) enum Order {
     SubjournalVoucherBreak,
     DocumentDate,
     VoucherDate,
@@ -21,7 +21,7 @@ fn field(row: &ctregc22::Row, index: usize) -> &str {
 }
 
 impl Order {
-    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+    pub(crate) fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
         match value {
             "1" => Ok(Self::SubjournalVoucherBreak),
             "2" => Ok(Self::DocumentDate),
@@ -33,7 +33,7 @@ impl Order {
         }
     }
 
-    fn number(self) -> &'static str {
+    pub(crate) fn number(self) -> &'static str {
         match self {
             Self::SubjournalVoucherBreak => "1",
             Self::DocumentDate => "2",
@@ -44,7 +44,7 @@ impl Order {
         }
     }
 
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::SubjournalVoucherBreak => "subdiario-comprobante-con-quiebre",
             Self::DocumentDate => "fecha-documento",
@@ -55,14 +55,14 @@ impl Order {
         }
     }
 
-    fn break_by_subjournal(self) -> bool {
+    pub(crate) fn break_by_subjournal(self) -> bool {
         matches!(
             self,
             Self::SubjournalVoucherBreak | Self::SubjournalDocumentDateBreak
         )
     }
 
-    fn compare(self, left: &ctregc22::Row, right: &ctregc22::Row) -> Ordering {
+    pub(crate) fn compare(self, left: &ctregc22::Row, right: &ctregc22::Row) -> Ordering {
         match self {
             Self::SubjournalVoucherBreak | Self::SubjournalVoucher => (
                 field(left, ctregc22::SUBJOURNAL),
@@ -218,7 +218,7 @@ pub fn emitir(
     Ok(())
 }
 
-fn validar_compra(row: &[String]) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validar_compra(row: &[String]) -> Result<(), Box<dyn Error>> {
     for index in AMOUNT_COLUMNS {
         if !row[index].is_empty() {
             cents(&row[index])
@@ -234,7 +234,7 @@ fn validar_compra(row: &[String]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
     let Some((year, month_number)) = month.split_once('-') else {
         return Err("month must be YYYY-MM".into());
     };

@@ -137,6 +137,7 @@ pub mod ctregb04;
 pub mod ctregc22;
 pub mod ctregc23;
 pub mod ctregc27;
+pub mod ctregc28;
 pub mod ctregv11;
 pub mod ctregv12;
 pub mod ctregv13;
