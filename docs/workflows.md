@@ -1449,6 +1449,30 @@ remaining document categories, exchange-rate selection, and exact CONCAR
 selection/output parity remain open. Validate the text with SUNAT's PLE before
 filing.
 
+Review the purchase register with its additional PLE documents using CTCPL535:
+
+```sh
+contable ctcpl535 purchases-2025-02.csv purchase-additions.csv 2025-02 MN 1 \
+  > purchase-register-check.csv
+typst compile --root . --input data=./purchase-register-check.csv \
+  reports/ctcpl535.typ purchase-register-check.pdf
+```
+
+The command combines the selected month and currency from CTREGC22 with
+matching CTCPL530 additions. It sorts the combined CSV and includes separate
+archive/addition counts and totals. Order 1 breaks on subjournal. Orders 2 and 3
+use document and voucher dates. Order 4 sorts by provider code for archive rows
+and supplier identity for additions. Order 5 omits the subjournal break. Order
+6 breaks by subjournal and document date. The manual lists four orders; the
+recovered CTCPL535 interface exposes six. An addition without a matching
+archive voucher uses its document date when order 3 needs a voucher date, and
+the CSV marks that fallback.
+
+The CSV preserves the source amount fields for both row types. The Typst output
+is a review view, not a substitute for the official PLE file from CTCPL533.
+Selection, sort keys for additions, formulas, and printed layout have not been
+compared with a populated legacy result.
+
 Generate the non-cumulative monthly sales archive from CTMOVI12 sales vouchers
 with CTREGV11:
 
