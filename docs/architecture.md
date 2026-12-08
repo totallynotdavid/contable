@@ -239,9 +239,13 @@ requires a purchase subjournal on register column 4. ISC handling and legacy
 output parity remain unverified. [ctmovi45.rs](../src/contabilidad/ctmovi45.rs)
 implements a partial §5.4 cash-purchase flow: purchase-register documents,
 separate unaffected-account postings, cash IGV and perception postings,
-cancellation and extra journal lines. It rejects mixed document sides and
-currencies while combined posting and per-document conversion behavior remain
-unknown. Deduction postings and legacy output parity remain incomplete.
+cancellation and extra journal lines. It converts each purchase document's
+taxable, unaffected, IGV, and perception amounts from its document currency to
+the voucher currency using the shared M/V/C/F converter. The journal extension
+retains source currency and applied conversion metadata; register amounts use
+voucher currency. It still rejects mixed document sides in one voucher.
+Deduction postings, exact conversion rounding, and legacy output parity remain
+unverified.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
 warehouse-entry accounting path. It filters selected warehouse PE item rows by
 supplier and inclusive PE-date range, then delegates purchase, tax, account,
