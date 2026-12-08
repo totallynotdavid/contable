@@ -32,8 +32,9 @@ The importer preserves other source fields with a `legacy_` prefix and keeps
 blank or incomplete historical settings; it does not fill missing annex types
 in accounts whose balance level is 2 or 3.
 
-Import the annex types from Table 07 and the annex identities from the exported
-`CTG` and `CAN` tables:
+Import the annex types from Table 07 and annex identities from the exported
+`CTG` and `CAN` tables. Add Table `CAO` when a workflow needs complementary
+personal identity data:
 
 ```csv
 code,name
@@ -43,7 +44,8 @@ code,name
 contable export cp1252 /data/CTG01.DBF > CTG.csv
 contable anexos tipos importar CTG.csv > annex-types.csv
 contable export cp1252 /data/CAN01.DBF > CAN.csv
-contable anexos importar CAN.csv annex-types.csv > annexes.csv
+contable export cp1252 /data/CAO01.DBF > CAO.csv
+contable anexos importar CAN.csv annex-types.csv --complementary CAO.csv > annexes.csv
 ```
 
 Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
@@ -843,7 +845,8 @@ document. An empty `unaffected-accounts.csv` contains only the `account` header.
 The output marks every row `partial` and records the source as `provision` or
 `contado`. It includes an initially blank `external_service_document_number`
 field for the non-domiciled supplier payment document required by the purchase
-register.
+register. It also carries the configured `pdb_destination` and
+`external_purchase` flags required by the PDB Compras workflow.
 
 Only `sin-recalculo` is implemented. The manual's Normal and Adjusted base
 recalculation modes, the full legacy monthly DBF layout, PDB/COA exports,
@@ -877,6 +880,31 @@ Changing IGV leaves the document total unchanged because the manual does not
 specify a recalculation rule. The screen's other fields, full legacy selection,
 archive persistence and exact behavior remain unverified. Regenerating the
 monthly archive discards maintenance edits, as the manual states.
+
+Prepare the PDB Compras supplier and document review for a period:
+
+```sh
+contable ctpdb01 purchases-2025-01.csv annexes.csv CTG.csv 2025-01 \
+  20100017491 > pdb-compras-review.csv
+typst compile --root . --input data=pdb-compras-review.csv \
+  reports/ctpdb01.typ pdb-compras-review.pdf
+```
+
+The command reads purchase document types from active Table 06 rows in
+`CTG.csv`; it takes the two-digit SUNAT code from description positions 59–60.
+It excludes type `02` honorarios receipts, groups other documents by provider,
+currency, PDB destination, and external-purchase flag, and includes document
+details plus the `PJSR`, `PNSN`, and `PNSDOC` checks. The native flags mark a
+juridical supplier without RUC, a natural supplier missing a paternal surname,
+maternal surname, or given names, and a natural supplier without RUC and a
+complete identity document. CAO identity checks require the optional complementary annex import
+above. Totals remain separated by stored currency; the command does not convert
+US amounts to soles or write the legacy PDB text file. Grouping by currency,
+destination, and the external-purchase flag preserves those values; exact
+legacy grouping remains unverified.
+Its CSV and Typst output are review workpapers, not PDB submission files.
+Type-specific field mapping, conversion, PDB text layout, ordering, and printed
+parity remain open.
 
 Emit a partial, readable §7.7.4.1 purchase-register workpaper with CTREGC23:
 
@@ -3151,11 +3179,13 @@ contable anexos eliminar annexes-updated.csv annex-types.csv 1 > annexes-deleted
 `listar` adds a one-based `row` column sorted by type and code. Use that row for
 modify and delete. Commands write CSV to standard output and leave their inputs
 unchanged. Deletion is a native command; the manual's maintenance description
-does not establish legacy deletion behavior. The native file does not yet store
-document type, person type, domestic or foreign status, or personal and address
-details from the `CAO` supplement table. Journal entries do not yet reference
-annexes, so deletion cannot check journal references. The §4.2.2 printed annex
-report can be rendered from the native annex list:
+does not establish legacy deletion behavior. The optional `--complementary
+CAO.csv` import preserves CAO fields as `legacy_cao_*` columns. CTPDB01 reads
+the preserved person type, surnames, given names, and identity-document fields
+for its consistency workpaper. The native model does not normalize these
+fields or represent domestic and foreign status. Journal entries do not yet
+reference annexes, so deletion cannot check journal references. The §4.2.2
+printed annex report can be rendered from the native annex list:
 
 ```sh
 contable anexos listar /tmp/annexes.csv /tmp/annex-types.csv > /tmp/annexes-report.csv
