@@ -12,6 +12,7 @@ use std::{
 };
 
 pub mod bimoneda;
+pub mod carga_csv;
 pub mod conversion;
 mod detalle;
 pub mod faltantes;

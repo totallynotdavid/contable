@@ -1,0 +1,726 @@
+use super::{
+    Operacion, agregar_estado_pendiente, guardar_datos, normalize_voucher, number_voucher,
+    prepare_detail_conversion_schema, split_voucher_metadata, unique_columns, write_new_files,
+};
+use crate::{
+    contabilidad::{comprobantes::conversion, numeracion_comprobantes},
+    vouchers::cents,
+};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const INPUT_HEADERS: [&str; 37] = [
+    "subjournal",
+    "voucher",
+    "date",
+    "currency",
+    "voucher_description",
+    "custom_rate",
+    "conversion_kind",
+    "conversion_flag",
+    "conversion_date",
+    "account",
+    "annex",
+    "cost_center",
+    "side",
+    "original_amount",
+    "us_amount",
+    "mn_amount",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "area",
+    "memo",
+    "reference_annex",
+    "payment_method",
+    "document_reference_2_type",
+    "document_reference_2_number",
+    "document_reference_2_date",
+    "document_reference_2_base",
+    "document_reference_2_igv",
+    "machine_reference_type",
+    "cash_register_number",
+    "operation_date",
+    "tax_rate_type",
+    "tax_rate",
+    "tax_base_usd",
+    "tax_base_mn",
+    "conversion_rate_selection",
+];
+
+const EXTENSION_FIELDS: [&str; 23] = [
+    "annex",
+    "cost_center",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "area",
+    "memo",
+    "reference_annex",
+    "payment_method",
+    "document_reference_2_type",
+    "document_reference_2_number",
+    "document_reference_2_date",
+    "original_amount",
+    "document_reference_2_base",
+    "document_reference_2_igv",
+    "machine_reference_type",
+    "cash_register_number",
+    "operation_date",
+    "tax_rate_type",
+    "tax_rate",
+    "tax_base_usd",
+    "tax_base_mn",
+];
+
+const EXTRA_FIELDS: [(&str, usize); 19] = [
+    ("account", 9),
+    ("annex", 10),
+    ("cost_center", 11),
+    ("side", 12),
+    ("document_type", 16),
+    ("document_number", 17),
+    ("document_date", 18),
+    ("due_date", 19),
+    ("area", 20),
+    ("memo", 21),
+    ("reference_annex", 22),
+    ("payment_method", 23),
+    ("document_reference_2_type", 24),
+    ("document_reference_2_number", 25),
+    ("document_reference_2_date", 26),
+    ("document_reference_2_base", 27),
+    ("document_reference_2_igv", 28),
+    ("machine_reference_type", 29),
+    ("cash_register_number", 30),
+];
+
+const OTHER_EXTRA_FIELDS: [(&str, usize); 5] = [
+    ("operation_date", 31),
+    ("tax_rate_type", 32),
+    ("tax_rate", 33),
+    ("tax_base_usd", 34),
+    ("tax_base_mn", 35),
+];
+
+const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Numbering {
+    Preserve,
+    Generate,
+}
+
+pub struct Sources<'a> {
+    pub periods: &'a Path,
+    pub states: &'a Path,
+    pub journal: &'a Path,
+    pub input: &'a Path,
+    pub accounts: &'a Path,
+    pub subjournals: &'a Path,
+    pub numbering: Option<&'a Path>,
+    pub rates: Option<&'a Path>,
+    pub cost_centers: Option<&'a Path>,
+    pub annexes: Option<&'a Path>,
+    pub document_types: Option<&'a Path>,
+}
+
+pub struct Outputs<'a> {
+    pub journal: &'a Path,
+    pub states: &'a Path,
+    pub numbering: Option<&'a Path>,
+}
+
+struct Group {
+    source_subjournal: String,
+    source_voucher: String,
+    first: Vec<String>,
+    rows: Vec<Vec<String>>,
+    row_lines: Vec<usize>,
+    first_line: usize,
+}
+
+struct Assignment {
+    source_subjournal: String,
+    source_voucher: String,
+    subjournal: String,
+    voucher: String,
+    lines: usize,
+}
+
+struct Batch {
+    journal: Vec<u8>,
+    states: Vec<u8>,
+    numbering: Option<Vec<u8>>,
+    assignments: Vec<Assignment>,
+    inputs: Vec<String>,
+}
+
+pub fn plantilla(out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(INPUT_HEADERS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn validar(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let batch = build(sources, numbering)?;
+    write_summary(&batch.assignments, &mut out)
+}
+
+pub fn importar(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    outputs: Outputs<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let batch = build(sources, numbering)?;
+    if outputs.journal.as_os_str() == "-" || outputs.states.as_os_str() == "-" {
+        return Err("journal and state outputs must be file paths, not -".into());
+    }
+    let mut writes = vec![
+        (outputs.journal, batch.journal.as_slice()),
+        (outputs.states, batch.states.as_slice()),
+    ];
+    if numbering == Numbering::Generate {
+        let path = outputs
+            .numbering
+            .ok_or("automatic numbering needs a numbering output")?;
+        writes.push((
+            path,
+            batch
+                .numbering
+                .as_deref()
+                .ok_or("numbering was not generated")?,
+        ));
+    } else if outputs.numbering.is_some() {
+        return Err("preserved numbering does not use a numbering output".into());
+    }
+    let input_paths = batch.inputs.iter().map(Path::new).collect::<Vec<_>>();
+    write_new_files(&writes, &input_paths)?;
+    write_summary(&batch.assignments, &mut out)
+}
+
+fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Error>> {
+    if numbering == Numbering::Preserve && sources.numbering.is_some() {
+        return Err("preserved numbering uses - and does not read a numbering file".into());
+    }
+    let mut journal = extend_journal(&fs::read(sources.journal)?)?;
+    let mut states = fs::read(sources.states)?;
+    let accounts = fs::read(sources.accounts)?;
+    let subjournals = fs::read(sources.subjournals)?;
+    let cost_centers = sources.cost_centers.map(fs::read).transpose()?;
+    let annexes = sources.annexes.map(fs::read).transpose()?;
+    let document_types = sources.document_types.map(fs::read).transpose()?;
+    let mut numbering_data = if numbering == Numbering::Generate {
+        Some(if let Some(path) = sources.numbering {
+            numeracion_comprobantes::read_or_empty(path)?
+        } else {
+            b"month,subjournal,last_number\n".to_vec()
+        })
+    } else {
+        None
+    };
+    let groups = read_groups(&fs::read(sources.input)?)?;
+    let mut assignments = Vec::with_capacity(groups.len());
+    for group in groups {
+        validate_group(&group, numbering)?;
+        let journal_with_extensions = extend_journal(&journal)?;
+        let raw = render_group(&group, &journal_with_extensions, numbering)?;
+        let converted = convert_group(&group, &raw, sources.rates)?;
+        let (metadata, detail) = split_voucher_metadata(&journal_with_extensions, &converted)?;
+        let detail = complete_bimonetary(&journal_with_extensions, &detail)?;
+        let (mut next_journal, detail) = prepare_detail_conversion_schema(
+            &journal_with_extensions,
+            &detail,
+            metadata.conversion.as_deref(),
+        )?;
+        let detail = normalize_voucher(&next_journal, &detail)?;
+        let (detail, actual_number) = if numbering == Numbering::Generate {
+            let (number, numbered, next_numbering) = number_voucher(
+                &detail,
+                numbering_data
+                    .as_deref()
+                    .ok_or("numbering input is missing")?,
+                &subjournals,
+            )?;
+            numbering_data = Some(next_numbering);
+            (numbered, number)
+        } else {
+            (detail, group.source_voucher.clone())
+        };
+        next_journal = guardar_datos(
+            &next_journal,
+            &detail,
+            &accounts,
+            &subjournals,
+            cost_centers.as_deref(),
+            annexes.as_deref(),
+            document_types.as_deref(),
+            None,
+            Operacion::Agregar {
+                periods: sources.periods,
+            },
+        )?;
+        states = agregar_estado_pendiente(&states, &detail, &metadata)?.0;
+        journal = next_journal;
+        assignments.push(Assignment {
+            source_subjournal: group.source_subjournal.clone(),
+            source_voucher: group.source_voucher.clone(),
+            subjournal: group.source_subjournal,
+            voucher: actual_number,
+            lines: group.rows.len(),
+        });
+    }
+    let inputs = [
+        Some(sources.periods),
+        Some(sources.states),
+        Some(sources.journal),
+        Some(sources.input),
+        Some(sources.accounts),
+        Some(sources.subjournals),
+        sources.numbering,
+        sources.rates,
+        sources.cost_centers,
+        sources.annexes,
+        sources.document_types,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|path| path.to_string_lossy().into_owned())
+    .collect();
+    Ok(Batch {
+        journal,
+        states,
+        numbering: numbering_data,
+        assignments,
+        inputs,
+    })
+}
+
+fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(INPUT_HEADERS) {
+        return Err("CSV columns must match the exported voucher-import template in order".into());
+    }
+    let mut groups: Vec<Group> = Vec::new();
+    let mut positions = HashMap::new();
+    let mut closed = HashSet::new();
+    let mut current = None;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != INPUT_HEADERS.len() {
+            return Err(format!("row {}: wrong number of columns", index + 2).into());
+        }
+        let mut row = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        for date_column in [2, 18, 19, 26, 31] {
+            row[date_column] = normalize_optional_date(&row[date_column], index + 2, date_column)?;
+        }
+        let subjournal = row[0].clone();
+        let voucher = row[1].clone();
+        if subjournal.is_empty() || voucher.is_empty() {
+            return Err(format!(
+                "row {}: subjournal and voucher control are required",
+                index + 2
+            )
+            .into());
+        }
+        let key = (subjournal.clone(), voucher.clone());
+        if current.as_ref() != Some(&key) {
+            if let Some(previous) = current.replace(key.clone()) {
+                closed.insert(previous);
+            }
+            if closed.contains(&key) {
+                return Err(format!(
+                    "row {}: voucher details must be contiguous in the CSV",
+                    index + 2
+                )
+                .into());
+            }
+        }
+        if let Some(position) = positions.get(&key).copied() {
+            let group: &mut Group = &mut groups[position];
+            for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 36] {
+                if group.first[column] != row[column] {
+                    return Err(format!(
+                        "row {}: voucher header field {} differs from row {}",
+                        index + 2,
+                        INPUT_HEADERS[column],
+                        group.first_line
+                    )
+                    .into());
+                }
+            }
+            group.rows.push(row);
+            group.row_lines.push(index + 2);
+        } else {
+            positions.insert(key, groups.len());
+            groups.push(Group {
+                source_subjournal: subjournal,
+                source_voucher: voucher,
+                first: row.clone(),
+                rows: vec![row],
+                row_lines: vec![index + 2],
+                first_line: index + 2,
+            });
+        }
+    }
+    if groups.is_empty() {
+        return Err("voucher-import CSV has no detail rows".into());
+    }
+    Ok(groups)
+}
+
+fn normalize_optional_date(
+    value: &str,
+    row: usize,
+    column: usize,
+) -> Result<String, Box<dyn Error>> {
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    if super::valid_date(value) {
+        return Ok(value.to_owned());
+    }
+    let parts = value.split('/').collect::<Vec<_>>();
+    if parts.len() == 3 && parts[0].len() == 2 && parts[1].len() == 2 && parts[2].len() == 4 {
+        let date = format!("{}-{}-{}", parts[2], parts[1], parts[0]);
+        if super::valid_date(&date) {
+            return Ok(date);
+        }
+    }
+    Err(format!("row {row}: invalid {} date", INPUT_HEADERS[column]).into())
+}
+
+fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Error>> {
+    let row = &group.first;
+    if numbering == Numbering::Preserve && group.source_voucher == "AUTO" {
+        return Err(format!(
+            "row {}: AUTO requires automatic numbering mode",
+            group.first_line
+        )
+        .into());
+    }
+    if row[2].is_empty() || !super::valid_date(&row[2]) {
+        return Err(format!("row {}: voucher date is required", group.first_line).into());
+    }
+    if !matches!(row[3].as_str(), "MN" | "US") {
+        return Err(format!("row {}: currency must be MN or US", group.first_line).into());
+    }
+    if row[4].is_empty() || row[4].chars().count() > 40 {
+        return Err(format!(
+            "row {}: voucher description is required and limited to 40 characters",
+            group.first_line
+        )
+        .into());
+    }
+    if !matches!(row[6].as_str(), "M" | "V" | "C" | "F") {
+        return Err(format!(
+            "row {}: conversion kind must be M, V, C, or F",
+            group.first_line
+        )
+        .into());
+    }
+    if !matches!(row[7].as_str(), "S" | "N") {
+        return Err(format!("row {}: conversion flag must be S or N", group.first_line).into());
+    }
+    if row[6] == "F" && row[8].is_empty() {
+        return Err(format!(
+            "row {}: F conversion requires a conversion date",
+            group.first_line
+        )
+        .into());
+    }
+    if row[7] == "S" && row[6] == "F" && !matches!(row[36].as_str(), "buy" | "sell") {
+        return Err(format!(
+            "row {}: F conversion requires conversion_rate_selection=buy|sell",
+            group.first_line
+        )
+        .into());
+    }
+    if row[7] == "S" && row[6] == "C" && row[5].is_empty() {
+        return Err(format!(
+            "row {}: C conversion requires custom_rate",
+            group.first_line
+        )
+        .into());
+    }
+    for (index, detail) in group.rows.iter().enumerate() {
+        let line = group.row_lines[index];
+        if detail[9].is_empty() || !matches!(detail[12].as_str(), "D" | "H") {
+            return Err(format!("row {line}: account and D/H side are required",).into());
+        }
+        parse_nonnegative_amount(&detail[13], "original_amount", line, false)?;
+        parse_nonnegative_amount(&detail[14], "us_amount", line, false)?;
+        parse_nonnegative_amount(&detail[15], "mn_amount", line, false)?;
+        if group.first[7] == "S" && detail[13].is_empty() {
+            return Err(
+                format!("row {line}: original_amount is required for converted vouchers").into(),
+            );
+        }
+        if group.first[7] == "S" && (!detail[14].is_empty() || !detail[15].is_empty()) {
+            return Err(format!(
+                "row {line}: leave us_amount and mn_amount blank when conversion_flag is S"
+            )
+            .into());
+        }
+        if group.first[7] == "N" && detail[14].is_empty() && detail[15].is_empty() {
+            return Err(format!("row {line}: enter at least one of us_amount or mn_amount").into());
+        }
+        for (index, name) in [
+            (27, "document_reference_2_base"),
+            (28, "document_reference_2_igv"),
+            (34, "tax_base_usd"),
+            (35, "tax_base_mn"),
+        ] {
+            parse_nonnegative_amount(&detail[index], name, line, false)?;
+        }
+        let rate = optional_amount(&detail[33])?;
+        if !(0..=99_999).contains(&rate) {
+            return Err(format!("row {line}: tax_rate exceeds 999.99").into());
+        }
+    }
+    Ok(())
+}
+
+fn parse_nonnegative_amount(
+    value: &str,
+    label: &str,
+    row: usize,
+    required: bool,
+) -> Result<i128, Box<dyn Error>> {
+    if value.is_empty() {
+        if required {
+            return Err(format!("row {row}: {label} is required").into());
+        }
+        return Ok(0);
+    }
+    let amount = cents(value).map_err(|error| format!("row {row}: invalid {label}: {error}"))?;
+    if amount < 0 || amount > MAX_AMOUNT_CENTS {
+        return Err(format!("row {row}: {label} must be between 0 and 99999999999.99").into());
+    }
+    Ok(amount)
+}
+
+fn optional_amount(value: &str) -> Result<i128, Box<dyn Error>> {
+    if value.is_empty() {
+        Ok(0)
+    } else {
+        Ok(cents(value)?)
+    }
+}
+
+fn render_group(
+    group: &Group,
+    journal_data: &[u8],
+    numbering: Numbering,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut journal_reader = csv::Reader::from_reader(journal_data);
+    let journal_headers = journal_reader.headers()?.clone();
+    if journal_headers.iter().any(|header| {
+        matches!(
+            header,
+            "voucher_description"
+                | "voucher_conversion"
+                | "voucher_conversion_type"
+                | "voucher_exchange_rate"
+                | "voucher_exchange_date"
+                | "voucher_rate_selection"
+                | "voucher_source_currency"
+        )
+    }) {
+        return Err("journal uses a reserved voucher metadata column".into());
+    }
+    let mut headers = if group.first[7] == "S" {
+        vec!["date", "subjournal", "voucher", "amount"]
+    } else {
+        vec!["date", "subjournal", "voucher", "mn_amount", "us_amount"]
+    };
+    for header in &journal_headers {
+        if !matches!(
+            header,
+            "date" | "subjournal" | "voucher" | "currency" | "amount"
+        ) {
+            headers.push(header);
+        }
+    }
+    headers.push("voucher_description");
+    if group.first[7] == "N" {
+        headers.extend(["voucher_conversion", "voucher_source_currency"]);
+    }
+    if headers.iter().any(|header| {
+        header.starts_with("voucher_")
+            && !matches!(
+                *header,
+                "voucher_description" | "voucher_conversion" | "voucher_source_currency"
+            )
+    }) {
+        return Err("journal has a reserved voucher metadata column".into());
+    }
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for row in &group.rows {
+        let mut output = Vec::with_capacity(headers.len());
+        for header in &headers {
+            let value = match *header {
+                "date" => row[2].as_str(),
+                "subjournal" => row[0].as_str(),
+                "voucher" => {
+                    if numbering == Numbering::Generate {
+                        "AUTO"
+                    } else {
+                        row[1].as_str()
+                    }
+                }
+                "amount" => row[13].as_str(),
+                "mn_amount" => row[15].as_str(),
+                "us_amount" => row[14].as_str(),
+                "voucher_description" => group.first[4].as_str(),
+                "voucher_conversion" => "N",
+                "voucher_source_currency" => group.first[3].as_str(),
+                _ => input_value(row, header).unwrap_or(""),
+            };
+            output.push(value.to_owned());
+        }
+        writer.write_record(output)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
+fn input_value<'a>(row: &'a [String], header: &str) -> Option<&'a str> {
+    if header == "original_amount" {
+        return Some(&row[13]);
+    }
+    if let Some((_, index)) = EXTRA_FIELDS.iter().find(|(name, _)| *name == header) {
+        return Some(&row[*index]);
+    }
+    OTHER_EXTRA_FIELDS
+        .iter()
+        .find(|(name, _)| *name == header)
+        .map(|(_, index)| row[*index].as_str())
+}
+
+fn convert_group(
+    group: &Group,
+    raw: &[u8],
+    rates: Option<&Path>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    if group.first[7] == "N" {
+        return Ok(raw.to_vec());
+    }
+    let kind = group.first[6].as_str();
+    let conversion = match kind {
+        "M" | "V" => conversion::TipoConversion::Diaria {
+            tasas: rates.ok_or("M/V conversion requires a rate CSV")?,
+            tipo: kind,
+        },
+        "C" => conversion::TipoConversion::Especial {
+            tasa: &group.first[5],
+        },
+        "F" => conversion::TipoConversion::Fecha {
+            tasas: rates.ok_or("F conversion requires a rate CSV")?,
+            fecha: &group.first[8],
+            seleccion: &group.first[36],
+        },
+        _ => unreachable!("conversion kind was validated"),
+    };
+    conversion::convertir_bytes(raw, &group.first[3], conversion)
+}
+
+fn complete_bimonetary(journal: &[u8], detail: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut journal_reader = csv::Reader::from_reader(journal);
+    let journal_headers = journal_reader.headers()?.clone();
+    let mut detail_reader = csv::Reader::from_reader(detail);
+    let detail_headers = detail_reader.headers()?.clone();
+    let detail_columns = unique_columns(&detail_headers, "voucher")?;
+    let mut expected = Vec::new();
+    for header in &journal_headers {
+        match header {
+            "currency" => expected.extend(["mn_amount", "us_amount"]),
+            "amount" => (),
+            value => expected.push(value),
+        }
+    }
+    let expected_set = expected
+        .iter()
+        .copied()
+        .collect::<std::collections::HashSet<_>>();
+    if detail_headers
+        .iter()
+        .any(|header| !expected_set.contains(header))
+    {
+        return Err("voucher CSV contains fields that are not in the journal schema".into());
+    }
+    for header in &expected {
+        if !detail_columns.contains_key(*header) {
+            return Err(format!("voucher is missing journal field {header}").into());
+        }
+    }
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&expected)?;
+    for row in detail_reader.records() {
+        let row = row?;
+        let mut output = csv::StringRecord::new();
+        for header in &expected {
+            output.push_field(&row[detail_columns[*header]]);
+        }
+        writer.write_record(&output)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
+fn extend_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let mut headers = reader.headers()?.clone();
+    let columns = unique_columns(&headers, "journal")?;
+    for field in EXTENSION_FIELDS {
+        if !columns.contains_key(field) {
+            headers.push_field(field);
+        }
+    }
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for record in reader.records() {
+        let mut record = record?;
+        while record.len() < headers.len() {
+            record.push_field("");
+        }
+        writer.write_record(&record)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
+fn write_summary(assignments: &[Assignment], out: &mut impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record([
+        "source_subjournal",
+        "source_voucher",
+        "subjournal",
+        "voucher",
+        "detail_lines",
+    ])?;
+    for assignment in assignments {
+        writer.write_record([
+            assignment.source_subjournal.as_str(),
+            assignment.source_voucher.as_str(),
+            assignment.subjournal.as_str(),
+            assignment.voucher.as_str(),
+            &assignment.lines.to_string(),
+        ])?;
+    }
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}

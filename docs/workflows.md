@@ -3958,6 +3958,37 @@ duplicate voucher keys and dates in closed months. It sets `conversion` to `N`
 when that state column exists; other extra state columns remain blank. Output
 paths must be distinct from each other and from every input path.
 
+Replace the legacy Excel voucher loader with the CSV template and batch import:
+
+```sh
+contable comprobantes carga-csv plantilla > voucher-import.csv
+contable comprobantes carga-csv validar periods.csv states.csv journal.csv \
+  voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
+  centers.csv annexes.csv document-types.csv
+contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
+  voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
+  journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
+  document-types.csv
+```
+
+The exported header follows the manual's columns B–AK with CSV field names.
+Repeat the voucher header values on each detail row. Keep each voucher's rows
+contiguous; `subjournal,voucher` identifies a voucher, and `voucher` acts as a
+control key when numbering is `auto`. Dates accept `DD/MM/YYYY` or `YYYY-MM-DD`.
+`conversion_flag=N` imports the supplied `mn_amount` and `us_amount` values.
+With `S`, `original_amount`, `currency`, and `conversion_kind` drive M/V/C/F
+conversion. F uses the extra `conversion_rate_selection` field because the
+legacy sheet documents a rate date but does not identify the buy/sell side.
+
+`validar` processes every voucher in memory and prints the proposed numbering.
+`importar` repeats validation and writes new journal and state files only after
+the complete batch passes; auto numbering also writes a new numbering file.
+Output paths must not exist and must differ from every input. The native path
+validates periods, subjournals, accounts, supported annex/document references,
+cost centers, and per-currency balance. Table 26, Table S1 and tax-rate catalog
+validation, legacy import ordering, and exact legacy validation parity remain
+open.
+
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate:
 

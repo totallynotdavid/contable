@@ -4785,6 +4785,7 @@ const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
     "contable comprobantes convertir-detalle RATES VOUCHER";
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
+const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
@@ -5414,6 +5415,56 @@ fn comprobantes_cheques_auto(
     }
 }
 
+fn cargar_comprobantes_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::comprobantes::carga_csv::{self, Numbering, Outputs, Sources};
+
+    let numbering = match args[10].to_str() {
+        Some("keep") => {
+            if args[11] != "-" {
+                return Err("keep numbering requires - in the numbering input field".into());
+            }
+            Numbering::Preserve
+        }
+        Some("auto") => Numbering::Generate,
+        _ => return Err("numbering mode must be keep or auto".into()),
+    };
+    let numbering_input =
+        (numbering == Numbering::Generate && args[11] != "-").then(|| Path::new(&args[11]));
+    let sources = Sources {
+        periods: Path::new(&args[4]),
+        states: Path::new(&args[5]),
+        journal: Path::new(&args[6]),
+        input: Path::new(&args[7]),
+        accounts: Path::new(&args[8]),
+        subjournals: Path::new(&args[9]),
+        numbering: numbering_input,
+        rates: optional_path(args, 12),
+        cost_centers: optional_path(args, if args[3] == "validar" { 13 } else { 16 }),
+        annexes: optional_path(args, if args[3] == "validar" { 14 } else { 17 }),
+        document_types: optional_path(args, if args[3] == "validar" { 15 } else { 18 }),
+    };
+    if args[3] == "validar" {
+        return carga_csv::validar(sources, numbering, io::stdout().lock());
+    }
+
+    let outputs = Outputs {
+        journal: Path::new(&args[13]),
+        states: Path::new(&args[14]),
+        numbering: if numbering == Numbering::Generate {
+            if args[15] == "-" {
+                return Err("auto numbering requires a numbering output path".into());
+            }
+            Some(Path::new(&args[15]))
+        } else {
+            if args[15] != "-" {
+                return Err("keep numbering requires - in the numbering output field".into());
+            }
+            None
+        },
+    };
+    carga_csv::importar(sources, numbering, outputs, io::stdout().lock())
+}
+
 fn main() {
     let args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -5473,9 +5524,25 @@ fn main() {
             }
         }
     }
-    let result = if (10..=13).contains(&args.len())
-        && args[1] == "conciliacion"
-        && args[2] == "comparar"
+    let result = if args.len() == 4
+        && args[1] == "comprobantes"
+        && args[2] == "carga-csv"
+        && args[3] == "plantilla"
+    {
+        contabilidad::comprobantes::carga_csv::plantilla(io::stdout().lock())
+    } else if args.len() == 16
+        && args[1] == "comprobantes"
+        && args[2] == "carga-csv"
+        && args[3] == "validar"
+    {
+        cargar_comprobantes_csv(&args)
+    } else if args.len() == 19
+        && args[1] == "comprobantes"
+        && args[2] == "carga-csv"
+        && args[3] == "importar"
+    {
+        cargar_comprobantes_csv(&args)
+    } else if (10..=13).contains(&args.len()) && args[1] == "conciliacion" && args[2] == "comparar"
     {
         contabilidad::conciliacion::proceso::comparar(
             Path::new(&args[3]),
@@ -7677,6 +7744,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_TOTALES_USAGE}");
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
+        eprintln!("       {COMPROBANTES_CARGA_CSV_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
