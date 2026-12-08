@@ -344,8 +344,9 @@ and fixed-point rate scale. The 5.2 F input explicitly selects buy or sell
 because the manual does not name a side. Whole-voucher rates remain in voucher
 state; converted 5.2 rows retain resolved rate inputs in journal detail
 columns, while voucher state keeps only the conversion flag and source-currency
-marker for that path. The manual's MN-to-US multiplication wording conflicts
-with the native rate convention, and legacy output parity is unverified.
+marker when the source is known for that path. The manual's MN-to-US
+multiplication wording conflicts with the native rate convention, and legacy
+output parity is unverified.
 [conciliacion.rs](../src/contabilidad/conciliacion.rs) imports Table 16
 reconciliation categories. Its `estados_cuenta` child verifies native statement
 headers and movements against bank-account and Table 15 CSVs. It derives

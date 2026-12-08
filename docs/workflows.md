@@ -3602,8 +3602,9 @@ registration, these per-line fields become journal detail columns, with blank
 values for existing journal rows and for later voucher lines without a
 per-line rate. Modifying a voucher with stored per-line rates requires those
 four columns in the input; `comprobantes copiar` retains them. The voucher
-state keeps the conversion flag and source-currency marker, not the individual
-line rates. Legacy calculation and output parity remain unverified.
+state keeps the conversion flag and a source-currency marker when it can infer
+one, not the individual line rates. Legacy calculation and output parity remain
+unverified.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use
