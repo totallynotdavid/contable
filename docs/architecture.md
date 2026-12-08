@@ -1124,6 +1124,12 @@ account-sign formulas, opening rules, and legacy presentation remain
 unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
+[ctdocu01.rs](../src/contabilidad/ctdocu01.rs) validates finalized vouchers
+through an inclusive voucher-date cutoff, then emits a CSV snapshot grouped by
+account, annex, and document. It preserves MN and US debit and credit amounts
+separately. Its raw debit-minus-credit balances are a native choice; the legacy
+accumulator formulas and the mapping to its generated tables remain
+unverified.
 [ctdocu09.rs](../src/contabilidad/ctdocu09.rs) renders a selected-currency
 account-annex balance report. [ctdocu10.rs](../src/contabilidad/ctdocu10.rs)
 renders both MN and USD balances. Both filter balance levels 2 or 3 and
