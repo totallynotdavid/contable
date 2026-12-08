@@ -1556,6 +1556,24 @@ rows in a native-only CTREGV11 archive. The workpaper and Typst report mark
 parity partial; monthly generation outside its supported subset, amount
 classification, summary placement, and exact printed layout remain open.
 
+Emit the export sales register with CTREGV21:
+
+```sh
+contable ctregv21 sales-register.csv 2025-03 MN 2 \
+  "Example Company" "Example Company S.A.C." S > export-sales.csv
+typst compile --root / --input data=export-sales.csv \
+  reports/ctregv21.typ export-sales.pdf
+```
+
+Provide the generated CTREGV12 archive. Choose currency `MN` or `US` and one of
+the five recovered sort keys: document key, document date, voucher date,
+customer, or subjournal plus document date. Date totals require order `2`.
+Choose whether to print the extended company name. The report preserves the
+archive's stored export amount and does not convert currencies. The manual does
+not specify CTREGV21-specific row selection or columns; the workpaper follows
+the monthly register behavior until that detail is recovered, so its export
+selection and printed layout remain partial.
+
 Emit the internal small-format sales register with CTREGV15:
 
 ```sh

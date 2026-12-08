@@ -41,6 +41,7 @@ contable journal-check journal.csv accounts.csv
 - Maintain additional PLE 14.1 sales records in CSV with CTCPL510.
 - Consult, search, and modify generated sales-register rows with CTREGV12.
 - Prepare the 14.1 sales-register workpaper and Typst report with CTREGV13.
+- Prepare the export sales-register workpaper and Typst report with CTREGV21.
 - Emit the bimonetary sales register with CTREGV18 and Typst.
 - Emit the standard sales and income register with CTREGV33 and Typst.
 - Review monthly sales with CTCPL510 additions through CTPLEC22 and Typst.

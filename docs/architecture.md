@@ -1137,6 +1137,13 @@ document-date totals, subjournal summary, and selected currency.
 [ctregv13.typ](../reports/ctregv13.typ) presents the selected raw currency
 fields. Register generation, exact amount mapping, grouping, and printed parity
 remain open.
+[ctregv21.rs](../src/contabilidad/ctregv21.rs) exposes the §7.6.6.3 export
+sales register by reusing CTREGV13's monthly archive, currency, five sort keys,
+date totals, and extended-company handling. It leaves the unlisted subjournal
+summary disabled and preserves the stored export amount field. The manual does
+not describe CTREGV21-specific row selection or columns, so those and printed
+parity remain unverified. [ctregv21.typ](../reports/ctregv21.typ) presents the
+partial workpaper.
 [ctregv15.rs](../src/contabilidad/ctregv15.rs) reuses the recovered monthly
 archive, currency filter, and five sort keys for the §7.6.6.4 small-format
 report. Its CSV and [Typst template](../reports/ctregv15.typ) include the
