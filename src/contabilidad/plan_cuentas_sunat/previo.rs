@@ -286,7 +286,7 @@ fn accumulate(
         }
         used_accounts.insert(account_code.clone());
         let total = totals.entry((account_code, currency_code)).or_default();
-        let is_opening = row[subjournal] == "00";
+        let is_opening = &row[subjournal] == "00";
         let value = cents(&row[amount])?;
         let destination = match (&row[side], is_opening) {
             ("D" | "+", true) => &mut total.opening_debit,
