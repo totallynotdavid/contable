@@ -3599,9 +3599,11 @@ the rate date is the voucher date; for `F`, it is the selected rate date; for
 `C`, the date is blank. It adds `voucher_conversion=S` when at least one line
 uses a conversion type, or `N` when every line is entered manually. On
 registration, these per-line fields become journal detail columns, with blank
-values for existing journal rows. The voucher state keeps the conversion flag
-and source-currency marker, not the individual line rates. Legacy calculation
-and output parity remain unverified.
+values for existing journal rows and for later voucher lines without a
+per-line rate. Modifying a voucher with stored per-line rates requires those
+four columns in the input; `comprobantes copiar` retains them. The voucher
+state keeps the conversion flag and source-currency marker, not the individual
+line rates. Legacy calculation and output parity remain unverified.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use
