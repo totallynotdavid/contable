@@ -2600,6 +2600,60 @@ fn emitir_ctcpl510(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
+fn emitir_ctcpl530(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args[2].to_string_lossy().as_ref() {
+        "crear" if args.len() == 3 => contabilidad::ctcpl530::crear(io::stdout().lock()),
+        "listar" if matches!(args.len(), 4 | 5) => {
+            let period = args.get(4).map(|value| value.to_string_lossy());
+            contabilidad::ctcpl530::listar(
+                Path::new(&args[3]),
+                period.as_deref(),
+                io::stdout().lock(),
+            )
+        }
+        "buscar" if args.len() == 5 => {
+            contabilidad::ctcpl530::buscar(Path::new(&args[3]), &text(4), io::stdout().lock())
+        }
+        "consultar" if args.len() == 9 => contabilidad::ctcpl530::consultar(
+            Path::new(&args[3]),
+            contabilidad::ctcpl530::Selection {
+                rectified_period: &text(4),
+                original_subjournal: &text(5),
+                original_voucher: &text(6),
+                sequence_type: &text(7),
+                sequence: &text(8),
+            },
+            io::stdout().lock(),
+        ),
+        "agregar" if args.len() == 5 => contabilidad::ctcpl530::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        "modificar" if args.len() == 5 => contabilidad::ctcpl530::modificar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        "eliminar" if args.len() == 9 => contabilidad::ctcpl530::eliminar(
+            Path::new(&args[3]),
+            contabilidad::ctcpl530::Selection {
+                rectified_period: &text(4),
+                original_subjournal: &text(5),
+                original_voucher: &text(6),
+                sequence_type: &text(7),
+                sequence: &text(8),
+            },
+            io::stdout().lock(),
+        ),
+        _ => Err(
+            "usage: contable ctcpl530 crear|listar|buscar|consultar|agregar|modificar|eliminar ..."
+                .into(),
+        ),
+    }
+}
+
 fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy();
     match args[2].to_string_lossy().as_ref() {
@@ -6657,6 +6711,8 @@ fn main() {
         emitir_ctple531(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl510" {
         emitir_ctcpl510(&args)
+    } else if args.len() >= 3 && args[1] == "ctcpl530" {
+        emitir_ctcpl530(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
     } else if args.len() >= 3 && args[1] == "ctregv11" {
@@ -7208,6 +7264,13 @@ fn main() {
             "       contable ctcpl510 consultar|eliminar SALES_ADDITIONALS.csv DECLARATION_PERIOD VOUCHER_SUBJOURNAL VOUCHER SEQUENCE_TYPE SEQUENCE"
         );
         eprintln!("       contable ctcpl510 agregar|modificar SALES_ADDITIONALS.csv ENTRY.csv");
+        eprintln!("       contable ctcpl530 crear > PURCHASE_ADDITIONALS.csv");
+        eprintln!("       contable ctcpl530 listar PURCHASE_ADDITIONALS.csv [RECTIFIED_PERIOD]");
+        eprintln!("       contable ctcpl530 buscar PURCHASE_ADDITIONALS.csv QUERY");
+        eprintln!(
+            "       contable ctcpl530 consultar|eliminar PURCHASE_ADDITIONALS.csv RECTIFIED_PERIOD ORIGINAL_SUBJOURNAL ORIGINAL_VOUCHER SEQUENCE_TYPE SEQUENCE"
+        );
+        eprintln!("       contable ctcpl530 agregar|modificar PURCHASE_ADDITIONALS.csv ENTRY.csv");
         eprintln!("       contable ctregv12 crear > SALES_REGISTER.csv");
         eprintln!("       contable ctregv12 listar SALES_REGISTER.csv");
         eprintln!("       contable ctregv12 buscar SALES_REGISTER.csv QUERY");
