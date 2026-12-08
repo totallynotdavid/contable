@@ -292,6 +292,8 @@ fn groups_latest_pending_rows_by_table_16_rubric_and_renders_typst() {
                 "{text}"
             );
             assert!(text.contains("PARIDAD PARCIAL"), "{text}");
+            assert!(text.contains("cheques cancelados (012)"), "{text}");
+            assert!(text.contains("regularizaciones manuales (092)"), "{text}");
             assert!(
                 text.contains("Cheques girados pendientes de cobro"),
                 "{text}"
