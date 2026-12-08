@@ -1134,6 +1134,18 @@ or both; the recovered legacy fields and their native CSV mapping remain
 unverified. [ctregb01.typ](../reports/ctregb01.typ) renders the partial report
 and labels the system date as UTC.
 
+[ctregb02.rs](../src/contabilidad/ctregb02.rs) implements the nonofficial
+monthly Libro Bancos por Cuenta-Anexo report. It selects an inclusive account
+range, groups by account and regular annex, and emits selected-month movements
+with balances carried from earlier journal rows. It reads canonical native
+currency journal rows and does not convert between currencies.
+Document references and annex names are included when their CSV columns and
+catalog are supplied. Voucher hashes and currency balances are checked through
+the selected month without requiring consolidation. The recovered report
+fields support the column selection; legacy balance formulas, account ordering,
+and exact print layout remain unverified. [ctregb02.typ](../reports/ctregb02.typ)
+renders the partial workpaper and labels an optional system date as UTC.
+
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
 withholding. Both voucher generators build the manual's default detail and

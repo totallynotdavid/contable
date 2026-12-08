@@ -5293,6 +5293,37 @@ p.336). The recovered form rejects accounts that are not cash and references
 Their exact mapping to native CSV, the legacy account rule and balance rules,
 pending-voucher parity, and printed layout remain unverified.
 
+## Emit the nonofficial Libro Bancos por Cuenta-Anexo workpaper
+
+Select the month, inclusive account range, report currency, glosa mode, line
+spacing, and whether to include the current UTC date:
+
+```sh
+contable ctregb02 states.csv journal.csv accounts.csv centers.csv annexes.csv \
+  document-types.csv 2026-12 101 109 XX ambas 1 S > libro-bancos.csv
+typst compile --root / --input data=libro-bancos.csv \
+  reports/ctregb02.typ libro-bancos.pdf
+```
+
+Use `-` in place of a reference catalog when it is not required. The
+report supports `MN`, `US`, or `XX` (both native currencies), the three glosa
+modes `principal`, `movimientos`, and `ambas`, spacing `1` or `2`, and system
+date `S` or `N`. It reads canonical `currency,amount` journal rows. `XX`
+includes rows from both currencies without converting them. The report joins
+annex names using the account's configured annex type and preserves document
+type, number, and date when those journal columns exist.
+
+The command checks finalized voucher hashes and currency balances through the
+selected month, without requiring consolidation. It carries earlier journal
+debits and credits into each account-annex opening balance and emits selected-
+month movements and totals. The manual confirms the month, account range,
+three report currency choices, three glosa choices, spacing, and optional
+system date (manual §7.8.4, p.337). The recovered form confirms document and
+voucher dates, subjournal, voucher number, glosa, and separate MN/US debit and
+credit columns. The balance formulas, legacy account ordering, exact field
+mapping to imported CSVs, and printed layout remain unverified; CSV and Typst
+output are marked partial.
+
 ## Emit the current-account movement workpaper
 
 Select a consolidated month and bank account from the bank-account catalog:
