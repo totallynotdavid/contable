@@ -6,6 +6,8 @@ use std::{
     path::Path,
 };
 
+pub mod previo;
+
 const HEADERS: [&str; 3] = ["code", "name", "indicator"];
 const ASSIGNMENT_HEADERS: [&str; 2] = ["company_account", "sunat_account"];
 const ASSIGNMENT_REPORT_HEADERS: [&str; 4] = [
