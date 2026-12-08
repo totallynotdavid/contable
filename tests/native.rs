@@ -24,6 +24,25 @@ fn write_subjournals(dir: &Path) -> PathBuf {
     path
 }
 
+fn assert_consolidation_record(output: &[u8], month: &str, status: &str, kind: &str) {
+    let mut reader = csv::Reader::from_reader(output);
+    assert_eq!(
+        reader.headers().unwrap().iter().collect::<Vec<_>>(),
+        ["month", "status", "date", "time", "user", "type"]
+    );
+    let row = reader.records().next().unwrap().unwrap();
+    assert_eq!(&row[0], month);
+    assert_eq!(&row[1], status);
+    let date_format =
+        time::format_description::parse_borrowed::<3>("[year]-[month]-[day]").unwrap();
+    let time_format =
+        time::format_description::parse_borrowed::<3>("[hour]:[minute]:[second]").unwrap();
+    assert!(time::Date::parse(&row[2], &date_format).is_ok());
+    assert!(time::Time::parse(&row[3], &time_format).is_ok());
+    assert!(!row[4].is_empty());
+    assert_eq!(&row[5], kind);
+}
+
 #[test]
 fn imports_accounts_and_checks_a_native_journal() {
     let dir = std::env::temp_dir().join(format!(
@@ -1905,10 +1924,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
         "{}",
         String::from_utf8_lossy(&preview.stderr)
     );
-    assert_eq!(
-        String::from_utf8(preview.stdout.clone()).unwrap(),
-        "month,status\n2024-03,P\n"
-    );
+    assert_consolidation_record(&preview.stdout, "2024-03", "P", "PREVIO");
     assert_eq!(fs::read_to_string(&periods).unwrap(), "month,status\n");
     fs::write(&periods, preview.stdout).unwrap();
     assert!(add().status.success());
@@ -1919,10 +1935,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
         "{}",
         String::from_utf8_lossy(&definitive.stderr)
     );
-    assert_eq!(
-        String::from_utf8(definitive.stdout.clone()).unwrap(),
-        "month,status\n2024-03,D\n"
-    );
+    assert_consolidation_record(&definitive.stdout, "2024-03", "D", "DEFINITIVO");
     fs::write(&periods, "month,status\n2024-03,D\n2024-04,P\n").unwrap();
 
     let closed_add = add();
@@ -1979,10 +1992,7 @@ fn previo_keeps_month_open_definitivo_closes_and_reapertura_unlocks_it() {
         "{}",
         String::from_utf8_lossy(&reopened_month.stderr)
     );
-    assert_eq!(
-        String::from_utf8_lossy(&reopened_month.stdout),
-        "month,status\n2024-02,D\n"
-    );
+    assert_consolidation_record(&reopened_month.stdout, "2024-02", "D", "REAPERTURA");
     fs::write(&periods, reopened_month.stdout).unwrap();
     fs::write(
         &new_voucher,
