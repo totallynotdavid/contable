@@ -2386,6 +2386,73 @@ fn emitir_ctfluj03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctpatn01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctpatn01;
+
+    let operation = args
+        .get(2)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    match (operation, args.len()) {
+        ("crear", 3) => ctpatn01::crear(io::stdout().lock()),
+        ("importar", 5) => ctpatn01::importar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        ("agregar", 8) => {
+            let code = args[5].to_string_lossy();
+            let description = args[6].to_string_lossy();
+            let account = args[7].to_string_lossy();
+            ctpatn01::agregar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                &code,
+                &description,
+                &account,
+                io::stdout().lock(),
+            )
+        }
+        ("modificar", 9) => {
+            let code = args[5].to_string_lossy();
+            let old_account = args[6].to_string_lossy();
+            let description = args[7].to_string_lossy();
+            let new_account = args[8].to_string_lossy();
+            ctpatn01::modificar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                &code,
+                &old_account,
+                &description,
+                &new_account,
+                io::stdout().lock(),
+            )
+        }
+        ("eliminar", 6) => {
+            let code = args[4].to_string_lossy();
+            let account = args[5].to_string_lossy();
+            ctpatn01::eliminar(
+                Path::new(&args[3]),
+                &code,
+                &account,
+                io::stdout().lock(),
+            )
+        }
+        ("consultar", 5) => {
+            let code = args[4].to_string_lossy();
+            ctpatn01::consultar(Path::new(&args[3]), &code, io::stdout().lock())
+        }
+        ("listar", 4 | 5) => {
+            let query = args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default();
+            ctpatn01::listar(Path::new(&args[3]), &query, io::stdout().lock())
+        }
+        _ => Err("usage: contable ctpatn01 crear | importar LEGACY_ITEMS.csv ACCOUNTS.csv | agregar ITEMS.csv ACCOUNTS.csv CODE DESCRIPTION ACCOUNT | modificar ITEMS.csv ACCOUNTS.csv CODE OLD_ACCOUNT DESCRIPTION NEW_ACCOUNT | eliminar ITEMS.csv CODE ACCOUNT | consultar ITEMS.csv CODE | listar ITEMS.csv [QUERY]".into()),
+    }
+}
+
 fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| index != 14 || args.len() != 17)
@@ -6470,6 +6537,8 @@ fn main() {
         emitir_ctfluj02(&args)
     } else if args.get(1).is_some_and(|command| command == "ctfluj03") {
         emitir_ctfluj03(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctpatn01") {
+        emitir_ctpatn01(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -6972,6 +7041,17 @@ fn main() {
         eprintln!(
             "       contable ctfluj03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- FLOW.csv ACTIVITIES.csv YYYY-MM MN|US conasev|318 acumulado|mes COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N) SHOW_CODES(S|N)"
         );
+        eprintln!("       contable ctpatn01 crear");
+        eprintln!("       contable ctpatn01 importar LEGACY_ITEMS.csv ACCOUNTS.csv");
+        eprintln!(
+            "       contable ctpatn01 agregar ITEMS.csv ACCOUNTS.csv CODE DESCRIPTION ACCOUNT"
+        );
+        eprintln!(
+            "       contable ctpatn01 modificar ITEMS.csv ACCOUNTS.csv CODE OLD_ACCOUNT DESCRIPTION NEW_ACCOUNT"
+        );
+        eprintln!("       contable ctpatn01 eliminar ITEMS.csv CODE ACCOUNT");
+        eprintln!("       contable ctpatn01 consultar ITEMS.csv CODE");
+        eprintln!("       contable ctpatn01 listar ITEMS.csv [QUERY]");
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
