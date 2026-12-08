@@ -1218,12 +1218,13 @@ reference fields; a missing linked voucher date is marked when the report uses
 document date for sorting. The manual lists four sort choices and the recovered
 interface exposes six; addition sort keys and printed layout remain partial.
 [ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
-sales archive from CTMOVI12 journal metadata. Its current supported subset is
-debit-side taxable sales in native currency; currency conversion, base
-recalculation, credit documents, other sales types, and exact legacy output
-remain open. [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches,
-and modifies this CSV archive. The recovered `VT_*` field declarations and
-document key are type, series, and number; edit parity remains unverified.
+sales archive from CTMOVI12 journal metadata. It supports debit-side taxable
+sales and external-sale subjournals; the latter place the stored base in
+`VT_*EXPO`. Currency conversion, base recalculation, credit documents,
+`EXONERADA`/`INAFECTA` sales types, and exact legacy output remain open.
+[ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
+this CSV archive. The recovered `VT_*` field declarations and document key are
+type, series, and number; edit parity remains unverified.
 [ctregv13.rs](../src/contabilidad/ctregv13.rs) prepares the 14.1 sales-register
 workpaper from that monthly CSV and supports the recovered five sort keys,
 document-date totals, subjournal summary, and selected currency.
