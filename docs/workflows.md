@@ -1402,8 +1402,52 @@ taxes, and ICBPER; exact legacy total and rate-selection formulas remain open.
 Supply the exchange rate in the entry CSV until its legacy date and rate-side
 selection are recovered. `modificar` takes an entry with the existing key;
 `eliminar` accepts the same rectified month, original subjournal, voucher,
-sequence type, and sequence as `consultar`. The CSV is marked partial and is
-not yet consumed by the PLE 8.1 generator.
+sequence type, and sequence as `consultar`. The CSV is marked partial. CTCPL533
+consumes state-9 rows for the supported portion of PLE 8.1.
+
+Generate a partial PLE 8.1 purchase register with CTCPL533:
+
+```sh
+contable ctcpl533 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN 20123456789 ./ple
+typst compile --root . --input data=./ple/LE20123456789202502000801000001111-review.csv \
+  --input month=2025-02 --input ruc=20123456789 \
+  reports/ctcpl533.typ purchase-ple-review.pdf
+```
+
+The command reads the CTREGC22 monthly archive, CTCPL530 state-9 additions, and
+the shared PLE voucher map. It emits a 42-field PLE 8.1 text file and a CSV
+review copy. The Typst report replaces the legacy spreadsheet review. The
+voucher map uses the columns documented under `ctple51` and supplies the CUO
+for each original voucher. The PLE metadata supplies a document-specific entry
+number because CTREGC27 does not preserve that field; CTCPL530 supplies it for
+correction rows.
+
+`purchase-ple-metadata.csv` makes archive fields that CTREGC27 does not store
+explicit. Its header is
+`voucher_date,subjournal,voucher,provider,document_type,document_number,currency,entry_number,base_field,state,exchange_rate,payment_method_indicator`.
+Each selected archive row needs one matching record. `base_field` is `14`,
+`16`, or `18` from SUNAT's Format 8.1 schema. `state` is `0`, `1`, `6`, or `7`
+and must match the document date and registration period. `entry_number` is the
+document-specific field 3 value and must be unique with its period and CUO.
+`exchange_rate` is required for US archive rows; CTCPL530 corrections use their
+stored rate. `payment_method_indicator` is blank or `1`.
+
+The generator maps MN to PEN and US to USD, uses the stored purchase base, IGV,
+unaffected value, ISC, total, and detraction fields, and rejects records whose
+stored total does not match those mapped fields. Ordinary archive rows must
+identify an RUC supplier and use a `SERIES-NUMBER` document number. They reject
+perceptions, DUA/DSI, credit/debit notes, and other values the monthly archive
+cannot map without more source fields. CTCPL530 additions carry the three
+taxable-base/IGV pairs and reference details and are emitted with state `9`.
+
+This is a partial generator based on the 42-field structure in [SUNAT RS
+108-2020, Anexo IV, Format 8.1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
+The archive classification and state are explicit metadata rather than values
+derived from unavailable legacy settings. Format 8.3, the COA-Sunat output,
+remaining document categories, exchange-rate selection, and exact CONCAR
+selection/output parity remain open. Validate the text with SUNAT's PLE before
+filing.
 
 Generate the non-cumulative monthly sales archive from CTMOVI12 sales vouchers
 with CTREGV11:

@@ -6,14 +6,24 @@ use std::{error::Error, io::Write, path::Path};
 
 pub(crate) const MONTH: usize = 2;
 pub(crate) const VOUCHER_DATE: usize = 5;
-pub(crate) const DOCUMENT_DATE: usize = 15;
 pub(crate) const SUBJOURNAL: usize = 6;
 pub(crate) const VOUCHER: usize = 7;
 pub(crate) const CURRENCY: usize = 9;
 pub(crate) const PROVIDER: usize = 10;
+pub(crate) const RUC: usize = 11;
+pub(crate) const PROVIDER_NAME: usize = 12;
 pub(crate) const DOCUMENT_TYPE: usize = 13;
 pub(crate) const DOCUMENT_NUMBER: usize = 14;
+pub(crate) const DOCUMENT_DATE: usize = 15;
+pub(crate) const DUE_DATE: usize = 16;
+pub(crate) const TAXABLE_BASE: usize = 17;
+pub(crate) const UNAFFECTED_BASE: usize = 18;
 pub(crate) const IGV_AMOUNT: usize = 20;
+pub(crate) const ISC_AMOUNT: usize = 21;
+pub(crate) const PERCEPTION_AMOUNT: usize = 22;
+pub(crate) const TOTAL_AMOUNT: usize = 23;
+pub(crate) const DEDUCTION_NUMBER: usize = 25;
+pub(crate) const DEDUCTION_DATE: usize = 26;
 pub(crate) const EXTERNAL_SERVICE_DOCUMENT_NUMBER: usize = 30;
 
 pub(crate) type Row = Vec<String>;

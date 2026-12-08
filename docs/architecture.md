@@ -1098,8 +1098,12 @@ validation remain open.
 [ctcpl530.rs](../src/contabilidad/ctcpl530.rs) maintains purchase PLE
 corrections with CSV CRUD operations. It derives the rectified period from the
 document date, accepts the reporting month explicitly, limits records to state
-9, and calculates a total from the stored purchase components. The legacy rate
-selection, amount formula, field mapping, and PLE 8.1 generator remain open.
+9, and calculates a total from the stored purchase components. Legacy rate
+selection and amount formula remain open. [ctcpl533.rs](../src/contabilidad/ctcpl533.rs)
+emits a partial PLE 8.1 text file and same-field CSV review from the CTREGC22
+archive plus CTCPL530 corrections. Archive rows require explicit PLE base
+classification and state metadata. Unsupported categories fail before output.
+The Typst review is available, while exact CONCAR parity remains open.
 [ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
 sales archive from CTMOVI12 journal metadata. Its current supported subset is
 debit-side taxable sales in native currency; currency conversion, base
