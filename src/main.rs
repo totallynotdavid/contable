@@ -3488,6 +3488,7 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv";
+const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
 const CTCOMCO1_USAGE: &str =
     "contable ctcomco1 JOURNAL YYYY-MM proveedor|documento|fecha|subdiario";
 
@@ -6657,6 +6658,15 @@ fn main() {
         ejecutar_ctmovf09(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi45" {
         ejecutar_ctmovi45(&args)
+    } else if args.len() == 8 && args[1] == "ctregc27" && args[2] == "generar" {
+        contabilidad::ctregc27::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5 && args[1] == "ctcomco1" {
         contabilidad::ctcomco1::emitir(
             Path::new(&args[2]),
@@ -6850,6 +6860,7 @@ fn main() {
         eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");
+        eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
         eprintln!("       {CTMOVI12_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
