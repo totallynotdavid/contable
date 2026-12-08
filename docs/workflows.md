@@ -5243,6 +5243,21 @@ cannot prove that a separate preview consolidation followed each earlier
 sequence. Run preview consolidation after registering each generated
 voucher. If December is definitively closed, reopen it before registering a
 generated template. The command does not update journal, state, or consolidation files.
+
+After definitive consolidation in December, check that the profit-and-loss
+accounts are zero in both currencies, as required by manual step 7:
+
+```sh
+contable asientos-cierre verificar-saldos \
+  periods.csv states.csv journal.csv accounts.csv rates.csv 2024-12 \
+  > closing-balance-errors.csv
+```
+
+The command requires December to be definitively consolidated and validates
+finalized vouchers through that month. It emits only accounts from code `60`
+onward with nonzero MN or US balances and exits with an error when any remain;
+a header-only CSV means the check passed. The manual's later definitive
+consolidation can use the same check after voucher 017.
 Its reversal and target-account calculation is a native rule: the manual does
 not specify generated-line ordering, aggregation across detail dimensions, or
 target metadata handling, and no populated legacy journal is available for
