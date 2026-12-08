@@ -3592,12 +3592,21 @@ does not specify which side to choose, so the native template makes that choice
 explicit. `C` reads its custom rate from `exchange_rate`. A blank
 `conversion_type` keeps the entered MN and US amounts. When conversion is
 selected, `mn_amount` must be nonzero and `us_amount` must be blank or zero.
-The command applies the same MN-per-US rate convention and cent rounding as
-the standard-with-conversion path, then removes the per-line rate fields from
-the registration template. It adds `voucher_conversion=S` when at least one
-line uses a conversion type, or `N` when every line is entered manually. The
-registrar stores this flag in the voucher state. It does not retain the rate or
-per-line conversion parameters; legacy calculation parity remains unverified.
+The command applies the same MN-per-US rate convention and cent rounding as the
+standard-with-conversion path. Its output retains each line's conversion type,
+resolved rate date, buy/sell/custom selection, and exact rate. For newly
+converted `M` and `V` lines, the rate date is the voucher date; for `F`, it is
+the selected rate date; for `C`, the date is blank. Copying a voucher retains
+the date and rate used for its original conversion. It adds
+`voucher_conversion=S` when at least one line
+uses a conversion type, or `N` when every line is entered manually. On
+registration, these per-line fields become journal detail columns, with blank
+values for existing journal rows and for later voucher lines without a
+per-line rate. Modifying a voucher with stored per-line rates requires those
+four columns in the input; `comprobantes copiar` retains them. The voucher
+state keeps the conversion flag and a source-currency marker when it can infer
+one, not the individual line rates. Legacy calculation and output parity remain
+unverified.
 
 `comprobantes agregar` updates only the journal CSV. `agregar-auto` updates the
 journal and numbering CSVs. Neither command updates voucher state. Use

@@ -281,12 +281,9 @@ pub fn convertir_detalle(
         _ => "",
     };
 
-    let metadata = [conversion_type, rate_date, rate_selection, exchange_rate];
     let mut output_headers = csv::StringRecord::new();
-    for (index, header) in headers.iter().enumerate() {
-        if !metadata.contains(&index) {
-            output_headers.push_field(header);
-        }
+    for header in &headers {
+        output_headers.push_field(header);
     }
     output_headers.push_field("voucher_conversion");
     output_headers.push_field("voucher_source_currency");
@@ -298,7 +295,7 @@ pub fn convertir_detalle(
         let mut us = super::optional_cents(&row[us_amount])
             .map_err(|error| format!("row {}: invalid us_amount: {error}", index + 2))?;
         let custom_rate = &row[exchange_rate];
-        let conversion_rate = match &row[conversion_type] {
+        let (conversion_rate, resolved_metadata) = match &row[conversion_type] {
             "" => {
                 if [rate_date, rate_selection, exchange_rate]
                     .iter()
@@ -310,7 +307,7 @@ pub fn convertir_detalle(
                     )
                     .into());
                 }
-                None
+                (None, None)
             }
             "M" | "V" => {
                 if !row[rate_date].is_empty()
@@ -323,11 +320,14 @@ pub fn convertir_detalle(
                     )
                     .into());
                 }
-                Some(rate_diaria(tasas, &row[date], &row[conversion_type])?)
+                let (rate, metadata) = rate_diaria(tasas, &row[date], &row[conversion_type])?;
+                (Some(rate), Some(metadata))
             }
             "F" => {
                 if custom_rate.is_empty() {
-                    Some(rate_fecha(tasas, &row[rate_date], &row[rate_selection])?)
+                    let (rate, metadata) =
+                        rate_fecha(tasas, &row[rate_date], &row[rate_selection])?;
+                    (Some(rate), Some(metadata))
                 } else {
                     return Err(format!(
                         "row {}: F conversion cannot include a custom rate",
@@ -342,7 +342,8 @@ pub fn convertir_detalle(
                         format!("row {}: C conversion uses a custom rate only", index + 2).into(),
                     );
                 }
-                Some(rate_especial(custom_rate)?)
+                let (rate, metadata) = rate_especial(custom_rate)?;
+                (Some(rate), Some(metadata))
             }
             _ => {
                 return Err(format!(
@@ -377,10 +378,31 @@ pub fn convertir_detalle(
         }
         let mut output_row = csv::StringRecord::new();
         for (column_index, _) in headers.iter().enumerate() {
-            if metadata.contains(&column_index) {
-                continue;
-            }
-            if column_index == mn_amount {
+            if column_index == conversion_type {
+                output_row.push_field(
+                    resolved_metadata
+                        .as_ref()
+                        .map_or(&row[column_index], |metadata| &metadata.kind),
+                );
+            } else if column_index == rate_date {
+                output_row.push_field(
+                    resolved_metadata
+                        .as_ref()
+                        .map_or(&row[column_index], |metadata| &metadata.date),
+                );
+            } else if column_index == rate_selection {
+                output_row.push_field(
+                    resolved_metadata
+                        .as_ref()
+                        .map_or(&row[column_index], |metadata| &metadata.selection),
+                );
+            } else if column_index == exchange_rate {
+                output_row.push_field(
+                    resolved_metadata
+                        .as_ref()
+                        .map_or(&row[column_index], |metadata| &metadata.rate),
+                );
+            } else if column_index == mn_amount {
                 output_row.push_field(&money(mn));
             } else if column_index == us_amount {
                 output_row.push_field(&money(us));
@@ -396,26 +418,61 @@ pub fn convertir_detalle(
     Ok(())
 }
 
-fn rate_diaria(tasas: &Path, fecha: &str, tipo: &str) -> Result<i128, Box<dyn Error>> {
+fn rate_diaria(
+    tasas: &Path,
+    fecha: &str,
+    tipo: &str,
+) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
     let seleccion = match tipo {
         "M" => "buy",
         "V" => "sell",
         _ => return Err("daily conversion type must be M or V".into()),
     };
     let rate = tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion)?;
-    tipo_cambio::rate_units(&rate)
+    let units = tipo_cambio::rate_units(&rate)?;
+    Ok((
+        units,
+        ConversionMetadata {
+            kind: tipo.to_owned(),
+            rate,
+            date: fecha.to_owned(),
+            selection: seleccion.to_owned(),
+        },
+    ))
 }
 
-fn rate_fecha(tasas: &Path, fecha: &str, seleccion: &str) -> Result<i128, Box<dyn Error>> {
+fn rate_fecha(
+    tasas: &Path,
+    fecha: &str,
+    seleccion: &str,
+) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
     if !matches!(seleccion, "buy" | "sell") {
         return Err("rate selection must be buy or sell".into());
     }
     let rate = tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion)?;
-    tipo_cambio::rate_units(&rate)
+    let units = tipo_cambio::rate_units(&rate)?;
+    Ok((
+        units,
+        ConversionMetadata {
+            kind: "F".to_owned(),
+            rate,
+            date: fecha.to_owned(),
+            selection: seleccion.to_owned(),
+        },
+    ))
 }
 
-fn rate_especial(tasa: &str) -> Result<i128, Box<dyn Error>> {
-    tipo_cambio::rate_units(tasa)
+fn rate_especial(tasa: &str) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
+    let units = tipo_cambio::rate_units(tasa)?;
+    Ok((
+        units,
+        ConversionMetadata {
+            kind: "C".to_owned(),
+            rate: tasa.to_owned(),
+            date: String::new(),
+            selection: "custom".to_owned(),
+        },
+    ))
 }
 
 pub(crate) fn convert_amount(
