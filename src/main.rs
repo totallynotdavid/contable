@@ -4636,6 +4636,14 @@ const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SU
 const CTCOPI07_USAGE: &str =
     "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
 const CTCOPI07_REPLACE_USAGE: &str = "contable ctcopi07 reemplazar TEMPLATE.csv CHANGES.csv";
+const PLAN_CUENTAS_SUNAT_USAGE: &str = "contable plan-cuentas-sunat inicializar|importar|listar|ordenar|buscar|consultar|agregar|modificar|eliminar ...";
+const PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE: &str =
+    "contable plan-cuentas-sunat asignaciones inicializar|asignar|listar|eliminar ...";
+const PLAN_CUENTAS_SUNAT_ASSIGN_USAGE: &str = "contable plan-cuentas-sunat asignaciones asignar COMPANY_ACCOUNTS SUNAT_ACCOUNTS ASSIGNMENTS COMPANY_CODE SUNAT_CODE";
+const PLAN_CUENTAS_SUNAT_LIST_ASSIGNMENTS_USAGE: &str =
+    "contable plan-cuentas-sunat asignaciones listar COMPANY_ACCOUNTS SUNAT_ACCOUNTS ASSIGNMENTS";
+const PLAN_CUENTAS_SUNAT_DELETE_ASSIGNMENT_USAGE: &str =
+    "contable plan-cuentas-sunat asignaciones eliminar ASSIGNMENTS COMPANY_CODE";
 const DOCUMENTOS_ANTIGUEDAD_USAGE: &str = "contable documentos antiguedad STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES CUTOFF cobrar|pagar MN|US vencidos|por-vencer|ambos ANNEX_START ANNEX_END nombre|cuenta resumen|detalle [COST_CENTERS|-]";
 const DOCUMENTOS_VENCIMIENTO_USAGE: &str = "contable documentos por-vencimiento STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF cobrar|pagar ANNEX_TYPE|- ANNEX_START ANNEX_END DUE_DATE_START DUE_DATE_END [COST_CENTERS|-]";
 const CTVENC02_USAGE: &str = "contable ctvenc02 STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF MN|US mensual|trimestral|anual detalle|resumen cliente|cuenta|cuenta-cliente ANNEX_START ANNEX_END DAYS|- [COST_CENTERS|-]";
@@ -6469,6 +6477,46 @@ fn main() {
             Some(payment_program_context(&args, 16)),
             io::stdout().lock(),
         )
+    } else if args.len() == 4
+        && args[1] == "plan-cuentas-sunat"
+        && args[2] == "asignaciones"
+        && args[3] == "inicializar"
+    {
+        contabilidad::plan_cuentas_sunat::inicializar_asignaciones(io::stdout().lock())
+    } else if args.len() == 9
+        && args[1] == "plan-cuentas-sunat"
+        && args[2] == "asignaciones"
+        && args[3] == "asignar"
+    {
+        contabilidad::plan_cuentas_sunat::asignar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "plan-cuentas-sunat"
+        && args[2] == "asignaciones"
+        && args[3] == "listar"
+    {
+        contabilidad::plan_cuentas_sunat::listar_asignaciones(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6
+        && args[1] == "plan-cuentas-sunat"
+        && args[2] == "asignaciones"
+        && args[3] == "eliminar"
+    {
+        contabilidad::plan_cuentas_sunat::desasignar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "plan-cuentas-sunat" && args[2] == "inicializar" {
         contabilidad::plan_cuentas_sunat::inicializar(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "plan-cuentas-sunat" && args[2] == "importar" {
@@ -7903,9 +7951,11 @@ fn main() {
         eprintln!(
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
         );
-        eprintln!(
-            "       contable plan-cuentas-sunat inicializar|importar|listar|ordenar|buscar|consultar|agregar|modificar|eliminar ..."
-        );
+        eprintln!("       {PLAN_CUENTAS_SUNAT_USAGE}");
+        eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE}");
+        eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGN_USAGE}");
+        eprintln!("       {PLAN_CUENTAS_SUNAT_LIST_ASSIGNMENTS_USAGE}");
+        eprintln!("       {PLAN_CUENTAS_SUNAT_DELETE_ASSIGNMENT_USAGE}");
         eprintln!(
             "       contable elementos-costo JOURNAL ACCOUNTS COST_CENTERS MN|US ACCOUNT_START ACCOUNT_END S|N"
         );
