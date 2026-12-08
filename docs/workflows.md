@@ -2998,9 +2998,30 @@ situation, and the match result. Currency comes from `bank-accounts.csv`; the
 bank range is inclusive. The manual specifies these filters and the pending
 document comparison, but not a period rule or output layout. Selecting the
 latest run per bank and the CSV/Typst layout are native behavior, so legacy
-period selection and visual parity remain unverified. `Pendientes por Rubro`
-is a separate manual report and still needs the Table 16 category assignment
-workflow.
+period selection and visual parity remain unverified.
+
+`Pendientes por Rubro` groups the selected banks' latest pending rows using
+Table 16:
+
+```sh
+contable conciliacion reportes pendientes-rubro \
+  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+  > pending-by-rubric.csv
+typst compile --root / \
+  --input data=/path/to/pending-by-rubric.csv \
+  --input currency=MN --input bank-start=011 --input bank-end=099 \
+  reports/pendientes-rubro.typ pending-by-rubric.pdf
+```
+
+The report assigns pending cheques, debit notes, and credits/deliveries to the
+corresponding Table 16 rubros. It also maps extorno abono/cargo rows to the
+matching canceled-note rubros. The CSV retains the comparison source, statement
+situation, movement date, and any stored accounting document date, and keeps
+debit and credit separate. The comparison history does not preserve the
+original description or rubric assignment, and cannot distinguish canceled
+cheques (012) or manual regularizations (092). The latest-run choice, category
+mapping for exceptional cases, and printed layout remain unverified; the Typst
+report marks these gaps.
 
 List accumulated bank-accounting movements with their latest definitive
 reconciliation situation:
