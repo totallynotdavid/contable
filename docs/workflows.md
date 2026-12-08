@@ -1585,7 +1585,7 @@ typst compile --root / --input data=sales-by-customer.csv \
 Provide one CTREGV12 monthly archive for each month in the inclusive range, in
 month order. The report uses the selected currency's persisted monthly total
 and makes one row per customer key. It groups by annex type and code, then
-falls back to RUC, case-insensitive name, or document identity when those
+falls back to RUC, lowercased name, or document identity when those
 fields are missing. It fills months with no activity with zero and shows a
 period total. These grouping and layout choices are native behavior: the
 manual does not specify the comparison key or printed columns, and no

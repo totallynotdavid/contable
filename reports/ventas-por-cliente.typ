@@ -33,11 +33,18 @@
 }
 #let expected-month-count = (int(end-month.slice(0, 4)) - int(start-month.slice(0, 4))) * 12 + int(end-month.slice(5, 7)) - int(start-month.slice(5, 7)) + 1
 #if month-headings.len() != expected-month-count { panic("Monthly columns must cover every selected month") }
+#let pad-year = year => {
+  let value = str(year)
+  if value.len() == 1 { "000" + value }
+  else if value.len() == 2 { "00" + value }
+  else if value.len() == 3 { "0" + value }
+  else { value }
+}
 #let next-month = month => {
   let year = int(month.slice(0, 4))
   let number = int(month.slice(5, 7))
   if number == 12 {
-    str(year + 1) + "-01"
+    pad-year(year + 1) + "-01"
   } else {
     let next-number = number + 1
     let suffix = if next-number < 10 { "0" + str(next-number) } else { str(next-number) }

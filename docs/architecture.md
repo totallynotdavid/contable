@@ -1136,8 +1136,8 @@ variant. The recovered form shares CTREGV13 handlers but changes its caption
 and output-layout branch; exact printed parity remains unverified.
 [ventas_por_cliente.rs](../src/contabilidad/ventas_por_cliente.rs) compares a
 selected month range from ordered CTREGV12 archives by the recorded currency
-total. It groups by annex type and code, then uses RUC, normalized customer
-name, or the document key when those fields are missing. Its dynamic-month CSV
+total. It groups by annex type and code, then uses RUC, lowercased name, or the
+document key when those fields are missing. Its dynamic-month CSV
 and [Typst template](../reports/ventas-por-cliente.typ) are native workpapers;
 customer grouping, totals selection, and legacy layout remain unverified.
 [ctplec22.rs](../src/contabilidad/ctplec22.rs) combines the selected monthly
