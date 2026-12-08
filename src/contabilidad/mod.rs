@@ -78,6 +78,8 @@ pub mod ctdocu18;
 pub mod ctdocu21;
 pub(crate) mod ctdocu_saldos;
 pub mod ctfact;
+pub mod ctfluj01;
+pub mod ctfluj02;
 pub mod ctgraf01;
 pub mod ctgyp03;
 pub mod ctgyp13;

@@ -2203,6 +2203,146 @@ fn emitir_ctregb04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctfluj01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctfluj01;
+
+    let section = args
+        .get(2)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    let operation = args
+        .get(3)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    match (section, operation, args.len()) {
+        ("actividades", "importar", 5) => {
+            ctfluj01::importar_actividades(Path::new(&args[4]), io::stdout().lock())
+        }
+        ("rubros", "crear", 4) => ctfluj01::crear(io::stdout().lock()),
+        ("rubros", "importar", 8) => ctfluj01::importar_rubros(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        ),
+        ("rubros", "agregar", 10) => {
+            let code = args[6].to_string_lossy();
+            let name = args[7].to_string_lossy();
+            let activity = args[8].to_string_lossy();
+            let sign = args[9].to_string_lossy();
+            ctfluj01::agregar(
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                &code,
+                &name,
+                &activity,
+                &sign,
+                io::stdout().lock(),
+            )
+        }
+        ("rubros", "modificar", 10) => {
+            let code = args[6].to_string_lossy();
+            let name = args[7].to_string_lossy();
+            let activity = args[8].to_string_lossy();
+            let sign = args[9].to_string_lossy();
+            ctfluj01::modificar(
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                &code,
+                &name,
+                &activity,
+                &sign,
+                io::stdout().lock(),
+            )
+        }
+        ("rubros", "eliminar", 6) => {
+            let code = args[5].to_string_lossy();
+            ctfluj01::eliminar(Path::new(&args[4]), &code, io::stdout().lock())
+        }
+        ("rubros", "listar", 7 | 8) => {
+            let order = args[6].to_string_lossy();
+            let query = args
+                .get(7)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default();
+            ctfluj01::listar(
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                &order,
+                &query,
+                io::stdout().lock(),
+            )
+        }
+        ("rubros", "consultar", 7) => {
+            let code = args[6].to_string_lossy();
+            ctfluj01::consultar(
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                &code,
+                io::stdout().lock(),
+            )
+        }
+        _ => Err("usage: contable ctfluj01 actividades importar TABLE_GENERAL.csv | rubros crear | rubros importar RUBRICS.csv RUBRIC_AREAS.csv ACTIVITIES.csv AREAS.csv | rubros agregar|modificar FLOW.csv ACTIVITIES.csv CODE NAME ACTIVITY SIGN | rubros eliminar FLOW.csv CODE | rubros listar FLOW.csv ACTIVITIES.csv codigo|descripcion [QUERY] | rubros consultar FLOW.csv ACTIVITIES.csv CODE".into()),
+    }
+}
+
+fn emitir_ctfluj02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctfluj02;
+
+    let section = args
+        .get(2)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    let operation = args
+        .get(3)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    match (section, operation, args.len()) {
+        ("areas", "asignar", 8 | 9) => {
+            let rubric = args[6].to_string_lossy();
+            let area = args[7].to_string_lossy();
+            let description = args.get(8).map(|value| value.to_string_lossy());
+            ctfluj02::asignar(
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                &rubric,
+                &area,
+                description.as_deref(),
+                io::stdout().lock(),
+            )
+        }
+        ("areas", "modificar", 9) => {
+            let rubric = args[6].to_string_lossy();
+            let area = args[7].to_string_lossy();
+            let description = args[8].to_string_lossy();
+            ctfluj02::modificar(
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                &rubric,
+                &area,
+                &description,
+                io::stdout().lock(),
+            )
+        }
+        ("areas", "eliminar", 7) => {
+            let rubric = args[5].to_string_lossy();
+            let area = args[6].to_string_lossy();
+            ctfluj02::eliminar(
+                Path::new(&args[4]),
+                &rubric,
+                &area,
+                io::stdout().lock(),
+            )
+        }
+        ("areas", "listar", 6) => {
+            let rubric = args[5].to_string_lossy();
+            ctfluj02::listar(Path::new(&args[4]), &rubric, io::stdout().lock())
+        }
+        _ => Err("usage: contable ctfluj02 areas asignar FLOW.csv AREAS.csv RUBRIC AREA [DESCRIPTION] | areas modificar FLOW.csv AREAS.csv RUBRIC AREA DESCRIPTION | areas eliminar FLOW.csv RUBRIC AREA | areas listar FLOW.csv RUBRIC".into()),
+    }
+}
+
 fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| index != 14 || args.len() != 17)
@@ -6281,6 +6421,10 @@ fn main() {
         emitir_ctregb03(&args)
     } else if args.len() == 15 && args[1] == "ctregb04" {
         emitir_ctregb04(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctfluj01") {
+        emitir_ctfluj01(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctfluj02") {
+        emitir_ctfluj02(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -6759,6 +6903,27 @@ fn main() {
         eprintln!(
             "       contable ctregb04 STATES JOURNAL ACCOUNTS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- YYYY-MM ACCOUNT_START ACCOUNT_END MN|US|XX principal|movimientos|ambas 1|2 S|N"
         );
+        eprintln!("       contable ctfluj01 actividades importar TABLE_GENERAL.csv");
+        eprintln!("       contable ctfluj01 rubros crear");
+        eprintln!(
+            "       contable ctfluj01 rubros importar RUBRICS.csv RUBRIC_AREAS.csv ACTIVITIES.csv AREAS.csv"
+        );
+        eprintln!(
+            "       contable ctfluj01 rubros agregar|modificar FLOW.csv ACTIVITIES.csv CODE NAME ACTIVITY SIGN"
+        );
+        eprintln!("       contable ctfluj01 rubros eliminar FLOW.csv CODE");
+        eprintln!(
+            "       contable ctfluj01 rubros listar FLOW.csv ACTIVITIES.csv codigo|descripcion [QUERY]"
+        );
+        eprintln!("       contable ctfluj01 rubros consultar FLOW.csv ACTIVITIES.csv CODE");
+        eprintln!(
+            "       contable ctfluj02 areas asignar FLOW.csv AREAS.csv RUBRIC AREA [DESCRIPTION]"
+        );
+        eprintln!(
+            "       contable ctfluj02 areas modificar FLOW.csv AREAS.csv RUBRIC AREA DESCRIPTION"
+        );
+        eprintln!("       contable ctfluj02 areas eliminar FLOW.csv RUBRIC AREA");
+        eprintln!("       contable ctfluj02 areas listar FLOW.csv RUBRIC");
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
