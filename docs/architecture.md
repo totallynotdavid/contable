@@ -1134,6 +1134,12 @@ income register through its legacy module name and reuses the CTREGV13 archive,
 sort, and total logic. [ctregv33.typ](../reports/ctregv33.typ) presents that
 variant. The recovered form shares CTREGV13 handlers but changes its caption
 and output-layout branch; exact printed parity remains unverified.
+[ventas_por_cliente.rs](../src/contabilidad/ventas_por_cliente.rs) compares a
+selected month range from ordered CTREGV12 archives by the recorded currency
+total. It groups by annex type and code, then uses RUC, normalized customer
+name, or the document key when those fields are missing. Its dynamic-month CSV
+and [Typst template](../reports/ventas-por-cliente.typ) are native workpapers;
+customer grouping, totals selection, and legacy layout remain unverified.
 [ctplec22.rs](../src/contabilidad/ctplec22.rs) combines the selected monthly
 sales archive with CTCPL510 records for the declaration month. It preserves
 source rows, recovered document sort keys, combined date/subjournal/grand totals,
