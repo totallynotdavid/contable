@@ -1,7 +1,7 @@
 use crate::{contabilidad::comprobantes::valid_date, vouchers::column};
 use std::{collections::HashSet, error::Error, io::Write, path::Path};
 
-type Rate = (String, String, String, String);
+pub(crate) type Rate = (String, String, String, String);
 pub(crate) const RATE_SCALE: i128 = 10_000_000;
 
 fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
@@ -31,6 +31,19 @@ fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
         ));
     }
     Ok(values)
+}
+
+pub(crate) fn rates_for_month(path: &Path, month: &str) -> Result<Vec<Rate>, Box<dyn Error>> {
+    let first_day = format!("{month}-01");
+    if month.len() != 7 || !valid_date(&first_day) {
+        return Err("month must be YYYY-MM".into());
+    }
+    let mut selected: Vec<_> = rates(path)?
+        .into_iter()
+        .filter(|rate| rate.0.starts_with(month))
+        .collect();
+    selected.sort_by(|left, right| (&left.0, &left.1).cmp(&(&right.0, &right.1)));
+    Ok(selected)
 }
 
 fn validate(date: &str, currency: &str, buy: &str, sell: &str) -> Result<(), Box<dyn Error>> {

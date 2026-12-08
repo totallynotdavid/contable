@@ -927,6 +927,21 @@ external-sale rows. CTPDB02 does not generate the official PDB text file or
 convert US amounts to soles. Document serialization, legacy ordering, and
 printed parity remain open.
 
+Prepare the monthly PDB exchange-rate review for CTPDB04:
+
+```sh
+contable ctpdb04 rates.csv 2025-01 20100017491 > pdb-tipo-cambio.csv
+typst compile --root . --input data=pdb-tipo-cambio.csv \
+  reports/ctpdb04.typ pdb-tipo-cambio.pdf
+```
+
+The command selects stored `US` rates whose dates fall in the requested month,
+orders them by date, and records the filename `{RUC}.tc`. The CSV and Typst
+output preserve the stored purchase and sale values. They are review files,
+not the official PDB import: the manual identifies the monthly selection and
+filename, but the `.tc` record serialization has not been verified. The
+normalized rate CSV also omits the legacy maintenance date `XDATE`.
+
 Emit a partial, readable §7.7.4.1 purchase-register workpaper with CTREGC23:
 
 ```sh

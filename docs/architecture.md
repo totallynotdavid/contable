@@ -86,6 +86,11 @@ comes from `USER` or `USERNAME`, falling back to `unknown`; exact legacy audit
 semantics remain unverified. The consolidation path checks the
 rate table through [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before
 it writes period state. That module owns rate lookup and daily rate reporting.
+[ctpdb04.rs](../src/contabilidad/ctpdb04.rs) selects monthly US rates through
+that module and writes a partial PDB review workpaper. The
+[CTPDB04 Typst report](../reports/ctpdb04.typ) renders the rates and records
+the expected `{RUC}.tc` name. It does not serialize the official `.tc` file;
+the record layout remains unverified.
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
 the contributing months and derives account balances from finalized journal
 rows on demand. It writes a cumulative CSV for the requested month and does not
