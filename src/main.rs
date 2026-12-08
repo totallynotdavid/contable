@@ -5579,6 +5579,24 @@ fn main() {
         contabilidad::honorarios::inicializar(io::stdout().lock())
     } else if args.len() == 4
         && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "inicializar"
+    {
+        contabilidad::honorarios_plame::inicializar(io::stdout().lock())
+    } else if args.len() == 8
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "generar"
+    {
+        contabilidad::honorarios_plame::generar(
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 4
+        && args[1] == "honorarios"
         && args[2] == "tarifas"
         && args[3] == "inicializar"
     {
@@ -7387,6 +7405,9 @@ fn main() {
         eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");
         eprintln!(
             "       contable honorarios inicializar | contable honorarios tarifas inicializar | contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE | contable honorarios eliminar SETTINGS.csv SECTION CODE | contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY] | contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv | contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
+        );
+        eprintln!(
+            "       contable honorarios plame inicializar | contable honorarios plame generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
         );
         eprintln!(
             "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"

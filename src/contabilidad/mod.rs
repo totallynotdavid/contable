@@ -172,6 +172,7 @@ pub mod ganancias_perdidas_historico_ajustado;
 pub mod ganancias_perdidas_mes_acumulado;
 pub mod honorarios;
 pub mod honorarios_pensiones;
+pub mod honorarios_plame;
 mod libro_inventarios_auxiliares;
 pub mod libro_mayor;
 pub mod libro_mayor_bimoneda;
