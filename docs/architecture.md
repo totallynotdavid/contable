@@ -380,8 +380,15 @@ writes the remaining journal and status rows to separate new files. It verifies
 finalized details before removing them. Its `registrar` and `registrar-auto`
 commands validate a new voucher and add its pending status row while writing
 the merged journal and updated statuses to separate new files. The automatic
-command also advances the numbering CSV. Voucher add, modification, and
-registration commands require the
+command also advances the numbering CSV. The
+[carga_csv.rs](../src/contabilidad/comprobantes/carga_csv.rs) child replaces
+the manual's Excel batch loader with a CSV template for its B–AK fields. It
+validates a complete voucher batch in memory before writing new journal, state,
+and optional numbering files. It supports retained or generated voucher
+numbers and the existing M/V/C/F rate conversion path. The legacy sheet omits
+the buy/sell side for F conversion, so the CSV adds an explicit selection field;
+table checks and exact import parity remain partial. Voucher add, modification,
+and registration commands require the
 Table 02 catalog and reject unknown subjournal codes. Its `copiar` command
 selects source detail by date, subjournal, and voucher, then emits a bimonetary
 registration template with the same currency amounts and a new date. An
