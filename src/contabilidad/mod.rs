@@ -201,5 +201,6 @@ pub mod tablas_generales;
 pub mod tipo_cambio;
 pub mod tipos_documento;
 pub mod tipos_pago_programa;
+pub mod transferencia_configuracion;
 pub mod transferencias;
 pub mod ventas_por_cliente;
