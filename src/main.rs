@@ -3659,6 +3659,10 @@ const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(
 const CTREGC38_USAGE: &str =
     "contable ctregc38 JOURNAL.csv ACCOUNTS.csv AREAS.csv YYYY-MM MN|US AREA_FROM AREA_TO";
 const CTREGC44_USAGE: &str = "contable ctregc44 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
+const CTREGC45_USAGE: &str = concat!(
+    "contable ctregc45 preparar ARCHIVE.csv YYYY-MM\n",
+    "       contable ctregc45 emitir ARCHIVE.csv REINTEGRO.csv YYYY-MM MN|US",
+);
 const CTREGC28_USAGE: &str = concat!(
     "contable ctregc28 preparar ARCHIVE.csv YYYY-MM\n",
     "       contable ctregc28 emitir ARCHIVE.csv DUA_RECLASSIFICATION.csv YYYY-MM MN|US ORDER(1-6)",
@@ -3733,6 +3737,23 @@ fn ejecutar_ctregc28(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             io::stdout().lock(),
         ),
         _ => Err(CTREGC28_USAGE.into()),
+    }
+}
+
+fn ejecutar_ctregc45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 5) if command == "preparar" => {
+            contabilidad::ctregc45::preparar(Path::new(&args[3]), &text(4), io::stdout().lock())
+        }
+        (Some(command), 7) if command == "emitir" => contabilidad::ctregc45::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTREGC45_USAGE.into()),
     }
 }
 
@@ -6983,6 +7004,8 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctregc45" {
+        ejecutar_ctregc45(&args)
     } else if args.len() >= 3 && args[1] == "ctregc28" {
         ejecutar_ctregc28(&args)
     } else if args.len() >= 3 && args[1] == "ctregc22" {
@@ -7185,6 +7208,7 @@ fn main() {
         eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC38_USAGE}");
         eprintln!("       {CTREGC44_USAGE}");
+        eprintln!("       {CTREGC45_USAGE}");
         eprintln!("       {CTREGC28_USAGE}");
         eprintln!("{CTREGC22_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
