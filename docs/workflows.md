@@ -133,8 +133,34 @@ CTFLUJ02 validates an assigned area against the imported Table 26 catalog and
 uses its name as the initial description. The description can then be edited.
 The recovered legacy area-assignment record contains the rubric and area
 codes, so import initializes descriptions from Table 26; edits made only in the
-legacy screen cannot be recovered from those fields. The cash-flow report
-(CTFLUJ03) is not implemented yet, and no report parity claim is made.
+legacy screen cannot be recovered from those fields.
+
+## Emit the cash-flow report
+
+Emit the CTFLUJ03 report as a CSV workpaper, then render it with Typst:
+
+```sh
+contable ctfluj03 STATES.csv JOURNAL.csv ACCOUNTS.csv - - - \
+  cashflow.csv cashflow-activities.csv \
+  2025-12 MN conasev acumulado "Company S.A." "Company Completo S.A." S S \
+  > ctfluj03.csv
+typst compile --input data=ctfluj03.csv reports/ctfluj03.typ ctfluj03.pdf
+```
+
+The report validates vouchers through the selected month and groups journal
+lines by the account's `PVAREA` setting and its configured rubric-area links.
+`mes` selects only the requested month; `acumulado` selects January through
+that month. It filters by currency and records the selected report format,
+company-name options, and rubric-code option in the workpaper. Both format
+choices currently use the same interim Typst layout. The report shows gross
+debit and credit by rubric and activity. Rubrics ending in `00` are headings;
+rubrics ending in `99` show gross totals for matching detail rubrics. The manual
+defines `2001` as the sum of activities P, V, and F, but Contable leaves it
+uncalculated because it does not yet derive the net activity amounts. The
+opening cash (`2101B`) and inflation result (`2101G`/recovered alias `2201G`)
+also remain blank until the Table 10/11 mapping and legacy accumulator behavior
+are recovered. The Typst output marks these limits and does not claim legacy
+calculation or layout parity.
 
 CTAREA01 reports gross debit and credit movements by area. The manual's
 income/expense account mapping and CTAREA01 screen behavior remain open.
