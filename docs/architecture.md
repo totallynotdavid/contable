@@ -480,7 +480,8 @@ This is a native calculation; the manual and empty sample journal do not
 establish exact legacy aggregation or line ordering. `X` operation sequences
 are not generated.
 [asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
-documented prerequisites for an opening entry. It checks prior December's
+documented prerequisites for an opening entry. It requires prior-year journal
+data and checks prior December's
 definitive consolidation, repeats consolidation checks for every month with
 records through December, checks account-code continuity, and requires an open
 target month. It rejects nonzero closing balances on accounts outside the

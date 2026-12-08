@@ -349,9 +349,15 @@ fn validar_saldos_de_cierre(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let mut balances = BTreeMap::new();
+    let prior_year = &prior_month[..4];
+    let mut has_prior_year_data = false;
     for row in reader.records() {
         let row = row?;
-        if &row[date][..7] > prior_month {
+        let row_date = &row[date];
+        if row_date.get(..4) == Some(prior_year) {
+            has_prior_year_data = true;
+        }
+        if &row_date[..7] > prior_month {
             continue;
         }
         let account_code = &row[account];
@@ -368,6 +374,9 @@ fn validar_saldos_de_cierre(
         *balance = balance
             .checked_add(signed)
             .ok_or("opening balance overflow")?;
+    }
+    if !has_prior_year_data {
+        return Err(format!("prior year {prior_year} has no journal entries").into());
     }
     for ((account, currency), balance) in balances {
         if balance == 0 {

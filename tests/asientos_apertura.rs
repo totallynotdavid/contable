@@ -592,3 +592,57 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
 
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn rejects_opening_when_the_prior_year_has_no_journal_entries() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-apertura-empty-prior-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let prior_periods = dir.join("prior-periods.csv");
+    let prior_states = dir.join("prior-states.csv");
+    let prior_journal = dir.join("prior-journal.csv");
+    let prior_accounts = dir.join("prior-accounts.csv");
+    let prior_rates = dir.join("prior-rates.csv");
+    let current_periods = dir.join("current-periods.csv");
+    let current_accounts = dir.join("current-accounts.csv");
+    fs::write(&prior_periods, "month,status\n2024-12,D\n").unwrap();
+    fs::write(
+        &prior_states,
+        "date,subjournal,voucher,status,finalized_hash\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_journal,
+        "date,subjournal,voucher,currency,account,side,amount\n",
+    )
+    .unwrap();
+    fs::write(&prior_accounts, "code,name,type\n101,Cash,A\n").unwrap();
+    fs::write(&prior_rates, "date,currency,buy,sell\n").unwrap();
+    fs::write(&current_periods, "month,status\n").unwrap();
+    fs::write(&current_accounts, "code,name,type\n101,Cash,A\n").unwrap();
+
+    let result = run_opening(
+        &prior_periods,
+        &prior_states,
+        &prior_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        "2025-01-01",
+    );
+    assert!(!result.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&result.stderr).trim(),
+        "contable: prior year 2024 has no journal entries"
+    );
+    assert!(result.stdout.is_empty());
+
+    fs::remove_dir_all(dir).unwrap();
+}

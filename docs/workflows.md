@@ -5075,7 +5075,8 @@ contable asientos-apertura validar \
   > opening-plan.csv
 ```
 
-The command requires prior December to be definitively consolidated. It repeats
+The command requires at least one journal entry in the prior fiscal year, as
+well as a definitively consolidated prior December (§5.14.1, p.177). It repeats
 the consolidation checks for every month with journal or status records through
 December, including finalized, balanced vouchers, matching details and hashes,
 and that month's first-day US rate. It requires the prior and current charts to
