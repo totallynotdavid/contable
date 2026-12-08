@@ -1711,6 +1711,22 @@ any row, its detail amounts and totals remain blank. The manual lists a sixth
 sort key, but its definition is not recovered. The exact columns, totals, and
 printed layout remain partial.
 
+Emit the small-format export sales register with CTREGV20:
+
+```sh
+contable ctregv20 sales-register.csv 2025-03 MN 2 S "Example Company" \
+  > sales-export-small.csv
+typst compile --root / --input data=sales-export-small.csv \
+  reports/ctregv20.typ sales-export-small.pdf
+```
+
+Choose currency `MN` or `US` and one of the five recovered sort keys. Date
+totals require order `2`. The compact workpaper preserves the archive's stored
+export amount and total, but the manual does not define CTREGV20's exact columns
+or which rows qualify as exports. It therefore retains the monthly source rows
+without claiming export-only selection. CSV and Typst are the supported outputs;
+the legacy print, screen, text, and spreadsheet formats remain unimplemented.
+
 Emit the standard sales and income register through CTREGV33:
 
 ```sh

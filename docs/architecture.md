@@ -1194,6 +1194,13 @@ separate, groups optional totals by document date, and leaves a currency total
 blank when any row lacks that currency. Its CSV and
 [Typst template](../reports/ctregv18.typ) implement the five recovered sort
 keys; the manual's sixth key and exact printed layout remain unverified.
+[ctregv20.rs](../src/contabilidad/ctregv20.rs) projects CTREGV13's monthly
+sales workpaper into a compact §7.6.6.7 export-register view, with the five
+sort keys and optional document-date totals. It preserves stored export and
+document totals, but keeps all source rows because the manual does not define
+CTREGV20's export filter or exact columns. The CSV and
+[Typst template](../reports/ctregv20.typ) mark this layout and selection as
+partial; legacy print, screen, text, and spreadsheet outputs are not reproduced.
 [ctregv33.rs](../src/contabilidad/ctregv33.rs) exposes the standard sales and
 income register through its legacy module name and reuses the CTREGV13 archive,
 sort, and total logic. [ctregv33.typ](../reports/ctregv33.typ) presents that
