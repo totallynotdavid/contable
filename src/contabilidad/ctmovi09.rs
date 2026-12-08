@@ -25,7 +25,7 @@ const PURCHASE_SETTINGS: [&str; 7] = [
     "reference_annex",
     "perception_account",
 ];
-const PURCHASE_HEADERS: [&str; 32] = [
+pub(crate) const PURCHASE_HEADERS: [&str; 32] = [
     "date",
     "voucher",
     "payable_account",
@@ -59,7 +59,7 @@ const PURCHASE_HEADERS: [&str; 32] = [
     "payment_method",
     "memo",
 ];
-const DETAIL_HEADERS: [&str; 17] = [
+pub(crate) const DETAIL_HEADERS: [&str; 17] = [
     "account",
     "side",
     "amount",
@@ -247,6 +247,82 @@ fn generar_modo(
     module_name: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let header = read_one(header_path, &PURCHASE_HEADERS, "purchase header")?;
+    let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
+    generar_modo_con_entradas(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header,
+        details,
+        igv_creditable,
+        module_name,
+        out,
+    )
+}
+
+pub(crate) fn generar_desde_datos(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header: Row,
+    details: Vec<Row>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    generar_modo_con_entradas(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header,
+        details,
+        true,
+        "ctmovi38",
+        out,
+    )
+}
+
+fn generar_modo_con_entradas(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header: Row,
+    details: Vec<Row>,
+    igv_creditable: bool,
+    module_name: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
     let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
     let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
@@ -258,8 +334,6 @@ fn generar_modo(
         return Err("purchase settings must contain exactly one row".into());
     }
     let settings = map_row(&PURCHASE_SETTINGS, settings_rows[0].clone());
-    let header = read_one(header_path, &PURCHASE_HEADERS, "purchase header")?;
-    let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
     if details.is_empty() {
         return Err("purchase details must contain at least one row".into());
     }

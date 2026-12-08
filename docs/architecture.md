@@ -213,6 +213,13 @@ separate unaffected-account postings, cash IGV and perception postings,
 cancellation and extra journal lines. It rejects mixed document sides and
 currencies while combined posting and per-document conversion behavior remain
 unknown. Deduction postings and legacy output parity remain incomplete.
+[ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
+warehouse-entry accounting path. It filters selected warehouse PE item rows by
+supplier and inclusive PE-date range, then delegates purchase, tax, account,
+and voucher validation to CTMOVI09. Its journal extension records each source
+PE, date, and item to prevent reposting and preserve line provenance. Warehouse
+data enters through CSV; the external SISALM/MODCOM DBF layout and valuation
+parity remain unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
 purchase-register workpaper from the provision and cash-purchase metadata in
 the journal. It keeps journal currency and uses the configured unaffected
