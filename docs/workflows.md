@@ -612,8 +612,8 @@ contable comprobantes registrar-auto periods.csv states.csv journal-sales.csv \
 The header file has one row with these columns:
 
 ```csv
-date,voucher,receivable_account,subjournal,customer,ruc,customer_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,reference_igv_amount,reference_base_amount,igv_rate_code,igv_amount,isc_rate_code,isc_amount,discount_amount,other_non_base_amount,total_amount,igv_annex,isc_annex,discount_annex,other_annex,payment_method,tax_rate_type,tax_rate,tax_base,memo,detail_memo
-2025-01-15,AUTO,121001,08,C001,-,-,01,F001-000123,2025-01-15,2025-02-14,-,-,-,-,-,-,-,-,1,18.00,-,0.00,0.00,0.00,118.00,-,-,-,-,-,-,-,-,Factura F001-000123,Venta enero
+date,voucher,receivable_account,subjournal,customer,ruc,customer_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,reference_igv_amount,reference_base_amount,igv_rate_code,igv_amount,isc_rate_code,isc_amount,discount_amount,other_non_base_amount,total_amount,igv_annex,isc_annex,discount_annex,other_annex,payment_method,tax_rate_type,tax_rate,tax_base,memo,detail_memo,icbper_account,icbper_amount,icbper_annex
+2025-01-15,AUTO,121001,08,C001,-,-,01,F001-000123,2025-01-15,2025-02-14,-,-,-,-,-,-,-,-,1,18.00,-,0.00,0.00,0.00,118.00,-,-,-,-,-,-,-,-,Factura F001-000123,Venta enero,-,0.00,-
 ```
 
 The detail file can contain one or more element-7 sales accounts:
@@ -642,9 +642,16 @@ manual does not specify multi-account tax allocation or per-line rounding, so
 this line-by-line calculation is a native choice pending legacy comparison.
 
 The generator writes the receivable row, sales detail rows, and configured
-discount, ISC, IGV, and other-non-base rows to `voucher.csv`. It validates
-account dimensions and stores sales document data in the `sales_*` journal
-columns created by `preparar-journal`. A per-line `memo` overrides the header's
+discount, ISC, IGV, other-non-base, and ICBPER rows to `voucher.csv`. For
+ICBPER, supply the account, entered amount, and optional annex in the header;
+the amount is included in `total_amount` and persisted as
+`sales_icbper_amount`. Existing 36-column headers remain accepted, and
+`preparar-journal` adds the optional journal field. The recovered CTMOVI12 form
+has these ICBPER inputs, but the manual does not describe its amount formula or
+account-selection rule, so the portable workflow uses the values supplied in
+CSV and remains partial. It validates account dimensions and stores sales
+document data in the `sales_*` journal columns created by `preparar-journal`.
+A per-line `memo` overrides the header's
 `detail_memo`, which overrides `memo`; otherwise the generator uses the
 customer and referenced document as the default glosa. Common voucher
 registration, numbering, and conversion commands handle the generated rows.
