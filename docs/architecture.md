@@ -110,6 +110,12 @@ reuses the analytical balances for the eight-digit report's account range and
 currency selection. Its Typst report groups detail rows by the first two
 account digits; the manual's exact grouping layout and extended company name
 are not implemented.
+[ctbala08.rs](../src/contabilidad/ctbala08.rs) reuses the same consolidated
+balances for the manual's `none`, two-digit, three-digit, combined two/three,
+and four-digit subtotal choices. Its CSV and
+[Typst report](../reports/ctbala08.typ) carry the currency, account range, and
+line spacing; interactive six-level drill-down and legacy calculation and
+layout parity remain open.
 [sumas_saldos.rs](../src/contabilidad/sumas_saldos.rs) joins register-level
 balances with each account's Balance, P&L function, P&L nature, and cost-format
 assignments. It can omit off-balance accounts. Title-level aggregation and the
