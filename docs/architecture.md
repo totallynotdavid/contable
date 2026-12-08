@@ -251,11 +251,11 @@ the merged journal and updated statuses to separate new files. The automatic
 command also advances the numbering CSV. Voucher add, modification, and
 registration commands require the
 Table 02 catalog and reject unknown subjournal codes. Its `copiar` command
-selects source detail by date, subjournal,
-and voucher, then emits a bimonetary registration template with the same
-currency amounts and a new date. It does not apply currency conversion or copy
-header description metadata. Its `reporte_totales` command counts status rows
-and journal lines by subjournal, including pending vouchers. The
+selects source detail by date, subjournal, and voucher, then emits a bimonetary
+registration template with the same currency amounts and a new date. An
+optional header description is carried as voucher metadata for registration.
+Copying does not apply currency conversion. Its `reporte_totales` command
+counts status rows and journal lines by subjournal, including pending vouchers. The
 [reporte-totales-comprobantes.typ](../reports/reporte-totales-comprobantes.typ)
 template renders these counts with per-subjournal and overall totals. Its
 visual parity with a legacy report has not been checked. The

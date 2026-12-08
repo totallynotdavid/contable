@@ -3271,6 +3271,7 @@ template with automatic numbering:
 
 ```sh
 contable comprobantes copiar journal.csv 01 000123 2024-12-31 2025-01-02 \
+  "Monthly rent" \
   > voucher-template.csv
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
@@ -3279,12 +3280,14 @@ contable comprobantes registrar-auto periods.csv states.csv journal.csv \
 
 The source key includes its date, subjournal, and voucher number. The copy
 keeps every source detail and currency amount, retains the subjournal, changes
-the voucher date, and sets `voucher` to `AUTO`. It rejects a source whose
-amounts do not balance independently by currency. You can edit the template's
-accounts, annexes, centers, document details, and dates before registration.
-This does not apply the manual's currency conversion or copy its header
-description; add a `voucher_description` column to the copy to store one.
-Registration leaves the other extra state fields blank.
+the voucher date, and sets `voucher` to `AUTO`. Pass an optional header
+description to add `voucher_description` metadata; registration stores it in
+the voucher state's `description` column. The description can contain at most
+40 characters. The command rejects a source whose amounts do not balance
+independently by currency. You can edit the template's accounts, annexes,
+centers, document details, and dates before registration. Copying retains the
+source currency amounts and does not apply the manual's currency conversion.
+Registration leaves other extra state fields blank.
 
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
