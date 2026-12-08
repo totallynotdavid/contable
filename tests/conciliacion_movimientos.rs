@@ -2,12 +2,16 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
+
 fn temp_dir() -> PathBuf {
+    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "contable-conciliacion-movimientos-{}-{}",
+        "contable-conciliacion-movimientos-{}-{}-{id}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
