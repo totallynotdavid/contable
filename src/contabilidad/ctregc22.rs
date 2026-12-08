@@ -1,0 +1,256 @@
+use crate::{
+    contabilidad::ctregc27,
+    vouchers::{cents, money},
+};
+use std::{error::Error, io::Write, path::Path};
+
+const MONTH: usize = 2;
+const VOUCHER_DATE: usize = 5;
+const SUBJOURNAL: usize = 6;
+const VOUCHER: usize = 7;
+const CURRENCY: usize = 9;
+const PROVIDER: usize = 10;
+const DOCUMENT_TYPE: usize = 13;
+const DOCUMENT_NUMBER: usize = 14;
+const IGV_AMOUNT: usize = 20;
+const EXTERNAL_SERVICE_DOCUMENT_NUMBER: usize = 30;
+
+type Row = Vec<String>;
+
+struct Archive {
+    rows: Vec<Row>,
+}
+
+pub fn listar(
+    path: &Path,
+    month: &str,
+    currency: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_seleccion(month, currency)?;
+    let archive = leer(path)?;
+    let rows = archive
+        .rows
+        .iter()
+        .filter(|row| row[MONTH] == month && row[CURRENCY] == currency)
+        .cloned()
+        .collect::<Vec<_>>();
+    escribir(&rows, out)
+}
+
+pub fn buscar(
+    path: &Path,
+    month: &str,
+    currency: &str,
+    query: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_seleccion(month, currency)?;
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return Err("search query must not be empty".into());
+    }
+    let archive = leer(path)?;
+    let rows = archive
+        .rows
+        .iter()
+        .filter(|row| {
+            row[MONTH] == month
+                && row[CURRENCY] == currency
+                && row
+                    .iter()
+                    .any(|value| value.to_lowercase().contains(&query))
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    escribir(&rows, out)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn consultar(
+    path: &Path,
+    month: &str,
+    currency: &str,
+    voucher_date: &str,
+    subjournal: &str,
+    voucher: &str,
+    provider: &str,
+    document_type: &str,
+    document_number: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_seleccion(month, currency)?;
+    let archive = leer(path)?;
+    let index = seleccionar(
+        &archive.rows,
+        month,
+        currency,
+        voucher_date,
+        subjournal,
+        voucher,
+        provider,
+        document_type,
+        document_number,
+    )?;
+    escribir(std::slice::from_ref(&archive.rows[index]), out)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn modificar(
+    path: &Path,
+    month: &str,
+    currency: &str,
+    voucher_date: &str,
+    subjournal: &str,
+    voucher: &str,
+    provider: &str,
+    document_type: &str,
+    document_number: &str,
+    field: &str,
+    value: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_seleccion(month, currency)?;
+    let mut archive = leer(path)?;
+    let index = seleccionar(
+        &archive.rows,
+        month,
+        currency,
+        voucher_date,
+        subjournal,
+        voucher,
+        provider,
+        document_type,
+        document_number,
+    )?;
+
+    match field {
+        "igv_amount" => {
+            let amount = cents(value).map_err(|error| format!("igv_amount: {error}"))?;
+            archive.rows[index][IGV_AMOUNT] = money(amount);
+        }
+        "external_service_document_number" => {
+            let value = if value == "-" { "" } else { value };
+            if value.chars().count() > 10 || value.contains('\r') || value.contains('\n') {
+                return Err(
+                    "external service document number must contain at most 10 characters".into(),
+                );
+            }
+            archive.rows[index][EXTERNAL_SERVICE_DOCUMENT_NUMBER] = value.to_owned();
+        }
+        _ => {
+            return Err("field must be igv_amount or external_service_document_number".into());
+        }
+    }
+    escribir(&archive.rows, out)
+}
+
+fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let current_schema = headers
+        .iter()
+        .eq(ctregc27::REGISTER_COLUMNS.iter().copied());
+    let previous_schema = headers.iter().eq(ctregc27::REGISTER_COLUMNS
+        [..EXTERNAL_SERVICE_DOCUMENT_NUMBER]
+        .iter()
+        .copied());
+    if !current_schema && !previous_schema {
+        return Err(format!(
+            "purchase archive columns must be {}",
+            ctregc27::REGISTER_COLUMNS.join(",")
+        )
+        .into());
+    }
+
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let mut row = record.iter().map(str::to_owned).collect::<Row>();
+        if previous_schema {
+            row.push(String::new());
+        }
+        if row.len() != ctregc27::REGISTER_COLUMNS.len() {
+            return Err(format!("row {} has the wrong number of fields", index + 2).into());
+        }
+        if row[0] != "purchase" || row[1] != "partial" {
+            return Err(format!(
+                "row {} is not a partial CTREGC27 purchase record",
+                index + 2
+            )
+            .into());
+        }
+        validar_mes(&row[MONTH]).map_err(|error| format!("row {}: {error}", index + 2))?;
+        if !matches!(row[CURRENCY].as_str(), "MN" | "US") {
+            return Err(format!("row {} has an invalid currency", index + 2).into());
+        }
+        rows.push(row);
+    }
+    Ok(Archive { rows })
+}
+
+fn seleccionar(
+    rows: &[Row],
+    month: &str,
+    currency: &str,
+    voucher_date: &str,
+    subjournal: &str,
+    voucher: &str,
+    provider: &str,
+    document_type: &str,
+    document_number: &str,
+) -> Result<usize, Box<dyn Error>> {
+    let matches = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| {
+            row[MONTH] == month
+                && row[CURRENCY] == currency
+                && row[VOUCHER_DATE] == voucher_date
+                && row[SUBJOURNAL] == subjournal
+                && row[VOUCHER] == voucher
+                && row[PROVIDER] == provider
+                && row[DOCUMENT_TYPE] == document_type
+                && row[DOCUMENT_NUMBER] == document_number
+        })
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    match matches.as_slice() {
+        [index] => Ok(*index),
+        [] => Err("purchase archive row not found".into()),
+        _ => Err("purchase archive key is ambiguous".into()),
+    }
+}
+
+fn validar_seleccion(month: &str, currency: &str) -> Result<(), Box<dyn Error>> {
+    validar_mes(month)?;
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    Ok(())
+}
+
+fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
+    let Some((year, month_number)) = month.split_once('-') else {
+        return Err("month must be YYYY-MM".into());
+    };
+    if year.len() != 4
+        || !year.bytes().all(|byte| byte.is_ascii_digit())
+        || month_number.len() != 2
+        || !month_number.bytes().all(|byte| byte.is_ascii_digit())
+        || !(1..=12).contains(&month_number.parse::<u8>().unwrap_or_default())
+    {
+        return Err("month must be YYYY-MM".into());
+    }
+    Ok(())
+}
+
+fn escribir(rows: &[Row], out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(ctregc27::REGISTER_COLUMNS)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}

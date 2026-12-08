@@ -3489,8 +3489,60 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
+const CTREGC22_USAGE: &str = concat!(
+    "contable ctregc22 listar ARCHIVE.csv YYYY-MM MN|US\n",
+    "       contable ctregc22 buscar ARCHIVE.csv YYYY-MM MN|US QUERY\n",
+    "       contable ctregc22 consultar ARCHIVE.csv YYYY-MM MN|US VOUCHER_DATE SUBJOURNAL VOUCHER PROVIDER DOCUMENT_TYPE DOCUMENT_NUMBER\n",
+    "       contable ctregc22 modificar ARCHIVE.csv YYYY-MM MN|US VOUCHER_DATE SUBJOURNAL VOUCHER PROVIDER DOCUMENT_TYPE DOCUMENT_NUMBER FIELD VALUE",
+);
 const CTCOMCO1_USAGE: &str =
     "contable ctcomco1 JOURNAL YYYY-MM proveedor|documento|fecha|subdiario";
+
+fn ejecutar_ctregc22(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args[2].to_string_lossy().as_ref() {
+        "listar" if args.len() == 6 => contabilidad::ctregc22::listar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            io::stdout().lock(),
+        ),
+        "buscar" if args.len() == 7 => contabilidad::ctregc22::buscar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        "consultar" if args.len() == 12 => contabilidad::ctregc22::consultar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            &text(7),
+            &text(8),
+            &text(9),
+            &text(10),
+            &text(11),
+            io::stdout().lock(),
+        ),
+        "modificar" if args.len() == 14 => contabilidad::ctregc22::modificar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            &text(7),
+            &text(8),
+            &text(9),
+            &text(10),
+            &text(11),
+            &text(12),
+            &text(13),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTREGC22_USAGE.into()),
+    }
+}
 
 fn ejecutar_ctmovi12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi12;
@@ -6667,6 +6719,8 @@ fn main() {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctregc22" {
+        ejecutar_ctregc22(&args)
     } else if args.len() == 5 && args[1] == "ctcomco1" {
         contabilidad::ctcomco1::emitir(
             Path::new(&args[2]),
@@ -6861,6 +6915,7 @@ fn main() {
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
+        eprintln!("{CTREGC22_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
         eprintln!("       {CTMOVI12_USAGE}");
         eprintln!("       {CTBANC02_USAGE}");
