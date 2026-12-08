@@ -60,6 +60,7 @@ pub mod ctcost41;
 pub mod ctcost42;
 pub mod ctcost43;
 pub mod ctcpl510;
+pub mod ctcpl514;
 pub mod ctcpl557;
 pub mod ctcuen01;
 pub mod ctcuen02;
