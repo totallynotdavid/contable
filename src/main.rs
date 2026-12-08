@@ -2747,6 +2747,25 @@ fn emitir_ctregv16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctregv17(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 10 {
+        return Err("usage: contable ctregv17 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
+    }
+    contabilidad::ctregv17::emitir(
+        Path::new(&args[2]),
+        contabilidad::ctregv17::Selection {
+            month: &args[3].to_string_lossy(),
+            currency: &args[4].to_string_lossy(),
+            order: &args[5].to_string_lossy(),
+            total_by_date: &args[6].to_string_lossy(),
+            company: &args[7].to_string_lossy(),
+            company_extended: &args[8].to_string_lossy(),
+            use_extended_company: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctregv18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 9 {
         return Err("usage: contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-5) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY".into());
@@ -6882,6 +6901,8 @@ fn main() {
         emitir_ctregv15(&args)
     } else if args.len() >= 3 && args[1] == "ctregv16" {
         emitir_ctregv16(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv17" {
+        emitir_ctregv17(&args)
     } else if args.len() >= 3 && args[1] == "ctregv18" {
         emitir_ctregv18(&args)
     } else if args.len() >= 3 && args[1] == "ctregv21" {
@@ -7496,6 +7517,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv16 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY"
+        );
+        eprintln!(
+            "       contable ctregv17 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
         eprintln!(
             "       contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-5) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY"
