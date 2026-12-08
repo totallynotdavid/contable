@@ -19,6 +19,59 @@ pub enum TipoConversion<'a> {
     },
 }
 
+pub(crate) fn seleccionar<'a>(
+    kind: &'a str,
+    date: &'a str,
+    selection: &'a str,
+    custom_rate: &'a str,
+    rates_path: Option<&'a Path>,
+) -> Result<Option<TipoConversion<'a>>, Box<dyn Error>> {
+    let conversion = match kind {
+        "" => {
+            if !date.is_empty() || !selection.is_empty() || !custom_rate.is_empty() {
+                return Err("conversion details require conversion_type".into());
+            }
+            if rates_path.is_some() {
+                return Err("RATES.csv must be '-' when conversion is blank".into());
+            }
+            return Ok(None);
+        }
+        "M" | "V" => {
+            if !date.is_empty() || !selection.is_empty() || !custom_rate.is_empty() {
+                return Err("M/V conversion uses the voucher date and no extra rate fields".into());
+            }
+            TipoConversion::Diaria {
+                tasas: rates_path.ok_or("M/V conversion requires a rate CSV")?,
+                tipo: kind,
+            }
+        }
+        "F" => {
+            if !super::valid_date(date)
+                || !matches!(selection, "buy" | "sell")
+                || !custom_rate.is_empty()
+            {
+                return Err("F conversion needs a rate date and buy or sell selection".into());
+            }
+            TipoConversion::Fecha {
+                tasas: rates_path.ok_or("F conversion requires a rate CSV")?,
+                fecha: date,
+                seleccion: selection,
+            }
+        }
+        "C" => {
+            if !date.is_empty() || !selection.is_empty() || custom_rate.is_empty() {
+                return Err("C conversion needs a custom rate only".into());
+            }
+            if rates_path.is_some() {
+                return Err("RATES.csv must be '-' for C conversion".into());
+            }
+            TipoConversion::Especial { tasa: custom_rate }
+        }
+        _ => return Err("conversion_type must be M, V, F, or C".into()),
+    };
+    Ok(Some(conversion))
+}
+
 struct ConversionMetadata {
     kind: String,
     rate: String,
@@ -150,6 +203,56 @@ pub(crate) fn convertir_bytes(
         writer.write_record(&output_row)?;
     }
     Ok(writer.into_inner()?)
+}
+
+pub(crate) fn convertir_journal_bytes(
+    data: &[u8],
+    tipo: TipoConversion<'_>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let columns = super::unique_columns(&headers, "generated voucher")?;
+    let currency_column = *columns
+        .get("currency")
+        .ok_or("generated voucher is missing currency")?;
+    let mut rows = Vec::new();
+    let mut currency: Option<String> = None;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "generated voucher row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        let row_currency = record[currency_column].to_owned();
+        if !matches!(row_currency.as_str(), "MN" | "US")
+            || currency
+                .as_ref()
+                .is_some_and(|value| value != &row_currency)
+        {
+            return Err("generated voucher must use one MN or US currency".into());
+        }
+        currency.get_or_insert(row_currency);
+        rows.push(record);
+    }
+    let currency = currency.ok_or("generated voucher has no lines")?;
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(
+        headers
+            .iter()
+            .enumerate()
+            .filter_map(|(index, value)| (index != currency_column).then_some(value)),
+    )?;
+    for row in rows {
+        writer.write_record(
+            row.iter()
+                .enumerate()
+                .filter_map(|(index, value)| (index != currency_column).then_some(value)),
+        )?;
+    }
+    convertir_bytes(&writer.into_inner()?, &currency, tipo)
 }
 
 fn resolve_voucher_rate(

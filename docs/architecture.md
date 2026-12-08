@@ -228,7 +228,11 @@ purchase-provision workflow is implemented in
 settings to the chart, annex, Table 06, Table 02, cost-center, and area catalogs.
 It prepares one purchase voucher with generated IGV, optional ISC and payable
 rows, plus user-supplied asset or expense rows. It stores purchase-register
-metadata in purchase-prefixed journal columns. [ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
+metadata in purchase-prefixed journal columns. Both purchase generators accept
+the manual's M/V/C/F conversion inputs and use the shared converter to emit a
+bimonetary voucher. The native mapping selects daily buy for M and daily sell
+for V. Legacy calculation and rounding parity remain open.
+[ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
 implements the partial §5.5 no-credit purchase flow. It folds IGV into
 user-entered cost or expense details and omits a separate IGV posting. It
 requires a purchase subjournal on register column 4. ISC handling and legacy
