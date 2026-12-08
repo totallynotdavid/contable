@@ -3692,6 +3692,8 @@ const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | g
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
 const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
+const DAOT_VENTAS_USAGE: &str =
+    "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
@@ -3728,6 +3730,22 @@ fn emitir_daot_compras(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
         .map(|path| Path::new(path).to_path_buf())
         .collect::<Vec<_>>();
     contabilidad::daot_compras::emitir(
+        &args[2].to_string_lossy(),
+        &args[3].to_string_lossy(),
+        &archives,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_daot_ventas(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 16 {
+        return Err(DAOT_VENTAS_USAGE.into());
+    }
+    let archives = args[4..]
+        .iter()
+        .map(|path| Path::new(path).to_path_buf())
+        .collect::<Vec<_>>();
+    contabilidad::daot_ventas::emitir(
         &args[2].to_string_lossy(),
         &args[3].to_string_lossy(),
         &archives,
@@ -7068,6 +7086,8 @@ fn main() {
         )
     } else if args.get(1).is_some_and(|command| command == "daot-compras") {
         emitir_daot_compras(&args)
+    } else if args.get(1).is_some_and(|command| command == "daot-ventas") {
+        emitir_daot_ventas(&args)
     } else if args.len() == 6 && args[1] == "ctregc23" {
         contabilidad::ctregc23::emitir(
             Path::new(&args[2]),
@@ -7308,6 +7328,7 @@ fn main() {
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       {DAOT_COMPRAS_USAGE}");
+        eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC38_USAGE}");
