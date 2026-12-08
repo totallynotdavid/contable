@@ -50,8 +50,9 @@ Provider document types use Table 3's provider entries: `1`, `4`, `06`, and
 `7`. Type `11` is disabled. A domiciled provider must use document type `06`.
 The double-tax-treaty code must be `0` through `8` from Table 25. Dates in the
 input use `YYYY-MM-DD`; the output uses `dd/mm/yyyy`. Amounts must be
-non-negative, with at most two decimal places. Pension regime `1` or `2`
-requires a pension amount. Regime `3` requires an empty pension amount.
+non-negative, with at most 12 integer digits and two decimal places. Pension
+amounts allow at most seven integer digits and two decimal places. Pension
+regime `1` or `2` requires an amount. Regime `3` requires an empty amount.
 
 The command validates the supplied monthly rows but does not derive payment
 dates, provider identities, withholding, or pension amounts from the honorarios
