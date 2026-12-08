@@ -1057,6 +1057,12 @@ document-date totals, subjournal summary, and selected currency.
 [ctregv13.typ](../reports/ctregv13.typ) presents the selected raw currency
 fields. Register generation, exact amount mapping, grouping, and printed parity
 remain open.
+[ctregv15.rs](../src/contabilidad/ctregv15.rs) reuses the recovered monthly
+archive, currency filter, and five sort keys for the §7.6.6.4 small-format
+report. Its CSV and [Typst template](../reports/ctregv15.typ) include the
+manual's optional voucher number, emission timestamp, and subjournal summary.
+The smaller column set is a Contable choice because the recovered output layout
+has not been compared with a populated legacy report.
 [ctregv33.rs](../src/contabilidad/ctregv33.rs) exposes the standard sales and
 income register through its legacy module name and reuses the CTREGV13 archive,
 sort, and total logic. [ctregv33.typ](../reports/ctregv33.typ) presents that
