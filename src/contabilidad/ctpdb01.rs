@@ -1,0 +1,494 @@
+use crate::{
+    contabilidad::{anexos, ctregc22},
+    vouchers::{cents, column, deleted, money},
+};
+use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+
+const HEADERS: [&str; 33] = [
+    "record_type",
+    "parity",
+    "period",
+    "company_ruc",
+    "pdb_filename",
+    "provider",
+    "provider_name",
+    "ruc",
+    "person_type",
+    "identity_document_type",
+    "identity_document_number",
+    "currency",
+    "pdb_destination",
+    "external_purchase",
+    "document_type",
+    "sunat_document_type",
+    "document_number",
+    "document_date",
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "taxable_base",
+    "unaffected_base",
+    "igv_amount",
+    "isc_amount",
+    "perception_amount",
+    "total_amount",
+    "document_count",
+    "PJSR",
+    "PNSN",
+    "PNSDOC",
+    "identity_status",
+    "review_status",
+];
+
+const PROVIDER: usize = 10;
+const RUC: usize = 11;
+const PROVIDER_NAME: usize = 12;
+const DOCUMENT_TYPE: usize = 13;
+const DOCUMENT_NUMBER: usize = 14;
+const DOCUMENT_DATE: usize = 15;
+const TAXABLE_BASE: usize = 17;
+const UNAFFECTED_BASE: usize = 18;
+const IGV_AMOUNT: usize = 20;
+const ISC_AMOUNT: usize = 21;
+const PERCEPTION_AMOUNT: usize = 22;
+const TOTAL_AMOUNT: usize = 23;
+const EXTERNAL_PURCHASE: usize = 29;
+const PDB_DESTINATION: usize = 31;
+
+const PERIOD: usize = 2;
+const COMPANY_RUC: usize = 3;
+const FILENAME: usize = 4;
+const OUT_PROVIDER: usize = 5;
+const OUT_PROVIDER_NAME: usize = 6;
+const OUT_RUC: usize = 7;
+const PERSON_TYPE: usize = 8;
+const ID_TYPE: usize = 9;
+const ID_NUMBER: usize = 10;
+const CURRENCY: usize = 11;
+const OUT_DESTINATION: usize = 12;
+const OUT_EXTERNAL: usize = 13;
+const OUT_DOCUMENT_TYPE: usize = 14;
+const SUNAT_DOCUMENT_TYPE: usize = 15;
+const OUT_DOCUMENT_NUMBER: usize = 16;
+const OUT_DOCUMENT_DATE: usize = 17;
+const OUT_VOUCHER_DATE: usize = 18;
+const OUT_SUBJOURNAL: usize = 19;
+const OUT_VOUCHER: usize = 20;
+const OUT_TAXABLE_BASE: usize = 21;
+const OUT_UNAFFECTED_BASE: usize = 22;
+const OUT_IGV: usize = 23;
+const OUT_ISC: usize = 24;
+const OUT_PERCEPTION: usize = 25;
+const OUT_TOTAL: usize = 26;
+const DOCUMENT_COUNT: usize = 27;
+const PJSR: usize = 28;
+const PNSN: usize = 29;
+const PNSDOC: usize = 30;
+const IDENTITY_STATUS: usize = 31;
+const REVIEW_STATUS: usize = 32;
+
+type GroupKey = (String, String, String, String);
+
+#[derive(Default)]
+struct Totals {
+    documents: u64,
+    taxable_base: i128,
+    unaffected_base: i128,
+    igv: i128,
+    isc: i128,
+    perception: i128,
+    total: i128,
+}
+
+impl Totals {
+    fn add(&mut self, row: &[String]) -> Result<(), Box<dyn Error>> {
+        self.documents = self
+            .documents
+            .checked_add(1)
+            .ok_or("PDB purchase document count overflows")?;
+        self.taxable_base = add_amount(self.taxable_base, &row[TAXABLE_BASE], "taxable_base")?;
+        self.unaffected_base = add_amount(
+            self.unaffected_base,
+            &row[UNAFFECTED_BASE],
+            "unaffected_base",
+        )?;
+        self.igv = add_amount(self.igv, &row[IGV_AMOUNT], "igv_amount")?;
+        self.isc = add_amount(self.isc, &row[ISC_AMOUNT], "isc_amount")?;
+        self.perception = add_amount(
+            self.perception,
+            &row[PERCEPTION_AMOUNT],
+            "perception_amount",
+        )?;
+        self.total = add_amount(self.total, &row[TOTAL_AMOUNT], "total_amount")?;
+        Ok(())
+    }
+}
+
+struct SupplierGroup {
+    provider: String,
+    provider_name: String,
+    ruc: String,
+    person_type: String,
+    identity_document_type: String,
+    identity_document_number: String,
+    currency: String,
+    pdb_destination: String,
+    external_purchase: String,
+    pjsr: String,
+    pnsn: String,
+    pnsdoc: String,
+    identity_status: String,
+    review_status: String,
+    totals: Totals,
+}
+
+pub fn emitir(
+    purchases_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_seleccion(period, company_ruc)?;
+    let archive = ctregc22::leer(purchases_path)?;
+    let identities = anexos::load_pdb_identities(&fs::read(annexes_path)?)?;
+    let document_types = leer_tipos_sunat(table_general_path)?;
+    let filename = format!("C{company_ruc}{}{}.txt", &period[..4], &period[5..7]);
+
+    let mut groups = BTreeMap::<GroupKey, SupplierGroup>::new();
+    let mut details = Vec::new();
+    for (index, row) in archive.rows.iter().enumerate() {
+        if row[ctregc22::MONTH] != period {
+            continue;
+        }
+        let row_number = index + 2;
+        let provider = row[PROVIDER].trim();
+        if provider.is_empty() {
+            return Err(format!("purchase archive row {row_number}: provider is required").into());
+        }
+        if !matches!(row[EXTERNAL_PURCHASE].as_str(), "S" | "N") {
+            return Err(format!(
+                "purchase archive row {row_number}: external_purchase must be S or N"
+            )
+            .into());
+        }
+
+        let sunat_type = document_types
+            .get(&row[DOCUMENT_TYPE])
+            .cloned()
+            .unwrap_or_default();
+        let identity = identities.get(&("P".to_owned(), provider.to_owned()));
+        let person_type = identity
+            .map(|value| value.person_type.trim())
+            .unwrap_or_default();
+        let ruc = identity
+            .map(|value| value.ruc.trim())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| row[RUC].trim());
+        let provider_name = identity
+            .map(|value| value.name.trim())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| row[PROVIDER_NAME].trim());
+        let identity_document_type = identity
+            .map(|value| value.identity_document_type.trim())
+            .unwrap_or_default();
+        let identity_document_number = identity
+            .map(|value| value.identity_document_number.trim())
+            .unwrap_or_default();
+        let family_names_missing = identity.map_or(true, |value| {
+            value.paternal_surname.trim().is_empty() || value.maternal_surname.trim().is_empty()
+        });
+        let given_names_missing =
+            identity.map_or(true, |value| value.given_names.trim().is_empty());
+        let pjsr = if person_type == "J" && ruc.is_empty() {
+            "S"
+        } else {
+            ""
+        };
+        let pnsn = if person_type == "N" && (family_names_missing || given_names_missing) {
+            "S"
+        } else {
+            ""
+        };
+        let identity_document_missing =
+            identity_document_type.is_empty() || identity_document_number.is_empty();
+        let pnsdoc = if person_type == "N" && ruc.is_empty() && identity_document_missing {
+            "S"
+        } else {
+            ""
+        };
+        let identity_status = if identity.is_none() || person_type.is_empty() {
+            "missing-person-data"
+        } else {
+            "available"
+        };
+        let destination = row[PDB_DESTINATION].trim();
+        let review_status = if sunat_type.is_empty()
+            || destination.is_empty()
+            || row[CURRENCY] == "US"
+            || identity_status != "available"
+            || pjsr == "S"
+            || pnsn == "S"
+            || pnsdoc == "S"
+        {
+            "review"
+        } else {
+            "ready-for-review"
+        };
+
+        let record_type = if sunat_type == "02" {
+            "excluded_detail"
+        } else if sunat_type.is_empty() {
+            "unclassified_detail"
+        } else {
+            "detail"
+        };
+        let mut detail = blank_row();
+        set_common(
+            &mut detail,
+            period,
+            company_ruc,
+            &filename,
+            provider,
+            provider_name,
+            ruc,
+            person_type,
+            identity_document_type,
+            identity_document_number,
+            &row[CURRENCY],
+            destination,
+            &row[EXTERNAL_PURCHASE],
+            &row[DOCUMENT_TYPE],
+            &sunat_type,
+            pjsr,
+            pnsn,
+            pnsdoc,
+            identity_status,
+            review_status,
+        );
+        detail[0] = record_type.into();
+        detail[OUT_DOCUMENT_NUMBER] = row[DOCUMENT_NUMBER].clone();
+        detail[OUT_DOCUMENT_DATE] = row[DOCUMENT_DATE].clone();
+        detail[OUT_VOUCHER_DATE] = row[ctregc22::VOUCHER_DATE].clone();
+        detail[OUT_SUBJOURNAL] = row[ctregc22::SUBJOURNAL].clone();
+        detail[OUT_VOUCHER] = row[ctregc22::VOUCHER].clone();
+        for (input, output, name) in [
+            (ctregc22::TAXABLE_BASE, OUT_TAXABLE_BASE, "taxable_base"),
+            (
+                ctregc22::UNAFFECTED_BASE,
+                OUT_UNAFFECTED_BASE,
+                "unaffected_base",
+            ),
+            (ctregc22::IGV_AMOUNT, OUT_IGV, "igv_amount"),
+            (ctregc22::ISC_AMOUNT, OUT_ISC, "isc_amount"),
+            (
+                ctregc22::PERCEPTION_AMOUNT,
+                OUT_PERCEPTION,
+                "perception_amount",
+            ),
+            (ctregc22::TOTAL_AMOUNT, OUT_TOTAL, "total_amount"),
+        ] {
+            let value = cents(&row[input])
+                .map_err(|error| format!("purchase archive row {row_number}: {name}: {error}"))?;
+            detail[output] = money(value);
+        }
+        if sunat_type != "02" && !sunat_type.is_empty() {
+            let key = (
+                provider.to_owned(),
+                row[CURRENCY].clone(),
+                destination.to_owned(),
+                row[EXTERNAL_PURCHASE].clone(),
+            );
+            let group = groups.entry(key).or_insert_with(|| SupplierGroup {
+                provider: provider.to_owned(),
+                provider_name: provider_name.to_owned(),
+                ruc: ruc.to_owned(),
+                person_type: person_type.to_owned(),
+                identity_document_type: identity_document_type.to_owned(),
+                identity_document_number: identity_document_number.to_owned(),
+                currency: row[CURRENCY].clone(),
+                pdb_destination: destination.to_owned(),
+                external_purchase: row[EXTERNAL_PURCHASE].clone(),
+                pjsr: pjsr.to_owned(),
+                pnsn: pnsn.to_owned(),
+                pnsdoc: pnsdoc.to_owned(),
+                identity_status: identity_status.to_owned(),
+                review_status: review_status.to_owned(),
+                totals: Totals::default(),
+            });
+            group.totals.add(&row)?;
+            if review_status == "review" {
+                group.review_status = "review".into();
+            }
+        }
+        details.push(detail);
+    }
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(HEADERS)?;
+    let mut criteria = blank_row();
+    criteria[0] = "criteria".into();
+    criteria[1] = "partial".into();
+    criteria[PERIOD] = period.into();
+    criteria[COMPANY_RUC] = company_ruc.into();
+    criteria[FILENAME] = filename.clone();
+    criteria[REVIEW_STATUS] = "PDB text layout and soles conversion are not emitted".into();
+    writer.write_record(criteria)?;
+
+    for group in groups.into_values() {
+        let mut row = blank_row();
+        row[0] = "supplier_summary".into();
+        row[1] = "partial".into();
+        set_common(
+            &mut row,
+            period,
+            company_ruc,
+            &filename,
+            &group.provider,
+            &group.provider_name,
+            &group.ruc,
+            &group.person_type,
+            &group.identity_document_type,
+            &group.identity_document_number,
+            &group.currency,
+            &group.pdb_destination,
+            &group.external_purchase,
+            "",
+            "",
+            &group.pjsr,
+            &group.pnsn,
+            &group.pnsdoc,
+            &group.identity_status,
+            &group.review_status,
+        );
+        row[OUT_TAXABLE_BASE] = money(group.totals.taxable_base);
+        row[OUT_UNAFFECTED_BASE] = money(group.totals.unaffected_base);
+        row[OUT_IGV] = money(group.totals.igv);
+        row[OUT_ISC] = money(group.totals.isc);
+        row[OUT_PERCEPTION] = money(group.totals.perception);
+        row[OUT_TOTAL] = money(group.totals.total);
+        row[DOCUMENT_COUNT] = group.totals.documents.to_string();
+        writer.write_record(row)?;
+    }
+    details.sort_by(|left, right| {
+        (
+            &left[OUT_PROVIDER],
+            &left[OUT_VOUCHER_DATE],
+            &left[OUT_DOCUMENT_TYPE],
+            &left[OUT_DOCUMENT_NUMBER],
+        )
+            .cmp(&(
+                &right[OUT_PROVIDER],
+                &right[OUT_VOUCHER_DATE],
+                &right[OUT_DOCUMENT_TYPE],
+                &right[OUT_DOCUMENT_NUMBER],
+            ))
+    });
+    for detail in details {
+        writer.write_record(detail)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn leer_tipos_sunat(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let table = column(&headers, "TCOD")?;
+    let code = column(&headers, "TCLAVE")?;
+    let description = column(&headers, "TDESCRI")?;
+    let is_deleted = column(&headers, "_deleted")?;
+    let mut result = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.get(table) != Some("06") || deleted(&row[is_deleted])? {
+            continue;
+        }
+        let sunat_code = row[description]
+            .chars()
+            .skip(58)
+            .take(2)
+            .collect::<String>();
+        let sunat_code =
+            if sunat_code.len() == 2 && sunat_code.bytes().all(|byte| byte.is_ascii_digit()) {
+                sunat_code
+            } else {
+                String::new()
+            };
+        if result.insert(row[code].to_owned(), sunat_code).is_some() {
+            return Err(format!("Table 06 row {} duplicates a document type", index + 2).into());
+        }
+    }
+    Ok(result)
+}
+
+fn set_common(
+    row: &mut [String],
+    period: &str,
+    company_ruc: &str,
+    filename: &str,
+    provider: &str,
+    provider_name: &str,
+    ruc: &str,
+    person_type: &str,
+    identity_document_type: &str,
+    identity_document_number: &str,
+    currency: &str,
+    destination: &str,
+    external_purchase: &str,
+    document_type: &str,
+    sunat_document_type: &str,
+    pjsr: &str,
+    pnsn: &str,
+    pnsdoc: &str,
+    identity_status: &str,
+    review_status: &str,
+) {
+    row[1] = "partial".into();
+    row[PERIOD] = period.into();
+    row[COMPANY_RUC] = company_ruc.into();
+    row[FILENAME] = filename.into();
+    row[OUT_PROVIDER] = provider.into();
+    row[OUT_PROVIDER_NAME] = provider_name.into();
+    row[OUT_RUC] = ruc.into();
+    row[PERSON_TYPE] = person_type.into();
+    row[ID_TYPE] = identity_document_type.into();
+    row[ID_NUMBER] = identity_document_number.into();
+    row[CURRENCY] = currency.into();
+    row[OUT_DESTINATION] = destination.into();
+    row[OUT_EXTERNAL] = external_purchase.into();
+    row[OUT_DOCUMENT_TYPE] = document_type.into();
+    row[SUNAT_DOCUMENT_TYPE] = sunat_document_type.into();
+    row[PJSR] = pjsr.into();
+    row[PNSN] = pnsn.into();
+    row[PNSDOC] = pnsdoc.into();
+    row[IDENTITY_STATUS] = identity_status.into();
+    row[REVIEW_STATUS] = review_status.into();
+}
+
+fn blank_row() -> Vec<String> {
+    vec![String::new(); HEADERS.len()]
+}
+
+fn add_amount(total: i128, value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
+    total
+        .checked_add(cents(value).map_err(|error| format!("{label}: {error}"))?)
+        .ok_or_else(|| format!("{label} total overflows").into())
+}
+
+fn validar_seleccion(period: &str, company_ruc: &str) -> Result<(), Box<dyn Error>> {
+    let bytes = period.as_bytes();
+    if bytes.len() != 7
+        || bytes[4] != b'-'
+        || !bytes[..4].iter().all(u8::is_ascii_digit)
+        || !bytes[5..].iter().all(u8::is_ascii_digit)
+        || !(1..=12).contains(&period[5..].parse::<u8>().unwrap_or_default())
+    {
+        return Err("period must be YYYY-MM".into());
+    }
+    if company_ruc.len() != 11 || !company_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("company RUC must contain eleven digits".into());
+    }
+    Ok(())
+}

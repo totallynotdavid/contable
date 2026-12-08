@@ -3728,6 +3728,8 @@ const DAOT_VENTAS_USAGE: &str =
     "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
 const CTPD3550_USAGE: &str =
     "contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)";
+const CTPDB01_USAGE: &str =
+    "contable ctpdb01 PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
@@ -5816,10 +5818,14 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 5 && args[1] == "anexos" && args[2] == "importar" {
+    } else if (args.len() == 5 || (args.len() == 7 && args[5] == "--complementary"))
+        && args[1] == "anexos"
+        && args[2] == "importar"
+    {
         contabilidad::anexos::importar(
             Path::new(&args[3]),
             Path::new(&args[4]),
+            (args.len() == 7).then(|| Path::new(&args[6])),
             io::stdout().lock(),
         )
     } else if (args.len() == 5 || args.len() == 6) && args[1] == "anexos" && args[2] == "listar" {
@@ -7321,6 +7327,15 @@ fn main() {
         emitir_daot_ventas(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpd3550") {
         emitir_ctpd3550(&args)
+    } else if args.len() == 7 && args[1] == "ctpdb01" {
+        contabilidad::ctpdb01::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 6 && args[1] == "ctregc23" {
         contabilidad::ctregc23::emitir(
             Path::new(&args[2]),
@@ -7882,6 +7897,7 @@ fn main() {
         eprintln!(
             "       contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)"
         );
+        eprintln!("       {CTPDB01_USAGE}");
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
         );

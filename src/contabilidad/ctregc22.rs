@@ -170,11 +170,14 @@ pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
     let current_schema = headers
         .iter()
         .eq(ctregc27::REGISTER_COLUMNS.iter().copied());
-    let previous_schema = headers.iter().eq(ctregc27::REGISTER_COLUMNS
+    let prior_schema = headers
+        .iter()
+        .eq(ctregc27::REGISTER_COLUMNS[..31].iter().copied());
+    let older_schema = headers.iter().eq(ctregc27::REGISTER_COLUMNS
         [..EXTERNAL_SERVICE_DOCUMENT_NUMBER]
         .iter()
         .copied());
-    if !current_schema && !previous_schema {
+    if !current_schema && !prior_schema && !older_schema {
         return Err(format!(
             "purchase archive columns must be {}",
             ctregc27::REGISTER_COLUMNS.join(",")
@@ -186,7 +189,10 @@ pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let mut row = record.iter().map(str::to_owned).collect::<Row>();
-        if previous_schema {
+        if older_schema {
+            row.push(String::new());
+        }
+        if older_schema || prior_schema {
             row.push(String::new());
         }
         if row.len() != ctregc27::REGISTER_COLUMNS.len() {
