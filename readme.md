@@ -49,6 +49,8 @@ contable journal-check journal.csv accounts.csv
 - Consult, search, and modify generated purchase archives with CTREGC22.
 - Emit a partial purchase-register review with CTREGC23 and Typst.
 - Emit a compact internal purchase-register report with CTREGC34 and Typst.
+- Emit a purchase-register report with deduction details through CTREGC44 and
+  Typst.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.

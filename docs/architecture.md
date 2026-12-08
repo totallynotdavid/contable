@@ -231,6 +231,12 @@ purchase-register orders to the same archive and emits a partial workpaper for
 [ctregc34.typ](../reports/ctregc34.typ). The archive does not store the
 exchange-rate field shown by the recovered form, so the workpaper leaves it
 blank. Report calculations and layout remain unverified.
+[ctregc44.rs](../src/contabilidad/ctregc44.rs) emits the recovered purchase
+report with deduction details from that archive. It includes the stored
+deduction number and date and writes a partial CSV for
+[ctregc44.typ](../reports/ctregc44.typ). Provider-annex ordering, cross-currency
+conversion, COA-SUNAT files, report calculations, and printed layout remain
+unverified or unsupported.
 [ctregc28.rs](../src/contabilidad/ctregc28.rs) builds a keyed DUA
 reclassification worksheet from the same archive and joins entered MN/US
 amounts into the additional report column for [ctregc28.typ](../reports/ctregc28.typ).
