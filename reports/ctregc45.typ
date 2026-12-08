@@ -122,4 +122,6 @@
       row.at(total-reintegro-index),
     )).flatten(),
   )
+  v(4pt)
+  text(size: 6pt)[Los totales archivados se muestran solo si todas las filas seleccionadas tienen importe. El subtotal de reintegro incluye únicamente importes ingresados.]
 }

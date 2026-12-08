@@ -4,7 +4,8 @@ use crate::{
 };
 use std::{collections::HashMap, error::Error, io::Write, path::Path};
 
-const ANNOTATION_COLUMNS: [&str; 9] = [
+const ANNOTATION_COLUMNS: [&str; 10] = [
+    "archive_record",
     "month",
     "voucher_date",
     "subjournal",
@@ -46,6 +47,7 @@ const OUTPUT_COLUMNS: [&str; 25] = [
 
 #[derive(Hash, Eq, PartialEq)]
 struct PurchaseKey {
+    archive_record: usize,
     month: String,
     voucher_date: String,
     subjournal: String,
@@ -62,16 +64,51 @@ struct Purchase {
 }
 
 struct Totals {
-    taxable_base: i128,
-    igv: i128,
-    purchase: i128,
+    taxable_base: StoredTotal,
+    igv: StoredTotal,
+    purchase: StoredTotal,
     manual_reintegro: i128,
     manual_reintegro_count: usize,
 }
 
-impl PurchaseKey {
-    fn from_archive(row: &ctregc22::Row) -> Self {
+struct StoredTotal {
+    amount: i128,
+    complete: bool,
+}
+
+impl StoredTotal {
+    fn new() -> Self {
         Self {
+            amount: 0,
+            complete: true,
+        }
+    }
+
+    fn add(&mut self, value: &str, label: &str) -> Result<(), Box<dyn Error>> {
+        if value.is_empty() {
+            self.complete = false;
+            return Ok(());
+        }
+        self.amount = self
+            .amount
+            .checked_add(cents(value).map_err(|error| format!("{label}: {error}"))?)
+            .ok_or_else(|| format!("{label} subtotal overflow"))?;
+        Ok(())
+    }
+
+    fn formatted(&self, row_count: usize) -> String {
+        if self.complete && row_count > 0 {
+            money(self.amount)
+        } else {
+            String::new()
+        }
+    }
+}
+
+impl PurchaseKey {
+    fn from_archive(row: &ctregc22::Row, archive_record: usize) -> Self {
+        Self {
+            archive_record,
             month: row[ctregc22::MONTH].clone(),
             voucher_date: row[ctregc22::VOUCHER_DATE].clone(),
             subjournal: row[ctregc22::SUBJOURNAL].clone(),
@@ -87,15 +124,21 @@ impl PurchaseKey {
 pub fn preparar(archive_path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     ctregc23::validar_mes(month)?;
     let archive = ctregc22::leer(archive_path)?;
-    let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(ANNOTATION_COLUMNS)?;
-    for row in archive
+    let selected = archive
         .rows
         .iter()
-        .filter(|row| row[ctregc22::MONTH] == month)
-    {
+        .enumerate()
+        .filter(|(_, row)| row[ctregc22::MONTH] == month)
+        .collect::<Vec<_>>();
+    for (_, row) in &selected {
         ctregc23::validar_compra(row)?;
+        validar_fechas(row)?;
+    }
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(ANNOTATION_COLUMNS)?;
+    for (index, row) in selected {
         writer.write_record([
+            (index + 1).to_string().as_str(),
             row[ctregc22::MONTH].as_str(),
             row[ctregc22::VOUCHER_DATE].as_str(),
             row[ctregc22::SUBJOURNAL].as_str(),
@@ -126,13 +169,15 @@ pub fn emitir(
     let archive = ctregc22::leer(archive_path)?;
     let mut annotations = read_annotations(annotations_path, month)?;
     let mut purchases = Vec::new();
-    for row in archive
+    for (index, row) in archive
         .rows
         .into_iter()
-        .filter(|row| row[ctregc22::MONTH] == month && row[ctregc22::CURRENCY] == currency)
+        .enumerate()
+        .filter(|(_, row)| row[ctregc22::MONTH] == month && row[ctregc22::CURRENCY] == currency)
     {
         ctregc23::validar_compra(&row)?;
-        let key = PurchaseKey::from_archive(&row);
+        validar_fechas(&row)?;
+        let key = PurchaseKey::from_archive(&row, index + 1);
         let manual_reintegro_amount = annotations.remove(&key).ok_or_else(|| {
             format!(
                 "reintegro CSV is missing {}/{}/{} {}/{}",
@@ -187,35 +232,44 @@ fn read_annotations(
                 format!("reintegro row {row_number} has the wrong number of fields").into(),
             );
         }
-        if row.get(0) != Some(month) {
+        let archive_record = row[0].parse::<usize>().map_err(|_| {
+            format!("reintegro row {row_number} has an invalid archive record number")
+        })?;
+        if archive_record == 0 {
+            return Err(
+                format!("reintegro row {row_number} has an invalid archive record number").into(),
+            );
+        }
+        if row.get(1) != Some(month) {
             return Err(format!("reintegro row {row_number} is for a different month").into());
         }
-        if !comprobantes::valid_date(&row[1]) || row[1].get(..7) != Some(month) {
+        if !comprobantes::valid_date(&row[2]) || row[2].get(..7) != Some(month) {
             return Err(format!("reintegro row {row_number} has an invalid voucher date").into());
         }
-        if !matches!(&row[4], "MN" | "US") {
+        if !matches!(&row[5], "MN" | "US") {
             return Err(format!("reintegro row {row_number} has an invalid currency").into());
         }
-        if row[2].is_empty() || row[3].is_empty() || row[6].is_empty() || row[7].is_empty() {
+        if row[3].is_empty() || row[4].is_empty() || row[7].is_empty() || row[8].is_empty() {
             return Err(
                 format!("reintegro row {row_number} has an incomplete purchase key").into(),
             );
         }
 
-        let amount = if row[8].is_empty() {
+        let amount = if row[9].is_empty() {
             None
         } else {
-            Some(cents(&row[8]).map_err(|error| format!("reintegro row {row_number}: {error}"))?)
+            Some(cents(&row[9]).map_err(|error| format!("reintegro row {row_number}: {error}"))?)
         };
         let key = PurchaseKey {
-            month: row[0].to_owned(),
-            voucher_date: row[1].to_owned(),
-            subjournal: row[2].to_owned(),
-            voucher: row[3].to_owned(),
-            currency: row[4].to_owned(),
-            provider: row[5].to_owned(),
-            document_type: row[6].to_owned(),
-            document_number: row[7].to_owned(),
+            archive_record,
+            month: row[1].to_owned(),
+            voucher_date: row[2].to_owned(),
+            subjournal: row[3].to_owned(),
+            voucher: row[4].to_owned(),
+            currency: row[5].to_owned(),
+            provider: row[6].to_owned(),
+            document_type: row[7].to_owned(),
+            document_number: row[8].to_owned(),
         };
         if annotations.insert(key, amount).is_some() {
             return Err(format!("reintegro row {row_number} duplicates a purchase key").into());
@@ -226,24 +280,20 @@ fn read_annotations(
 
 fn totalizar(purchases: &[Purchase]) -> Result<Totals, Box<dyn Error>> {
     let mut totals = Totals {
-        taxable_base: 0,
-        igv: 0,
-        purchase: 0,
+        taxable_base: StoredTotal::new(),
+        igv: StoredTotal::new(),
+        purchase: StoredTotal::new(),
         manual_reintegro: 0,
         manual_reintegro_count: 0,
     };
     for purchase in purchases {
-        totals.taxable_base = sum_field(
-            totals.taxable_base,
-            &purchase.row[ctregc22::TAXABLE_BASE],
-            "taxable base",
-        )?;
-        totals.igv = sum_field(totals.igv, &purchase.row[ctregc22::IGV_AMOUNT], "IGV")?;
-        totals.purchase = sum_field(
-            totals.purchase,
-            &purchase.row[ctregc22::TOTAL_AMOUNT],
-            "purchase total",
-        )?;
+        totals
+            .taxable_base
+            .add(&purchase.row[ctregc22::TAXABLE_BASE], "taxable base")?;
+        totals.igv.add(&purchase.row[ctregc22::IGV_AMOUNT], "IGV")?;
+        totals
+            .purchase
+            .add(&purchase.row[ctregc22::TOTAL_AMOUNT], "purchase total")?;
         if let Some(amount) = purchase.manual_reintegro_amount {
             totals.manual_reintegro = totals
                 .manual_reintegro
@@ -255,13 +305,19 @@ fn totalizar(purchases: &[Purchase]) -> Result<Totals, Box<dyn Error>> {
     Ok(totals)
 }
 
-fn sum_field(current: i128, value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
-    if value.is_empty() {
-        return Ok(current);
+fn validar_fechas(row: &[String]) -> Result<(), Box<dyn Error>> {
+    if !comprobantes::valid_date(&row[ctregc22::VOUCHER_DATE]) {
+        return Err("purchase voucher date is invalid".into());
     }
-    current
-        .checked_add(cents(value).map_err(|error| format!("{label}: {error}"))?)
-        .ok_or_else(|| format!("{label} subtotal overflow").into())
+    for (index, label) in [
+        (ctregc22::DOCUMENT_DATE, "document date"),
+        (ctregc22::DUE_DATE, "due date"),
+    ] {
+        if !row[index].is_empty() && !comprobantes::valid_date(&row[index]) {
+            return Err(format!("purchase {label} is invalid").into());
+        }
+    }
+    Ok(())
 }
 
 fn escribir_reporte(
@@ -320,17 +376,15 @@ fn escribir_reporte(
     total[2] = month.to_owned();
     total[3] = currency.to_owned();
     total[19] = format!("subtotal-ingresado-{}", totals.manual_reintegro_count);
-    total[20] = money(totals.taxable_base);
-    total[21] = money(totals.igv);
-    total[22] = money(totals.purchase);
+    total[20] = totals.taxable_base.formatted(purchases.len());
+    total[21] = totals.igv.formatted(purchases.len());
+    total[22] = totals.purchase.formatted(purchases.len());
     total[23] = if totals.manual_reintegro_count == 0 {
         String::new()
     } else {
         money(totals.manual_reintegro)
     };
-    total[24] =
-        "Purchase totals come from the archive; reintegro is a subtotal of entered values only."
-            .to_owned();
+    total[24] = "Stored purchase totals are shown only when every selected row has a value; reintegro is a subtotal of entered values only.".to_owned();
     writer.write_record(total)?;
     writer.flush()?;
     Ok(())
