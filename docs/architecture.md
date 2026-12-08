@@ -366,9 +366,12 @@ format 14.1 column controls and legacy module mapping remain unresolved.
 sales-voucher generator under the recovered CTMOVI12 name. It builds receivable,
 revenue, discount, ISC, IGV, and other-non-base rows and stores sales document
 metadata in `sales_*` journal columns. The generator handles named and generic
-customers, document-side configuration, and multi-line tax-inclusive Boletas.
+customers, document-side configuration, multi-line tax-inclusive Boletas, and
+manual ICBPER amount/account/annex inputs. ICBPER is persisted in
+`sales_icbper_amount` and posted as a separate line.
 For Boletas, it splits each taxable account line separately and leaves exempt
-sales types untaxed. Per-line allocation and rounding are native choices; the
+sales types untaxed. Per-line allocation and rounding are native choices; ICBPER
+calculation and account-selection rules are not specified by the manual. The
 legacy result remains unverified. The default glosa follows the manual's
 customer and referenced-document pattern. The sign convention for discounts,
 note reference tax effects, detailed rate lookup, sales-register output, PDB
