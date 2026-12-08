@@ -2239,6 +2239,18 @@ fn emitir_ctregb04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn ejecutar_ctcuar06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 5 || args[2] != "importar" {
+        return Err("usage: contable ctcuar06 importar PLANILLA.DBF GENERAL_TABLES.csv".into());
+    }
+    contabilidad::ctcuar06::importar(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        io::stdout().lock(),
+    )?;
+    Ok(())
+}
+
 fn emitir_ctfluj01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctfluj01;
 
@@ -7464,6 +7476,8 @@ fn main() {
         emitir_ctregb03(&args)
     } else if args.len() == 15 && args[1] == "ctregb04" {
         emitir_ctregb04(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctcuar06") {
+        ejecutar_ctcuar06(&args)
     } else if args.get(1).is_some_and(|command| command == "ctfluj01") {
         emitir_ctfluj01(&args)
     } else if args.get(1).is_some_and(|command| command == "ctfluj02") {
@@ -8086,6 +8100,7 @@ fn main() {
         eprintln!(
             "       contable ctregb04 STATES JOURNAL ACCOUNTS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- YYYY-MM ACCOUNT_START ACCOUNT_END MN|US|XX principal|movimientos|ambas 1|2 S|N"
         );
+        eprintln!("       contable ctcuar06 importar PLANILLA.DBF GENERAL_TABLES.csv");
         eprintln!("       contable ctfluj01 actividades importar TABLE_GENERAL.csv");
         eprintln!("       contable ctfluj01 rubros crear");
         eprintln!(
