@@ -709,8 +709,14 @@ setting requires a rate selection. Rate lookup from Tables 28 and 29 remains
 open. The generator does not post a deduction or calculate IGV from the rate.
 It checks cost-center and area codes against `centers.csv` and
 `areas.csv`. Voucher registration checks annexes, document references, and
-cost-center requirements again. Use the existing voucher conversion workflow
-before registration when the document needs currency conversion.
+cost-center requirements again. For conversion, append
+`conversion_type,rate_date,rate_selection,custom_rate` to the 32 purchase-header
+columns. The shared converter maps M to daily buy and V to daily sell, C to
+`custom_rate`, and F to `rate_date` with `rate_selection=buy|sell`. Pass the
+rate CSV as the final argument for M/V/F; C and unconverted vouchers can omit
+it or pass `-`. The output is bimonetary and carries shared conversion
+metadata. The conversion mapping, calculations, and rounding have not been
+compared with a legacy voucher.
 
 Generate a purchase voucher without IGV input credit (§5.5) with CTMOVF09:
 
@@ -732,7 +738,9 @@ balance before output is written.
 
 The manual does not show a CTMOVF09 sample journal or exact ISC posting detail.
 Separate ISC treatment and legacy output parity remain unverified. The
-workflow is partial pending comparison with a usable legacy result.
+workflow is partial pending comparison with a usable legacy result. Its
+purchase header supports the same optional M/V/C/F conversion fields and rate
+CSV argument as CTMOVI09.
 
 ## Account for warehouse entry parts
 
@@ -776,11 +784,11 @@ This CSV boundary replaces the Windows-only link to Real Systems warehouse
 software. The recovered manual and binary do not establish the external PE
 file schema, item-cost calculation, or exact voucher layout. Those parity
 details remain open; the command does not claim to read SISALM or MODCOM DBFs.
-The optional header columns use the shared voucher conversion rules: M/V read
-the daily rate on the voucher date, C uses `custom_rate`, and F uses
-`rate_date` with `rate_selection` set to `buy` or `sell`. For M, V, and F,
-pass the rate table path as the final argument; C and unconverted vouchers can
-omit this argument or pass `-`. Converted output uses `mn_amount` and
+The optional header columns use the shared voucher conversion rules: M selects
+the daily buy rate and V the daily sell rate on the voucher date, C uses
+`custom_rate`, and F uses `rate_date` with `rate_selection` set to `buy` or
+`sell`. For M, V, and F, pass the rate table path as the final argument; C and
+unconverted vouchers can omit this argument or pass `-`. Converted output uses `mn_amount` and
 `us_amount` and carries the shared conversion metadata. The PE item amounts
 must already be valued; this command does not infer warehouse costing or the
 legacy purchase calculation.

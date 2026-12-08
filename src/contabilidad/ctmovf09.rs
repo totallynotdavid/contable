@@ -19,9 +19,10 @@ pub fn generar(
     journal_path: &Path,
     header_path: &Path,
     details_path: &Path,
+    rates_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    ctmovi09::generar_sin_credito_fiscal(
+    ctmovi09::generar_sin_credito_fiscal_con_conversion(
         purchase_accounts_path,
         purchase_documents_path,
         purchase_subjournals_path,
@@ -35,6 +36,7 @@ pub fn generar(
         journal_path,
         header_path,
         details_path,
+        rates_path,
         out,
     )
 }

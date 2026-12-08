@@ -59,6 +59,12 @@ pub(crate) const PURCHASE_HEADERS: [&str; 32] = [
     "payment_method",
     "memo",
 ];
+pub(crate) const CONVERSION_FIELDS: [&str; 4] = [
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "custom_rate",
+];
 pub(crate) const DETAIL_HEADERS: [&str; 17] = [
     "account",
     "side",
@@ -157,7 +163,7 @@ pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Erro
     Ok(())
 }
 
-pub fn generar(
+pub fn generar_con_conversion(
     purchase_accounts_path: &Path,
     purchase_documents_path: &Path,
     purchase_subjournals_path: &Path,
@@ -171,6 +177,7 @@ pub fn generar(
     journal_path: &Path,
     header_path: &Path,
     details_path: &Path,
+    rates_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     generar_modo(
@@ -189,11 +196,12 @@ pub fn generar(
         details_path,
         true,
         "ctmovi09",
+        rates_path,
         out,
     )
 }
 
-pub fn generar_sin_credito_fiscal(
+pub fn generar_sin_credito_fiscal_con_conversion(
     purchase_accounts_path: &Path,
     purchase_documents_path: &Path,
     purchase_subjournals_path: &Path,
@@ -207,6 +215,7 @@ pub fn generar_sin_credito_fiscal(
     journal_path: &Path,
     header_path: &Path,
     details_path: &Path,
+    rates_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     generar_modo(
@@ -225,6 +234,7 @@ pub fn generar_sin_credito_fiscal(
         details_path,
         false,
         "ctmovf09",
+        rates_path,
         out,
     )
 }
@@ -245,10 +255,19 @@ fn generar_modo(
     details_path: &Path,
     igv_creditable: bool,
     module_name: &str,
-    out: impl Write,
+    rates_path: Option<&Path>,
+    mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let header = read_one(header_path, &PURCHASE_HEADERS, "purchase header")?;
+    let header = read_purchase_header(header_path)?;
+    let conversion = crate::contabilidad::comprobantes::conversion::seleccionar(
+        &header["conversion_type"],
+        &header["rate_date"],
+        &header["rate_selection"],
+        &header["custom_rate"],
+        rates_path,
+    )?;
     let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
+    let mut generated = Vec::new();
     generar_modo_con_entradas(
         purchase_accounts_path,
         purchase_documents_path,
@@ -261,12 +280,66 @@ fn generar_modo(
         cost_centers_path,
         areas_path,
         journal_path,
-        header,
+        header.clone(),
         details,
         igv_creditable,
         module_name,
-        out,
-    )
+        &mut generated,
+    )?;
+    if let Some(conversion) = conversion {
+        let converted = crate::contabilidad::comprobantes::conversion::convertir_journal_bytes(
+            &generated, conversion,
+        )?;
+        out.write_all(&converted)?;
+    } else {
+        out.write_all(&generated)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn read_purchase_header(path: &Path) -> Result<Row, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy = headers.iter().eq(PURCHASE_HEADERS.iter().copied());
+    let extended = headers.iter().eq(PURCHASE_HEADERS
+        .iter()
+        .chain(CONVERSION_FIELDS.iter())
+        .copied());
+    if !legacy && !extended {
+        let mut expected = PURCHASE_HEADERS.to_vec();
+        expected.extend(CONVERSION_FIELDS);
+        return Err(format!(
+            "purchase header columns must be {} or {}",
+            PURCHASE_HEADERS.join(","),
+            expected.join(",")
+        )
+        .into());
+    }
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    if rows.len() != 1 {
+        return Err("purchase header must contain exactly one row".into());
+    }
+    let record = &rows[0];
+    if record.len() != headers.len() {
+        return Err("purchase header row has a different number of columns than its header".into());
+    }
+    let mut header: Row = headers
+        .iter()
+        .zip(record.iter())
+        .map(|(field, value)| (field.to_owned(), clean(value)))
+        .collect();
+    for field in CONVERSION_FIELDS {
+        header.entry(field.to_owned()).or_default();
+    }
+    Ok(header)
+}
+
+fn clean(value: &str) -> String {
+    if value == "-" {
+        String::new()
+    } else {
+        value.to_owned()
+    }
 }
 
 pub(crate) fn generar_desde_datos(
@@ -1043,14 +1116,6 @@ fn read_catalog(path: &Path, headers: &[&str]) -> Result<Vec<Vec<String>>, Box<d
         rows.push(record.iter().map(str::to_owned).collect());
     }
     Ok(rows)
-}
-
-fn read_one(path: &Path, headers: &[&str], label: &str) -> Result<Row, Box<dyn Error>> {
-    let mut rows = read_many(path, headers, label)?;
-    if rows.len() != 1 {
-        return Err(format!("{label} must contain exactly one row").into());
-    }
-    Ok(rows.remove(0))
 }
 
 fn read_many(path: &Path, headers: &[&str], label: &str) -> Result<Vec<Row>, Box<dyn Error>> {
