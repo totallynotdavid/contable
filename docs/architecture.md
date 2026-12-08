@@ -508,6 +508,9 @@ cent rounding are native rules; it does not select gain/loss postings or
 register vouchers. [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders
 the candidate CSV for review and validates its report fields; visual parity
 with the legacy print step is unverified.
+[ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
+index_00 through index_12, and audit fields. The manual says this table and
+inflation adjustment are out of use; no adjustment calculation is implemented.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) assigns the number and
 writes the pending state and journal rows.
 The native inputs cannot prove that the legacy final closing voucher was left

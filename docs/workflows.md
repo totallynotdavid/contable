@@ -4957,6 +4957,37 @@ header-only CSV renders an empty result. This is a review report for the
 candidate file. It does not replace the manual's optional print action for a
 generated voucher.
 
+The manual describes the CTFACT inflation-index table as monthly wholesale
+price indices and says inflation adjustment is out of use (§4.9, p.78; §5.14.5,
+p.185). Preserve its yearly row and 13 index fields without deriving an
+adjustment:
+
+```sh
+contable export cp1252 CTFACT.DBF > CTFACT.csv
+contable ctfact importar CTFACT.csv > inflation-indexes.csv
+```
+
+The native columns are `year`, `index_00` through `index_12`, `created_by`,
+and `created_on`. Indexes must be nonnegative numbers. `created_on` uses
+`YYYY-MM-DD`; import converts the DBF date to that format. Create or maintain
+the table with one-row `ENTRY.csv` files using those same columns:
+
+```sh
+contable ctfact crear > inflation-indexes.csv
+contable ctfact agregar inflation-indexes.csv ENTRY.csv \
+  > inflation-indexes.next.csv && mv inflation-indexes.next.csv inflation-indexes.csv
+contable ctfact consultar inflation-indexes.csv 2025
+contable ctfact modificar inflation-indexes.csv 2025 ENTRY.csv \
+  > inflation-indexes.next.csv && mv inflation-indexes.next.csv inflation-indexes.csv
+contable ctfact eliminar inflation-indexes.csv 2025 \
+  > inflation-indexes.next.csv && mv inflation-indexes.next.csv inflation-indexes.csv
+contable ctfact listar inflation-indexes.csv
+```
+
+`modificar` requires the replacement row to keep the selected year. This
+maintenance port does not implement inflation-adjustment calculations, which
+the manual marks out of use.
+
 Import Table 58 settings from an exported general-table CSV:
 
 ```sh
