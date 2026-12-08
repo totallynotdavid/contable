@@ -5061,6 +5061,24 @@ The Typst template renders the selected level and currency. The manual defines
 the levels and currency selection but not subtotal rules, layout, or exact
 legacy output parity; prefix grouping and report layout are native behavior.
 
+Emit the CTBALA08 trial-balance query with its subtotal choices:
+
+```sh
+contable ctbala08 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2024-03 101000 479999 MN 2+3 2 > ctbala08.csv
+typst compile --root / --input data=ctbala08.csv \
+  reports/ctbala08.typ ctbala08.pdf
+```
+
+Select an inclusive account range, `MN` or `US`, subtotal mode `none`, `2`,
+`3`, `2+3`, or `4`, and line spacing `1` or `2`. The command reuses the
+consolidated-month and finalized-voucher checks, then emits account detail or
+the selected title-account subtotals in CSV. The report marks parity partial.
+If reference catalogs are supplied without cost centers, pass `-` for the
+cost-center path before `--references`.
+Interactive six-level drill-down, the optional extended company name, exact
+subtotal calculations, and printed layout remain unverified.
+
 ## Document and annex balances
 
 Query account documents or annex balances through a cutoff date:

@@ -1,0 +1,328 @@
+use crate::{
+    contabilidad::{balance_comprobacion, plan_de_cuentas},
+    vouchers::{cents, column, deleted, money},
+};
+use std::{
+    collections::{BTreeMap, HashMap},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const HEADERS: [&str; 16] = [
+    "record_type",
+    "parity",
+    "month",
+    "account_start",
+    "account_end",
+    "currency",
+    "subtotal_option",
+    "spacing",
+    "account",
+    "name",
+    "account_type",
+    "level",
+    "debit",
+    "credit",
+    "debit_balance",
+    "credit_balance",
+];
+
+#[derive(Clone, Copy)]
+pub struct Selection<'a> {
+    pub month: &'a str,
+    pub account_start: &'a str,
+    pub account_end: &'a str,
+    pub currency: &'a str,
+    pub subtotal: &'a str,
+    pub spacing: &'a str,
+}
+
+#[derive(Default)]
+struct Totals {
+    debit: i128,
+    credit: i128,
+}
+
+impl Totals {
+    fn add(&mut self, debit: i128, credit: i128) -> Result<(), Box<dyn Error>> {
+        self.debit = self
+            .debit
+            .checked_add(debit)
+            .ok_or("trial balance debit overflow")?;
+        self.credit = self
+            .credit
+            .checked_add(credit)
+            .ok_or("trial balance credit overflow")?;
+        Ok(())
+    }
+
+    fn balances(&self) -> Result<(i128, i128), Box<dyn Error>> {
+        let net = self
+            .debit
+            .checked_sub(self.credit)
+            .ok_or("trial balance balance overflow")?;
+        let debit_balance = net.max(0);
+        let credit_balance = if net < 0 {
+            net.checked_neg().ok_or("trial balance balance overflow")?
+        } else {
+            0
+        };
+        Ok((debit_balance, credit_balance))
+    }
+}
+
+struct Detail {
+    account: String,
+    name: String,
+    account_type: String,
+    totals: Totals,
+}
+
+pub fn emitir(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    selection: Selection<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_selection(selection)?;
+    let account_start = (selection.account_start != "-").then_some(selection.account_start);
+    let account_end = (selection.account_end != "-").then_some(selection.account_end);
+    let mut source = Vec::new();
+    balance_comprobacion::emitir(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        selection.month,
+        balance_comprobacion::Filters {
+            account_start,
+            account_end,
+            currency: Some(selection.currency),
+        },
+        cost_centers,
+        annexes,
+        document_types,
+        &mut source,
+    )?;
+    let details = load_details(&source)?;
+    let account_data = fs::read(accounts)?;
+    let names = load_account_names(&account_data)?;
+    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    write_report(&mut out, selection, &details, &names, &settings)
+}
+
+fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
+    if !matches!(selection.currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    if !matches!(selection.subtotal, "none" | "2" | "3" | "2+3" | "4") {
+        return Err("subtotal option must be none, 2, 3, 2+3, or 4".into());
+    }
+    if !matches!(selection.spacing, "1" | "2") {
+        return Err("spacing must be 1 or 2 lines".into());
+    }
+    for (label, value) in [
+        ("account start", selection.account_start),
+        ("account end", selection.account_end),
+    ] {
+        if value != "-"
+            && (value.is_empty()
+                || value.len() > 8
+                || !value.bytes().all(|byte| byte.is_ascii_digit()))
+        {
+            return Err(format!("{label} must be - or one to eight digits").into());
+        }
+    }
+    if selection.account_start != "-"
+        && selection.account_end != "-"
+        && selection.account_start > selection.account_end
+    {
+        return Err("account range start must not be after end".into());
+    }
+    Ok(())
+}
+
+fn load_details(data: &[u8]) -> Result<Vec<Detail>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "account")?;
+    let name = column(&headers, "name")?;
+    let account_type = column(&headers, "type")?;
+    let debit = column(&headers, "debit")?;
+    let credit = column(&headers, "credit")?;
+    let mut details = Vec::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let mut totals = Totals::default();
+        totals.add(
+            cents(row[debit].trim()).map_err(|error| format!("row {}: {error}", index + 2))?,
+            cents(row[credit].trim()).map_err(|error| format!("row {}: {error}", index + 2))?,
+        )?;
+        details.push(Detail {
+            account: row[account].trim().to_owned(),
+            name: row[name].trim().to_owned(),
+            account_type: row[account_type].trim().to_owned(),
+            totals,
+        });
+    }
+    Ok(details)
+}
+
+fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
+    let mut names = HashMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if let Some(deleted_index) = is_deleted
+            && deleted(&row[deleted_index])?
+        {
+            continue;
+        }
+        let account = row[code].trim();
+        let account_name = row[name].trim();
+        if account.is_empty() || account_name.is_empty() {
+            return Err(format!("account row {} has no code or name", index + 2).into());
+        }
+        if names
+            .insert(account.to_owned(), account_name.to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+    Ok(names)
+}
+
+fn write_report(
+    out: &mut impl Write,
+    selection: Selection<'_>,
+    details: &[Detail],
+    names: &HashMap<String, String>,
+    settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(HEADERS)?;
+    writer.write_record(record(
+        "criteria",
+        selection,
+        "",
+        "",
+        "",
+        "",
+        &Totals::default(),
+    )?)?;
+
+    let mut grand_total = Totals::default();
+    for detail in details {
+        grand_total.add(detail.totals.debit, detail.totals.credit)?;
+    }
+    if selection.subtotal == "none" {
+        for detail in details {
+            writer.write_record(record(
+                "detail",
+                selection,
+                &detail.account,
+                &detail.name,
+                &detail.account_type,
+                "detail",
+                &detail.totals,
+            )?)?;
+        }
+    } else {
+        let levels: &[usize] = match selection.subtotal {
+            "2" => &[2],
+            "3" => &[3],
+            "2+3" => &[2, 3],
+            "4" => &[4],
+            _ => unreachable!("subtotal option is validated"),
+        };
+        for digits in levels {
+            let mut groups = BTreeMap::<String, Totals>::new();
+            for detail in details {
+                let prefix = detail.account.get(..*digits).ok_or_else(|| {
+                    format!(
+                        "account {} is shorter than the {digits}-digit subtotal level",
+                        detail.account
+                    )
+                })?;
+                let totals = groups.entry(prefix.to_owned()).or_default();
+                totals.add(detail.totals.debit, detail.totals.credit)?;
+            }
+            for (account, totals) in groups {
+                if !settings
+                    .get(&account)
+                    .is_some_and(|setting| setting.kind == "X")
+                {
+                    return Err(format!("subtotal requires title account {account}").into());
+                }
+                let name = names
+                    .get(&account)
+                    .ok_or_else(|| format!("subtotal requires title account {account}"))?;
+                writer.write_record(record(
+                    "subtotal",
+                    selection,
+                    &account,
+                    name,
+                    "X",
+                    &digits.to_string(),
+                    &totals,
+                )?)?;
+            }
+        }
+    }
+    writer.write_record(record(
+        "grand_total",
+        selection,
+        "",
+        "TOTAL GENERAL",
+        "",
+        "",
+        &grand_total,
+    )?)?;
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
+fn record(
+    record_type: &str,
+    selection: Selection<'_>,
+    account: &str,
+    name: &str,
+    account_type: &str,
+    level: &str,
+    totals: &Totals,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let (debit_balance, credit_balance) = totals.balances()?;
+    let mut row = vec![String::new(); HEADERS.len()];
+    row[0] = record_type.to_owned();
+    row[1] = "partial".to_owned();
+    row[2] = selection.month.to_owned();
+    row[3] = selection.account_start.to_owned();
+    row[4] = selection.account_end.to_owned();
+    row[5] = selection.currency.to_owned();
+    row[6] = selection.subtotal.to_owned();
+    row[7] = selection.spacing.to_owned();
+    row[8] = account.to_owned();
+    row[9] = name.to_owned();
+    row[10] = account_type.to_owned();
+    row[11] = level.to_owned();
+    row[12] = money(totals.debit);
+    row[13] = money(totals.credit);
+    row[14] = money(debit_balance);
+    row[15] = money(credit_balance);
+    Ok(row)
+}
