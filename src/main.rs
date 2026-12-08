@@ -2799,6 +2799,20 @@ fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcpl535(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 7 {
+        return Err("usage: contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)".into());
+    }
+    contabilidad::ctcpl535::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctplec22(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 12 {
         return Err("usage: contable ctplec22 SALES_REGISTER.csv SALES_ADDITIONALS.csv YYYY-MM MN|US ORDER(1,2,4,5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
@@ -6744,6 +6758,8 @@ fn main() {
         emitir_ctcpl514(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
         emitir_ctcpl533(&args)
+    } else if args.len() >= 3 && args[1] == "ctcpl535" {
+        emitir_ctcpl535(&args)
     } else if args.len() >= 3 && args[1] == "ctplec22" {
         emitir_ctplec22(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
@@ -7316,6 +7332,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)"
         );
         eprintln!(
             "       contable ctplec22 SALES_REGISTER.csv SALES_ADDITIONALS.csv YYYY-MM MN|US ORDER(1,2,4,5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"

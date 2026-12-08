@@ -1104,6 +1104,12 @@ emits a partial PLE 8.1 text file and same-field CSV review from the CTREGC22
 archive plus CTCPL530 corrections. Archive rows require explicit PLE base
 classification and state metadata. Unsupported categories fail before output.
 The Typst review is available, while exact CONCAR parity remains open.
+[ctcpl535.rs](../src/contabilidad/ctcpl535.rs) combines monthly CTREGC22 rows
+with CTCPL530 additions in a sortable CSV and Typst report. It keeps archive
+and addition counts and totals separate. Additions retain their own amount and
+reference fields; a missing linked voucher date is marked when the report uses
+document date for sorting. The manual lists four sort choices and the recovered
+interface exposes six; addition sort keys and printed layout remain partial.
 [ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
 sales archive from CTMOVI12 journal metadata. Its current supported subset is
 debit-side taxable sales in native currency; currency conversion, base
