@@ -15,6 +15,7 @@ provider_document_type,provider_document_number,paternal_surname,maternal_surnam
 Generate the two import files in an existing output directory:
 
 ```sh
+mkdir -p output
 contable honorarios plame generar 202503 20123456789 honorarios-plame.csv output
 ```
 

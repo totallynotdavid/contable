@@ -3311,8 +3311,9 @@ The generator carries that header value as `voucher_description` metadata for
 the registrar, which stores it in voucher state. This command accepts manually
 entered withholding and keeps one currency. Use the pension-enabled command
 below for configured calculations and pension postings. Legacy database
-mappings remain open. PDT/PLAME and AFP Net file generation are not
-implemented.
+mappings remain open. For PLAME files, use the reviewed monthly input described
+in [Export honorarios to PLAME](honorarios-plame.md). AFP Net file generation
+remains open.
 
 ## Generate an honorarios voucher with pension calculations
 
@@ -3387,7 +3388,8 @@ the generated `voucher_description` metadata is stored in voucher state.
 Rates, thresholds, and account mappings come from CSV. This implements the
 documented calculation choices; historical rounding, USD insurance-cap
 conversion, remaining legacy metadata, and full legacy parity remain
-unverified. PDT/PLAME and AFP Net exports remain open.
+unverified. The PLAME exporter reads separately reviewed monthly data; see
+[Export honorarios to PLAME](honorarios-plame.md). AFP Net export remains open.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
