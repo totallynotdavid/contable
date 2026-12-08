@@ -366,13 +366,15 @@ format 14.1 column controls and legacy module mapping remain unresolved.
 sales-voucher generator under the recovered CTMOVI12 name. It builds receivable,
 revenue, discount, ISC, IGV, and other-non-base rows and stores sales document
 metadata in `sales_*` journal columns. The generator handles named and generic
-customers, document-side configuration, and one-line tax-inclusive Boletas.
-Its default glosa follows the manual's customer and referenced-document pattern.
-The sign convention for discounts, multi-line Boleta tax allocation, note
-reference tax effects, detailed rate lookup, sales-register output, PDB export,
-and legacy output parity remain open. Referenced-document IGV and taxable base
-values are preserved in journal metadata but do not affect the interim posting
-calculation; see [workflows.md](workflows.md).
+customers, document-side configuration, and multi-line tax-inclusive Boletas.
+For Boletas, it splits each taxable account line separately and leaves exempt
+sales types untaxed. Per-line allocation and rounding are native choices; the
+legacy result remains unverified. The default glosa follows the manual's
+customer and referenced-document pattern. The sign convention for discounts,
+note reference tax effects, detailed rate lookup, sales-register output, PDB
+export, and legacy output parity remain open. Referenced-document IGV and
+taxable base values are preserved in journal metadata but do not affect the
+interim posting calculation; see [workflows.md](workflows.md).
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry

@@ -634,10 +634,12 @@ document type and subjournal must exist in their sales catalogs and in Tables
 The selected document type sets the receivable side; the generated sales and
 tax lines use the opposite side. Normal sales detail amounts are values before
 IGV, and the header supplies IGV. For a document whose Table 06 name contains
-`BOLETA`, detail amount is gross including IGV; the generator derives base and
-IGV from the selected rate. This interim path accepts one Boleta sales line
-because the manual does not specify how to allocate inclusive tax across
-multiple accounts. Use IGV rate code `0` for an untaxed Boleta.
+`BOLETA`, each taxable detail amount is gross including IGV; the generator
+splits each line using the selected rate and posts its base to that sales
+account. Lines configured as `EXONERADA`, `INAFECTA`, or `EXPORTACION` post
+their full amount as base. Use IGV rate code `0` for an untaxed Boleta. The
+manual does not specify multi-account tax allocation or per-line rounding, so
+this line-by-line calculation is a native choice pending legacy comparison.
 
 The generator writes the receivable row, sales detail rows, and configured
 discount, ISC, IGV, and other-non-base rows to `voucher.csv`. It validates
