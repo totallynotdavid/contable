@@ -1229,6 +1229,14 @@ income register through its legacy module name and reuses the CTREGV13 archive,
 sort, and total logic. [ctregv33.typ](../reports/ctregv33.typ) presents that
 variant. The recovered form shares CTREGV13 handlers but changes its caption
 and output-layout branch; exact printed parity remains unverified.
+[ctpd3550.rs](../src/contabilidad/ctpd3550.rs) consumes twelve CTREGV12 monthly
+archives for the §11.4 annual-sales workpaper. It groups stored total and
+taxable-base values by document type, series, and document month, lists months
+without included vouchers, and preserves the source month on each detail row.
+The recovered CTPD3551/CTPD3550 handlers expose the source fields and summary
+key, but not the complete accumulation formula or `3550<RUC>.TXT` layout.
+The [Typst report](../reports/ctpd3550.typ) therefore marks this CSV/PDF as
+partial and does not claim PDT import compatibility.
 [ventas_por_cliente.rs](../src/contabilidad/ventas_por_cliente.rs) compares a
 selected month range from ordered CTREGV12 archives by the recorded currency
 total. It groups by annex type and code, then uses RUC, lowercased name, or the
