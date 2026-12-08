@@ -1573,6 +1573,24 @@ archive and leaves currency conversion and amount recalculation untouched. The
 small-format columns are partial because no populated legacy output is
 available for comparison.
 
+Emit the bimonetary sales register with CTREGV18:
+
+```sh
+contable ctregv18 sales-register.csv 2025-03 2 S S N \
+  "Example Company" > sales-bimonetary.csv
+typst compile --root / --input data=../sales-bimonetary.csv \
+  reports/ctregv18.typ sales-bimonetary.pdf
+```
+
+Provide the generated CTREGV12 archive for the selected month. Choose one of
+the five recovered sort keys: document key, document date, voucher date,
+customer, or subjournal plus document date. Document-date totals require order
+`2`. The voucher number and UTC emission timestamp are optional. The report
+uses stored MN and US amounts without conversion; if a currency is absent from
+any row, its detail amounts and totals remain blank. The manual lists a sixth
+sort key, but its definition is not recovered. The exact columns, totals, and
+printed layout remain partial.
+
 Emit the standard sales and income register through CTREGV33:
 
 ```sh

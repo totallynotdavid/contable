@@ -1143,6 +1143,12 @@ report. Its CSV and [Typst template](../reports/ctregv15.typ) include the
 manual's optional voucher number, emission timestamp, and subjournal summary.
 The smaller column set is a Contable choice because the recovered output layout
 has not been compared with a populated legacy report.
+[ctregv18.rs](../src/contabilidad/ctregv18.rs) emits the §7.6.6.8 bimonetary
+sales report from the same monthly archive. It keeps stored MN and US amounts
+separate, groups optional totals by document date, and leaves a currency total
+blank when any row lacks that currency. Its CSV and
+[Typst template](../reports/ctregv18.typ) implement the five recovered sort
+keys; the manual's sixth key and exact printed layout remain unverified.
 [ctregv33.rs](../src/contabilidad/ctregv33.rs) exposes the standard sales and
 income register through its legacy module name and reuses the CTREGV13 archive,
 sort, and total logic. [ctregv33.typ](../reports/ctregv33.typ) presents that
