@@ -32,7 +32,7 @@ impl Fixture {
             directory,
         };
         fixture.write_inputs();
-        fixture.finalize_and_consolidate();
+        fixture.finalize_vouchers();
         fixture
     }
 
@@ -78,7 +78,7 @@ impl Fixture {
         .unwrap();
     }
 
-    fn finalize_and_consolidate(&self) {
+    fn finalize_vouchers(&self) {
         for (subjournal, voucher) in [
             ("01", "000001"),
             ("01", "000002"),
