@@ -71,16 +71,19 @@ joins each PCH row to its journal voucher, and emits voucher details and
 currency totals. [ctcheq06.typ](../reports/ctcheq06.typ) renders the selected
 manual cheque vouchers; field mapping and print layout remain partial.
 
-[periodos.rs](../src/contabilidad/periodos.rs) owns the `month,status` CSV for
-monthly consolidation state. `P` records a preview and leaves the month open;
-`D` records a definitive close and closes that month and earlier months.
-The file has at most one `D` row, which marks the latest closed month. Reopening
-a month moves that boundary to the previous month and drops preview rows.
+[periodos.rs](../src/contabilidad/periodos.rs) owns the monthly consolidation
+CSV. It accepts legacy `month,status` files and writes
+`month,status,date,time,user,type` after a period operation. `P` records a
+preview and leaves the month open; `D` records a definitive close and closes
+that month and earlier months. The file has at most one `D` row, which marks
+the latest closed month. Reopening a month moves that boundary to the previous
+month, records the reopen time and user, and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
 the `D` boundary; `reabrir` moves the boundary back. `periodos::validar_abierto`
 blocks voucher changes through that boundary. `periodos::consultar` reports a
-month's P/D state; dates, times, and users are blank because the native state
-file does not store those fields. The consolidation path checks the
+month's P/D state and persisted audit fields. Dates and times use UTC. The user
+comes from `USER` or `USERNAME`, falling back to `unknown`; exact legacy audit
+semantics remain unverified. The consolidation path checks the
 rate table through [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before
 it writes period state. That module owns rate lookup and daily rate reporting.
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
