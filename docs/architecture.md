@@ -1057,6 +1057,11 @@ document-date totals, subjournal summary, and selected currency.
 [ctregv13.typ](../reports/ctregv13.typ) presents the selected raw currency
 fields. Register generation, exact amount mapping, grouping, and printed parity
 remain open.
+[ctregv33.rs](../src/contabilidad/ctregv33.rs) exposes the standard sales and
+income register through its legacy module name and reuses the CTREGV13 archive,
+sort, and total logic. [ctregv33.typ](../reports/ctregv33.typ) presents that
+variant. The recovered form shares CTREGV13 handlers but changes its caption
+and output-layout branch; exact printed parity remains unverified.
 [ctplec22.rs](../src/contabilidad/ctplec22.rs) combines the selected monthly
 sales archive with CTCPL510 records for the declaration month. It preserves
 source rows, recovered document sort keys, combined date/subjournal/grand totals,

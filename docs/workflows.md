@@ -1223,6 +1223,22 @@ rows in a native-only CTREGV11 archive. The workpaper and Typst report mark
 parity partial; monthly generation outside its supported subset, amount
 classification, summary placement, and exact printed layout remain open.
 
+Emit the standard sales and income register through CTREGV33:
+
+```sh
+contable ctregv33 sales-register.csv 2025-03 MN 2 S S \
+  "Example Company" "Example Company S.A.C." S > sales-income.csv
+typst compile --root / --input data=sales-income.csv \
+  reports/ctregv33.typ sales-income.pdf
+```
+
+CTREGV33 uses the same five recovered sort keys and monthly archive as
+CTREGV13. The manual supports month, currency, date totals, subjournal summary,
+and extended company name; date totals require order `2`. The recovered form
+uses the CTREGV33 caption and a separate output-layout branch, but its exact
+columns, totals, and printed parity have not been compared with a populated
+legacy report. Its workpaper and Typst output therefore remain partial.
+
 Review the monthly register together with PLE omissions and corrections using
 CTPLEC22:
 
