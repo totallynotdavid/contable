@@ -3240,10 +3240,12 @@ Tasa 2 descriptions; the supplied chart has no populated `PTASA` or
 `PVMEDPAG` values, and tax calculation and payment-method reporting remain
 unimplemented.
 
-Maintain the independent SUNAT chart and assign company accounts to it for
-PDT Renta Anual, then generate the December preview. See
-[SUNAT chart and account assignments](plan-cuentas-sunat.md) for the CSV formats
-and commands (§11.5.1–§11.5.3).
+Maintain the independent SUNAT chart, assign company accounts, generate the
+December preview, and review the CTBALS02 balance workpaper for PDT Renta Anual.
+See [SUNAT chart, balance preview, and export](plan-cuentas-sunat.md) for the
+CSV formats and commands (§11.5.1–§11.5.4). The text exporter accepts whole-sol
+MN values only; currency conversion, cents rounding, and NIIF adjustment
+mapping remain unverified.
 
 Import the payment-method catalog from Table 51 and the per-program settings
 from either PGP table:
