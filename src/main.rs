@@ -3694,6 +3694,8 @@ const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
 const DAOT_VENTAS_USAGE: &str =
     "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
+const CTPD3550_USAGE: &str =
+    "contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
@@ -3746,6 +3748,28 @@ fn emitir_daot_ventas(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::er
         .map(|path| Path::new(path).to_path_buf())
         .collect::<Vec<_>>();
     contabilidad::daot_ventas::emitir(
+        &args[2].to_string_lossy(),
+        &args[3].to_string_lossy(),
+        &archives,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctpd3550(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 16 {
+        return Err(CTPD3550_USAGE.into());
+    }
+    let archives = args[4..]
+        .iter()
+        .map(|path| {
+            if path == "-" {
+                None
+            } else {
+                Some(Path::new(path).to_path_buf())
+            }
+        })
+        .collect::<Vec<_>>();
+    contabilidad::ctpd3550::emitir(
         &args[2].to_string_lossy(),
         &args[3].to_string_lossy(),
         &archives,
@@ -7098,6 +7122,8 @@ fn main() {
         emitir_daot_compras(&args)
     } else if args.get(1).is_some_and(|command| command == "daot-ventas") {
         emitir_daot_ventas(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctpd3550") {
+        emitir_ctpd3550(&args)
     } else if args.len() == 6 && args[1] == "ctregc23" {
         contabilidad::ctregc23::emitir(
             Path::new(&args[2]),
@@ -7650,6 +7676,9 @@ fn main() {
         );
         eprintln!(
             "       contable ventas-por-cliente MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)"
+        );
+        eprintln!(
+            "       contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)"
         );
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
