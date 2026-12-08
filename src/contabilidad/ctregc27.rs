@@ -48,7 +48,7 @@ const JOURNAL_COLUMNS: [&str; 32] = [
     "cash_purchase_perception",
     "cash_purchase_total_paid",
 ];
-const REGISTER_COLUMNS: [&str; 30] = [
+pub(crate) const REGISTER_COLUMNS: [&str; 31] = [
     "record_type",
     "parity",
     "month",
@@ -79,6 +79,7 @@ const REGISTER_COLUMNS: [&str; 30] = [
     "deduction_amount",
     "payment_method",
     "external_purchase",
+    "external_service_document_number",
 ];
 
 type Indexes = HashMap<&'static str, usize>;
@@ -164,6 +165,7 @@ impl Compra {
             money(self.deduction_amount).as_str(),
             self.payment_method.as_str(),
             self.external_purchase.as_str(),
+            "",
         ])?;
         Ok(())
     }
