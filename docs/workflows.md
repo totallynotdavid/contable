@@ -837,6 +837,28 @@ specify a recalculation rule. The screen's other fields, full legacy selection,
 archive persistence and exact behavior remain unverified. Regenerating the
 monthly archive discards maintenance edits, as the manual states.
 
+Emit a partial, readable §7.7.4.1 purchase-register workpaper with CTREGC23:
+
+```sh
+contable ctregc23 purchases-final.csv 2025-01 MN 1 > purchase-book.csv
+typst compile --root . --input data=purchase-book.csv \
+  reports/ctregc23.typ purchase-book.pdf
+```
+
+Select `MN` or `US` and one of the six recovered orders: `1` subjournal and
+voucher with a subjournal break, `2` document date, `3` voucher date, `4`
+provider, `5` subjournal and voucher without a break, or `6` subjournal and
+document date with a subjournal break. The CSV includes a total row for the
+stored bases and tax amounts. Orders 1 and 6 mark each subjournal group start;
+Typst renders that marker as a group label rather than a legacy page break.
+
+This is a partial review report, not the official SUNAT book. CTREGC27 does not
+preserve the complete reference-document identity, separate all taxable,
+non-taxable, and credit-ineligible base categories, or encode the full DUA
+reclassification. CTREGC23's optional COA-Sunat output and Excel export are
+not implemented. Annex-type ordering, total calculations, and exact layout
+remain unverified against legacy output.
+
 Emit the cash-purchase report (§5.13.7) for a voucher month:
 
 ```sh

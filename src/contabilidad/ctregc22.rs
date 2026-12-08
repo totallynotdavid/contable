@@ -4,21 +4,22 @@ use crate::{
 };
 use std::{error::Error, io::Write, path::Path};
 
-const MONTH: usize = 2;
-const VOUCHER_DATE: usize = 5;
-const SUBJOURNAL: usize = 6;
-const VOUCHER: usize = 7;
-const CURRENCY: usize = 9;
-const PROVIDER: usize = 10;
-const DOCUMENT_TYPE: usize = 13;
-const DOCUMENT_NUMBER: usize = 14;
-const IGV_AMOUNT: usize = 20;
-const EXTERNAL_SERVICE_DOCUMENT_NUMBER: usize = 30;
+pub(crate) const MONTH: usize = 2;
+pub(crate) const VOUCHER_DATE: usize = 5;
+pub(crate) const DOCUMENT_DATE: usize = 15;
+pub(crate) const SUBJOURNAL: usize = 6;
+pub(crate) const VOUCHER: usize = 7;
+pub(crate) const CURRENCY: usize = 9;
+pub(crate) const PROVIDER: usize = 10;
+pub(crate) const DOCUMENT_TYPE: usize = 13;
+pub(crate) const DOCUMENT_NUMBER: usize = 14;
+pub(crate) const IGV_AMOUNT: usize = 20;
+pub(crate) const EXTERNAL_SERVICE_DOCUMENT_NUMBER: usize = 30;
 
-type Row = Vec<String>;
+pub(crate) type Row = Vec<String>;
 
-struct Archive {
-    rows: Vec<Row>,
+pub(crate) struct Archive {
+    pub(crate) rows: Vec<Row>,
 }
 
 pub fn listar(
@@ -145,7 +146,7 @@ pub fn modificar(
     escribir(&archive.rows, out)
 }
 
-fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
+pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let current_schema = headers
@@ -173,9 +174,9 @@ fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
         if row.len() != ctregc27::REGISTER_COLUMNS.len() {
             return Err(format!("row {} has the wrong number of fields", index + 2).into());
         }
-        if row[0] != "purchase" || row[1] != "partial" {
+        if row[0] != "purchase" || !matches!(row[1].as_str(), "partial" | "complete") {
             return Err(format!(
-                "row {} is not a partial CTREGC27 purchase record",
+                "row {} is not a CTREGC27 purchase record with known parity",
                 index + 2
             )
             .into());
