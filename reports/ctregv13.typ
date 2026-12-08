@@ -66,7 +66,7 @@
 #align(center)[#company-name · #criteria.at(2) · Moneda #criteria.at(3) · Orden #criteria.at(4)]
 #v(4pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Reporte parcial.* Las filas y los importes se leen del archivo mensual de ventas. El orden y las opciones recuperadas están disponibles, pero las agrupaciones, cálculos y presentación de CONCAR aún no se han comparado con una salida poblada.
+  *Reporte parcial.* Las filas y los importes se leen del archivo mensual de ventas. No se convierten monedas; se omiten las filas que no contienen importes en la moneda seleccionada. El orden y las opciones recuperadas están disponibles, pero las agrupaciones, cálculos y presentación de CONCAR aún no se han comparado con una salida poblada.
 ]
 #v(4pt)
 #if detail-rows.len() == 0 {
