@@ -4558,6 +4558,27 @@ layout separates movement and balance values from the account-format assignments
 80-column split, so these native layouts have not been compared with legacy output.
 Inventory-book calculations remain unimplemented.
 
+Review monthly vouchers flagged by the legacy CTVARI06 report (§12.11):
+
+```sh
+contable ctvari06 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2024-03 XX MN > comprobantes-por-revisar.csv
+typst compile --root / --input data=/tmp/comprobantes-por-revisar.csv \
+  reports/ctvari06.typ /tmp/comprobantes-por-revisar.pdf
+```
+
+The month must be consolidated. Choose a specific subjournal or `XX` for all,
+and currency `MN` or `US`. Append `centers.csv` when the journal uses cost
+centers. Append `--references annexes.csv document-types.csv` when chart
+settings require those catalogs; use `-` for an omitted center catalog.
+
+The report groups each selected voucher's debit and credit totals into the
+account classes A, P, and G and all other account classes. The manual says to
+review vouchers whose `other_credit` is `0.00`; the CSV marks those rows with
+`review_candidate=S`. The command verifies consolidation, finalized hashes,
+and voucher balances before writing. Legacy row order and exact printed layout
+remain unverified.
+
 ## Emit the general balance by rubric
 
 ```sh

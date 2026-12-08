@@ -164,6 +164,7 @@ pub mod ctregv18;
 pub mod ctregv20;
 pub mod ctregv21;
 pub mod ctregv33;
+pub mod ctvari06;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;
 pub mod daot_compras;

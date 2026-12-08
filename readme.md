@@ -14,6 +14,7 @@ contable journal-check journal.csv accounts.csv
 
 - Enter vouchers, check each currency independently, and summarize movements.
 - Emit cumulative account balances through a consolidated month.
+- Identify monthly vouchers with a zero other-account credit through CTVARI06.
 - Report monthly general balances and movements with Typst.
 - Prepare a historical and adjusted general-balance report with Typst.
 - Report monthly and year-to-date profit and loss account activity with Typst.

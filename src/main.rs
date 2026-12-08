@@ -392,6 +392,42 @@ fn emitir_ctbala03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctvari06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_some_and(|index| !matches!(index, 10 | 11)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    if references.is_none() && args.len() > 11 {
+        return Err("reference catalogs require --references".into());
+    }
+    let centers = if references == Some(10) {
+        None
+    } else {
+        optional_path(args, 10)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctvari06::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        contabilidad::ctvari06::Selection {
+            month: &args[7].to_string_lossy(),
+            subjournal: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+        },
+        centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let include_zero_rubrics = yes_no(&args[9], "include-zero-rubrics")?;
     let include_order_accounts = yes_no(&args[10], "include-order-accounts")?;
@@ -4675,6 +4711,7 @@ const CTCUEN01_USAGE: &str =
     "contable ctcuen01 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTCUEN04_USAGE: &str =
     "contable ctcuen04 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
+const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
 const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
@@ -7065,6 +7102,8 @@ fn main() {
         && args[2] == "doce-meses"
     {
         emitir_balance_general_doce_meses(&args)
+    } else if matches!(args.len(), 10 | 11 | 13 | 14) && args[1] == "ctvari06" {
+        emitir_ctvari06(&args)
     } else if matches!(args.len(), 18 | 19 | 21 | 22) && args[1] == "ctbala03" {
         emitir_ctbala03(&args)
     } else if args.len() == 14 && args[1] == "ctbala04" {
@@ -7663,6 +7702,7 @@ fn main() {
         eprintln!(
             "       contable ctbala03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20|31 S|N S|N S|N S|N dos-columnas|continuo S|N es|en [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {CTVARI06_USAGE}");
         eprintln!(
             "       contable ctbala04 PERIODS ACCOUNTS FORMATS BALANCES YYYY-MM MN|US 10|20 S|N S|N dos-columnas|continuo S|N es|en"
         );
