@@ -489,14 +489,14 @@ from finalized balance-account rows grouped by account and journal detail
 fields. Separate MN or US vouchers and one combined bimonetary voucher are
 supported; the currencies balance independently.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
-imports Table 55 and derives the manual's first-stage exchange-regularization
-candidates from finalized, consolidated journal rows. It groups balances by
-the account's configured balance level and selects rows where the reference
-currency is zero and the other currency is nonzero. It emits a CSV work file;
-voucher calculation and registration remain unimplemented because the manual
-does not specify the gain/loss math or generated line details. Using the chart
-reference currency as the original currency is a native interpretation and
-needs comparison with a populated legacy result.
+imports and maintains Table 55 settings, then derives the manual's first-stage
+exchange-regularization candidates from finalized, consolidated journal rows.
+It groups balances by the account's configured balance level and selects rows
+where the reference currency is zero and the other currency is nonzero. It
+emits CSV work files; voucher calculation and registration remain unimplemented
+because the manual does not specify the gain/loss math or generated line
+details. Using the chart reference currency as the original currency is a
+native interpretation and needs comparison with a populated legacy result.
 [asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
 renders those candidates as a review report; it does not print a generated
 voucher or claim parity with the legacy print action.
