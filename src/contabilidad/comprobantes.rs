@@ -1418,10 +1418,18 @@ pub fn copiar(
     voucher: &str,
     source_date: &str,
     new_date: &str,
+    voucher_description: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
-    let template = plantilla_copiada(&journal_data, subjournal, voucher, source_date, new_date)?;
+    let template = plantilla_copiada(
+        &journal_data,
+        subjournal,
+        voucher,
+        source_date,
+        new_date,
+        voucher_description,
+    )?;
     let mut out = out;
     out.write_all(&template)?;
     Ok(())
@@ -1433,6 +1441,7 @@ fn plantilla_copiada(
     selected_voucher: &str,
     source_date: &str,
     new_date: &str,
+    voucher_description: Option<&str>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     if selected_subjournal.is_empty() || selected_voucher.is_empty() {
         return Err("source subjournal and voucher are required".into());
@@ -1442,6 +1451,9 @@ fn plantilla_copiada(
     }
     if !valid_date(new_date) {
         return Err("invalid copy date".into());
+    }
+    if voucher_description.is_some_and(|description| description.chars().count() > 40) {
+        return Err("voucher description must contain at most 40 characters".into());
     }
     let mut reader = csv::Reader::from_reader(source);
     let headers = reader.headers()?.clone();
@@ -1455,6 +1467,9 @@ fn plantilla_copiada(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    if voucher_description.is_some() && columns.contains_key("voucher_description") {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
     let mut selected = Vec::<(csv::StringRecord, String, i128)>::new();
     let mut totals = BTreeMap::<String, (i128, i128)>::new();
     for row in reader.records() {
@@ -1499,6 +1514,9 @@ fn plantilla_copiada(
             _ => output_headers.push(name.to_owned()),
         }
     }
+    if voucher_description.is_some() {
+        output_headers.push("voucher_description".to_owned());
+    }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
@@ -1515,6 +1533,7 @@ fn plantilla_copiada(
                     "mn_amount" => String::new(),
                     "us_amount" if source_currency == "US" => value.clone(),
                     "us_amount" => String::new(),
+                    "voucher_description" => voucher_description.unwrap_or_default().to_owned(),
                     field => {
                         let index = columns
                             .get(field)
