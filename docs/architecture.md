@@ -169,7 +169,11 @@ CSV that assigns each company account to one SUNAT account and resolves the
 names for listing. [plan_cuentas_sunat/previo.rs](../src/contabilidad/plan_cuentas_sunat/previo.rs)
 verifies the selected December consolidation, lists used accounts without a
 mapping, and aggregates mapped opening and current-year values by SUNAT account
-and currency. Legacy currency conversion and the PDT export remain open.
+and currency. [ctbals02.rs](../src/contabilidad/ctbals02.rs) maintains that
+workpaper by account and currency, renders the review through
+[ctbals02.typ](../reports/ctbals02.typ), and writes the SUNAT text import for
+whole-sol MN rows. It refuses USD conversion, fractional amounts, and nonzero
+NIIF adjustments because the corresponding legacy rules are not established.
 [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
 imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The
 primary and alternate format commands check each code against its table and

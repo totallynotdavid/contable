@@ -88,6 +88,58 @@ combination or conversion used by the legacy report. The generated CSV is a
 review workpaper, not a PDT import file. It writes to standard output; redirect
 to a new file until you are ready to discard earlier manual edits. A regenerated
 preview resets calculated values and leaves manual adjustment fields blank.
-Transfer/cancellation calculations, the editable balance/export workflow
-(§11.5.4), and exact legacy screen and output parity remain unimplemented or
-unverified.
+Transfer/cancellation calculations and exact legacy screen and output parity
+remain unverified.
+
+Maintain the generated workpaper with CTBALS02 (§11.5.4):
+
+```sh
+contable ctbals02 listar sunat-preview.csv > sunat-review.csv
+contable ctbals02 consultar sunat-review.csv 101 MN
+contable ctbals02 buscar sunat-review.csv "caja"
+contable ctbals02 modificar sunat-review.csv 101 MN transfer_debit 15.00 \
+  > sunat-review-next.csv
+contable ctbals02 eliminar sunat-review-next.csv 101 US \
+  > sunat-review-final.csv
+contable ctbals02 listar sunat-review-final.csv > ctbals02-report.csv
+typst compile --input data=ctbals02-report.csv --input exercise=2024 \
+  reports/ctbals02.typ \
+  ctbals02-report.pdf
+```
+
+The report exercise label is supplied to Typst because the preview CSV does not
+store its source year.
+
+Modification fields use the CSV names. Indicator 1 permits REI debit/credit;
+indicator 2 permits opening, exercise movement, and transfer/cancellation
+debit/credit; indicator 3 permits exercise movement, transfer/cancellation,
+additions, and deductions. The two `adjustment_*` fields preserve the NIIF
+adjustment controls recovered from the CTBALS02 edit form. The 2015 manual does
+not describe those controls; SUNAT's 2024 Form 0710 instructions describe NIIF
+adjustments as a separate amount that is excluded from exercise movement.
+Legacy 14-column preview CSV files remain readable, and maintenance writes the
+current 16-column schema.
+
+Generate the text import from the maintained MN rows. The command writes a new
+file in the output directory and refuses to overwrite an existing file:
+
+```sh
+contable ctbals02 pdt sunat-review-final.csv MN 0710 20123456789 2024 output/
+```
+
+The name is `PDT_CODE` + 11-digit RUC + year + `.txt`, as in the manual's
+§11.5.4 filename rule. The importer row uses the nine fields and order in the
+historical PDT 0654 instructions: account, sums-major debit/credit,
+transfer/cancellation debit/credit, additions, deductions, and REI debit/credit.
+Indicator 2 sums opening and exercise movement for the sums-major fields;
+indicator 3 uses exercise movement; indicator 1 uses REI. Zero-only accounts
+are omitted. The command requires whole-sol amounts and does not round cents.
+It accepts MN only because the presentation-currency conversion is not
+documented. Nonzero NIIF adjustments block export because the import layout has
+no verified mapping for them. [SUNAT's 2024 Form 0710 instructions](https://renta.sunat.gob.pe/sites/default/files/inline-files/COMPL2024_Ayuda%20FV_710_completo_2024_V05112024%20%28002%29.pdf)
+show a nine-field text example, while the [SUNAT PDT 0654 import
+instructions](https://www2.sunat.gob.pe/pdt/pdtModulos/independientes/renta2004/balance/balanceComprobacion.pdf)
+document the field order and 12-digit amount limits. The Concar manual's
+year-specific form codes do not establish whether that layout stayed unchanged
+for every year. Exact PDT-code compatibility, CONCAR conversion, rounding,
+NIIF mapping, and printed-layout parity remain unverified.
