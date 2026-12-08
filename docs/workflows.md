@@ -922,6 +922,30 @@ The manual describes reintegro columns but does not establish eligibility,
 calculations, or report controls; this is a manual-entry workpaper, not an
 automated tax calculation or a legacy-parity claim.
 
+Prepare the currency annotations for CTREGC04 (§7.7.6.5):
+
+```sh
+contable ctregc04 preparar purchases-final.csv 2025-01 US > ctregc04-us.csv
+```
+
+For each cross-currency purchase, review and enter `usd_total` and
+`exchange_rate`. The template carries a stored US total forward for US-source
+rows. Emit the small-format workpaper using one of the six sort keys recovered
+from the form. Orders 1 and 6 show a subjournal label at each break:
+
+```sh
+contable ctregc04 emitir purchases-final.csv ctregc04-us.csv \
+  2025-01 US 1 > purchase-bimoneda.csv
+typst compile --root . --input data=purchase-bimoneda.csv \
+  reports/ctregc04.typ purchase-bimoneda.pdf
+```
+
+The output preserves all monthly archive rows and keeps native totals grouped by
+source currency. It does not calculate MN-to-US conversions. The manual's
+boleta subtotal option is not reproduced because the available archive does not
+expose a verified boleta classification rule. Exchange-rate selection, the
+conversion formula, and exact legacy layout remain unverified.
+
 Emit the purchase register by category (area) (§7.7.6.7) with CTREGC38:
 
 ```sh
