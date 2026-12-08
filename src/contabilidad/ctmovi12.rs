@@ -372,12 +372,14 @@ pub fn generar(
     }
     let total = positive_amount(&header["total_amount"], "total_amount")?;
     let is_boleta = document_name.to_uppercase().contains("BOLETA");
-    if is_boleta && details.len() != 1 {
-        return Err("boleta generation currently accepts one sales account line to avoid unverified tax allocation".into());
-    }
+    let sales_account_catalog: HashMap<_, _> = sales_accounts
+        .iter()
+        .map(|row| (row[0].clone(), row[1].clone()))
+        .collect();
     let raw_detail_total = sum_amounts(&details)?;
-    let (base, igv) = if is_boleta {
-        let (base, igv) = split_tax_inclusive(raw_detail_total, igv_rate)?;
+    let (detail_postings, base, igv) = if is_boleta {
+        let (detail_postings, base, igv) =
+            split_boleta_details(&details, &sales_account_catalog, igv_rate)?;
         if !header["igv_amount"].is_empty()
             && nonnegative_amount(&header["igv_amount"], "igv_amount")? != igv
         {
@@ -385,10 +387,14 @@ pub fn generar(
                 "entered igv_amount does not match the inclusive boleta calculation".into(),
             );
         }
-        (base, igv)
+        (detail_postings, base, igv)
     } else {
         let igv = nonnegative_amount(&header["igv_amount"], "igv_amount")?;
-        (raw_detail_total, igv)
+        let detail_postings = details
+            .iter()
+            .map(|detail| positive_amount(&detail["amount"], "sales detail amount"))
+            .collect::<Result<Vec<_>, _>>()?;
+        (detail_postings, raw_detail_total, igv)
     };
     let calculated_total = base
         .checked_sub(discount)
@@ -462,10 +468,6 @@ pub fn generar(
         column(&journal_headers, required)?;
     }
     let header = header_with_values(header, customer_name, ruc, base, igv, igv_rate, isc_rate);
-    let sales_account_catalog: HashMap<_, _> = sales_accounts
-        .iter()
-        .map(|row| (row[0].clone(), row[1].clone()))
-        .collect();
     let mut sequence = 1usize;
     let mut output_rows = Vec::with_capacity(details.len() + 5);
 
@@ -490,7 +492,7 @@ pub fn generar(
     output_rows.push(receivable_row);
     sequence += 1;
 
-    for detail in &details {
+    for (detail, posting_amount) in details.iter().zip(detail_postings) {
         let sales_type = sales_account_catalog
             .get(&detail["account"])
             .ok_or_else(|| format!("sales account {} is not configured", detail["account"]))?;
@@ -512,7 +514,6 @@ pub fn generar(
                 format!("sales account {} has invalid sales type", detail["account"]).into(),
             );
         }
-        let amount = positive_amount(&detail["amount"], "sales detail amount")?;
         if !detail["memo"].is_empty()
             && (detail["memo"].chars().count() > 30 || detail["memo"].chars().any(char::is_control))
         {
@@ -520,7 +521,6 @@ pub fn generar(
                 "sales detail memo must contain at most thirty printable characters".into(),
             );
         }
-        let posting_amount = if is_boleta { base } else { amount };
         let row = make_line(
             &columns,
             &journal_headers,
@@ -947,6 +947,35 @@ fn split_tax_inclusive(gross: i128, rate: i128) -> Result<(i128, i128), Box<dyn 
         .ok_or("tax rounding overflow")?
         / denominator;
     Ok((base, gross - base))
+}
+
+fn split_boleta_details(
+    details: &[Row],
+    sales_accounts: &HashMap<String, String>,
+    rate: i128,
+) -> Result<(Vec<i128>, i128, i128), Box<dyn Error>> {
+    let mut postings = Vec::with_capacity(details.len());
+    let mut base = 0i128;
+    let mut igv = 0i128;
+    for detail in details {
+        let amount = positive_amount(&detail["amount"], "sales detail amount")?;
+        let sales_type = sales_accounts
+            .get(&detail["account"])
+            .ok_or_else(|| format!("sales account {} is not configured", detail["account"]))?;
+        let (line_base, line_igv) = match sales_type.as_str() {
+            "" => split_tax_inclusive(amount, rate)?,
+            "EXONERADA" | "INAFECTA" | "EXPORTACION" => (amount, 0),
+            _ => {
+                return Err(
+                    format!("sales account {} has invalid sales type", detail["account"]).into(),
+                );
+            }
+        };
+        postings.push(line_base);
+        base = base.checked_add(line_base).ok_or("sales base overflow")?;
+        igv = igv.checked_add(line_igv).ok_or("sales IGV overflow")?;
+    }
+    Ok((postings, base, igv))
 }
 
 fn sum_amounts(rows: &[Row]) -> Result<i128, Box<dyn Error>> {
