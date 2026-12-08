@@ -1,6 +1,20 @@
 use super::comprobantes::{self, unique_columns};
 use crate::vouchers::{cents, column, money};
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const CHANGE_HEADERS: [&str; 4] = ["field", "match", "replacement", "match_only"];
+
+struct Change {
+    match_value: String,
+    replacement: String,
+    match_only: bool,
+}
 
 pub fn emitir(
     journal: &Path,
@@ -133,6 +147,98 @@ fn plantilla_copiada(
             })
             .collect();
         writer.write_record(row?)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
+pub fn aplicar_cambios(
+    template: &Path,
+    changes: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let template_data = fs::read(template)?;
+    let changes_data = fs::read(changes)?;
+    let updated = aplicar_cambios_bytes(&template_data, &changes_data)?;
+    out.write_all(&updated)?;
+    Ok(())
+}
+
+fn aplicar_cambios_bytes(template: &[u8], changes: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(template);
+    let headers = reader.headers()?.clone();
+    let columns = unique_columns(&headers, "copied voucher")?;
+    let mut change_reader = csv::Reader::from_reader(changes);
+    if change_reader.headers()?.iter().ne(CHANGE_HEADERS) {
+        return Err("change columns must be field,match,replacement,match_only".into());
+    }
+
+    let mut by_field = HashMap::<String, Vec<Change>>::new();
+    let mut seen_matches = HashSet::<(String, String)>::new();
+    for (index, row) in change_reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != CHANGE_HEADERS.len() {
+            return Err(format!("change row {row_number}: wrong number of columns").into());
+        }
+        let field = row[0].trim();
+        if field.is_empty() || !columns.contains_key(field) {
+            return Err(format!("change row {row_number}: unknown field {field}").into());
+        }
+        if matches!(field, "subjournal" | "voucher") {
+            return Err(
+                format!("change row {row_number}: field {field} cannot be replaced").into(),
+            );
+        }
+        let match_only = match row[3].trim() {
+            "S" => true,
+            "N" => false,
+            _ => return Err(format!("change row {row_number}: match_only must be S or N").into()),
+        };
+        let match_value = row[1].to_owned();
+        if !match_only && !match_value.is_empty() {
+            return Err(format!(
+                "change row {row_number}: match must be blank when match_only is N"
+            )
+            .into());
+        }
+        let field_changes = by_field.entry(field.to_owned()).or_default();
+        if (!match_only && !field_changes.is_empty())
+            || field_changes.iter().any(|change| !change.match_only)
+        {
+            return Err(
+                format!("change row {row_number}: field {field} has conflicting rules").into(),
+            );
+        }
+        if match_only && !seen_matches.insert((field.to_owned(), match_value.clone())) {
+            return Err(
+                format!("change row {row_number}: duplicate match for field {field}").into(),
+            );
+        }
+        field_changes.push(Change {
+            match_value,
+            replacement: row[2].to_owned(),
+            match_only,
+        });
+    }
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!("template row {}: wrong number of columns", index + 2).into());
+        }
+        let mut row = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        for (field, field_changes) in &by_field {
+            let column = columns[field];
+            if let Some(change) = field_changes
+                .iter()
+                .find(|change| !change.match_only || row[column] == change.match_value)
+            {
+                row[column] = change.replacement.clone();
+            }
+        }
+        writer.write_record(row)?;
     }
     Ok(writer.into_inner()?)
 }

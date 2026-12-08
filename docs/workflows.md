@@ -4007,6 +4007,25 @@ centers, document details, and dates before registration. Copying retains the
 source currency amounts and does not apply the manual's currency conversion.
 Registration leaves other extra state fields blank.
 
+Apply repeatable edits to the copied template with
+`contable ctcopi07 reemplazar TEMPLATE.csv CHANGES.csv`. The changes file has
+these columns:
+
+```csv
+field,match,replacement,match_only
+account,6011,6311,S
+cost_center,,CC01,N
+```
+
+`match_only=S` changes a field only where its current value exactly matches
+`match`; use distinct match values for multiple rules on one field.
+`match_only=N` changes every value of that field and requires a blank `match`.
+The command rejects unknown fields, duplicate or conflicting rules, and
+attempts to replace `subjournal` or `voucher`. It writes another editable
+template to standard output; register that file through the normal voucher
+workflow. Conditional field replacement and its exact legacy dialog parity
+remain unverified.
+
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
 cost-center CSV. Pass that file as the optional final argument to voucher add or
