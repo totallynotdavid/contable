@@ -3615,6 +3615,7 @@ const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | g
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
+const CTREGC44_USAGE: &str = "contable ctregc44 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC28_USAGE: &str = concat!(
     "contable ctregc28 preparar ARCHIVE.csv YYYY-MM\n",
     "       contable ctregc28 emitir ARCHIVE.csv DUA_RECLASSIFICATION.csv YYYY-MM MN|US ORDER(1-6)",
@@ -6916,6 +6917,14 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "ctregc44" {
+        contabilidad::ctregc44::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctregc28" {
         ejecutar_ctregc28(&args)
     } else if args.len() >= 3 && args[1] == "ctregc22" {
@@ -7116,6 +7125,7 @@ fn main() {
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
+        eprintln!("       {CTREGC44_USAGE}");
         eprintln!("       {CTREGC28_USAGE}");
         eprintln!("{CTREGC22_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
