@@ -1223,6 +1223,28 @@ rows in a native-only CTREGV11 archive. The workpaper and Typst report mark
 parity partial; monthly generation outside its supported subset, amount
 classification, summary placement, and exact printed layout remain open.
 
+Review the monthly register together with PLE omissions and corrections using
+CTPLEC22:
+
+```sh
+contable ctplec22 sales-register.csv sales-additionals.csv 2025-03 MN 2 S S \
+  "Example Company" "Example Company S.A.C." S > sales-check.csv
+typst compile --root / --input data=sales-check.csv \
+  reports/ctplec22.typ sales-check.pdf
+```
+
+The command reads the monthly CTREGV12 archive and CTCPL510 additions for the
+selected declaration month. It accepts the recovered order indexes `1`, `2`,
+`4`, and `5`; their recovered keys are document type/series/number/date, date
+then document identity, identity type/number then document, and subjournal
+prefix/date/document. Date totals require order `2` and follow each date group.
+The report keeps source rows and combines date, subjournal, and grand totals
+across both sources. It does not convert amounts. Amount fields unavailable in
+either source stay blank in combined totals. The additions CSV has no customer
+identity-number field, so that report value is blank. The workpaper and Typst
+report mark parity partial; exact option labels, date rules, tax-field mapping,
+and printed parity remain unverified.
+
 Generate the first supported subset of the PLE 14.1 sales-book file with
 CTCPL514:
 

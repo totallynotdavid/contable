@@ -1057,6 +1057,14 @@ document-date totals, subjournal summary, and selected currency.
 [ctregv13.typ](../reports/ctregv13.typ) presents the selected raw currency
 fields. Register generation, exact amount mapping, grouping, and printed parity
 remain open.
+[ctplec22.rs](../src/contabilidad/ctplec22.rs) combines the selected monthly
+sales archive with CTCPL510 records for the declaration month. It preserves
+source rows, recovered document sort keys, combined date/subjournal/grand totals,
+and writes a CSV workpaper. Amount fields unavailable in either source stay
+blank in combined totals. [ctplec22.typ](../reports/ctplec22.typ) renders a
+readable review. The additions CSV does not carry customer identity numbers,
+so those report cells stay blank. Exact option labels, tax-field mapping, and
+printed parity remain unverified.
 [ctcpl514.rs](../src/contabilidad/ctcpl514.rs) maps supported CTREGV11 monthly
 sales rows to the 35-field PLE 14.1 schema and joins CUO and entry numbers from
 the shared voucher map. It emits the official text file and a CSV review copy.
