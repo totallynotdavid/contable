@@ -23,7 +23,7 @@ fn load(data: &[u8]) -> Result<Formats, Box<dyn Error>> {
     let headers = reader.headers()?.clone();
     if headers.iter().take(HEADERS.len()).ne(HEADERS)
         || !matches!(headers.len(), 3 | 4)
-        || (headers.len() == 4 && headers[3] != "alternate_code")
+        || (headers.len() == 4 && headers.get(3) != Some("alternate_code"))
     {
         return Err("account format columns must be table,code,name[,alternate_code]".into());
     }
