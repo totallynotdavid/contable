@@ -1045,6 +1045,30 @@ DAOT conversion rule. It also lacks annex person type, so the foreign-customer
 filter cannot be applied. The report does not maintain annex data or generate
 PDTVENT, INGRESOS.TXT, or a PDT file. Treat this as a partial review workpaper.
 
+Review annual sales by document type, series, and month with `ctpd3550` (§11.4):
+
+```sh
+contable ctpd3550 2025 20123456789 \
+  sales-2025-01.csv sales-2025-02.csv sales-2025-03.csv \
+  sales-2025-04.csv sales-2025-05.csv sales-2025-06.csv \
+  sales-2025-07.csv sales-2025-08.csv sales-2025-09.csv \
+  sales-2025-10.csv sales-2025-11.csv sales-2025-12.csv \
+  > ctpd3550.csv
+typst compile --root . --input data=ctpd3550.csv \
+  reports/ctpd3550.typ ctpd3550.pdf
+```
+
+Pass twelve CTREGV12 monthly archives in January–December order. Use `-` for a
+month with no archive. The workpaper selects rows whose document date is in the
+requested year, shows months with no included sales documents, and groups the
+stored `VT_MNTOTAL` and `VT_MNAFEC` values by document type, series, and
+document month. It also lists the source archive month for each detail row.
+The recovered `CTPD3551` code exposes the source fields and the `CTPD3550`
+summary key, but not the complete accumulation formula. The workpaper does not
+generate the legacy `3550<RUC>.TXT` import file because its exact layout has not
+been recovered. Treat the CSV and Typst report as partial review output, not a
+PDT import file.
+
 Emit the cash-purchase report (§5.13.7) for a voucher month:
 
 ```sh
