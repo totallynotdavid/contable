@@ -3490,6 +3490,10 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
+const CTREGC28_USAGE: &str = concat!(
+    "contable ctregc28 preparar ARCHIVE.csv YYYY-MM\n",
+    "       contable ctregc28 emitir ARCHIVE.csv DUA_RECLASSIFICATION.csv YYYY-MM MN|US ORDER(1-6)",
+);
 const CTREGC22_USAGE: &str = concat!(
     "contable ctregc22 listar ARCHIVE.csv YYYY-MM MN|US\n",
     "       contable ctregc22 buscar ARCHIVE.csv YYYY-MM MN|US QUERY\n",
@@ -3542,6 +3546,24 @@ fn ejecutar_ctregc22(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             io::stdout().lock(),
         ),
         _ => Err(CTREGC22_USAGE.into()),
+    }
+}
+
+fn ejecutar_ctregc28(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 5) if command == "preparar" => {
+            contabilidad::ctregc28::preparar(Path::new(&args[3]), &text(4), io::stdout().lock())
+        }
+        (Some(command), 8) if command == "emitir" => contabilidad::ctregc28::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &text(5),
+            &text(6),
+            &text(7),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTREGC28_USAGE.into()),
     }
 }
 
@@ -6728,6 +6750,8 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctregc28" {
+        ejecutar_ctregc28(&args)
     } else if args.len() >= 3 && args[1] == "ctregc22" {
         ejecutar_ctregc22(&args)
     } else if args.len() == 5 && args[1] == "ctcomco1" {
@@ -6925,6 +6949,7 @@ fn main() {
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
+        eprintln!("       {CTREGC28_USAGE}");
         eprintln!("{CTREGC22_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
         eprintln!("       {CTMOVI12_USAGE}");
