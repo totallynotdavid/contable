@@ -6732,3 +6732,22 @@ execution-to-date. The recovered routine exposes corresponding monthly,
 accumulated, and total fields, but the original sign formulas, account and
 center accumulation, and exact printed layout remain unverified. No populated
 legacy result was supplied for comparison.
+
+## Update legacy detraction codes with CTDETRA01
+
+CTDETRA01 applies the recovered 3-to-5 digit mapping to CSV exports of the
+general table, chart accounts, annexes, and voucher details. It updates
+`TCLAVE` only where `TCOD=28`, plus `AC_CTASDET`, `ATASDET`, and `DTIPTAS`:
+
+```sh
+contable ctdetr01 migrar CTTABE.csv accounts.csv annexes.csv CCD.csv migrated/
+```
+
+Each input must expose the corresponding legacy column names. The command
+rewrites each input as CSV under the same filename in a new output directory
+and leaves the source files intact. The output directory's parent must exist.
+The output directory must not already exist. Deleted rows keep their field
+values. Re-running the command on migrated files leaves the five-digit codes
+intact. The migration updates only the 26 code pairs recovered from CTDETRA01;
+it does not rebuild the full
+Table 28 description/rate catalog or change native purchase-posting behavior.
