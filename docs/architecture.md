@@ -221,6 +221,11 @@ and the non-domiciled service-document number, writes a replacement CSV, and
 leaves the document total unchanged because the manual does not specify its
 recalculation. The remaining legacy fields, selection details, and archive
 parity are unverified.
+[ctregc23.rs](../src/contabilidad/ctregc23.rs) filters that archive by month and
+currency, applies the six recovered register orders, and writes a partial CSV
+for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums the stored
+amount fields. The source does not preserve all official 8.1 fields, and exact
+sorting, totals, group breaks, and report layout remain unverified.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys
