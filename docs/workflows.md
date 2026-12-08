@@ -1856,8 +1856,11 @@ CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. The command
 does not yet handle currency conversion, base recalculation, credit documents,
 or `EXONERADA` sales account categories. It maps `INAFECTA` lines to
 `VT_*INAF`; the manual identifies external-sale subjournals as exports, whose
-persisted base maps to `VT_*EXPO`. Other original amount mappings, archive row
-selection, and exact output parity remain unverified.
+persisted base maps to `VT_*EXPO`. It copies persisted ICBPER into the selected
+currency's `VT_MNICBPER` or `VT_USICBPER` field and checks that amount in the
+stored voucher total; journals without `sales_icbper_amount` continue to emit
+zero. CTREGV11 does not calculate ICBPER. Other original amount mappings,
+archive row selection, and exact output parity remain unverified.
 
 Prepare the manual's 14.1 sales-register workpaper and readable report with
 CTREGV13:
