@@ -1,4 +1,4 @@
-# SUNAT chart maintenance
+# SUNAT chart and account assignments
 
 The PDT Renta Anual workflow uses a SUNAT account chart separate from the
 company's accounting chart. The manual (§11.5.1, pp. 498–501) assigns each
@@ -37,8 +37,25 @@ by description, then code; `listar FILE` emits rows in their stored order.
 All commands write CSV to standard output. They leave their input files
 unchanged.
 
-This module maintains the independent SUNAT chart only. Account assignments
-from the company chart (§11.5.2), the December trial-balance preview (§11.5.3),
-and the editable balance/export file (§11.5.4) remain separate work. The source
-catalog and legacy screen behavior have not been compared with a populated
-Concar installation.
+Assign company accounts to SUNAT accounts (§11.5.2) in a separate CSV:
+
+```sh
+contable plan-cuentas-sunat asignaciones inicializar > sunat-assignments.csv
+contable plan-cuentas-sunat asignaciones asignar accounts.csv sunat-accounts.csv \
+  sunat-assignments.csv 4011 401 > sunat-assignments-new.csv
+contable plan-cuentas-sunat asignaciones listar accounts.csv sunat-accounts.csv \
+  sunat-assignments-new.csv
+contable plan-cuentas-sunat asignaciones eliminar sunat-assignments-new.csv 4011 \
+  > sunat-assignments-final.csv
+```
+
+The mapping file has `company_account,sunat_account` columns. `asignar` checks
+both codes against their chart files. It replaces the existing mapping for a
+company account or appends a new one; several company accounts may map to one
+SUNAT account. `eliminar` removes one company's mapping. `listar` joins account
+codes to names and emits `company_account,company_name,sunat_account,sunat_name`.
+
+The manual says used company accounts need SUNAT equivalents. These commands
+maintain the mappings but do not identify used accounts. The December
+trial-balance preview (§11.5.3), editable balance/export file (§11.5.4), source
+catalog parity, and legacy screen behavior remain unimplemented or unverified.
