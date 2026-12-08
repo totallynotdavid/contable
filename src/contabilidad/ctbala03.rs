@@ -20,6 +20,7 @@ struct Account {
 #[derive(Clone)]
 struct Rubric {
     name: String,
+    alternate_code: String,
     position: usize,
 }
 
@@ -223,6 +224,7 @@ fn load_rubrics(path: &Path, table: &str) -> Result<HashMap<String, Rubric>, Box
     let table_column = column(&headers, "table")?;
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let alternate_code = headers.iter().position(|header| header == "alternate_code");
     let table = account_table(table);
     let mut rubrics = HashMap::new();
     for (position, row) in reader.records().enumerate() {
@@ -234,17 +236,38 @@ fn load_rubrics(path: &Path, table: &str) -> Result<HashMap<String, Rubric>, Box
         if rubric_code.is_empty() {
             return Err(format!("Table {table} rubric code is required").into());
         }
+        let alternate_code = alternate_code
+            .and_then(|index| row.get(index))
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        if !alternate_code.is_empty() && table != "10" {
+            return Err(format!(
+                "Table {table} rubric {rubric_code} cannot have an alternate balance rubric"
+            )
+            .into());
+        }
         if rubrics
             .insert(
                 rubric_code.clone(),
                 Rubric {
                     name: row[name].trim().to_owned(),
+                    alternate_code,
                     position,
                 },
             )
             .is_some()
         {
             return Err(format!("duplicate Table {table} rubric {rubric_code}").into());
+        }
+    }
+    for (rubric_code, rubric) in &rubrics {
+        if !rubric.alternate_code.is_empty() && !rubrics.contains_key(&rubric.alternate_code) {
+            return Err(format!(
+                "Table {table} rubric {rubric_code} references missing alternate rubric {}",
+                rubric.alternate_code
+            )
+            .into());
         }
     }
     Ok(rubrics)
@@ -283,19 +306,33 @@ fn accumulate(
         {
             continue;
         }
-        if account.format_code.is_empty() || !rubrics.contains_key(&account.format_code) {
+        if account.format_code.is_empty() {
             continue;
         }
+        let Some(rubric) = rubrics.get(&account.format_code) else {
+            continue;
+        };
+        let debit = cents(&row[debit_column])?;
+        let credit = cents(&row[credit_column])?;
+        let (account_type, format_code) = match account.kind.as_str() {
+            "A" if credit > debit && !rubric.alternate_code.is_empty() => {
+                ("P", rubric.alternate_code.as_str())
+            }
+            "P" if debit > credit && !rubric.alternate_code.is_empty() => {
+                ("A", rubric.alternate_code.as_str())
+            }
+            _ => (account.kind.as_str(), account.format_code.as_str()),
+        };
         let total = totals
-            .entry((account.kind.clone(), account.format_code.clone()))
+            .entry((account_type.to_owned(), format_code.to_owned()))
             .or_default();
         total.debit = total
             .debit
-            .checked_add(cents(&row[debit_column])?)
+            .checked_add(debit)
             .ok_or("rubric debit balance overflow")?;
         total.credit = total
             .credit
-            .checked_add(cents(&row[credit_column])?)
+            .checked_add(credit)
             .ok_or("rubric credit balance overflow")?;
     }
     Ok(totals)

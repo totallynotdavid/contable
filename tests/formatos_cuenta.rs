@@ -81,7 +81,7 @@ fn imports_standard_and_alternate_tables_and_configures_formats() {
     fs::write(&formats, &imported.stdout).unwrap();
     assert_eq!(
         String::from_utf8_lossy(&imported.stdout),
-        "table,code,name\n10,1101,Assets\n11,1100,Income by function\n12,0010,Cost of sales\n13,1001,Sales\n13,1002,\n20,2001,Alternate balance\n21,2101,Alternate function\n23,2301,Alternate nature\n71,B023,Income and expenses\n72,1001,Cost comparison\n"
+        "table,code,name,alternate_code\n10,1101,Assets,\n11,1100,Income by function,\n12,0010,Cost of sales,\n13,1001,Sales,\n13,1002,,\n20,2001,Alternate balance,\n21,2101,Alternate function,\n23,2301,Alternate nature,\n71,B023,Income and expenses,\n72,1001,Cost comparison,\n"
     );
     fs::write(
         &accounts,
