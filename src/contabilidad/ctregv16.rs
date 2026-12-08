@@ -20,7 +20,7 @@ pub fn emitir(
             currency: selection.currency,
             order: selection.order,
             total_by_date: selection.total_by_date,
-            subjournal_summary: "N",
+            subjournal_summary: "S",
             company: selection.company,
             company_extended: "",
             use_extended_company: "N",

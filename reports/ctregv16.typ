@@ -66,7 +66,7 @@
 #align(center)[#company-name · #criteria.at(2) · Moneda #criteria.at(3) · Orden #criteria.at(4)]
 #v(4pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Reporte parcial.* El archivo mensual conserva los importes de IGV y de IGV recalculado. El informe no calcula un importe de IGV asumido ni clasifica qué filas corresponden a ese supuesto; el manual no define esa selección ni las columnas específicas de CTREGV16. No convierte monedas y omite filas sin importes en la moneda seleccionada.
+  *Reporte parcial.* El archivo mensual conserva los importes de IGV y de IGV recalculado; se muestra un resumen fijo por subdiario. El informe no calcula un importe de IGV asumido ni clasifica qué filas corresponden a ese supuesto; el manual no define esa selección ni las columnas específicas de CTREGV16. No convierte monedas y omite filas sin importes en la moneda seleccionada.
 ]
 #v(4pt)
 #if detail-rows.len() == 0 {
