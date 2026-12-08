@@ -438,7 +438,7 @@ contable ventas-parametros agregar cuentas receivable-accounts.csv 121001 MN \
   > receivable-accounts-new.csv
 contable ventas-parametros agregar documentos sales-documents.csv 01 D \
   > sales-documents-new.csv
-contable ventas-parametros agregar subdiarios sales-subjournals.csv 08 18 14.1 001 N \
+contable ventas-parametros agregar subdiarios sales-subjournals.csv 08 18 1 001 N \
   > sales-subjournals-new.csv
 contable ventas-parametros agregar ingresos sales-accounts.csv 701101 "" \
   > sales-accounts-new.csv
@@ -1157,6 +1157,26 @@ The native register marks each row partial. It keeps the legacy fields in CSV
 for the later PLE 14.1 generator, which is not implemented yet. Legacy field
 mapping and validation parity remain open.
 
+Generate the non-cumulative monthly sales archive from CTMOVI12 sales vouchers
+with CTREGV11:
+
+```sh
+contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
+  sales-subjournals.csv sales-accounts.csv 2025-03 N - > sales-register.csv
+```
+
+This interim generator uses the persisted sales metadata and the configured
+register column. It supports debit-side vouchers whose sales accounts are all
+taxable (blank sales type). It writes amounts in each voucher's native currency
+and leaves the converted currency fields blank. `N` disables base
+recalculation; the manual's recalculation formula and centavos adjustment are
+not implemented. Credit notes, exempt, unaffected, and export account types,
+plus external-sale subjournals, are rejected instead of being mapped by
+assumption. The register column must fit the recovered one-character `VT_COLUM`
+field. The sales document number is
+split at `-`; without one, the first three characters are treated as its
+series. This series rule is provisional for sales input.
+
 Consult and modify an already generated monthly sales register with CTREGV12:
 
 ```sh
@@ -1175,8 +1195,10 @@ matching the recovered CTREGV12 index. Keep the generated source until the new
 CSV is reviewed. The manual says that generating the month again replaces its
 manual edits (§7.6.3, pp.279–280).
 
-CTREGV12 does not generate the monthly archive. CTREGV11 generation, the sales
-amount mapping, and exact legacy edit/output parity remain unimplemented or
+CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. The command
+does not yet handle currency conversion, base recalculation, credit documents,
+or non-taxable sales account categories. The original routine's remaining
+amount mappings, archive row selection, and exact output parity remain
 unverified.
 
 Prepare the manual's 14.1 sales-register workpaper and readable report with
@@ -1195,9 +1217,11 @@ document date, voucher date, annex, or subjournal plus document date. The
 recovered form only enables totals by document date with order `2`. The optional
 subjournal summary follows the detail rows. The report reads persisted amount
 fields and keeps recalculated base, recalculated IGV, discount, and ICBPER
-separate. It does not recalculate them. The workpaper and Typst report mark
-parity partial; monthly generation, amount classification, summary placement,
-and exact printed layout remain open.
+separate. It does not recalculate or convert currencies. It omits a row when
+the selected currency's fields are all blank, as happens for opposite-currency
+rows in a native-only CTREGV11 archive. The workpaper and Typst report mark
+parity partial; monthly generation outside its supported subset, amount
+classification, summary placement, and exact printed layout remain open.
 
 Maintain voucher-number counters against the same catalog:
 

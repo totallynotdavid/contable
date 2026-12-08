@@ -1044,11 +1044,13 @@ omissions and corrections in CSV. It derives the rectified period, calculates
 the total, and keeps status 8/9, voucher sequence, currency, and reference
 fields for the separate 14.1 text generator. The generator and exact legacy
 validation remain open.
-[ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
-the generated monthly sales register in CSV. Its columns preserve the recovered
-57-field `VT_*` table and its document key is type, series, and number. It does
-not generate the monthly register; the field declarations and key are recovered
-from CTREGV11/CTREGV12, while edit parity and legacy output remain unverified.
+[ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
+sales archive from CTMOVI12 journal metadata. Its current supported subset is
+debit-side taxable sales in native currency; currency conversion, base
+recalculation, credit documents, other sales types, and exact legacy output
+remain open. [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches,
+and modifies this CSV archive. The recovered `VT_*` field declarations and
+document key are type, series, and number; edit parity remains unverified.
 [ctregv13.rs](../src/contabilidad/ctregv13.rs) prepares the 14.1 sales-register
 workpaper from that monthly CSV and supports the recovered five sort keys,
 document-date totals, subjournal summary, and selected currency.
