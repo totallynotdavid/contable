@@ -4957,10 +4957,43 @@ header-only CSV renders an empty result. This is a review report for the
 candidate file. It does not replace the manual's optional print action for a
 generated voucher.
 
-Import Table 58 and calculate FASB52 adjustment candidates for an open month:
+Import Table 58 settings from an exported general-table CSV:
 
 ```sh
 contable asientos-fasb52 importar CTG.csv > fasb52-parameters.csv
+```
+
+Start with an empty configuration when setting up a new company:
+
+```sh
+contable asientos-fasb52 crear > fasb52-parameters.csv
+```
+
+Maintain Table 58 entries as CSV. The `CTAxx`, `XGA`, and `XGP` keys take an
+account code, a rate type (`M` for buy or `V` for sell), and a description.
+`SUB` must use subjournal `56` and have no rate type. `XMON` must use currency
+`UZ` and have no rate type. Table 58 changes write a complete replacement CSV
+to standard output; write it to a separate file and replace the source only
+after the command succeeds. Calculation requires the configured account keys
+along with `SUB` and `XMON`.
+
+```sh
+contable asientos-fasb52 agregar fasb52-parameters.csv CTA01 121001 M \
+  "Foreign currency receivables" > fasb52-parameters.next.csv && \
+  mv fasb52-parameters.next.csv fasb52-parameters.csv
+contable asientos-fasb52 consultar fasb52-parameters.csv CTA01
+contable asientos-fasb52 modificar fasb52-parameters.csv CTA01 121001 V \
+  "Foreign currency receivables" > fasb52-parameters.next.csv && \
+  mv fasb52-parameters.next.csv fasb52-parameters.csv
+contable asientos-fasb52 eliminar fasb52-parameters.csv CTA01 \
+  > fasb52-parameters.next.csv && \
+  mv fasb52-parameters.next.csv fasb52-parameters.csv
+contable asientos-fasb52 listar fasb52-parameters.csv
+```
+
+Calculate FASB52 adjustment candidates for an open month:
+
+```sh
 contable asientos-fasb52 calcular \
   periods.csv states.csv journal.csv accounts.csv rates.csv \
   fasb52-parameters.csv 2024-03 \
