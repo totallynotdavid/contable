@@ -37,6 +37,12 @@ const SOURCE_FIELDS: [&str; 3] = [
     "source_entry_date",
     "source_entry_item",
 ];
+const CONVERSION_FIELDS: [&str; 4] = [
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "custom_rate",
+];
 
 #[derive(Clone)]
 struct PartLine {
@@ -90,9 +96,10 @@ pub fn generar(
     header_path: &Path,
     parts_path: &Path,
     selected_path: &Path,
+    rates_path: Option<&Path>,
     entry_date_start: &str,
     entry_date_end: &str,
-    out: impl Write,
+    mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if !comprobantes::valid_date(entry_date_start)
         || !comprobantes::valid_date(entry_date_end)
@@ -103,10 +110,11 @@ pub fn generar(
         );
     }
 
-    let header = read_one(header_path, &ctmovi09::PURCHASE_HEADERS, "purchase header")?;
+    let header = read_purchase_header(header_path)?;
     if header["provider"].trim().is_empty() {
         return Err("purchase header provider is required to select entry parts".into());
     }
+    let conversion = selected_conversion(&header, rates_path)?;
     let selected = read_selection(selected_path)?;
     let parts = read_parts(parts_path)?;
     let selected_lines = select_parts(
@@ -142,7 +150,158 @@ pub fn generar(
         details,
         &mut generated,
     )?;
-    add_source_references(&generated, &selected_lines, &header, out)
+    let mut referenced = Vec::new();
+    add_source_references(&generated, &selected_lines, &header, &mut referenced)?;
+    if let Some(conversion) = conversion {
+        let (input, currency) = without_currency_column(&referenced)?;
+        let converted = comprobantes::conversion::convertir_bytes(&input, &currency, conversion)?;
+        out.write_all(&converted)?;
+        Ok(())
+    } else {
+        out.write_all(&referenced)?;
+        Ok(())
+    }
+}
+
+fn read_purchase_header(path: &Path) -> Result<Row, Box<dyn Error>> {
+    let mut reader = Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy = headers
+        .iter()
+        .eq(ctmovi09::PURCHASE_HEADERS.iter().copied());
+    let extended = headers.iter().eq(ctmovi09::PURCHASE_HEADERS
+        .iter()
+        .chain(CONVERSION_FIELDS.iter())
+        .copied());
+    if !legacy && !extended {
+        let mut expected = ctmovi09::PURCHASE_HEADERS.to_vec();
+        expected.extend(CONVERSION_FIELDS);
+        return Err(format!(
+            "purchase header columns must be {} or {}",
+            ctmovi09::PURCHASE_HEADERS.join(","),
+            expected.join(",")
+        )
+        .into());
+    }
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    if rows.len() != 1 {
+        return Err("purchase header must contain exactly one row".into());
+    }
+    let record = &rows[0];
+    if record.len() != headers.len() {
+        return Err("purchase header row has a different number of columns than its header".into());
+    }
+    let mut header: Row = headers
+        .iter()
+        .zip(record.iter())
+        .map(|(field, value)| (field.to_owned(), clean(value)))
+        .collect();
+    for field in CONVERSION_FIELDS {
+        header.entry(field.to_owned()).or_default();
+    }
+    Ok(header)
+}
+
+fn selected_conversion<'a>(
+    header: &'a Row,
+    rates_path: Option<&'a Path>,
+) -> Result<Option<comprobantes::conversion::TipoConversion<'a>>, Box<dyn Error>> {
+    use comprobantes::conversion::TipoConversion;
+    let kind = header["conversion_type"].as_str();
+    let date = header["rate_date"].as_str();
+    let selection = header["rate_selection"].as_str();
+    let custom_rate = header["custom_rate"].as_str();
+    let conversion = match kind {
+        "" => {
+            if !date.is_empty() || !selection.is_empty() || !custom_rate.is_empty() {
+                return Err("conversion details require conversion_type".into());
+            }
+            if rates_path.is_some() {
+                return Err("RATES.csv must be '-' when conversion is blank".into());
+            }
+            return Ok(None);
+        }
+        "M" | "V" => {
+            if !date.is_empty() || !selection.is_empty() || !custom_rate.is_empty() {
+                return Err("M/V conversion uses the voucher date and no extra rate fields".into());
+            }
+            TipoConversion::Diaria {
+                tasas: rates_path.ok_or("M/V conversion requires a rate CSV")?,
+                tipo: kind,
+            }
+        }
+        "F" => {
+            if !comprobantes::valid_date(date)
+                || !matches!(selection, "buy" | "sell")
+                || !custom_rate.is_empty()
+            {
+                return Err("F conversion needs a rate date and buy or sell selection".into());
+            }
+            TipoConversion::Fecha {
+                tasas: rates_path.ok_or("F conversion requires a rate CSV")?,
+                fecha: date,
+                seleccion: selection,
+            }
+        }
+        "C" => {
+            if !date.is_empty() || !selection.is_empty() || custom_rate.is_empty() {
+                return Err("C conversion needs a custom rate only".into());
+            }
+            if rates_path.is_some() {
+                return Err("RATES.csv must be '-' for C conversion".into());
+            }
+            TipoConversion::Especial { tasa: custom_rate }
+        }
+        _ => return Err("conversion_type must be M, V, F, or C".into()),
+    };
+    Ok(Some(conversion))
+}
+
+fn without_currency_column(data: &[u8]) -> Result<(Vec<u8>, String), Box<dyn Error>> {
+    let mut reader = Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let columns = comprobantes::unique_columns(&headers, "generated purchase voucher")?;
+    let currency_column = *columns
+        .get("currency")
+        .ok_or("generated purchase voucher is missing currency")?;
+    let mut rows = Vec::new();
+    let mut currency: Option<String> = None;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "generated purchase voucher row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        let row_currency = record[currency_column].to_owned();
+        if !matches!(row_currency.as_str(), "MN" | "US")
+            || currency
+                .as_ref()
+                .is_some_and(|value| value != &row_currency)
+        {
+            return Err("generated purchase voucher must use one MN or US currency".into());
+        }
+        currency.get_or_insert(row_currency);
+        rows.push(record);
+    }
+    let currency = currency.ok_or("generated purchase voucher has no lines")?;
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(
+        headers
+            .iter()
+            .enumerate()
+            .filter_map(|(index, value)| (index != currency_column).then_some(value)),
+    )?;
+    for row in rows {
+        writer.write_record(
+            row.iter()
+                .enumerate()
+                .filter_map(|(index, value)| (index != currency_column).then_some(value)),
+        )?;
+    }
+    Ok((writer.into_inner()?, currency))
 }
 
 fn read_selection(path: &Path) -> Result<Vec<String>, Box<dyn Error>> {
@@ -336,18 +495,6 @@ fn add_source_references(
 
 fn nonzero(value: &str) -> Result<bool, Box<dyn Error>> {
     Ok(cents(value)? > 0)
-}
-
-fn read_one(path: &Path, headers: &[&str], label: &str) -> Result<Row, Box<dyn Error>> {
-    let mut rows = read_records(path, headers, label)?;
-    if rows.len() != 1 {
-        return Err(format!("{label} must contain exactly one row").into());
-    }
-    Ok(headers
-        .iter()
-        .zip(rows.remove(0))
-        .map(|(field, value)| ((*field).to_owned(), clean(&value)))
-        .collect())
 }
 
 fn read_records(

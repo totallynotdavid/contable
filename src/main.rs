@@ -3673,30 +3673,38 @@ fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi38::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), 19) if command == "generar" => ctmovi38::generar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            Path::new(&args[11]),
-            Path::new(&args[12]),
-            Path::new(&args[13]),
-            Path::new(&args[14]),
-            Path::new(&args[15]),
-            Path::new(&args[16]),
-            &args[17].to_string_lossy(),
-            &args[18].to_string_lossy(),
-            io::stdout().lock(),
-        ),
+        (Some(command), count) if command == "generar" && matches!(count, 19 | 20) => {
+            let rates = args.get(19).map(|value| value.to_string_lossy());
+            let rates_path = rates
+                .as_deref()
+                .filter(|value| *value != "-")
+                .map(Path::new);
+            ctmovi38::generar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                Path::new(&args[11]),
+                Path::new(&args[12]),
+                Path::new(&args[13]),
+                Path::new(&args[14]),
+                Path::new(&args[15]),
+                Path::new(&args[16]),
+                rates_path,
+                &args[17].to_string_lossy(),
+                &args[18].to_string_lossy(),
+                io::stdout().lock(),
+            )
+        }
         _ => Err(CTMOVI38_USAGE.into()),
     }
 }
 
-const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END";
+const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-]";
 
 const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
 
