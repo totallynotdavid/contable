@@ -1628,6 +1628,25 @@ archive and leaves currency conversion and amount recalculation untouched. The
 small-format columns are partial because no populated legacy output is
 available for comparison.
 
+Emit the IGV-assumed sales register with CTREGV16:
+
+```sh
+contable ctregv16 sales-register.csv 2025-03 MN 2 S \
+  "Example Company" > sales-igv-assumed.csv
+typst compile --root / --input data=sales-igv-assumed.csv \
+  reports/ctregv16.typ sales-igv-assumed.pdf
+```
+
+Choose currency `MN` or `US` and one of the five recovered sort keys: document
+key, document date, voucher date, customer, or subjournal plus document date.
+Date totals require order `2`. The workpaper shows the stored IGV and
+recalculated IGV amounts without converting currency. An [earlier IGV-rate
+update note](https://ru.scribd.com/doc/251066128/Manual-IGV) describes a fixed
+subjournal summary, which this report includes. The current manual does not
+explain how CTREGV16 identifies the operations or amount for which the State
+assumes IGV, or which columns it prints. Those rules remain partial and are not
+inferred from the register fields.
+
 Emit the bimonetary sales register with CTREGV18:
 
 ```sh

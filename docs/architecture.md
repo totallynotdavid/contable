@@ -1162,6 +1162,15 @@ report. Its CSV and [Typst template](../reports/ctregv15.typ) include the
 manual's optional voucher number, emission timestamp, and subjournal summary.
 The smaller column set is a Contable choice because the recovered output layout
 has not been compared with a populated legacy report.
+[ctregv16.rs](../src/contabilidad/ctregv16.rs) exposes the §7.6.6.5 sales
+register with IGV assumed by the State. It reuses CTREGV13's month, currency,
+five sort keys, and optional document-date totals. It includes a fixed
+subjournal summary, as described by an [earlier IGV-rate update note](https://ru.scribd.com/doc/251066128/Manual-IGV).
+The monthly archive's stored IGV and recalculated IGV are available, but the
+manual does not define how this report selects or calculates the IGV-assumed
+amount or which columns it prints. The
+[Typst template](../reports/ctregv16.typ) presents the shared workpaper and marks
+that behavior partial.
 [ctregv18.rs](../src/contabilidad/ctregv18.rs) emits the §7.6.6.8 bimonetary
 sales report from the same monthly archive. It keeps stored MN and US amounts
 separate, groups optional totals by document date, and leaves a currency total
