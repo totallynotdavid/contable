@@ -2734,6 +2734,27 @@ fn emitir_ctregv33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     emitir_registro_ventas(args, "ctregv33")
 }
 
+fn emitir_ventas_por_cliente(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 6 {
+        return Err("usage: contable ventas-por-cliente MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)".into());
+    }
+    let archives = args[5..]
+        .iter()
+        .map(std::path::PathBuf::from)
+        .collect::<Vec<_>>();
+    contabilidad::ventas_por_cliente::emitir(
+        &archives,
+        contabilidad::ventas_por_cliente::Selection {
+            currency: &args[2].to_string_lossy(),
+            month_start: &args[3].to_string_lossy(),
+            month_end: &args[4].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_registro_ventas(
     args: &[std::ffi::OsString],
     report: &str,
@@ -6754,6 +6775,8 @@ fn main() {
         emitir_ctregv15(&args)
     } else if args.len() >= 3 && args[1] == "ctregv33" {
         emitir_ctregv33(&args)
+    } else if args.len() >= 3 && args[1] == "ventas-por-cliente" {
+        emitir_ventas_por_cliente(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
         emitir_ctcpl514(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
@@ -7326,6 +7349,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv33 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+        );
+        eprintln!(
+            "       contable ventas-por-cliente MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)"
         );
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
