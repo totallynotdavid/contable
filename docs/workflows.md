@@ -876,6 +876,25 @@ the monthly purchase archive does not store that value. This internal report
 is partial; its calculations, ordering details, and printed layout remain
 unverified.
 
+Emit the purchase-register report with deduction details (§7.7.6.3) with
+CTREGC44:
+
+```sh
+contable ctregc44 purchases-final.csv 2025-01 MN 1 > purchase-deductions.csv
+typst compile --root . --input data=purchase-deductions.csv \
+  reports/ctregc44.typ purchase-deductions.pdf
+```
+
+Select `MN` or `US` and one of six orders recovered from the CTREGC44 form.
+The manual lists four choices. The report adds the stored deduction number and
+date to purchase rows that match the month and currency. Its total row sums the
+stored base, IGV, unaffected, and total columns. It reads these fields from the
+existing archive and does not change it. The recovered form also has a
+COA-SUNAT option; that output is not included. The archive stores no exchange
+rate or provider annex type, so cross-currency conversion and exact
+provider-annex ordering are not reproduced. This internal report is partial;
+selection, calculations, and printed layout remain unverified.
+
 Prepare the DUA reclassification worksheet for §7.7.4.2 with CTREGC28:
 
 ```sh
