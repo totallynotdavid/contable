@@ -205,7 +205,7 @@ pub fn emitir(
     criteria[1] = "partial".to_owned();
     criteria[5] = currency.to_owned();
     criteria[19] = format!(
-        "bank_range={bank_start}..{bank_end}; latest definitive run per bank; categories use Table 16 and source/document type; history omits descriptions and some legacy rubric decisions."
+        "bank_range={bank_start}..{bank_end}; latest definitive run per bank; common categories use Table 16 and source/document type; history omits descriptions and rubric assignments and cannot distinguish canceled cheques (012) or manual regularizations (092)."
     );
     writer.write_record(criteria)?;
 

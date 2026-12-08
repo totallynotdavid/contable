@@ -55,7 +55,7 @@
 #set text(size: 8pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Pendientes de conciliación por rubro]]
 #align(center)[Moneda: #currency · Bancos: #bank-start a #bank-end · Última conciliación definitiva por banco]
-#align(center)[#text(size: 8pt, weight: "bold")[PARIDAD PARCIAL: la clasificación y presentación no están verificadas contra una impresión de CONCAR.]]
+#align(center)[#text(size: 8pt, weight: "bold")[PARIDAD PARCIAL: el historial no guarda rubros ni descripciones originales y no distingue cheques cancelados (012) ni regularizaciones manuales (092).]]
 #v(8pt)
 #if report-rows.len() == 0 {
   align(center)[No hay documentos pendientes para los filtros indicados.]
