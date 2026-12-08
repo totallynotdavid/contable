@@ -3241,8 +3241,9 @@ Tasa 2 descriptions; the supplied chart has no populated `PTASA` or
 unimplemented.
 
 Maintain the independent SUNAT chart and assign company accounts to it for
-PDT Renta Anual. See [SUNAT chart and account assignments](plan-cuentas-sunat.md)
-for the CSV formats and commands (§11.5.1–§11.5.2).
+PDT Renta Anual, then generate the December preview. See
+[SUNAT chart and account assignments](plan-cuentas-sunat.md) for the CSV formats
+and commands (§11.5.1–§11.5.3).
 
 Import the payment-method catalog from Table 51 and the per-program settings
 from either PGP table:

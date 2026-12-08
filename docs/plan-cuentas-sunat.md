@@ -57,5 +57,37 @@ codes to names and emits `company_account,company_name,sunat_account,sunat_name`
 
 The manual says used company accounts need SUNAT equivalents. These commands
 maintain the mappings but do not identify used accounts. The December
-trial-balance preview (§11.5.3), editable balance/export file (§11.5.4), source
-catalog parity, and legacy screen behavior remain unimplemented or unverified.
+trial-balance preview checks those mappings and lists any used company accounts
+that remain unassigned:
+
+```sh
+contable plan-cuentas-sunat pendientes PERIODS STATES JOURNAL ACCOUNTS RATES \
+  SUNAT_ACCOUNTS ASSIGNMENTS YYYY COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- \
+  > unassigned-accounts.csv
+contable plan-cuentas-sunat previo PERIODS STATES JOURNAL ACCOUNTS RATES \
+  SUNAT_ACCOUNTS ASSIGNMENTS YYYY COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- \
+  > sunat-preview.csv
+```
+
+Both commands require December to be consolidated and verify finalized vouchers
+through that month. `previo` requires a mapping for every company account used
+in the selected year. It emits every SUNAT account once per currency with
+these columns:
+
+```csv
+sunat_account,sunat_name,indicator,currency,opening_debit,opening_credit,movement_debit,movement_credit,transfer_debit,transfer_credit,rei_debit,rei_credit,additions,deductions
+```
+
+Indicator 2 receives opening amounts
+from subjournal 00 and current-year movement totals from other subjournals;
+indicator 3 receives current-year movement totals. Other indicator-specific
+amounts remain blank for review.
+
+The preview keeps MN and US separate. The manual does not specify the currency
+combination or conversion used by the legacy report. The generated CSV is a
+review workpaper, not a PDT import file. It writes to standard output; redirect
+to a new file until you are ready to discard earlier manual edits. A regenerated
+preview resets calculated values and leaves manual adjustment fields blank.
+Transfer/cancellation calculations, the editable balance/export workflow
+(§11.5.4), and exact legacy screen and output parity remain unimplemented or
+unverified.
