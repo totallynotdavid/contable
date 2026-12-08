@@ -225,9 +225,11 @@ pub fn generar(
     }
     let year = &month[..4];
     let sequence = number(sequence, 3, "sequence")?;
-    let rules: Vec<_> = read(rules_path)?
-        .into_iter()
+    let configured_rules = read(rules_path)?;
+    let rules: Vec<_> = configured_rules
+        .iter()
         .filter(|rule| rule.sequence == sequence)
+        .cloned()
         .collect();
     let first = rules.first().ok_or("closing sequence has no rules")?;
     let accounts = load_accounts(accounts_path)?;
@@ -299,19 +301,22 @@ pub fn generar(
         }
     }
 
+    let required_prior_vouchers: BTreeMap<_, _> = configured_rules
+        .iter()
+        .filter(|rule| rule.sequence < sequence && rule.operation != "X")
+        .map(|rule| (rule.sequence.clone(), rule.voucher.clone()))
+        .collect();
     let mut output_vouchers = csv::Writer::from_writer(Vec::new());
-    let mut seen_output_voucher = false;
+    let mut existing_closing_vouchers = HashSet::new();
     let mut balances = BTreeMap::<Vec<String>, [i128; 2]>::new();
     for row in reader.records() {
         let row = row?;
-        if row.get(date).and_then(|value| value.get(..4)) != Some(year) {
+        let row_date = row.get(date).unwrap_or_default();
+        if row_date.get(..4) != Some(year) {
             continue;
         }
-        if row.get(date).and_then(|value| value.get(..7)) == Some(month)
-            && row.get(subjournal) == Some("99")
-            && row.get(voucher) == Some(first.voucher.as_str())
-        {
-            seen_output_voucher = true;
+        if row_date.get(..7) == Some(month) && row.get(subjournal) == Some("99") {
+            existing_closing_vouchers.insert(row[voucher].to_owned());
         }
         if !source_rules.contains_key(&row[account]) {
             continue;
@@ -334,10 +339,30 @@ pub fn generar(
             .checked_add(signed)
             .ok_or("closing balance overflow")?;
     }
-    if seen_output_voucher {
+    if let Some((previous_sequence, previous_voucher)) = required_prior_vouchers
+        .iter()
+        .find(|(_, voucher)| !existing_closing_vouchers.contains(*voucher))
+    {
+        return Err(format!(
+            "closing sequence {sequence} must follow sequence {previous_sequence}: December voucher 99/{previous_voucher} is missing"
+        )
+        .into());
+    }
+    if existing_closing_vouchers.contains(&first.voucher) {
         return Err(format!(
             "closing voucher 99/{} already exists in {month}",
             first.voucher
+        )
+        .into());
+    }
+    if let Some(later_rule) = configured_rules.iter().find(|rule| {
+        rule.sequence > sequence
+            && rule.operation != "X"
+            && existing_closing_vouchers.contains(&rule.voucher)
+    }) {
+        return Err(format!(
+            "closing sequence {sequence} cannot be generated after sequence {}: December voucher 99/{} already exists",
+            later_rule.sequence, later_rule.voucher
         )
         .into());
     }

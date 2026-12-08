@@ -503,9 +503,13 @@ its account references against the chart. Its `generar` command prepares one
 December closing voucher at a time from consolidated, finalized annual journal
 balances. It reverses source balances for `S` and offsets them to configured
 targets for `T`, preserving detail fields and balancing MN and US separately.
-This is a native calculation; the manual and empty sample journal do not
-establish exact legacy aggregation or line ordering. `X` operation sequences
-are not generated.
+It requires earlier non-omitted configured sequences' December subjournal `99`
+vouchers to be present before generating a later one, and rejects backfilling
+when a later configured voucher already exists. Monthly consolidation state
+cannot prove that each prior voucher was consolidated separately. This is a
+native calculation; the manual and empty sample journal do not establish exact
+legacy aggregation or line ordering. `X` operation sequences are not
+generated.
 [asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
 documented prerequisites for an opening entry. It requires prior-year journal
 data and checks prior December's

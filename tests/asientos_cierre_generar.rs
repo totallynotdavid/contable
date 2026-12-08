@@ -55,6 +55,8 @@ fn generates_balanced_closing_templates_and_registers_them() {
             "2024-12-15,01,000001,MN,702,D,100.00\n",
             "2024-12-15,01,000001,US,701,D,10.00\n",
             "2024-12-15,01,000001,US,702,H,10.00\n",
+            "2024-12-15,01,000001,MN,7031,D,50.00\n",
+            "2024-12-15,01,000001,MN,7032,H,50.00\n",
         ),
     )
     .unwrap();
@@ -65,6 +67,8 @@ fn generates_balanced_closing_templates_and_registers_them() {
             "701,Revenue,G\n",
             "702,Expense,G\n",
             "801,Transfer,G\n",
+            "7031,Other debit,G\n",
+            "7032,Other credit,G\n",
         ),
     )
     .unwrap();
@@ -77,7 +81,8 @@ fn generates_balanced_closing_templates_and_registers_them() {
         &rules,
         concat!(
             "sequence,rule,description,voucher,operation,account,target_account\n",
-            "001,01,Clear income,001,S,70X,\n",
+            "001,01,Clear adjustments,001,S,7031,\n",
+            "001,02,Clear adjustments,001,S,7032,\n",
             "002,01,Transfer income,002,T,70X,801\n",
             "003,01,Omit accounts,003,X,70X,\n",
             "004,01,Unbalanced clear,004,S,701,\n",
@@ -124,17 +129,71 @@ fn generates_balanced_closing_templates_and_registers_them() {
     assert!(
         template_text.starts_with("date,subjournal,voucher,account,side,mn_amount,us_amount\n")
     );
-    assert!(template_text.contains("2024-12-31,99,001,701,D,100.00,\n"));
-    assert!(template_text.contains("2024-12-31,99,001,701,H,,10.00\n"));
-    assert!(template_text.contains("2024-12-31,99,001,702,D,,10.00\n"));
-    assert!(template_text.contains("2024-12-31,99,001,702,H,100.00,\n"));
+    assert!(template_text.contains("2024-12-31,99,001,7031,H,50.00,\n"));
+    assert!(template_text.contains("2024-12-31,99,001,7032,D,50.00,\n"));
+
+    let journal_out = dir.join("journal-new.csv");
+    let states_out = dir.join("states-new.csv");
+    let registered = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "registrar"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&template)
+        .arg(&accounts)
+        .arg(&journal_out)
+        .arg(&states_out)
+        .arg(&subjournals)
+        .output()
+        .unwrap();
+    assert!(
+        registered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&registered.stderr)
+    );
+
+    let finalized_closing = cli(&[
+        "comprobantes",
+        "finalizar",
+        periods.to_str().unwrap(),
+        states_out.to_str().unwrap(),
+        journal_out.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "99",
+        "001",
+    ]);
+    assert!(
+        finalized_closing.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized_closing.stderr)
+    );
+    let finalized_states = dir.join("states-finalized.csv");
+    fs::write(&finalized_states, finalized_closing.stdout).unwrap();
+
+    let consolidated = cli(&[
+        "consolidacion",
+        "previo",
+        periods.to_str().unwrap(),
+        finalized_states.to_str().unwrap(),
+        journal_out.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        rates.to_str().unwrap(),
+        "2024-12",
+    ]);
+    assert!(
+        consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&consolidated.stderr)
+    );
+    let consolidated_periods = dir.join("periods-after-001.csv");
+    fs::write(&consolidated_periods, consolidated.stdout).unwrap();
 
     let transferred = cli(&[
         "asientos-cierre",
         "generar",
-        periods.to_str().unwrap(),
-        states.to_str().unwrap(),
-        journal.to_str().unwrap(),
+        consolidated_periods.to_str().unwrap(),
+        finalized_states.to_str().unwrap(),
+        journal_out.to_str().unwrap(),
         accounts.to_str().unwrap(),
         rates.to_str().unwrap(),
         rules.to_str().unwrap(),
@@ -156,34 +215,15 @@ fn generates_balanced_closing_templates_and_registers_them() {
         "{transferred_text}"
     );
 
-    let journal_out = dir.join("journal-new.csv");
-    let states_out = dir.join("states-new.csv");
-    let registered = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["comprobantes", "registrar"])
-        .arg(&periods)
-        .arg(&states)
-        .arg(&journal)
-        .arg(&template)
-        .arg(&accounts)
-        .arg(&journal_out)
-        .arg(&states_out)
-        .arg(&subjournals)
-        .output()
-        .unwrap();
-    assert!(
-        registered.status.success(),
-        "{}",
-        String::from_utf8_lossy(&registered.stderr)
-    );
-    let journal_text = fs::read_to_string(journal_out).unwrap();
-    assert!(journal_text.contains("2024-12-31,99,001,MN,701,D,100.00"));
+    let journal_text = fs::read_to_string(&journal_out).unwrap();
+    assert!(journal_text.contains("2024-12-31,99,001,MN,7031,H,50.00"));
 
     let omitted = cli(&[
         "asientos-cierre",
         "generar",
-        periods.to_str().unwrap(),
-        states.to_str().unwrap(),
-        journal.to_str().unwrap(),
+        consolidated_periods.to_str().unwrap(),
+        finalized_states.to_str().unwrap(),
+        journal_out.to_str().unwrap(),
         accounts.to_str().unwrap(),
         rates.to_str().unwrap(),
         rules.to_str().unwrap(),
@@ -197,6 +237,15 @@ fn generates_balanced_closing_templates_and_registers_them() {
     );
     assert!(omitted.stdout.is_empty(), "X omission emitted a voucher");
 
+    let unbalanced_rules = dir.join("unbalanced-closing.csv");
+    fs::write(
+        &unbalanced_rules,
+        concat!(
+            "sequence,rule,description,voucher,operation,account,target_account\n",
+            "001,01,Unbalanced clear,004,S,701,\n",
+        ),
+    )
+    .unwrap();
     let unbalanced = cli(&[
         "asientos-cierre",
         "generar",
@@ -205,9 +254,9 @@ fn generates_balanced_closing_templates_and_registers_them() {
         journal.to_str().unwrap(),
         accounts.to_str().unwrap(),
         rates.to_str().unwrap(),
-        rules.to_str().unwrap(),
+        unbalanced_rules.to_str().unwrap(),
         "2024-12",
-        "004",
+        "001",
     ]);
     assert!(!unbalanced.status.success());
     assert!(String::from_utf8_lossy(&unbalanced.stderr).contains("does not balance in MN"));

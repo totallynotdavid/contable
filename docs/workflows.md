@@ -5213,9 +5213,16 @@ balances are calculated and checked independently. The template retains the
 journal's other detail fields, grouping by account and those fields. `X`
 operation sequences are omissions and do not produce a voucher template.
 
-The caller must follow the manual's sequence and consolidation order. If
-December is definitively closed, reopen it before registering a generated
-template. The command does not update journal, state, or consolidation files.
+The manual requires configured closing sequences in order and a consolidation
+after each registered voucher. Before generating a non-omitted sequence, the
+command requires every earlier non-omitted configured voucher to exist in
+December subjournal `99`, and rejects backfilling when a later configured
+voucher is already present. Its normal consolidation checks also require
+finalized voucher hashes. The period file records consolidation by month, so it
+cannot prove that a separate preview consolidation followed each earlier
+sequence. Run preview consolidation after registering each generated
+voucher. If December is definitively closed, reopen it before registering a
+generated template. The command does not update journal, state, or consolidation files.
 Its reversal and target-account calculation is a native rule: the manual does
 not specify generated-line ordering, aggregation across detail dimensions, or
 target metadata handling, and no populated legacy journal is available for
