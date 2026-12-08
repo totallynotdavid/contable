@@ -3730,6 +3730,8 @@ const CTPD3550_USAGE: &str =
     "contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)";
 const CTPDB01_USAGE: &str =
     "contable ctpdb01 PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC";
+const CTPDB02_USAGE: &str =
+    "contable ctpdb02 SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
@@ -7336,6 +7338,16 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "ctpdb02" {
+        contabilidad::ctpdb02::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 6 && args[1] == "ctregc23" {
         contabilidad::ctregc23::emitir(
             Path::new(&args[2]),
@@ -7898,6 +7910,7 @@ fn main() {
             "       contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)"
         );
         eprintln!("       {CTPDB01_USAGE}");
+        eprintln!("       {CTPDB02_USAGE}");
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
         );
