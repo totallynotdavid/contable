@@ -309,24 +309,43 @@ fn make_register_row(
         )
         .into());
     }
-    for (_, kind) in &sales_lines {
-        if external_sale {
-            if !matches!(*kind, "" | "EXPORTACION") {
-                return Err(format!("CTREGV11 cannot combine external-sale subjournal {subjournal} with sales type {kind}").into());
-            }
-        } else if !kind.is_empty() {
-            return Err(format!("CTREGV11 currently supports taxable sales accounts only; sales type {kind} needs a recovered amount mapping").into());
+    let mut taxable_base = 0i128;
+    let mut unaffected_base = 0i128;
+    let mut export_base = 0i128;
+    for (row, kind) in &sales_lines {
+        if row[columns.side] != "H" {
+            return Err(format!(
+                "CTREGV11 currently supports credit-side sales lines only in {subjournal}/{voucher}"
+            )
+            .into());
         }
-    }
-    if sales_lines.iter().any(|(row, _)| row[columns.side] != "H") {
-        return Err(format!("CTREGV11 currently supports credit-side taxable sales lines only in {subjournal}/{voucher}").into());
+        let accumulator = match (external_sale, *kind) {
+            (true, "" | "EXPORTACION") => &mut export_base,
+            (true, _) => {
+                return Err(format!(
+                    "CTREGV11 cannot combine external-sale subjournal {subjournal} with sales type {kind}"
+                )
+                .into());
+            }
+            (false, "") => &mut taxable_base,
+            (false, "INAFECTA") => &mut unaffected_base,
+            (false, _) => {
+                return Err(format!(
+                    "CTREGV11 does not map sales type {kind} for ordinary subjournal {subjournal}"
+                )
+                .into());
+            }
+        };
+        let amount = nonnegative_amount(&row[columns.amount], "sales detail amount")?;
+        *accumulator = accumulator
+            .checked_add(amount)
+            .ok_or_else(|| Box::<dyn Error>::from("sales detail total overflow"))?;
     }
     let base = nonnegative_amount(metadata("sales_base_amount"), "sales base")?;
-    let detail_base = sales_lines.iter().try_fold(0i128, |sum, (row, _)| {
-        let amount = nonnegative_amount(&row[columns.amount], "sales detail amount")?;
-        sum.checked_add(amount)
-            .ok_or_else(|| Box::<dyn Error>::from("sales detail total overflow"))
-    })?;
+    let detail_base = taxable_base
+        .checked_add(unaffected_base)
+        .and_then(|value| value.checked_add(export_base))
+        .ok_or("sales detail total overflow")?;
     if base <= 0 || detail_base != base {
         return Err(format!(
             "sales voucher {subjournal}/{voucher} detail lines do not equal the stored sales base"
@@ -366,12 +385,10 @@ fn make_register_row(
         return Err(format!("sales voucher {subjournal}/{voucher} receivable line does not match a debit-side invoice total").into());
     }
     let prefix = if currency == "MN" { "VT_MN" } else { "VT_US" };
-    let taxable_base = if external_sale { 0 } else { base };
-    let export_base = if external_sale { base } else { 0 };
     for (suffix, value) in [
         ("IMPOR", total),
         ("AFEC", taxable_base),
-        ("INAF", 0),
+        ("INAF", unaffected_base),
         ("IGV", igv),
         ("TOTAL", total),
         ("ISC", isc),
