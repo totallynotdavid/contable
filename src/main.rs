@@ -2561,6 +2561,29 @@ fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctple11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple11::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        Path::new(&args[7]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple12::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        Path::new(&args[6]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple531(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     match args[2].to_string_lossy().as_ref() {
         "crear" if args.len() == 3 => contabilidad::ctple531::crear(io::stdout().lock()),
@@ -7494,6 +7517,10 @@ fn main() {
         emitir_ctlibr11(&args)
     } else if matches!(args.len(), 14 | 17) && args[1] == "ctlibr12" {
         emitir_ctlibr12(&args)
+    } else if args.len() == 8 && args[1] == "ctple11" {
+        emitir_ctple11(&args)
+    } else if args.len() == 7 && args[1] == "ctple12" {
+        emitir_ctple12(&args)
     } else if args.len() == 10 && args[1] == "ctregb01" {
         emitir_ctregb01(&args)
     } else if args.len() == 15 && args[1] == "ctregb02" {
@@ -8118,6 +8145,12 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr12 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS YYYY-MM BANK_CODE principal|movimientos S|N S|N YYYY-MM-DD|- [--references ANNEXES|- DOCUMENT_TYPES|-]"
+        );
+        eprintln!(
+            "       contable ctple11 CTLIBR11.csv MOVEMENT_MAP.csv GENERAL_TABLES.csv RUC MN|US OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple12 CTLIBR12.csv MOVEMENT_MAP.csv GENERAL_TABLES.csv RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctregb01 STATES JOURNAL ACCOUNTS YYYY-MM CASH_ACCOUNT MN|US principal|movimientos|ambas S|N"
