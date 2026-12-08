@@ -1125,6 +1125,15 @@ ledger account and currency because journal rows cannot distinguish them.
 [ctlibr12.typ](../reports/ctlibr12.typ) renders the partial current-account
 workpaper; it does not generate a SUNAT Format 1.2 PLE file.
 
+[ctregb01.rs](../src/contabilidad/ctregb01.rs) implements the nonofficial
+monthly Libro Caja query for one class-10 account and native currency. It
+validates voucher hashes and balances through the selected month without
+requiring consolidation, then emits the opening balance and selected-month
+movements. Its three glosa choices select the voucher description, line memo,
+or both; the recovered legacy fields and their native CSV mapping remain
+unverified. [ctregb01.typ](../reports/ctregb01.typ) renders the partial report
+and labels the system date as UTC.
+
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
 withholding. Both voucher generators build the manual's default detail and

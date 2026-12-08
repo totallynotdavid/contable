@@ -2102,6 +2102,22 @@ fn emitir_ctlibr11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctregb01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctregb01::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctregb01::Selection {
+            month: &args[5].to_string_lossy(),
+            account: &args[6].to_string_lossy(),
+            currency: &args[7].to_string_lossy(),
+            glosa_mode: &args[8].to_string_lossy(),
+            print_date: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| index != 14 || args.len() != 17)
@@ -6172,6 +6188,8 @@ fn main() {
         emitir_ctlibr11(&args)
     } else if matches!(args.len(), 14 | 17) && args[1] == "ctlibr12" {
         emitir_ctlibr12(&args)
+    } else if args.len() == 10 && args[1] == "ctregb01" {
+        emitir_ctregb01(&args)
     } else if args.len() == 10 && args[1] == "ctdiar06" {
         emitir_ctdiar06(&args)
     } else if args.len() == 15 && args[1] == "ctcpl557" {
@@ -6637,6 +6655,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr12 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS YYYY-MM BANK_CODE principal|movimientos S|N S|N YYYY-MM-DD|- [--references ANNEXES|- DOCUMENT_TYPES|-]"
+        );
+        eprintln!(
+            "       contable ctregb01 STATES JOURNAL ACCOUNTS YYYY-MM CASH_ACCOUNT MN|US principal|movimientos|ambas S|N"
         );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"

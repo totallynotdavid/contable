@@ -5267,6 +5267,32 @@ This is a partial readable workpaper. It does not emit the official SUNAT
 Format 1.1 PLE file; operation numbering, field mapping, and legacy layout
 remain unverified.
 
+## Emit the nonofficial Libro Caja workpaper
+
+Select a month, class-10 cash account, native currency, glosa mode, and whether
+to print the current UTC date:
+
+```sh
+contable ctregb01 states.csv journal.csv accounts.csv \
+  2026-12 CASH_ACCOUNT MN ambas S > libro-caja.csv
+typst compile --root / --input data=libro-caja.csv \
+  reports/ctregb01.typ libro-caja.pdf
+```
+
+The command validates finalized voucher hashes and currency balances through
+the selected month. It does not require the month to be consolidated. The
+opening balance sums earlier journal entries in the selected currency; detail
+rows show the selected month. `principal` prints the voucher description,
+`movimientos` prints the line memo, and `ambas` prints both. The `S` or `N`
+flag includes or omits the current UTC date.
+
+The manual calls this the nonofficial Libro Caja and describes the account,
+currency, three glosa choices, and optional system date (manual §7.8.3,
+p.336). The recovered form rejects accounts that are not cash and references
+`CGLOSA` and `DXGLOSA`; this route currently uses class-10 account prefixes.
+Their exact mapping to native CSV, the legacy account rule and balance rules,
+pending-voucher parity, and printed layout remain unverified.
+
 ## Emit the current-account movement workpaper
 
 Select a consolidated month and bank account from the bank-account catalog:
