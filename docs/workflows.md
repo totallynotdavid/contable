@@ -732,6 +732,47 @@ The manual does not show a CTMOVF09 sample journal or exact ISC posting detail.
 Separate ISC treatment and legacy output parity remain unverified. The
 workflow is partial pending comparison with a usable legacy result.
 
+## Account for warehouse entry parts
+
+CTMOVI38 accounts for selected warehouse purchase-entry parts (§5.10.3). Export
+the warehouse items as CSV, prepare the journal with source-reference columns,
+and select the PE numbers to include:
+
+```sh
+contable ctmovi38 preparar-journal journal.csv > journal-parts.csv
+contable ctmovi38 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv journal-parts.csv \
+  purchase-header.csv warehouse-parts.csv selected-parts.csv \
+  2025-01-01 2025-01-31 > voucher.csv
+contable comprobantes registrar-auto periods.csv states.csv \
+  journal-parts.csv voucher.csv accounts.csv numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
+  centers.csv annexes.csv document-types.csv
+```
+
+The purchase header uses the same 32-column format as the §5.3 purchase
+workflow. `selected-parts.csv` has one `entry_part` column. The warehouse
+export has these columns; it contains one row per valued PE item:
+
+```csv
+entry_part,entry_date,entry_item,provider,account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
+PE-000014,2025-01-12,001,P001,630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Insumos
+```
+
+Use ISO dates. The command includes selected PE rows whose supplier matches the
+purchase header and whose entry date falls within the inclusive range. Each PE
+and item pair must be unique. The selected lines pass through the §5.3 purchase
+generator, so account dimensions and the net, tax, and total amounts must meet
+its rules. The output carries `source_entry_part`, `source_entry_date`, and
+`source_entry_item` on each matching voucher line. A PE already present in
+those journal columns cannot be posted again.
+
+This CSV boundary replaces the Windows-only link to Real Systems warehouse
+software. The recovered manual and binary do not establish the external PE
+file schema, item-cost calculation, or exact voucher layout. Those parity
+details remain open; the command does not claim to read SISALM or MODCOM DBFs.
+
 Generate a cash-purchase voucher (§5.4) with CTMOVI45:
 
 ```sh
