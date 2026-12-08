@@ -4410,6 +4410,18 @@ fn emitir_ctdocu10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctdocu01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdocu01::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdocu09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdocu09::emitir(
         Path::new(&args[2]),
@@ -4696,6 +4708,8 @@ const CTDOCU16_USAGE: &str = "contable ctdocu16 STATES JOURNAL ACCOUNTS AS_OF AC
 const CTDOCU04_USAGE: &str = "contable ctdocu04 JOURNAL ACCOUNTS STATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- DATE_START DATE_END ACCOUNT_START ACCOUNT_END cuenta|cuenta-anexo principal|movimientos|ambas S|N S|N ANNEX_START ANNEX_END";
 const CTDOCU10_USAGE: &str =
     "contable ctdocu10 CTANAR ACCOUNTS ANNEXES 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
+const CTDOCU01_USAGE: &str =
+    "contable ctdocu01 STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES AS_OF_DATE";
 const CTDOCU09_USAGE: &str =
     "contable ctdocu09 CTANAR ACCOUNTS ANNEXES MN|US 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
 const CTANAC02_USAGE: &str = "contable ctanac02 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS GENERAL_TABLES ANNEX_TYPE ANNEX_CODE COST_TITLE_CODE COST_START COST_END ACCOUNT_START ACCOUNT_END DATE_START DATE_END principal|movimiento";
@@ -7491,6 +7505,8 @@ fn main() {
         emitir_ctdocu03(&args)
     } else if args.len() == 18 && args[1] == "ctdocu04" {
         emitir_ctdocu04(&args)
+    } else if args.len() == 8 && args[1] == "ctdocu01" {
+        emitir_ctdocu01(&args)
     } else if args.len() == 10 && args[1] == "ctdocu10" {
         emitir_ctdocu10(&args)
     } else if args.len() == 11 && args[1] == "ctdocu09" {
@@ -8022,6 +8038,7 @@ fn main() {
         eprintln!("       {CTDOCU04_USAGE}");
         eprintln!("       {CTDOCU09_USAGE}");
         eprintln!("       {CTDOCU10_USAGE}");
+        eprintln!("       {CTDOCU01_USAGE}");
         eprintln!("       {CTDOCU16_USAGE}");
         eprintln!("       {CTCUEN01_USAGE}");
         eprintln!("       {CTCUEN02_USAGE}");

@@ -5215,6 +5215,22 @@ recovered code identify the selected levels, account filter, balance fields,
 pagination option, and timestamp option. Legacy balance formulas, snapshot
 timing, and exact page layout remain unverified.
 
+Build a document-balance snapshot from finalized journal rows through an
+inclusive voucher-date cutoff:
+
+```sh
+contable ctdocu01 states.csv journal.csv accounts.csv annexes.csv \
+  document-types.csv 2025-03-31 > ctdocu01.csv
+```
+
+The CSV includes document rows grouped by account, annex, document type, and
+number, followed by account-annex and grand totals. MN and US debit and credit
+amounts remain separate; each balance is raw debit minus credit. The command
+validates finalized voucher hashes and balances before selecting the cutoff.
+This native snapshot does not reproduce the legacy accumulator files: the
+original amount formulas, date aggregation, and mapping between its generated
+tables and CTANAR remain unverified, so the output marks parity partial.
+
 Render account-annex balances in one selected currency:
 
 ```sh
