@@ -1146,6 +1146,15 @@ fields support the column selection; legacy balance formulas, account ordering,
 and exact print layout remain unverified. [ctregb02.typ](../reports/ctregb02.typ)
 renders the partial workpaper and labels an optional system date as UTC.
 
+[ctregb03.rs](../src/contabilidad/ctregb03.rs) implements the legacy Libro Caja
+General report with an inclusive account range, selected month, MN/US/both
+currency output, three glosa choices, optional contra-account summary, and
+optional date and extended company name. It reads canonical journal CSV rows,
+validates finalized vouchers through the selected month, and emits account
+balances and selected-month movements. The manual identifies this format as
+current only through June 2010. The legacy balance calculation, contra-account
+pairing, and printed layout remain unverified.
+
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
 withholding. Both voucher generators build the manual's default detail and

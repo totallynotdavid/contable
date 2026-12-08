@@ -5324,6 +5324,36 @@ credit columns. The balance formulas, legacy account ordering, exact field
 mapping to imported CSVs, and printed layout remain unverified; CSV and Typst
 output are marked partial.
 
+## Emit the legacy Libro Caja General workpaper
+
+Select the month, inclusive account range, native currency output, glosa mode,
+and print options:
+
+```sh
+contable ctregb03 states.csv journal.csv accounts.csv centers.csv annexes.csv \
+  document-types.csv 2026-12 101 109 XX ambas S S S > caja-general.csv
+typst compile --root / --input data=caja-general.csv \
+  --input company="Company name" \
+  --input company_extended="Full company name" \
+  reports/ctregb03.typ caja-general.pdf
+```
+
+The command supports `MN`, `US`, or `XX` (both currencies without conversion),
+the `principal`, `movimientos`, and `ambas` glosa choices, a contra-account
+summary flag, a print-date flag, and an extended-company-name flag. Use `-` for
+an optional reference catalog that is not needed. The report validates
+finalized voucher hashes and currency balances through the selected month,
+carries prior journal debits and credits into account opening balances, and
+prints selected-month movements with separate native-currency columns.
+
+When the contra-account summary is enabled, the report groups out-of-range
+account lines from selected vouchers by account and includes them once per
+voucher. The recovered code confirms the summary option and legacy MN/US
+columns, but does not establish that pairing rule. The manual says this format
+was current through June 2010 (§7.8.5, pp.338–339). Balance rules, account
+ordering, source-field mapping, contra-account pairing, and printed layout
+remain unverified. CSV and Typst output are marked partial.
+
 ## Emit the current-account movement workpaper
 
 Select a consolidated month and bank account from the bank-account catalog:
