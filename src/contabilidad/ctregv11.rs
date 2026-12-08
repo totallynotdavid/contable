@@ -253,11 +253,16 @@ fn make_register_row(
             format!("sales subjournal {subjournal} has no register column configured").into(),
         );
     }
-    if subjournal_config[4] == "S" {
-        return Err(
-            format!("CTREGV11 does not yet map external-sale subjournal {subjournal}").into(),
-        );
-    }
+    let external_sale = match subjournal_config[4].as_str() {
+        "S" => true,
+        "N" => false,
+        _ => {
+            return Err(format!(
+                "sales subjournal {subjournal} has an invalid external_sale setting"
+            )
+            .into());
+        }
+    };
     let receivable_codes: HashMap<_, _> = receivable_accounts
         .iter()
         .map(|row| (row[0].as_str(), row[1].as_str()))
@@ -305,7 +310,11 @@ fn make_register_row(
         .into());
     }
     for (_, kind) in &sales_lines {
-        if !kind.is_empty() {
+        if external_sale {
+            if !matches!(*kind, "" | "EXPORTACION") {
+                return Err(format!("CTREGV11 cannot combine external-sale subjournal {subjournal} with sales type {kind}").into());
+            }
+        } else if !kind.is_empty() {
             return Err(format!("CTREGV11 currently supports taxable sales accounts only; sales type {kind} needs a recovered amount mapping").into());
         }
     }
@@ -357,15 +366,17 @@ fn make_register_row(
         return Err(format!("sales voucher {subjournal}/{voucher} receivable line does not match a debit-side invoice total").into());
     }
     let prefix = if currency == "MN" { "VT_MN" } else { "VT_US" };
+    let taxable_base = if external_sale { 0 } else { base };
+    let export_base = if external_sale { base } else { 0 };
     for (suffix, value) in [
         ("IMPOR", total),
-        ("AFEC", base),
+        ("AFEC", taxable_base),
         ("INAF", 0),
         ("IGV", igv),
         ("TOTAL", total),
         ("ISC", isc),
         ("OTR", other),
-        ("EXPO", 0),
+        ("EXPO", export_base),
         ("ICBPER", 0),
     ] {
         set(&mut result, &format!("{prefix}{suffix}"), &money(value))?;
