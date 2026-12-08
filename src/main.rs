@@ -4786,6 +4786,7 @@ const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
+const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
@@ -5465,6 +5466,35 @@ fn cargar_comprobantes_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
     carga_csv::importar(sources, numbering, outputs, io::stdout().lock())
 }
 
+fn transferir_comprobantes_csv(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::comprobantes::transferencia_csv;
+
+    match args[3].to_str() {
+        Some("mes") => transferencia_csv::por_mes(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            args[6].to_str().ok_or("month must be UTF-8")?,
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            io::stdout().lock(),
+        ),
+        Some("subdiario") => transferencia_csv::por_subdiario(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            args[6].to_str().ok_or("year must be UTF-8")?,
+            args[7].to_str().ok_or("subjournal must be UTF-8")?,
+            args[8].to_str().ok_or("voucher start must be UTF-8")?,
+            args[9].to_str().ok_or("voucher end must be UTF-8")?,
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            io::stdout().lock(),
+        ),
+        _ => Err("transfer selection must be mes or subdiario".into()),
+    }
+}
+
 fn main() {
     let args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -5542,6 +5572,18 @@ fn main() {
         && args[3] == "importar"
     {
         cargar_comprobantes_csv(&args)
+    } else if args.len() == 9
+        && args[1] == "comprobantes"
+        && args[2] == "transferir-csv"
+        && args[3] == "mes"
+    {
+        transferir_comprobantes_csv(&args)
+    } else if args.len() == 12
+        && args[1] == "comprobantes"
+        && args[2] == "transferir-csv"
+        && args[3] == "subdiario"
+    {
+        transferir_comprobantes_csv(&args)
     } else if (10..=13).contains(&args.len()) && args[1] == "conciliacion" && args[2] == "comparar"
     {
         contabilidad::conciliacion::proceso::comparar(
@@ -7745,6 +7787,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_CARGA_CSV_USAGE}");
+        eprintln!("       {COMPROBANTES_TRANSFERIR_CSV_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
