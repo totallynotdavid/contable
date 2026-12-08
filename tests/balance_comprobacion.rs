@@ -933,7 +933,10 @@ fn emits_cumulative_balances_only_after_consolidation() {
     let orphan_periods = dir.join("periods-orphan.csv");
     let orphan_states = dir.join("states-orphan.csv");
     let april_rates = dir.join("rates-april.csv");
-    let orphan_period_data = format!("{}2024-04,P\n", String::from_utf8(period_input).unwrap());
+    let orphan_period_data = format!(
+        "{}2024-04,P,,,,\n",
+        String::from_utf8(period_input).unwrap()
+    );
     let orphan_state_data = format!(
         "{}2024-04-01,01,000003,P,\n",
         String::from_utf8(state_input).unwrap()

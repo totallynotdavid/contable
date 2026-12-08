@@ -72,3 +72,31 @@ fn reports_preview_closed_and_unprocessed_months() {
     assert!(!invalid.status.success());
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("month must be YYYY-MM"));
 }
+
+#[test]
+fn reports_persisted_consolidation_audit_fields() {
+    let fixture = Fixture::new();
+    fs::write(
+        &fixture.periods,
+        concat!(
+            "month,status,date,time,user,type\n",
+            "2024-02,D,2024-03-02,12:34:56,operator,DEFINITIVO\n",
+            "2024-03,P,2024-03-03,09:08:07,operator,PREVIO\n",
+        ),
+    )
+    .unwrap();
+
+    let closed = fixture.query("2024-01");
+    assert!(closed.status.success());
+    assert_eq!(
+        String::from_utf8(closed.stdout).unwrap(),
+        "month,status,date,time,user,type\n2024-01,D,2024-03-02,12:34:56,operator,DEFINITIVO\n"
+    );
+
+    let preview = fixture.query("2024-03");
+    assert!(preview.status.success());
+    assert_eq!(
+        String::from_utf8(preview.stdout).unwrap(),
+        "month,status,date,time,user,type\n2024-03,P,2024-03-03,09:08:07,operator,PREVIO\n"
+    );
+}

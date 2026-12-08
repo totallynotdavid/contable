@@ -3124,7 +3124,7 @@ date, preserving input order for lines on the same date. Running movement starts
 at zero. Include an opening voucher when needed; the command does not select
 posted vouchers or produce a SUNAT statutory ledger.
 
-Create the monthly state file with columns `month,status` and no rows:
+Start the monthly state file with columns `month,status` and no rows:
 
 ```csv
 month,status
@@ -3132,8 +3132,11 @@ month,status
 
 `P` marks a month as previewed and still open. `D` marks the latest definitive
 close. That month and all earlier months are closed. Commands read state files
-and write updated CSV to standard output; keep the input file unchanged until
-the new file is ready.
+with either the legacy two-column layout or the extended audit layout. A
+successful consolidation or reopen writes `month,status,date,time,user,type`
+to standard output; keep the input file unchanged until the new file is ready.
+Dates and times are UTC. The user comes from `USER` or `USERNAME`, falling back
+to `unknown`.
 
 Register one balanced voucher and its pending status in an open month:
 
@@ -3661,9 +3664,11 @@ contable consolidacion consultar periods.csv 2024-03
 The CSV columns are `month,status,date,time,user,type`. `P` means the month has
 a preview run and remains open; `D` means it is closed through the latest
 definitive month. A month without either state has blank status and type. The
-period file does not record consolidation date, time, or user, so those fields
-are blank. The legacy query displays them; matching that metadata remains
-unimplemented.
+query reports the last definitive audit fields for closed months and the
+selected preview fields for a preview month. The `type` is `PREVIO`,
+`DEFINITIVO`, or `REAPERTURA`. Legacy two-column files remain readable and return
+blank date, time, and user. Exact legacy timestamp and user semantics remain
+unverified.
 
 Emit cumulative analytical balances through a consolidated month:
 
