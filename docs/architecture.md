@@ -1178,6 +1178,16 @@ manual does not define how this report selects or calculates the IGV-assumed
 amount or which columns it prints. The
 [Typst template](../reports/ctregv16.typ) presents the shared workpaper and marks
 that behavior partial.
+[ctregv17.rs](../src/contabilidad/ctregv17.rs) exposes the §7.6.6.6 export
+sales register. It reuses CTREGV13's month, currency, five sort keys, optional
+document-date totals, and extended-company handling, with a fixed subjournal
+summary described by an [earlier IGV-rate update note](https://ru.scribd.com/doc/251066128/Manual-IGV).
+The manual identifies it as SUNAT's export register specification in effect
+through June 2010, but does not define row selection or columns. The workpaper
+preserves stored export amounts without inferring the legacy filter. Its
+CSV/Typst output does not reproduce the legacy print, screen, text, or
+spreadsheet options; [ctregv17.typ](../reports/ctregv17.typ) marks those gaps
+partial.
 [ctregv18.rs](../src/contabilidad/ctregv18.rs) emits the §7.6.6.8 bimonetary
 sales report from the same monthly archive. It keeps stored MN and US amounts
 separate, groups optional totals by document date, and leaves a currency total
