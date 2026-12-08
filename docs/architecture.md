@@ -268,6 +268,12 @@ It omits `RL` and `RH` document types and preserves stored base, IGV, and total
 amounts. The archive does not store provider person type, so foreign providers
 cannot be filtered; currency conversion, full DAOT selection, consistency
 maintenance, PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+[daot_ventas.rs](../src/contabilidad/daot_ventas.rs) aggregates the twelve
+CTREGV12 sales archives by customer and invoice currency for a partial §11.3
+review, selecting documents issued in the requested exercise. The archive does
+not retain the annex person type, so foreign customers cannot be filtered;
+currency conversion to soles, annex consistency maintenance, PDTVENT, and
+INGRESOS.TXT generation remain unsupported.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys
