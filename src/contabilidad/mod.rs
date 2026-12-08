@@ -115,6 +115,7 @@ pub mod ctmovi08;
 pub mod ctmovi09;
 pub mod ctmovi12;
 pub mod ctmovi45;
+pub mod ctpatn01;
 pub mod ctple;
 pub mod ctple51;
 pub mod ctple52;
