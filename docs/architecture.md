@@ -262,6 +262,12 @@ amounts into the additional report column for [ctregc28.typ](../reports/ctregc28
 The worksheet preserves missing values as blank and totals only supplied
 amounts; the legacy amount mapping, selection behavior, and printed layout
 remain unverified.
+[daot_compras.rs](../src/contabilidad/daot_compras.rs) aggregates the twelve
+CTREGC22 purchase archives by provider and currency for a partial §11.2 review.
+It omits `RL` and `RH` document types and preserves stored base, IGV, and total
+amounts. The archive does not store provider person type, so foreign providers
+cannot be filtered; currency conversion, full DAOT selection, consistency
+maintenance, PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys
