@@ -897,14 +897,35 @@ currency, PDB destination, and external-purchase flag, and includes document
 details plus the `PJSR`, `PNSN`, and `PNSDOC` checks. The native flags mark a
 juridical supplier without RUC, a natural supplier missing a paternal surname,
 maternal surname, or given names, and a natural supplier without RUC and a
-complete identity document. CAO identity checks require the optional complementary annex import
-above. Totals remain separated by stored currency; the command does not convert
+complete identity document. CAO identity checks require the optional
+complementary annex import above. Totals remain separated by stored currency; the command does not convert
 US amounts to soles or write the legacy PDB text file. Grouping by currency,
 destination, and the external-purchase flag preserves those values; exact
 legacy grouping remains unverified.
 Its CSV and Typst output are review workpapers, not PDB submission files.
 Type-specific field mapping, conversion, PDB text layout, ordering, and printed
 parity remain open.
+
+Prepare the PDB Ventas customer and document review for a period:
+
+```sh
+contable ctpdb02 sales-register.csv annexes.csv CTG.csv sales-subjournals.csv \
+  2025-01 20100017491 > pdb-ventas-review.csv
+typst compile --root . --input data=pdb-ventas-review.csv \
+  reports/ctpdb02.typ pdb-ventas-review.pdf
+```
+
+The command reads a CTREGV12 sales archive, current customer annexes, active
+Table 06 document codes, and the sales-subjournal PDB destination and external
+sale settings. It selects the voucher month, excludes zero-total documents from
+customer totals while retaining them as excluded detail, and reports PJSR,
+PNSN, and PNSDOC checks. CSV and Typst totals preserve stored MN and US fields
+separately. The summary groups by customer, PDB destination, and external-sale
+flag so the configured destination remains visible. This grouping is a review
+choice; exact legacy grouping is not established. CTREGV11 does not yet produce
+external-sale rows. CTPDB02 does not generate the official PDB text file or
+convert US amounts to soles. Document serialization, legacy ordering, and
+printed parity remain open.
 
 Emit a partial, readable §7.7.4.1 purchase-register workpaper with CTREGC23:
 

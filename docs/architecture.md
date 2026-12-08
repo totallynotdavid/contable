@@ -256,6 +256,17 @@ also defines PNSDOC. The text writer's field mapping was not recovered.
 The PDB text layout, destination-specific field mapping, soles conversion,
 selection details, and exact printed parity remain open;
 [ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.
+[ctpdb02.rs](../src/contabilidad/ctpdb02.rs) prepares the corresponding partial
+PDB Ventas review from a CTREGV12 archive, current customer annexes, Table 06,
+and sales-subjournal PDB settings. It selects voucher month, excludes zero
+total documents from customer summaries while preserving those rows as
+excluded details, and reports MN and US archive fields separately. It applies
+the same customer consistency checks as CTPDB01. The recovered CTPDB02
+generator reads `VT_MNIMPOR`, customer RUC, stored consistency flags, and the
+sales currency/subjournal fields (`decompiled.vb:546339–546916`), but its text
+serialization remains unclear. The official PDB text file, soles conversion,
+exact grouping/order, external-sale archive generation, and legacy print
+parity remain open; [ctpdb02.typ](../reports/ctpdb02.typ) marks that boundary.
 [ctregc23.rs](../src/contabilidad/ctregc23.rs) filters that archive by month and
 currency, applies the six recovered register orders, and writes a partial CSV
 for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums the stored
