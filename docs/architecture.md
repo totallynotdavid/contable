@@ -451,8 +451,12 @@ caller replaces the full history CSV with each command's output and must
 serialize definitive, undo, and transfer updates; concurrent writers are not
 coordinated. The snapshots do not store currency, so
 carry-forward assumes a bank account's currency stays unchanged. The store does
-not establish legacy state parity. Table 16 category assignment remains
-outside the comparison. Its
+not establish legacy state parity. The `ctconr04` child groups latest pending
+history rows by Table 16 category and bank, with debit and credit subtotals.
+It derives common categories from the source side and document type because the
+history does not retain a rubric; it also preserves the stored movement date,
+optional accounting document date, and statement situation in its CSV.
+Exceptional category rules and legacy layout remain unverified. Its
 [carga_inicial](../src/contabilidad/conciliacion/carga_inicial.rs) child owns
 the native CSV of pending entries from the month before reconciliation starts,
 keyed by bank, voucher and sequence. It copies each entry's ledger account and
