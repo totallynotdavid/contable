@@ -236,6 +236,42 @@ fn applies_account_range_and_print_date_options() {
     assert_eq!(&rows[0][currency], "MN");
     assert!(rows[0][report_date].len() == 10);
 
+    let single_currency = fixture.emit("101", "101", "MN", "principal", "1", "N");
+    assert_success(&single_currency);
+    let mut reader = csv::Reader::from_reader(single_currency.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let index = |name: &str| headers.iter().position(|value| value == name).unwrap();
+    let record_type = index("record_type");
+    let debit_mn = index("mn_debit");
+    let debit_us = index("us_debit");
+    let glosa = index("glosa");
+    let movements = reader
+        .records()
+        .map(Result::unwrap)
+        .filter(|row| &row[record_type] == "movement")
+        .collect::<Vec<_>>();
+    assert_eq!(movements.len(), 1);
+    assert_eq!(&movements[0][debit_mn], "25.00");
+    assert_eq!(&movements[0][debit_us], "");
+    assert_eq!(&movements[0][glosa], "Cobro banco");
+
+    let us_only = fixture.emit("101", "101", "US", "movimientos", "1", "N");
+    assert_success(&us_only);
+    let mut reader = csv::Reader::from_reader(us_only.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let index = |name: &str| headers.iter().position(|value| value == name).unwrap();
+    let record_type = index("record_type");
+    let debit_mn = index("mn_debit");
+    let debit_us = index("us_debit");
+    let movements = reader
+        .records()
+        .map(Result::unwrap)
+        .filter(|row| &row[record_type] == "movement")
+        .collect::<Vec<_>>();
+    assert_eq!(movements.len(), 1);
+    assert_eq!(&movements[0][debit_mn], "");
+    assert_eq!(&movements[0][debit_us], "10.00");
+
     let invalid = fixture.emit("102", "101", "MN", "principal", "1", "N");
     assert!(!invalid.status.success());
 }
