@@ -53,6 +53,8 @@ contable journal-check journal.csv accounts.csv
 - Emit a compact internal purchase-register report with CTREGC34 and Typst.
 - Emit a purchase-register report with deduction details through CTREGC44 and
   Typst.
+- Prepare a partial CTREGC45 reintegro workpaper from reviewed CSV amounts and
+  render it with Typst.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.

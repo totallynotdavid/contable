@@ -243,6 +243,11 @@ deduction number and date and writes a partial CSV for
 [ctregc44.typ](../reports/ctregc44.typ). Provider-annex ordering, cross-currency
 conversion, COA-SUNAT files, report calculations, and printed layout remain
 unverified or unsupported.
+[ctregc45.rs](../src/contabilidad/ctregc45.rs) prepares a keyed CSV for manual
+reintegro amounts and joins those values to selected purchase archive rows. It
+preserves the archive's base, IGV, and total and totals only entered amounts;
+the reintegro calculation, eligibility rule, and legacy layout remain unknown.
+[ctregc45.typ](../reports/ctregc45.typ) marks the workpaper partial.
 [ctregc28.rs](../src/contabilidad/ctregc28.rs) builds a keyed DUA
 reclassification worksheet from the same archive and joins entered MN/US
 amounts into the additional report column for [ctregc28.typ](../reports/ctregc28.typ).

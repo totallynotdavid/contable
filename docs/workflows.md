@@ -895,6 +895,30 @@ rate or provider annex type, so cross-currency conversion and exact
 provider-annex ordering are not reproduced. This internal report is partial;
 selection, calculations, and printed layout remain unverified.
 
+Prepare the reintegro input for CTREGC45 (§7.7.6.4):
+
+```sh
+contable ctregc45 preparar purchases-final.csv 2025-01 > reintegro.csv
+```
+
+Enter a reviewed amount in `manual_reintegro_amount` for each purchase with
+supporting evidence. Keep the field blank when no amount is available. Emit the
+selected month and currency:
+
+```sh
+contable ctregc45 emitir purchases-final.csv reintegro.csv 2025-01 MN \
+  > purchase-reintegro.csv
+typst compile --root . --input data=purchase-reintegro.csv \
+  reports/ctregc45.typ purchase-reintegro.pdf
+```
+
+The CSV template is keyed to the monthly purchase archive. The report preserves
+its stored base, IGV, and total, then subtotals only reintegro amounts entered
+in the template. A blank amount remains unknown and is never treated as zero.
+The manual describes reintegro columns but does not establish eligibility,
+calculations, or report controls; this is a manual-entry workpaper, not an
+automated tax calculation or a legacy-parity claim.
+
 Emit the purchase register by category (area) (§7.7.6.7) with CTREGC38:
 
 ```sh
