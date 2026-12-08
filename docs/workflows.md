@@ -3412,7 +3412,6 @@ to the full Table 51 list, matching the legacy entry form. Other voucher
 mutation commands accept the same suffix after their optional reference CSVs:
 `agregar-auto`, `modificar`, `registrar`, and `registrar-auto`. The PGP context
 is not persisted in the journal, so supply it again for each mutation.
-Formato 1.2 output also remains unimplemented.
 
 
 ## Maintain honorarios setup
@@ -6276,9 +6275,43 @@ prints the optional contra-account summary when set to `S`. That summary adds
 non-class-10 lines once for each voucher that contains a selected cash
 movement.
 
-This is a partial readable workpaper. It does not emit the official SUNAT
-Format 1.1 PLE file; operation numbering, field mapping, and legacy layout
-remain unverified.
+This is a partial readable workpaper. To emit the SUNAT Format 1.1 PLE file,
+prepare one mapped row per movement:
+
+```csv
+movement,cuo,entry_number,cash_account,unit_code,cost_center,origin_currency,document_type,document_series,document_number,accounting_date,due_date,reference_glosa,structured_reference
+1,202612-0001,M00001,101101,,CC01,PEN,00,,,,,,140100&20261200&202612-0001&M00001
+```
+
+Then write the pipe-delimited PLE file:
+
+```sh
+mkdir -p ./ple
+contable ctple11 caja.csv ple-caja-movements.csv general-tables.csv \
+  20123456789 MN ./ple
+```
+
+The `movement` value is the 1-based order of `record_type=movement` rows in
+the CTLIBR11 workpaper. Rebuild the mapping if that workpaper changes. The
+mapping supplies the CUO, the 2–10 character entry number beginning with A,
+M, or C, the cash account code, source currency, document type, and structured
+register reference. Unit code, cost center, document series/number, accounting
+date, due date, and reference glosa are optional. The exporter validates
+source currency against Table 04 and document type against Table 10. The
+operation date and description come from the workpaper movement row.
+
+The file has the 19 required Format 1.1 fields, current-period operation status
+`1`, a trailing pipe, and CRLF line endings. It uses book code `010100`,
+company RUC, period, and currency flag in the filename, and refuses to
+overwrite an existing file.
+
+The schema comes from SUNAT Annex 2 approved by RS 169-2015. The company
+operation indicator is set to `1`, the content indicator to `1`, and status `1`
+is used because CTLIBR11 selects movements in the reported month. The source
+does not establish legacy CUO, entry-number, source-currency, document, or
+structured-reference mapping. Prior-period omissions/modifications, optional
+free-use fields, legacy output parity, UTF-8 acceptance, and PLE filing
+acceptance remain unverified. [SUNAT Annex 2][sunat-ple-2015]
 
 ## Emit the nonofficial Libro Caja workpaper
 
@@ -6422,8 +6455,40 @@ as `varios`.
 
 Bank-account entries that share the selected ledger account and currency are
 rejected because the journal cannot identify which bank account a movement
-belongs to. This is a partial readable workpaper. It does not emit the official
-SUNAT Format 1.2 PLE file or validate its table codes and operation state.
+belongs to. This is a partial readable workpaper. To emit the SUNAT Format 1.2
+PLE file, prepare one mapping row per movement with the CUO, entry number, and
+bank transaction number. Identity columns can stay blank when the workpaper
+supplies an 11-digit RUC and name:
+
+```csv
+movement,cuo,entry_number,transaction_number,document_type,document_number,person_name
+1,202612-0001,M00001,BCP-00017,6,20123456789,Proveedor S.A.
+```
+
+Export with the active general tables so the exporter can validate the bank
+entity and payment-method codes:
+
+```sh
+contable ctple12 banco.csv ple-banco-movements.csv general-tables.csv \
+  20123456789 ./ple
+```
+
+The `movement` value is the 1-based order of `record_type=movement` rows in
+the CTLIBR12 workpaper. Rebuild the mapping if that workpaper changes. The
+exporter requires each CUO, entry number, transaction number, identity name,
+and movement amount. It writes the 15 required Format 1.2 fields with
+current-period status `1`, and refuses to overwrite an existing file. A blank
+identity type and number use the workpaper RUC when it has 11 digits;
+otherwise both become `-`. The exporter validates bank entity, payment
+method, and identity type against active Tables 03, 01, and 02.
+
+The company operation and content indicators are set to `1`; prior-period
+omissions/modifications and optional free-use fields are not emitted. The
+source does not establish legacy CUO, entry-number, or transaction mapping.
+Legacy output parity, UTF-8 acceptance, and PLE filing acceptance remain
+unverified. [SUNAT Annex 2][sunat-ple-2015]
+
+[sunat-ple-2015]: <https://spij.minjus.gob.pe/Graficos/Peru/2015/Junio/30/RS-169-2015-SUNAT-ANX-2.pdf>
 
 ## Emit the Libro Mayor workpaper
 

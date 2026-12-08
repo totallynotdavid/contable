@@ -463,7 +463,7 @@ program are supplied. The submitted voucher is checked against Table 51 and
 that selection; existing journal rows are not reinterpreted with the supplied
 program context. Add, modify, register, and automatically numbered voucher
 commands accept this context. It is not persisted in the journal, so callers
-must supply it for every mutation. Formato 1.2 output remains unimplemented.
+must supply it for every mutation.
 [tipos_documento.rs](../src/contabilidad/tipos_documento.rs) imports active
 Table 06 and Table 15 rows from the exported `CTG` table. It separates Table
 15's debit/credit side from its fixed-width description. Chart loading checks
@@ -1382,8 +1382,13 @@ consolidated month, accumulates prior class-10 journal lines as each account's
 opening balance, and emits current-month movements, running balances, and
 account totals. Its optional contra-account summary groups non-class-10 lines
 from vouchers with selected cash movements.
-[ctlibr11.typ](../reports/ctlibr11.typ) renders the partial workpaper; it does
-not generate the SUNAT Format 1.1 PLE file.
+[ctlibr11.typ](../reports/ctlibr11.typ) renders the partial workpaper.
+[ctple11.rs](../src/contabilidad/ctple11.rs) converts its movements to the 19
+required Format 1.1 fields. A row-numbered
+CSV mapping supplies the CUO, entry number, cash account code, source currency,
+document values, and statutory structured reference. The exporter validates
+Table 04 currency and Table 10 document codes, writes current-period status
+`1`, and omits optional free-use fields.
 
 [ctlibr12.rs](../src/contabilidad/ctlibr12.rs) selects one bank account from
 the bank-account catalog and reuses CTLIBR11's consolidated-month balances for
@@ -1392,7 +1397,11 @@ bank reference, related accounts, and available counterparty identity from
 the journal and annex catalog. It rejects bank-account records that share a
 ledger account and currency because journal rows cannot distinguish them.
 [ctlibr12.typ](../reports/ctlibr12.typ) renders the partial current-account
-workpaper; it does not generate a SUNAT Format 1.2 PLE file.
+workpaper. [ctple12.rs](../src/contabilidad/ctple12.rs) converts its movements
+to the 15 required Format 1.2 fields. A row-numbered CSV mapping supplies each
+CUO, entry number, bank transaction number, and optional identity data. The
+exporter validates financial-entity, payment-method, and identity document
+codes against active Table 03, Table 01, and Table 02 rows.
 
 [ctregb01.rs](../src/contabilidad/ctregb01.rs) implements the nonofficial
 monthly Libro Caja query for one class-10 account and native currency. It
