@@ -800,14 +800,42 @@ purchase amounts and rate, separates provision bases using the configured
 unaffected accounts, preserves journal currency, and writes one row per
 document. An empty `unaffected-accounts.csv` contains only the `account` header.
 The output marks every row `partial` and records the source as `provision` or
-`contado`.
+`contado`. It includes an initially blank `external_service_document_number`
+field for the non-domiciled supplier payment document required by the purchase
+register.
 
 Only `sin-recalculo` is implemented. The manual's Normal and Adjusted base
 recalculation modes, the full legacy monthly DBF layout, PDB/COA exports,
-cross-currency source pairing, and generated-register maintenance are not
-implemented. Month selection uses journal voucher date; legacy selection and
-calculation parity remain unverified. This CSV is an intermediate register
-workpaper, not the official printed or electronic purchase book.
+cross-currency source pairing, and complete legacy register schema remain
+unimplemented. Month selection uses journal voucher date; legacy selection
+and calculation parity remain unverified. This CSV is an intermediate
+register workpaper, not the official printed or electronic purchase book.
+
+Consult, search, and modify the generated purchase archive with CTREGC22:
+
+```sh
+contable ctregc22 listar purchases-2025-01.csv 2025-01 MN > purchases-mn.csv
+contable ctregc22 buscar purchases-2025-01.csv 2025-01 MN "Proveedor Demo" \
+  > purchases-match.csv
+contable ctregc22 consultar purchases-2025-01.csv 2025-01 MN \
+  2025-01-04 01 000045 20123456789 01 F001-000123 > purchase-row.csv
+contable ctregc22 modificar purchases-2025-01.csv 2025-01 MN \
+  2025-01-04 01 000045 20123456789 01 F001-000123 igv_amount 18.00 \
+  > purchases-corrected.csv
+contable ctregc22 modificar purchases-corrected.csv 2025-01 MN \
+  2025-01-04 01 000045 20123456789 01 F001-000123 \
+  external_service_document_number S001-00001234 > purchases-final.csv
+```
+
+The row key uses month, currency, voucher date, subjournal, voucher, provider,
+document type, and document number. `buscar` searches matching-month and
+currency rows. `modificar` supports `igv_amount` and
+`external_service_document_number`; pass `-` to clear the latter. It writes a
+complete new archive to standard output and never changes the input file.
+Changing IGV leaves the document total unchanged because the manual does not
+specify a recalculation rule. The screen's other fields, full legacy selection,
+archive persistence and exact behavior remain unverified. Regenerating the
+monthly archive discards maintenance edits, as the manual states.
 
 Emit the cash-purchase report (§5.13.7) for a voucher month:
 

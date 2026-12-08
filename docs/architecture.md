@@ -213,7 +213,14 @@ purchase-register workpaper from the provision and cash-purchase metadata in
 the journal. It keeps journal currency and uses the configured unaffected
 accounts when separating provision bases. The manual's Normal and Adjusted
 recalculation, complete legacy register schema, PDB/COA generation, source
-currency pairing, and archive maintenance remain open.
+currency pairing, and legacy calculation parity remain open. It adds the
+non-domiciled service-document field to the CSV with an empty initial value.
+[ctregc22.rs](../src/contabilidad/ctregc22.rs) lists, searches, consults, and
+modifies the generated archive by voucher/document identity. It supports IGV
+and the non-domiciled service-document number, writes a replacement CSV, and
+leaves the document total unchanged because the manual does not specify its
+recalculation. The remaining legacy fields, selection details, and archive
+parity are unverified.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys
