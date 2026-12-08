@@ -2997,9 +2997,10 @@ corresponding Table 16 rubros. It also maps extorno abono/cargo rows to the
 matching canceled-note rubros. The CSV retains the comparison source, statement
 situation, movement date, and any stored accounting document date, and keeps
 debit and credit separate. The comparison history does not preserve the
-original description or every legacy rubric decision. The latest-run choice,
-category mapping for exceptional cases, and printed layout remain unverified;
-the Typst report marks parity partial.
+original description or rubric assignment, and cannot distinguish canceled
+cheques (012) or manual regularizations (092). The latest-run choice, category
+mapping for exceptional cases, and printed layout remain unverified; the Typst
+report marks these gaps.
 
 List accumulated bank-accounting movements with their latest definitive
 reconciliation situation:
