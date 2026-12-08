@@ -155,14 +155,14 @@ lines by the account's `PVAREA` setting and its configured rubric-area links.
 that month. It filters by currency and records the selected report format,
 company-name options, and rubric-code option in the workpaper. Both format
 choices currently use the same interim Typst layout. The report shows gross
-debit and credit by rubric and activity. Rubrics ending in `00` are headings;
-rubrics ending in `99` show gross totals for matching detail rubrics. The manual
-defines `2001` as the sum of activities P, V, and F, but Contable leaves it
-uncalculated because it does not yet derive the net activity amounts. The
-opening cash (`2101B`) and inflation result (`2101G`/recovered alias `2201G`)
-also remain blank until the Table 10/11 mapping and legacy accumulator behavior
-are recovered. The Typst output marks these limits and does not claim legacy
-calculation or layout parity.
+debit and credit by rubric and activity. The report requires Table 27
+activities P, V, and F. Rubrics ending in `00` are headings; rubrics ending in
+`99` show gross totals for matching detail rubrics. Rubric `2001` shows the
+combined gross debit and credit totals for activities P, V, and F. It does not
+calculate the net change in cash. Opening cash (`2101B`) and the inflation
+result (`2101G`/recovered alias `2201G`) remain blank because their Table 10/11
+mappings and legacy accumulator behavior are not verified. The Typst output
+marks these limits and does not claim legacy calculation or layout parity.
 
 ## Maintain equity statement items
 

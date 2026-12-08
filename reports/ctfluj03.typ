@@ -82,7 +82,7 @@
 #align(center)[#text(size: 14pt, weight: "bold")[ESTADO DE FLUJO DE EFECTIVO · CTFLUJ03]]
 #align(center)[Mes: #criteria.at(index("month")) · Moneda: #criteria.at(index("currency")) · Formato: #criteria.at(index("format")) · Base: #criteria.at(index("basis"))]
 #v(6pt)
-#text(fill: red)[Paridad parcial. Se presentan movimientos brutos Debe/Haber agrupados por rubro y actividad. El cálculo neto, el total 2001, el saldo inicial 2101B, el resultado por inflación 2101G/2201G y los diseños específicos CONASEV/3.18 no están implementados ni verificados.]
+#text(fill: red)[Paridad parcial. Se presentan movimientos brutos Debe/Haber por rubro y actividad. El rubro 2001 suma los importes brutos de P/V/F. El cálculo neto, el saldo inicial 2101B, el resultado por inflación 2101G/2201G y los diseños específicos CONASEV/3.18 no están implementados ni verificados.]
 #v(6pt)
 #if report-rows.len() == 0 {
   align(center)[No hay rubros configurados para el reporte.]
