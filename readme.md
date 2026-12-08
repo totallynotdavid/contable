@@ -42,6 +42,7 @@ contable journal-check journal.csv accounts.csv
 - Consult, search, and modify generated sales-register rows with CTREGV12.
 - Prepare the 14.1 sales-register workpaper and Typst report with CTREGV13.
 - Prepare the export sales-register workpaper and Typst report with CTREGV21.
+- Review the state-assumed IGV sales register with CTREGV16 and Typst.
 - Emit the bimonetary sales register with CTREGV18 and Typst.
 - Emit the standard sales and income register with CTREGV33 and Typst.
 - Review monthly sales with CTCPL510 additions through CTPLEC22 and Typst.
