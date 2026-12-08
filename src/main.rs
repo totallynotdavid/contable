@@ -2730,6 +2730,23 @@ fn emitir_ctregv15(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctregv16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 8 {
+        return Err("usage: contable ctregv16 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY".into());
+    }
+    contabilidad::ctregv16::emitir(
+        Path::new(&args[2]),
+        contabilidad::ctregv16::Selection {
+            month: &args[3].to_string_lossy(),
+            currency: &args[4].to_string_lossy(),
+            order: &args[5].to_string_lossy(),
+            total_by_date: &args[6].to_string_lossy(),
+            company: &args[7].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctregv18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 9 {
         return Err("usage: contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-5) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY".into());
@@ -6842,6 +6859,8 @@ fn main() {
         emitir_ctregv13(&args)
     } else if args.len() >= 3 && args[1] == "ctregv15" {
         emitir_ctregv15(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv16" {
+        emitir_ctregv16(&args)
     } else if args.len() >= 3 && args[1] == "ctregv18" {
         emitir_ctregv18(&args)
     } else if args.len() >= 3 && args[1] == "ctregv21" {
@@ -7450,6 +7469,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv15 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY"
+        );
+        eprintln!(
+            "       contable ctregv16 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY"
         );
         eprintln!(
             "       contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-5) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY"
