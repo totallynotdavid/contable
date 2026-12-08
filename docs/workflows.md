@@ -1378,6 +1378,33 @@ The native register marks each row partial. It keeps the legacy fields in CSV
 for the later PLE 14.1 generator, which is not implemented yet. Legacy field
 mapping and validation parity remain open.
 
+Maintain purchase corrections for the PLE 8.1 register with CTCPL530:
+
+```sh
+contable ctcpl530 crear > purchase-additions.csv
+contable ctcpl530 agregar purchase-additions.csv entry.csv \
+  > purchase-additions-next.csv
+contable ctcpl530 listar purchase-additions-next.csv 2025-02
+contable ctcpl530 consultar purchase-additions-next.csv \
+  2025-02 03 202502-000145 M 001
+contable ctcpl530 buscar purchase-additions-next.csv "Proveedor Demo"
+```
+
+`entry.csv` uses the header from `crear` and contains one row. Its declaration
+period is explicit because the legacy form takes it from the currently selected
+working month rather than storing it with the record. The rectified period is
+derived from the document date, which must precede the declaration month. The
+manual limits this screen to corrections (state 9); omitted, undeclared
+documents are entered as ordinary purchase vouchers. Sequence defaults to
+movement (`M`). Credit and debit notes require the referenced document fields.
+The current total sums the three base/IGV pairs, unaffected value, ISC, other
+taxes, and ICBPER; exact legacy total and rate-selection formulas remain open.
+Supply the exchange rate in the entry CSV until its legacy date and rate-side
+selection are recovered. `modificar` takes an entry with the existing key;
+`eliminar` accepts the same rectified month, original subjournal, voucher,
+sequence type, and sequence as `consultar`. The CSV is marked partial and is
+not yet consumed by the PLE 8.1 generator.
+
 Generate the non-cumulative monthly sales archive from CTMOVI12 sales vouchers
 with CTREGV11:
 

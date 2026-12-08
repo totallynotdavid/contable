@@ -1095,6 +1095,11 @@ omissions and corrections in CSV. It derives the rectified period, calculates
 the total, and keeps status 8/9, voucher sequence, currency, and reference
 fields for the separate 14.1 text generator. The generator and exact legacy
 validation remain open.
+[ctcpl530.rs](../src/contabilidad/ctcpl530.rs) maintains purchase PLE
+corrections with CSV CRUD operations. It derives the rectified period from the
+document date, accepts the reporting month explicitly, limits records to state
+9, and calculates a total from the stored purchase components. The legacy rate
+selection, amount formula, field mapping, and PLE 8.1 generator remain open.
 [ctregv11.rs](../src/contabilidad/ctregv11.rs) generates a monthly 57-field
 sales archive from CTMOVI12 journal metadata. Its current supported subset is
 debit-side taxable sales in native currency; currency conversion, base
