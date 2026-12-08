@@ -118,6 +118,12 @@ calculations and the legacy worksheet formulas remain open. The Typst report
 supports an 80-column layout that separates movement and balance fields from
 format assignments and a 132-column layout that shows all fields horizontally.
 The manual does not specify its 80-column split, so report parity is unverified.
+[ctvari06.rs](../src/contabilidad/ctvari06.rs) verifies a consolidated month,
+then groups each selected voucher's currency totals into chart types A/P/G and
+the remaining chart types. It marks rows whose other-account credit is zero for
+review, following the manual's stated diagnostic. The
+[CTVARI06 Typst report](../reports/ctvari06.typ) renders that CSV; legacy order
+and exact layout remain unverified.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
