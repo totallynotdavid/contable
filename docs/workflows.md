@@ -895,6 +895,24 @@ rate or provider annex type, so cross-currency conversion and exact
 provider-annex ordering are not reproduced. This internal report is partial;
 selection, calculations, and printed layout remain unverified.
 
+Emit the purchase register by category (area) (§7.7.6.7) with CTREGC38:
+
+```sh
+contable ctregc38 journal-purchases.csv accounts.csv areas.csv \
+  2025-01 MN 001 099 > purchase-by-area.csv
+typst compile --root . --input data=../purchase-by-area.csv \
+  reports/ctregc38.typ purchase-by-area.pdf
+```
+
+The journal needs the `purchase_*` columns written by `ctmovi09` and the
+`area` column. The report selects voucher month, currency, and an inclusive
+area range. It includes asset and expense accounts configured with
+`requires_area=S`. It shows each selected journal amount and keeps debit and
+credit totals separate. The document IGV is shown as a reference and is not
+allocated to areas. The recovered source does not establish the IGV allocation
+formula, exact account selection, or printed layout, so this workpaper remains
+partial.
+
 Prepare the DUA reclassification worksheet for §7.7.4.2 with CTREGC28:
 
 ```sh
