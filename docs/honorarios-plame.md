@@ -12,6 +12,41 @@ provider_document_type,provider_document_number,paternal_surname,maternal_surnam
 06,20123456789,Quispe,Huaman,Ana,1,0,R,E001,00000001,1000.50,2025-03-03,2025-03-10,1,2,12.50
 ```
 
+Maintain reviewed provider and receipt rows with CSV commands:
+
+```sh
+contable honorarios plame listar honorarios-plame.csv
+contable honorarios plame consultar honorarios-plame.csv 06 20123456789
+contable honorarios plame agregar honorarios-plame.csv ENTRY.csv \
+  > honorarios-plame-next.csv
+contable honorarios plame modificar honorarios-plame.csv \
+  06 20123456789 R E001 00000001 ENTRY.csv > honorarios-plame-next.csv
+contable honorarios plame modificar-proveedor honorarios-plame.csv \
+  06 20123456789 PROVIDER.csv > honorarios-plame-next.csv
+contable honorarios plame eliminar honorarios-plame.csv \
+  06 20123456789 R E001 00000001 > honorarios-plame-next.csv
+contable honorarios plame eliminar-proveedor honorarios-plame.csv \
+  06 20123456789 > honorarios-plame-next.csv
+```
+
+`ENTRY.csv` contains one row with the full 16-column schema above. `agregar`
+adds a provider with their first receipt or adds another receipt. `modificar`
+replaces one receipt and requires its provider and receipt identity to remain
+the same. Use `-` for blank series or number when the receipt type permits
+them. `PROVIDER.csv` contains one row with these columns:
+
+```csv
+paternal_surname,maternal_surname,names,domiciled,double_tax_treaty
+Quispe,Huaman,Ana,1,0
+```
+
+`modificar-proveedor` updates that provider on every receipt row. `eliminar`
+removes one receipt. `eliminar-proveedor` removes all of that provider's rows.
+A provider with no remaining receipts is omitted from the generated files. The
+commands validate the complete input and keep one payment month per file. They
+write the replacement CSV to standard output. Write it to a different file and
+replace the source only after the command succeeds.
+
 Generate the two import files in an existing output directory:
 
 ```sh

@@ -1542,9 +1542,11 @@ rate and profile data to calculate the manual's income-tax and AFP/ONP
 deductions, supports M/V/F/C exchange conversion, and emits balanced voucher
 lines. The standard registrar performs period, balance, and catalog validation.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
-reviewed monthly provider and receipt rows, then writes the PLAME `.ps4` and
-`.4ta` files. It does not derive paid or credited receipts from the journal or
-`PLANILLA.DBF`, calculate deductions, or convert currencies.
+monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
+and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
+edits update each receipt row for that provider. It does not derive paid or
+credited receipts from the journal or `PLANILLA.DBF`, calculate deductions, or
+convert currencies.
 [ctcuar06.rs](../src/contabilidad/ctcuar06.rs) imports the file's R2 and R6
 rows into general-table CSV, decoding Windows-1252 text and preserving the date
 field. It replaces active R2/R6 rows; the relation between those tables and
