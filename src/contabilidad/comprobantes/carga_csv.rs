@@ -131,7 +131,7 @@ pub struct Sources<'a> {
     pub annexes: Option<&'a Path>,
     pub document_types: Option<&'a Path>,
     pub areas: Option<&'a Path>,
-    pub payment_methods: Option<&'a Path>,
+    pub general_tables: Option<&'a Path>,
 }
 
 pub struct Outputs<'a> {
@@ -228,10 +228,10 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let document_types = sources.document_types.map(fs::read).transpose()?;
     let area_data = sources.areas.map(fs::read).transpose()?;
     let area_catalog = area_data.as_deref().map(areas::load).transpose()?;
-    let payment_method_data = sources.payment_methods.map(fs::read).transpose()?;
-    let payment_methods = payment_method_data
+    let general_table_data = sources.general_tables.map(fs::read).transpose()?;
+    let general_table_codes = general_table_data
         .as_deref()
-        .map(load_table_s1_methods)
+        .map(load_general_table_codes)
         .transpose()?;
     let mut numbering_data = if numbering == Numbering::Generate {
         Some(if let Some(path) = sources.numbering {
@@ -247,7 +247,8 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     for group in groups {
         validate_group(&group, numbering)?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
-        validate_payment_methods(&group, payment_methods.as_ref())?;
+        validate_payment_methods(&group, general_table_codes.as_ref())?;
+        validate_tax_rate_fields(&group, &account_settings, general_table_codes.as_ref())?;
         let journal_with_extensions = extend_journal(&journal)?;
         let raw = render_group(&group, &journal_with_extensions, numbering)?;
         let converted = convert_group(&group, &raw, sources.rates)?;
@@ -308,7 +309,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         sources.annexes,
         sources.document_types,
         sources.areas,
-        sources.payment_methods,
+        sources.general_tables,
     ]
     .into_iter()
     .flatten()
@@ -350,18 +351,21 @@ fn validate_areas(
     Ok(())
 }
 
-fn load_table_s1_methods(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>> {
+fn load_general_table_codes(
+    data: &[u8],
+) -> Result<HashMap<String, HashSet<String>>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     if reader.headers()?.iter().ne(["table", "code", "name"]) {
-        return Err("Table S1 catalog columns must be table,code,name".into());
+        return Err("general-table catalog columns must be table,code,name".into());
     }
-    let mut methods = HashSet::new();
+    let mut tables = HashMap::<String, HashSet<String>>::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         if record.len() != 3 {
-            return Err(format!("row {}: invalid Table S1 catalog row", index + 2).into());
+            return Err(format!("row {}: invalid general-table catalog row", index + 2).into());
         }
-        if record.get(0) != Some("S1") {
+        let table = record[0].trim();
+        if !matches!(table, "S1" | "28" | "29") {
             continue;
         }
         let code = record[1].trim_end();
@@ -369,32 +373,74 @@ fn load_table_s1_methods(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>>
             continue;
         }
         if code.len() > 8 || code.chars().any(char::is_control) {
-            return Err(format!("row {}: invalid Table S1 payment method", index + 2).into());
+            return Err(format!("row {}: invalid Table {table} code", index + 2).into());
         }
-        if !methods.insert(code.to_owned()) {
-            return Err(format!(
-                "row {}: duplicate Table S1 payment method {code}",
-                index + 2
-            )
-            .into());
+        if !tables
+            .entry(table.to_owned())
+            .or_default()
+            .insert(code.to_owned())
+        {
+            return Err(format!("row {}: duplicate Table {table} code {code}", index + 2).into());
         }
     }
-    Ok(methods)
+    Ok(tables)
 }
 
 fn validate_payment_methods(
     group: &Group,
-    payment_methods: Option<&HashSet<String>>,
+    tables: Option<&HashMap<String, HashSet<String>>>,
 ) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         let code = &detail[23];
         if code.is_empty() {
             continue;
         }
-        let payment_methods =
-            payment_methods.ok_or("payment method codes require a Table S1 CSV")?;
+        let payment_methods = tables
+            .and_then(|tables| tables.get("S1"))
+            .ok_or("payment method codes require a general-tables CSV containing Table S1")?;
         if !payment_methods.contains(code) {
             return Err(format!("row {line}: unknown Table S1 payment method {code}").into());
+        }
+    }
+    Ok(())
+}
+
+fn validate_tax_rate_fields(
+    group: &Group,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    tables: Option<&HashMap<String, HashSet<String>>>,
+) -> Result<(), Box<dyn Error>> {
+    for (detail, line) in group.rows.iter().zip(&group.row_lines) {
+        let code = &detail[32];
+        if code.is_empty()
+            && detail[33].is_empty()
+            && detail[34].is_empty()
+            && detail[35].is_empty()
+        {
+            continue;
+        }
+        let account_code = &detail[9];
+        let account = accounts
+            .get(account_code)
+            .ok_or_else(|| format!("row {line}: unknown account {account_code}"))?;
+        let table = match account.tax_rate_type.as_str() {
+            "1" => "28",
+            "2" => "29",
+            _ => {
+                return Err(format!(
+                    "row {line}: account {account_code} is not configured for tax rate fields"
+                )
+                .into());
+            }
+        };
+        if code.is_empty() {
+            continue;
+        }
+        let codes = tables.and_then(|tables| tables.get(table)).ok_or_else(|| {
+            format!("tax rate codes require a general-tables CSV containing Table {table}")
+        })?;
+        if !codes.contains(code) {
+            return Err(format!("row {line}: unknown Table {table} tax rate {code}").into());
         }
     }
     Ok(())
