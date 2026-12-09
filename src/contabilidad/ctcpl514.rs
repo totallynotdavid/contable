@@ -411,7 +411,7 @@ fn make_record(
         .ok_or("sales total overflow")?;
     if base < 0 || export < 0 || unaffected < 0 || gross_base <= 0 || total != expected {
         return Err(fail(
-            "stored invoice total does not match nonnegative taxable, export, unaffected, and tax amounts".into(),
+            "stored invoice total does not match the supported base and tax amounts".into(),
         ));
     }
 
