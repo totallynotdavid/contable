@@ -23,6 +23,8 @@ contable journal-check journal.csv accounts.csv
 - Maintain Format 3.9 intangible account mappings in CSV and emit its Typst
   report.
 - Maintain Format 3.15 account levels in CSV and emit its Typst report.
+- Maintain yearly Format 3.16 capital and shareholder settings in CSV and emit
+  its Typst report.
 - Maintain and emit user-defined financial ratios from account and rubric operands.
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
 - Compare cost-center activity by Table 12 rubric through a selected month.
