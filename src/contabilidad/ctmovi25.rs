@@ -1,4 +1,6 @@
-use crate::contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas};
+use crate::contabilidad::{
+    asientos_cierre, comprobantes, consolidacion, periodos, plan_de_cuentas,
+};
 use crate::vouchers::{cents, column, money};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -29,6 +31,7 @@ pub fn validar(
     prior_rates: &Path,
     current_periods: &Path,
     current_accounts: &Path,
+    closing_rules: &Path,
     opening_date: &str,
     prior_cost_centers: Option<&Path>,
     prior_annexes: Option<&Path>,
@@ -44,6 +47,7 @@ pub fn validar(
         prior_rates,
         current_periods,
         current_accounts,
+        closing_rules,
         &period,
         prior_cost_centers,
         prior_annexes,
@@ -88,11 +92,13 @@ fn validar_requisitos(
     prior_rates: &Path,
     current_periods: &Path,
     current_accounts: &Path,
+    closing_rules: &Path,
     period: &PeriodoApertura,
     prior_cost_centers: Option<&Path>,
     prior_annexes: Option<&Path>,
     prior_document_types: Option<&Path>,
 ) -> Result<HashMap<String, plan_de_cuentas::AccountSettings>, Box<dyn Error>> {
+    validar_cierre_orden(prior_journal, closing_rules, &period.prior_month)?;
     periodos::validar_definitivo(prior_periods, &period.prior_month)?;
     consolidacion::verificar_meses_hasta(
         prior_periods,
@@ -118,6 +124,43 @@ fn validar_requisitos(
     Ok(prior)
 }
 
+fn validar_cierre_orden(
+    journal: &Path,
+    closing_rules: &Path,
+    prior_month: &str,
+) -> Result<(), Box<dyn Error>> {
+    let (required_vouchers, opening_closing_voucher) =
+        asientos_cierre::apertura_vouchers(closing_rules)?;
+    let data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let mut closing_vouchers = BTreeSet::new();
+    for row in reader.records() {
+        let row = row?;
+        if row[date].get(..7) == Some(prior_month) && row.get(subjournal) == Some("99") {
+            closing_vouchers.insert(row[voucher].to_owned());
+        }
+    }
+    for (sequence, voucher) in required_vouchers {
+        if !closing_vouchers.contains(&voucher) {
+            return Err(format!(
+                "opening entry requires closing sequence {sequence}: December voucher 99/{voucher} is missing"
+            )
+            .into());
+        }
+    }
+    if closing_vouchers.contains(&opening_closing_voucher) {
+        return Err(format!(
+            "opening entry must precede closing sequence 017: December voucher 99/{opening_closing_voucher} already exists"
+        )
+        .into());
+    }
+    Ok(())
+}
+
 pub fn generar(
     prior_periods: &Path,
     prior_states: &Path,
@@ -126,6 +169,7 @@ pub fn generar(
     prior_rates: &Path,
     current_periods: &Path,
     current_accounts: &Path,
+    closing_rules: &Path,
     opening_date: &str,
     currency: &str,
     prior_cost_centers: Option<&Path>,
@@ -145,6 +189,7 @@ pub fn generar(
         prior_rates,
         current_periods,
         current_accounts,
+        closing_rules,
         &period,
         prior_cost_centers,
         prior_annexes,

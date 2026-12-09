@@ -6572,10 +6572,10 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 11 | 12 | 15)
+    } else if matches!(args.len(), 12 | 13 | 16)
         && args[1] == "asientos-apertura"
         && args[2] == "validar"
-        && (args.len() != 15 || args[12] == "--references")
+        && (args.len() != 16 || args[13] == "--references")
     {
         contabilidad::ctmovi25::validar(
             Path::new(&args[3]),
@@ -6585,27 +6585,28 @@ fn main() {
             Path::new(&args[7]),
             Path::new(&args[8]),
             Path::new(&args[9]),
-            &args[10].to_string_lossy(),
-            optional_path(&args, 11),
-            (args.len() == 15)
-                .then(|| optional_path(&args, 13))
-                .flatten(),
-            (args.len() == 15)
+            Path::new(&args[10]),
+            &args[11].to_string_lossy(),
+            optional_path(&args, 12),
+            (args.len() == 16)
                 .then(|| optional_path(&args, 14))
+                .flatten(),
+            (args.len() == 16)
+                .then(|| optional_path(&args, 15))
                 .flatten(),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 12 | 13 | 16)
+    } else if matches!(args.len(), 13 | 14 | 17)
         && args[1] == "asientos-apertura"
         && args[2] == "generar"
-        && (args.len() != 16 || args[13] == "--references")
+        && (args.len() != 17 || args[14] == "--references")
         && args
             .iter()
             .position(|argument| argument == "--references")
-            .map_or(true, |index| index == 13 && args.len() == index + 3)
+            .map_or(true, |index| index == 14 && args.len() == index + 3)
     {
         let references = args.iter().position(|argument| argument == "--references");
-        let cost_centers = args.get(12).and_then(|_| optional_path(&args, 12));
+        let cost_centers = args.get(13).and_then(|_| optional_path(&args, 13));
         let annexes = references.and_then(|index| optional_path(&args, index + 1));
         let document_types = references.and_then(|index| optional_path(&args, index + 2));
         contabilidad::ctmovi25::generar(
@@ -6616,8 +6617,9 @@ fn main() {
             Path::new(&args[7]),
             Path::new(&args[8]),
             Path::new(&args[9]),
-            &args[10].to_string_lossy(),
+            Path::new(&args[10]),
             &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
             cost_centers,
             annexes,
             document_types,
@@ -8352,7 +8354,10 @@ fn main() {
             "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
         );
         eprintln!(
-            "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
