@@ -1564,13 +1564,18 @@ and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
 edits update each receipt row for that provider. It does not derive paid or
 credited receipts from the journal or `PLANILLA.DBF`, calculate deductions, or
 convert currencies.
+[ctcuafp01.rs](../src/contabilidad/ctcuafp01.rs) maintains independent-worker
+AFP Net contributions by month and employee code. It emits the 137-byte
+Windows-1252 text layout shown in the supplied 2015 manual, with a fixed `I`
+worker marker and AFP code. It does not calculate contributions from
+honorarios vouchers; legacy importer acceptance remains unverified.
 [ctcuar06.rs](../src/contabilidad/ctcuar06.rs) imports the file's R2 and R6
 rows into general-table CSV, decoding Windows-1252 text and preserving the date
 field. It replaces active R2/R6 rows; the relation between those tables and
 PLAME calculation inputs remains unverified. PLAME text import acceptance and
 encoding, historical rounding, USD insurance-cap conversion, remaining header
-metadata, AFP Net export, and full legacy parity remain open. The recovered
-CTHONO01 form's relation to manual section 5.7 is not established.
+metadata, and full legacy parity remain open. The recovered CTHONO01 form's
+relation to manual section 5.7 is not established.
 
 The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
 operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
