@@ -284,11 +284,14 @@ unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
 purchase-register workpaper from the provision and cash-purchase metadata in
 the journal. It keeps journal currency and uses the configured unaffected
-accounts when separating provision bases. The manual's Normal and Adjusted
-recalculation, complete legacy register schema, PDB/COA text generation, source
-currency pairing, and legacy calculation parity remain open. It adds the
-non-domiciled service-document field to the CSV with an empty initial value and
-preserves the configured PDB destination and external-purchase flag.
+accounts when separating provision bases. It supports the manual's no-recalc
+mode and an adjusted mode that transfers up to the configured amount from
+unaffected to taxable base, while keeping totals unchanged. Applying the cap to
+each purchase is a native interpretation pending legacy comparison. Normal
+recalculation, the complete legacy register schema, PDB/COA text generation,
+source currency pairing, and legacy calculation parity remain open. It adds
+the non-domiciled service-document field to the CSV with an empty initial value
+and preserves the configured PDB destination and external-purchase flag.
 [ctregc22.rs](../src/contabilidad/ctregc22.rs) lists, searches, consults, and
 modifies the generated archive by voucher/document identity. It supports IGV
 and the non-domiciled service-document number, writes a replacement CSV, and

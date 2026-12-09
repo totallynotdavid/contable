@@ -951,6 +951,8 @@ Generate a monthly purchase-register CSV workpaper (§7.7.2) with CTREGC27:
 contable ctmovi45 preparar-journal journal.csv > journal-purchases.csv
 contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
   unaffected-accounts.csv 2025-01 MN sin-recalculo > purchases-2025-01-mn.csv
+contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
+  unaffected-accounts.csv 2025-01 MN ajustado 0.15 > purchases-adjusted.csv
 ```
 
 Select `MN` or `US` to match the legacy currency selector. Run the command once
@@ -967,12 +969,19 @@ non-domiciled supplier payment document required by the purchase register. It
 also carries the configured `pdb_destination` and `external_purchase` flags
 required by the PDB Compras workflow.
 
-Only `sin-recalculo` is implemented. The manual's Normal and Adjusted base
-recalculation modes, the full legacy monthly DBF layout, PDB/COA exports,
-cross-currency source pairing, and complete legacy register schema remain
-unimplemented. Month selection uses journal voucher date; legacy selection
-and calculation parity remain unverified. This CSV is an intermediate
-register workpaper, not the official printed or electronic purchase book.
+`sin-recalculo` retains the stored amounts. `ajustado CENTAVOS_AJUSTE` transfers
+up to the configured amount from each purchase's unaffected base to its taxable
+base; for example, `0.15` transfers at most fifteen cents per purchase. The sum
+of the two bases and the recorded IGV stay unchanged. The manual says the amount
+is added to the taxable base from unaffected cents but does not specify the
+selection or transfer boundaries, so applying the cap per purchase is a native
+interpretation marked partial. Normal recalculation remains unimplemented.
+
+The full legacy monthly DBF layout, PDB/COA exports, cross-currency source
+pairing, and complete legacy register schema remain unimplemented. Month
+selection uses journal voucher date; legacy selection and calculation parity
+remain unverified. This CSV is an intermediate register workpaper, not the
+official printed or electronic purchase book.
 
 Consult, search, and modify the generated purchase archive with CTREGC22:
 
