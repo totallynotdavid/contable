@@ -576,6 +576,7 @@ contable ctcomp01 agregar documentos purchase-documents.csv 01 D S \
 contable ctcomp01 agregar subdiarios purchase-subjournals.csv 08 1 001 N \
   > purchase-subjournals-new.csv
 contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
+  "" "" 0.00 \
   > purchase-settings-new.csv
 
 contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
@@ -588,11 +589,15 @@ Purchase account rows store the account and its MN/US currency. Document rows
 store the Table 06 code, debit/credit side for the tax line, and whether the
 voucher requires a due date. Subjournal rows map the manual's purchase-register
 column and PDB fields. The one-row settings file stores the generic provider,
-ISC/IGV accounts and rate, and the cash-purchase IGV, reference annex, and
-perception account. `gastos-inafectos` and `otros-impuestos` hold their account
-lists. `validar` checks these references against the chart, annex, Table 06,
-and Table 02 CSVs. Replace `IGV_RATE` with the rate configured for the company.
-The manual's legacy table import mapping remains open.
+ISC/IGV accounts and rate, the cash-purchase IGV, reference annex, and
+perception account, and optional detraction account, DR document, and minimum
+amount. Initialization writes ten columns; the previous seven-field configure
+command and seven-column settings files remain supported without detraction
+settings. A positive detraction amount requires the new settings.
+`gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
+checks these references against the chart, annex, Table 06, and Table 02 CSVs.
+Replace `IGV_RATE` with the rate configured for the company. The manual's
+legacy table import mapping remains open.
 
 ## Maintain sales parameters
 
@@ -790,16 +795,26 @@ opposite side, and the supplied detail lines. The detail amounts must sum to
 `net_amount`, and the entered
 `total_amount` must equal net plus IGV plus ISC. The manual does not define the
 ISC arithmetic or tax rounding rule; this reconciliation is an explicit
-interim contract, so calculation parity remains partial. The generator stores
-RUC, supplier name, document dates, tax amounts, rate, and deduction fields in
-the `purchase_*` journal columns added by `preparar-journal`. It copies
+interim contract, so calculation parity remains partial. When configured, the
+generator posts a credit to the detraction account with document type `DR` if
+the entered detraction amount reaches the configured minimum. It reduces the
+payable posting by that amount for debit-side purchase documents. If the amount
+is below the minimum, it keeps the detraction fields in journal metadata but
+does not add a detraction line. For credit-side document types, Contable adds
+the detraction amount to the debit payable line to balance the fixed credit
+posting; the manual does not describe this case, so that behavior is a native
+interpretation. Contable compares the entered amount and threshold directly in
+the purchase currency; the manual does not specify threshold conversion for US
+documents. The generator stores RUC, supplier name, document dates, tax
+amounts, rate, and deduction fields in the `purchase_*` journal columns added
+by `preparar-journal`. It copies
 `account_tax_rate_type` to `tax_rate_type` for a detail account whose chart
 setting requires a rate selection. When a rate code is supplied, the generator
 checks it against the exported Table 28/29 catalog. A detail code must match
 the table selected by the chart account's `tax_rate_type`; the header code must
 appear in either table. The entered numeric rate is not compared with the
-table description. The generator does not post a deduction or calculate IGV
-from the rate. Pass the catalog after the optional conversion-rate file; use
+table description. The generator does not calculate IGV or detraction from a
+rate. Pass the catalog after the optional conversion-rate file; use
 `-` when conversion rates are not needed. The catalog is optional when the
 header and detail contain no tax-rate codes.
 It checks cost-center and area codes against `centers.csv` and
