@@ -6517,6 +6517,85 @@ fn main() {
             Path::new(&args[7]),
             io::stdout().lock(),
         )
+    } else if args.len() == 5
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "listar"
+    {
+        contabilidad::honorarios_plame::listar(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "consultar"
+    {
+        contabilidad::honorarios_plame::consultar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "agregar"
+    {
+        contabilidad::honorarios_plame::agregar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "modificar"
+    {
+        contabilidad::honorarios_plame::modificar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            Path::new(&args[10]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "eliminar"
+    {
+        contabilidad::honorarios_plame::eliminar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "modificar-proveedor"
+    {
+        contabilidad::honorarios_plame::modificar_proveedor(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "eliminar-proveedor"
+    {
+        contabilidad::honorarios_plame::eliminar_proveedor(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 4
         && args[1] == "honorarios"
         && args[2] == "tarifas"
@@ -8684,7 +8763,7 @@ fn main() {
             "       contable honorarios inicializar | contable honorarios tarifas inicializar | contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE | contable honorarios eliminar SETTINGS.csv SECTION CODE | contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY] | contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv | contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
         );
         eprintln!(
-            "       contable honorarios plame inicializar | contable honorarios plame generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
+            "       contable honorarios plame inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
         );
         eprintln!(
             "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
