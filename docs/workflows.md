@@ -5426,7 +5426,7 @@ output parity and the exact two-digit grouping layout remain unverified.
 Emit cumulative balances grouped by two, three, or four leading account digits:
 
 ```sh
-contable balance-comprobacion nivel periods.csv states.csv journal.csv \
+contable ctbala02 periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 2 MN > balance-2.csv
 typst compile --root . --input data=balance-2.csv --input month=2024-03 \
   --input digits=2 --input currency=MN \
@@ -5434,13 +5434,15 @@ typst compile --root . --input data=balance-2.csv --input month=2024-03 \
 ```
 
 Choose `2`, `3`, or `4` for the title-account code width and `MN` or `US` for
-one currency. The command uses cumulative journal totals through a consolidated
-month. It combines debit and credit totals for each account prefix before
-calculating the net balance. Each active prefix must have a matching `X` title
-account in the chart. Append a cost-center CSV after the currency when the
-journal contains centers. Append `--references annexes.csv document-types.csv`
-when chart settings enable those voucher fields; put the center CSV before that
-option, or pass `-` when it is not needed.
+one currency. The `ctbala02` command maps to manual §7.1.1.2. The
+`balance-comprobacion nivel` command remains available for the same report. Both
+commands use cumulative journal totals through a consolidated month. They
+combine debit and credit totals for each account prefix before calculating the
+net balance. Each active prefix must have a matching `X` title account in the
+chart. Append a cost-center CSV after the currency when the journal contains
+centers. Append `--references annexes.csv document-types.csv` when chart
+settings enable those voucher fields; put the center CSV before that option, or
+pass `-` when it is not needed.
 
 The CSV includes the title account, name, digit level, currency, cumulative
 debit and credit, and the net balance split by side. For example:

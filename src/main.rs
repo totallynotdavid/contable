@@ -4731,18 +4731,58 @@ fn emitir_balance_comprobacion_nivel(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::balance_comprobacion::emitir_por_nivel(
+    contabilidad::ctbala02::emitir(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
         Path::new(&args[7]),
-        &args[8].to_string_lossy(),
-        &args[9].to_string_lossy(),
-        &args[10].to_string_lossy(),
         cost_centers,
         annexes,
         document_types,
+        contabilidad::ctbala02::Selection {
+            month: &args[8].to_string_lossy(),
+            level: &args[9].to_string_lossy(),
+            currency: &args[10].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctbala02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 10 | 11) {
+        return Err("balance reference catalogs require --references".into());
+    }
+    if references.is_some_and(|index| !matches!(index, 10 | 11)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = match references {
+        Some(11) => optional_path(args, 10),
+        Some(10) => None,
+        None if args.len() == 11 => optional_path(args, 10),
+        None => None,
+        _ => unreachable!(),
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctbala02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        cost_centers,
+        annexes,
+        document_types,
+        contabilidad::ctbala02::Selection {
+            month: &args[7].to_string_lossy(),
+            level: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+        },
         io::stdout().lock(),
     )
 }
@@ -5323,6 +5363,7 @@ const CTCUEN04_USAGE: &str =
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
+const CTBALA02_USAGE: &str = "contable ctbala02 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM 2|3|4 MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTCOBR80_USAGE: &str = "contable ctcobr80 CTANAR.csv ACCOUNTS.csv ANNEXES.csv YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2";
 const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ANNEX_LIMIT INCLUDE_DOCUMENTS(S|N) OPENING_AMOUNTS(S|N) PRINT_DATE(S|N) COMPANY EXTENDED_COMPANY|- EXTENDED(S|N) COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
@@ -8362,6 +8403,8 @@ fn main() {
         && args[2] == "nivel"
     {
         emitir_balance_comprobacion_nivel(&args)
+    } else if matches!(args.len(), 10 | 11 | 13 | 14) && args[1] == "ctbala02" {
+        emitir_ctbala02(&args)
     } else if args.len() == 11 && args[1] == "ctcobr80" {
         emitir_ctcobr80(&args)
     } else if matches!(args.len(), 13 | 14 | 15 | 16 | 17 | 19) && args[1] == "ctbala08" {
@@ -8587,6 +8630,10 @@ fn main() {
         );
         eprintln!(
             "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!("       {CTBALA02_USAGE}");
+        eprintln!(
+            "       contable balance-comprobacion nivel PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM 2|3|4 MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"

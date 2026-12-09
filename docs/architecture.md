@@ -114,6 +114,9 @@ two, three, or four leading account digits, requires the matching `X` title
 account, and renders through
 [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
 Its grouping and layout have no verified legacy output comparison.
+[ctbala02.rs](../src/contabilidad/ctbala02.rs) owns the menu-mapped CTBALA02
+entry for the 2/3/4-digit title-account report. Both `ctbala02` and
+`balance-comprobacion nivel` route through it to the shared balance calculation.
 [balance_comprobacion_ocho.rs](../src/contabilidad/balance_comprobacion_ocho.rs)
 reuses the analytical balances for the eight-digit report's account range and
 currency selection. Its Typst report groups detail rows by the first two
