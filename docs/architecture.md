@@ -1537,10 +1537,11 @@ withholding. Both voucher generators build the manual's default detail and
 header glosas from the H-annex name and `RH` receipt reference when their
 corresponding fields are empty. They pass the header glosa through the shared
 `voucher_description` metadata field for storage in voucher state.
-[honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) uses CSV
-rate and profile data to calculate the manual's income-tax and AFP/ONP
-deductions, supports M/V/F/C exchange conversion, and emits balanced voucher
-lines. The standard registrar performs period, balance, and catalog validation.
+[honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) maintains
+the manual's pension rates in CSV by system and institution, then uses rate and
+profile data to calculate income-tax and AFP/ONP deductions, supports M/V/F/C
+exchange conversion, and emits balanced voucher lines. The standard registrar
+performs period, balance, and catalog validation.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
 monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
 and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
