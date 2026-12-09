@@ -453,9 +453,10 @@ native account CSVs without `requires_area` and invocations without `--accounts`
 retain the all-account behavior. The report emits every configured area,
 including areas with no activity. It keeps journal area codes absent from
 Table 26 under `NO DEFINIDA EN TABLA 26` and leaves unassigned rows out. It
-presents debit and credit totals separately because the recovered mapping to
-the legacy ingresos/egresos/neto columns is not established. Voucher-state
-filtering and exact legacy layout also remain unverified.
+presents debit amounts as ingresos and credit amounts as egresos, then
+calculates net as ingresos minus egresos from the recovered routine. Voucher-
+state filtering, exact printed layout, and comparison with a populated legacy
+report remain unverified.
 
 Emit the area movement report for an inclusive date range:
 

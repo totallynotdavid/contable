@@ -3,7 +3,7 @@
 #let rows = csv(source)
 #let expected = (
   "record_type", "year", "month_limit", "currency", "area", "area_name",
-  "debit_total", "credit_total", "scope",
+  "income_total", "expense_total", "net_total", "scope",
 )
 #if rows.len() < 3 { panic("The CSV needs a header, criteria row, and grand total") }
 #let headings = rows.first()
@@ -11,7 +11,7 @@
   panic("CSV columns do not match CTAREA05")
 }
 #let criteria = rows.at(1)
-#if criteria.len() != headings.len() or criteria.at(0) != "criteria" or criteria.at(8) != "partial" {
+#if criteria.len() != headings.len() or criteria.at(0) != "criteria" or criteria.at(9) != "partial" {
   panic("The CTAREA05 criteria row is missing")
 }
 #let year = criteria.at(1)
@@ -26,10 +26,14 @@
   if row.at(0) != "area_total" and row.at(0) != "grand_total" {
     panic("Invalid CTAREA05 record type")
   }
-  if row.at(1) != year or row.at(2) != month or row.at(3) != currency or row.at(8) != "partial" {
+  if row.at(1) != year or row.at(2) != month or row.at(3) != currency or row.at(9) != "partial" {
     panic("CTAREA05 row does not match the criteria")
   }
-  if row.at(6).match(amount-pattern) == none or row.at(7).match(amount-pattern) == none {
+  if (
+    row.at(6).match(amount-pattern) == none or
+    row.at(7).match(amount-pattern) == none or
+    row.at(8).match(regex("^-?[0-9]+[.][0-9]{2}$")) == none
+  ) {
     panic("Invalid annual area amount")
   }
   if row.at(0) == "area_total" and (row.at(4) == "" or row.at(5) == "") {
@@ -51,22 +55,24 @@
   align(center)[No hay áreas configuradas.]
 } else {
   table(
-    columns: (0.65fr, 2fr, 1fr, 1fr),
-    align: (left, left, right, right),
+    columns: (0.6fr, 1.8fr, 1fr, 1fr, 1fr),
+    align: (left, left, right, right, right),
     stroke: none,
     inset: (x: 4pt, y: 3pt),
-    table.header(repeat: true, [*Área*], [*Descripción*], [*Debe*], [*Haber*]),
-    ..area-rows.map(row => (row.at(4), row.at(5), row.at(6), row.at(7))).flatten(),
+    table.header(repeat: true, [*Área*], [*Descripción*], [*Ingresos*], [*Egresos*], [*Neto*]),
+    ..area-rows.map(row => (row.at(4), row.at(5), row.at(6), row.at(7), row.at(8))).flatten(),
     table.hline(stroke: 0.6pt),
-    [*Total general*], [], [*#grand-total.at(6)*], [*#grand-total.at(7)*],
+    table.cell(colspan: 2)[*Total general*], [*#grand-total.at(6)*],
+    [*#grand-total.at(7)*], [*#grand-total.at(8)*],
   )
 }
 #v(6pt)
 #text(size: 7pt)[
-  Trabajo parcial: acumula desde enero hasta el mes límite y presenta debe y
-  haber por separado. El filtro de cuentas con requiere área = S se aplica
-  solo cuando se proporciona el plan de cuentas. Conserva códigos de área
-  desconocidos como NO DEFINIDA EN TABLA 26. Incluye las filas del diario
-  porque no se ha establecido el filtro de estados. La asignación a ingresos,
-  egresos y neto y la presentación no se han comparado con una salida de CONCAR.
+  Trabajo parcial: acumula desde enero hasta el mes límite. Clasifica el Debe
+  como ingresos y el Haber como egresos; neto = ingresos
+  menos egresos, según la rutina recuperada. El filtro de cuentas con requiere
+  área = S se aplica solo cuando se proporciona el plan de cuentas. Conserva
+  códigos de área desconocidos como NO DEFINIDA EN TABLA 26. Incluye las filas
+  del diario porque no se ha establecido el filtro de estados. La presentación
+  no se ha comparado con una salida de CONCAR.
 ]
