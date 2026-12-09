@@ -1,8 +1,14 @@
 use crate::{
     contabilidad::{comprobantes, ctcpl510, ctple, ctregv12},
-    vouchers::{cents, money},
+    vouchers::{cents, column, money},
 };
-use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 35] = [
     "period",
@@ -55,8 +61,6 @@ pub fn emitir(
     if !output_dir.is_dir() {
         return Err("output directory does not exist".into());
     }
-    reject_period_additions(additions, month)?;
-
     let references = ctple::load_voucher_references(&fs::read(voucher_map)?)?;
     let archive = ctregv12::leer(sales_register)?;
     let index = |name: &str| -> Result<usize, Box<dyn Error>> {
@@ -102,7 +106,7 @@ pub fn emitir(
             )
         })?;
         let output = make_record(row, reference, month, row_number + 2)?;
-        let record_key = (output[1].clone(), output[2].clone());
+        let record_key = (output[0].clone(), output[1].clone(), output[2].clone());
         if !unique_entries.insert(record_key) {
             return Err(format!(
                 "sales archive row {} duplicates a PLE CUO and entry number",
@@ -111,6 +115,17 @@ pub fn emitir(
             .into());
         }
         rows.push(output);
+    }
+
+    for (row, row_number) in additional_records(additions, month, &references, &archive)? {
+        let record_key = (row[0].clone(), row[1].clone(), row[2].clone());
+        if !unique_entries.insert(record_key) {
+            return Err(format!(
+                "CTCPL510 row {row_number} duplicates a PLE period, CUO, and entry number"
+            )
+            .into());
+        }
+        rows.push(row);
     }
 
     let review = review_csv(&rows)?;
@@ -142,19 +157,179 @@ fn validate_selection(month: &str, company_ruc: &str) -> Result<(), Box<dyn Erro
     Ok(())
 }
 
-fn reject_period_additions(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
+fn additional_records(
+    path: &Path,
+    month: &str,
+    references: &BTreeMap<(String, String), ctple::VoucherReference>,
+    archive: &[Vec<String>],
+) -> Result<Vec<(Vec<String>, usize)>, Box<dyn Error>> {
     if path == Path::new("-") {
         return Err("provide SALES_ADDITIONS.csv so the selected period can be checked".into());
     }
     let mut listing = Vec::new();
     ctcpl510::listar(path, Some(month), &mut listing)?;
     let mut reader = csv::Reader::from_reader(listing.as_slice());
-    if reader.records().next().transpose()?.is_some() {
-        return Err(
-            format!("CTCPL514 does not yet generate PLE state 8/9 additions for {month}").into(),
+    let headers = reader.headers()?.clone();
+    let addition_column =
+        |name: &str| -> Result<usize, Box<dyn Error>> { Ok(column(&headers, name)?) };
+    let declaration_period = addition_column("declaration_period")?;
+    let voucher_subjournal = addition_column("voucher_subjournal")?;
+    let voucher = addition_column("voucher")?;
+    let sequence_type = addition_column("sequence_type")?;
+    let sequence = addition_column("sequence")?;
+    let document_type = addition_column("document_type")?;
+    let series = addition_column("series")?;
+    let document_number = addition_column("document_number")?;
+    let archive_column = |name: &str| -> Result<usize, Box<dyn Error>> {
+        ctregv12::indice(name).ok_or_else(|| format!("sales archive is missing {name}").into())
+    };
+    let archive_subjournal = archive_column("VT_SUBDIA")?;
+    let archive_voucher = archive_column("VT_COMPRO")?;
+    let archive_sequence_type = archive_column("VT_XTIPO")?;
+    let archive_sequence = archive_column("VT_CSECUE")?;
+    let archive_document_type = archive_column("VT_TIPDOC")?;
+    let archive_series = archive_column("VT_SERDOC")?;
+    let archive_document_number = archive_column("VT_NUMDOC")?;
+    let archive_identity_number = archive_column("VT_RUC")?;
+    let mut output = Vec::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.get(declaration_period) != Some(month) {
+            continue;
+        }
+        let key = (
+            record[voucher_subjournal].to_owned(),
+            record[voucher].to_owned(),
         );
+        let reference = references.get(&key).ok_or_else(|| {
+            format!(
+                "CTCPL510 row {row_number} has no CUO and entry number mapping for {}/{}",
+                key.0, key.1
+            )
+        })?;
+        let row_sequence_type = &record[sequence_type];
+        let row_sequence = &record[sequence];
+        let row_document_type = record
+            .get(document_type)
+            .ok_or("short CTCPL510 row: document_type")?;
+        let row_series = record.get(series).ok_or("short CTCPL510 row: series")?;
+        let row_document_number = record
+            .get(document_number)
+            .ok_or("short CTCPL510 row: document_number")?;
+        let matches: Vec<_> = archive
+            .iter()
+            .filter(|source| {
+                let source_sequence_type = source[archive_sequence_type].trim();
+                let source_sequence_type = if source_sequence_type.is_empty() {
+                    "M"
+                } else {
+                    source_sequence_type
+                };
+                source[archive_subjournal].trim() == key.0
+                    && source[archive_voucher].trim() == key.1
+                    && source_sequence_type == row_sequence_type
+                    && source[archive_sequence].trim() == row_sequence
+                    && source[archive_document_type].trim() == row_document_type
+                    && source[archive_series].trim() == row_series
+                    && source[archive_document_number].trim() == row_document_number
+            })
+            .collect();
+        let [source] = matches.as_slice() else {
+            return Err(format!(
+                "CTCPL510 row {row_number} must identify exactly one matching CTREGV11 document and sequence"
+            )
+            .into());
+        };
+        let identity_number = source[archive_identity_number].trim();
+        if identity_number.is_empty() {
+            return Err(format!(
+                "CTCPL510 row {row_number} matching CTREGV11 document has no customer identity number"
+            )
+            .into());
+        }
+        let row = make_addition_record(
+            &record,
+            &headers,
+            identity_number,
+            reference,
+            month,
+            row_number,
+        )?;
+        output.push((row, row_number));
     }
-    Ok(())
+    Ok(output)
+}
+
+fn make_addition_record(
+    source: &csv::StringRecord,
+    headers: &csv::StringRecord,
+    identity_number: &str,
+    reference: &ctple::VoucherReference,
+    month: &str,
+    row_number: usize,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let index = |name: &str| -> Result<usize, Box<dyn Error>> { Ok(column(headers, name)?) };
+    let get = |name: &str| -> Result<&str, Box<dyn Error>> {
+        let index = index(name)?;
+        Ok(source.get(index).ok_or("short CTCPL510 row")?)
+    };
+    let rectified_period = get("rectified_period")?;
+    if rectified_period >= month {
+        return Err(format!(
+            "CTCPL510 row {row_number} rectified period must precede declaration month {month}"
+        )
+        .into());
+    }
+
+    let mut record = vec![String::new(); HEADERS.len()];
+    record[0] = format!("{}00", rectified_period.replace('-', ""));
+    record[1] = reference.cuo.clone();
+    record[2] = reference.entry_number.clone();
+    record[3] = ddmmyyyy(get("document_date")?)?;
+    record[4] = optional_ddmmyyyy(get("due_date")?)?;
+    record[5] = get("document_type")?.to_owned();
+    record[6] = get("series")?.to_owned();
+    record[7] = get("document_number")?.to_owned();
+    record[8] = get("document_number_end")?.to_owned();
+    record[9] = get("identity_type")?.to_owned();
+    record[10] = identity_number.to_owned();
+    record[11] = get("customer_name")?.to_owned();
+    for (output, input) in [
+        (12, "export_value"),
+        (13, "taxable_base"),
+        (15, "igv"),
+        (17, "exempt"),
+        (18, "unaffected"),
+        (19, "isc"),
+        (23, "other_taxes"),
+    ] {
+        record[output] = money(parse_amount(get(input)?, input)?);
+    }
+    record[14] = "0.00".to_owned();
+    record[16] = "0.00".to_owned();
+    record[20] = "0.00".to_owned();
+    record[21] = "0.00".to_owned();
+    record[22] = "0.00".to_owned();
+    record[24] = money(parse_amount(get("total_amount")?, "total amount")?);
+    record[25] = currency_code(get("currency")?)?.to_owned();
+    record[26] = get("exchange_rate")?.to_owned();
+    record[27] = optional_ddmmyyyy(get("reference_date")?)?;
+    record[28] = get("reference_type")?.to_owned();
+    record[29] = get("reference_series")?.to_owned();
+    record[30] = get("reference_number")?.to_owned();
+    record[34] = get("state")?.to_owned();
+    validate_record(&record).map_err(|error| format!("CTCPL510 row {row_number}: {error}"))?;
+    Ok(record)
+}
+
+fn currency_code(currency: &str) -> Result<&'static str, Box<dyn Error>> {
+    match currency {
+        "MN" => Ok("PEN"),
+        "US" => Ok("USD"),
+        _ => Err(format!("unsupported CTCPL510 currency {currency}").into()),
+    }
 }
 
 fn make_record(
@@ -270,6 +445,7 @@ fn make_record(
     record[22] = money(icbper);
     record[23] = money(other);
     record[24] = money(total);
+    record[25] = currency_code("MN")?.to_owned();
     record[34] = "1".into();
     validate_record(&record).map_err(fail)?;
     Ok(record)

@@ -20,11 +20,19 @@
   panic("CSV columns do not match the CTCPL514 PLE 14.1 schema")
 }
 #let detail-rows = rows.slice(1)
+#let report-period = report-month.replace("-", "") + "00"
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
 #for row in detail-rows {
-  if row.len() != headings.len() or row.at(0) != report-month.replace("-", "") + "00" or row.at(5) != "01" or row.at(34) != "1" {
-    panic("CTCPL514 row is malformed or outside this partial report's supported scope")
+  if row.len() != headings.len() { panic("Malformed CTCPL514 row") }
+  let status = row.at(34)
+  let prior-period = status in ("8", "9")
+  let current-period = status == "1" and row.at(0) == report-period
+  if row.at(0).match(regex("^[0-9]{6}00$")) == none
+    or not (current-period or prior-period)
+    or (prior-period and row.at(0) >= report-period) {
+    panic("CTCPL514 row has an invalid period or state")
   }
+  if not (row.at(25) in ("PEN", "USD")) { panic("Invalid CTCPL514 currency " + row.at(25)) }
   for index in range(12, 25) {
     if row.at(index).match(amount-pattern) == none {
       panic("Invalid CTCPL514 amount " + row.at(index))
@@ -41,26 +49,28 @@
 ]
 #v(5pt)
 #block(fill: rgb("#fff1c2"), inset: 7pt)[
-  *Revisión parcial.* Incluye solo facturas 01 en MN desde el archivo CTREGV11.
-  Las adiciones CTCPL510, otros comprobantes, moneda extranjera y la paridad
-  exacta con CONCAR no están cubiertos.
+  *Revisión parcial.* Incluye facturas 01 en MN desde el archivo CTREGV11 y
+  adiciones CTCPL510 con estado 8 o 9 y periodo anterior. La identidad del
+  cliente de cada adición se toma de su documento y secuencia coincidentes en
+  CTREGV11. Otros comprobantes del archivo y la paridad con CONCAR siguen sin
+  verificarse.
 ]
 #v(5pt)
 #if detail-rows.len() == 0 {
   align(center)[No hay comprobantes compatibles para el periodo seleccionado.]
 } else {
   table(
-    columns: (0.8fr, 0.35fr, 0.55fr, 0.7fr, 0.35fr, 1.5fr, 0.75fr, 0.65fr, 0.65fr, 0.65fr, 0.8fr),
-    align: (left, left, left, left, left, left, right, right, right, right, right),
+    columns: (0.65fr, 0.8fr, 0.35fr, 0.5fr, 0.65fr, 0.4fr, 0.35fr, 1.2fr, 0.65fr, 0.6fr, 0.6fr, 0.6fr, 0.75fr, 0.4fr),
+    align: (left, left, left, left, left, center, left, left, right, right, right, right, right, center),
     stroke: none,
     table.header(repeat: true,
-      [*Emisión*], [*Tipo*], [*Serie*], [*Número*], [*Tipo ID*], [*Cliente*],
-      [*Base afecta*], [*IGV*], [*ISC*], [*ICBPER*], [*Total*],
+      [*Periodo*], [*Emisión*], [*Tipo*], [*Serie*], [*Número*], [*Moneda*],
+      [*Tipo ID*], [*Cliente*], [*Base afecta*], [*IGV*], [*ISC*], [*ICBPER*], [*Total*], [*Estado*],
     ),
     ..detail-rows.map(row => (
-      row.at(3), row.at(5), row.at(6), row.at(7),
+      row.at(0), row.at(3), row.at(5), row.at(6), row.at(7), row.at(25),
       row.at(9) + " " + row.at(10), row.at(11), row.at(13), row.at(15),
-      row.at(19), row.at(22), row.at(24),
+      row.at(19), row.at(22), row.at(24), row.at(34),
     )).flatten(),
   )
 }
