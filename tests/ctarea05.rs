@@ -88,12 +88,12 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
     assert_eq!(
         String::from_utf8(result.stdout.clone()).unwrap(),
         concat!(
-            "record_type,year,month_limit,currency,area,area_name,debit_total,credit_total,scope\n",
-            "criteria,2025,02,MN,,,,,partial\n",
-            "area_total,2025,02,MN,001,Apertura,10.00,2.00,partial\n",
-            "area_total,2025,02,MN,002,Transferencias,0.00,0.00,partial\n",
-            "area_total,2025,02,MN,010,Cobranza,0.00,7.50,partial\n",
-            "grand_total,2025,02,MN,,,10.00,9.50,partial\n",
+            "record_type,year,month_limit,currency,area,area_name,income_total,expense_total,net_total,scope\n",
+            "criteria,2025,02,MN,,,,,,partial\n",
+            "area_total,2025,02,MN,001,Apertura,10.00,2.00,8.00,partial\n",
+            "area_total,2025,02,MN,002,Transferencias,0.00,0.00,0.00,partial\n",
+            "area_total,2025,02,MN,010,Cobranza,0.00,7.50,-7.50,partial\n",
+            "grand_total,2025,02,MN,,,10.00,9.50,0.50,partial\n",
         )
     );
     fs::write(&csv, &result.stdout).unwrap();
@@ -117,6 +117,9 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
                 "Acumulado anual por área",
                 "2025",
                 "Apertura",
+                "Ingresos",
+                "Egresos",
+                "Neto",
                 "10.00",
                 "Trabajo parcial",
             ] {
@@ -166,11 +169,11 @@ fn rejects_invalid_periods_and_reports_undefined_areas() {
     assert_eq!(
         String::from_utf8(unknown_area.stdout).unwrap(),
         concat!(
-            "record_type,year,month_limit,currency,area,area_name,debit_total,credit_total,scope\n",
-            "criteria,2025,01,MN,,,,,partial\n",
-            "area_total,2025,01,MN,001,Apertura,0.00,0.00,partial\n",
-            "area_total,2025,01,MN,999,NO DEFINIDA EN TABLA 26,10.00,0.00,partial\n",
-            "grand_total,2025,01,MN,,,10.00,0.00,partial\n",
+            "record_type,year,month_limit,currency,area,area_name,income_total,expense_total,net_total,scope\n",
+            "criteria,2025,01,MN,,,,,,partial\n",
+            "area_total,2025,01,MN,001,Apertura,0.00,0.00,0.00,partial\n",
+            "area_total,2025,01,MN,999,NO DEFINIDA EN TABLA 26,10.00,0.00,10.00,partial\n",
+            "grand_total,2025,01,MN,,,10.00,0.00,10.00,partial\n",
         )
     );
     fs::remove_dir_all(dir).unwrap();
