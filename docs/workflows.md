@@ -4930,6 +4930,9 @@ contable consolidacion ejecutar definitivo \
   run-2024-03-preview/periods.csv run-2024-03-preview/states.csv \
   run-2024-03-preview/journal.csv accounts.csv rates.csv 2024-03 \
   run-2024-03-close - annexes.csv document-types.csv > consolidation-close.csv
+contable consolidacion ejecutar definitivo periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 run-2024-03-transfers centers.csv \
+  annexes.csv document-types.csv --transfers transfers.csv > consolidation-transfers.csv
 ```
 
 Append `centers.csv` when the journal contains cost-center codes, then the
@@ -4937,7 +4940,8 @@ annex and document type catalogs. Use `-` for a missing cost-center catalog.
 The output directory must not exist. It contains `journal.csv`, `states.csv`,
 and `periods.csv`; the command leaves the input files unchanged. The summary
 CSV on standard output has a `parity_status` field set to `partial`, plus the
-number of generated fixed-destination detail rows and the output paths.
+number of generated fixed-destination and cost-center transfer detail rows,
+plus the output paths.
 Continue with the three files in the output directory as the current data set.
 
 The command verifies the rate, voucher references, balances, and finalized
@@ -4949,15 +4953,36 @@ and marks generated rows `fixed_destination`; a later run replaces those rows
 before regenerating them. The command refuses a sequence collision, including
 unmarked 8000-series lines in imported legacy data.
 
+Pass `--transfers transfers.csv` after the optional document-type catalog to
+apply the transfer table during consolidation. This option requires the
+cost-center catalog in the first optional slot. For each selected, active
+element-6 line with a cost center, the command applies every matching transfer
+row, writing one element-9 detail on the source side and one account-79 detail
+on the opposite side. It excludes subjournals whose code begins with `9`. Each
+pair keeps the source detail's dimensions and currency. The amount is the
+source amount times the configured percentage, rounded half up to cents. The
+current native output emits one pair per source-detail and transfer-row match,
+after the fixed-destination rows, using the shared 8000–9999 sequence range.
+It marks these rows `automatic_origin=cost_center_transfer`; rerunning with
+`--transfers` replaces them. Without the option, existing transfer rows are
+preserved. Voucher copying omits both kinds of generated row.
+
+The manual confirms the element-6, center, percentage, element-9 and 79 rules,
+and the 9X exclusion. The recovered handler confirms generated details during
+consolidation. Legacy aggregation, rounding, line order, and exact generated
+fields are not established. The recovered `TT_COSDIS` filter is not represented
+in the native four-column transfer CSV. The native per-detail arithmetic is an
+interim choice and parity remains partial.
+
 `previo` records `P` and leaves the month open. `definitivo` records `D` and
 closes it. Account balances remain derived from the journal when reports run;
-Contable does not persist a separate balance table. Transfer-table postings,
-including the 9X exclusion, factor application, aggregation, and rounding, are
-not implemented. Consolidation parity is partial.
+Contable does not persist a separate balance table. Transfer-table postings are
+available with `--transfers`; legacy aggregation, rounding, line order, and
+exact generated fields remain unverified, so consolidation parity is partial.
 
 The lower-level `previo` and `definitivo` commands still verify the month and
 write period metadata to standard output. They do not create a journal bundle
-or generate fixed destinations.
+or generate automatic postings.
 
 Consult a month's consolidation state:
 
