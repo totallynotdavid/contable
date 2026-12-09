@@ -6,8 +6,8 @@
 #let expected = (
   "record_type", "month", "currency", "format", "company",
   "company_extended", "use_extended_company", "rubric_code", "rubric_name",
-  "account_code", "account_name", "debit_total", "credit_total",
-  "amount_status", "period_basis", "scope", "source",
+  "annex_code", "annex_name", "account_code", "account_name", "debit_total",
+  "credit_total", "amount_status", "period_basis", "scope", "source",
 )
 #if headings != expected { panic("CSV columns do not match CTPATN03") }
 #let index(name) = {
@@ -39,7 +39,9 @@
   if (
     row.at(index("record_type")) != "movement" or
     row.at(index("amount_status")) != "gross_debit_credit" or
-    row.at(index("scope")) != "partial"
+    row.at(index("scope")) != "partial" or
+    row.at(index("annex_code")) == "" or
+    row.at(index("annex_name")) == ""
   ) {
     panic("CTPATN03 rows must be partial gross movements")
   }
@@ -67,20 +69,22 @@
 #align(center)[#text(size: 14pt, weight: "bold")[ESTADO DE CAMBIOS EN EL PATRIMONIO NETO · CTPATN03]]
 #align(center)[Mes de corte: #criteria.at(index("month")) · Moneda: #criteria.at(index("currency")) · #report-format]
 #v(6pt)
-#text(fill: red)[Paridad parcial. Esta hoja de trabajo muestra los movimientos brutos Debe/Haber de las cuentas configuradas en CTPATN01. El período enero al mes seleccionado asume año calendario. No calcula variaciones netas ni saldos iniciales/finales; las reglas del formato, selección y presentación legacy no están verificadas.]
+#text(fill: red)[Paridad parcial. Esta hoja de trabajo muestra movimientos brutos Debe/Haber por anexo tipo N y cuenta configurada en CTPATN01; incluye combinaciones sin movimiento. El período enero al mes seleccionado asume año calendario. No calcula variaciones netas ni saldos iniciales/finales; las reglas de selección y presentación legacy no están verificadas.]
 #v(6pt)
 #if report-rows.len() == 0 {
   align(center)[No hay partidas patrimoniales configuradas.]
 } else {
   table(
-    columns: (0.8fr, 2.3fr, 0.8fr, 2.3fr, 1fr, 1fr),
-    align: (left, left, left, left, right, right),
+    columns: (0.8fr, 2.0fr, 0.8fr, 1.8fr, 0.8fr, 2.0fr, 1fr, 1fr),
+    align: (left, left, left, left, left, left, right, right),
     stroke: none,
     inset: (x: 3pt, y: 2pt),
-    table.header(repeat: true, [*Rubro*], [*Descripción*], [*Cuenta*], [*Cuenta contable*], [*Debe*], [*Haber*]),
+    table.header(repeat: true, [*Rubro*], [*Descripción*], [*Anexo*], [*Nombre anexo*], [*Cuenta*], [*Cuenta contable*], [*Debe*], [*Haber*]),
     ..report-rows.map(row => (
       if row.at(index("rubric_code")) == "" { "" } else { row.at(index("rubric_code")) },
       row.at(index("rubric_name")),
+      row.at(index("annex_code")),
+      row.at(index("annex_name")),
       row.at(index("account_code")),
       row.at(index("account_name")),
       row.at(index("debit_total")),
