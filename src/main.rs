@@ -3623,10 +3623,17 @@ fn ctarea07_options(
 }
 
 fn emitir_ctarea03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let area_groups = match args.len() {
+        7 => None,
+        9 if args[7] == "--groups" => Some(Path::new(&args[8])),
+        9 => return Err("CTAREA03 optional area group argument must use --groups".into()),
+        _ => return Err("invalid CTAREA03 arguments".into()),
+    };
     contabilidad::ctarea03::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
+        area_groups,
         contabilidad::ctarea03::Selection {
             period: &args[5].to_string_lossy(),
             currency: &args[6].to_string_lossy(),
@@ -8449,7 +8456,7 @@ fn main() {
         emitir_ctarea07(&args)
     } else if args.len() == 10 && args[1] == "ctarea08" {
         emitir_ctarea08(&args)
-    } else if args.len() == 7 && args[1] == "ctarea03" {
+    } else if matches!(args.len(), 7 | 9) && args[1] == "ctarea03" {
         emitir_ctarea03(&args)
     } else if args.len() == 15 && args[1] == "ctcost42" {
         emitir_ctcost42(&args)
@@ -9231,7 +9238,9 @@ fn main() {
         eprintln!(
             "       contable ctarea08 JOURNAL ACCOUNTS AREAS DATE_START DATE_END AREA_START AREA_END MN|US"
         );
-        eprintln!("       contable ctarea03 JOURNAL ACCOUNTS AREAS YYYY-MM MN|US");
+        eprintln!(
+            "       contable ctarea03 JOURNAL ACCOUNTS AREAS YYYY-MM MN|US [--groups AREA_GROUPS]"
+        );
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!("       {DOCUMENTOS_ANTIGUEDAD_USAGE}");

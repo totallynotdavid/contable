@@ -870,9 +870,11 @@ ordering and sign presentation remain unverified.
 currency, filters accounts marked `requires_area=S` when that chart column is
 present, groups their assigned-area journal rows by account, and writes gross
 debit/credit totals to
-[ctarea03.typ](../reports/ctarea03.typ). Table 91 group totals, Table 71
-classification, sign rules, and legacy presentation remain unverified. Its
-current scope and limitations are documented in
+[ctarea03.typ](../reports/ctarea03.typ). It also totals assigned Table 91 group
+codes; an optional group catalog supplies names and validates the assignments.
+Table 71 classification, group subtotal behavior, sign rules, and legacy
+presentation remain unverified. Its current scope and limitations are
+documented in
 [workflows.md](workflows.md#prepare-the-monthly-area-income-and-expense-workpaper).
 [ctfluj01.rs](../src/contabilidad/ctfluj01.rs) maintains CTFLUJ01 cash-flow
 rubrics and imports active Table 27 activities. [ctfluj02.rs](../src/contabilidad/ctfluj02.rs)
