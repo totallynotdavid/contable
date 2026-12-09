@@ -4221,7 +4221,7 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-]";
-const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM sin-recalculo";
+const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US sin-recalculo";
 const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
 const DAOT_VENTAS_USAGE: &str =
@@ -8063,13 +8063,14 @@ fn main() {
         .is_some_and(|command| command == "transferir-configuracion")
     {
         ejecutar_transferir_configuracion(&args)
-    } else if args.len() == 8 && args[1] == "ctregc27" && args[2] == "generar" {
+    } else if args.len() == 9 && args[1] == "ctregc27" && args[2] == "generar" {
         contabilidad::ctregc27::generar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
             &args[6].to_string_lossy(),
             &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.get(1).is_some_and(|command| command == "daot-compras") {

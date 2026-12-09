@@ -194,10 +194,14 @@ pub fn generar(
     subjournals_path: &Path,
     unaffected_accounts_path: &Path,
     month: &str,
+    currency: &str,
     recalculation: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
     if recalculation != "sin-recalculo" {
         return Err(
             "CTREGC27 currently supports only sin-recalculo; normal and ajustado remain unimplemented"
@@ -209,11 +213,12 @@ pub fn generar(
     let unaffected_accounts = leer_cuentas_inafectas(unaffected_accounts_path)?;
     let journal = fs::read(journal_path)?;
     let schema = indexar_journal(&journal)?;
-    let cash_vouchers = vouchers_contado(&journal, &schema, month)?;
+    let cash_vouchers = vouchers_contado(&journal, &schema, month, currency)?;
     let unaffected_bases = bases_inafectas(
         &journal,
         &schema,
         month,
+        currency,
         &cash_vouchers,
         &unaffected_accounts,
     )?;
@@ -221,6 +226,7 @@ pub fn generar(
         &journal,
         &schema,
         month,
+        currency,
         &subjournals,
         &cash_vouchers,
         &unaffected_bases,
@@ -251,6 +257,7 @@ fn vouchers_contado(
     data: &[u8],
     schema: &JournalSchema,
     month: &str,
+    currency: &str,
 ) -> Result<HashSet<VoucherKey>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     reader.headers()?;
@@ -259,7 +266,9 @@ fn vouchers_contado(
         let row = row?;
         let row_number = index + 2;
         validar_largo(&row, schema.field_count, row_number)?;
-        if row[schema.indexes["date"]].get(..7) != Some(month) {
+        if row[schema.indexes["date"]].get(..7) != Some(month)
+            || row[schema.indexes["currency"]] != *currency
+        {
             continue;
         }
         validar_fecha_voucher(&row, &schema.indexes, row_number)?;
@@ -274,6 +283,7 @@ fn bases_inafectas(
     data: &[u8],
     schema: &JournalSchema,
     month: &str,
+    currency: &str,
     cash_vouchers: &HashSet<VoucherKey>,
     unaffected_accounts: &HashSet<String>,
 ) -> Result<BTreeMap<DocumentKey, i128>, Box<dyn Error>> {
@@ -285,7 +295,7 @@ fn bases_inafectas(
         let row_number = index + 2;
         validar_largo(&row, schema.field_count, row_number)?;
         let indexes = &schema.indexes;
-        if row[indexes["date"]].get(..7) != Some(month) {
+        if row[indexes["date"]].get(..7) != Some(month) || row[indexes["currency"]] != *currency {
             continue;
         }
         validar_fecha_voucher(&row, indexes, row_number)?;
@@ -317,6 +327,7 @@ fn compras_mes(
     data: &[u8],
     schema: &JournalSchema,
     month: &str,
+    currency: &str,
     subjournals: &HashMap<String, SubdiarioCompra>,
     cash_vouchers: &HashSet<VoucherKey>,
     unaffected_bases: &BTreeMap<DocumentKey, i128>,
@@ -329,7 +340,7 @@ fn compras_mes(
         let row_number = index + 2;
         validar_largo(&row, schema.field_count, row_number)?;
         let indexes = &schema.indexes;
-        if row[indexes["date"]].get(..7) != Some(month) {
+        if row[indexes["date"]].get(..7) != Some(month) || row[indexes["currency"]] != *currency {
             continue;
         }
         let is_cash = !row[indexes["cash_purchase_register_column"]].is_empty();
