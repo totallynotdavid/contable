@@ -1,8 +1,14 @@
 use crate::{
-    contabilidad::{centros_costo, plan_de_cuentas},
-    vouchers::column,
+    contabilidad::{centros_costo, comprobantes, plan_de_cuentas},
+    vouchers::{cents, column, money},
 };
-use std::{error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 4] = ["cost_center", "debit_account", "credit_account", "factor"];
 
@@ -234,6 +240,135 @@ pub fn eliminar(path: &Path, row_number: &str, out: impl Write) -> Result<(), Bo
 
 pub(crate) fn uses_center(path: &Path, cost_center: &str) -> Result<bool, Box<dyn Error>> {
     Ok(read(path)?.iter().any(|row| row.cost_center == cost_center))
+}
+
+pub(crate) fn posting_rows(
+    headers: &csv::StringRecord,
+    source_rows: &[csv::StringRecord],
+    prior_generated_rows: &[csv::StringRecord],
+    transfer_data: &[u8],
+    cost_center_data: Option<&[u8]>,
+    account_data: &[u8],
+) -> Result<Vec<csv::StringRecord>, Box<dyn Error>> {
+    let centers = cost_center_data.ok_or("cost-center transfers require a cost-center catalog")?;
+    let transfers = parse(transfer_data)?;
+    validate_references(&transfers, centers, account_data, 2)?;
+    let account = column(headers, "account")?;
+    let side = column(headers, "side")?;
+    let amount = column(headers, "amount")?;
+    let subjournal = column(headers, "subjournal")?;
+    let voucher = column(headers, "voucher")?;
+    let center = column(headers, "cost_center")?;
+    let sequence = column(headers, "sequence")?;
+    let origin = column(headers, comprobantes::AUTOMATIC_ORIGIN_COLUMN)?;
+    let mut by_center = HashMap::<&str, Vec<&Transferencia>>::new();
+    for transfer in &transfers {
+        by_center
+            .entry(&transfer.cost_center)
+            .or_default()
+            .push(transfer);
+    }
+    let mut occupied = HashMap::<(String, String), HashSet<String>>::new();
+    let mut next = HashMap::<(String, String), u64>::new();
+    for row in source_rows.iter().chain(prior_generated_rows) {
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        let slots = occupied.entry(key.clone()).or_default();
+        slots.insert(row[sequence].to_owned());
+        if let Ok(value) = row[sequence].parse::<u64>() {
+            slots.insert(value.to_string());
+        }
+        if &row[origin] == comprobantes::FIXED_DESTINATION_ORIGIN {
+            if let Ok(value) = row[sequence].parse::<u64>() {
+                let after = value.checked_add(1).ok_or("automatic sequence overflow")?;
+                next.entry(key)
+                    .and_modify(|current| *current = (*current).max(after))
+                    .or_insert(after);
+            }
+        }
+    }
+
+    let mut generated = Vec::new();
+    for (row_index, source) in source_rows.iter().enumerate() {
+        let source_account = &source[account];
+        let source_subjournal = &source[subjournal];
+        let cost_center = &source[center];
+        if !source[origin].is_empty()
+            || !source_account.starts_with('6')
+            || source_subjournal.starts_with('9')
+            || cost_center.is_empty()
+        {
+            continue;
+        }
+        let Some(configurations) = by_center.get(cost_center) else {
+            continue;
+        };
+        let source_amount = cents(&source[amount])
+            .map_err(|error| format!("journal row {}: {error}", row_index + 2))?;
+        let scaled_sides = match source[side].as_ref() {
+            "D" => ("D", "H"),
+            "H" => ("H", "D"),
+            "+" => ("+", "-"),
+            "-" => ("-", "+"),
+            _ => return Err(format!("journal row {} has an invalid side", row_index + 2).into()),
+        };
+        let key = (source[subjournal].to_owned(), source[voucher].to_owned());
+        for configuration in configurations {
+            let scaled = source_amount
+                .checked_mul(i128::from(configuration.factor))
+                .ok_or("cost-center transfer amount overflow")?;
+            let quotient = scaled / 100;
+            let remainder = scaled % 100;
+            let transfer_amount = match remainder {
+                50.. => quotient
+                    .checked_add(1)
+                    .ok_or("cost-center transfer amount overflow")?,
+                -99..=-50 => quotient
+                    .checked_sub(1)
+                    .ok_or("cost-center transfer amount overflow")?,
+                _ => quotient,
+            };
+            let sequence_value = next
+                .entry(key.clone())
+                .or_insert(comprobantes::AUTOMATIC_SEQUENCE_START);
+            let credit_sequence = sequence_value
+                .checked_add(1)
+                .ok_or("automatic sequence overflow")?;
+            if credit_sequence > 9999 {
+                return Err(
+                    "cost-center transfers exceed the automatic sequence range 8000–9999".into(),
+                );
+            }
+            let slots = occupied.entry(key.clone()).or_default();
+            if [*sequence_value, credit_sequence]
+                .into_iter()
+                .any(|value| slots.contains(&value.to_string()))
+            {
+                return Err(format!(
+                    "cost-center transfer sequence {}–{} collides in voucher {}/{}",
+                    *sequence_value, credit_sequence, key.0, key.1
+                )
+                .into());
+            }
+            let mut debit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
+            debit_fields[account] = configuration.debit_account.clone();
+            debit_fields[side] = scaled_sides.0.to_owned();
+            debit_fields[amount] = money(transfer_amount);
+            debit_fields[sequence] = sequence_value.to_string();
+            debit_fields[origin] = comprobantes::COST_CENTER_TRANSFER_ORIGIN.to_owned();
+            let mut credit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
+            credit_fields[account] = configuration.credit_account.clone();
+            credit_fields[side] = scaled_sides.1.to_owned();
+            credit_fields[amount] = money(transfer_amount);
+            credit_fields[sequence] = credit_sequence.to_string();
+            credit_fields[origin] = comprobantes::COST_CENTER_TRANSFER_ORIGIN.to_owned();
+            slots.insert(sequence_value.to_string());
+            slots.insert(credit_sequence.to_string());
+            *sequence_value = credit_sequence + 1;
+            generated.push(csv::StringRecord::from(debit_fields));
+            generated.push(csv::StringRecord::from(credit_fields));
+        }
+    }
+    Ok(generated)
 }
 
 fn new_row(

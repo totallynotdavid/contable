@@ -6199,6 +6199,52 @@ fn ejecutar_ctconp04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let periods = Path::new(&args[4]);
+    let states = Path::new(&args[5]);
+    let journal = Path::new(&args[6]);
+    let accounts = Path::new(&args[7]);
+    let rates = Path::new(&args[8]);
+    let month = &args[9].to_string_lossy();
+    let kind = &args[3].to_string_lossy();
+    let output = Path::new(&args[10]);
+    let centers = optional_path(args, 11);
+    let annexes = optional_path(args, 12);
+    let document_types = optional_path(args, 13);
+    if args.len() == 16 {
+        contabilidad::consolidacion::ejecutar_con_transferencias(
+            periods,
+            states,
+            journal,
+            accounts,
+            rates,
+            month,
+            kind,
+            output,
+            centers,
+            annexes,
+            document_types,
+            Some(Path::new(&args[15])),
+            io::stdout().lock(),
+        )
+    } else {
+        contabilidad::consolidacion::ejecutar(
+            periods,
+            states,
+            journal,
+            accounts,
+            rates,
+            month,
+            kind,
+            output,
+            centers,
+            annexes,
+            document_types,
+            io::stdout().lock(),
+        )
+    }
+}
+
 fn main() {
     let args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -7387,22 +7433,11 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if (11..=14).contains(&args.len()) && args[1] == "consolidacion" && args[2] == "ejecutar"
+    } else if ((11..=14).contains(&args.len()) || (args.len() == 16 && args[14] == "--transfers"))
+        && args[1] == "consolidacion"
+        && args[2] == "ejecutar"
     {
-        contabilidad::consolidacion::ejecutar(
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            &args[9].to_string_lossy(),
-            &args[3].to_string_lossy(),
-            Path::new(&args[10]),
-            optional_path(&args, 11),
-            optional_path(&args, 12),
-            optional_path(&args, 13),
-            io::stdout().lock(),
-        )
+        ejecutar_consolidacion(&args)
     } else if (8..=11).contains(&args.len()) && args[1] == "consolidacion" && args[2] == "verificar"
     {
         contabilidad::consolidacion::verificar_con_referencias(
@@ -9487,7 +9522,7 @@ fn main() {
         );
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         eprintln!(
-            "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]"
+            "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv]"
         );
         std::process::exit(2);
     };

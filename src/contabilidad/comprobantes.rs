@@ -46,6 +46,7 @@ const DETAIL_CONVERSION_COLUMNS: [&str; 4] = [
 ];
 pub(crate) const AUTOMATIC_ORIGIN_COLUMN: &str = "automatic_origin";
 pub(crate) const FIXED_DESTINATION_ORIGIN: &str = "fixed_destination";
+pub(crate) const COST_CENTER_TRANSFER_ORIGIN: &str = "cost_center_transfer";
 pub(crate) const AUTOMATIC_SEQUENCE_START: u64 = 8000;
 const AUTOMATIC_SEQUENCE_END: u64 = 9999;
 
@@ -1415,6 +1416,14 @@ pub(crate) fn prepare_journal_fixed_destination_schema(
     if !configured && !columns.contains_key(AUTOMATIC_ORIGIN_COLUMN) {
         return Ok(journal_data.to_vec());
     }
+    prepare_journal_automatic_schema(journal_data)
+}
+
+pub(crate) fn prepare_journal_automatic_schema(
+    journal_data: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let headers = csv::Reader::from_reader(journal_data).headers()?.clone();
+    let columns = unique_columns(&headers, "journal")?;
     let missing = (!columns.contains_key(AUTOMATIC_ORIGIN_COLUMN))
         .then_some(AUTOMATIC_ORIGIN_COLUMN)
         .into_iter()
@@ -1601,6 +1610,7 @@ fn guardar_datos(
             match row[column].as_ref() {
                 "" => voucher_rows.push(row),
                 FIXED_DESTINATION_ORIGIN => {}
+                COST_CENTER_TRANSFER_ORIGIN => {}
                 value => {
                     return Err(format!(
                         "voucher row {} has unknown automatic origin {value}",
