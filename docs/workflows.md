@@ -624,11 +624,12 @@ one header row and one or more sales-account rows:
 
 ```sh
 contable ctmovi12 preparar-journal journal.csv > journal-sales.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
 contable ctmovi12 generar receivable-accounts.csv sales-documents.csv \
   sales-subjournals.csv sales-settings.csv sales-accounts.csv igv-rates.csv \
   isc-rates.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
   centers.csv areas.csv journal-sales.csv sales-header.csv sales-lines.csv \
-  > voucher.csv
+  general-tables.csv > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv journal-sales.csv \
   voucher.csv accounts.csv numbering.csv journal-new.csv states-new.csv \
   numbering-new.csv subjournals.csv centers.csv annexes.csv document-types.csv
@@ -681,13 +682,21 @@ A per-line `memo` overrides the header's
 customer and referenced document as the default glosa. Common voucher
 registration, numbering, and conversion commands handle the generated rows.
 
+When a chart account has a tax-rate setting, provide its selected
+`account_tax_rate_type` in Table 28 for setting `1` or Table 29 for setting
+`2`. The generator checks detail codes against that table and checks a nonblank
+header `tax_rate_type` against either table. The general-table catalog is
+optional when no tax-rate codes are supplied. These codes do not determine the
+separate IGV or ISC calculation rates; those still come from the sales rate
+CSVs.
+
 This is partial parity. The manual shows the total as sale value plus discount,
 but does not state a discount sign convention; this implementation accepts a
 positive discount and subtracts it from the receivable total. Discount and
 tax rounding have not been compared with a legacy result. The manual's credit
 and debit note dialog also captures the referenced document's IGV and taxable
 base; those separate reference amounts are not represented yet. Table 28/29
-tax-rate lookup, format 14.1 sales-register output, PDB export, legacy-table
+rate calculations, format 14.1 sales-register output, PDB export, legacy-table
 import, and output parity remain open. The note's referenced IGV and taxable
 base are preserved as `sales_reference_igv_amount` and
 `sales_reference_base_amount`; their effect on posting is unverified. Currency

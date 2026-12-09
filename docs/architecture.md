@@ -375,12 +375,15 @@ manual ICBPER amount/account/annex inputs. ICBPER is persisted in
 For Boletas, it splits each taxable account line separately and leaves exempt
 sales types untaxed. Per-line allocation and rounding are native choices; ICBPER
 calculation and account-selection rules are not specified by the manual. The
-legacy result remains unverified. The default glosa follows the manual's
-customer and referenced-document pattern. The sign convention for discounts,
-note reference tax effects, detailed rate lookup, sales-register output, PDB
-export, and legacy output parity remain open. Referenced-document IGV and
-taxable base values are preserved in journal metadata but do not affect the
-interim posting calculation; see [workflows.md](workflows.md).
+legacy result remains unverified. The generator checks account-specific tax
+codes against Table 28 or 29 in the shared general-table catalog; the separate
+IGV/ISC calculation rates still come from sales rate CSVs. The default glosa
+follows the manual's customer and referenced-document pattern. The sign
+convention for discounts, note reference tax effects, rate calculations,
+sales-register output, PDB export, and legacy output parity remain open.
+Referenced-document IGV and taxable base values are preserved in journal
+metadata but do not affect the interim posting calculation; see
+[workflows.md](workflows.md).
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) enforces cost-center and
 manual-registration settings when users add or edit vouchers. Registration
 expands manual MN/US amounts into native currency rows. Its status inquiry
