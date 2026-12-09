@@ -7,7 +7,7 @@
 #let currency = sys.inputs.at("currency", default: none)
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #let mode = sys.inputs.at("mode", default: none)
-#if mode != "RESUMEN" { panic("Only the implemented summary workpaper is available") }
+#if mode != "RESUMEN" and mode != "DETALLADO" { panic("Mode must be RESUMEN or DETALLADO") }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -35,7 +35,7 @@
   if kind == "criteria" {
     if criteria != none { panic("Duplicate report criteria") }
     criteria = row
-  } else if kind == "account_summary" {
+  } else if kind == "account_summary" or kind == "client_balance" {
     if criteria == none { panic("Report criteria must precede balance rows") }
     if row.at(index("parity")) != "partial"
       or row.at(index("period")) != month
@@ -43,9 +43,17 @@
       or row.at(index("currency")) != currency {
       panic("CSV contains a different filter or unmarked result")
     }
-    if row.at(index("account")).match(account-pattern) == none
-      or row.at(index("account_name")) == "" {
-      panic("Invalid account summary row")
+    if (kind == "account_summary" and mode != "RESUMEN")
+      or (kind == "client_balance" and mode != "DETALLADO") {
+      panic("CSV row type does not match the selected mode")
+    }
+    if kind == "account_summary" {
+      if row.at(index("account")).match(account-pattern) == none
+        or row.at(index("account_name")) == "" {
+        panic("Invalid account summary row")
+      }
+    } else if row.at(index("client_name")) == "" {
+      panic("Invalid client detail row")
     }
     if row.at(index("signed_balance")).match(amount-pattern) == none {
       panic("Invalid balance amount")
@@ -87,6 +95,13 @@
       "",
       row.at(index("signed_balance")),
     )
+  } else {
+    (
+      row.at(index("document_type")),
+      row.at(index("document_number")),
+      row.at(index("client_name")),
+      row.at(index("signed_balance")),
+    )
   }
 })
 #set document(title: "Formato 3.6 · Provisión de cobranza dudosa")
@@ -97,7 +112,7 @@
 #align(center)[CTLIBR36 · Período: #month · Moneda: #currency · #mode]
 #align(center)[Cuentas: #criteria.at(index("filter_account_start")) a #criteria.at(index("filter_account_end"))]
 #v(6pt)
-#text(size: 8pt)[Paridad parcial: DETALLADO, la selección de cuentas y el cálculo de provisiones siguen pendientes.]
+#text(size: 8pt)[Paridad parcial: DETALLADO presenta saldos agrupados por tercero en cuentas con anexo configurado. El manual no describe esta agrupación ni la fórmula de provisión; selección de cuentas, identidad y diseño legado siguen abiertos.]
 #v(8pt)
 #if entries.len() == 0 {
   align(center)[No hay saldos en el rango seleccionado.]
@@ -107,7 +122,11 @@
     align: (left, left, left, right),
     stroke: none,
     inset: (x: 3pt, y: 3pt),
-    table.header(repeat: true, [*Cuenta*], [*Descripción*], [], [*Saldo*]),
+    if mode == "RESUMEN" {
+      table.header(repeat: true, [*Cuenta*], [*Descripción*], [], [*Saldo*])
+    } else {
+      table.header(repeat: true, [*Tipo*], [*Número*], [*Cliente o proveedor*], [*Saldo*])
+    },
     ..display-rows.map(row => row).flatten(),
     table.hline(),
     "", "", text(weight: "bold")[TOTAL GENERAL],
