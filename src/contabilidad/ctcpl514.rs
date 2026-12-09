@@ -313,8 +313,13 @@ fn make_addition_record(
     record[21] = "0.00".to_owned();
     record[22] = "0.00".to_owned();
     record[24] = money(parse_amount(get("total_amount")?, "total amount")?);
-    record[25] = currency_code(get("currency")?)?.to_owned();
-    record[26] = get("exchange_rate")?.to_owned();
+    let currency = get("currency")?;
+    record[25] = currency_code(currency)?.to_owned();
+    record[26] = if currency == "MN" {
+        "1.000".to_owned()
+    } else {
+        ple_exchange_rate(get("exchange_rate")?)?
+    };
     record[27] = optional_ddmmyyyy(get("reference_date")?)?;
     record[28] = get("reference_type")?.to_owned();
     record[29] = get("reference_series")?.to_owned();
@@ -330,6 +335,34 @@ fn currency_code(currency: &str) -> Result<&'static str, Box<dyn Error>> {
         "US" => Ok("USD"),
         _ => Err(format!("unsupported CTCPL510 currency {currency}").into()),
     }
+}
+
+fn ple_exchange_rate(value: &str) -> Result<String, Box<dyn Error>> {
+    let value = value.trim();
+    let (integer, fraction) = value.split_once('.').unwrap_or((value, ""));
+    if integer.is_empty()
+        || !integer.bytes().all(|byte| byte.is_ascii_digit())
+        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err(
+            "exchange rate must be a positive number with one integer and three decimals".into(),
+        );
+    }
+    let integer: u8 = integer.parse()?;
+    if integer > 9 {
+        return Err("exchange rate exceeds the PLE field width".into());
+    }
+    if fraction.len() > 3 && !fraction.as_bytes()[3..].iter().all(|byte| *byte == b'0') {
+        return Err("exchange rate has precision beyond the PLE field's three decimals".into());
+    }
+    let mut fraction = fraction[..fraction.len().min(3)].to_owned();
+    while fraction.len() < 3 {
+        fraction.push('0');
+    }
+    if integer == 0 && fraction == "000" {
+        return Err("exchange rate must be positive".into());
+    }
+    Ok(format!("{integer}.{fraction}"))
 }
 
 fn make_record(
@@ -441,6 +474,7 @@ fn make_record(
     record[23] = money(other);
     record[24] = money(total);
     record[25] = currency_code("MN")?.to_owned();
+    record[26] = "1.000".into();
     record[34] = "1".into();
     validate_record(&record).map_err(fail)?;
     Ok(record)
@@ -489,6 +523,13 @@ fn validate_record(row: &[String]) -> Result<(), String> {
     }
     if row[1].is_empty() || row[1].chars().count() > 40 || row[2].len() > 10 {
         return Err("PLE CUO or entry number has an invalid length".into());
+    }
+    if row[25].is_empty() {
+        return Err("PLE currency code is required with an exchange rate".into());
+    }
+    let exchange_rate = ple_exchange_rate(&row[26]).map_err(|error| error.to_string())?;
+    if row[26] != exchange_rate {
+        return Err("PLE exchange rate must use one integer and exactly three decimals".into());
     }
     if row[6].is_empty()
         || row[6].chars().count() > 20
