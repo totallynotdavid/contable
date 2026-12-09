@@ -439,19 +439,23 @@ Emit the annual area totals through the selected month:
 
 ```sh
 contable ctarea05 journal.csv areas.csv 2025 03 MN \
+  --accounts accounts.csv \
   > annual-area-totals.csv
 typst compile --root / \
   --input data=/path/to/annual-area-totals.csv \
   reports/ctarea05.typ annual-area-totals.pdf
 ```
 
-The report accumulates journal rows by voucher date from January through the
-month limit and emits every configured area, including areas with no activity.
-It selects one currency and leaves unassigned journal rows out. It presents
-debit and credit totals separately because the manual does not specify a net
-formula. It includes every selected journal row because legacy voucher-state
-filtering is unknown. Account selection and exact legacy layout remain
-unverified.
+The recovered CTAREA05 routine selects chart accounts marked `PVAREA=S` before
+it accumulates journal rows by voucher date from January through the month
+limit. Pass the imported chart with `--accounts` to apply that filter; older
+native account CSVs without `requires_area` and invocations without `--accounts`
+retain the all-account behavior. The report emits every configured area,
+including areas with no activity. It keeps journal area codes absent from
+Table 26 under `NO DEFINIDA EN TABLA 26` and leaves unassigned rows out. It
+presents debit and credit totals separately because the recovered mapping to
+the legacy ingresos/egresos/neto columns is not established. Voucher-state
+filtering and exact legacy layout also remain unverified.
 
 Emit the area movement report for an inclusive date range:
 
