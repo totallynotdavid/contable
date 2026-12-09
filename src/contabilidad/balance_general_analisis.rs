@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -155,11 +155,17 @@ fn accumulate_months(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let opening_month = format!("{}-01", &month[..4]);
     let mut totals = BTreeMap::<String, AccountTotals>::new();
 
     for row in reader.records() {
         let row = row?;
+        if let Some(index) = deleted_column {
+            if deleted(&row[index])? {
+                continue;
+            }
+        }
         let period = &row[date][..7];
         if &period[..4] != &month[..4] || period > month || &row[source_currency] != currency {
             continue;

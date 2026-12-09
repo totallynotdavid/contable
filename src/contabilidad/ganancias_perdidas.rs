@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::balance_comprobacion,
-    vouchers::{cents, column},
+    vouchers::{cents, column, deleted},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -185,11 +185,17 @@ fn accumulate(
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let selected_year = &selected_month[..4];
     let mut totals = BTreeMap::<String, Totals>::new();
 
     for row in reader.records() {
         let row = row?;
+        if let Some(index) = deleted_column {
+            if deleted(&row[index])? {
+                continue;
+            }
+        }
         let date = &row[date];
         let period = date.get(..7).ok_or("journal date must use YYYY-MM-DD")?;
         if period.len() != 7
@@ -260,11 +266,17 @@ fn accumulate_by_center(
     let center_column = column(&headers, "cost_center")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let year = &selected_month[..4];
     let mut totals = BTreeMap::<(String, String), Totals>::new();
 
     for row in reader.records() {
         let row = row?;
+        if let Some(index) = deleted_column {
+            if deleted(&row[index])? {
+                continue;
+            }
+        }
         let date_value = &row[date];
         let period = date_value
             .get(..7)

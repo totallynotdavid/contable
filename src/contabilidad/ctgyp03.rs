@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, comprobantes},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -234,6 +234,7 @@ fn accumulate(
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let selected_months = months
         .iter()
         .enumerate()
@@ -243,6 +244,11 @@ fn accumulate(
 
     for row in reader.records() {
         let row = row?;
+        if let Some(index) = deleted_column {
+            if deleted(&row[index])? {
+                continue;
+            }
+        }
         let date_value = &row[date];
         let period = date_value
             .get(..7)
