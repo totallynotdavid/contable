@@ -323,7 +323,8 @@ fn plantilla_copiada(
         if let Some(origin) = automatic_origin {
             match row[origin].as_ref() {
                 "" => {}
-                comprobantes::FIXED_DESTINATION_ORIGIN => continue,
+                comprobantes::FIXED_DESTINATION_ORIGIN
+                | comprobantes::COST_CENTER_TRANSFER_ORIGIN => continue,
                 value => {
                     return Err(
                         format!("source voucher has unknown automatic origin {value}").into(),

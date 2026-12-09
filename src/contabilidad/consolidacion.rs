@@ -363,6 +363,39 @@ pub fn ejecutar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    ejecutar_con_transferencias(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        kind,
+        output_dir,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn ejecutar_con_transferencias(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    kind: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    transfers: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let status = match kind {
@@ -386,9 +419,16 @@ pub fn ejecutar(
     let original_states = fs::read(states)?;
     let original_journal = fs::read(journal)?;
     validate_finalized_hashes(&original_states, &original_journal)?;
-
-    let (journal_output, generated_count) =
-        apply_fixed_destination_postings(&original_journal, &fs::read(accounts)?, month)?;
+    let account_data = fs::read(accounts)?;
+    let transfer_data = transfers.map(fs::read).transpose()?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let (journal_output, fixed_count, transfer_count) = apply_automatic_postings(
+        &original_journal,
+        &account_data,
+        month,
+        transfer_data.as_deref(),
+        cost_center_data.as_deref(),
+    )?;
     let states_output = update_finalized_hashes(&original_states, &journal_output)?;
 
     fs::create_dir(output_dir).map_err(|error| {
@@ -424,6 +464,7 @@ pub fn ejecutar(
             "type",
             "parity_status",
             "fixed_destination_details",
+            "cost_center_transfer_details",
             "journal_file",
             "states_file",
             "periods_file",
@@ -432,7 +473,8 @@ pub fn ejecutar(
             month,
             kind,
             "partial",
-            &generated_count.to_string(),
+            &fixed_count.to_string(),
+            &transfer_count.to_string(),
             output_journal.to_string_lossy().as_ref(),
             output_states.to_string_lossy().as_ref(),
             output_periods.to_string_lossy().as_ref(),
@@ -446,13 +488,18 @@ pub fn ejecutar(
     result
 }
 
-fn apply_fixed_destination_postings(
+fn apply_automatic_postings(
     journal_data: &[u8],
     account_data: &[u8],
     month: &str,
-) -> Result<(Vec<u8>, usize), Box<dyn Error>> {
-    let journal_data =
+    transfer_data: Option<&[u8]>,
+    cost_center_data: Option<&[u8]>,
+) -> Result<(Vec<u8>, usize, usize), Box<dyn Error>> {
+    let mut journal_data =
         comprobantes::prepare_journal_fixed_destination_schema(journal_data, account_data)?;
+    if transfer_data.is_some() {
+        journal_data = comprobantes::prepare_journal_automatic_schema(&journal_data)?;
+    }
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
@@ -472,7 +519,16 @@ fn apply_fixed_destination_postings(
         if selected_month && automatic == comprobantes::FIXED_DESTINATION_ORIGIN {
             continue;
         }
-        if !automatic.is_empty() && automatic != comprobantes::FIXED_DESTINATION_ORIGIN {
+        if selected_month
+            && transfer_data.is_some()
+            && automatic == comprobantes::COST_CENTER_TRANSFER_ORIGIN
+        {
+            continue;
+        }
+        if !automatic.is_empty()
+            && automatic != comprobantes::FIXED_DESTINATION_ORIGIN
+            && automatic != comprobantes::COST_CENTER_TRANSFER_ORIGIN
+        {
             return Err(format!(
                 "journal row {} has unknown automatic origin {automatic}",
                 index + 2
@@ -485,17 +541,31 @@ fn apply_fixed_destination_postings(
         } else {
             false
         };
-        if selected_month && !is_deleted {
+        if selected_month && !is_deleted && automatic.is_empty() {
             source_rows.push(row.clone());
         }
         kept_rows.push(row);
     }
-    let generated = comprobantes::fixed_destination_rows(&headers, &source_rows, account_data)?;
-    let generated_count = generated.len();
+    let fixed_generated =
+        comprobantes::fixed_destination_rows(&headers, &source_rows, account_data)?;
+    let transfer_generated = match transfer_data {
+        Some(transfer_data) => crate::contabilidad::transferencias::posting_rows(
+            &headers,
+            &source_rows,
+            &fixed_generated,
+            transfer_data,
+            cost_center_data,
+            account_data,
+        )?,
+        None => Vec::new(),
+    };
+    let fixed_count = fixed_generated.len();
+    let transfer_count = transfer_generated.len();
+    let generated_count = fixed_count + transfer_count;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let mut generated_by_voucher = BTreeMap::<(String, String), Vec<csv::StringRecord>>::new();
-    for row in generated {
+    for row in fixed_generated.into_iter().chain(transfer_generated) {
         generated_by_voucher
             .entry((row[subjournal].to_owned(), row[voucher].to_owned()))
             .or_default()
@@ -520,7 +590,8 @@ fn apply_fixed_destination_postings(
     }
     Ok((
         comprobantes::write_voucher_rows(&headers, &output_rows)?,
-        generated_count,
+        fixed_count,
+        transfer_count,
     ))
 }
 

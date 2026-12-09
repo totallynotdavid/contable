@@ -96,8 +96,12 @@ month, records the reopen time and user, and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
 the `D` boundary; `reabrir` moves the boundary back. `consolidacion::ejecutar`
 creates a new journal, status, and period CSV bundle, and applies configured
-fixed destinations to the selected month. Its parity is partial; the command
-contract and remaining limits are in
+fixed destinations to the selected month. `ejecutar_con_transferencias` also
+applies configured cost-center transfer rows when the caller supplies the
+transfer table. It emits one pair per source detail and transfer row, applies
+the factor to the source amount, and rounds half up to cents. Legacy
+aggregation, rounding, line order, and generated fields remain unverified.
+Consolidation parity is partial. The command contract and limits are in
 [Run monthly consolidation](workflows.md#run-monthly-consolidation).
 `periodos::validar_abierto` blocks voucher changes through the close boundary.
 `periodos::consultar` reports a month's P/D state and persisted audit fields.
@@ -939,13 +943,16 @@ output's place; sign, subtotal, and layout parity remain unverified.
 [cuentas_origen_destino.rs](../src/contabilidad/cuentas_origen_destino.rs)
 lists each class-6 account's configured debit and credit destination from the
 chart, and [cuentas-origen-destino.typ](../reports/cuentas-origen-destino.typ)
-renders the mapping. Transfer-table destinations and monetary results are not
-included.
+renders the mapping. Transfer-table destinations and monetary results remain
+partial.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
-CSV maintenance and validates center and account references. It does not create
-postings. [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
-applies fixed destinations configured on chart accounts; transfer-table
-postings remain unimplemented. [export.rs](../src/export.rs) exports legacy
+CSV maintenance, validates center and account references, and prepares
+cost-center posting rows for consolidation. It handles element-6 source lines
+outside the 9X subjournal series and copies source dimensions to paired
+element-9 and account-79 details. Grouping and rounding parity remain
+unverified. [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
+applies fixed destinations configured on chart accounts and can apply transfer
+table postings when supplied. [export.rs](../src/export.rs) exports legacy
 tables and [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
