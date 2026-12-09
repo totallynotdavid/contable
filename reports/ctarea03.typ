@@ -43,11 +43,11 @@
 #let grand-rows = entries.filter(row => row.at(0) == "grand_total")
 #if grand-rows.len() != 1 { panic("The CTAREA03 report needs one grand total") }
 #let grand-total = grand-rows.first()
-#set document(title: "Ingresos y gastos por área · CTAREA03")
+#set document(title: "Movimiento anual y acumulado por áreas al mes · CTAREA03")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1.2cm, y: 1.2cm))
 #set text(size: 8pt)
-#align(center)[#text(size: 14pt, weight: "bold")[Ingresos y gastos por área · CTAREA03]]
-#align(center)[Período: #(year + "-" + month) · Moneda: #currency]
+#align(center)[#text(size: 14pt, weight: "bold")[Movimiento anual y acumulado por áreas al mes · CTAREA03]]
+#align(center)[Acumulado hasta: #(year + "-" + month) · Moneda: #currency]
 #v(8pt)
 #if account-rows.len() == 0 {
   align(center)[No hay movimientos para los filtros seleccionados.]
@@ -93,7 +93,8 @@
 )
 #v(5pt)
 #text(size: 7pt)[
-  Trabajo parcial: si existe requires_area, incluye cuentas con valor S. Si
+  Trabajo parcial: acumula desde enero hasta el mes seleccionado, según el
+  título recuperado del informe. Si existe requires_area, incluye cuentas con valor S. Si
   falta esa columna, conserva todas las cuentas por compatibilidad. Resume
   importes brutos por código de grupo Tabla 91 asignado al área; el catálogo
   opcional completa el nombre. No aplica una clasificación de la Tabla 71. La

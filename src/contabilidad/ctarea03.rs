@@ -45,11 +45,11 @@ impl Totals {
         self.debit = self
             .debit
             .checked_add(debit)
-            .ok_or("monthly area debit total overflow")?;
+            .ok_or("year-to-month area debit total overflow")?;
         self.credit = self
             .credit
             .checked_add(credit)
-            .ok_or("monthly area credit total overflow")?;
+            .ok_or("year-to-month area credit total overflow")?;
         Ok(())
     }
 }
@@ -179,7 +179,7 @@ fn accumulate(
         if !comprobantes::valid_date(row_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
         }
-        if &row_date[..7] != selection.period {
+        if &row_date[..4] != &selection.period[..4] || &row_date[5..7] > &selection.period[5..] {
             continue;
         }
         let row_currency = &row[currency];

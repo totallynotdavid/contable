@@ -26,7 +26,7 @@ fn workdir() -> PathBuf {
 }
 
 #[test]
-fn monthly_workpaper_filters_currency_and_period_then_renders_typst() {
+fn year_to_month_workpaper_filters_currency_and_period_then_renders_typst() {
     let directory = workdir();
     let journal = directory.join("journal.csv");
     let accounts = directory.join("accounts.csv");
@@ -81,7 +81,7 @@ fn monthly_workpaper_filters_currency_and_period_then_renders_typst() {
     assert_eq!(rows[1].get(field("record_type")), Some("account_total"));
     assert_eq!(rows[1].get(field("area")), Some("001"));
     assert_eq!(rows[1].get(field("account")), Some("601"));
-    assert_eq!(rows[1].get(field("debit_total")), Some("30.00"));
+    assert_eq!(rows[1].get(field("debit_total")), Some("50.00"));
     assert_eq!(rows[1].get(field("credit_total")), Some("5.00"));
     assert_eq!(rows[2].get(field("area")), Some("002"));
     assert_eq!(rows[2].get(field("account")), Some("701"));
@@ -90,7 +90,7 @@ fn monthly_workpaper_filters_currency_and_period_then_renders_typst() {
     assert_eq!(rows[3].get(field("area")), Some("001"));
     assert_eq!(rows[4].get(field("area")), Some("002"));
     assert_eq!(rows[5].get(field("record_type")), Some("grand_total"));
-    assert_eq!(rows[5].get(field("debit_total")), Some("30.00"));
+    assert_eq!(rows[5].get(field("debit_total")), Some("50.00"));
     assert_eq!(rows[5].get(field("credit_total")), Some("17.00"));
 
     if available("typst", &["--version"]) {
