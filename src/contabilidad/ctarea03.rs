@@ -93,7 +93,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
-    let requires_area = column(&headers, "requires_area")?;
+    let requires_area = headers.iter().position(|header| header == "requires_area");
     let mut names = HashMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
@@ -106,13 +106,13 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
         if row[code].is_empty() || row[name].trim().is_empty() {
             return Err(format!("row {row_number}: account code and name are required").into());
         }
-        let requires_area = match row[requires_area].as_ref() {
-            "S" => true,
-            "" | "N" => false,
-            _ => {
+        let requires_area = match requires_area.map(|column| row[column].as_ref()) {
+            Some("S") | None => true,
+            Some("" | "N") => false,
+            Some(_) => {
                 return Err(format!(
-                    "row {}: invalid area setting for account {}",
-                    row_number, &row[code]
+                    "row {row_number}: invalid area setting for account {}",
+                    &row[code]
                 )
                 .into());
             }
