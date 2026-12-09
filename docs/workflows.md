@@ -4171,13 +4171,14 @@ Replace the legacy Excel voucher loader with the CSV template and batch import:
 
 ```sh
 contable comprobantes carga-csv plantilla > voucher-import.csv
+contable tablas-generales emitir CTG.csv S1 > table-s1.csv
 contable comprobantes carga-csv validar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
-  centers.csv annexes.csv document-types.csv areas.csv
+  centers.csv annexes.csv document-types.csv areas.csv table-s1.csv
 contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
   journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
-  document-types.csv areas.csv
+  document-types.csv areas.csv table-s1.csv
 ```
 
 The exported header follows the manual's columns B–AK with CSV field names.
@@ -4195,9 +4196,11 @@ the complete batch passes; auto numbering also writes a new numbering file.
 Output paths must not exist and must differ from every input. The native path
 validates periods, subjournals, accounts, supported annex/document references,
 cost centers, and per-currency balance. Append `areas.csv` when a detail has an
-area; its code is checked against Table 26 and the account's area setting. Table
-S1 and tax-rate catalog validation, legacy import ordering, and exact legacy
-validation parity remain open.
+area; its code is checked against Table 26 and the account's area setting. A
+nonblank `payment_method` must appear in the supplied Table S1 catalog. Tax-rate
+catalog validation, legacy import ordering, and exact legacy validation parity
+remain open. Pass `-` for the area catalog when only a Table S1 catalog is
+supplied.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
