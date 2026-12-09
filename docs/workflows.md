@@ -3746,8 +3746,11 @@ the registrar, which stores it in voucher state. This command accepts manually
 entered withholding and keeps one currency. Use the pension-enabled command
 below for configured calculations and pension postings. Legacy database
 mappings remain open. For PLAME files, use the reviewed monthly input described
-in [Export honorarios to PLAME](honorarios-plame.md). AFP Net file generation
-remains open.
+in [Export honorarios to PLAME](honorarios-plame.md). AFP Net files use the
+independent-worker CSV flow in
+[Export independent honorarios to AFP Net](honorarios-afpnet.md). The historical
+text layout is implemented from the supplied 2015 manual; AFP Net importer
+acceptance remains unverified.
 
 ## Generate an honorarios voucher with pension calculations
 
@@ -3847,7 +3850,10 @@ Rates, thresholds, and account mappings come from CSV. This implements the
 documented calculation choices; historical rounding, USD insurance-cap
 conversion, remaining legacy metadata, and full legacy parity remain
 unverified. The PLAME exporter reads separately reviewed monthly data; see
-[Export honorarios to PLAME](honorarios-plame.md). AFP Net export remains open.
+[Export honorarios to PLAME](honorarios-plame.md). AFP Net contributions are
+maintained separately through
+[the AFP Net independent-worker workflow](honorarios-afpnet.md); they are not
+derived from these vouchers.
 
 Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:

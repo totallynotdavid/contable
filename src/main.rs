@@ -6542,6 +6542,84 @@ fn main() {
         contabilidad::honorarios::inicializar(io::stdout().lock())
     } else if args.len() == 4
         && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "inicializar"
+    {
+        contabilidad::ctcuafp01::inicializar(io::stdout().lock())
+    } else if args.len() == 5
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "listar"
+    {
+        contabilidad::ctcuafp01::listar(Path::new(&args[4]), None, io::stdout().lock())
+    } else if args.len() == 6
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "listar"
+    {
+        contabilidad::ctcuafp01::listar(
+            Path::new(&args[4]),
+            Some(&args[5].to_string_lossy()),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "consultar"
+    {
+        contabilidad::ctcuafp01::consultar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "agregar"
+    {
+        contabilidad::ctcuafp01::agregar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "modificar"
+    {
+        contabilidad::ctcuafp01::modificar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "eliminar"
+    {
+        contabilidad::ctcuafp01::eliminar(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "honorarios"
+        && args[2] == "afpnet"
+        && args[3] == "generar"
+    {
+        contabilidad::ctcuafp01::generar(
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 4
+        && args[1] == "honorarios"
         && args[2] == "plame"
         && args[3] == "inicializar"
     {
@@ -8872,6 +8950,9 @@ fn main() {
         );
         eprintln!(
             "       contable honorarios plame inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable honorarios afpnet inicializar | listar RECORDS.csv [YYYYMM] | consultar RECORDS.csv YYYYMM EMPLOYEE_CODE | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv YYYYMM EMPLOYEE_CODE ENTRY.csv | eliminar RECORDS.csv YYYYMM EMPLOYEE_CODE | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
         );
         eprintln!(
             "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
