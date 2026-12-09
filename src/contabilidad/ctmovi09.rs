@@ -511,6 +511,22 @@ fn generar_modo_con_entradas(
     if !document_types.contains_key(&document_type) {
         return Err(format!("document type {document_type} is missing from Table 06").into());
     }
+    if !settings["detraction_account"].is_empty() {
+        let detraction_account = account_settings
+            .get(&settings["detraction_account"])
+            .ok_or_else(|| {
+                format!(
+                    "unknown detraction account {}",
+                    settings["detraction_account"]
+                )
+            })?;
+        if detraction_account.kind == "X" {
+            return Err("detraction account cannot be a title account".into());
+        }
+        if !document_types.contains_key("DR") {
+            return Err("detraction document DR is missing from Table 06".into());
+        }
+    }
     let subjournal_names = subdiarios::load_names(subjournals_path)?;
     if !subjournal_names.contains_key(&subjournal) {
         return Err(format!("subjournal {subjournal} is missing from Table 02").into());
