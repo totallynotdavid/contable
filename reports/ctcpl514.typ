@@ -33,6 +33,9 @@
     panic("CTCPL514 row has an invalid period or state")
   }
   if not (row.at(25) in ("PEN", "USD")) { panic("Invalid CTCPL514 currency " + row.at(25)) }
+  if row.at(26).match(regex("^[0-9][.][0-9]{3}$")) == none or row.at(26) == "0.000" {
+    panic("Invalid CTCPL514 exchange rate " + row.at(26))
+  }
   for index in range(12, 25) {
     if row.at(index).match(amount-pattern) == none {
       panic("Invalid CTCPL514 amount " + row.at(index))
@@ -61,17 +64,17 @@
   align(center)[No hay comprobantes compatibles para el periodo seleccionado.]
 } else {
   table(
-    columns: (0.65fr, 0.8fr, 0.35fr, 0.5fr, 0.65fr, 0.4fr, 0.35fr, 1.2fr, 0.6fr, 0.65fr, 0.6fr, 0.6fr, 0.6fr, 0.5fr, 0.6fr, 0.6fr, 0.75fr, 0.4fr),
-    align: (left, left, left, left, left, center, left, left, right, right, right, right, right, right, right, right, right, center),
+    columns: (0.65fr, 0.8fr, 0.35fr, 0.5fr, 0.65fr, 0.4fr, 0.55fr, 0.35fr, 1.2fr, 0.6fr, 0.65fr, 0.6fr, 0.6fr, 0.6fr, 0.5fr, 0.6fr, 0.6fr, 0.75fr, 0.4fr),
+    align: (left, left, left, left, left, center, right, left, left, right, right, right, right, right, right, right, right, right, center),
     stroke: none,
     table.header(repeat: true,
       [*Periodo*], [*Emisión*], [*Tipo*], [*Serie*], [*Número*], [*Moneda*],
-      [*Tipo ID*], [*Cliente*], [*Exportación*], [*Base afecta*], [*Descuento*],
+      [*T/C*], [*Tipo ID*], [*Cliente*], [*Exportación*], [*Base afecta*], [*Descuento*],
       [*Inafecta*], [*IGV*], [*ISC*], [*ICBPER*], [*Otros impuestos*],
       [*Total*], [*Estado*],
     ),
     ..detail-rows.map(row => (
-      row.at(0), row.at(3), row.at(5), row.at(6), row.at(7), row.at(25),
+      row.at(0), row.at(3), row.at(5), row.at(6), row.at(7), row.at(25), row.at(26),
       row.at(9) + " " + row.at(10), row.at(11), row.at(12), row.at(13),
       row.at(14), row.at(18), row.at(15), row.at(19), row.at(22), row.at(23),
       row.at(24), row.at(34),
