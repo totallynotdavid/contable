@@ -6674,13 +6674,14 @@ Use `N` to omit the extended company name. Optional reference catalogs follow
 `--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-`.
 
 The recovered CTMAYO02 handler orders detail by account, subjournal, and
-voucher, and excludes subjournal `00` from detail. The CSV port follows those
-choices. The recovered handler also reads legacy account-balance fields that
-the native journal CSV does not contain, so this interim report starts its
-running balance at zero. Opening-balance calculations and exact printed layout
-remain unverified; the report marks parity partial. The extended company name
-is supplied to Typst because a native company profile is not yet represented
-in the CSV data model.
+voucher, and excludes subjournal `00` from detail. The CSV port uses the
+selected year's `00` debit and credit rows as each account's opening balance;
+subjournal `92` remains a movement. Keep each journal file to one accounting
+year. The report carries opening amounts into account and general totals and
+marks parity partial because equivalence to the legacy account accumulators,
+their signs, and the printed layout remains unverified. The extended company
+name is supplied to Typst because a native company profile is not yet
+represented in the CSV data model.
 
 ## Emit the bimonetary Libro Mayor
 

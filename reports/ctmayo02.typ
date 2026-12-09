@@ -56,6 +56,19 @@
           panic("Invalid CTMAYO02 amount in " + field)
         }
       }
+    } else if kind == "opening_balance" {
+      if (
+        row.at(index("account")) == ""
+        or row.at(index("account_name")) == ""
+        or row.at(index("date")) != ""
+        or row.at(index("subjournal")) != "00"
+        or row.at(index("voucher")) != ""
+      ) { panic("Invalid CTMAYO02 opening balance identity") }
+      for field in ("debit", "credit", "balance") {
+        if row.at(index(field)).match(amount-pattern) == none {
+          panic("Invalid CTMAYO02 amount in " + field)
+        }
+      }
     } else if kind == "account_total" or kind == "general_total" {
       for field in ("debit", "credit", "balance") {
         if row.at(index(field)).match(amount-pattern) == none {
@@ -69,7 +82,10 @@
   }
 }
 #if criteria == none { panic("Missing CTMAYO02 criteria") }
-#let movements = report-rows.filter(row => row.at(index("record_type")) == "movement")
+#let activity = report-rows.filter(row => {
+  let kind = row.at(index("record_type"))
+  kind == "movement" or kind == "opening_balance"
+})
 #let currency = criteria.at(index("currency"))
 #let extended = criteria.at(index("print_extended_company")) == "S"
 #let company = if extended {
@@ -86,10 +102,10 @@
 #align(center)[#currency · Cuentas: #criteria.at(index("account_start")) a #criteria.at(index("account_end"))]
 #align(center)[Glosa: #criteria.at(index("glosa"))]
 #v(6pt)
-#text(fill: red)[Paridad parcial: el saldo inicial recuperado de las tablas de CONCAR no está representado por el diario CSV; el saldo mostrado comienza en cero. Orden y presentación requieren comparación con resultados legados.]
+#text(fill: red)[Paridad parcial: el saldo inicial se deriva de los asientos del subdiario 00 del mismo año. La equivalencia con los acumuladores de cuenta de CONCAR, los signos y la presentación requiere comparación con resultados legados.]
 #v(8pt)
-#if movements.len() == 0 {
-  align(center)[No hay movimientos para la selección indicada.]
+#if activity.len() == 0 {
+  align(center)[No hay saldos iniciales ni movimientos para la selección indicada.]
 } else {
   table(
     columns: (0.7fr, 0.7fr, 0.9fr, 1fr, 0.6fr, 0.55fr, 1.4fr, 0.75fr, 0.75fr, 0.8fr),
@@ -101,6 +117,7 @@
     ),
     ..report-rows.map(row => (
       if row.at(index("record_type")) == "movement" { "Movimiento" }
+      else if row.at(index("record_type")) == "opening_balance" { "Saldo inicial" }
       else if row.at(index("record_type")) == "account_total" { "Total cuenta" }
       else { "Total general" },
       row.at(index("account")),
