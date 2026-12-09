@@ -14,6 +14,7 @@ const SUBJOURNAL_COLUMNS: [&str; 4] = [
     "external_purchase",
 ];
 const UNAFFECTED_COLUMNS: [&str; 1] = ["account"];
+const NORMAL_RECALCULATION_CAP: i128 = 1_000;
 const JOURNAL_COLUMNS: [&str; 32] = [
     "date",
     "subjournal",
@@ -90,6 +91,7 @@ type DocumentKey = (String, String, String, String, String, String);
 #[derive(Clone, Copy)]
 enum Recalculation {
     SinRecalculo,
+    Normal,
     Ajustado { max_adjustment: i128 },
 }
 
@@ -100,6 +102,8 @@ impl Recalculation {
             ("sin-recalculo", Some(_)) => {
                 Err("sin-recalculo does not accept CENTAVOS_AJUSTE".into())
             }
+            ("normal", None) => Ok(Self::Normal),
+            ("normal", Some(_)) => Err("normal does not accept CENTAVOS_AJUSTE".into()),
             ("ajustado", Some(value)) => {
                 let max_adjustment = cents(value)?;
                 if max_adjustment < 0 {
@@ -108,14 +112,14 @@ impl Recalculation {
                 Ok(Self::Ajustado { max_adjustment })
             }
             ("ajustado", None) => Err("ajustado requires CENTAVOS_AJUSTE".into()),
-            ("normal", _) => Err("normal recalculation remains unimplemented".into()),
-            _ => Err("recalculation must be sin-recalculo or ajustado".into()),
+            _ => Err("recalculation must be normal, sin-recalculo, or ajustado".into()),
         }
     }
 
     fn label(self) -> String {
         match self {
             Self::SinRecalculo => "sin-recalculo".to_owned(),
+            Self::Normal => "normal".to_owned(),
             Self::Ajustado { max_adjustment } => {
                 format!("ajustado:{}", money(max_adjustment))
             }
@@ -123,8 +127,10 @@ impl Recalculation {
     }
 
     fn apply(self, amounts: &mut MontosCompra) -> Result<(), Box<dyn Error>> {
-        let Self::Ajustado { max_adjustment } = self else {
-            return Ok(());
+        let max_adjustment = match self {
+            Self::SinRecalculo => return Ok(()),
+            Self::Normal => NORMAL_RECALCULATION_CAP,
+            Self::Ajustado { max_adjustment } => max_adjustment,
         };
         if amounts.unaffected_base <= 0 {
             return Ok(());
