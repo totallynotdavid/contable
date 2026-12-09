@@ -6577,7 +6577,7 @@ fn main() {
         && args[2] == "validar"
         && (args.len() != 15 || args[12] == "--references")
     {
-        contabilidad::asientos_apertura::validar(
+        contabilidad::ctmovi25::validar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -6608,7 +6608,7 @@ fn main() {
         let cost_centers = args.get(12).and_then(|_| optional_path(&args, 12));
         let annexes = references.and_then(|index| optional_path(&args, index + 1));
         let document_types = references.and_then(|index| optional_path(&args, index + 2));
-        contabilidad::asientos_apertura::generar(
+        contabilidad::ctmovi25::generar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),

@@ -658,9 +658,10 @@ legacy aggregation or line ordering. `X` operation sequences are not
 generated. Its `verificar-saldos` command checks for nonzero MN or US balances
 from account code `60` onward after definitive December consolidation, as
 required by manual §5.14.4 step 7.
-[asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) validates the
-documented prerequisites for an opening entry. It requires prior-year journal
-data and checks prior December's
+[ctmovi25.rs](../src/contabilidad/ctmovi25.rs) implements the documented
+opening-entry workflow mapped to legacy CTMOVI25 by recovered menu strings.
+It validates the documented prerequisites, requires prior-year journal data,
+and checks prior December's
 definitive consolidation, repeats consolidation checks for every month with
 records through December, checks account-code continuity, and requires an open
 target month. It rejects nonzero closing balances on accounts outside the
