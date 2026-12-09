@@ -1337,8 +1337,8 @@ sales archive from CTMOVI12 journal metadata. It supports debit-side taxable,
 combines `EXONERADA` and `INAFECTA` in `VT_*INAF`; these values and exports map
 to `VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`. It copies persisted ICBPER amounts
 to the journal currency's `VT_MNICBPER` or `VT_USICBPER` field and validates
-them against the stored total. When a status CSV is supplied, it includes only
-finalized vouchers and verifies their hashes and currency balances. Currency
+them against the stored total. It requires a status CSV, includes only
+finalized vouchers, and verifies their hashes and currency balances. Currency
 conversion, base recalculation, credit documents, and exact legacy output
 remain open.
 [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
