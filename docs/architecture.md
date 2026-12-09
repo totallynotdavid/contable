@@ -995,9 +995,11 @@ glosa, and keeps separate running balances and totals by currency. Its Typst
 report marks legacy sign, order, and layout parity as partial.
 [ctmayo02.rs](../src/contabilidad/ctmayo02.rs) adapts that validated ledger
 selection to the section 7.5.2 single-currency report. It keeps the recovered
-account/subjournal/voucher ordering and excludes opening subjournal `00` rows.
-The native CSV has no matching legacy account-balance fields, so its running
-balance starts at zero and the Typst report marks this gap.
+account/subjournal/voucher ordering, derives each opening row from the selected
+year's subjournal `00` debit and credit rows, and keeps subjournal `92` as a
+movement. It requires one accounting year per journal file and includes opening
+amounts in account and general totals. The Typst report marks equivalence to
+legacy account accumulators, signs, and layout as unverified.
 [ctmayo03.rs](../src/contabilidad/ctmayo03.rs) emits the section 7.5.4
 December movement by account and annex. It groups each selected account-annex
 pair, keeps MN and US balances separate, and includes journal document fields.
