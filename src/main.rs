@@ -2839,7 +2839,7 @@ fn emitir_ctregv17(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 
 fn emitir_ctregv18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 9 {
-        return Err("usage: contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-5) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY".into());
+        return Err("usage: contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-6) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY".into());
     }
     contabilidad::ctregv18::emitir(
         Path::new(&args[2]),
@@ -8346,7 +8346,7 @@ fn main() {
             "       contable ctregv17 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
         eprintln!(
-            "       contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-5) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY"
+            "       contable ctregv18 SALES_REGISTER.csv YYYY-MM ORDER(1-6) TOTAL_BY_DATE(S|N) PRINT_VOUCHER_NUMBER(S|N) PRINT_DATETIME(S|N) COMPANY"
         );
         eprintln!(
             "       contable ctregv20 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) COMPANY"
