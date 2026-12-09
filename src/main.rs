@@ -3261,6 +3261,22 @@ fn ejecutar_ctdetr01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     Ok(())
 }
 
+fn ejecutar_ctback01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match args.get(2).and_then(|command| command.to_str()) {
+        Some("crear") if args.len() == 5 => contabilidad::ctback01::crear(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        Some("verificar") if args.len() == 4 => {
+            contabilidad::ctback01::verificar(Path::new(&args[3]), io::stdout().lock())
+        }
+        _ => Err(
+            "usage: contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip".into(),
+        ),
+    }
+}
+
 fn ejecutar_transferir_configuracion(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -8508,6 +8524,8 @@ fn main() {
         ejecutar_ctmovi45(&args)
     } else if args.get(1).is_some_and(|command| command == "ctdetr01") {
         ejecutar_ctdetr01(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctback01") {
+        ejecutar_ctback01(&args)
     } else if args
         .get(1)
         .is_some_and(|command| command == "transferir-configuracion")
@@ -9204,6 +9222,7 @@ fn main() {
         eprintln!(
             "       contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
         );
+        eprintln!("       contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip");
         eprintln!(
             "       contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR | cargar BUNDLE_DIR NEW_DATASET_DIR"
         );
