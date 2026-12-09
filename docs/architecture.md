@@ -738,11 +738,15 @@ voucher or claim parity with the legacy print action.
 [asientos_fasb52.rs](../src/contabilidad/asientos_fasb52.rs) imports and
 maintains Table 58 settings, then calculates month-end adjustment candidates
 from finalized balances, the configured reference currency, and the UZ close
-rate. Its signed balances and
-cent rounding are native rules; it does not select gain/loss postings or
-register vouchers. [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders
-the candidate CSV for review and validates its report fields; visual parity
-with the legacy print step is unverified.
+rate. Its `generar-asiento` path recalculates those candidates, checks Table 02
+and unused voucher numbers, and writes a separate bimonetary registration CSV
+for each currency with adjustments. The candidate's adjustment sign sets the
+account side; the configured XGA/XGP counter account is selected by account
+type and signed reference balance. That account mapping and the calculation's
+signed balances and cent rounding are native rules, not confirmed legacy
+behavior. The output remains a draft for the shared voucher registration path.
+[ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders the candidate CSV for
+review; legacy calculation, posting, and print parity remain unverified.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. The manual says this table and
 inflation adjustment are out of use; no adjustment calculation is implemented.
