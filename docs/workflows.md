@@ -4171,14 +4171,14 @@ Replace the legacy Excel voucher loader with the CSV template and batch import:
 
 ```sh
 contable comprobantes carga-csv plantilla > voucher-import.csv
-contable tablas-generales emitir CTG.csv S1 > table-s1.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
 contable comprobantes carga-csv validar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
-  centers.csv annexes.csv document-types.csv areas.csv table-s1.csv
+  centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
 contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
   journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
-  document-types.csv areas.csv table-s1.csv
+  document-types.csv areas.csv general-tables.csv
 ```
 
 The exported header follows the manual's columns B–AK with CSV field names.
@@ -4197,10 +4197,12 @@ Output paths must not exist and must differ from every input. The native path
 validates periods, subjournals, accounts, supported annex/document references,
 cost centers, and per-currency balance. Append `areas.csv` when a detail has an
 area; its code is checked against Table 26 and the account's area setting. A
-nonblank `payment_method` must appear in the supplied Table S1 catalog. Tax-rate
-catalog validation, legacy import ordering, and exact legacy validation parity
-remain open. Pass `-` for the area catalog when only a Table S1 catalog is
-supplied.
+nonblank `payment_method` must appear in Table S1. Tax-rate fields are accepted
+only for accounts configured as Tasa 1 or Tasa 2. A nonblank `tax_rate_type`
+must appear in Table 28 for Tasa 1 or Table 29 for Tasa 2. The numeric rate is
+checked against the documented range but is not compared with the table
+description. Legacy import ordering and exact legacy validation parity remain
+open. Pass `-` for the area catalog when only general tables are supplied.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:

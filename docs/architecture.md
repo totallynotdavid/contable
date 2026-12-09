@@ -403,8 +403,10 @@ and optional numbering files. It supports retained or generated voucher
 numbers and the existing M/V/C/F rate conversion path. The legacy sheet omits
 the buy/sell side for F conversion, so the CSV adds an explicit selection field;
 when an area is supplied, its account setting and Table 26 code are validated
-against the optional area catalog. Table S1 membership is also checked when its
-catalog is supplied. Tax-rate checks and exact import parity remain partial. The
+against the optional area catalog. A supplied general-table catalog validates
+payment methods against Table S1, and tax-rate fields against the account's Tasa
+1 or Tasa 2 setting and Table 28 or 29. Numeric rates are range-checked but not
+matched to the catalog description. Exact import parity remains partial. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and
