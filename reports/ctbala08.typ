@@ -10,7 +10,7 @@
 #let expected = (
   "record_type", "parity", "month", "account_start", "account_end", "currency",
   "subtotal_option", "spacing", "account", "name", "account_type", "level",
-  "debit", "credit", "debit_balance", "credit_balance",
+  "debit", "credit", "debit_balance", "credit_balance", "extended_company_name",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
   panic("CSV columns do not match the CTBALA08 contract")
@@ -49,6 +49,9 @@
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1.2cm, y: 1.3cm))
 #set text(size: 8pt)
 #align(center)[#text(size: 15pt, weight: "bold")[#report-title]]
+#if criteria.at(16) not in ("", "-") {
+  align(center)[#criteria.at(16)]
+}
 #align(center)[Mes #criteria.at(2) · Moneda #criteria.at(5) · Cuentas #criteria.at(3)–#criteria.at(4)]
 #align(center)[Subtotales: #criteria.at(6)]
 #v(6pt)

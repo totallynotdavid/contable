@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 16] = [
+const HEADERS: [&str; 17] = [
     "record_type",
     "parity",
     "month",
@@ -27,6 +27,7 @@ const HEADERS: [&str; 16] = [
     "credit",
     "debit_balance",
     "credit_balance",
+    "extended_company_name",
 ];
 
 #[derive(Clone, Copy)]
@@ -37,6 +38,7 @@ pub struct Selection<'a> {
     pub currency: &'a str,
     pub subtotal: &'a str,
     pub spacing: &'a str,
+    pub extended_company_name: &'a str,
 }
 
 #[derive(Default)]
@@ -129,6 +131,9 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
     }
     if !matches!(selection.spacing, "1" | "2") {
         return Err("spacing must be 1 or 2 lines".into());
+    }
+    if selection.extended_company_name != "-" && selection.extended_company_name.trim().is_empty() {
+        return Err("extended company name cannot be empty".into());
     }
     for (label, value) in [
         ("account start", selection.account_start),
@@ -324,5 +329,6 @@ fn record(
     row[13] = money(totals.credit);
     row[14] = money(debit_balance);
     row[15] = money(credit_balance);
+    row[16] = selection.extended_company_name.to_owned();
     Ok(row)
 }

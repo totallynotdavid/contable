@@ -4748,33 +4748,48 @@ fn emitir_balance_comprobacion_nivel(
 }
 
 fn emitir_ctbala08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let cost_centers = (args.len() >= 14)
-        .then(|| optional_path(args, 13))
+    let (base_args, extended_company_name) = match args
+        .iter()
+        .position(|argument| argument == "--company-name")
+    {
+        Some(index) if index >= 13 && index + 2 == args.len() => (
+            &args[..index],
+            args[index + 1].to_string_lossy().into_owned(),
+        ),
+        Some(_) => return Err("--company-name needs a value as the final option".into()),
+        None => (args, "-".to_owned()),
+    };
+    if !matches!(base_args.len(), 13 | 14 | 17) {
+        return Err("invalid CTBALA08 arguments".into());
+    }
+    let cost_centers = (base_args.len() >= 14)
+        .then(|| optional_path(base_args, 13))
         .flatten();
-    let (annexes, document_types) = if args.len() == 17 {
-        if args[14] != "--references" {
+    let (annexes, document_types) = if base_args.len() == 17 {
+        if base_args[14] != "--references" {
             return Err("CTBALA08 reference catalogs must follow --references".into());
         }
-        (optional_path(args, 15), optional_path(args, 16))
+        (optional_path(base_args, 15), optional_path(base_args, 16))
     } else {
         (None, None)
     };
     contabilidad::ctbala08::emitir(
-        Path::new(&args[2]),
-        Path::new(&args[3]),
-        Path::new(&args[4]),
-        Path::new(&args[5]),
-        Path::new(&args[6]),
+        Path::new(&base_args[2]),
+        Path::new(&base_args[3]),
+        Path::new(&base_args[4]),
+        Path::new(&base_args[5]),
+        Path::new(&base_args[6]),
         cost_centers,
         annexes,
         document_types,
         contabilidad::ctbala08::Selection {
-            month: &args[7].to_string_lossy(),
-            account_start: &args[8].to_string_lossy(),
-            account_end: &args[9].to_string_lossy(),
-            currency: &args[10].to_string_lossy(),
-            subtotal: &args[11].to_string_lossy(),
-            spacing: &args[12].to_string_lossy(),
+            month: &base_args[7].to_string_lossy(),
+            account_start: &base_args[8].to_string_lossy(),
+            account_end: &base_args[9].to_string_lossy(),
+            currency: &base_args[10].to_string_lossy(),
+            subtotal: &base_args[11].to_string_lossy(),
+            spacing: &base_args[12].to_string_lossy(),
+            extended_company_name: &extended_company_name,
         },
         io::stdout().lock(),
     )
@@ -5307,7 +5322,7 @@ const CTCUEN04_USAGE: &str =
     "contable ctcuen04 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
-const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
 const CTCOBR80_USAGE: &str = "contable ctcobr80 CTANAR.csv ACCOUNTS.csv ANNEXES.csv YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2";
 const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ANNEX_LIMIT INCLUDE_DOCUMENTS(S|N) OPENING_AMOUNTS(S|N) PRINT_DATE(S|N) COMPANY EXTENDED_COMPANY|- EXTENDED(S|N) COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
@@ -8349,7 +8364,7 @@ fn main() {
         emitir_balance_comprobacion_nivel(&args)
     } else if args.len() == 11 && args[1] == "ctcobr80" {
         emitir_ctcobr80(&args)
-    } else if matches!(args.len(), 13 | 14 | 17) && args[1] == "ctbala08" {
+    } else if matches!(args.len(), 13 | 14 | 15 | 16 | 17 | 19) && args[1] == "ctbala08" {
         emitir_ctbala08(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
