@@ -1,20 +1,29 @@
 use std::{
     fs,
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
+
 fn temp_dir() -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "contable-conciliacion-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    loop {
+        let path = std::env::temp_dir().join(format!(
+            "contable-conciliacion-{}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+            NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("cannot create temp dir {}: {error}", path.display()),
+        }
+    }
 }
 
 fn verify_statement_files(dir: &std::path::Path, statements: &str, movements: &str) -> Output {
