@@ -49,28 +49,29 @@
 ]
 #v(5pt)
 #block(fill: rgb("#fff1c2"), inset: 7pt)[
-  *Revisión parcial.* Incluye facturas 01 en MN desde el archivo CTREGV11 y
-  adiciones CTCPL510 con estado 8 o 9 y periodo anterior. La identidad del
-  cliente de cada adición se toma de su documento y secuencia coincidentes en
-  CTREGV11. Otros comprobantes del archivo y la paridad con CONCAR siguen sin
-  verificarse.
+  *Revisión parcial.* Incluye facturas 01 en MN con bases gravadas, de
+  exportación e inafectas desde CTREGV11, además de adiciones CTCPL510 con
+  estado 8 o 9 y periodo anterior. La identidad del cliente de cada adición se
+  toma de su documento y secuencia coincidentes en CTREGV11. Otros comprobantes,
+  descuentos y la paridad con CONCAR siguen sin verificarse.
 ]
 #v(5pt)
 #if detail-rows.len() == 0 {
   align(center)[No hay comprobantes compatibles para el periodo seleccionado.]
 } else {
   table(
-    columns: (0.65fr, 0.8fr, 0.35fr, 0.5fr, 0.65fr, 0.4fr, 0.35fr, 1.2fr, 0.65fr, 0.6fr, 0.6fr, 0.6fr, 0.75fr, 0.4fr),
-    align: (left, left, left, left, left, center, left, left, right, right, right, right, right, center),
+    columns: (0.65fr, 0.8fr, 0.35fr, 0.5fr, 0.65fr, 0.4fr, 0.35fr, 1.2fr, 0.6fr, 0.65fr, 0.6fr, 0.6fr, 0.5fr, 0.6fr, 0.75fr, 0.4fr),
+    align: (left, left, left, left, left, center, left, left, right, right, right, right, right, right, right, center),
     stroke: none,
     table.header(repeat: true,
       [*Periodo*], [*Emisión*], [*Tipo*], [*Serie*], [*Número*], [*Moneda*],
-      [*Tipo ID*], [*Cliente*], [*Base afecta*], [*IGV*], [*ISC*], [*ICBPER*], [*Total*], [*Estado*],
+      [*Tipo ID*], [*Cliente*], [*Exportación*], [*Base afecta*], [*Inafecta*],
+      [*IGV*], [*ISC*], [*ICBPER*], [*Total*], [*Estado*],
     ),
     ..detail-rows.map(row => (
       row.at(0), row.at(3), row.at(5), row.at(6), row.at(7), row.at(25),
-      row.at(9) + " " + row.at(10), row.at(11), row.at(13), row.at(15),
-      row.at(19), row.at(22), row.at(24), row.at(34),
+      row.at(9) + " " + row.at(10), row.at(11), row.at(12), row.at(13),
+      row.at(18), row.at(15), row.at(19), row.at(22), row.at(24), row.at(34),
     )).flatten(),
   )
 }
