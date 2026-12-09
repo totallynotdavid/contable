@@ -4380,7 +4380,10 @@ contable comprobantes registrar-auto periods.csv states.csv journal.csv \
 CTCOPI07 owns voucher copying. `comprobantes copiar` remains an alias. The
 source key includes its date, subjournal, and voucher number. The copy keeps
 every source detail and currency amount, retains the subjournal, changes the
-voucher date, and sets `voucher` to `AUTO`. Pass an optional header
+voucher date, and sets `voucher` to `AUTO`. It accepts either a
+`currency,amount` source journal or a bimonetary `mn_amount,us_amount` journal;
+when the latter has per-line conversion fields, it preserves all four. It
+checks debit and credit totals separately for each currency. Pass an optional header
 description to add `voucher_description` metadata; registration stores it in
 the voucher state's `description` column. The description can contain at most
 40 characters. The command rejects a source whose amounts do not balance
