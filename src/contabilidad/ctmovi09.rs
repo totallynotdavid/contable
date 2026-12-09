@@ -18,7 +18,19 @@ const PURCHASE_SUBJOURNALS: [&str; 4] = [
     "pdb_destination",
     "external_purchase",
 ];
-const PURCHASE_SETTINGS: [&str; 7] = [
+const PURCHASE_SETTINGS: [&str; 10] = [
+    "generic_supplier",
+    "isc_account",
+    "igv_account",
+    "igv_rate",
+    "cash_igv_account",
+    "reference_annex",
+    "perception_account",
+    "detraction_account",
+    "detraction_document",
+    "detraction_minimum",
+];
+const LEGACY_PURCHASE_SETTINGS: [&str; 7] = [
     "generic_supplier",
     "isc_account",
     "igv_account",
@@ -423,11 +435,7 @@ fn generar_modo_con_entradas(
     unique_keys(&purchase_accounts, "purchase accounts")?;
     unique_keys(&purchase_documents, "purchase document types")?;
     unique_keys(&purchase_subjournals, "purchase subjournals")?;
-    let settings_rows = read_catalog(settings_path, &PURCHASE_SETTINGS)?;
-    if settings_rows.len() != 1 {
-        return Err("purchase settings must contain exactly one row".into());
-    }
-    let settings = map_row(&PURCHASE_SETTINGS, settings_rows[0].clone());
+    let settings = read_purchase_settings(settings_path)?;
     if details.is_empty() {
         return Err("purchase details must contain at least one row".into());
     }
@@ -502,6 +510,22 @@ fn generar_modo_con_entradas(
     let document_types = tipos_documento::load_names(document_types_path, "06")?;
     if !document_types.contains_key(&document_type) {
         return Err(format!("document type {document_type} is missing from Table 06").into());
+    }
+    if !settings["detraction_account"].is_empty() {
+        let detraction_account = account_settings
+            .get(&settings["detraction_account"])
+            .ok_or_else(|| {
+                format!(
+                    "unknown detraction account {}",
+                    settings["detraction_account"]
+                )
+            })?;
+        if detraction_account.kind == "X" {
+            return Err("detraction account cannot be a title account".into());
+        }
+        if !document_types.contains_key("DR") {
+            return Err("detraction document DR is missing from Table 06".into());
+        }
     }
     let subjournal_names = subdiarios::load_names(subjournals_path)?;
     if !subjournal_names.contains_key(&subjournal) {
@@ -627,6 +651,32 @@ fn generar_modo_con_entradas(
     if header["deduction_number"].chars().count() > 20 {
         return Err("deduction_number cannot exceed twenty characters".into());
     }
+    if deduction_amount > total {
+        return Err("deduction_amount cannot exceed total_amount".into());
+    }
+    let detraction_minimum = if settings["detraction_minimum"].is_empty() {
+        0
+    } else {
+        cents(&settings["detraction_minimum"])?
+    };
+    let detraction_amount = if deduction_amount > 0 && deduction_amount >= detraction_minimum {
+        if settings["detraction_account"].is_empty() {
+            return Err("configure the detraction account before posting a detraction".into());
+        }
+        if settings["detraction_document"] != "DR"
+            || !document_types.contains_key(&settings["detraction_document"])
+        {
+            return Err(
+                "configure detraction document DR in Table 06 before posting a detraction".into(),
+            );
+        }
+        if header["deduction_date"].is_empty() {
+            return Err("deduction_date is required when a detraction is posted".into());
+        }
+        deduction_amount
+    } else {
+        0
+    };
     if header["tax_rate_type"].is_empty() && !header["tax_rate"].is_empty() {
         return Err("tax_rate_type is required when tax_rate is supplied".into());
     }
@@ -685,13 +735,35 @@ fn generar_modo_con_entradas(
             "ISC",
         ));
     }
-    generated.push((
-        payable_account.as_str(),
-        payable_side,
-        total,
-        "",
-        "PROVISION",
-    ));
+    let payable_amount = if detraction_amount == 0 {
+        total
+    } else if payable_side == "H" {
+        total
+            .checked_sub(detraction_amount)
+            .ok_or("detraction exceeds payable amount")?
+    } else {
+        total
+            .checked_add(detraction_amount)
+            .ok_or("payable amount overflow")?
+    };
+    if payable_amount > 0 {
+        generated.push((
+            payable_account.as_str(),
+            payable_side,
+            payable_amount,
+            "",
+            "PROVISION",
+        ));
+    }
+    if detraction_amount > 0 {
+        generated.push((
+            settings["detraction_account"].as_str(),
+            "H",
+            detraction_amount,
+            "",
+            "DETRACCION",
+        ));
+    }
 
     let mut sequence = 1usize;
     for (account, side, amount, annex, label) in generated {
@@ -701,6 +773,23 @@ fn generar_modo_con_entradas(
         fields.insert("amount".to_owned(), money(amount));
         fields.insert("annex".to_owned(), annex.to_owned());
         fields.insert("memo".to_owned(), automatic_memo(&header, label));
+        if label == "DETRACCION" {
+            fields.insert(
+                "document_type".to_owned(),
+                settings["detraction_document"].clone(),
+            );
+            fields.insert(
+                "document_number".to_owned(),
+                header["deduction_number"].clone(),
+            );
+            fields.insert("document_date".to_owned(), header["deduction_date"].clone());
+            if account_settings
+                .get(account)
+                .is_some_and(|account| account.annex_type == "P")
+            {
+                fields.insert("annex".to_owned(), provider.clone());
+            }
+        }
         let row = make_line(
             &columns,
             &journal_headers,
@@ -722,7 +811,15 @@ fn generar_modo_con_entradas(
             true,
             false,
         )?;
-        writer.write_record(row)?;
+        if label == "DETRACCION" {
+            let mut row = row;
+            for field in ["document_type", "document_number", "document_date"] {
+                set_required(&columns, &mut row, field, &fields[field])?;
+            }
+            writer.write_record(row)?;
+        } else {
+            writer.write_record(row)?;
+        }
         sequence += 1;
     }
     for detail in &details {
@@ -1153,6 +1250,58 @@ fn automatic_memo(header: &Row, label: &str) -> String {
         format!("{} {label}", header["memo"])
     };
     memo.chars().take(30).collect()
+}
+
+pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy_schema = headers.iter().eq(LEGACY_PURCHASE_SETTINGS.iter().copied());
+    if !legacy_schema && headers.iter().ne(PURCHASE_SETTINGS.iter().copied()) {
+        return Err(format!(
+            "{} columns must be {}",
+            path.display(),
+            PURCHASE_SETTINGS.join(",")
+        )
+        .into());
+    }
+    let mut rows = Vec::new();
+    for record in reader.records() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "{} has a row with the wrong number of columns",
+                path.display()
+            )
+            .into());
+        }
+        let mut row: Vec<_> = record.iter().map(str::to_owned).collect();
+        if legacy_schema {
+            row.extend([String::new(), String::new(), "0.00".to_owned()]);
+        }
+        rows.push(row);
+    }
+    if rows.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+    let settings = map_row(&PURCHASE_SETTINGS, rows.remove(0));
+    let detraction_minimum = if settings["detraction_minimum"].is_empty() {
+        0
+    } else {
+        cents(&settings["detraction_minimum"])?
+    };
+    if detraction_minimum < 0 {
+        return Err("detraction_minimum cannot be negative".into());
+    }
+    if settings["detraction_account"].is_empty() {
+        if !settings["detraction_document"].is_empty() || detraction_minimum != 0 {
+            return Err(
+                "detraction account is required when detraction settings are supplied".into(),
+            );
+        }
+    } else if settings["detraction_document"] != "DR" || settings["detraction_minimum"].is_empty() {
+        return Err("detraction settings require document DR and a minimum amount".into());
+    }
+    Ok(settings)
 }
 
 fn read_catalog(path: &Path, headers: &[&str]) -> Result<Vec<Vec<String>>, Box<dyn Error>> {

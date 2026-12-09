@@ -251,13 +251,14 @@ purchase-provision workflow is implemented in
 [ctmovi09.rs](../src/contabilidad/ctmovi09.rs). The generator joins purchase
 settings to the chart, annex, Table 06, Table 02, cost-center, area, and
 general-table catalogs.
-It prepares one purchase voucher with generated IGV, optional ISC and payable
-rows, plus user-supplied asset or expense rows. It stores purchase-register
-metadata in purchase-prefixed journal columns. Both purchase generators accept
-the manual's M/V/C/F conversion inputs and use the shared converter to emit a
-bimonetary voucher. The native mapping selects daily buy for M and daily sell
-for V. The purchase generators pass the general-table catalog to their shared
-line validator. Legacy calculation and rounding parity remain open.
+It prepares one purchase voucher with generated IGV, optional ISC, payable, and
+configured detraction rows, plus user-supplied asset or expense rows. It stores
+purchase-register metadata in purchase-prefixed journal columns. Both purchase
+generators accept the manual's M/V/C/F conversion inputs and use the shared
+converter to emit a bimonetary voucher. The native mapping selects daily buy
+for M and daily sell for V. The purchase generators pass the general-table
+catalog to their shared line validator. Legacy calculation and rounding parity
+remain open.
 [ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
 implements the partial §5.5 no-credit purchase flow. It folds IGV into
 user-entered cost or expense details and omits a separate IGV posting. It
@@ -270,9 +271,8 @@ taxable, unaffected, IGV, and perception amounts from its document currency to
 the voucher currency using the shared M/V/C/F converter. The journal extension
 retains source currency and applied conversion metadata; register amounts use
 voucher currency. It uses the shared purchase-line validator and still rejects
-mixed document sides in one voucher.
-Deduction postings, exact conversion rounding, and legacy output parity remain
-unverified.
+mixed document sides in one voucher. CTMOVI45 detraction posting, exact
+conversion rounding, and legacy output parity remain unverified.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
 warehouse-entry accounting path. It filters selected warehouse PE item rows by
 supplier and inclusive PE-date range, then delegates purchase, tax, account,
