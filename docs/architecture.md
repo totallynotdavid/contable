@@ -887,9 +887,10 @@ rubrics and area assignments together so deleting a rubric also removes its
 areas. [ctfluj03.rs](../src/contabilidad/ctfluj03.rs) validates finalized
 vouchers through the selected month and groups gross debit/credit by configured
 rubric and activity; [ctfluj03.typ](../reports/ctfluj03.typ) renders the
-workpaper. Rubric `2001` combines the gross P/V/F activity totals; net cash
-change and the opening-cash and inflation rows remain uncalculated. Legacy
-accumulator formulas and printed layouts are still unverified.
+workpaper. Rubric `2001` combines gross P/V/F activity totals. The
+[workflow page](workflows.md#emit-the-cash-flow-report) describes the Table 10
+opening-cash and Table 11 inflation mappings. Net cash signs, the recovered
+`2201G` alias, and printed layouts remain unverified.
 [ctpatn01.rs](../src/contabilidad/ctpatn01.rs) maintains equity statement
 rubrics keyed by rubric and chart account, imports the recovered CTPATN01
 fields, and writes the native CSV configuration. Its audit fields are preserved

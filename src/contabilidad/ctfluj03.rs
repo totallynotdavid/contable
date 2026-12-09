@@ -66,6 +66,15 @@ impl Amounts {
 
 struct Account {
     requires_area: bool,
+    kind: String,
+    balance_sheet_format: String,
+    income_function_format: String,
+}
+
+#[derive(Clone, Copy, Default)]
+struct SpecialAmounts {
+    opening_cash: Amounts,
+    inflation_result: Amounts,
 }
 
 pub fn emitir(
@@ -96,8 +105,17 @@ pub fn emitir(
     let activities = ctfluj01::read_activities(&fs::read(activities_path)?)?;
     let accounts = load_accounts(&fs::read(accounts)?)?;
     validate_flow(&flow, &activities)?;
-    let amounts = accumulate(&fs::read(journal)?, &flow, &accounts, selection)?;
-    write_report(out, &flow, &activities, &amounts, selection)
+    let journal = fs::read(journal)?;
+    let amounts = accumulate(&journal, &flow, &accounts, selection)?;
+    let special_amounts = accumulate_specials(&journal, &accounts, selection)?;
+    write_report(
+        out,
+        &flow,
+        &activities,
+        &amounts,
+        special_amounts,
+        selection,
+    )
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
@@ -155,6 +173,12 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let balance_sheet_format = headers
+        .iter()
+        .position(|header| header == "balance_sheet_format");
+    let income_function_format = headers
+        .iter()
+        .position(|header| header == "income_function_format");
     let mut accounts = HashMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -167,15 +191,21 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
         let account_settings = settings.get(account_code).ok_or_else(|| {
             format!("row {row_number}: missing settings for account {account_code}")
         })?;
-        if accounts
-            .insert(
-                account_code.to_owned(),
-                Account {
-                    requires_area: account_settings.requires_area == "S",
-                },
-            )
-            .is_some()
-        {
+        let account = Account {
+            requires_area: account_settings.requires_area == "S",
+            kind: account_settings.kind.clone(),
+            balance_sheet_format: balance_sheet_format
+                .and_then(|index| row.get(index))
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+            income_function_format: income_function_format
+                .and_then(|index| row.get(index))
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+        };
+        if accounts.insert(account_code.to_owned(), account).is_some() {
             return Err(format!("row {row_number}: duplicate account {account_code}").into());
         }
     }
@@ -304,11 +334,90 @@ fn accumulate(
     Ok(totals)
 }
 
+fn accumulate_specials(
+    journal: &[u8],
+    accounts: &HashMap<String, Account>,
+    selection: Selection<'_>,
+) -> Result<SpecialAmounts, Box<dyn Error>> {
+    let selected_end = month_end(selection.month)?;
+    let selected_start = if selection.basis == "mes" {
+        format!("{}-01", selection.month)
+    } else {
+        format!("{}-01-01", &selection.month[..4])
+    };
+    let opening_date = format!("{}-01-01", &selection.month[..4]);
+    let mut reader = csv::Reader::from_reader(journal);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let account_column = column(&headers, "account")?;
+    let currency = column(&headers, "currency")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut totals = SpecialAmounts::default();
+
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if let Some(index) = deleted_column {
+            if deleted(&row[index])? {
+                continue;
+            }
+        }
+        let row_date = &row[date];
+        if !comprobantes::valid_date(row_date) {
+            return Err(format!("row {row_number}: invalid journal date").into());
+        }
+        if row_date < opening_date.as_str()
+            || row_date > selected_end.as_str()
+            || &row[currency] != selection.currency
+        {
+            continue;
+        }
+        let account_code = &row[account_column];
+        let account = accounts
+            .get(account_code)
+            .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
+        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        if value < 0 {
+            return Err(format!("row {row_number}: amount must not be negative").into());
+        }
+        let movement = match &row[side] {
+            "D" | "+" => Amounts {
+                debit: value,
+                ..Amounts::default()
+            },
+            "H" | "-" => Amounts {
+                credit: value,
+                ..Amounts::default()
+            },
+            value => return Err(format!("row {row_number}: invalid side {value}").into()),
+        };
+
+        if row_date == opening_date
+            && &row[subjournal] == "00"
+            && account.balance_sheet_format == "1101"
+        {
+            totals.opening_cash.add(movement)?;
+        }
+        if row_date >= selected_start.as_str()
+            && account.kind == "G"
+            && account.income_function_format == "1625"
+            && !(row_date == opening_date && &row[subjournal] == "00")
+        {
+            totals.inflation_result.add(movement)?;
+        }
+    }
+    Ok(totals)
+}
+
 fn write_report(
     out: impl Write,
     flow: &ctfluj01::Flow,
     activities: &BTreeMap<String, String>,
     totals: &BTreeMap<String, Amounts>,
+    special_amounts: SpecialAmounts,
     selection: Selection<'_>,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
@@ -335,12 +444,36 @@ fn write_report(
             .map(String::as_str)
             .unwrap_or("");
         let amount = totals.get(&rubric.code).copied().unwrap_or_default();
-        let (record_type, amount, status) = if rubric.code == "2001" {
-            ("special", activity_total, "gross_total")
-        } else if matches!(rubric.code.as_str(), "2101B" | "2101G" | "2201G") {
-            ("special", Amounts::default(), "not_calculated")
+        let (record_type, amount, status, source) = if rubric.code == "2001" {
+            (
+                "special",
+                activity_total,
+                "gross_total",
+                "gross debit and credit",
+            )
+        } else if rubric.code == "2101B" {
+            (
+                "special",
+                special_amounts.opening_cash,
+                "gross_movement",
+                "opening subjournal 00; Table 10 format 1101",
+            )
+        } else if rubric.code == "2101G" {
+            (
+                "special",
+                special_amounts.inflation_result,
+                "gross_movement",
+                "selected period; Table 11 function format 1625",
+            )
+        } else if rubric.code == "2201G" {
+            (
+                "special",
+                Amounts::default(),
+                "not_calculated",
+                "recovered alias; mapping not verified",
+            )
         } else if rubric.code.ends_with("00") {
-            ("rubric", Amounts::default(), "title")
+            ("rubric", Amounts::default(), "title", "title")
         } else if rubric.code.ends_with("99") {
             let prefix = &rubric.code[..rubric.code.len() - 2];
             let mut total = Amounts::default();
@@ -349,9 +482,14 @@ fn write_report(
                     total.add(*amounts)?;
                 }
             }
-            ("group_total", total, "gross_total")
+            (
+                "group_total",
+                total,
+                "gross_total",
+                "gross debit and credit",
+            )
         } else {
-            ("rubric", amount, "gross_movement")
+            ("rubric", amount, "gross_movement", "gross debit and credit")
         };
         writer.write_record([
             record_type.to_owned(),
@@ -380,7 +518,7 @@ fn write_report(
             },
             status.to_owned(),
             "partial".to_owned(),
-            "gross debit and credit".to_owned(),
+            source.to_owned(),
         ])?;
     }
 

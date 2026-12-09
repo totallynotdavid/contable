@@ -158,11 +158,17 @@ choices currently use the same interim Typst layout. The report shows gross
 debit and credit by rubric and activity. The report requires Table 27
 activities P, V, and F. Rubrics ending in `00` are headings; rubrics ending in
 `99` show gross totals for matching detail rubrics. Rubric `2001` shows the
-combined gross debit and credit totals for activities P, V, and F. It does not
-calculate the net change in cash. Opening cash (`2101B`) and the inflation
-result (`2101G`/recovered alias `2201G`) remain blank because their Table 10/11
-mappings and legacy accumulator behavior are not verified. The Typst output
-marks these limits and does not claim legacy calculation or layout parity.
+combined gross debit and credit totals for activities P, V, and F.
+
+`2101B` reads January 1 opening-subjournal rows for chart accounts assigned to
+Table 10 format `1101`. `2101G` reads selected-period movements from Table 11
+function-format `1625` accounts of type `G`; `mes` uses the selected month and
+`acumulado` uses January through that month. The REI calculation excludes the
+January 1 opening-subjournal row, matching the CTGYP03 function-report path.
+The report keeps debit and credit separate. Net-cash signs, the recovered
+`2201G` alias, and the specific CONASEV/3.18 layouts remain unverified. The
+Typst output marks these limits and does not claim full legacy calculation or
+layout parity.
 
 ## Maintain equity statement items
 
