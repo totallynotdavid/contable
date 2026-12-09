@@ -1,4 +1,6 @@
-use crate::contabilidad::{anexos, comprobantes, plan_de_cuentas, subdiarios, tipos_documento};
+use crate::contabilidad::{
+    anexos, comprobantes, plan_de_cuentas, subdiarios, tablas_generales, tipos_documento,
+};
 use crate::vouchers::{cents, column, money};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -178,6 +180,7 @@ pub fn generar_con_conversion(
     header_path: &Path,
     details_path: &Path,
     rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     generar_modo(
@@ -197,6 +200,7 @@ pub fn generar_con_conversion(
         true,
         "ctmovi09",
         rates_path,
+        general_tables_path,
         out,
     )
 }
@@ -216,6 +220,7 @@ pub fn generar_sin_credito_fiscal_con_conversion(
     header_path: &Path,
     details_path: &Path,
     rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     generar_modo(
@@ -235,6 +240,7 @@ pub fn generar_sin_credito_fiscal_con_conversion(
         false,
         "ctmovf09",
         rates_path,
+        general_tables_path,
         out,
     )
 }
@@ -256,6 +262,7 @@ fn generar_modo(
     igv_creditable: bool,
     module_name: &str,
     rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let header = read_purchase_header(header_path)?;
@@ -267,6 +274,11 @@ fn generar_modo(
         rates_path,
     )?;
     let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
+    let general_table_codes = general_tables_path
+        .map(fs::read)
+        .transpose()?
+        .map(|data| tablas_generales::load_code_catalog(&data))
+        .transpose()?;
     let mut generated = Vec::new();
     generar_modo_con_entradas(
         purchase_accounts_path,
@@ -284,6 +296,7 @@ fn generar_modo(
         details,
         igv_creditable,
         module_name,
+        general_table_codes.as_ref(),
         &mut generated,
     )?;
     if let Some(conversion) = conversion {
@@ -356,8 +369,14 @@ pub(crate) fn generar_desde_datos(
     journal_path: &Path,
     header: Row,
     details: Vec<Row>,
+    general_tables_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let general_table_codes = general_tables_path
+        .map(fs::read)
+        .transpose()?
+        .map(|data| tablas_generales::load_code_catalog(&data))
+        .transpose()?;
     generar_modo_con_entradas(
         purchase_accounts_path,
         purchase_documents_path,
@@ -374,6 +393,7 @@ pub(crate) fn generar_desde_datos(
         details,
         true,
         "ctmovi38",
+        general_table_codes.as_ref(),
         out,
     )
 }
@@ -394,6 +414,7 @@ fn generar_modo_con_entradas(
     details: Vec<Row>,
     igv_creditable: bool,
     module_name: &str,
+    general_table_codes: Option<&tablas_generales::CodeCatalog>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
@@ -641,9 +662,10 @@ fn generar_modo_con_entradas(
     ] {
         column(&journal_headers, required)?;
     }
+    let header = header_with_values(header, provider_name, ruc, &settings)?;
+    validate_header_tax_rate_code(&header, general_table_codes)?;
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(&journal_headers)?;
-    let header = header_with_values(header, provider_name, ruc, &settings)?;
     let mut generated = Vec::new();
     if igv_creditable && igv > 0 {
         generated.push((
@@ -688,6 +710,7 @@ fn generar_modo_con_entradas(
             &document_types,
             &cost_centers,
             &areas,
+            general_table_codes,
             &header,
             &fields,
             &date,
@@ -738,6 +761,7 @@ fn generar_modo_con_entradas(
             &document_types,
             &cost_centers,
             &areas,
+            general_table_codes,
             &header,
             detail,
             &date,
@@ -765,6 +789,7 @@ pub(crate) fn make_line(
     bank_document_types: &BTreeMap<String, String>,
     cost_centers: &BTreeMap<String, String>,
     areas: &BTreeMap<String, String>,
+    general_table_codes: Option<&tablas_generales::CodeCatalog>,
     header: &Row,
     detail: &Row,
     date: &str,
@@ -1018,6 +1043,19 @@ pub(crate) fn make_line(
         if tax_rate_type.is_empty() {
             return Err(format!("account {account_code} requires tax_rate_type").into());
         }
+        let table = match account.tax_rate_type.as_str() {
+            "1" => "28",
+            "2" => "29",
+            _ => return Err(format!("invalid tax rate type for account {account_code}").into()),
+        };
+        let codes = general_table_codes
+            .and_then(|tables| tables.get(table))
+            .ok_or_else(|| {
+                format!("tax rate codes require a general-tables CSV containing Table {table}")
+            })?;
+        if !codes.contains(tax_rate_type) {
+            return Err(format!("unknown Table {table} tax rate {tax_rate_type}").into());
+        }
         set_required(columns, &mut row, "tax_rate_type", tax_rate_type)?;
     } else if !generated_line
         && detail
@@ -1049,6 +1087,25 @@ pub(crate) fn make_line(
         set_required(columns, &mut row, target, &header[source])?;
     }
     Ok(row)
+}
+
+fn validate_header_tax_rate_code(
+    header: &Row,
+    general_table_codes: Option<&tablas_generales::CodeCatalog>,
+) -> Result<(), Box<dyn Error>> {
+    let code = header["tax_rate_type"].trim();
+    if code.is_empty() {
+        return Ok(());
+    }
+    let tables = general_table_codes.ok_or(
+        "purchase tax-rate codes require a general-tables CSV containing Table 28 or Table 29",
+    )?;
+    if !tables.get("28").is_some_and(|codes| codes.contains(code))
+        && !tables.get("29").is_some_and(|codes| codes.contains(code))
+    {
+        return Err(format!("unknown Table 28 or Table 29 tax rate {code}").into());
+    }
+    Ok(())
 }
 
 fn header_with_values(

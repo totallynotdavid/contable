@@ -3,7 +3,9 @@ use super::{
     prepare_detail_conversion_schema, split_voucher_metadata, unique_columns, write_new_files,
 };
 use crate::{
-    contabilidad::{areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas},
+    contabilidad::{
+        areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas, tablas_generales,
+    },
     vouchers::cents,
 };
 use std::{
@@ -229,7 +231,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let area_data = sources.areas.map(fs::read).transpose()?;
     let area_catalog = area_data.as_deref().map(areas::load).transpose()?;
     let general_table_data = fs::read(sources.general_tables)?;
-    let general_table_codes = load_general_table_codes(&general_table_data)?;
+    let general_table_codes = tablas_generales::load_code_catalog(&general_table_data)?;
     let mut numbering_data = if numbering == Numbering::Generate {
         Some(if let Some(path) = sources.numbering {
             numeracion_comprobantes::read_or_empty(path)?
@@ -350,44 +352,9 @@ fn validate_areas(
     Ok(())
 }
 
-fn load_general_table_codes(
-    data: &[u8],
-) -> Result<HashMap<String, HashSet<String>>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    if reader.headers()?.iter().ne(["table", "code", "name"]) {
-        return Err("general-table catalog columns must be table,code,name".into());
-    }
-    let mut tables = HashMap::<String, HashSet<String>>::new();
-    for (index, record) in reader.records().enumerate() {
-        let record = record?;
-        if record.len() != 3 {
-            return Err(format!("row {}: invalid general-table catalog row", index + 2).into());
-        }
-        let table = record[0].trim();
-        if !matches!(table, "03" | "S1" | "28" | "29") {
-            continue;
-        }
-        let code = record[1].trim_end();
-        if code.is_empty() {
-            continue;
-        }
-        if code.len() > 8 || code.chars().any(char::is_control) {
-            return Err(format!("row {}: invalid Table {table} code", index + 2).into());
-        }
-        if !tables
-            .entry(table.to_owned())
-            .or_default()
-            .insert(code.to_owned())
-        {
-            return Err(format!("row {}: duplicate Table {table} code {code}", index + 2).into());
-        }
-    }
-    Ok(tables)
-}
-
 fn validate_currency_codes(
     group: &Group,
-    tables: &HashMap<String, HashSet<String>>,
+    tables: &tablas_generales::CodeCatalog,
 ) -> Result<(), Box<dyn Error>> {
     let currencies = tables
         .get("03")
@@ -403,7 +370,7 @@ fn validate_currency_codes(
 
 fn validate_payment_methods(
     group: &Group,
-    tables: &HashMap<String, HashSet<String>>,
+    tables: &tablas_generales::CodeCatalog,
 ) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         let code = &detail[23];
@@ -423,7 +390,7 @@ fn validate_payment_methods(
 fn validate_tax_rate_fields(
     group: &Group,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
-    tables: &HashMap<String, HashSet<String>>,
+    tables: &tablas_generales::CodeCatalog,
 ) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         let code = &detail[32];

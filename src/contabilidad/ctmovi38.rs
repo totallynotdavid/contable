@@ -90,6 +90,7 @@ pub fn generar(
     parts_path: &Path,
     selected_path: &Path,
     rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
     entry_date_start: &str,
     entry_date_end: &str,
     mut out: impl Write,
@@ -147,6 +148,7 @@ pub fn generar(
         journal_path,
         header.clone(),
         details,
+        general_tables_path,
         &mut generated,
     )?;
     let mut referenced = Vec::new();
