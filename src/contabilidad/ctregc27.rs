@@ -87,6 +87,61 @@ type Indexes = HashMap<&'static str, usize>;
 type VoucherKey = (String, String, String);
 type DocumentKey = (String, String, String, String, String, String);
 
+#[derive(Clone, Copy)]
+enum Recalculation {
+    SinRecalculo,
+    Ajustado { max_adjustment: i128 },
+}
+
+impl Recalculation {
+    fn parse(mode: &str, adjustment: Option<&str>) -> Result<Self, Box<dyn Error>> {
+        match (mode, adjustment) {
+            ("sin-recalculo", None) => Ok(Self::SinRecalculo),
+            ("sin-recalculo", Some(_)) => {
+                Err("sin-recalculo does not accept CENTAVOS_AJUSTE".into())
+            }
+            ("ajustado", Some(value)) => {
+                let max_adjustment = cents(value)?;
+                if max_adjustment < 0 {
+                    return Err("CENTAVOS_AJUSTE must not be negative".into());
+                }
+                Ok(Self::Ajustado { max_adjustment })
+            }
+            ("ajustado", None) => Err("ajustado requires CENTAVOS_AJUSTE".into()),
+            ("normal", _) => Err("normal recalculation remains unimplemented".into()),
+            _ => Err("recalculation must be sin-recalculo or ajustado".into()),
+        }
+    }
+
+    fn label(self) -> String {
+        match self {
+            Self::SinRecalculo => "sin-recalculo".to_owned(),
+            Self::Ajustado { max_adjustment } => {
+                format!("ajustado:{}", money(max_adjustment))
+            }
+        }
+    }
+
+    fn apply(self, amounts: &mut MontosCompra) -> Result<(), Box<dyn Error>> {
+        let Self::Ajustado { max_adjustment } = self else {
+            return Ok(());
+        };
+        if amounts.unaffected_base <= 0 {
+            return Ok(());
+        }
+        let transferred = amounts.unaffected_base.min(max_adjustment);
+        amounts.taxable_base = amounts
+            .taxable_base
+            .checked_add(transferred)
+            .ok_or("purchase taxable base overflow")?;
+        amounts.unaffected_base = amounts
+            .unaffected_base
+            .checked_sub(transferred)
+            .ok_or("purchase unaffected base underflow")?;
+        Ok(())
+    }
+}
+
 struct JournalSchema {
     indexes: Indexes,
     field_count: usize,
@@ -135,12 +190,17 @@ impl Compra {
         )
     }
 
-    fn write(&self, month: &str, writer: &mut csv::Writer<Vec<u8>>) -> Result<(), Box<dyn Error>> {
+    fn write(
+        &self,
+        month: &str,
+        recalculation: &str,
+        writer: &mut csv::Writer<Vec<u8>>,
+    ) -> Result<(), Box<dyn Error>> {
         writer.write_record([
             "purchase",
             "partial",
             month,
-            "sin-recalculo",
+            recalculation,
             self.source,
             self.voucher_date.as_str(),
             self.subjournal.as_str(),
@@ -196,18 +256,14 @@ pub fn generar(
     month: &str,
     currency: &str,
     recalculation: &str,
+    adjustment: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
-    if recalculation != "sin-recalculo" {
-        return Err(
-            "CTREGC27 currently supports only sin-recalculo; normal and ajustado remain unimplemented"
-                .into(),
-        );
-    }
+    let recalculation = Recalculation::parse(recalculation, adjustment)?;
 
     let subjournals = leer_subdiarios(subjournals_path)?;
     let unaffected_accounts = leer_cuentas_inafectas(unaffected_accounts_path)?;
@@ -230,8 +286,9 @@ pub fn generar(
         &subjournals,
         &cash_vouchers,
         &unaffected_bases,
+        recalculation,
     )?;
-    escribir_registro(month, &purchases, &mut out)
+    escribir_registro(month, &recalculation.label(), &purchases, &mut out)
 }
 
 fn indexar_journal(data: &[u8]) -> Result<JournalSchema, Box<dyn Error>> {
@@ -331,6 +388,7 @@ fn compras_mes(
     subjournals: &HashMap<String, SubdiarioCompra>,
     cash_vouchers: &HashSet<VoucherKey>,
     unaffected_bases: &BTreeMap<DocumentKey, i128>,
+    recalculation: Recalculation,
 ) -> Result<BTreeMap<DocumentKey, Compra>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     reader.headers()?;
@@ -374,6 +432,7 @@ fn compras_mes(
             purchase_column,
             is_cash,
             unaffected_bases,
+            recalculation,
             row_number,
         )?;
         match purchases.entry(purchase.key()) {
@@ -400,6 +459,7 @@ impl Compra {
         purchase_column: String,
         is_cash: bool,
         unaffected_bases: &BTreeMap<DocumentKey, i128>,
+        recalculation: Recalculation,
         row_number: usize,
     ) -> Result<Self, Box<dyn Error>> {
         if !matches!(&row[indexes["currency"]], "MN" | "US") {
@@ -429,7 +489,7 @@ impl Compra {
         if !due_date.is_empty() && !fecha_valida(&due_date) {
             return Err(format!("row {row_number}: invalid purchase due date").into());
         }
-        let amounts = if is_cash {
+        let mut amounts = if is_cash {
             MontosCompra::contado(row, indexes, row_number)?
         } else {
             let key = document_key(
@@ -447,6 +507,7 @@ impl Compra {
                 row_number,
             )?
         };
+        recalculation.apply(&mut amounts)?;
         Ok(Self {
             source: if is_cash { "contado" } else { "provision" },
             voucher_date: row[indexes["date"]].to_owned(),
@@ -552,13 +613,14 @@ impl MontosCompra {
 
 fn escribir_registro(
     month: &str,
+    recalculation: &str,
     purchases: &BTreeMap<DocumentKey, Compra>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(REGISTER_COLUMNS)?;
     for purchase in purchases.values() {
-        purchase.write(month, &mut writer)?;
+        purchase.write(month, recalculation, &mut writer)?;
     }
     out.write_all(&writer.into_inner()?)?;
     Ok(())
