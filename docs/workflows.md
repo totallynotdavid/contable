@@ -699,11 +699,12 @@ Add voucher dimensions and purchase-register fields to the journal, then
 prepare one voucher from its header and detail CSVs:
 
 ```sh
+contable tablas-generales emitir CTG.csv > general-tables.csv
 contable ctmovi09 preparar-journal journal.csv > journal-purchases.csv
 contable ctmovi09 generar-provision purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv journal-purchases.csv \
-  purchase-header.csv purchase-lines.csv > voucher.csv
+  purchase-header.csv purchase-lines.csv - general-tables.csv > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv \
   journal-purchases.csv voucher.csv accounts.csv numbering.csv \
   journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
@@ -739,18 +740,25 @@ interim contract, so calculation parity remains partial. The generator stores
 RUC, supplier name, document dates, tax amounts, rate, and deduction fields in
 the `purchase_*` journal columns added by `preparar-journal`. It copies
 `account_tax_rate_type` to `tax_rate_type` for a detail account whose chart
-setting requires a rate selection. Rate lookup from Tables 28 and 29 remains
-open. The generator does not post a deduction or calculate IGV from the rate.
+setting requires a rate selection. When a rate code is supplied, the generator
+checks it against the exported Table 28/29 catalog. A detail code must match
+the table selected by the chart account's `tax_rate_type`; the header code must
+appear in either table. The entered numeric rate is not compared with the
+table description. The generator does not post a deduction or calculate IGV
+from the rate. Pass the catalog after the optional conversion-rate file; use
+`-` when conversion rates are not needed. The catalog is optional when the
+header and detail contain no tax-rate codes.
 It checks cost-center and area codes against `centers.csv` and
 `areas.csv`. Voucher registration checks annexes, document references, and
 cost-center requirements again. For conversion, append
 `conversion_type,rate_date,rate_selection,custom_rate` to the 32 purchase-header
 columns. The shared converter maps M to daily buy and V to daily sell, C to
 `custom_rate`, and F to `rate_date` with `rate_selection=buy|sell`. Pass the
-rate CSV as the final argument for M/V/F; C and unconverted vouchers can omit
-it or pass `-`. The output is bimonetary and carries shared conversion
-metadata. The conversion mapping, calculations, and rounding have not been
-compared with a legacy voucher.
+rate CSV immediately before the optional general-table catalog for M/V/F; use
+`-` when the rate file is not needed but the catalog is supplied. C and
+unconverted vouchers can omit the rate file or pass `-`. The output is
+bimonetary and carries shared conversion metadata. The conversion mapping,
+calculations, and rounding have not been compared with a legacy voucher.
 
 Generate a purchase voucher without IGV input credit (§5.5) with CTMOVF09:
 
@@ -759,7 +767,7 @@ contable ctmovf09 preparar-journal journal.csv > journal-prepared.csv
 contable ctmovf09 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv \
-  journal-prepared.csv header.csv details.csv > voucher.csv
+  journal-prepared.csv header.csv details.csv - general-tables.csv > voucher.csv
 ```
 
 Use a purchase subjournal configured for purchase-register column `4`. The
@@ -773,8 +781,9 @@ balance before output is written.
 The manual does not show a CTMOVF09 sample journal or exact ISC posting detail.
 Separate ISC treatment and legacy output parity remain unverified. The
 workflow is partial pending comparison with a usable legacy result. Its
-purchase header supports the same optional M/V/C/F conversion fields and rate
-CSV argument as CTMOVI09.
+purchase header supports the same optional M/V/C/F conversion fields, rate
+CSV, and Table 28/29 catalog as CTMOVI09. The catalog is optional when no
+tax-rate codes are supplied.
 
 ## Account for warehouse entry parts
 
@@ -788,7 +797,7 @@ contable ctmovi38 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv journal-parts.csv \
   purchase-header.csv warehouse-parts.csv selected-parts.csv \
-  2025-01-01 2025-01-31 - > voucher.csv
+  2025-01-01 2025-01-31 - general-tables.csv > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv \
   journal-parts.csv voucher.csv accounts.csv numbering.csv \
   journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
@@ -810,8 +819,11 @@ Use ISO dates. The command includes selected PE rows whose supplier matches the
 purchase header and whose entry date falls within the inclusive range. Each PE
 and item pair must be unique. The selected lines pass through the §5.3 purchase
 generator, so account dimensions and the net, tax, and total amounts must meet
-its rules. The output carries `source_entry_part`, `source_entry_date`, and
-`source_entry_item` on each matching voucher line. A PE already present in
+its rules. It checks selected tax-rate codes against the Table 28/29 catalog.
+Pass the catalog after the optional conversion-rate file; use `-` when
+conversion rates are not needed. The catalog is optional when no tax-rate
+codes are supplied. The output carries `source_entry_part`, `source_entry_date`,
+and `source_entry_item` on each matching voucher line. A PE already present in
 those journal columns cannot be posted again.
 
 This CSV boundary replaces the Windows-only link to Real Systems warehouse
@@ -821,21 +833,23 @@ details remain open; the command does not claim to read SISALM or MODCOM DBFs.
 The optional header columns use the shared voucher conversion rules: M selects
 the daily buy rate and V the daily sell rate on the voucher date, C uses
 `custom_rate`, and F uses `rate_date` with `rate_selection` set to `buy` or
-`sell`. For M, V, and F, pass the rate table path as the final argument; C and
-unconverted vouchers can omit this argument or pass `-`. Converted output uses `mn_amount` and
-`us_amount` and carries the shared conversion metadata. The PE item amounts
-must already be valued; this command does not infer warehouse costing or the
-legacy purchase calculation.
+`sell`. For M, V, and F, pass the rate table immediately before the optional
+general-table catalog; use `-` when the rate table is not needed but the
+catalog is supplied. Converted output uses `mn_amount` and `us_amount` and
+carries the shared conversion metadata. The PE item amounts must already be
+valued; this command does not infer warehouse costing or the legacy purchase
+calculation.
 
 Generate a cash-purchase voucher (§5.4) with CTMOVI45:
 
 ```sh
+contable tablas-generales emitir CTG.csv > general-tables.csv
 contable ctmovi45 preparar-journal journal.csv > journal-prepared.csv
 contable ctmovi45 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv unaffected-accounts.csv purchase-settings.csv \
   accounts.csv annexes.csv document-types.csv subjournals.csv \
   centers.csv areas.csv journal-prepared.csv header.csv purchases.csv \
-  extra-details.csv > voucher.csv
+  extra-details.csv - general-tables.csv > voucher.csv
 ```
 
 `header.csv` has one row:
@@ -858,10 +872,13 @@ header currency is the posting currency; `document_currency` is the source
 currency of that register document. If they match, leave all four conversion
 fields empty. If they differ, select M (daily buy), V (daily sell), C (custom
 rate), or F (buy/sell on `rate_date`). F also requires `rate_selection` to be
-`buy` or `sell`; C uses only `custom_rate`. Append the rate-table CSV as the
-last command argument when any document uses M, V, or F; pass `-` or omit it
-when all documents use C or no conversion. One voucher may include documents
-in either source currency.
+`buy` or `sell`; C uses only `custom_rate`. When any document uses M, V, or F,
+pass the rate-table CSV after the optional details CSV. Pass the general-table
+catalog after the optional rate-table CSV; use `-` when the conversion-rate
+file is not needed. A nonblank `account_tax_rate_type` must match Table 28 or
+29 according to the chart account's tax-rate setting. The catalog is optional
+when no tax-rate codes are supplied. One voucher may include documents in
+either source currency.
 
 Use `-` for blank optional values. `extra-details.csv` has the same columns as
 the §5.3 detail CSV; it may contain only its header when no extra lines are
