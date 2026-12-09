@@ -4365,6 +4365,8 @@ journal and numbering CSVs. Neither command updates voucher state. Use
 both create the pending state row. The optional `voucher_description` value is
 stored as `description`; other extra state fields remain blank.
 
+## Copy vouchers with CTCOPI07
+
 Copy a voucher's detail rows to a new date, then review and register the
 template with automatic numbering:
 
@@ -4397,6 +4399,30 @@ independently by currency. You can edit the template's accounts, annexes,
 centers, document details, and dates before registration. Copying retains the
 source currency amounts and does not apply the manual's currency conversion.
 Registration leaves other extra state fields blank.
+
+To copy a single-currency voucher and apply conversion to its new date, use
+`ctcopi07 copiar-conversion`:
+
+```sh
+contable ctcopi07 copiar-conversion journal.csv 01 000123 2024-12-31 \
+  2025-01-02 MN M rates.csv > voucher-bimonetary.csv
+contable ctcopi07 copiar-conversion journal.csv 01 000123 2024-12-31 \
+  2025-01-02 MN F 2024-12-30 sell rates.csv > voucher-bimonetary.csv
+contable ctcopi07 copiar-conversion journal.csv 01 000123 2024-12-31 \
+  2025-01-02 MN C 3.75 > voucher-bimonetary.csv
+```
+
+The source is selected by its journal date, subjournal, and number; the copy
+uses the supplied new date and receives voucher number `AUTO`. Select `MN` or
+`US` as the source amount for every detail row. The other currency amount must
+be blank or zero on each row. `M` and `V` use the new voucher date's daily buy
+or sell rate. `F` uses an explicit rate date and buy or sell side. `C` uses the
+supplied rate. The command applies the shared voucher conversion rules and
+emits a bimonetary template with conversion
+metadata for registration. It rejects mixed-currency rows and rows with stored
+per-line conversion rates, since applying a whole-voucher conversion would
+replace those rates. The optional voucher description follows the final rate
+argument. The manual's rate formula and exact legacy parity remain unresolved.
 
 Apply repeatable edits to the copied template with
 `contable ctcopi07 reemplazar TEMPLATE.csv CHANGES.csv`. The changes file has
