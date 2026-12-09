@@ -387,6 +387,9 @@ metadata in `sales_*` journal columns. The generator handles named and generic
 customers, document-side configuration, multi-line tax-inclusive Boletas, and
 manual ICBPER amount/account/annex inputs. ICBPER is persisted in
 `sales_icbper_amount` and posted as a separate line.
+When the sales header selects M, V, F, or C conversion, CTMOVI12 passes its
+single-currency voucher through the shared converter. The output carries both
+currency amounts and voucher-level rate metadata for normal registration.
 For Boletas, it splits each taxable account line separately and leaves exempt
 sales types untaxed. Per-line allocation and rounding are native choices; ICBPER
 calculation and account-selection rules are not specified by the manual. The

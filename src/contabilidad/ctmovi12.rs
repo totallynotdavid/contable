@@ -30,7 +30,7 @@ const SALES_SETTINGS: [&str; 6] = [
 ];
 const SALES_ACCOUNTS: [&str; 2] = ["account", "sales_type"];
 const RATE_HEADERS: [&str; 2] = ["code", "rate"];
-const HEADER_FIELDS: [&str; 39] = [
+const HEADER_FIELDS: [&str; 43] = [
     "date",
     "voucher",
     "receivable_account",
@@ -70,8 +70,26 @@ const HEADER_FIELDS: [&str; 39] = [
     "icbper_account",
     "icbper_amount",
     "icbper_annex",
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "custom_rate",
 ];
-const OPTIONAL_HEADER_FIELDS: [&str; 3] = ["icbper_account", "icbper_amount", "icbper_annex"];
+const OPTIONAL_HEADER_FIELDS: [&str; 7] = [
+    "icbper_account",
+    "icbper_amount",
+    "icbper_annex",
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "custom_rate",
+];
+const CONVERSION_HEADER_FIELDS: [&str; 4] = [
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "custom_rate",
+];
 const DETAIL_FIELDS: [&str; 16] = [
     "account",
     "amount",
@@ -172,6 +190,7 @@ pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Erro
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn generar(
     receivable_accounts_path: &Path,
     documents_path: &Path,
@@ -191,6 +210,51 @@ pub fn generar(
     details_path: &Path,
     general_tables_path: Option<&Path>,
     out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    generar_con_conversion(
+        receivable_accounts_path,
+        documents_path,
+        subjournals_path,
+        settings_path,
+        sales_accounts_path,
+        igv_rates_path,
+        isc_rates_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournal_catalog_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header_path,
+        details_path,
+        None,
+        general_tables_path,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar_con_conversion(
+    receivable_accounts_path: &Path,
+    documents_path: &Path,
+    subjournals_path: &Path,
+    settings_path: &Path,
+    sales_accounts_path: &Path,
+    igv_rates_path: &Path,
+    isc_rates_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournal_catalog_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    details_path: &Path,
+    rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
+    mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let receivable_accounts = read_catalog(receivable_accounts_path, &RECEIVABLE_ACCOUNTS)?;
     let sales_documents = read_catalog(documents_path, &SALES_DOCUMENTS)?;
@@ -214,6 +278,17 @@ pub fn generar(
         &HEADER_FIELDS,
         &OPTIONAL_HEADER_FIELDS,
         "sales header",
+    )?;
+    let conversion_type = header["conversion_type"].clone();
+    let rate_date = header["rate_date"].clone();
+    let rate_selection = header["rate_selection"].clone();
+    let custom_rate = header["custom_rate"].clone();
+    let conversion = comprobantes::conversion::seleccionar(
+        &conversion_type,
+        &rate_date,
+        &rate_selection,
+        &custom_rate,
+        rates_path,
     )?;
     let details = read_many(details_path, &DETAIL_FIELDS, "sales details")?;
     let general_table_codes = general_tables_path
@@ -644,12 +719,18 @@ pub fn generar(
         )?;
         output_rows.push(row);
     }
-    let mut writer = csv::Writer::from_writer(out);
+    let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&journal_headers)?;
     for row in output_rows {
         writer.write_record(row)?;
     }
-    writer.flush()?;
+    let generated = writer.into_inner()?;
+    let generated = if let Some(conversion) = conversion {
+        comprobantes::conversion::convertir_journal_bytes(&generated, conversion)?
+    } else {
+        generated
+    };
+    out.write_all(&generated)?;
     Ok(())
 }
 
@@ -958,7 +1039,12 @@ fn read_one(
         .eq(headers[..headers.len() - optional_headers.len()]
             .iter()
             .copied());
-    if !full_header && !legacy_header {
+    let prior_extended_header = actual_headers
+        .iter()
+        .eq(headers[..headers.len() - CONVERSION_HEADER_FIELDS.len()]
+            .iter()
+            .copied());
+    if !full_header && !legacy_header && !prior_extended_header {
         return Err(format!("{label} columns do not match the supported format").into());
     }
     let mut rows = Vec::new();
