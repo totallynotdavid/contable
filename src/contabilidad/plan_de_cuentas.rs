@@ -41,6 +41,55 @@ pub(crate) fn cost_center_enabled(value: &str, account: &str) -> Result<bool, Bo
     }
 }
 
+pub(crate) fn load_area_account_codes(
+    accounts: &[u8],
+) -> Result<Option<HashSet<String>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(accounts);
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    let code = column(&headers, "code")?;
+    let Some(requires_area) = headers.iter().position(|header| header == "requires_area") else {
+        return Ok(None);
+    };
+    let mut seen = HashSet::new();
+    let mut selected = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        let account = row[code].to_owned();
+        if account.is_empty() {
+            return Err(format!("row {row_number}: account code is required").into());
+        }
+        if !seen.insert(account.clone()) {
+            return Err(format!("row {row_number}: duplicate account {account}").into());
+        }
+        match row[requires_area].trim() {
+            "S" => {
+                selected.insert(account);
+            }
+            "" | "N" => {}
+            _ => {
+                return Err(format!(
+                    "row {row_number}: invalid area setting for account {account}"
+                )
+                .into());
+            }
+        }
+    }
+    Ok(Some(selected))
+}
+
 impl AccountSettings {
     fn has_chart_controls(&self) -> bool {
         !self.balance_level.is_empty()
