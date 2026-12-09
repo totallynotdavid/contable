@@ -1007,7 +1007,14 @@ selection and supports principal, movement, or both glosas, plus an optional
 report date.
 [tabla-cierre.typ](../reports/tabla-cierre.typ) renders the configured closing
 rules from the `asientos-cierre listar` output.
-[anexos.typ](../reports/anexos.typ) renders the native annex list.
+[anexos.rs](../src/contabilidad/anexos.rs) owns the native annex and Table 07
+catalogs, with imports from CAN and CAO plus annex maintenance.
+[ctanex06.rs](../src/contabilidad/ctanex06.rs) implements the menu-mapped
+§4.2.2 report's type filter, code/name ordering, spacing, and page-by-type
+selection.
+[ctanex06.typ](../reports/ctanex06.typ) renders the report; legacy page layout
+remains unverified. [anexos.typ](../reports/anexos.typ) renders the native
+annex list.
 [balance-comprobacion.typ](../reports/balance-comprobacion.typ) renders
 consolidated analytical balances.
 [ctbala03.rs](../src/contabilidad/ctbala03.rs) validates the selected
