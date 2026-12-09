@@ -9,6 +9,7 @@ pub(crate) struct Balance {
     pub(crate) source_row: usize,
     pub(crate) account: String,
     pub(crate) account_name: String,
+    pub(crate) account_kind: String,
     pub(crate) annex_type: String,
     pub(crate) annex: String,
     pub(crate) annex_name: String,
@@ -59,6 +60,25 @@ pub(crate) fn load_for_annex_type(
     )
 }
 
+pub(crate) fn load_for_ctcobr80(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    account_start: Option<&str>,
+    account_end: Option<&str>,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
+    validate_account_range(account_start, account_end)?;
+    load_rows(
+        balances_path,
+        accounts_path,
+        annexes_path,
+        None,
+        None,
+        account_start,
+        account_end,
+    )
+}
+
 fn load_filtered(
     balances_path: &Path,
     accounts_path: &Path,
@@ -68,27 +88,54 @@ fn load_filtered(
     account_start: &str,
     account_end: &str,
 ) -> Result<Vec<Balance>, Box<dyn Error>> {
-    if account_start.is_empty()
-        || account_end.is_empty()
-        || account_start.len() > 8
-        || account_end.len() > 8
-        || account_start > account_end
-    {
-        return Err(
-            "account range must be ordered and use codes of at most eight characters".into(),
-        );
-    }
+    validate_account_range(Some(account_start), Some(account_end))?;
+    load_rows(
+        balances_path,
+        accounts_path,
+        annexes_path,
+        level,
+        selected_annex_type,
+        Some(account_start),
+        Some(account_end),
+    )
+}
 
+fn validate_account_range(
+    account_start: Option<&str>,
+    account_end: Option<&str>,
+) -> Result<(), Box<dyn Error>> {
+    for value in [account_start, account_end].into_iter().flatten() {
+        if value.is_empty() || value.len() > 8 {
+            return Err("account range must use codes of one to eight characters".into());
+        }
+    }
+    if let (Some(start), Some(end)) = (account_start, account_end)
+        && start > end
+    {
+        return Err("account range start must not be after end".into());
+    }
+    Ok(())
+}
+
+fn load_rows(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    level: Option<&str>,
+    selected_annex_type: Option<&str>,
+    account_start: Option<&str>,
+    account_end: Option<&str>,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
     let account_data = fs::read(accounts_path)?;
     let account_names = load_account_names(&account_data)?;
-    for account in [account_start, account_end] {
+    for account in [account_start, account_end].into_iter().flatten() {
         if !account_names.contains_key(account) {
             return Err(format!("unknown account {account}").into());
         }
     }
     let settings = plan_de_cuentas::load_account_settings(&account_data)?;
     if let Some(annex_type) = selected_annex_type {
-        for account in [account_start, account_end] {
+        for account in [account_start, account_end].into_iter().flatten() {
             let account_settings = settings
                 .get(account)
                 .ok_or_else(|| format!("unknown account {account}"))?;
@@ -119,7 +166,9 @@ fn load_filtered(
             continue;
         }
         let account_code = row[account].trim();
-        if account_code < account_start || account_code > account_end {
+        if account_start.is_some_and(|start| account_code < start)
+            || account_end.is_some_and(|end| account_code > end)
+        {
             continue;
         }
         let Some(account_name) = account_names.get(account_code) else {
@@ -150,6 +199,7 @@ fn load_filtered(
             source_row,
             account: account_code.to_owned(),
             account_name: account_name.clone(),
+            account_kind: account_settings.kind.clone(),
             annex_type: annex_type.to_owned(),
             annex: annex_code.to_owned(),
             annex_name: annex_name.to_owned(),
