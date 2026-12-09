@@ -1587,6 +1587,26 @@ legacy presentation remain partial.
 
 Configure the Format 3.15 account level and emit its workpaper:
 
+```sh
+contable ctlibr315 configuracion crear > deferred-gains-accounts.csv
+contable ctlibr315 configuracion listar deferred-gains-accounts.csv accounts.csv
+contable ctlibr315 configuracion consultar deferred-gains-accounts.csv 491101 accounts.csv
+contable ctlibr315 configuracion agregar deferred-gains-accounts.csv 491101 2 accounts.csv \
+  > deferred-gains-accounts.new.csv
+contable ctlibr315 configuracion modificar deferred-gains-accounts.csv \
+  491101 491102 3 accounts.csv \
+  > deferred-gains-accounts.new.csv
+contable ctlibr315 configuracion eliminar deferred-gains-accounts.csv 491101 \
+  > deferred-gains-accounts.new.csv
+```
+
+Each line is a separate command example. For an edit, pass the latest saved
+CSV as input and save the command output as its replacement. The CSV has
+`account,level` rows. Accounts must exist in the chart, belong to account 49,
+and not be title accounts. Level `2` reports account balances; Level `3` also
+requires an annex type in the chart and reports annex/document balances. The
+workpaper command requires at least one account.
+
 ```csv
 account,level
 491101,2

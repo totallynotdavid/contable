@@ -22,6 +22,7 @@ contable journal-check journal.csv accounts.csv
 - Emit a readable bimonetary Libro Mayor with Typst.
 - Maintain Format 3.9 intangible account mappings in CSV and emit its Typst
   report.
+- Maintain Format 3.15 account levels in CSV and emit its Typst report.
 - Maintain and emit user-defined financial ratios from account and rubric operands.
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
 - Compare cost-center activity by Table 12 rubric through a selected month.
