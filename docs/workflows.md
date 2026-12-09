@@ -2077,15 +2077,19 @@ when that month has no correction or omission rows. The command writes the
 official 35-field PLE text file and a same-field CSV review copy into the
 existing output directory. It refuses to overwrite either file.
 
-This slice accepts MN invoice type `01` rows with no base discount. It also
-emits selected-month CTCPL510 state-8 and state-9 records. Those records use the
-rectified document period, the CUO and entry number from the voucher map, and
-the customer identity number from exactly one matching CTREGV11 voucher,
-sequence, and document. It rejects additions without that match. State 8/9
-records must use a period before the report month, as required by the PLE 14.1
-schema. Other document or tax categories in the base archive and exact field
-mapping remain unverified. The field layout follows the current 35-field schema
-from [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
+This slice accepts MN invoice type `01` rows with no base discount and maps the
+CTREGV11 taxable, export, and unaffected amounts to their corresponding PLE
+fields. The stored total must equal those three bases plus the mapped taxes.
+This tie-out follows the CTREGV11 generation path, which classifies voucher
+detail as `AFEC`, `EXPO`, or `INAF` and checks those amounts against the stored
+sales base. It also emits selected-month CTCPL510 state-8 and state-9 records.
+Those records use the rectified document period, the CUO and entry number from
+the voucher map, and the customer identity number from exactly one matching
+CTREGV11 voucher, sequence, and document. It rejects additions without that
+match. State 8/9 records must use a period before the report month, as required
+by the PLE 14.1 schema. Other document and tax categories, discounts, and exact
+legacy field mapping remain unverified. The field layout follows the current
+35-field schema from [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 The installed module is labelled PLE 5.2 in the recovered menu; exact version
 and legacy mapping remain unverified. The manual documents text output and
 requires the monthly sales archive first (§7.6.5.2, pp.288–289). The Typst

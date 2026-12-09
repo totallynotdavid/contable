@@ -379,23 +379,14 @@ fn make_record(
             "mapped entry number must begin with A, M, or C".into(),
         ));
     }
-    if !get("VT_MNEXPO")?.trim().is_empty() && parse_amount(get("VT_MNEXPO")?, "export value")? != 0
-    {
-        return Err(fail(
-            "export sales are outside the supported taxable-invoice subset".into(),
-        ));
-    }
-    if parse_amount(get("VT_MNINAF")?, "unaffected sales")? != 0 {
-        return Err(fail(
-            "unaffected sales are outside the supported taxable-invoice subset".into(),
-        ));
-    }
     for field in ["VT_MNIGVR", "VT_MNBAIMR"] {
         if parse_amount(get(field)?, field)? != 0 {
             return Err(fail(format!("{field} has no verified PLE field mapping")));
         }
     }
     let base = parse_amount(get("VT_MNAFEC")?, "taxable base")?;
+    let export = parse_amount(get("VT_MNEXPO")?, "export value")?;
+    let unaffected = parse_amount(get("VT_MNINAF")?, "unaffected sales")?;
     let discount = parse_amount(get("VT_MDESCT")?, "base discount")?;
     if discount != 0 {
         return Err(fail(
@@ -407,16 +398,20 @@ fn make_record(
     let other = parse_amount(get("VT_MNOTR")?, "other taxes")?;
     let icbper = parse_amount(get("VT_MNICBPER")?, "ICBPER")?;
     let total = parse_amount(get("VT_MNTOTAL")?, "total")?;
-    let expected = base
+    let gross_base = base
+        .checked_add(export)
+        .and_then(|value| value.checked_add(unaffected))
+        .ok_or("sales base overflow")?;
+    let expected = gross_base
         .checked_sub(discount)
         .and_then(|value| value.checked_add(igv))
         .and_then(|value| value.checked_add(isc))
         .and_then(|value| value.checked_add(other))
         .and_then(|value| value.checked_add(icbper))
         .ok_or("sales total overflow")?;
-    if base <= 0 || total != expected {
+    if base < 0 || export < 0 || unaffected < 0 || gross_base <= 0 || total != expected {
         return Err(fail(
-            "stored invoice total does not match the supported amount fields".into(),
+            "stored invoice total does not match the supported base and tax amounts".into(),
         ));
     }
 
@@ -432,13 +427,13 @@ fn make_record(
     record[9] = "6".into();
     record[10] = customer_ruc.to_owned();
     record[11] = get("VT_NOMBRE")?.to_owned();
-    record[12] = "0.00".into();
+    record[12] = money(export);
     record[13] = money(base);
     record[14] = money(-discount);
     record[15] = money(igv);
     record[16] = "0.00".into();
     record[17] = "0.00".into();
-    record[18] = "0.00".into();
+    record[18] = money(unaffected);
     record[19] = money(isc);
     record[20] = "0.00".into();
     record[21] = "0.00".into();
