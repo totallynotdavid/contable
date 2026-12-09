@@ -6,6 +6,7 @@
 }
 #let currency = sys.inputs.at("currency", default: none)
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
+#let company-extended = sys.inputs.at("company_extended", default: "")
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -58,6 +59,9 @@
 #set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.2cm, y: 1.5cm))
 #set text(size: 8pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de comprobación a 8 dígitos]]
+#if company-extended != "" {
+  align(center)[#company-extended]
+}
 #align(center)[Período consolidado: #month · Moneda: #currency]
 #align(center)[Detalle agrupado por los dos primeros dígitos de la cuenta.]
 #v(8pt)
