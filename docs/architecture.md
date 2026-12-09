@@ -116,10 +116,12 @@ and four-digit subtotal choices. Its CSV and
 [Typst report](../reports/ctbala08.typ) carry the currency, account range, and
 line spacing; interactive six-level drill-down and legacy calculation and
 layout parity remain open.
-[ctcobr80.rs](../src/contabilidad/ctcobr80.rs) exposes the recovered Cobra
-balance-transfer selection through the same cumulative-balance workpaper. Its
-CSV can use the CTBALA08 Typst report. The Cobra-specific TXT record layout is
-not documented, so this route does not claim compatibility with that file.
+[ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads CTANAR current account and
+annex balances for the recovered account range and currency selection, then
+emits a CSV workpaper and dedicated Typst report. The selected month labels the
+snapshot because CTANAR does not store a month field. Prefix subtotals are
+native interim behavior; exact legacy subtotal semantics, printed layout, and
+the undocumented Cobra TXT record layout remain open.
 [sumas_saldos.rs](../src/contabilidad/sumas_saldos.rs) joins register-level
 balances with each account's Balance, P&L function, P&L nature, and cost-format
 assignments. It can omit off-balance accounts. Title-level aggregation and the

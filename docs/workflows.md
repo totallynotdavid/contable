@@ -5400,21 +5400,25 @@ cost-center path before `--references`.
 Interactive six-level drill-down, the optional extended company name, exact
 subtotal calculations, and printed layout remain unverified.
 
-Use the recovered CTCOBR80 menu name for the same portable monthly balance
-workpaper:
+Export CTANAR and the account/annex catalogs before producing the CTCOBR80
+balance workpaper:
 
 ```sh
-contable ctcobr80 periods.csv states.csv journal.csv accounts.csv rates.csv \
+contable export cp850 /data/CTANAR.DBF > CTANAR.csv
+contable ctcobr80 CTANAR.csv accounts.csv annexes.csv \
   2024-03 101000 479999 MN 2+3 2 > ctcobr80.csv
 typst compile --root / --input data=ctcobr80.csv \
-  --input report_title="Transferencia de saldos mensuales · CTCOBR80" \
-  reports/ctbala08.typ ctcobr80.pdf
+  reports/ctcobr80.typ ctcobr80.pdf
 ```
 
 CTCOBR80 selects a month, currency, account range, subtotal option, and line
-spacing. The manual says the workflow is not for general use and gives no TXT
-record layout. The CSV is a native interim format; compatibility with Cobra
-TXT remains unknown.
+spacing. The recovered handler scans CTANAR account/annex rows, excludes title
+accounts, and reads the current MN or US balance. CTANAR has no month field, so
+the selected month labels the snapshot and does not filter its rows. The CSV
+preserves source row numbers; prefix subtotals are native interim behavior.
+The manual says the workflow is not for general use and gives no TXT record
+layout. Compatibility with Cobra TXT, exact subtotal semantics, and printed
+layout remain unknown.
 
 ## Document and annex balances
 
