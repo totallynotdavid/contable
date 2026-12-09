@@ -167,6 +167,27 @@ fn read(path: &Path) -> Result<Vec<ClosingRule>, Box<dyn Error>> {
     parse(&fs::read(path)?)
 }
 
+pub(crate) fn apertura_vouchers(
+    path: &Path,
+) -> Result<(Vec<(String, String)>, String), Box<dyn Error>> {
+    let rules = read(path)?;
+    let opening_closing_voucher = rules
+        .iter()
+        .find(|rule| rule.sequence == "017")
+        .filter(|rule| rule.operation != "X")
+        .ok_or("closing table must configure a non-omitted sequence 017")?
+        .voucher
+        .clone();
+    let previous = rules
+        .iter()
+        .filter(|rule| rule.sequence.as_str() < "017" && rule.operation != "X")
+        .map(|rule| (rule.sequence.clone(), rule.voucher.clone()))
+        .collect::<BTreeMap<_, _>>()
+        .into_iter()
+        .collect();
+    Ok((previous, opening_closing_voucher))
+}
+
 fn load_accounts(path: &Path) -> Result<HashMap<String, AccountSettings>, Box<dyn Error>> {
     plan_de_cuentas::load_account_settings(&fs::read(path)?)
 }
