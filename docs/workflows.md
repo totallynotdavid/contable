@@ -347,6 +347,27 @@ over the selected months. The recovered form also exposes spacing and a title.
 Opening balances, status filters, the legacy grouping and percentage formulas,
 and printed layout still need comparison with populated CONCAR output.
 
+Emit the legacy CTBALA35 Inventarios y Balances report for accounting months
+through 2010:
+
+```sh
+contable ctbala35 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2010-12 MN 5 S N S "Empresa S.A." "Empresa Nombre Extendido S.A." S \
+  cost-centers.csv annexes.csv document-types.csv > inventory-balances.csv
+typst compile --root / --input data=inventory-balances.csv \
+  reports/ctbala35.typ inventory-balances.pdf
+```
+
+The month uses `YYYY-MM` because each CSV company is selected directly. Choose
+`MN` or `US`, the number of annexes to detail (0–99), whether to include
+documents and opening amounts, and the company-name options. Use `-` for a
+missing cost-center, annex, or document-type catalog. The command requires a
+consolidated month and rejects periods after 2010, matching the manual's stated
+validity range (manual §7.15.14, pp.376–377). The opening option includes
+prior-year entries and subjournals 00 and 92; annexes are ranked by absolute
+net balance. These rules, currency treatment, and the printed layout remain
+unverified against a populated legacy report.
+
 Print the annual month-by-account movement report with CTCUEN04:
 
 ```sh

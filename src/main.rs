@@ -4467,6 +4467,31 @@ fn emitir_ctbala08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbala35(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctbala35::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        optional_path(args, 16),
+        optional_path(args, 17),
+        optional_path(args, 18),
+        contabilidad::ctbala35::Selection {
+            month: &args[7].to_string_lossy(),
+            currency: &args[8].to_string_lossy(),
+            annex_limit: &args[9].to_string_lossy(),
+            include_documents: &args[10].to_string_lossy(),
+            include_opening: &args[11].to_string_lossy(),
+            print_system_date: &args[12].to_string_lossy(),
+            company_name: &args[13].to_string_lossy(),
+            extended_company_name: &args[14].to_string_lossy(),
+            use_extended_company_name: &args[15].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_documentos_pendientes(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -4951,6 +4976,7 @@ const CTCUEN04_USAGE: &str =
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ANNEX_LIMIT INCLUDE_DOCUMENTS(S|N) OPENING_AMOUNTS(S|N) PRINT_DATE(S|N) COMPANY EXTENDED_COMPANY|- EXTENDED(S|N) COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
 const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
@@ -7874,6 +7900,8 @@ fn main() {
         emitir_balance_comprobacion_nivel(&args)
     } else if matches!(args.len(), 13 | 14 | 17) && args[1] == "ctbala08" {
         emitir_ctbala08(&args)
+    } else if args.len() == 19 && args[1] == "ctbala35" {
+        emitir_ctbala35(&args)
     } else if matches!(args.len(), 8 | 9 | 11 | 12 | 14 | 15) && args[1] == "balance-comprobacion" {
         emitir_balance_comprobacion(&args)
     } else if matches!(args.len(), 12 | 13)
@@ -8093,6 +8121,7 @@ fn main() {
             "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTBALA08_USAGE}");
+        eprintln!("       {CTBALA35_USAGE}");
         eprintln!(
             "       contable sumas-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US S|N registral|2|3|4 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
