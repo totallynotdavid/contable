@@ -1,6 +1,10 @@
 #let source = sys.inputs.at("data", default: none)
 #if source == none or source == "" { panic("Provide --input data=/path/to/ctbala08.csv") }
 #let rows = csv(source)
+#let report-title = sys.inputs.at(
+  "report_title",
+  default: "Balance de comprobación · CTBALA08",
+)
 #if rows.len() < 2 { panic("CTBALA08 CSV needs a header and criteria row") }
 #let headings = rows.first()
 #let expected = (
@@ -41,10 +45,10 @@
   row.at(index)
 }
 #let row-inset = if criteria.at(7) == "2" { 6pt } else { 3pt }
-#set document(title: "Balance de comprobación · CTBALA08")
+#set document(title: report-title)
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1.2cm, y: 1.3cm))
 #set text(size: 8pt)
-#align(center)[#text(size: 15pt, weight: "bold")[Balance de comprobación · CTBALA08]]
+#align(center)[#text(size: 15pt, weight: "bold")[#report-title]]
 #align(center)[Mes #criteria.at(2) · Moneda #criteria.at(5) · Cuentas #criteria.at(3)–#criteria.at(4)]
 #align(center)[Subtotales: #criteria.at(6)]
 #v(6pt)
