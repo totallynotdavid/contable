@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{comprobantes, consolidacion, ctpatn01},
+    contabilidad::{anexos, comprobantes, consolidacion, ctpatn01},
     vouchers::{cents, column, deleted, money},
 };
 use std::{
@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 17] = [
+const HEADERS: [&str; 19] = [
     "record_type",
     "month",
     "currency",
@@ -20,6 +20,8 @@ const HEADERS: [&str; 17] = [
     "use_extended_company",
     "rubric_code",
     "rubric_name",
+    "annex_code",
+    "annex_name",
     "account_code",
     "account_name",
     "debit_total",
@@ -65,7 +67,7 @@ pub fn emitir(
     journal: &Path,
     accounts_path: &Path,
     cost_centers: Option<&Path>,
-    annexes: Option<&Path>,
+    annexes: &Path,
     document_types: Option<&Path>,
     items_path: &Path,
     selection: Selection<'_>,
@@ -74,6 +76,11 @@ pub fn emitir(
     validate_selection(selection)?;
     let cutoff = month_end(selection.month)?;
     let period_start = format!("{}-01-01", &selection.month[..4]);
+    let annex_data = fs::read(annexes)?;
+    let annex_names = anexos::load_names(&annex_data, "N")?;
+    if annex_names.is_empty() {
+        return Err("annexes.csv contains no active type N patrimonial annexes".into());
+    }
 
     consolidacion::verificar_vouchers_hasta_fecha(
         states,
@@ -81,7 +88,7 @@ pub fn emitir(
         accounts_path,
         &cutoff,
         cost_centers,
-        annexes,
+        Some(annexes),
         document_types,
     )?;
 
@@ -91,10 +98,16 @@ pub fn emitir(
     }
     let accounts = load_accounts(&fs::read(accounts_path)?)?;
     for item in &items {
-        if !accounts.contains_key(&item.account_code) {
-            return Err(format!(
+        let account = accounts.get(&item.account_code).ok_or_else(|| {
+            format!(
                 "equity rubric {} references unknown account {}",
                 item.rubric_code, item.account_code
+            )
+        })?;
+        if !item.account_code.starts_with('5') || account.annex_type != "N" {
+            return Err(format!(
+                "equity account {} must be in element 5 and use annex type N",
+                item.account_code
             )
             .into());
         }
@@ -102,11 +115,12 @@ pub fn emitir(
     let totals = accumulate(
         &fs::read(journal)?,
         &items,
+        &annex_names,
         selection,
         &period_start,
         &cutoff,
     )?;
-    write_report(out, &items, &accounts, &totals, selection)
+    write_report(out, &items, &annex_names, &accounts, &totals, selection)
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
@@ -153,11 +167,17 @@ fn month_end(month: &str) -> Result<String, Box<dyn Error>> {
     Ok(format!("{month}-{day:02}"))
 }
 
-fn load_accounts(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
+struct Account {
+    name: String,
+    annex_type: String,
+}
+
+fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let code_column = column(&headers, "code")?;
     let name_column = column(&headers, "name")?;
+    let annex_type_column = column(&headers, "annex_type")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
     for (index, row) in reader.records().enumerate() {
@@ -173,7 +193,16 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>>
         if code.is_empty() || name.is_empty() {
             return Err(format!("row {row_number}: account code and name are required").into());
         }
-        if accounts.insert(code.to_owned(), name.to_owned()).is_some() {
+        if accounts
+            .insert(
+                code.to_owned(),
+                Account {
+                    name: name.to_owned(),
+                    annex_type: row[annex_type_column].trim().to_owned(),
+                },
+            )
+            .is_some()
+        {
             return Err(format!("row {row_number}: duplicate account {code}").into());
         }
     }
@@ -183,26 +212,34 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>>
 fn accumulate(
     journal: &[u8],
     items: &[ctpatn01::Item],
+    annex_names: &BTreeMap<String, String>,
     selection: Selection<'_>,
     start: &str,
     end: &str,
-) -> Result<BTreeMap<(String, String), Amounts>, Box<dyn Error>> {
+) -> Result<BTreeMap<(String, String, String), Amounts>, Box<dyn Error>> {
     let mut mappings_by_account = HashMap::<&str, Vec<&ctpatn01::Item>>::new();
-    let mut totals = BTreeMap::<(String, String), Amounts>::new();
+    let mut totals = BTreeMap::<(String, String, String), Amounts>::new();
     for item in items {
         mappings_by_account
             .entry(&item.account_code)
             .or_default()
             .push(item);
-        totals
-            .entry((item.rubric_code.clone(), item.account_code.clone()))
-            .or_default();
+        for annex_code in annex_names.keys() {
+            totals
+                .entry((
+                    item.rubric_code.clone(),
+                    annex_code.clone(),
+                    item.account_code.clone(),
+                ))
+                .or_default();
+        }
     }
 
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
     let date_column = column(&headers, "date")?;
     let account_column = column(&headers, "account")?;
+    let annex_column = column(&headers, "annex")?;
     let currency_column = column(&headers, "currency")?;
     let side_column = column(&headers, "side")?;
     let amount_column = column(&headers, "amount")?;
@@ -234,6 +271,13 @@ fn accumulate(
         let Some(items_for_account) = mappings_by_account.get(account_code) else {
             continue;
         };
+        let annex_code = row[annex_column].trim();
+        if annex_code.is_empty() || !annex_names.contains_key(annex_code) {
+            return Err(format!(
+                "row {row_number}: equity account {account_code} requires an active type N annex"
+            )
+            .into());
+        }
         let value =
             cents(&row[amount_column]).map_err(|error| format!("row {row_number}: {error}"))?;
         if value < 0 {
@@ -252,7 +296,11 @@ fn accumulate(
         };
         for item in items_for_account {
             totals
-                .entry((item.rubric_code.clone(), item.account_code.clone()))
+                .entry((
+                    item.rubric_code.clone(),
+                    annex_code.to_owned(),
+                    item.account_code.clone(),
+                ))
                 .or_default()
                 .add(amounts)?;
         }
@@ -263,46 +311,55 @@ fn accumulate(
 fn write_report(
     out: impl Write,
     items: &[ctpatn01::Item],
-    accounts: &HashMap<String, String>,
-    totals: &BTreeMap<(String, String), Amounts>,
+    annex_names: &BTreeMap<String, String>,
+    accounts: &HashMap<String, Account>,
+    totals: &BTreeMap<(String, String, String), Amounts>,
     selection: Selection<'_>,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
     writer.write_record(criteria(selection))?;
-    for item in items {
-        let amounts = totals
-            .get(&(item.rubric_code.clone(), item.account_code.clone()))
-            .copied()
-            .unwrap_or_default();
-        writer.write_record([
-            "movement".to_owned(),
-            selection.month.to_owned(),
-            selection.currency.to_owned(),
-            selection.format.to_owned(),
-            selection.company.to_owned(),
-            selection.company_extended.to_owned(),
-            selection.use_extended_company.to_owned(),
-            item.rubric_code.clone(),
-            item.description.clone(),
-            item.account_code.clone(),
-            accounts
+    for (annex_code, annex_name) in annex_names {
+        for item in items {
+            let account = accounts
                 .get(&item.account_code)
-                .cloned()
-                .unwrap_or_default(),
-            money(amounts.debit),
-            money(amounts.credit),
-            "gross_debit_credit".to_owned(),
-            "calendar_year_to_date_assumption".to_owned(),
-            "partial".to_owned(),
-            "journal account movements".to_owned(),
-        ])?;
+                .expect("validated equity account");
+            let amounts = totals
+                .get(&(
+                    item.rubric_code.clone(),
+                    annex_code.clone(),
+                    item.account_code.clone(),
+                ))
+                .copied()
+                .unwrap_or_default();
+            writer.write_record([
+                "movement".to_owned(),
+                selection.month.to_owned(),
+                selection.currency.to_owned(),
+                selection.format.to_owned(),
+                selection.company.to_owned(),
+                selection.company_extended.to_owned(),
+                selection.use_extended_company.to_owned(),
+                item.rubric_code.clone(),
+                item.description.clone(),
+                annex_code.clone(),
+                annex_name.clone(),
+                item.account_code.clone(),
+                account.name.clone(),
+                money(amounts.debit),
+                money(amounts.credit),
+                "gross_debit_credit".to_owned(),
+                "calendar_year_to_date_assumption".to_owned(),
+                "partial".to_owned(),
+                "journal account movements".to_owned(),
+            ])?;
+        }
     }
     writer.flush()?;
     Ok(())
 }
 
-fn criteria(selection: Selection<'_>) -> [&str; 17] {
+fn criteria(selection: Selection<'_>) -> [&str; 19] {
     [
         "criteria",
         selection.month,
@@ -311,6 +368,8 @@ fn criteria(selection: Selection<'_>) -> [&str; 17] {
         selection.company,
         selection.company_extended,
         selection.use_extended_company,
+        "",
+        "",
         "",
         "",
         "",

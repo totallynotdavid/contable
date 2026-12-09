@@ -203,12 +203,15 @@ typst compile --root . --input data=../equity-workpaper.csv \
   reports/ctpatn03.typ equity-workpaper.pdf
 ```
 
-Pass `-` when the journal uses no cost-center, annex, or document-type
-references; otherwise supply the matching CSV files.
+Pass `-` for cost centers or document types only when the journal does not use
+those references. Supply `annexes.csv`; the report requires active type N
+patrimonial annexes and accounts in element 5 configured with annex type N.
 Use `MN` or `US`, `conasev` or `3.19`, and `S` or `N` for the extended
 company name option. The report validates vouchers through the selected cutoff,
-then emits gross debit and credit totals by configured rubric/account for the
-selected currency. It currently assumes a calendar-year start and preserves the
+then emits gross debit and credit totals by configured rubric, active type N
+annex, and mapped account for the selected currency, including zero-movement
+rows for the cross-product of active annexes and mappings. This selection is a
+native interim choice. It assumes a calendar-year start and preserves the
 format selection in the CSV. The formula for net changes, opening and closing
 balances, fiscal-year boundaries, legacy selection rules, and format-specific
 layouts remain unknown; the Typst output labels these results partial.

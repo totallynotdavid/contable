@@ -2754,7 +2754,7 @@ fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     use contabilidad::ctpatn03::{self, Selection};
 
     if args.len() != 15 {
-        return Err("usage: contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
+        return Err("usage: contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES.csv DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
     }
     let month = args[9].to_string_lossy();
     let currency = args[10].to_string_lossy();
@@ -2767,7 +2767,7 @@ fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[3]),
         Path::new(&args[4]),
         optional_path(args, 5),
-        optional_path(args, 6),
+        Path::new(&args[6]),
         optional_path(args, 7),
         Path::new(&args[8]),
         Selection {
@@ -9102,7 +9102,7 @@ fn main() {
         eprintln!("       contable ctpatn01 consultar ITEMS.csv CODE");
         eprintln!("       contable ctpatn01 listar ITEMS.csv [QUERY]");
         eprintln!(
-            "       contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES|- DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+            "       contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES.csv DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
