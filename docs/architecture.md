@@ -6,7 +6,8 @@ legacy import, and reporting code.
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
-codes and balances using integer cents. For account totals,
+codes and balances using integer cents. Rows marked `_deleted=true` are omitted
+from validation and ledger calculations. For account totals,
 [movements.rs](../src/movements.rs) sums the validated rows. For the journal
 ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard

@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, plan_de_cuentas, tipos_documento},
-    vouchers::column,
+    vouchers::{self, column},
 };
 use std::{collections::HashSet, error::Error};
 
@@ -31,10 +31,18 @@ pub(super) fn validar(
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
     let account_column = column(&headers, "account")?;
+    let is_deleted = headers.iter().position(|name| name == "_deleted");
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("row {row_number}: {error}"))?
+            {
+                continue;
+            }
+        }
         let account_code = &row[account_column];
         let settings = accounts
             .get(account_code)

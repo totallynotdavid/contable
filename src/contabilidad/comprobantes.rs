@@ -162,8 +162,14 @@ fn validate_account_entries(
     let account = column(&headers, "account")?;
     let cost_center = headers.iter().position(|name| name == "cost_center");
     let area = headers.iter().position(|name| name == "area");
+    let is_deleted = headers.iter().position(|name| name == "_deleted");
     for (i, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(index) = is_deleted {
+            if vouchers::deleted(&row[index]).map_err(|error| format!("row {}: {error}", i + 2))? {
+                continue;
+            }
+        }
         let code = &row[account];
         let settings = accounts_by_code.get(code);
         match settings.map(|account| account.kind.as_str()) {
@@ -216,10 +222,18 @@ pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
     let mut out = csv::Writer::from_writer(Vec::new());
     out.write_record(["_deleted", "PCUENTA"])?;
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
         if row[code].is_empty() || row[name].is_empty() {
             return Err("account code and name are required".into());
         }
@@ -243,6 +257,7 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     .iter()
     .map(|name| column(&headers, name))
     .collect::<Result<_, _>>()?;
+    let is_deleted = headers.iter().position(|name| name == "_deleted");
     let area = headers.iter().position(|name| name == "area");
     let mut out = csv::Writer::from_writer(Vec::new());
     out.write_record([
@@ -251,6 +266,11 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     let mut dates = HashMap::new();
     for (i, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(index) = is_deleted {
+            if vouchers::deleted(&row[index]).map_err(|error| format!("row {}: {error}", i + 2))? {
+                continue;
+            }
+        }
         let date = &row[cols[0]];
         if !valid_date(date) {
             return Err(format!("row {}: invalid date", i + 2).into());
