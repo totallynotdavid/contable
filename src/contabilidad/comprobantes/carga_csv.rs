@@ -247,6 +247,9 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     for group in groups {
         validate_group(&group, numbering)?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
+        if let Some(tables) = general_table_codes.as_ref() {
+            validate_currency_codes(&group, tables)?;
+        }
         validate_payment_methods(&group, general_table_codes.as_ref())?;
         validate_tax_rate_fields(&group, &account_settings, general_table_codes.as_ref())?;
         let journal_with_extensions = extend_journal(&journal)?;
@@ -365,7 +368,7 @@ fn load_general_table_codes(
             return Err(format!("row {}: invalid general-table catalog row", index + 2).into());
         }
         let table = record[0].trim();
-        if !matches!(table, "S1" | "28" | "29") {
+        if !matches!(table, "03" | "S1" | "28" | "29") {
             continue;
         }
         let code = record[1].trim_end();
@@ -384,6 +387,22 @@ fn load_general_table_codes(
         }
     }
     Ok(tables)
+}
+
+fn validate_currency_codes(
+    group: &Group,
+    tables: &HashMap<String, HashSet<String>>,
+) -> Result<(), Box<dyn Error>> {
+    let currencies = tables
+        .get("03")
+        .ok_or("general-tables CSV must contain Table 03 to validate voucher currencies")?;
+    for (detail, line) in group.rows.iter().zip(&group.row_lines) {
+        let currency = &detail[3];
+        if !currencies.contains(currency) {
+            return Err(format!("row {line}: unknown Table 03 currency {currency}").into());
+        }
+    }
+    Ok(())
 }
 
 fn validate_payment_methods(
