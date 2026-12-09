@@ -6250,11 +6250,8 @@ Candidate generation requires the configured subjournal 55 and valid posting
 accounts. It verifies consolidated months, finalized voucher hashes, balances,
 and required exchange rates. It groups selected accounts at their configured
 balance level and lists rows whose chart reference currency has a zero balance
-while the other currency has a nonzero balance. The output is a CSV work file
-for review. It does not generate the regularization voucher; the manual does
-not define the gain/loss calculation or the generated line details. Legacy
-parity is unverified, including the use of the chart's reference currency as
-the account's original currency.
+while the other currency has a nonzero balance. Review the resulting CSV before
+building a voucher template.
 
 Render the first-stage candidate CSV for review with Typst:
 
@@ -6269,6 +6266,38 @@ reference-currency balance, and the balance in the other currency. A
 header-only CSV renders an empty result. This is a review report for the
 candidate file. It does not replace the manual's optional print action for a
 generated voucher.
+
+Generate one currency's registration template from the reviewed candidates:
+
+```sh
+contable ctregu04 generar-asiento \
+  exchange-difference-candidates.csv journal.csv accounts.csv \
+  exchange-difference-parameters.csv 2024-03-31 US \
+  > exchange-difference-voucher-us.csv
+```
+
+The selected date supplies the voucher date. The USD template uses voucher
+`MM0001`; the MN template uses `MM0002`. Run the command once for each currency
+that has candidates, then register each template through the standard
+`contable comprobantes registrar` workflow. Register the second template using
+the journal and state files produced by the first registration.
+
+The template reverses each candidate's nonzero balance in the selected
+currency. A debit residual is offset through Table 55 `XGP`; a credit residual
+is offset through `XGA`. The command aggregates counterlines by account and
+side. These posting signs and aggregation are native rules because the manual
+does not specify generated-line details. Legacy account selection, line order,
+and exact output parity remain unverified. The candidate format does not retain
+cost center, area, payment, or tax fields, so the command rejects source
+accounts that require them. It also rejects automatic-registration accounts
+and accounts with automatic destinations because the template does not create
+those postings. Gain and loss accounts must not require detail dimensions or
+automatic posting.
+
+The manual says a company with activity in only one currency may generate only
+the opposite-currency voucher (§5.14.2, p.180). This command selects the
+candidate residual currency and does not infer that company-level case. The
+legacy condition and exact generated line details remain unverified.
 
 The manual describes the CTFACT inflation-index table as monthly wholesale
 price indices and says inflation adjustment is out of use (§4.9, p.78; §5.14.5,
