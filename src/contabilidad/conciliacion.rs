@@ -8,6 +8,7 @@ use std::{
 
 pub mod carga_inicial;
 pub mod consultas;
+pub mod ctconp04;
 pub mod ctconr04;
 pub mod estado;
 pub mod estados_cuenta;
