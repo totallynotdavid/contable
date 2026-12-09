@@ -1663,6 +1663,28 @@ pub fn copiar(
     )
 }
 
+pub fn copiar_con_estado(
+    journal: &Path,
+    states: &Path,
+    subjournal: &str,
+    voucher: &str,
+    source_date: &str,
+    new_date: &str,
+    voucher_description: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    super::ctcopi07::emitir_con_estado(
+        journal,
+        states,
+        subjournal,
+        voucher,
+        source_date,
+        new_date,
+        voucher_description,
+        out,
+    )
+}
+
 pub fn situacion(
     states: &Path,
     journal: &Path,

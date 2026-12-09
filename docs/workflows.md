@@ -4369,8 +4369,8 @@ Copy a voucher's detail rows to a new date, then review and register the
 template with automatic numbering:
 
 ```sh
-contable ctcopi07 journal.csv 01 000123 2024-12-31 2025-01-02 \
-  "Monthly rent" \
+contable comprobantes copiar journal.csv 01 000123 2024-12-31 2025-01-02 \
+  "Monthly rent" --states states.csv \
   > voucher-template.csv
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
@@ -4383,8 +4383,14 @@ every source detail and currency amount, retains the subjournal, changes the
 voucher date, and sets `voucher` to `AUTO`. It accepts either a
 `currency,amount` source journal or a bimonetary `mn_amount,us_amount` journal;
 when the latter has per-line conversion fields, it preserves all four. It
-checks debit and credit totals separately for each currency. Pass an optional header
-description to add `voucher_description` metadata; registration stores it in
+checks debit and credit totals separately for each currency. The optional
+`--states` input preserves voucher-level conversion metadata such as its rate
+and source currency; copying without it cannot preserve metadata stored only in
+the state file. Per-line conversion flags are retained or inferred from the
+copied detail. When the copy date changes, daily `M`/`V` conversion metadata is
+represented as `F` using the original date, rate, and buy/sell side; amounts are
+not recalculated. Pass an optional header description to add
+`voucher_description` metadata; registration stores it in
 the voucher state's `description` column. The description can contain at most
 40 characters. The command rejects a source whose amounts do not balance
 independently by currency. You can edit the template's accounts, annexes,
