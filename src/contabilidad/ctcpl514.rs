@@ -388,9 +388,9 @@ fn make_record(
     let export = parse_amount(get("VT_MNEXPO")?, "export value")?;
     let unaffected = parse_amount(get("VT_MNINAF")?, "unaffected sales")?;
     let discount = parse_amount(get("VT_MDESCT")?, "base discount")?;
-    if discount != 0 {
+    if discount < 0 || discount > base {
         return Err(fail(
-            "discounts are outside the supported invoice subset until their PLE mapping is verified".into(),
+            "base discount must be nonnegative and cannot exceed the taxable base".into(),
         ));
     }
     let igv = parse_amount(get("VT_MNIGV")?, "IGV")?;

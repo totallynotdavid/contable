@@ -1366,9 +1366,11 @@ printed parity remain unverified.
 sales rows and CTCPL510 state-8/9 additions to the 35-field PLE 14.1 schema. It
 joins CUO and entry numbers from the shared voucher map; additions also require
 an exact CTREGV11 sequence and document match to supply the customer identity
-number. It emits the official text file and a CSV review copy. The base archive
-path still accepts only MN invoice type 01; unsupported base rows and exact
-legacy field mapping remain partial.
+number. It maps taxable, export, and unaffected bases plus a taxable-base
+discount bounded by the taxable amount, and checks the stored total against
+those bases and mapped taxes. It emits the official text file and a CSV review
+copy. The base archive path still accepts only MN invoice type 01; unsupported
+base rows and exact legacy field mapping remain partial.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and
