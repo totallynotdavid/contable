@@ -870,10 +870,10 @@ inclusive voucher date and currency, then groups them by assigned area. It
 supports the manual's principal, movement, and combined glosa options and
 writes debit/credit totals to [ctarea02.typ](../reports/ctarea02.typ). Legacy
 ordering and sign presentation remain unverified.
-[ctarea03.rs](../src/contabilidad/ctarea03.rs) selects a calendar month and
-currency, filters accounts marked `requires_area=S` when that chart column is
-present, groups their assigned-area journal rows by account, and writes gross
-debit/credit totals to
+[ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates from January through
+the selected month and currency, filters accounts marked `requires_area=S`
+when that chart column is present, groups their assigned-area journal rows by
+account, and writes gross debit/credit totals to
 [ctarea03.typ](../reports/ctarea03.typ). It also totals assigned Table 91 group
 codes; an optional group catalog supplies names and validates the assignments.
 Table 71 classification, group subtotal behavior, sign rules, and legacy

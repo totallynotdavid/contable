@@ -413,7 +413,7 @@ period movements for function or nature. `thousands` scales displayed values;
 opening treatment, period formulas, and visual parity remain unverified against
 populated CONCAR output.
 
-Prepare the monthly area income-and-expense workpaper:
+Prepare the year-to-month area income-and-expense workpaper:
 
 ```sh
 contable areas grupos importar CTG.csv > area-groups.csv
@@ -424,7 +424,9 @@ typst compile --root / --input data=/path/to/area-month.csv \
 ```
 
 The manual selects a month and currency; the recovered form labels the period
-field “Año-Mes.” The recovered CTAREA03 routine includes only chart accounts
+field “Año-Mes” and the report title says “Movimiento anual y acumulado por
+áreas al mes.” The workpaper accumulates January through the selected month in
+the selected year. The recovered CTAREA03 routine includes only chart accounts
 whose `requires_area` setting is `S`; the workpaper applies that filter when
 the column is present. Imported Concar charts include this control. Older
 native account CSVs without it retain the earlier all-account behavior for
