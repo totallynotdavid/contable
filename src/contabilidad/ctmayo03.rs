@@ -175,9 +175,17 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
         let account_code = row[code].trim().to_owned();
         let account_name = row[name].trim().to_owned();
         let settings = settings
@@ -222,12 +230,20 @@ fn collect_movements(
     let document_date = headers.iter().position(|name| name == "document_date");
     let cost_center = headers.iter().position(|name| name == "cost_center");
     let memo = headers.iter().position(|name| name == "memo");
+    let is_deleted = headers.iter().position(|name| name == "_deleted");
     let mut grouped = BTreeMap::<(String, String), Vec<Movement>>::new();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         if row.len() != headers.len() {
             return Err(format!("row {}: wrong number of columns", index + 2).into());
+        }
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("row {}: {error}", index + 2))?
+            {
+                continue;
+            }
         }
         let account_code = row[account].trim();
         if account_code < account_start || account_code > account_end {

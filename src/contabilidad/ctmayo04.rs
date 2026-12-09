@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -166,9 +166,17 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
         let account_code = row[code].trim().to_owned();
         let account_name = row[name].trim().to_owned();
         let account_settings = settings
@@ -212,6 +220,7 @@ fn collect_movements(
     let row_currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let is_deleted = headers.iter().position(|name| name == "_deleted");
     let mut opening = BTreeMap::<String, i128>::new();
     let mut movements = BTreeMap::<(String, String), Movement>::new();
     let mut account_names = BTreeMap::<String, String>::new();
@@ -220,6 +229,13 @@ fn collect_movements(
         let row = row?;
         if row.len() != headers.len() {
             return Err(format!("row {}: wrong number of columns", index + 2).into());
+        }
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("row {}: {error}", index + 2))?
+            {
+                continue;
+            }
         }
         if row[row_currency].trim() != currency {
             continue;
