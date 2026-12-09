@@ -5318,6 +5318,7 @@ const ESTADOS_IMPRIMIR_USAGE: &str = "contable conciliacion estados imprimir BAN
 const ESTADOS_MOVIMIENTOS_USAGE: &str = "contable conciliacion estados movimientos agregar|modificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM DATE REFERENCE DOCUMENT_TYPE DOCUMENT_NUMBER AMOUNT | contable conciliacion estados movimientos situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R | contable conciliacion estados movimientos eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
+const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
     "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
@@ -7322,11 +7323,28 @@ fn main() {
                 args[8].to_string_lossy().into_owned(),
             )
         });
-        contabilidad::comprobantes::situacion(
+        contabilidad::ctmovi02::emitir(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
+            search
+                .as_ref()
+                .map(|(subjournal, voucher)| (subjournal.as_str(), voucher.as_str())),
+            io::stdout().lock(),
+        )
+    } else if (args.len() == 6 || args.len() == 8) && args[1] == "ctmovi02" {
+        let search = (args.len() == 8).then(|| {
+            (
+                args[6].to_string_lossy().into_owned(),
+                args[7].to_string_lossy().into_owned(),
+            )
+        });
+        contabilidad::ctmovi02::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
             search
                 .as_ref()
                 .map(|(subjournal, voucher)| (subjournal.as_str(), voucher.as_str())),
@@ -8553,6 +8571,7 @@ fn main() {
         eprintln!();
         eprintln!("usage:");
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
+        eprintln!("       {CTMOVI02_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {CTCOPI07_USAGE}");
         eprintln!("       {CTCOPI07_STATE_USAGE}");
