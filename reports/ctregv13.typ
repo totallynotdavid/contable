@@ -79,7 +79,7 @@ table(
   table.header(repeat: true,
     [*Fecha doc.*], [*Fecha compr.*], [*Subd.*], [*Comprob.*], [*Tipo*],
     [*Serie*], [*Número*], [*RUC*], [*Cliente*], [*Base afecta*],
-    [*Base recalculada*], [*Exportaciones*], [*Inafecta*], [*IGV*],
+    [*Base recalculada*], [*Exportaciones*], [*Exonerada o inafecta*], [*IGV*],
     [*IGV recalc.*], [*ISC*], [*Otros*], [*Descuento*], [*ICBPER*], [*Total*],
   ),
   ..report-rows.map(display-row).flatten(),
