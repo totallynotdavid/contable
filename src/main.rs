@@ -1181,6 +1181,33 @@ fn emitir_ctmayo03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctmayo02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_some_and(|index| index != 10) {
+        return Err("--references must follow the CTMAYO02 selection".into());
+    }
+    if references.is_none() && args.len() != 10 {
+        return Err("extra reference arguments require --references".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 4) {
+        return Err("--references needs cost-center, annex, and document type CSV paths".into());
+    }
+    contabilidad::ctmayo02::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        optional_path(args, 4),
+        references.and_then(|index| optional_path(args, index + 1)),
+        references.and_then(|index| optional_path(args, index + 2)),
+        references.and_then(|index| optional_path(args, index + 3)),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| !matches!(index, 11 | 12)) {
@@ -7788,6 +7815,8 @@ fn main() {
         emitir_ctlist12(&args)
     } else if matches!(args.len(), 13 | 16) && args[1] == "ctcost07" {
         emitir_ctcost07(&args)
+    } else if matches!(args.len(), 10 | 14) && args[1] == "ctmayo02" {
+        emitir_ctmayo02(&args)
     } else if matches!(args.len(), 8 | 11) && args[1] == "ctmayo03" {
         emitir_ctmayo03(&args)
     } else if matches!(args.len(), 11 | 12 | 14 | 15) && args[1] == "ctmayo04" {
@@ -8399,6 +8428,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctcost07 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctmayo02 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N [--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"

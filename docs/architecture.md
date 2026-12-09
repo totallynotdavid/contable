@@ -993,6 +993,11 @@ the section 7.5.1 ledger across MN and US in one workpaper. It validates the
 native journal, applies the account range and selected principal or movement
 glosa, and keeps separate running balances and totals by currency. Its Typst
 report marks legacy sign, order, and layout parity as partial.
+[ctmayo02.rs](../src/contabilidad/ctmayo02.rs) adapts that validated ledger
+selection to the section 7.5.2 single-currency report. It keeps the recovered
+account/subjournal/voucher ordering and excludes opening subjournal `00` rows.
+The native CSV has no matching legacy account-balance fields, so its running
+balance starts at zero and the Typst report marks this gap.
 [ctmayo03.rs](../src/contabilidad/ctmayo03.rs) emits the section 7.5.4
 December movement by account and annex. It groups each selected account-annex
 pair, keeps MN and US balances separate, and includes journal document fields.

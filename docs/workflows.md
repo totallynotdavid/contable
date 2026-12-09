@@ -6655,6 +6655,33 @@ print date. Use `-` for the report date when print date is `N`.
 This is a partial readable workpaper. It does not emit the official SUNAT 6.1
 text file, and legacy field mapping, grouping, and layout remain unverified.
 
+## Emit the CTMAYO02 Libro Mayor
+
+Section 7.5.2 selects one currency, an inclusive account range, and either the
+principal or movement glosa. The portable command emits CSV; Typst renders it
+as a report:
+
+```sh
+contable ctmayo02 journal.csv accounts.csv states.csv MN 101001 129999 principal S > ctmayo02.csv
+typst compile --input data=ctmayo02.csv \
+  --input company_extended="Company S.A. — Razón Social Completa" \
+  reports/ctmayo02.typ ctmayo02.pdf
+```
+
+Pass `-` for `STATES.csv` when selecting `movimientos`; `principal` reads the
+voucher description from that file and `movimientos` reads the journal memo.
+Use `N` to omit the extended company name. Optional reference catalogs follow
+`--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-`.
+
+The recovered CTMAYO02 handler orders detail by account, subjournal, and
+voucher, and excludes subjournal `00` from detail. The CSV port follows those
+choices. The recovered handler also reads legacy account-balance fields that
+the native journal CSV does not contain, so this interim report starts its
+running balance at zero. Opening-balance calculations and exact printed layout
+remain unverified; the report marks parity partial. The extended company name
+is supplied to Typst because a native company profile is not yet represented
+in the CSV data model.
+
 ## Emit the bimonetary Libro Mayor
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa
