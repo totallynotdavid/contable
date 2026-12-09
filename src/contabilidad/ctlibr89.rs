@@ -3,12 +3,14 @@ use crate::{
     vouchers::{cents, column, money},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
+
+const BOOK_ACCOUNT_HEADERS: [&str; 2] = ["column", "account"];
 
 const HEADERS: [&str; 15] = [
     "record_type",
@@ -31,6 +33,12 @@ const HEADERS: [&str; 15] = [
 struct BookAccounts {
     cost: String,
     amortization: String,
+}
+
+#[derive(Clone)]
+struct BookAccountSetting {
+    column: String,
+    account: String,
 }
 
 struct Intangible {
@@ -179,29 +187,97 @@ pub fn emitir(
     Ok(())
 }
 
-fn load_book_accounts(path: &Path) -> Result<BookAccounts, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
-    let headers = reader.headers()?.clone();
-    let column_code = column(&headers, "column")?;
-    let account_code = column(&headers, "account")?;
-    let mut configured = HashMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        let row_number = index + 2;
-        let kind = row[column_code].as_ref();
-        if !matches!(kind, "01" | "02") {
-            return Err(format!("row {row_number}: column must be 01 or 02").into());
-        }
-        if row[account_code].is_empty() {
-            return Err(format!("row {row_number}: account is required").into());
-        }
-        if configured
-            .insert(kind.to_owned(), row[account_code].to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate intangible book column {kind}").into());
-        }
+pub fn crear_cuentas(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(BOOK_ACCOUNT_HEADERS)?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
+pub fn listar_cuentas(
+    path: &Path,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let settings = load_book_account_settings(path)?;
+    validate_book_account_settings(&settings, accounts_path)?;
+    write_book_account_settings(&settings, &mut out)
+}
+
+pub fn consultar_cuenta(
+    path: &Path,
+    column: &str,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_book_column(column)?;
+    let settings = load_book_account_settings(path)?;
+    let selected = settings
+        .iter()
+        .find(|setting| setting.column == column)
+        .ok_or_else(|| format!("intangible book column {column} is not configured"))?;
+    validate_book_account_path(accounts_path, &selected.account, column_label(column))?;
+    write_book_account_settings(std::slice::from_ref(selected), &mut out)
+}
+
+pub fn agregar_cuenta(
+    path: &Path,
+    column: &str,
+    account: &str,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_book_column(column)?;
+    validate_book_account_path(accounts_path, account, column_label(column))?;
+    let mut settings = load_book_account_settings(path)?;
+    if settings.iter().any(|setting| setting.column == column) {
+        return Err(format!("intangible book column {column} is already configured").into());
     }
+    settings.push(BookAccountSetting {
+        column: column.to_owned(),
+        account: account.trim().to_owned(),
+    });
+    write_book_account_settings(&settings, &mut out)
+}
+
+pub fn modificar_cuenta(
+    path: &Path,
+    column: &str,
+    account: &str,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_book_column(column)?;
+    validate_book_account_path(accounts_path, account, column_label(column))?;
+    let mut settings = load_book_account_settings(path)?;
+    let setting = settings
+        .iter_mut()
+        .find(|setting| setting.column == column)
+        .ok_or_else(|| format!("intangible book column {column} is not configured"))?;
+    setting.account = account.trim().to_owned();
+    write_book_account_settings(&settings, &mut out)
+}
+
+pub fn eliminar_cuenta(
+    path: &Path,
+    column: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_book_column(column)?;
+    let mut settings = load_book_account_settings(path)?;
+    let before = settings.len();
+    settings.retain(|setting| setting.column != column);
+    if settings.len() == before {
+        return Err(format!("intangible book column {column} is not configured").into());
+    }
+    write_book_account_settings(&settings, &mut out)
+}
+
+fn load_book_accounts(path: &Path) -> Result<BookAccounts, Box<dyn Error>> {
+    let mut configured = load_book_account_settings(path)?
+        .into_iter()
+        .map(|setting| (setting.column, setting.account))
+        .collect::<HashMap<_, _>>();
     let cost = configured
         .remove("01")
         .ok_or("intangible book column 01 VALOR CONTABLE is not configured")?;
@@ -209,6 +285,96 @@ fn load_book_accounts(path: &Path) -> Result<BookAccounts, Box<dyn Error>> {
         .remove("02")
         .ok_or("intangible book column 02 AMORTIZACIÓN CONTABLE is not configured")?;
     Ok(BookAccounts { cost, amortization })
+}
+
+fn load_book_account_settings(path: &Path) -> Result<Vec<BookAccountSetting>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("intangible book account CSV has empty or duplicate columns".into());
+    }
+    let column_code = column(&headers, "column")?;
+    let account_code = column(&headers, "account")?;
+    let mut settings = Vec::new();
+    let mut seen_columns = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("row {row_number}: unexpected number of fields").into());
+        }
+        let column = row[column_code].trim();
+        validate_book_column(column).map_err(|error| format!("row {row_number}: {error}"))?;
+        let account = row[account_code].trim();
+        if account.is_empty() {
+            return Err(format!("row {row_number}: account is required").into());
+        }
+        if !seen_columns.insert(column.to_owned()) {
+            return Err(format!("duplicate intangible book column {column}").into());
+        }
+        settings.push(BookAccountSetting {
+            column: column.to_owned(),
+            account: account.to_owned(),
+        });
+    }
+    Ok(settings)
+}
+
+fn validate_book_account_settings(
+    settings: &[BookAccountSetting],
+    accounts_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let account_data = fs::read(accounts_path)?;
+    let chart = plan_de_cuentas::load_account_settings(&account_data)?;
+    for setting in settings {
+        validate_book_account(&chart, &setting.account, column_label(&setting.column))?;
+    }
+    Ok(())
+}
+
+fn validate_book_account_path(
+    accounts_path: &Path,
+    account: &str,
+    label: &str,
+) -> Result<(), Box<dyn Error>> {
+    if account.trim().is_empty() {
+        return Err("account is required".into());
+    }
+    let account_data = fs::read(accounts_path)?;
+    let chart = plan_de_cuentas::load_account_settings(&account_data)?;
+    validate_book_account(&chart, account.trim(), label)
+}
+
+fn validate_book_column(column: &str) -> Result<(), Box<dyn Error>> {
+    if !matches!(column, "01" | "02") {
+        return Err("column must be 01 or 02".into());
+    }
+    Ok(())
+}
+
+fn column_label(column: &str) -> &'static str {
+    match column {
+        "01" => "01 VALOR CONTABLE",
+        "02" => "02 AMORTIZACIÓN CONTABLE",
+        _ => "intangible book account",
+    }
+}
+
+fn write_book_account_settings(
+    settings: &[BookAccountSetting],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(BOOK_ACCOUNT_HEADERS)?;
+    for setting in settings {
+        writer.write_record([&setting.column, &setting.account])?;
+    }
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
 }
 
 fn validate_book_account(
