@@ -131,6 +131,7 @@ pub struct Sources<'a> {
     pub annexes: Option<&'a Path>,
     pub document_types: Option<&'a Path>,
     pub areas: Option<&'a Path>,
+    pub payment_methods: Option<&'a Path>,
 }
 
 pub struct Outputs<'a> {
@@ -227,6 +228,11 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let document_types = sources.document_types.map(fs::read).transpose()?;
     let area_data = sources.areas.map(fs::read).transpose()?;
     let area_catalog = area_data.as_deref().map(areas::load).transpose()?;
+    let payment_method_data = sources.payment_methods.map(fs::read).transpose()?;
+    let payment_methods = payment_method_data
+        .as_deref()
+        .map(load_table_s1_methods)
+        .transpose()?;
     let mut numbering_data = if numbering == Numbering::Generate {
         Some(if let Some(path) = sources.numbering {
             numeracion_comprobantes::read_or_empty(path)?
@@ -241,6 +247,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     for group in groups {
         validate_group(&group, numbering)?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
+        validate_payment_methods(&group, payment_methods.as_ref())?;
         let journal_with_extensions = extend_journal(&journal)?;
         let raw = render_group(&group, &journal_with_extensions, numbering)?;
         let converted = convert_group(&group, &raw, sources.rates)?;
@@ -301,6 +308,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         sources.annexes,
         sources.document_types,
         sources.areas,
+        sources.payment_methods,
     ]
     .into_iter()
     .flatten()
@@ -337,6 +345,56 @@ fn validate_areas(
         let areas = areas.ok_or("area codes require an areas CSV")?;
         if !areas.contains_key(code) {
             return Err(format!("row {line}: unknown area {code}").into());
+        }
+    }
+    Ok(())
+}
+
+fn load_table_s1_methods(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    if reader.headers()?.iter().ne(["table", "code", "name"]) {
+        return Err("Table S1 catalog columns must be table,code,name".into());
+    }
+    let mut methods = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != 3 {
+            return Err(format!("row {}: invalid Table S1 catalog row", index + 2).into());
+        }
+        if record.get(0) != Some("S1") {
+            continue;
+        }
+        let code = record[1].trim_end();
+        if code.is_empty() {
+            continue;
+        }
+        if code.len() > 8 || code.chars().any(char::is_control) {
+            return Err(format!("row {}: invalid Table S1 payment method", index + 2).into());
+        }
+        if !methods.insert(code.to_owned()) {
+            return Err(format!(
+                "row {}: duplicate Table S1 payment method {code}",
+                index + 2
+            )
+            .into());
+        }
+    }
+    Ok(methods)
+}
+
+fn validate_payment_methods(
+    group: &Group,
+    payment_methods: Option<&HashSet<String>>,
+) -> Result<(), Box<dyn Error>> {
+    for (detail, line) in group.rows.iter().zip(&group.row_lines) {
+        let code = &detail[23];
+        if code.is_empty() {
+            continue;
+        }
+        let payment_methods =
+            payment_methods.ok_or("payment method codes require a Table S1 CSV")?;
+        if !payment_methods.contains(code) {
+            return Err(format!("row {line}: unknown Table S1 payment method {code}").into());
         }
     }
     Ok(())
