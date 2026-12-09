@@ -1455,6 +1455,30 @@ its rows or the provision calculation. Account selection, detail grouping,
 identity mapping, and provision formulas remain open. Treat both modes as
 partial workpapers, not a calculated allowance report.
 
+Maintain Format 3.9 intangible account mappings:
+
+```sh
+contable ctlibr89 cuentas crear > intangible-book-accounts.csv
+contable ctlibr89 cuentas listar intangible-book-accounts.csv accounts.csv
+contable ctlibr89 cuentas consultar intangible-book-accounts.csv 01 accounts.csv
+contable ctlibr89 cuentas agregar intangible-book-accounts.csv 01 341101 accounts.csv \
+  > intangible-book-accounts.new.csv
+contable ctlibr89 cuentas modificar intangible-book-accounts.csv 01 341102 accounts.csv \
+  > intangible-book-accounts.new.csv
+contable ctlibr89 cuentas eliminar intangible-book-accounts.csv 01 \
+  > intangible-book-accounts.new.csv
+```
+
+Each line is a separate command example. For an edit, pass the latest saved
+CSV as input and save the command output as its replacement.
+
+The CSV has `column,account` rows. Column `01` assigns book value; `02`
+assigns accumulated amortization. Each account must exist in the chart, must
+not be a title account, and must use annex type `I`. `crear`, `agregar`,
+`modificar`, and `eliminar` write a complete replacement CSV to standard
+output. Review that output and move it into place before running a report.
+The Format 3.9 report requires both columns.
+
 Create the Format 3.9 intangible balance workpaper:
 
 ```sh
@@ -1469,8 +1493,8 @@ typst compile --root / --input data=libro-inventarios-3-9.csv \
 ```
 
 `intangible-book-accounts.csv` contains `column,account` rows for `01` (book
-value) and `02` (accumulated amortization). Both chart accounts must be
-non-title accounts configured with annex type `I`. `intangible-types.csv`
+value) and `02` (accumulated amortization). The maintenance commands above
+validate each account against the chart. `intangible-types.csv`
 contains `code,name` rows from Table L2. `intangible-annexes.csv` contains
 `code,name,start_date,intangible_type` rows; start dates use `YYYY-MM-DD`.
 The report filters a consolidated month, an inclusive intangible-annex code

@@ -930,8 +930,9 @@ exact detail grouping and payment-voucher date open.
 selection, provision formula, detailed grouping, and identity mapping are not
 fully recovered.
 [ctlibr89.rs](../src/contabilidad/ctlibr89.rs)
-loads book-value and amortization account settings, intangible type names, and
-annex metadata from CSV, then joins cumulative journal balances by annex.
+maintains book-value and amortization account settings in CSV, validating each
+against the chart, and loads intangible type names and annex metadata before
+joining cumulative journal balances by annex.
 [ctlibr89.typ](../reports/ctlibr89.typ) renders the Format 3.9 workpaper;
 balance signs, net calculation, and legacy ordering remain unverified.
 [ctlibr311.rs](../src/contabilidad/ctlibr311.rs) selects chart accounts with
