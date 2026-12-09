@@ -5231,6 +5231,7 @@ const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SU
 const CTCOPI07_USAGE: &str =
     "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
 const CTCOPI07_STATE_USAGE: &str = "contable ctcopi07 con-estado JOURNAL STATES SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
+const CTCOPI07_CONVERSION_USAGE: &str = "contable ctcopi07 copiar-conversion JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE MN|US M|V RATES.csv [VOUCHER_DESCRIPTION] | contable ctcopi07 copiar-conversion JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE MN|US F RATE_DATE buy|sell RATES.csv [VOUCHER_DESCRIPTION] | contable ctcopi07 copiar-conversion JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE MN|US C RATE [VOUCHER_DESCRIPTION]";
 const CTCOPI07_REPLACE_USAGE: &str = "contable ctcopi07 reemplazar TEMPLATE.csv CHANGES.csv";
 const PLAN_CUENTAS_SUNAT_USAGE: &str = "contable plan-cuentas-sunat inicializar|importar|listar|ordenar|buscar|consultar|agregar|modificar|eliminar ...";
 const PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE: &str =
@@ -7049,6 +7050,59 @@ fn main() {
             description.as_deref(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctcopi07" && args[2] == "copiar-conversion" {
+        let kind = args.get(9).map(|value| value.to_string_lossy());
+        let rate_date = args.get(10).map(|value| value.to_string_lossy());
+        let rate_selection = args.get(11).map(|value| value.to_string_lossy());
+        let parsed = match (kind.as_deref(), args.len()) {
+            (Some(kind @ ("M" | "V")), 11 | 12) => {
+                contabilidad::comprobantes::conversion::seleccionar(
+                    kind,
+                    "",
+                    "",
+                    "",
+                    Some(Path::new(&args[10])),
+                )
+            }
+            (Some("F"), 13 | 14) => contabilidad::comprobantes::conversion::seleccionar(
+                "F",
+                rate_date.as_deref().unwrap_or_default(),
+                rate_selection.as_deref().unwrap_or_default(),
+                "",
+                Some(Path::new(&args[12])),
+            ),
+            (Some("C"), 11 | 12) => contabilidad::comprobantes::conversion::seleccionar(
+                "C",
+                "",
+                "",
+                rate_date.as_deref().unwrap_or_default(),
+                None,
+            ),
+            _ => Err("invalid CTCOPI07 conversion arguments".into()),
+        };
+        match parsed {
+            Ok(Some(conversion)) => {
+                let description_index = if kind.as_deref() == Some("F") {
+                    (args.len() == 14).then_some(13)
+                } else {
+                    (args.len() == 12).then_some(11)
+                };
+                let description = description_index.map(|index| args[index].to_string_lossy());
+                contabilidad::ctcopi07::emitir_con_conversion(
+                    Path::new(&args[3]),
+                    &args[4].to_string_lossy(),
+                    &args[5].to_string_lossy(),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    &args[8].to_string_lossy(),
+                    conversion,
+                    description.as_deref(),
+                    io::stdout().lock(),
+                )
+            }
+            Ok(None) => Err("conversion type is required".into()),
+            Err(error) => Err(error),
+        }
     } else if matches!(args.len(), 7 | 8) && args[1] == "ctcopi07" {
         let description = args.get(7).map(|value| value.to_string_lossy());
         contabilidad::ctcopi07::emitir(
@@ -8397,6 +8451,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {CTCOPI07_USAGE}");
         eprintln!("       {CTCOPI07_STATE_USAGE}");
+        eprintln!("       {CTCOPI07_CONVERSION_USAGE}");
         eprintln!("       {CTCOPI07_REPLACE_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_DETALLE_USAGE}");

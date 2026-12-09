@@ -1,4 +1,8 @@
-use super::comprobantes::{self, unique_columns};
+use super::comprobantes::{
+    self,
+    conversion::{self, TipoConversion},
+    unique_columns,
+};
 use crate::vouchers::{cents, column, money};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -71,6 +75,113 @@ pub fn emitir_con_estado(
     )?;
     out.write_all(&template)?;
     Ok(())
+}
+
+pub fn emitir_con_conversion(
+    journal: &Path,
+    subjournal: &str,
+    voucher: &str,
+    source_date: &str,
+    new_date: &str,
+    source_currency: &str,
+    conversion: TipoConversion<'_>,
+    voucher_description: Option<&str>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let journal_data = fs::read(journal)?;
+    let template = plantilla_copiada(
+        &journal_data,
+        subjournal,
+        voucher,
+        source_date,
+        new_date,
+        voucher_description,
+        None,
+    )?;
+    let converted = convertir_copia(&template, source_currency, conversion)?;
+    out.write_all(&converted)?;
+    Ok(())
+}
+
+fn convertir_copia(
+    template: &[u8],
+    source_currency: &str,
+    conversion: TipoConversion<'_>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    if !matches!(source_currency, "MN" | "US") {
+        return Err("source currency must be MN or US".into());
+    }
+    let mut reader = csv::Reader::from_reader(template);
+    let headers = reader.headers()?.clone();
+    let columns = unique_columns(&headers, "copied voucher")?;
+    let mn_amount = column(&headers, "mn_amount")?;
+    let us_amount = column(&headers, "us_amount")?;
+    if columns.contains_key("currency") || columns.contains_key("amount") {
+        return Err("copied voucher has an invalid amount schema".into());
+    }
+    let source_amount = if source_currency == "MN" {
+        mn_amount
+    } else {
+        us_amount
+    };
+    let opposite_amount = if source_currency == "MN" {
+        us_amount
+    } else {
+        mn_amount
+    };
+    let detail_conversion_columns = [
+        "conversion_type",
+        "rate_date",
+        "rate_selection",
+        "exchange_rate",
+    ];
+    let detail_conversion = detail_conversion_columns
+        .iter()
+        .filter_map(|name| columns.get(*name).copied())
+        .collect::<Vec<_>>();
+    if !detail_conversion.is_empty() && detail_conversion.len() != detail_conversion_columns.len() {
+        return Err("copied voucher must contain all per-line conversion columns".into());
+    }
+
+    let mut input_headers = csv::StringRecord::new();
+    for (index, header) in headers.iter().enumerate() {
+        if index == mn_amount {
+            input_headers.push_field("amount");
+        } else if index != us_amount {
+            input_headers.push_field(header);
+        }
+    }
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&input_headers)?;
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "copied voucher row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        if !row[opposite_amount].is_empty() && cents(&row[opposite_amount])? != 0 {
+            return Err("conversion copy requires every source line to use one currency".into());
+        }
+        if detail_conversion
+            .iter()
+            .any(|column| !row[*column].is_empty())
+        {
+            return Err("conversion copy cannot replace stored per-line conversion rates".into());
+        }
+        let mut input_row = csv::StringRecord::new();
+        for (column, value) in row.iter().enumerate() {
+            if column == mn_amount {
+                input_row.push_field(&row[source_amount]);
+            } else if column != us_amount {
+                input_row.push_field(value);
+            }
+        }
+        writer.write_record(&input_row)?;
+    }
+    conversion::convertir_bytes(&writer.into_inner()?, source_currency, conversion)
 }
 
 fn load_source_metadata(
