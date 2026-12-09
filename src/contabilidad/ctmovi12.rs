@@ -1,5 +1,6 @@
 use crate::contabilidad::{
-    anexos, comprobantes, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
+    anexos, comprobantes, plan_de_cuentas, subdiarios, tablas_generales, tipo_cambio,
+    tipos_documento,
 };
 use crate::vouchers::{cents, column, money};
 use std::{
@@ -188,6 +189,7 @@ pub fn generar(
     journal_path: &Path,
     header_path: &Path,
     details_path: &Path,
+    general_tables_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let receivable_accounts = read_catalog(receivable_accounts_path, &RECEIVABLE_ACCOUNTS)?;
@@ -214,6 +216,12 @@ pub fn generar(
         "sales header",
     )?;
     let details = read_many(details_path, &DETAIL_FIELDS, "sales details")?;
+    let general_table_codes = general_tables_path
+        .map(fs::read)
+        .transpose()?
+        .map(|data| tablas_generales::load_code_catalog(&data))
+        .transpose()?;
+    validate_header_tax_rate_code(&header, general_table_codes.as_ref())?;
     if details.is_empty() {
         return Err("sales details must contain at least one row".into());
     }
@@ -505,6 +513,7 @@ pub fn generar(
         &document_names,
         &cost_centers,
         &areas,
+        general_table_codes.as_ref(),
         &header,
         &Row::new(),
         &date,
@@ -555,6 +564,7 @@ pub fn generar(
             &document_names,
             &cost_centers,
             &areas,
+            general_table_codes.as_ref(),
             &header,
             detail,
             &date,
@@ -595,6 +605,7 @@ pub fn generar(
             &document_names,
             &cost_centers,
             &areas,
+            general_table_codes.as_ref(),
             &header,
             &generated,
             &date,
@@ -620,6 +631,7 @@ pub fn generar(
             &document_names,
             &cost_centers,
             &areas,
+            general_table_codes.as_ref(),
             &header,
             &generated,
             &date,
@@ -649,6 +661,7 @@ fn make_line(
     document_types: &BTreeMap<String, String>,
     cost_centers: &BTreeMap<String, String>,
     areas: &BTreeMap<String, String>,
+    general_table_codes: Option<&tablas_generales::CodeCatalog>,
     header: &Row,
     detail: &Row,
     date: &str,
@@ -822,9 +835,23 @@ fn make_line(
             .filter(|value| !value.is_empty())
             .map(String::as_str)
             .or_else(|| header.get("tax_rate_type").map(String::as_str))
-            .unwrap_or("");
+            .unwrap_or("")
+            .trim();
         if value.is_empty() {
             return Err(format!("account {account_code} requires tax_rate_type").into());
+        }
+        let table = match account.tax_rate_type.as_str() {
+            "1" => "28",
+            "2" => "29",
+            _ => return Err(format!("invalid tax rate type for account {account_code}").into()),
+        };
+        let codes = general_table_codes
+            .and_then(|tables| tables.get(table))
+            .ok_or_else(|| {
+                format!("tax rate codes require a general-tables CSV containing Table {table}")
+            })?;
+        if !codes.contains(value) {
+            return Err(format!("unknown Table {table} tax rate {value}").into());
         }
         set_required(columns, &mut row, "tax_rate_type", value)?;
     } else if detail
@@ -1171,4 +1198,23 @@ fn value_from_row<'a>(row: &'a [String], columns: &HashMap<String, usize>, field
         .get(field)
         .map(|index| row[*index].as_str())
         .unwrap_or("")
+}
+
+fn validate_header_tax_rate_code(
+    header: &Row,
+    general_table_codes: Option<&tablas_generales::CodeCatalog>,
+) -> Result<(), Box<dyn Error>> {
+    let code = header["tax_rate_type"].trim();
+    if code.is_empty() {
+        return Ok(());
+    }
+    let tables = general_table_codes.ok_or(
+        "sales tax-rate codes require a general-tables CSV containing Table 28 or Table 29",
+    )?;
+    if !tables.get("28").is_some_and(|codes| codes.contains(code))
+        && !tables.get("29").is_some_and(|codes| codes.contains(code))
+    {
+        return Err(format!("unknown Table 28 or Table 29 tax rate {code}").into());
+    }
+    Ok(())
 }
