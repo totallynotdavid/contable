@@ -791,11 +791,12 @@ balance, sign, or balance carry rules. Legacy ordering and layout remain
 unverified.
 [ctarea07.rs](../src/contabilidad/ctarea07.rs) lists pending balance-level-3
 documents by area and supports the manual's three subtotal groups and three
-glosa selections. It carries opening balances and voucher movements through an
-inclusive date range into [ctarea07.typ](../reports/ctarea07.typ). The manual
-does not define the report's date field or balance rule. The recovered 2027
-CTAREA07 form also asks for annex type, account range, and exercise; those
-filters are not implemented. Parity remains partial.
+glosa selections. The report filters by annex type and inclusive account-code
+range, carries opening balances and voucher movements through an inclusive
+date range, and writes CSV for [ctarea07.typ](../reports/ctarea07.typ). The
+recovered 2027 form also asks for exercise, which is not implemented. The
+manual does not define the report's date field or balance rule; parity remains
+partial.
 [ctarea05.rs](../src/contabilidad/ctarea05.rs) uses that catalog to accumulate
 annual journal debits and credits through the selected month and currency. It
 includes journal rows without a status filter. The
