@@ -416,8 +416,9 @@ populated CONCAR output.
 Prepare the monthly area income-and-expense workpaper:
 
 ```sh
+contable areas grupos importar CTG.csv > area-groups.csv
 contable ctarea03 journal.csv accounts.csv areas.csv 2025-03 MN \
-  > area-month.csv
+  --groups area-groups.csv > area-month.csv
 typst compile --root / --input data=/path/to/area-month.csv \
   reports/ctarea03.typ area-month.pdf
 ```
@@ -428,9 +429,11 @@ whose `requires_area` setting is `S`; the workpaper applies that filter when
 the column is present. Imported Concar charts include this control. Older
 native account CSVs without it retain the earlier all-account behavior for
 compatibility. The report emits gross debit and credit totals by account and
-assigned area, but does not yet group totals by Table 91 area group. The Table
-71 classification, sign formulas, consolidation filtering, and legacy
-presentation remain unverified.
+assigned area, plus group totals from the area catalog's `group_code` values.
+The optional `--groups` catalog supplies Table 91 names and validates those
+links; without it, the report shows group codes with blank names. Table 71
+classification, group subtotal behavior, sign formulas, consolidation
+filtering, and legacy presentation remain unverified.
 
 Emit the annual area totals through the selected month:
 
