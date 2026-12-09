@@ -123,8 +123,8 @@ are not implemented.
 balances for the manual's `none`, two-digit, three-digit, combined two/three,
 and four-digit subtotal choices. Its CSV and
 [Typst report](../reports/ctbala08.typ) carry the currency, account range, and
-line spacing; interactive six-level drill-down and legacy calculation and
-layout parity remain open.
+line spacing, and can include an extended company name. Interactive six-level
+drill-down and legacy calculation and layout parity remain open.
 [ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads CTANAR current account and
 annex balances for the recovered account range and currency selection, then
 emits a CSV workpaper and dedicated Typst report. The selected month labels the
