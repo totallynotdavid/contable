@@ -24,6 +24,11 @@ const HEADERS: [&str; 11] = [
     "scope",
 ];
 
+struct Account {
+    name: String,
+    requires_area: bool,
+}
+
 pub struct Selection<'a> {
     pub period: &'a str,
     pub currency: &'a str,
@@ -58,9 +63,9 @@ pub fn emitir(
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
     let area_names = areas::load(&fs::read(area_path)?)?;
-    let account_names = load_account_names(&fs::read(accounts)?)?;
-    let totals = accumulate(&fs::read(journal)?, &area_names, &account_names, &selection)?;
-    write_report(out, &area_names, &account_names, &totals, &selection)
+    let accounts = load_accounts(&fs::read(accounts)?)?;
+    let totals = accumulate(&fs::read(journal)?, &area_names, &accounts, &selection)?;
+    write_report(out, &area_names, &accounts, &totals, &selection)
 }
 
 fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
@@ -83,19 +88,46 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
+fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let requires_area = column(&headers, "requires_area")?;
     let mut names = HashMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        if row[code].is_empty() || row[name].trim().is_empty() {
+            return Err(format!("row {row_number}: account code and name are required").into());
+        }
+        let requires_area = match row[requires_area].as_ref() {
+            "S" => true,
+            "" | "N" => false,
+            _ => {
+                return Err(format!(
+                    "row {}: invalid area setting for account {}",
+                    row_number, &row[code]
+                )
+                .into());
+            }
+        };
         if names
-            .insert(row[code].to_owned(), row[name].to_owned())
+            .insert(
+                row[code].to_owned(),
+                Account {
+                    name: row[name].to_owned(),
+                    requires_area,
+                },
+            )
             .is_some()
         {
-            return Err(format!("row {}: duplicate account {}", index + 2, &row[code]).into());
+            return Err(format!("row {row_number}: duplicate account {}", &row[code]).into());
         }
     }
     Ok(names)
@@ -104,7 +136,7 @@ fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Er
 fn accumulate(
     journal: &[u8],
     area_names: &BTreeMap<String, String>,
-    account_names: &HashMap<String, String>,
+    accounts: &HashMap<String, Account>,
     selection: &Selection<'_>,
 ) -> Result<BTreeMap<(String, String), Totals>, Box<dyn Error>> {
     let mut totals = BTreeMap::<(String, String), Totals>::new();
@@ -134,16 +166,19 @@ fn accumulate(
         if row_currency != selection.currency {
             continue;
         }
+        let account_code = &row[account];
+        let Some(account_settings) = accounts.get(account_code) else {
+            continue;
+        };
+        if !account_settings.requires_area {
+            continue;
+        }
         let area_code = &row[area];
         if area_code.is_empty() {
             continue;
         }
         if !area_names.contains_key(area_code) {
             return Err(format!("row {row_number}: unknown area {area_code}").into());
-        }
-        let account_code = &row[account];
-        if !account_names.contains_key(account_code) {
-            return Err(format!("row {row_number}: unknown account {account_code}").into());
         }
         let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
         if value < 0 {
@@ -165,7 +200,7 @@ fn accumulate(
 fn write_report(
     out: impl Write,
     area_names: &BTreeMap<String, String>,
-    account_names: &HashMap<String, String>,
+    accounts: &HashMap<String, Account>,
     totals: &BTreeMap<(String, String), Totals>,
     selection: &Selection<'_>,
 ) -> Result<(), Box<dyn Error>> {
@@ -191,9 +226,11 @@ fn write_report(
         let area_name = area_names
             .get(area_code)
             .ok_or_else(|| format!("unknown area {area_code}"))?;
-        let account_name = account_names
+        let account_name = accounts
             .get(account_code)
-            .ok_or_else(|| format!("unknown account {account_code}"))?;
+            .ok_or_else(|| format!("unknown account {account_code}"))?
+            .name
+            .as_str();
         area_totals
             .entry(area_code.clone())
             .or_default()
