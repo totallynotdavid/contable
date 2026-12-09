@@ -307,8 +307,20 @@ fn rate_fecha_value(tasas: &Path, fecha: &str, seleccion: &str) -> Result<String
 pub fn convertir_detalle(
     tasas: &Path,
     voucher: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    convertir_detalle_con_moneda(tasas, voucher, "MN", out)
+}
+
+pub fn convertir_detalle_con_moneda(
+    tasas: &Path,
+    voucher: &Path,
+    moneda_origen: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    if !matches!(moneda_origen, "MN" | "US") {
+        return Err("source currency must be MN or US".into());
+    }
     let data = fs::read(voucher)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
@@ -365,7 +377,11 @@ pub fn convertir_detalle(
     if voucher_conversion == "S" {
         for row in &rows {
             if !row[conversion_type].is_empty() {
-                source_mn = true;
+                match moneda_origen {
+                    "MN" => source_mn = true,
+                    "US" => source_us = true,
+                    _ => unreachable!(),
+                }
                 continue;
             }
             let mn = super::optional_cents(&row[mn_amount])? != 0;
@@ -393,7 +409,7 @@ pub fn convertir_detalle(
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
-        let mn = super::optional_cents(&row[mn_amount])
+        let mut mn = super::optional_cents(&row[mn_amount])
             .map_err(|error| format!("row {}: invalid mn_amount: {error}", index + 2))?;
         let mut us = super::optional_cents(&row[us_amount])
             .map_err(|error| format!("row {}: invalid us_amount: {error}", index + 2))?;
@@ -457,20 +473,37 @@ pub fn convertir_detalle(
             }
         };
         if let Some(rate) = conversion_rate {
-            if mn == 0 {
-                return Err(
-                    format!("row {}: conversion requires a nonzero MN amount", index + 2).into(),
-                );
-            }
-            if us != 0 {
+            let (source, target) = if moneda_origen == "MN" {
+                (mn, us)
+            } else {
+                (us, mn)
+            };
+            if source == 0 {
                 return Err(format!(
-                    "row {}: leave us_amount blank when conversion is selected",
+                    "row {}: conversion requires a nonzero {moneda_origen} amount",
                     index + 2
                 )
                 .into());
             }
-            us = convert_amount(mn, rate, "MN")
+            if target != 0 {
+                let target_field = if moneda_origen == "MN" {
+                    "us_amount"
+                } else {
+                    "mn_amount"
+                };
+                return Err(format!(
+                    "row {}: leave {target_field} blank when conversion is selected",
+                    index + 2
+                )
+                .into());
+            }
+            let converted = convert_amount(source, rate, moneda_origen)
                 .map_err(|error| format!("row {}: {error}", index + 2))?;
+            if moneda_origen == "MN" {
+                us = converted;
+            } else {
+                mn = converted;
+            }
         }
         if mn == 0 && us == 0 {
             return Err(format!(

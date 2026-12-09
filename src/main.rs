@@ -5295,7 +5295,7 @@ const COMPROBANTES_CONVERTIR_USAGE: &str = "contable comprobantes convertir RATE
 const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
-    "contable comprobantes convertir-detalle RATES VOUCHER";
+    "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER";
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv";
@@ -6198,6 +6198,17 @@ fn main() {
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6
+        && args[1] == "comprobantes"
+        && args[2] == "convertir-detalle"
+        && matches!(args[3].to_str(), Some("MN" | "US"))
+    {
+        contabilidad::comprobantes::conversion::convertir_detalle_con_moneda(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[3].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "comprobantes" && args[2] == "convertir-detalle" {
