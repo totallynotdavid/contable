@@ -639,6 +639,10 @@ and preserves unmapped legacy columns. It validates annex types, keys, names,
 references, RUC, currency, and status for new entries. Voucher rows do not yet
 reference annexes, and the module does not store the manual's person, document,
 or address details from `CAO`.
+[ctanex07.rs](../src/contabilidad/ctanex07.rs) merges a normalized source
+annex CSV into the current native annex CSV by `(type, code)`. Existing
+destination rows win; only missing keys are appended to a new output directory.
+Both files must have the same columns.
 [asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) imports legacy
 CCI/CID closing tables and owns the native year-end closing-rule CSV, checking
 its account references against the chart. Its `generar` command prepares one

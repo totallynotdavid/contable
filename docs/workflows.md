@@ -3259,6 +3259,23 @@ is not established by the manual. Imported rows with blank RUC remain readable;
 new and modified rows use the manual validation rules. The imports read the
 CSV produced by `contable export`, not the original DBF directly.
 
+## Load annexes from another company with CTANEX07
+
+Export and normalize the source company's `CANxx.DBF`, then merge its annex
+rows into the current native annex CSV:
+
+```sh
+contable export cp1252 /other/Concar80/CAN31.DBF > source-CAN.csv
+contable anexos importar source-CAN.csv annex-types.csv > source-annexes.csv
+contable ctanex07 cargar source-annexes.csv current-annexes.csv loaded/
+```
+
+The command writes `loaded/ANEXOS.csv` and leaves both input files unchanged.
+It appends rows whose `(type, code)` key is missing from the current annexes;
+existing rows remain unchanged. The source and current files must have the same
+columns. The command reads native annex CSVs produced by `anexos importar`; it
+does not read `CANxx.DBF` directly or replace the destination in place.
+
 Maintain the native annex CSV against the imported type catalog:
 
 ```sh
