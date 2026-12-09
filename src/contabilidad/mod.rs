@@ -21,6 +21,7 @@ pub mod ctanac03;
 pub mod ctanac04;
 pub mod ctanac05;
 pub mod ctanac06;
+pub mod ctanex06;
 pub mod ctanex07;
 pub mod ctanre01;
 pub mod ctanre02;

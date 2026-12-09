@@ -6226,6 +6226,16 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "ctanex06" {
+        contabilidad::ctanex06::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 6 && args[1] == "ctanex07" && args[2] == "cargar" {
         contabilidad::ctanex07::cargar(
             Path::new(&args[3]),
@@ -8257,6 +8267,9 @@ fn main() {
         eprintln!("       contable ctcuar06 importar PLANILLA.DBF GENERAL_TABLES.csv");
         eprintln!(
             "       contable ctanex07 cargar SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctanex06 ANNEXES.csv ANNEX_TYPES.csv TYPE|- codigo|nombre 1|2 S|N"
         );
         eprintln!("       contable ctfluj01 actividades importar TABLE_GENERAL.csv");
         eprintln!("       contable ctfluj01 rubros crear");

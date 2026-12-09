@@ -3315,18 +3315,22 @@ CAO.csv` import preserves CAO fields as `legacy_cao_*` columns. CTPDB01 reads
 the preserved person type, surnames, given names, and identity-document fields
 for its consistency workpaper. The native model does not normalize these
 fields or represent domestic and foreign status. Journal entries do not yet
-reference annexes, so deletion cannot check journal references. The §4.2.2
-printed annex report can be rendered from the native annex list:
+reference annexes, so deletion cannot check journal references.
+
+Emit the menu-mapped CTANEX06 report for one type or all types:
 
 ```sh
-contable anexos listar /tmp/annexes.csv /tmp/annex-types.csv > /tmp/annexes-report.csv
-typst compile --root / --input data=/tmp/annexes-report.csv \
-  reports/anexos.typ /tmp/anexos.pdf
+contable ctanex06 annexes.csv annex-types.csv C nombre 2 S > annex-report.csv
+typst compile --root / --input data=annex-report.csv \
+  reports/ctanex06.typ annex-report.pdf
 ```
 
-The template displays the fields stored in the native annex CSV and ignores
-listing and preserved legacy columns. Parity with the §4.2.2 legacy report is
-unverified.
+Pass `-` as the type to select all annexes, matching the manual's `SIN ANEXO`
+choice. Select `codigo` or `nombre` order, spacing `1` or `2`, and page by type
+with `S` or `N`. Page-by-type output starts each selected type on a new page.
+The report displays the native identity fields and ignores preserved legacy
+columns. Its options follow §4.2.2 (manual p.35); exact spacing and printed
+layout parity remain unverified.
 
 Create a journal with columns
 `date,subjournal,voucher,currency,account,side,amount`. Add the optional

@@ -125,6 +125,76 @@ pub(crate) fn load_names(
         .collect())
 }
 
+pub(crate) struct ReportRow {
+    pub(crate) kind: String,
+    pub(crate) type_name: String,
+    pub(crate) code: String,
+    pub(crate) name: String,
+    pub(crate) reference: String,
+    pub(crate) ruc: String,
+    pub(crate) currency: String,
+    pub(crate) status: String,
+}
+
+pub(crate) fn report_rows(
+    path: &Path,
+    types_path: &Path,
+    selected_type: &str,
+    order: &str,
+    page_by_type: bool,
+) -> Result<Vec<ReportRow>, Box<dyn Error>> {
+    if !matches!(order, "codigo" | "nombre") {
+        return Err("annex report order must be codigo or nombre".into());
+    }
+    let types = read_types(types_path)?;
+    let selected_type = if selected_type == "-" {
+        None
+    } else {
+        validate_new_type(selected_type, &types)?;
+        Some(selected_type)
+    };
+    let table = read(path)?;
+    validate_types(&table, &types)?;
+    let mut annexes: Vec<_> = table
+        .records
+        .into_values()
+        .filter(|annex| selected_type.map_or(true, |kind| annex.kind == kind))
+        .collect();
+    annexes.sort_by(|left, right| {
+        let type_order = if page_by_type {
+            left.kind.cmp(&right.kind)
+        } else {
+            std::cmp::Ordering::Equal
+        };
+        type_order
+            .then_with(|| match order {
+                "codigo" => left.code.cmp(&right.code),
+                "nombre" => left.name.to_lowercase().cmp(&right.name.to_lowercase()),
+                _ => unreachable!("order was validated"),
+            })
+            .then_with(|| left.kind.cmp(&right.kind))
+            .then_with(|| left.code.cmp(&right.code))
+    });
+    let mut rows = Vec::with_capacity(annexes.len());
+    for annex in annexes {
+        let type_name = types
+            .get(&annex.kind)
+            .cloned()
+            .ok_or_else(|| format!("unknown annex type {}", annex.kind))?;
+        rows.push(ReportRow {
+            kind: annex.kind,
+            type_name,
+            code: annex.code,
+            name: annex.name,
+            reference: annex.reference,
+            ruc: annex.ruc,
+            currency: annex.currency,
+            status: annex.status,
+        });
+    }
+    Ok(rows)
+}
+
 pub(crate) struct ReportIdentity {
     pub(crate) name: String,
     pub(crate) ruc: String,
