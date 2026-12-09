@@ -5410,6 +5410,7 @@ contable balance-comprobacion ocho periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 10100000 10199999 MN > balance-ocho.csv
 typst compile --root / --input data=/tmp/balance-ocho.csv \
   --input month=2024-03 --input currency=MN \
+  --input company_extended="Contable S.A.C." \
   reports/balance-comprobacion-ocho.typ /tmp/balance-ocho.pdf
 ```
 
@@ -5418,9 +5419,9 @@ convert currencies. Append a cost-center CSV after the currency when the
 journal has centers. Append `--references ANNEXES DOCUMENT_TYPES` when chart
 settings require those catalogs, after the center CSV if present. The Typst
 report groups active detail rows by their first two digits and does not add
-synthetic subtotals. The manual mentions an extended company-name option, but
-the native inputs do not yet carry company metadata. Legacy output parity and
-the exact two-digit grouping layout remain unverified.
+synthetic subtotals. The manual includes an extended company-name option.
+Pass `--input company_extended=NAME` to print the full company name. Legacy
+output parity and the exact two-digit grouping layout remain unverified.
 
 Emit cumulative balances grouped by two, three, or four leading account digits:
 

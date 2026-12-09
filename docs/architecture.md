@@ -117,8 +117,8 @@ Its grouping and layout have no verified legacy output comparison.
 [balance_comprobacion_ocho.rs](../src/contabilidad/balance_comprobacion_ocho.rs)
 reuses the analytical balances for the eight-digit report's account range and
 currency selection. Its Typst report groups detail rows by the first two
-account digits; the manual's exact grouping layout and extended company name
-are not implemented.
+account digits and accepts an optional extended company name. The manual's
+exact grouping layout remains unverified.
 [ctbala08.rs](../src/contabilidad/ctbala08.rs) reuses the same consolidated
 balances for the manual's `none`, two-digit, three-digit, combined two/three,
 and four-digit subtotal choices. Its CSV and
