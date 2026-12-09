@@ -403,7 +403,7 @@ and optional numbering files. It supports retained or generated voucher
 numbers and the existing M/V/C/F rate conversion path. The legacy sheet omits
 the buy/sell side for F conversion, so the CSV adds an explicit selection field;
 when an area is supplied, its account setting and Table 26 code are validated
-against the optional area catalog. A supplied general-table catalog validates
+against the optional area catalog. A required general-table catalog validates
 voucher currencies against Table 03, payment methods against Table S1, and
 tax-rate fields against the account's Tasa 1 or Tasa 2 setting and Table 28 or
 29. Numeric rates are range-checked but not matched to the catalog description.
