@@ -4330,8 +4330,10 @@ date,subjournal,voucher,account,side,mn_amount,us_amount,conversion_type,rate_da
 Convert the template, then register it with the normal voucher command:
 
 ```sh
-contable comprobantes convertir-detalle rates.csv voucher-detail.csv \
+contable comprobantes convertir-detalle MN rates.csv voucher-detail.csv \
   > voucher-bimonetary.csv
+contable comprobantes convertir-detalle US rates.csv voucher-us-detail.csv \
+  > voucher-us-bimonetary.csv
 contable comprobantes registrar periods.csv states.csv journal.csv \
   voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv \
   subjournals.csv
@@ -4341,9 +4343,11 @@ contable comprobantes registrar periods.csv states.csv journal.csv \
 `rate_date` and `rate_selection` (`buy` or `sell`); the manual's section 5.2
 does not specify which side to choose, so the native template makes that choice
 explicit. `C` reads its custom rate from `exchange_rate`. A blank
-`conversion_type` keeps the entered MN and US amounts. When conversion is
-selected, `mn_amount` must be nonzero and `us_amount` must be blank or zero.
-The command applies the same MN-per-US rate convention and cent rounding as the
+`conversion_type` keeps the entered MN and US amounts. Select `MN` or `US` for
+the voucher's source currency. The old command form without this argument
+defaults to `MN`. When conversion is selected, the source-currency amount must
+be nonzero and the other amount must be blank or zero. The converter fills the
+other amount using the same MN-per-US rate convention and cent rounding as the
 standard-with-conversion path. Its output retains each line's conversion type,
 resolved rate date, buy/sell/custom selection, and exact rate. For newly
 converted `M` and `V` lines, the rate date is the voucher date; for `F`, it is
