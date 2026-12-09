@@ -6035,7 +6035,7 @@ balances are calculated and checked independently. The template retains the
 journal's other detail fields, grouping by account and those fields. `X`
 operation sequences are omissions and do not produce a voucher template.
 Manual §5.14.4 requires closing sequences 013 and 014 to be entered manually;
-the generator rejects them when configured as `S` or `T`.
+the generator rejects those sequence numbers before reading the closing rules.
 
 The manual requires configured closing sequences in order and a consolidation
 after each registered voucher. Before generating a non-omitted sequence, the
