@@ -213,9 +213,17 @@ fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn E
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
         let account = row[code].trim();
         if account.is_empty() || row[name].trim().is_empty() {
             return Err(format!("account row {} has no code or name", index + 2).into());
@@ -274,10 +282,18 @@ fn select_movements(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let memo = optional_column(&headers, "memo")?;
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if let Some(column) = is_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("row {row_number}: {error}"))?
+            {
+                continue;
+            }
+        }
         if !comprobantes::valid_date(&row[date]) {
             return Err(format!("row {row_number}: invalid voucher date").into());
         }

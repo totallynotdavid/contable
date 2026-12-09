@@ -33,9 +33,17 @@ pub fn render(
     let ah = account_reader.headers()?.clone();
     let code = column(&ah, "code")?;
     let name = column(&ah, "name")?;
+    let account_deleted = ah.iter().position(|header| header == "_deleted");
     let mut names = HashMap::new();
-    for row in account_reader.records() {
+    for (index, row) in account_reader.records().enumerate() {
         let row = row?;
+        if let Some(column) = account_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
         names.insert(row[code].to_owned(), row[name].to_owned());
     }
     let mut reader = csv::Reader::from_reader(journal.as_slice());
@@ -52,7 +60,19 @@ pub fn render(
     .iter()
     .map(|name| column(&headers, name))
     .collect::<Result<_, _>>()?;
-    let mut rows: Vec<_> = reader.records().collect::<Result<_, _>>()?;
+    let journal_deleted = headers.iter().position(|header| header == "_deleted");
+    let mut rows = Vec::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if let Some(column) = journal_deleted {
+            if vouchers::deleted(&row[column])
+                .map_err(|error| format!("journal row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
+        rows.push(row);
+    }
     rows.sort_by(|a, b| {
         (&a[cols[4]], &a[cols[3]], &a[cols[0]]).cmp(&(&b[cols[4]], &b[cols[3]], &b[cols[0]]))
     });
