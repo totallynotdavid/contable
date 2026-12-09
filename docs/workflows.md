@@ -4203,7 +4203,9 @@ accepted only for accounts configured as Tasa 1 or Tasa 2. A nonblank
 numeric rate is checked against the documented range but is not compared with
 the table description. Append `areas.csv` when a detail has an area; its code
 is checked against Table 26 and the account's area setting. Pass `-` for the
-area catalog when it is not needed.
+area catalog when it is not needed. The secondary-document fields require a
+primary document type of `NA` or `ND`; cash-register fields require document
+type `TK` and `machine_reference_type=MQ`.
 The native ledger currently supports only MN and US even if Table 03 defines
 additional currencies. Legacy import ordering and exact legacy validation
 parity remain open.
