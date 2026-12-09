@@ -345,7 +345,7 @@ fn make_register_row(
                 .into());
             }
             (false, "") => &mut taxable_base,
-            (false, "INAFECTA") => &mut unaffected_base,
+            (false, "EXONERADA" | "INAFECTA") => &mut unaffected_base,
             (false, _) => {
                 return Err(format!(
                     "CTREGV11 does not map sales type {kind} for ordinary subjournal {subjournal}"
