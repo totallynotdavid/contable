@@ -12,6 +12,15 @@ ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
 
+[ctcopi07.rs](../src/contabilidad/ctcopi07.rs) selects one voucher from the
+journal and emits an editable copy with a new date and automatic number. Its
+conversion path requires every detail row to use the selected source currency,
+then passes a single-amount template to
+[conversion.rs](../src/contabilidad/comprobantes/conversion.rs). The shared
+converter emits both currency amounts and voucher-level rate metadata for the
+normal registration path. The command syntax is in
+[Copy vouchers with CTCOPI07](workflows.md#copy-vouchers-with-ctcopi07).
+
 [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
 the bank account's `annex` code and ledger account. It filters by voucher date,
 applies the report's three sort orders, and writes detail and currency totals
