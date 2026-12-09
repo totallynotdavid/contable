@@ -856,11 +856,14 @@ recovered 2027 form also asks for exercise; the CLI constrains selected dates
 to that year and retains earlier entries in opening balances. This is a native
 interpretation because the field's legacy effect is unknown. The manual does
 not define the report's date field or balance rule; parity remains partial.
-[ctarea05.rs](../src/contabilidad/ctarea05.rs) uses that catalog to accumulate
-annual journal debits and credits through the selected month and currency. It
-includes journal rows without a status filter. The
+[ctarea05.rs](../src/contabilidad/ctarea05.rs) accumulates annual journal
+debits and credits through the selected month and currency. When an account
+chart is supplied, it filters to `requires_area=S`; without the control column
+or chart input it preserves the all-account behavior. It includes journal
+rows without a status filter and labels unknown area codes `NO DEFINIDA EN
+TABLA 26`. The
 [ctarea05.typ](../reports/ctarea05.typ) report renders the CSV workpaper;
-account selection and legacy presentation remain unverified.
+legacy income/expense mapping and presentation remain unverified.
 [ctarea02.rs](../src/contabilidad/ctarea02.rs) selects journal movements by
 inclusive voucher date and currency, then groups them by assigned area. It
 supports the manual's principal, movement, and combined glosa options and

@@ -2,8 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
 
 const INPUT: &str = "provider_document_type,provider_document_number,paternal_surname,maternal_surname,names,domiciled,double_tax_treaty,receipt_type,series,number,total_service_amount,issue_date,payment_date,rent_withholding,pension_regime,pension_amount\n\
 06,20123456789,Quispe,Huaman,Ana,1,0,R,E001,00000001,1000.50,2025-03-03,2025-03-10,1,2,12.50\n\
@@ -11,12 +14,13 @@ const INPUT: &str = "provider_document_type,provider_document_number,paternal_su
 7,AB123,,,Mina,2,1,O,,,50,2025-03-05,2025-03-20,0,3,\n";
 
 fn temp_dir() -> PathBuf {
+    let sequence = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     let path = std::env::temp_dir().join(format!(
-        "contable-honorarios-plame-{}-{nonce}",
+        "contable-honorarios-plame-{}-{nonce}-{sequence}",
         std::process::id()
     ));
     fs::create_dir(&path).unwrap();

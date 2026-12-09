@@ -62,4 +62,11 @@
   )
 }
 #v(6pt)
-#text(size: 7pt)[Trabajo parcial: acumula desde enero hasta el mes límite y presenta debe y haber por separado. Incluye todas las filas del diario porque no se ha establecido el filtro de estados. La selección de cuentas, el neteo y la presentación no se han comparado con una salida de CONCAR.]
+#text(size: 7pt)[
+  Trabajo parcial: acumula desde enero hasta el mes límite y presenta debe y
+  haber por separado. El filtro de cuentas con requiere área = S se aplica
+  solo cuando se proporciona el plan de cuentas. Conserva códigos de área
+  desconocidos como NO DEFINIDA EN TABLA 26. Incluye las filas del diario
+  porque no se ha establecido el filtro de estados. La asignación a ingresos,
+  egresos y neto y la presentación no se han comparado con una salida de CONCAR.
+]

@@ -1,8 +1,14 @@
 use crate::{
-    contabilidad::{areas, comprobantes},
+    contabilidad::{areas, comprobantes, plan_de_cuentas},
     vouchers::{cents, column, money},
 };
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 9] = [
     "record_type",
@@ -24,6 +30,7 @@ struct Totals {
 
 pub fn emitir(
     journal: &Path,
+    accounts_path: Option<&Path>,
     area_path: &Path,
     year: &str,
     month_limit: &str,
@@ -32,9 +39,14 @@ pub fn emitir(
 ) -> Result<(), Box<dyn Error>> {
     let month_limit = validate_selection(year, month_limit, currency)?;
     let area_names = areas::load(&fs::read(area_path)?)?;
+    let area_accounts = match accounts_path {
+        Some(path) => plan_de_cuentas::load_area_account_codes(&fs::read(path)?)?,
+        None => None,
+    };
     let totals = accumulate(
         &fs::read(journal)?,
         &area_names,
+        area_accounts.as_ref(),
         year,
         month_limit,
         currency,
@@ -62,6 +74,7 @@ fn validate_selection(year: &str, month: &str, currency: &str) -> Result<u8, Box
 fn accumulate(
     journal: &[u8],
     area_names: &BTreeMap<String, String>,
+    area_accounts: Option<&HashSet<String>>,
     year: &str,
     month_limit: u8,
     currency: &str,
@@ -75,6 +88,9 @@ fn accumulate(
     let date = column(&headers, "date")?;
     let area = column(&headers, "area")?;
     let row_currency = column(&headers, "currency")?;
+    let account = area_accounts
+        .map(|_| column(&headers, "account"))
+        .transpose()?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
 
@@ -90,14 +106,17 @@ fn accumulate(
         if row_year != year || row_month > month_limit || &row[row_currency] != currency {
             continue;
         }
+        if let (Some(area_accounts), Some(account_column)) = (area_accounts, account) {
+            if !area_accounts.contains(&row[account_column]) {
+                continue;
+            }
+        }
 
         let area_code = &row[area];
         if area_code.is_empty() {
             continue;
         }
-        let area_total = totals
-            .get_mut(area_code)
-            .ok_or_else(|| format!("row {row_number}: unknown area {area_code}"))?;
+        let area_total = totals.entry(area_code.to_owned()).or_default();
         let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
         if value < 0 {
             return Err(format!("row {row_number}: amount must not be negative").into());
@@ -140,7 +159,8 @@ fn write_workpaper(
     for (code, area_total) in totals {
         let name = area_names
             .get(code)
-            .ok_or_else(|| format!("area {code} is missing from its catalog"))?;
+            .map(String::as_str)
+            .unwrap_or("NO DEFINIDA EN TABLA 26");
         grand_total.debit = grand_total
             .debit
             .checked_add(area_total.debit)
