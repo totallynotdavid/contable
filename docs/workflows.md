@@ -2080,12 +2080,18 @@ existing output directory. It refuses to overwrite either file.
 
 This slice accepts MN invoice type `01` rows and maps the CTREGV11 taxable,
 export, and unaffected amounts to their corresponding PLE fields. It emits
-`VT_MDESCT` as a negative PLE base discount, limited to the taxable base. The
-stored total must equal the three bases minus that discount plus the mapped
+`VT_MDESCT` as a negative PLE base discount, limited to the taxable base. It
+writes currency `PEN` and exchange rate `1.000` for these national-currency
+archive rows. PLE 14.1 field 27 requires a positive rate in `#.###` format when
+field 26 contains a currency ([SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf)).
+The stored total must equal the three bases minus that discount plus the mapped
 taxes. The base tie-out follows CTREGV11 generation, which classifies voucher
 detail as `AFEC`, `EXPO`, and `INAF` and checks those amounts against the stored
 sales base. Discount allocation and sign parity with legacy output remain
 unverified. It also emits selected-month CTCPL510 state-8 and state-9 records.
+MN additions use rate `1.000`; USD additions use the stored positive rate,
+normalized to the PLE `#.###` format. Rates that cannot be represented in that
+format are rejected.
 Those records use the rectified document period, the CUO and entry number from
 the voucher map, and the customer identity number from exactly one matching
 CTREGV11 voucher, sequence, and document. It rejects additions without that
