@@ -70,6 +70,7 @@ contable journal-check journal.csv accounts.csv
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
 - Import Concar charts of accounts and preserve legacy DBF data.
+- Create and verify compressed CSV dataset backups with CTBACK01.
 - Generate a chart of accounts with Typst.
 
 See the [manual](docs/readme.md) for workflows, CSV formats, architecture, and

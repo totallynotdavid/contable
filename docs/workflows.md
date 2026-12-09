@@ -7267,3 +7267,23 @@ directory containing all four CSVs and the manifest. The destination directory
 must not exist, and its parent must already exist. Use the destination CSV paths
 as inputs on the receiving installation. Loading does not merge into an existing
 dataset.
+
+## Back up a dataset with CTBACK01
+
+Create a compressed, verifiable snapshot of one dataset directory:
+
+```sh
+contable ctback01 crear company-2025 company-2025.zip
+contable ctback01 verificar company-2025.zip
+```
+
+The source directory represents one company and accounting year. The archive
+preserves its relative file paths and includes a CSV manifest with each file's
+byte length and SHA-256 digest. Creation refuses an existing archive, a backup
+path inside its source directory, symbolic links, non-regular files, and files
+that change while the archive is being written. Keep the dataset idle during
+backup so its files describe one consistent accounting state.
+
+This is the CSV-native CTBACK01 workflow. It produces one ZIP archive per
+dataset directory; the legacy routine's multiple DBF archive groups and exact
+archive names are not reproduced.
