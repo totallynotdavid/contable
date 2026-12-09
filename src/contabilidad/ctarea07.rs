@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 28] = [
+const HEADERS: [&str; 31] = [
     "record_type",
     "scope",
     "filter_date_start",
@@ -39,6 +39,9 @@ const HEADERS: [&str; 28] = [
     "debit",
     "credit",
     "open_balance",
+    "filter_annex_type",
+    "filter_account_start",
+    "filter_account_end",
 ];
 
 pub struct Selection<'a> {
@@ -49,6 +52,9 @@ pub struct Selection<'a> {
     pub area_end: &'a str,
     pub subtotal: &'a str,
     pub glosa: &'a str,
+    pub annex_type: &'a str,
+    pub account_start: &'a str,
+    pub account_end: &'a str,
 }
 
 #[derive(Clone, Copy)]
@@ -226,6 +232,18 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
     if selection.area_start > selection.area_end {
         return Err("area start must not be after area end".into());
     }
+    if selection.annex_type.is_empty() {
+        return Err("annex type must be - or a type code".into());
+    }
+    if (selection.account_start == "-") != (selection.account_end == "-") {
+        return Err("account range must provide both bounds or use - for both".into());
+    }
+    if selection.account_start.is_empty() || selection.account_end.is_empty() {
+        return Err("account range bounds must not be empty".into());
+    }
+    if selection.account_start != "-" && selection.account_start > selection.account_end {
+        return Err("account start must not be after account end".into());
+    }
     Ok(())
 }
 
@@ -339,9 +357,17 @@ fn load_documents(
             return Err(format!("row {row_number}: unknown area {area_code}").into());
         }
         let account_code = &row[account];
+        if selection.account_start != "-"
+            && (account_code < selection.account_start || account_code > selection.account_end)
+        {
+            continue;
+        }
         let settings = account_settings
             .get(account_code)
             .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
+        if selection.annex_type != "-" && settings.annex_type != selection.annex_type {
+            continue;
+        }
         if settings.balance_level != "3" {
             continue;
         }
@@ -561,6 +587,9 @@ fn empty_record(record_type: &str, selection: &Selection<'_>) -> Vec<String> {
     row[6] = selection.area_end.to_owned();
     row[7] = selection.subtotal.to_owned();
     row[8] = selection.glosa.to_owned();
+    row[28] = selection.annex_type.to_owned();
+    row[29] = selection.account_start.to_owned();
+    row[30] = selection.account_end.to_owned();
     row
 }
 

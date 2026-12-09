@@ -8,6 +8,7 @@
   "area", "area_name", "account", "account_name", "annex_type", "annex", "annex_name",
   "document_type", "document_number", "document_date", "due_date", "date", "subjournal",
   "voucher", "principal_glosa", "movement_glosa", "debit", "credit", "open_balance",
+  "filter_annex_type", "filter_account_start", "filter_account_end",
 )
 #let headings = rows.first()
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
@@ -27,11 +28,18 @@
 #let area-end = criteria.at(6)
 #let subtotal-kind = criteria.at(7)
 #let glosa-kind = criteria.at(8)
+#let annex-filter = criteria.at(28)
+#let account-start = criteria.at(29)
+#let account-end = criteria.at(30)
 #if date-start.match(date-pattern) == none or date-end.match(date-pattern) == none or date-start > date-end {
   panic("Invalid CTAREA07 date range")
 }
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #if area-start == "" or area-end == "" or area-start > area-end { panic("Invalid CTAREA07 area range") }
+#if annex-filter == "" { panic("Invalid CTAREA07 annex type") }
+#if account-start == "" or account-end == "" or ((account-start == "-") != (account-end == "-")) or account-start > account-end {
+  panic("Invalid CTAREA07 account range")
+}
 #if not (subtotal-kind in ("area-cuenta-anexo", "area-cuenta", "area-anexo")) {
   panic("Invalid CTAREA07 subtotal")
 }
@@ -60,6 +68,7 @@
 #set text(size: 7pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Pendientes por área · CTAREA07]]
 #align(center)[Fechas: #date-start–#date-end · Áreas: #area-start–#area-end · Moneda: #currency]
+#align(center)[Cuenta: #account-start–#account-end · Tipo de anexo: #annex-filter]
 #align(center)[Subtotal: #subtotal-kind · Glosa: #glosa-kind · Saldo al #date-end]
 #v(5pt)
 #if details.len() == 0 {
@@ -108,4 +117,4 @@
 #v(5pt)
 #align(right)[*Total: #grand.at(25) debe · #grand.at(26) haber*]
 #v(4pt)
-#text(size: 6pt)[Paridad parcial: esta implementación sigue los filtros del manual §8.3.7. El formulario recuperado CTAREA07 también pide tipo de anexo, rango de cuenta y ejercicio, aún no implementados. El saldo filtra fechas de comprobante; el mapeo de documentos y la presentación no se compararon con una salida CONCAR poblada.]
+#text(size: 6pt)[Paridad parcial: se aplican los filtros recuperados de tipo de anexo y rango de cuenta. El formulario CTAREA07 también pide ejercicio, que aún no se implementa. El saldo filtra fechas de comprobante; el mapeo de documentos y la presentación no se compararon con una salida CONCAR poblada.]
