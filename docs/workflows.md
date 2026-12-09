@@ -1424,10 +1424,12 @@ typst compile --root / --input data=libro-inventarios-3-6.csv \
 ```
 
 CTLIBR36 emits the consolidated signed balance by account for the selected
-range and currency. The manual mentions a second option but does not describe
-its rows or the provision calculation. `DETALLADO`, account selection rules,
-and provision formulas remain open. Treat this as a partial account-balance
-workpaper, not a calculated allowance report.
+range and currency. `DETALLADO` emits third-party balances grouped by annex for
+selected accounts with annex types configured; use `--input mode=DETALLADO`
+when compiling Typst. The manual mentions a second option but does not describe
+its rows or the provision calculation. Account selection, detail grouping,
+identity mapping, and provision formulas remain open. Treat both modes as
+partial workpapers, not a calculated allowance report.
 
 Create the Format 3.9 intangible balance workpaper:
 
