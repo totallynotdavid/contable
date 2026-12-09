@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::periodos,
+    contabilidad::{periodos, plan_de_cuentas},
     movements,
     vouchers::{self, cents, column, money},
 };
@@ -44,6 +44,10 @@ const DETAIL_CONVERSION_COLUMNS: [&str; 4] = [
     "rate_selection",
     "exchange_rate",
 ];
+pub(crate) const AUTOMATIC_ORIGIN_COLUMN: &str = "automatic_origin";
+pub(crate) const FIXED_DESTINATION_ORIGIN: &str = "fixed_destination";
+pub(crate) const AUTOMATIC_SEQUENCE_START: u64 = 8000;
+const AUTOMATIC_SEQUENCE_END: u64 = 9999;
 
 pub struct PaymentProgramContext {
     settings: PathBuf,
@@ -881,7 +885,7 @@ fn validate_detail_conversion_metadata(
     Ok(())
 }
 
-fn append_csv_columns(
+pub(crate) fn append_csv_columns(
     data: &[u8],
     headers: &csv::StringRecord,
     columns: &[&str],
@@ -1398,6 +1402,168 @@ fn optional_cents(value: &str) -> Result<i128, &'static str> {
     }
 }
 
+pub(crate) fn prepare_journal_fixed_destination_schema(
+    journal_data: &[u8],
+    account_data: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let accounts = plan_de_cuentas::load_account_settings(account_data)?;
+    let configured = accounts.values().any(|settings| {
+        !settings.debit_destination.is_empty() || !settings.credit_destination.is_empty()
+    });
+    let headers = csv::Reader::from_reader(journal_data).headers()?.clone();
+    let columns = unique_columns(&headers, "journal")?;
+    if !configured && !columns.contains_key(AUTOMATIC_ORIGIN_COLUMN) {
+        return Ok(journal_data.to_vec());
+    }
+    let missing = (!columns.contains_key(AUTOMATIC_ORIGIN_COLUMN))
+        .then_some(AUTOMATIC_ORIGIN_COLUMN)
+        .into_iter()
+        .collect::<Vec<_>>();
+    append_csv_columns(journal_data, &headers, &missing, "journal")
+}
+
+pub(crate) fn write_voucher_rows(
+    headers: &csv::StringRecord,
+    rows: &[csv::StringRecord],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(headers)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
+pub(crate) fn fixed_destination_rows(
+    headers: &csv::StringRecord,
+    source_rows: &[csv::StringRecord],
+    account_data: &[u8],
+) -> Result<Vec<csv::StringRecord>, Box<dyn Error>> {
+    let accounts = plan_de_cuentas::load_account_settings(account_data)?;
+    let account_column = column(headers, "account")?;
+    let side_column = column(headers, "side")?;
+    let currency_column = column(headers, "currency")?;
+    let amount_column = column(headers, "amount")?;
+    let origin_column = headers
+        .iter()
+        .position(|header| header == AUTOMATIC_ORIGIN_COLUMN);
+    let sequence_column = headers.iter().position(|header| header == "sequence");
+    let subjournal_column = column(headers, "subjournal")?;
+    let voucher_column = column(headers, "voucher")?;
+    let configured_accounts: HashSet<_> = accounts
+        .iter()
+        .filter(|(_, settings)| {
+            !settings.debit_destination.is_empty() || !settings.credit_destination.is_empty()
+        })
+        .map(|(account, _)| account.as_str())
+        .collect();
+    if !source_rows
+        .iter()
+        .any(|row| configured_accounts.contains(&row[account_column]))
+    {
+        return Ok(Vec::new());
+    }
+    let sequence_column =
+        sequence_column.ok_or("journal needs sequence to generate fixed destination details")?;
+    let mut next_sequence = HashMap::<(String, String), u64>::new();
+    let mut existing_sequences = HashMap::<(String, String), HashSet<u64>>::new();
+    let mut existing_sequence_text = HashMap::<(String, String), HashSet<String>>::new();
+    for row in source_rows {
+        let key = (
+            row[subjournal_column].to_owned(),
+            row[voucher_column].to_owned(),
+        );
+        let sequence = &row[sequence_column];
+        existing_sequence_text
+            .entry(key.clone())
+            .or_default()
+            .insert(sequence.to_owned());
+        if let Ok(sequence) = sequence.parse::<u64>() {
+            existing_sequences.entry(key).or_default().insert(sequence);
+        }
+    }
+
+    let mut generated = Vec::new();
+    for (index, source) in source_rows.iter().enumerate() {
+        let account_code = &source[account_column];
+        let settings = accounts.get(account_code).ok_or_else(|| {
+            format!(
+                "voucher row {} references unknown account {account_code}",
+                index + 2
+            )
+        })?;
+        let debit_destination = &settings.debit_destination;
+        let credit_destination = &settings.credit_destination;
+        if debit_destination.is_empty() && credit_destination.is_empty() {
+            continue;
+        }
+        if debit_destination.is_empty() || credit_destination.is_empty() {
+            return Err(
+                format!("account {account_code} must configure both fixed destinations").into(),
+            );
+        }
+        if debit_destination == credit_destination {
+            return Err(format!(
+                "account {account_code} cannot use the same debit and credit destination"
+            )
+            .into());
+        }
+        if !matches!(source[currency_column].as_ref(), "MN" | "US") {
+            return Err(format!("voucher row {} has an invalid currency", index + 2).into());
+        }
+        cents(&source[amount_column])?;
+        let (debit_side, credit_side) = match source[side_column].as_ref() {
+            "D" => ("D", "H"),
+            "+" => ("+", "-"),
+            "H" => ("H", "D"),
+            "-" => ("-", "+"),
+            _ => return Err(format!("voucher row {} has an invalid side", index + 2).into()),
+        };
+        let mut debit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
+        debit_fields[account_column] = debit_destination.to_owned();
+        debit_fields[side_column] = debit_side.to_owned();
+        let mut credit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
+        credit_fields[account_column] = credit_destination.to_owned();
+        credit_fields[side_column] = credit_side.to_owned();
+        if let Some(column) = origin_column {
+            debit_fields[column] = FIXED_DESTINATION_ORIGIN.to_owned();
+            credit_fields[column] = FIXED_DESTINATION_ORIGIN.to_owned();
+        }
+        let key = (
+            source[subjournal_column].to_owned(),
+            source[voucher_column].to_owned(),
+        );
+        let next = next_sequence
+            .entry(key.clone())
+            .or_insert(AUTOMATIC_SEQUENCE_START);
+        if *next > AUTOMATIC_SEQUENCE_END - 1 {
+            return Err(
+                "fixed destinations exceed the supported automatic sequence range 8000–9999".into(),
+            );
+        }
+        let second_sequence = *next + 1;
+        let numeric_sequences = existing_sequences.get(&key);
+        let text_sequences = existing_sequence_text.get(&key);
+        if [*next, second_sequence].into_iter().any(|sequence| {
+            numeric_sequences.is_some_and(|values| values.contains(&sequence))
+                || text_sequences.is_some_and(|values| values.contains(&sequence.to_string()))
+        }) {
+            return Err(format!(
+                "fixed destination sequence {next}–{second_sequence} collides in voucher {}/{}",
+                key.0, key.1
+            )
+            .into());
+        }
+        debit_fields[sequence_column] = next.to_string();
+        *next += 1;
+        credit_fields[sequence_column] = next.to_string();
+        *next += 1;
+        generated.push(csv::StringRecord::from(debit_fields));
+        generated.push(csv::StringRecord::from(credit_fields));
+    }
+    Ok(generated)
+}
+
 fn guardar_datos(
     journal_data: &[u8],
     voucher_data: &[u8],
@@ -1422,7 +1588,31 @@ fn guardar_datos(
         return Err("journal and voucher columns must match in order".into());
     }
     let journal_rows: Vec<_> = journal_reader.records().collect::<Result<_, _>>()?;
-    let voucher_rows: Vec<_> = voucher_reader.records().collect::<Result<_, _>>()?;
+    let automatic_origin = headers
+        .iter()
+        .position(|header| header == AUTOMATIC_ORIGIN_COLUMN);
+    let mut voucher_rows = Vec::new();
+    for (index, record) in voucher_reader.records().enumerate() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!("voucher row {} has the wrong number of fields", index + 2).into());
+        }
+        if let Some(column) = automatic_origin {
+            match row[column].as_ref() {
+                "" => voucher_rows.push(row),
+                FIXED_DESTINATION_ORIGIN => {}
+                value => {
+                    return Err(format!(
+                        "voucher row {} has unknown automatic origin {value}",
+                        index + 2
+                    )
+                    .into());
+                }
+            }
+        } else {
+            voucher_rows.push(row);
+        }
+    }
     let first = voucher_rows.first().ok_or("voucher has no lines")?;
     let key = (&first[sub], &first[number]);
     if voucher_rows
@@ -1431,7 +1621,8 @@ fn guardar_datos(
     {
         return Err("input must contain one voucher".into());
     }
-    super::subdiarios::validar_comprobante(subjournal_data, voucher_data)?;
+    let source_voucher_data = write_voucher_rows(&headers, &voucher_rows)?;
+    super::subdiarios::validar_comprobante(subjournal_data, &source_voucher_data)?;
     let exists = journal_rows
         .iter()
         .any(|row| (&row[sub], &row[number]) == key);
@@ -1456,10 +1647,10 @@ fn guardar_datos(
             &voucher_rows,
         )?;
     }
-    validate_manual_entries(account_data, voucher_data, cost_center_data)?;
+    validate_manual_entries(account_data, &source_voucher_data, cost_center_data)?;
     if let Some(context) = payment_program {
         super::tipos_pago_programa::validar_comprobante(
-            voucher_data,
+            &source_voucher_data,
             &context.settings,
             &context.methods,
             &context.table,

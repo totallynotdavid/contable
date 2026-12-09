@@ -295,6 +295,7 @@ fn plantilla_copiada(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let side = column(&headers, "side")?;
+    let automatic_origin = columns.get(comprobantes::AUTOMATIC_ORIGIN_COLUMN).copied();
     let currency = columns.get("currency").copied();
     let amount = columns.get("amount").copied();
     let mn_amount = columns.get("mn_amount").copied();
@@ -318,6 +319,17 @@ fn plantilla_copiada(
             || &row[date] != source_date
         {
             continue;
+        }
+        if let Some(origin) = automatic_origin {
+            match row[origin].as_ref() {
+                "" => {}
+                comprobantes::FIXED_DESTINATION_ORIGIN => continue,
+                value => {
+                    return Err(
+                        format!("source voucher has unknown automatic origin {value}").into(),
+                    );
+                }
+            }
         }
         let amounts = if bimonetary {
             [
@@ -535,7 +547,10 @@ fn aplicar_cambios_bytes(template: &[u8], changes: &[u8]) -> Result<Vec<u8>, Box
         if field.is_empty() || !columns.contains_key(field) {
             return Err(format!("change row {row_number}: unknown field {field}").into());
         }
-        if matches!(field, "subjournal" | "voucher") {
+        if matches!(
+            field,
+            "subjournal" | "voucher" | comprobantes::AUTOMATIC_ORIGIN_COLUMN
+        ) {
             return Err(
                 format!("change row {row_number}: field {field} cannot be replaced").into(),
             );
