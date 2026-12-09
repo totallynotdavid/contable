@@ -1524,6 +1524,7 @@ replacement catalog and native purchase-posting behavior remain outside this
 utility.
 
 [transferencia_configuracion.rs](../src/contabilidad/transferencia_configuracion.rs)
-packages the native chart, annexes, exchange rates, and general-table CSV files
-for transfer between installations. Its manifest records each file's byte
-length and SHA-256 digest; the verification command checks both before use.
+packages and loads the native chart, annexes, exchange rates, and general-table
+CSV files between installations. Its manifest records each file's byte length
+and SHA-256 digest; verification checks both before loading a package into a
+new dataset directory.
