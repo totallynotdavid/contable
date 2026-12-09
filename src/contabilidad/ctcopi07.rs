@@ -9,6 +9,14 @@ use std::{
 };
 
 const CHANGE_HEADERS: [&str; 4] = ["field", "match", "replacement", "match_only"];
+const STATE_CONVERSION_FIELDS: [(&str, &str); 6] = [
+    ("conversion", "voucher_conversion"),
+    ("conversion_type", "voucher_conversion_type"),
+    ("exchange_rate", "voucher_exchange_rate"),
+    ("exchange_date", "voucher_exchange_date"),
+    ("rate_selection", "voucher_rate_selection"),
+    ("source_currency", "voucher_source_currency"),
+];
 
 struct Change {
     match_value: String,
@@ -33,9 +41,90 @@ pub fn emitir(
         source_date,
         new_date,
         voucher_description,
+        None,
     )?;
     out.write_all(&template)?;
     Ok(())
+}
+
+pub fn emitir_con_estado(
+    journal: &Path,
+    states: &Path,
+    subjournal: &str,
+    voucher: &str,
+    source_date: &str,
+    new_date: &str,
+    voucher_description: Option<&str>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let journal_data = fs::read(journal)?;
+    let states_data = fs::read(states)?;
+    let metadata = load_source_metadata(&states_data, subjournal, voucher, source_date)?;
+    let template = plantilla_copiada(
+        &journal_data,
+        subjournal,
+        voucher,
+        source_date,
+        new_date,
+        voucher_description,
+        Some(&metadata),
+    )?;
+    out.write_all(&template)?;
+    Ok(())
+}
+
+fn load_source_metadata(
+    data: &[u8],
+    selected_subjournal: &str,
+    selected_voucher: &str,
+    source_date: &str,
+) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let columns = unique_columns(&headers, "voucher states")?;
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let mut metadata = None;
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "voucher state row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        if row.get(date) != Some(source_date)
+            || row.get(subjournal) != Some(selected_subjournal)
+            || row.get(voucher) != Some(selected_voucher)
+        {
+            continue;
+        }
+        if metadata.is_some() {
+            return Err("source voucher has duplicate state rows".into());
+        }
+        let mut values = BTreeMap::new();
+        for (state_field, voucher_field) in STATE_CONVERSION_FIELDS {
+            if let Some(index) = columns.get(state_field) {
+                let value = row[*index].to_owned();
+                if !value.is_empty() {
+                    match state_field {
+                        "conversion" if !matches!(value.as_str(), "S" | "N") => {
+                            return Err("source state has an invalid conversion flag".into());
+                        }
+                        "source_currency" if !matches!(value.as_str(), "MN" | "US") => {
+                            return Err("source state has an invalid source currency".into());
+                        }
+                        _ => {}
+                    }
+                    values.insert(voucher_field.to_owned(), value);
+                }
+            }
+        }
+        metadata = Some(values);
+    }
+    metadata.ok_or_else(|| "source voucher has no matching state row".into())
 }
 
 fn plantilla_copiada(
@@ -45,6 +134,7 @@ fn plantilla_copiada(
     source_date: &str,
     new_date: &str,
     voucher_description: Option<&str>,
+    source_metadata: Option<&BTreeMap<String, String>>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     if selected_subjournal.is_empty() || selected_voucher.is_empty() {
         return Err("source subjournal and voucher are required".into());
@@ -61,6 +151,11 @@ fn plantilla_copiada(
     let mut reader = csv::Reader::from_reader(source);
     let headers = reader.headers()?.clone();
     let columns = unique_columns(&headers, "journal")?;
+    for field in STATE_CONVERSION_FIELDS.map(|(_, voucher_field)| voucher_field) {
+        if columns.contains_key(field) {
+            return Err(format!("journal contains reserved voucher metadata field {field}").into());
+        }
+    }
     let has_mn_amount = columns.contains_key("mn_amount");
     let has_us_amount = columns.contains_key("us_amount");
     let has_single_currency = columns.contains_key("currency");
@@ -151,6 +246,41 @@ fn plantilla_copiada(
         return Err("source voucher is unbalanced".into());
     }
 
+    let conversion_type = columns.get("conversion_type").copied();
+    let has_converted_detail = bimonetary
+        && conversion_type.is_some_and(|column| selected.iter().any(|row| !row[column].is_empty()));
+    let mut metadata = source_metadata.cloned().unwrap_or_default();
+    if has_converted_detail {
+        if metadata
+            .get("voucher_conversion")
+            .is_some_and(|value| value == "N")
+        {
+            return Err("source state marks a converted detail voucher as unconverted".into());
+        }
+        metadata.insert("voucher_conversion".to_owned(), "S".to_owned());
+        if !metadata.contains_key("voucher_source_currency") {
+            if let Some(currency) = infer_source_currency(
+                &selected,
+                mn_amount.unwrap(),
+                us_amount.unwrap(),
+                conversion_type.unwrap(),
+            )? {
+                metadata.insert("voucher_source_currency".to_owned(), currency.to_owned());
+            }
+        }
+    }
+    if new_date != source_date {
+        if let Some(selection) = metadata
+            .get("voucher_conversion_type")
+            .and_then(|kind| daily_rate_selection(kind))
+            .map(str::to_owned)
+        {
+            metadata.insert("voucher_conversion_type".to_owned(), "F".to_owned());
+            metadata.insert("voucher_exchange_date".to_owned(), source_date.to_owned());
+            metadata.insert("voucher_rate_selection".to_owned(), selection);
+        }
+    }
+
     let mut output_headers = if bimonetary {
         headers.iter().map(str::to_owned).collect()
     } else {
@@ -170,16 +300,30 @@ fn plantilla_copiada(
     if voucher_description.is_some() {
         output_headers.push("voucher_description".to_owned());
     }
+    output_headers.extend(metadata.keys().cloned());
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
     for source_row in selected {
+        let copied_daily_rate = if bimonetary && new_date != source_date {
+            conversion_type.and_then(|column| daily_rate_selection(&source_row[column]))
+        } else {
+            None
+        };
         let copied_row: Result<Vec<_>, Box<dyn Error>> = output_headers
             .iter()
             .map(|name| {
+                if let Some(value) = metadata.get(name) {
+                    return Ok(value.clone());
+                }
                 Ok(match name.as_str() {
                     "date" => new_date.to_owned(),
                     "voucher" => "AUTO".to_owned(),
+                    "conversion_type" if copied_daily_rate.is_some() => "F".to_owned(),
+                    "rate_date" if copied_daily_rate.is_some() => source_date.to_owned(),
+                    "rate_selection" if copied_daily_rate.is_some() => {
+                        copied_daily_rate.unwrap().to_owned()
+                    }
                     "voucher_description" => voucher_description.unwrap_or_default().to_owned(),
                     "mn_amount" if !bimonetary => {
                         let value = cents(&source_row[amount.unwrap()])?;
@@ -209,6 +353,42 @@ fn plantilla_copiada(
         writer.write_record(copied_row?)?;
     }
     Ok(writer.into_inner()?)
+}
+
+fn infer_source_currency(
+    rows: &[csv::StringRecord],
+    mn_amount: usize,
+    us_amount: usize,
+    conversion_type: usize,
+) -> Result<Option<&'static str>, Box<dyn Error>> {
+    let (mut source_mn, mut source_us, mut source_unknown) = (false, false, false);
+    for row in rows {
+        if !row[conversion_type].is_empty() {
+            source_mn = true;
+            continue;
+        }
+        let mn = !row[mn_amount].is_empty() && cents(&row[mn_amount])? != 0;
+        let us = !row[us_amount].is_empty() && cents(&row[us_amount])? != 0;
+        match (mn, us) {
+            (true, false) => source_mn = true,
+            (false, true) => source_us = true,
+            (true, true) => source_unknown = true,
+            (false, false) => {}
+        }
+    }
+    Ok(match (source_mn, source_us, source_unknown) {
+        (true, false, false) => Some("MN"),
+        (false, true, false) => Some("US"),
+        _ => None,
+    })
+}
+
+fn daily_rate_selection(kind: &str) -> Option<&'static str> {
+    match kind {
+        "M" => Some("buy"),
+        "V" => Some("sell"),
+        _ => None,
+    }
 }
 
 pub fn aplicar_cambios(
