@@ -168,6 +168,7 @@ pub mod ctregc34;
 pub mod ctregc38;
 pub mod ctregc44;
 pub mod ctregc45;
+pub mod ctregu04;
 pub mod ctregv11;
 pub mod ctregv12;
 pub mod ctregv13;
