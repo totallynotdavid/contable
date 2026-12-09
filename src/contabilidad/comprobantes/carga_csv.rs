@@ -3,7 +3,7 @@ use super::{
     prepare_detail_conversion_schema, split_voucher_metadata, unique_columns, write_new_files,
 };
 use crate::{
-    contabilidad::{comprobantes::conversion, numeracion_comprobantes},
+    contabilidad::{areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas},
     vouchers::cents,
 };
 use std::{
@@ -130,6 +130,7 @@ pub struct Sources<'a> {
     pub cost_centers: Option<&'a Path>,
     pub annexes: Option<&'a Path>,
     pub document_types: Option<&'a Path>,
+    pub areas: Option<&'a Path>,
 }
 
 pub struct Outputs<'a> {
@@ -219,10 +220,13 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let mut journal = extend_journal(&fs::read(sources.journal)?)?;
     let mut states = fs::read(sources.states)?;
     let accounts = fs::read(sources.accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&accounts)?;
     let subjournals = fs::read(sources.subjournals)?;
     let cost_centers = sources.cost_centers.map(fs::read).transpose()?;
     let annexes = sources.annexes.map(fs::read).transpose()?;
     let document_types = sources.document_types.map(fs::read).transpose()?;
+    let area_data = sources.areas.map(fs::read).transpose()?;
+    let area_catalog = area_data.as_deref().map(areas::load).transpose()?;
     let mut numbering_data = if numbering == Numbering::Generate {
         Some(if let Some(path) = sources.numbering {
             numeracion_comprobantes::read_or_empty(path)?
@@ -236,6 +240,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
         validate_group(&group, numbering)?;
+        validate_areas(&group, &account_settings, area_catalog.as_ref())?;
         let journal_with_extensions = extend_journal(&journal)?;
         let raw = render_group(&group, &journal_with_extensions, numbering)?;
         let converted = convert_group(&group, &raw, sources.rates)?;
@@ -295,6 +300,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         sources.cost_centers,
         sources.annexes,
         sources.document_types,
+        sources.areas,
     ]
     .into_iter()
     .flatten()
@@ -307,6 +313,33 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         assignments,
         inputs,
     })
+}
+
+fn validate_areas(
+    group: &Group,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    areas: Option<&std::collections::BTreeMap<String, String>>,
+) -> Result<(), Box<dyn Error>> {
+    for (detail, line) in group.rows.iter().zip(&group.row_lines) {
+        let account_code = &detail[9];
+        let account = accounts
+            .get(account_code)
+            .ok_or_else(|| format!("row {line}: unknown account {account_code}"))?;
+        let code = &detail[20];
+        if code.is_empty() {
+            continue;
+        }
+        if account.requires_area != "S" {
+            return Err(
+                format!("row {line}: account {account_code} is not configured for area").into(),
+            );
+        }
+        let areas = areas.ok_or("area codes require an areas CSV")?;
+        if !areas.contains_key(code) {
+            return Err(format!("row {line}: unknown area {code}").into());
+        }
+    }
+    Ok(())
 }
 
 fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {

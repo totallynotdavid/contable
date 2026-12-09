@@ -10,6 +10,7 @@ mod movements;
 #[path = "../src/contabilidad"]
 mod contabilidad {
     pub mod anexos;
+    pub mod areas;
     pub mod centros_costo;
     pub mod comprobantes;
     pub mod consolidacion;
