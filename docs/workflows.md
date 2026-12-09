@@ -4210,10 +4210,12 @@ sum across rows, so the table does not enforce one. `listar` adds a one-based
 `row` column; use that row number for modify and delete. All commands write new
 CSV output and leave their input unchanged. An empty table is valid. The table
 is not yet used to create accounting entries during consolidation. The manual
-says postings use element-6 source accounts with a center and exclude subjournals
-in series 9X. Factor application, aggregation, and rounding remain unimplemented.
-The sample transfer DBF also contains `TT_COSDIS`, whose meaning is not in the
-manual; the native CSV does not map that field, so keep the raw archive.
+says transfer postings use element-6 source accounts with a center and exclude
+subjournals in series 9X. Factor application, aggregation, and rounding remain
+unimplemented. The sample transfer DBF also contains `TT_COSDIS`, whose meaning
+is not in the manual; the native CSV does not map that field, so keep the raw
+archive. Fixed destinations configured on each account are applied by
+`consolidacion ejecutar` below.
 
 Look up accounts by code or name. Omit the search term to list all accounts:
 
@@ -4597,9 +4599,9 @@ contable import-accounts legacy-accounts.csv > accounts.csv
 
 The import maps code, name and type to native columns. It retains the other
 legacy fields as `legacy_` columns. Configure the native account-entry settings
-explicitly with `plan-cuentas configurar`; automatic destination postings and
-the cost-center transfer table are not implemented. Keep the original data and
-raw archive.
+explicitly with `plan-cuentas configurar`. Fixed destinations are applied by
+`consolidacion ejecutar`; cost-center transfer postings remain unimplemented.
+Keep the original data and raw archive.
 
 Export one table using its character encoding:
 
@@ -4897,6 +4899,8 @@ are checked before output. Since the native format does not identify the source
 currency, the report lists the currency stored on each journal line. Its field
 layout and output parity with CONCAR remain unverified.
 
+## Run monthly consolidation
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
@@ -4915,22 +4919,45 @@ details match their finalized hashes. It also requires the first-day `US` rate
 for the month. It does not update account balances or generate automatic
 postings.
 
-Run a preview or definitive month close after the check passes:
+The `previo` and `definitivo` commands record period state only. Use
+`consolidacion ejecutar` to create the consolidated CSV data set:
 
 ```sh
-contable consolidacion previo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 \
-  - annexes.csv document-types.csv > periods-preview.csv
-contable consolidacion definitivo periods.csv states.csv journal.csv accounts.csv rates.csv 2024-03 \
-  - annexes.csv document-types.csv > periods-closed.csv
+contable consolidacion ejecutar previo periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 run-2024-03-preview - annexes.csv \
+  document-types.csv > consolidation-preview.csv
+contable consolidacion ejecutar definitivo \
+  run-2024-03-preview/periods.csv run-2024-03-preview/states.csv \
+  run-2024-03-preview/journal.csv accounts.csv rates.csv 2024-03 \
+  run-2024-03-close - annexes.csv document-types.csv > consolidation-close.csv
 ```
 
 Append `centers.csv` when the journal contains cost-center codes, then the
 annex and document type catalogs. Use `-` for a missing cost-center catalog.
+The output directory must not exist. It contains `journal.csv`, `states.csv`,
+and `periods.csv`; the command leaves the input files unchanged. The summary
+CSV on standard output has a `parity_status` field set to `partial`, plus the
+number of generated fixed-destination detail rows and the output paths.
+Continue with the three files in the output directory as the current data set.
 
-Both commands verify the rate and every voucher before recording period state.
+The command verifies the rate, voucher references, balances, and finalized
+hashes before and after posting. It copies each selected source detail to the
+configured debit and credit destination accounts. The debit destination keeps
+the source side; the credit destination reverses it. Generated detail numbers
+start at 8000 for each voucher. The output adds an `automatic_origin` column
+and marks generated rows `fixed_destination`; a later run replaces those rows
+before regenerating them. The command refuses a sequence collision, including
+unmarked 8000-series lines in imported legacy data.
+
 `previo` records `P` and leaves the month open. `definitivo` records `D` and
-closes it. Neither command stores account balances or generates automatic
-destination entries.
+closes it. Account balances remain derived from the journal when reports run;
+Contable does not persist a separate balance table. Transfer-table postings,
+including the 9X exclusion, factor application, aggregation, and rounding, are
+not implemented. Consolidation parity is partial.
+
+The lower-level `previo` and `definitivo` commands still verify the month and
+write period metadata to standard output. They do not create a journal bundle
+or generate fixed destinations.
 
 Consult a month's consolidation state:
 

@@ -94,13 +94,18 @@ that month and earlier months. The file has at most one `D` row, which marks
 the latest closed month. Reopening a month moves that boundary to the previous
 month, records the reopen time and user, and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
-the `D` boundary; `reabrir` moves the boundary back. `periodos::validar_abierto`
-blocks voucher changes through that boundary. `periodos::consultar` reports a
-month's P/D state and persisted audit fields. Dates and times use UTC. The user
-comes from `USER` or `USERNAME`, falling back to `unknown`; exact legacy audit
-semantics remain unverified. The consolidation path checks the
-rate table through [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before
-it writes period state. That module owns rate lookup and daily rate reporting.
+the `D` boundary; `reabrir` moves the boundary back. `consolidacion::ejecutar`
+creates a new journal, status, and period CSV bundle, and applies configured
+fixed destinations to the selected month. Its parity is partial; the command
+contract and remaining limits are in
+[Run monthly consolidation](workflows.md#run-monthly-consolidation).
+`periodos::validar_abierto` blocks voucher changes through the close boundary.
+`periodos::consultar` reports a month's P/D state and persisted audit fields.
+Dates and times use UTC. The user comes from `USER` or `USERNAME`, falling back
+to `unknown`; exact legacy audit semantics remain unverified. The consolidation
+path checks the rate table through
+[tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before it writes period
+state. That module owns rate lookup and daily rate reporting.
 [ctpdb04.rs](../src/contabilidad/ctpdb04.rs) selects monthly US rates through
 that module and writes a partial PDB review workpaper. The
 [CTPDB04 Typst report](../reports/ctpdb04.typ) renders the rates and records
@@ -114,10 +119,10 @@ emitted rows. `emitir_monedas` pivots cumulative balances into MN and US columns
 per account and renders them through
 [balance-comprobacion-monedas.typ](../reports/balance-comprobacion-monedas.typ).
 The report omits the manual's optional exchange-rate column because its date
-and rate side are unspecified. The consolidation commands do not generate
-automatic destination entries. The `nivel` inquiry groups cumulative totals by
-two, three, or four leading account digits, requires the matching `X` title
-account, and renders through
+and rate side are unspecified. Fixed destination rows enter the journal through
+`consolidacion::ejecutar`; transfer-table postings remain unimplemented. The
+`nivel` inquiry groups cumulative totals by two, three, or four leading account
+digits, requires the matching `X` title account, and renders through
 [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
 Its grouping and layout have no verified legacy output comparison.
 [ctbala02.rs](../src/contabilidad/ctbala02.rs) owns the menu-mapped CTBALA02
@@ -938,9 +943,10 @@ renders the mapping. Transfer-table destinations and monetary results are not
 included.
 [transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
 CSV maintenance and validates center and account references. It does not create
-postings; automatic destination and transfer-table postings are future
-consolidation work. [export.rs](../src/export.rs) exports legacy tables and
-[raw.rs](../src/raw.rs) preserves their original bytes.
+postings. [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
+applies fixed destinations configured on chart accounts; transfer-table
+postings remain unimplemented. [export.rs](../src/export.rs) exports legacy
+tables and [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
 journal rows by currency and inclusive subjournal range. It selects the glosa
