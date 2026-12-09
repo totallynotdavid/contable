@@ -29,8 +29,11 @@
   if row.at(1) != year or row.at(2) != month or row.at(3) != currency or row.at(9) != "partial" {
     panic("CTAREA05 row does not match the criteria")
   }
-  if row.at(6).match(amount-pattern) == none or row.at(7).match(amount-pattern) == none or
-    row.at(8).match(regex("^-?[0-9]+[.][0-9]{2}$")) == none {
+  if (
+    row.at(6).match(amount-pattern) == none or
+    row.at(7).match(amount-pattern) == none or
+    row.at(8).match(regex("^-?[0-9]+[.][0-9]{2}$")) == none
+  ) {
     panic("Invalid annual area amount")
   }
   if row.at(0) == "area_total" and (row.at(4) == "" or row.at(5) == "") {
@@ -59,7 +62,8 @@
     table.header(repeat: true, [*Área*], [*Descripción*], [*Ingresos*], [*Egresos*], [*Neto*]),
     ..area-rows.map(row => (row.at(4), row.at(5), row.at(6), row.at(7), row.at(8))).flatten(),
     table.hline(stroke: 0.6pt),
-    [*Total general*], [], [*#grand-total.at(6)*], [*#grand-total.at(7)*], [*#grand-total.at(8)*],
+    table.cell(colspan: 2)[*Total general*], [*#grand-total.at(6)*],
+    [*#grand-total.at(7)*], [*#grand-total.at(8)*],
   )
 }
 #v(6pt)
