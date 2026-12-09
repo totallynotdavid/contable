@@ -1404,10 +1404,12 @@ typst compile --root / --input data=libro-inventarios-3-5.csv \
 
 CTLIBR35 groups selected account balances by annex identity and emits the
 manual's third-party columns, including a blank payment-voucher date column.
-The manual shows `RESUMEN` and mentions a second option, but does not describe
-that option's rows or source date. `DETALLADO` and payment-voucher dates are
-not implemented. Identity mapping and grouping remain partial. The annex CSV
-is required; pass `-` for document types if consolidation does not need them.
+Use `DETALLADO` instead of `RESUMEN` to emit the shared third-party balance
+rows, and pass `--input mode=DETALLADO` when compiling the Typst report. The
+manual mentions a second option but does not describe its rows or source date.
+Exact detail grouping and the payment-voucher date remain unverified; identity
+mapping and grouping are partial. The annex CSV is required; pass `-` for
+document types if consolidation does not need them.
 
 Create the partial Format 3.6 provision summary:
 
