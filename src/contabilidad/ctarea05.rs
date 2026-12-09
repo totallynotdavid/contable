@@ -10,22 +10,23 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 9] = [
+const HEADERS: [&str; 10] = [
     "record_type",
     "year",
     "month_limit",
     "currency",
     "area",
     "area_name",
-    "debit_total",
-    "credit_total",
+    "income_total",
+    "expense_total",
+    "net_total",
     "scope",
 ];
 
 #[derive(Default)]
 struct Totals {
-    debit: i128,
-    credit: i128,
+    income: i128,
+    expense: i128,
 }
 
 pub fn emitir(
@@ -122,8 +123,8 @@ fn accumulate(
             return Err(format!("row {row_number}: amount must not be negative").into());
         }
         let total = match &row[side] {
-            "D" | "+" => &mut area_total.debit,
-            "H" | "-" => &mut area_total.credit,
+            "D" | "+" => &mut area_total.income,
+            "H" | "-" => &mut area_total.expense,
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
         *total = total
@@ -152,6 +153,7 @@ fn write_workpaper(
         "",
         "",
         "",
+        "",
         "partial",
     ])?;
 
@@ -161,14 +163,18 @@ fn write_workpaper(
             .get(code)
             .map(String::as_str)
             .unwrap_or("NO DEFINIDA EN TABLA 26");
-        grand_total.debit = grand_total
-            .debit
-            .checked_add(area_total.debit)
-            .ok_or("annual area debit total overflow")?;
-        grand_total.credit = grand_total
-            .credit
-            .checked_add(area_total.credit)
-            .ok_or("annual area credit total overflow")?;
+        grand_total.income = grand_total
+            .income
+            .checked_add(area_total.income)
+            .ok_or("annual area income total overflow")?;
+        grand_total.expense = grand_total
+            .expense
+            .checked_add(area_total.expense)
+            .ok_or("annual area expense total overflow")?;
+        let net = area_total
+            .income
+            .checked_sub(area_total.expense)
+            .ok_or("annual area net total overflow")?;
         writer.write_record([
             "area_total",
             year,
@@ -176,11 +182,16 @@ fn write_workpaper(
             currency,
             code,
             name,
-            &money(area_total.debit),
-            &money(area_total.credit),
+            &money(area_total.income),
+            &money(area_total.expense),
+            &money(net),
             "partial",
         ])?;
     }
+    let grand_net = grand_total
+        .income
+        .checked_sub(grand_total.expense)
+        .ok_or("annual area grand net total overflow")?;
     writer.write_record([
         "grand_total",
         year,
@@ -188,8 +199,9 @@ fn write_workpaper(
         currency,
         "",
         "",
-        &money(grand_total.debit),
-        &money(grand_total.credit),
+        &money(grand_total.income),
+        &money(grand_total.expense),
+        &money(grand_net),
         "partial",
     ])?;
     writer.flush()?;
