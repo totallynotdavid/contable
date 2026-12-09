@@ -1,4 +1,5 @@
 use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento};
+use crate::vouchers::cents;
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
@@ -48,6 +49,9 @@ impl Catalogo {
                 "cash_igv_account",
                 "reference_annex",
                 "perception_account",
+                "detraction_account",
+                "detraction_document",
+                "detraction_minimum",
             ],
             Self::Inafectos | Self::OtrosImpuestos => &["account"],
         }
@@ -119,6 +123,28 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
             if rate > 100 * tipo_cambio::RATE_SCALE {
                 return Err(format!("row {row}: IGV rate cannot exceed 100").into());
             }
+            let detraction_account = fields[7].trim();
+            let detraction_document = fields[8].trim();
+            let detraction_minimum = fields[9].trim();
+            if detraction_account.is_empty() {
+                if !detraction_document.is_empty()
+                    || (!detraction_minimum.is_empty() && cents(detraction_minimum)? != 0)
+                {
+                    return Err(format!(
+                        "row {row}: detraction account is required when detraction settings are supplied"
+                    )
+                    .into());
+                }
+            } else {
+                validate_account_code(detraction_account, row)?;
+                if detraction_document != "DR" {
+                    return Err(format!("row {row}: detraction document must be DR").into());
+                }
+                required(9, "detraction minimum")?;
+                if cents(detraction_minimum)? < 0 {
+                    return Err(format!("row {row}: detraction minimum cannot be negative").into());
+                }
+            }
         }
         Catalogo::Inafectos | Catalogo::OtrosImpuestos => {
             validate_account_code(&fields[0], row)?;
@@ -136,7 +162,18 @@ fn validate_account_code(value: &str, row: usize) -> Result<(), Box<dyn Error>> 
 
 fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
-    if reader.headers()?.iter().ne(kind.headers().iter().copied()) {
+    let headers = reader.headers()?.clone();
+    let legacy_parameters = matches!(kind, Catalogo::Parametros)
+        && headers.iter().eq([
+            "generic_supplier",
+            "isc_account",
+            "igv_account",
+            "igv_rate",
+            "cash_igv_account",
+            "reference_annex",
+            "perception_account",
+        ]);
+    if !legacy_parameters && headers.iter().ne(kind.headers().iter().copied()) {
         return Err(format!(
             "{} columns must be {}",
             kind.name(),
@@ -148,7 +185,10 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
     let mut keys = HashSet::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
-        let fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        if legacy_parameters {
+            fields.extend([String::new(), String::new(), "0.00".to_owned()]);
+        }
         validate_row(kind, &fields, index + 2).map_err(|error| error.to_string())?;
         if let Some(key) = kind.key().map(|column| fields[column].clone()) {
             if !keys.insert(key.clone()) {
@@ -265,10 +305,14 @@ pub fn eliminar(
 
 pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(), Box<dyn Error>> {
     let kind = Catalogo::Parametros;
-    validate_row(kind, fields, 2)?;
+    let mut fields = fields.to_vec();
+    if fields.len() == 7 {
+        fields.extend([String::new(), String::new(), "0.00".to_owned()]);
+    }
+    validate_row(kind, &fields, 2)?;
     let mut rows = read(kind, path)?;
     rows.clear();
-    rows.push(fields.to_vec());
+    rows.push(fields);
     write(kind, &rows, out)
 }
 
@@ -326,6 +370,7 @@ pub fn validar(
         ("IGV account", settings[2].as_str()),
         ("cash-purchase IGV account", settings[4].as_str()),
         ("perception account", settings[6].as_str()),
+        ("detraction account", settings[7].as_str()),
     ] {
         if !code.is_empty() {
             let account = account_settings
@@ -338,6 +383,9 @@ pub fn validar(
                 .into());
             }
         }
+    }
+    if !settings[7].is_empty() && !document_names.contains_key("DR") {
+        return Err("purchase settings: detraction document DR is missing from Table 06".into());
     }
     for (label, code) in [
         ("generic supplier", settings[0].as_str()),

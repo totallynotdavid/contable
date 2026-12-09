@@ -18,15 +18,6 @@ const PURCHASE_SUBJOURNALS: [&str; 4] = [
     "pdb_destination",
     "external_purchase",
 ];
-const PURCHASE_SETTINGS: [&str; 7] = [
-    "generic_supplier",
-    "isc_account",
-    "igv_account",
-    "igv_rate",
-    "cash_igv_account",
-    "reference_annex",
-    "perception_account",
-];
 const HEADER_FIELDS: [&str; 18] = [
     "date",
     "voucher",
@@ -177,15 +168,11 @@ pub fn generar(
     let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
     let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
     let unaffected_accounts = read_catalog(unaffected_accounts_path, &["account"])?;
-    let settings_rows = read_catalog(settings_path, &PURCHASE_SETTINGS)?;
-    if settings_rows.len() != 1 {
-        return Err("purchase settings must contain exactly one row".into());
-    }
     unique_key(&purchase_accounts, "purchase accounts")?;
     unique_key(&purchase_documents, "purchase document types")?;
     unique_key(&purchase_subjournals, "purchase subjournals")?;
     unique_key(&unaffected_accounts, "unaffected expense accounts")?;
-    let settings = map_row(&PURCHASE_SETTINGS, settings_rows[0].clone());
+    let settings = ctmovi09::read_purchase_settings(settings_path)?;
     let header = read_one(header_path, &HEADER_FIELDS, "cash-purchase header")?;
     let purchases = read_cash_purchase_documents(purchases_path)?;
     let details = read_many(
