@@ -1363,12 +1363,12 @@ readable review. The additions CSV does not carry customer identity numbers,
 so those report cells stay blank. Exact option labels, tax-field mapping, and
 printed parity remain unverified.
 [ctcpl514.rs](../src/contabilidad/ctcpl514.rs) maps supported CTREGV11 monthly
-sales rows to the 35-field PLE 14.1 schema and joins CUO and entry numbers from
-the shared voucher map. It emits the official text file and a CSV review copy.
-The first slice accepts MN invoice type 01 rows and rejects unsupported
-currencies, correction records, and selected-month CTCPL510 additions. The
-Typst report reviews the CSV copy; legacy field mapping and exact output parity
-remain partial.
+sales rows and CTCPL510 state-8/9 additions to the 35-field PLE 14.1 schema. It
+joins CUO and entry numbers from the shared voucher map; additions also require
+an exact CTREGV11 sequence and document match to supply the customer identity
+number. It emits the official text file and a CSV review copy. The base archive
+path still accepts only MN invoice type 01; unsupported base rows and exact
+legacy field mapping remain partial.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and
