@@ -7,7 +7,7 @@
 #let currency = sys.inputs.at("currency", default: none)
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #let mode = sys.inputs.at("mode", default: none)
-#if mode != "RESUMEN" { panic("Only the implemented summary workpaper is available") }
+#if mode != "RESUMEN" and mode != "DETALLADO" { panic("Mode must be RESUMEN or DETALLADO") }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -34,7 +34,7 @@
   if kind == "criteria" {
     if criteria != none { panic("Duplicate report criteria") }
     criteria = row
-  } else if kind == "annex_summary" {
+  } else if kind == "annex_summary" or kind == "client_balance" {
     if criteria == none { panic("Report criteria must precede balance rows") }
     if row.at(index("parity")) != "partial"
       or row.at(index("period")) != month
@@ -42,8 +42,12 @@
       or row.at(index("currency")) != currency {
       panic("CSV contains a different filter or unmarked result")
     }
+    if (kind == "annex_summary" and mode != "RESUMEN")
+      or (kind == "client_balance" and mode != "DETALLADO") {
+      panic("CSV row type does not match the selected mode")
+    }
     if row.at(index("client_name")) == "" {
-      panic("Invalid third-party summary row")
+      panic("Invalid third-party balance row")
     }
     if row.at(index("signed_balance")).match(amount-pattern) == none {
       panic("Invalid balance amount")
@@ -95,7 +99,7 @@
 #align(center)[Cuentas: #criteria.at(index("filter_account_start")) a #criteria.at(index("filter_account_end"))]
 #align(center)[INFORMACIÓN DE TERCEROS]
 #v(6pt)
-#text(size: 8pt)[Paridad parcial: Detallado y la fecha del comprobante de pago siguen pendientes; el mapeo de identidad no está completo.]
+#text(size: 8pt)[Paridad parcial: Detallado agrupa saldos por tercero. La fecha del comprobante de pago no está disponible; el mapeo de identidad y la agrupación exacta no se compararon con CONCAR.]
 #v(8pt)
 #if entries.len() == 0 {
   align(center)[No hay saldos en el rango seleccionado.]

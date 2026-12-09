@@ -17,9 +17,6 @@ pub fn emitir(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if mode != "RESUMEN" {
-        return Err("CTLIBR35 DETALLADO mode is not implemented".into());
-    }
     super::libro_inventarios_auxiliares::emitir(
         periods,
         states,
