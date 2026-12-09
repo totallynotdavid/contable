@@ -5410,6 +5410,7 @@ const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RE
 const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar RECEIPT DETAILS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
+const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::conciliacion::carga_inicial;
@@ -5767,7 +5768,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
             movimiento_contable_bancario(args)
         }
         Some("definitivo") if matches!(args.len(), 11 | 12 | 13) => {
-            contabilidad::conciliacion::estado::definitivo(
+            contabilidad::conciliacion::ctconp04::definitivo(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
                 Path::new(&args[5]),
@@ -6124,6 +6125,39 @@ fn cargar_transferencia_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn s
     )
 }
 
+fn ejecutar_ctconp04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy().into_owned();
+    match (args.get(2).and_then(|verb| verb.to_str()), args.len()) {
+        (Some("comparar"), 10..=13) => contabilidad::conciliacion::ctconp04::comparar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            &text(8),
+            &text(9),
+            optional_path(args, 10),
+            optional_path(args, 11),
+            optional_path(args, 12),
+            io::stdout().lock(),
+        ),
+        (Some("definitivo"), 11..=13) => contabilidad::conciliacion::ctconp04::definitivo(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            &text(8),
+            &text(9),
+            optional_path(args, 11),
+            Path::new(&args[10]),
+            optional_path(args, 12),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTCONP04_USAGE.into()),
+    }
+}
+
 fn main() {
     let args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -6215,9 +6249,11 @@ fn main() {
         transferir_comprobantes_csv(&args)
     } else if args.len() == 15 && args[1] == "comprobantes" && args[2] == "cargar-transferencia" {
         cargar_transferencia_csv(&args)
+    } else if args.len() >= 3 && args[1] == "ctconp04" {
+        ejecutar_ctconp04(&args)
     } else if (10..=13).contains(&args.len()) && args[1] == "conciliacion" && args[2] == "comparar"
     {
-        contabilidad::conciliacion::proceso::comparar(
+        contabilidad::conciliacion::ctconp04::comparar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
