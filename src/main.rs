@@ -5250,7 +5250,7 @@ const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
     "contable comprobantes convertir-detalle RATES VOUCHER";
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
-const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
+const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- [AREAS|-] | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- [AREAS|-]";
 const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
@@ -5909,6 +5909,7 @@ fn cargar_comprobantes_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
         cost_centers: optional_path(args, if args[3] == "validar" { 13 } else { 16 }),
         annexes: optional_path(args, if args[3] == "validar" { 14 } else { 17 }),
         document_types: optional_path(args, if args[3] == "validar" { 15 } else { 18 }),
+        areas: optional_path(args, if args[3] == "validar" { 16 } else { 19 }),
     };
     if args[3] == "validar" {
         return carga_csv::validar(sources, numbering, io::stdout().lock());
@@ -6044,13 +6045,13 @@ fn main() {
         && args[3] == "plantilla"
     {
         contabilidad::comprobantes::carga_csv::plantilla(io::stdout().lock())
-    } else if args.len() == 16
+    } else if matches!(args.len(), 16 | 17)
         && args[1] == "comprobantes"
         && args[2] == "carga-csv"
         && args[3] == "validar"
     {
         cargar_comprobantes_csv(&args)
-    } else if args.len() == 19
+    } else if matches!(args.len(), 19 | 20)
         && args[1] == "comprobantes"
         && args[2] == "carga-csv"
         && args[3] == "importar"
