@@ -3,12 +3,21 @@ use crate::{
     vouchers::{cents, column, money},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
+
+const CAPITAL_CONFIGURATION_HEADERS: [&str; 5] = [
+    "year",
+    "nominal_value_per_share",
+    "shares_subscribed",
+    "shares_paid",
+    "shareholder_count",
+];
+const SHAREHOLDER_CONFIGURATION_HEADERS: [&str; 3] = ["annex_code", "share_type", "share_count"];
 
 const HEADERS: [&str; 16] = [
     "record_type",
@@ -36,6 +45,22 @@ struct CapitalConfiguration {
     shareholder_count: usize,
 }
 
+#[derive(Clone)]
+struct CapitalSetting {
+    year: String,
+    nominal_value: i128,
+    subscribed_shares: u64,
+    paid_shares: u64,
+    shareholder_count: usize,
+}
+
+#[derive(Clone)]
+struct ShareholderSetting {
+    annex_code: String,
+    share_type: String,
+    share_count: u64,
+}
+
 struct Shareholder {
     name: String,
     identity_number: String,
@@ -60,16 +85,11 @@ pub fn emitir(
     document_types: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err("year must contain four digits".into());
-    }
+    validate_year(year)?;
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
     let month = format!("{year}-12");
-    if !comprobantes::valid_date(&format!("{month}-01")) {
-        return Err("year is outside the supported calendar range".into());
-    }
 
     let configuration = load_configuration(capital_config, year)?;
     let share_types = load_share_types(share_types_path)?;
@@ -168,50 +188,440 @@ pub fn emitir(
     Ok(())
 }
 
+pub fn crear_capital_configuracion(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_capital_settings(&[], &mut out)
+}
+
+pub fn listar_capital_configuracion(
+    path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    write_capital_settings(&load_capital_settings(path)?, &mut out)
+}
+
+pub fn consultar_capital_configuracion(
+    path: &Path,
+    year: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_year(year)?;
+    let settings = load_capital_settings(path)?;
+    let setting = settings
+        .iter()
+        .find(|setting| setting.year == year)
+        .ok_or_else(|| format!("capital configuration for {year} is not configured"))?;
+    write_capital_settings(std::slice::from_ref(setting), &mut out)
+}
+
+pub fn agregar_capital_configuracion(
+    path: &Path,
+    year: &str,
+    nominal_value: &str,
+    subscribed_shares: &str,
+    paid_shares: &str,
+    shareholder_count: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let setting = new_capital_setting(
+        year,
+        nominal_value,
+        subscribed_shares,
+        paid_shares,
+        shareholder_count,
+    )?;
+    let mut settings = load_capital_settings(path)?;
+    if settings
+        .iter()
+        .any(|existing| existing.year == setting.year)
+    {
+        return Err(format!("capital configuration for {} already exists", setting.year).into());
+    }
+    settings.push(setting);
+    write_capital_settings(&settings, &mut out)
+}
+
+pub fn modificar_capital_configuracion(
+    path: &Path,
+    current_year: &str,
+    year: &str,
+    nominal_value: &str,
+    subscribed_shares: &str,
+    paid_shares: &str,
+    shareholder_count: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let replacement = new_capital_setting(
+        year,
+        nominal_value,
+        subscribed_shares,
+        paid_shares,
+        shareholder_count,
+    )?;
+    let mut settings = load_capital_settings(path)?;
+    let index = settings
+        .iter()
+        .position(|setting| setting.year == current_year)
+        .ok_or_else(|| format!("capital configuration for {current_year} is not configured"))?;
+    if settings
+        .iter()
+        .enumerate()
+        .any(|(position, setting)| position != index && setting.year == replacement.year)
+    {
+        return Err(format!(
+            "capital configuration for {} already exists",
+            replacement.year
+        )
+        .into());
+    }
+    settings[index] = replacement;
+    write_capital_settings(&settings, &mut out)
+}
+
+pub fn eliminar_capital_configuracion(
+    path: &Path,
+    year: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_year(year)?;
+    let mut settings = load_capital_settings(path)?;
+    let before = settings.len();
+    settings.retain(|setting| setting.year != year);
+    if settings.len() == before {
+        return Err(format!("capital configuration for {year} is not configured").into());
+    }
+    write_capital_settings(&settings, &mut out)
+}
+
+pub fn crear_accionistas_configuracion(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_shareholder_settings(&[], &mut out)
+}
+
+pub fn listar_accionistas_configuracion(
+    path: &Path,
+    annexes_path: &Path,
+    share_types_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let settings = load_shareholder_settings(path)?;
+    validate_shareholder_settings(&settings, annexes_path, share_types_path)?;
+    write_shareholder_settings(&settings, &mut out)
+}
+
+pub fn consultar_accionista_configuracion(
+    path: &Path,
+    annex_code: &str,
+    annexes_path: &Path,
+    share_types_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let settings = load_shareholder_settings(path)?;
+    let setting = settings
+        .iter()
+        .find(|setting| setting.annex_code == annex_code.trim())
+        .ok_or_else(|| format!("shareholder annex {} is not configured", annex_code.trim()))?;
+    validate_shareholder_settings(
+        std::slice::from_ref(setting),
+        annexes_path,
+        share_types_path,
+    )?;
+    write_shareholder_settings(std::slice::from_ref(setting), &mut out)
+}
+
+pub fn agregar_accionista_configuracion(
+    path: &Path,
+    annex_code: &str,
+    share_type: &str,
+    share_count: &str,
+    annexes_path: &Path,
+    share_types_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let setting = new_shareholder_setting(annex_code, share_type, share_count)?;
+    validate_shareholder_settings(
+        std::slice::from_ref(&setting),
+        annexes_path,
+        share_types_path,
+    )?;
+    let mut settings = load_shareholder_settings(path)?;
+    if settings
+        .iter()
+        .any(|existing| existing.annex_code == setting.annex_code)
+    {
+        return Err(format!(
+            "shareholder annex {} is already configured",
+            setting.annex_code
+        )
+        .into());
+    }
+    settings.push(setting);
+    write_shareholder_settings(&settings, &mut out)
+}
+
+pub fn modificar_accionista_configuracion(
+    path: &Path,
+    current_annex_code: &str,
+    annex_code: &str,
+    share_type: &str,
+    share_count: &str,
+    annexes_path: &Path,
+    share_types_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let replacement = new_shareholder_setting(annex_code, share_type, share_count)?;
+    validate_shareholder_settings(
+        std::slice::from_ref(&replacement),
+        annexes_path,
+        share_types_path,
+    )?;
+    let mut settings = load_shareholder_settings(path)?;
+    let index = settings
+        .iter()
+        .position(|setting| setting.annex_code == current_annex_code.trim())
+        .ok_or_else(|| {
+            format!(
+                "shareholder annex {} is not configured",
+                current_annex_code.trim()
+            )
+        })?;
+    if settings.iter().enumerate().any(|(position, setting)| {
+        position != index && setting.annex_code == replacement.annex_code
+    }) {
+        return Err(format!(
+            "shareholder annex {} is already configured",
+            replacement.annex_code
+        )
+        .into());
+    }
+    settings[index] = replacement;
+    write_shareholder_settings(&settings, &mut out)
+}
+
+pub fn eliminar_accionista_configuracion(
+    path: &Path,
+    annex_code: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let annex_code = annex_code.trim();
+    let mut settings = load_shareholder_settings(path)?;
+    let before = settings.len();
+    settings.retain(|setting| setting.annex_code != annex_code);
+    if settings.len() == before {
+        return Err(format!("shareholder annex {annex_code} is not configured").into());
+    }
+    write_shareholder_settings(&settings, &mut out)
+}
+
 fn load_configuration(path: &Path, year: &str) -> Result<CapitalConfiguration, Box<dyn Error>> {
+    let setting = load_capital_settings(path)?
+        .into_iter()
+        .find(|setting| setting.year == year)
+        .ok_or_else(|| format!("capital config has no row for {year}"))?;
+    Ok(CapitalConfiguration {
+        nominal_value: setting.nominal_value,
+        subscribed_shares: setting.subscribed_shares,
+        paid_shares: setting.paid_shares,
+        shareholder_count: setting.shareholder_count,
+    })
+}
+
+fn load_capital_settings(path: &Path) -> Result<Vec<CapitalSetting>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    let year_column = column(&headers, "year")?;
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("capital configuration has empty or duplicate columns".into());
+    }
+    let year = column(&headers, "year")?;
     let nominal_value = column(&headers, "nominal_value_per_share")?;
     let subscribed = column(&headers, "shares_subscribed")?;
     let paid = column(&headers, "shares_paid")?;
     let shareholder_count = column(&headers, "shareholder_count")?;
-    let mut configuration = None;
+    let mut settings = Vec::new();
+    let mut seen_years = HashSet::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        if &row[year_column] != year {
-            return Err(format!("capital config row {row_number}: year must be {year}").into());
+        if row.len() != headers.len() {
+            return Err(
+                format!("capital config row {row_number}: unexpected number of fields").into(),
+            );
         }
-        let nominal_value = cents(&row[nominal_value])?;
-        let subscribed_shares = row[subscribed].parse::<u64>().map_err(|_| {
-            format!("capital config row {row_number}: invalid subscribed share count")
-        })?;
-        let paid_shares = row[paid]
-            .parse::<u64>()
-            .map_err(|_| format!("capital config row {row_number}: invalid paid share count"))?;
-        let shareholder_count = row[shareholder_count]
-            .parse::<usize>()
-            .map_err(|_| format!("capital config row {row_number}: invalid shareholder count"))?;
-        if nominal_value <= 0 || paid_shares > subscribed_shares {
+        let setting = new_capital_setting(
+            row[year].trim(),
+            row[nominal_value].trim(),
+            row[subscribed].trim(),
+            row[paid].trim(),
+            row[shareholder_count].trim(),
+        )
+        .map_err(|error| format!("capital config row {row_number}: {error}"))?;
+        if !seen_years.insert(setting.year.clone()) {
+            return Err(format!("capital config has duplicate year {}", setting.year).into());
+        }
+        settings.push(setting);
+    }
+    Ok(settings)
+}
+
+fn new_capital_setting(
+    year: &str,
+    nominal_value: &str,
+    subscribed_shares: &str,
+    paid_shares: &str,
+    shareholder_count: &str,
+) -> Result<CapitalSetting, Box<dyn Error>> {
+    validate_year(year)?;
+    let nominal_value = cents(nominal_value)?;
+    let subscribed_shares = subscribed_shares
+        .parse::<u64>()
+        .map_err(|_| "invalid subscribed share count")?;
+    let paid_shares = paid_shares
+        .parse::<u64>()
+        .map_err(|_| "invalid paid share count")?;
+    let shareholder_count = shareholder_count
+        .parse::<usize>()
+        .map_err(|_| "invalid shareholder count")?;
+    if nominal_value <= 0 || paid_shares > subscribed_shares {
+        return Err("invalid nominal value or share counts".into());
+    }
+    Ok(CapitalSetting {
+        year: year.to_owned(),
+        nominal_value,
+        subscribed_shares,
+        paid_shares,
+        shareholder_count,
+    })
+}
+
+fn validate_year(year: &str) -> Result<(), Box<dyn Error>> {
+    if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("year must contain four digits".into());
+    }
+    if !comprobantes::valid_date(&format!("{year}-12-01")) {
+        return Err("year is outside the supported calendar range".into());
+    }
+    Ok(())
+}
+
+fn write_capital_settings(
+    settings: &[CapitalSetting],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(CAPITAL_CONFIGURATION_HEADERS)?;
+    for setting in settings {
+        writer.write_record([
+            setting.year.as_str(),
+            &money(setting.nominal_value),
+            &setting.subscribed_shares.to_string(),
+            &setting.paid_shares.to_string(),
+            &setting.shareholder_count.to_string(),
+        ])?;
+    }
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
+fn load_shareholder_settings(path: &Path) -> Result<Vec<ShareholderSetting>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("shareholder configuration has empty or duplicate columns".into());
+    }
+    let annex_code = column(&headers, "annex_code")?;
+    let share_type = column(&headers, "share_type")?;
+    let share_count = column(&headers, "share_count")?;
+    let mut settings = Vec::new();
+    let mut seen_annexes = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("shareholder row {row_number}: unexpected number of fields").into(),
+            );
+        }
+        let setting = new_shareholder_setting(
+            row[annex_code].trim(),
+            row[share_type].trim(),
+            row[share_count].trim(),
+        )
+        .map_err(|error| format!("shareholder row {row_number}: {error}"))?;
+        if !seen_annexes.insert(setting.annex_code.clone()) {
             return Err(format!(
-                "capital config row {row_number}: invalid nominal value or share counts"
+                "shareholder row {row_number}: duplicate annex {}",
+                setting.annex_code
             )
             .into());
         }
-        if configuration
-            .replace(CapitalConfiguration {
-                nominal_value,
-                subscribed_shares,
-                paid_shares,
-                shareholder_count,
-            })
-            .is_some()
-        {
-            return Err("capital config must contain one row per year".into());
+        settings.push(setting);
+    }
+    Ok(settings)
+}
+
+fn new_shareholder_setting(
+    annex_code: &str,
+    share_type: &str,
+    share_count: &str,
+) -> Result<ShareholderSetting, Box<dyn Error>> {
+    let annex_code = annex_code.trim();
+    let share_type = share_type.trim();
+    if annex_code.is_empty() {
+        return Err("annex code is required".into());
+    }
+    if share_type.is_empty() {
+        return Err("share type is required".into());
+    }
+    let share_count = share_count
+        .parse::<u64>()
+        .map_err(|_| "invalid share count")?;
+    Ok(ShareholderSetting {
+        annex_code: annex_code.to_owned(),
+        share_type: share_type.to_owned(),
+        share_count,
+    })
+}
+
+fn validate_shareholder_settings(
+    settings: &[ShareholderSetting],
+    annexes_path: &Path,
+    share_types_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let annex_data = fs::read(annexes_path)?;
+    let identities = anexos::load_report_identities(&annex_data)?;
+    let share_types = load_share_types(share_types_path)?;
+    for setting in settings {
+        if !identities.contains_key(&("A".to_owned(), setting.annex_code.clone())) {
+            return Err(format!("unknown shareholder annex A/{}", setting.annex_code).into());
+        }
+        if !share_types.contains_key(&setting.share_type) {
+            return Err(format!("unknown share type {}", setting.share_type).into());
         }
     }
-    configuration.ok_or_else(|| "capital config is empty".into())
+    Ok(())
+}
+
+fn write_shareholder_settings(
+    settings: &[ShareholderSetting],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(SHAREHOLDER_CONFIGURATION_HEADERS)?;
+    for setting in settings {
+        writer.write_record([
+            setting.annex_code.as_str(),
+            setting.share_type.as_str(),
+            &setting.share_count.to_string(),
+        ])?;
+    }
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
 }
 
 fn load_share_types(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> {
@@ -240,32 +650,21 @@ fn load_shareholders(
     share_types: &HashMap<String, String>,
     identities: &BTreeMap<(String, String), anexos::ReportIdentity>,
 ) -> Result<BTreeMap<String, Shareholder>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
-    let headers = reader.headers()?.clone();
-    let annex_code = column(&headers, "annex_code")?;
-    let share_type = column(&headers, "share_type")?;
-    let share_count = column(&headers, "share_count")?;
     let mut shareholders = BTreeMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
+    for (index, setting) in load_shareholder_settings(path)?.into_iter().enumerate() {
         let row_number = index + 2;
-        let code = row[annex_code].to_owned();
-        if code.is_empty() {
-            return Err(format!("shareholder row {row_number}: annex code is required").into());
-        }
+        let code = setting.annex_code;
         let identity = identities
             .get(&("A".to_owned(), code.clone()))
             .ok_or_else(|| format!("shareholder row {row_number}: unknown annex A/{code}"))?;
-        let share_type_code = row[share_type].to_owned();
+        let share_type_code = setting.share_type;
         let share_type_name = share_types
             .get(&share_type_code)
             .ok_or_else(|| {
                 format!("shareholder row {row_number}: unknown share type {share_type_code}")
             })?
             .clone();
-        let shares = row[share_count]
-            .parse::<u64>()
-            .map_err(|_| format!("shareholder row {row_number}: invalid share count"))?;
+        let shares = setting.share_count;
         if shareholders
             .insert(
                 code.clone(),

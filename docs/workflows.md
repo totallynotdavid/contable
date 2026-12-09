@@ -1664,6 +1664,37 @@ filters; official grouping and presentation parity remain partial.
 
 Maintain the Format 3.16 yearly capital details as CSV and emit the report:
 
+```sh
+contable ctlibr316 configuracion capital crear > capital.csv
+contable ctlibr316 configuracion capital listar capital.csv
+contable ctlibr316 configuracion capital consultar capital.csv 2025
+contable ctlibr316 configuracion capital agregar capital.csv 2025 10.00 1000 800 2 \
+  > capital.new.csv
+contable ctlibr316 configuracion capital modificar capital.csv 2025 2025 10.00 \
+  1000 800 2 > capital.new.csv
+contable ctlibr316 configuracion capital eliminar capital.csv 2025 > capital.new.csv
+
+contable ctlibr316 configuracion accionistas crear > shareholders.csv
+contable ctlibr316 configuracion accionistas listar shareholders.csv annexes.csv \
+  share-types.csv
+contable ctlibr316 configuracion accionistas consultar shareholders.csv SH001 \
+  annexes.csv share-types.csv
+contable ctlibr316 configuracion accionistas agregar shareholders.csv SH001 01 600 \
+  annexes.csv share-types.csv > shareholders.new.csv
+contable ctlibr316 configuracion accionistas modificar shareholders.csv SH001 SH002 \
+  02 400 annexes.csv share-types.csv > shareholders.new.csv
+contable ctlibr316 configuracion accionistas eliminar shareholders.csv SH001 \
+  > shareholders.new.csv
+```
+
+Each line is a separate command example. For an edit, pass the latest saved CSV
+as input and save the command output as its replacement. The capital CSV has
+`year,nominal_value_per_share,shares_subscribed,shares_paid,shareholder_count`
+columns. The shareholder CSV has `annex_code,share_type,share_count` columns.
+Shareholder rows must reference an existing type `A` annex and a code in Table
+L4. The report requires a capital row for the selected year and a shareholder
+count that matches the shareholder CSV.
+
 ```csv
 year,nominal_value_per_share,shares_subscribed,shares_paid,shareholder_count
 2025,10.00,1000,800,2

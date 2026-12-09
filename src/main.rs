@@ -2207,6 +2207,118 @@ fn emitir_ctlibr316(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::erro
     )
 }
 
+fn ejecutar_ctlibr316(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.get(2).is_some_and(|value| value == "configuracion") {
+        let section = args
+            .get(3)
+            .map(|value| value.to_string_lossy().into_owned());
+        let operation = args
+            .get(4)
+            .map(|value| value.to_string_lossy().into_owned());
+        let output = io::stdout().lock();
+        return match (section.as_deref(), operation.as_deref()) {
+            (Some("capital"), Some("crear")) if args.len() == 5 => {
+                contabilidad::ctlibr316::crear_capital_configuracion(output)
+            }
+            (Some("capital"), Some("listar")) if args.len() == 6 => {
+                contabilidad::ctlibr316::listar_capital_configuracion(Path::new(&args[5]), output)
+            }
+            (Some("capital"), Some("consultar")) if args.len() == 7 => {
+                contabilidad::ctlibr316::consultar_capital_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    output,
+                )
+            }
+            (Some("capital"), Some("agregar")) if args.len() == 11 => {
+                contabilidad::ctlibr316::agregar_capital_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    &args[8].to_string_lossy(),
+                    &args[9].to_string_lossy(),
+                    &args[10].to_string_lossy(),
+                    output,
+                )
+            }
+            (Some("capital"), Some("modificar")) if args.len() == 12 => {
+                contabilidad::ctlibr316::modificar_capital_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    &args[8].to_string_lossy(),
+                    &args[9].to_string_lossy(),
+                    &args[10].to_string_lossy(),
+                    &args[11].to_string_lossy(),
+                    output,
+                )
+            }
+            (Some("capital"), Some("eliminar")) if args.len() == 7 => {
+                contabilidad::ctlibr316::eliminar_capital_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    output,
+                )
+            }
+            (Some("accionistas"), Some("crear")) if args.len() == 5 => {
+                contabilidad::ctlibr316::crear_accionistas_configuracion(output)
+            }
+            (Some("accionistas"), Some("listar")) if args.len() == 8 => {
+                contabilidad::ctlibr316::listar_accionistas_configuracion(
+                    Path::new(&args[5]),
+                    Path::new(&args[6]),
+                    Path::new(&args[7]),
+                    output,
+                )
+            }
+            (Some("accionistas"), Some("consultar")) if args.len() == 9 => {
+                contabilidad::ctlibr316::consultar_accionista_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    Path::new(&args[7]),
+                    Path::new(&args[8]),
+                    output,
+                )
+            }
+            (Some("accionistas"), Some("agregar")) if args.len() == 11 => {
+                contabilidad::ctlibr316::agregar_accionista_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    &args[8].to_string_lossy(),
+                    Path::new(&args[9]),
+                    Path::new(&args[10]),
+                    output,
+                )
+            }
+            (Some("accionistas"), Some("modificar")) if args.len() == 12 => {
+                contabilidad::ctlibr316::modificar_accionista_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    &args[8].to_string_lossy(),
+                    &args[9].to_string_lossy(),
+                    Path::new(&args[10]),
+                    Path::new(&args[11]),
+                    output,
+                )
+            }
+            (Some("accionistas"), Some("eliminar")) if args.len() == 7 => {
+                contabilidad::ctlibr316::eliminar_accionista_configuracion(
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    output,
+                )
+            }
+            _ => Err("usage: contable ctlibr316 configuracion capital|accionistas crear|listar|consultar|agregar|modificar|eliminar ...".into()),
+        };
+    }
+    if matches!(args.len(), 15 | 16) {
+        return emitir_ctlibr316(args);
+    }
+    Err("usage: contable ctlibr316 PERIODS STATES JOURNAL ACCOUNTS RATES CAPITAL_CONFIG SHAREHOLDERS SHARE_TYPES YYYY MN|US [COST_CENTERS|-] --references ANNEXES DOCUMENT_TYPES | configuracion capital|accionistas ...".into())
+}
+
 fn emitir_ctlibr61(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctlibr61::emitir(
         Path::new(&args[2]),
@@ -7745,8 +7857,8 @@ fn main() {
         ejecutar_ctlibr315(&args)
     } else if matches!(args.len(), 10 | 11 | 13 | 14) && args[1] == "ctlibr317" {
         emitir_ctlibr317(&args)
-    } else if matches!(args.len(), 15 | 16) && args[1] == "ctlibr316" {
-        emitir_ctlibr316(&args)
+    } else if args.len() >= 2 && args[1] == "ctlibr316" {
+        ejecutar_ctlibr316(&args)
     } else if args.len() == 13 && args[1] == "ctlibr61" {
         emitir_ctlibr61(&args)
     } else if args.len() == 16 && args[1] == "ctlibr11" {
@@ -8381,6 +8493,12 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr316 PERIODS STATES JOURNAL ACCOUNTS RATES CAPITAL_CONFIG SHAREHOLDERS SHARE_TYPES YYYY MN|US [COST_CENTERS|-] --references ANNEXES DOCUMENT_TYPES"
+        );
+        eprintln!(
+            "       contable ctlibr316 configuracion capital crear | listar CAPITAL.csv | consultar CAPITAL.csv YEAR | agregar CAPITAL.csv YEAR NOMINAL_VALUE SUBSCRIBED PAID SHAREHOLDER_COUNT | modificar CAPITAL.csv CURRENT_YEAR YEAR NOMINAL_VALUE SUBSCRIBED PAID SHAREHOLDER_COUNT | eliminar CAPITAL.csv YEAR"
+        );
+        eprintln!(
+            "       contable ctlibr316 configuracion accionistas crear | listar SHAREHOLDERS.csv ANNEXES.csv SHARE_TYPES.csv | consultar SHAREHOLDERS.csv ANNEX_CODE ANNEXES.csv SHARE_TYPES.csv | agregar SHAREHOLDERS.csv ANNEX_CODE SHARE_TYPE SHARE_COUNT ANNEXES.csv SHARE_TYPES.csv | modificar SHAREHOLDERS.csv CURRENT_ANNEX NEW_ANNEX SHARE_TYPE SHARE_COUNT ANNEXES.csv SHARE_TYPES.csv | eliminar SHAREHOLDERS.csv ANNEX_CODE"
         );
         eprintln!(
             "       contable ctlibr61 JOURNAL ACCOUNTS PERIODS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N S|N YYYY-MM-DD|-"
