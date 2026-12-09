@@ -246,6 +246,9 @@ pub fn generar(
     }
     let year = &month[..4];
     let sequence = number(sequence, 3, "sequence")?;
+    if matches!(sequence.as_str(), "013" | "014") {
+        return Err(format!("closing sequence {sequence} must be entered manually").into());
+    }
     let configured_rules = read(rules_path)?;
     let rules: Vec<_> = configured_rules
         .iter()
@@ -253,9 +256,6 @@ pub fn generar(
         .cloned()
         .collect();
     let first = rules.first().ok_or("closing sequence has no rules")?;
-    if matches!(sequence.as_str(), "013" | "014") && first.operation != "X" {
-        return Err(format!("closing sequence {sequence} must be entered manually").into());
-    }
     let accounts = load_accounts(accounts_path)?;
     validate_accounts(&rules, &accounts)?;
     // §4.7 defines X as Omitir but gives no posting formula; keep it as a no-op.
