@@ -77,4 +77,4 @@
   [*Total general*], [], [*#grand-total.at(8)*], [*#grand-total.at(9)*],
 )
 #v(5pt)
-#text(size: 7pt)[Trabajo parcial: faltan la clasificación de cuentas de la Tabla 71 y los grupos de áreas de la Tabla 91. Se muestran importes brutos Debe/Haber; la fórmula de signos, el filtro de estados y la presentación legacy no se han verificado.]
+#text(size: 7pt)[Trabajo parcial: si existe requires_area, incluye cuentas con valor S. Si falta esa columna, conserva todas las cuentas por compatibilidad. No agrupa por Tabla 91 ni aplica una clasificación de la Tabla 71. Se muestran importes brutos Debe/Haber; la fórmula de signos, el filtro de estados y la presentación legacy no se han verificado.]

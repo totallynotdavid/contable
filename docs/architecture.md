@@ -867,9 +867,12 @@ supports the manual's principal, movement, and combined glosa options and
 writes debit/credit totals to [ctarea02.typ](../reports/ctarea02.typ). Legacy
 ordering and sign presentation remain unverified.
 [ctarea03.rs](../src/contabilidad/ctarea03.rs) selects a calendar month and
-currency, groups assigned-area journal rows by account, and writes gross
-debit/credit totals to [ctarea03.typ](../reports/ctarea03.typ). Its current
-scope and limitations are documented in
+currency, filters accounts marked `requires_area=S` when that chart column is
+present, groups their assigned-area journal rows by account, and writes gross
+debit/credit totals to
+[ctarea03.typ](../reports/ctarea03.typ). Table 91 group totals, Table 71
+classification, sign rules, and legacy presentation remain unverified. Its
+current scope and limitations are documented in
 [workflows.md](workflows.md#prepare-the-monthly-area-income-and-expense-workpaper).
 [ctfluj01.rs](../src/contabilidad/ctfluj01.rs) maintains CTFLUJ01 cash-flow
 rubrics and imports active Table 27 activities. [ctfluj02.rs](../src/contabilidad/ctfluj02.rs)
