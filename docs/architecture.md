@@ -861,9 +861,10 @@ debits and credits through the selected month and currency. When an account
 chart is supplied, it filters to `requires_area=S`; without the control column
 or chart input it preserves the all-account behavior. It includes journal
 rows without a status filter and labels unknown area codes `NO DEFINIDA EN
-TABLA 26`. The
-[ctarea05.typ](../reports/ctarea05.typ) report renders the CSV workpaper;
-legacy income/expense mapping and presentation remain unverified.
+TABLA 26`. The recovered routine maps debit amounts to ingresos, credit
+amounts to egresos, and calculates net as ingresos minus egresos. The
+[ctarea05.typ](../reports/ctarea05.typ) report renders those columns in a CSV
+workpaper; printed layout and voucher-state filtering remain unverified.
 [ctarea02.rs](../src/contabilidad/ctarea02.rs) selects journal movements by
 inclusive voucher date and currency, then groups them by assigned area. It
 supports the manual's principal, movement, and combined glosa options and
