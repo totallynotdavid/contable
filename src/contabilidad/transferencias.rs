@@ -492,15 +492,23 @@ fn row_index(row_number: &str, row_count: usize) -> Result<usize, Box<dyn Error>
 
 fn write(rows: Vec<Transferencia>, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(HEADERS)?;
+    let include_legacy_tt_cosdis = rows.iter().any(|row| !row.legacy_tt_cosdis.is_empty());
+    if include_legacy_tt_cosdis {
+        writer.write_record(HEADERS)?;
+    } else {
+        writer.write_record(BASE_HEADERS)?;
+    }
     for row in rows {
-        writer.write_record([
+        let mut fields = vec![
             row.cost_center,
             row.debit_account,
             row.credit_account,
             row.factor.to_string(),
-            row.legacy_tt_cosdis,
-        ])?;
+        ];
+        if include_legacy_tt_cosdis {
+            fields.push(row.legacy_tt_cosdis);
+        }
+        writer.write_record(fields)?;
     }
     writer.flush()?;
     Ok(())
