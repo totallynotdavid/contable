@@ -12,6 +12,11 @@ ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
 
+[ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
+voucher-status entry and delegates to the shared status and balance validation
+in `comprobantes.rs`. Both `ctmovi02` and `comprobantes situacion` use the same
+CSV result.
+
 [ctcopi07.rs](../src/contabilidad/ctcopi07.rs) selects one voucher from the
 journal and emits an editable copy with a new date and automatic number. Its
 conversion path requires every detail row to use the selected source currency,

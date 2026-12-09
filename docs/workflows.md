@@ -4658,6 +4658,7 @@ and voucher:
 ```sh
 contable comprobantes situacion states.csv journal.csv 2025 01
 contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
+contable ctmovi02 states.csv journal.csv 2025 01
 ```
 
 `00` selects all months in the year. The CSV contains one row per voucher
@@ -4669,7 +4670,9 @@ conversion commands' `voucher_conversion` flag as `conversion`. Missing or
 blank conversion state displays `N`. Registration does not capture the rate or
 per-line conversion parameters. Finalized vouchers must match their stored
 detail hash and balance by currency. This checks native CSV integrity and does
-not establish screen-level parity with Concar.
+not establish screen-level parity with Concar. The `ctmovi02` command maps to
+the named CTMOVI02 voucher-status screen in manual §5.11; the generic command
+remains available for the same workflow.
 
 Count vouchers and journal lines by subjournal:
 
