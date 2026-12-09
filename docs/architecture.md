@@ -26,12 +26,12 @@ filter. [ctbanc01.typ](../reports/ctbanc01.typ) renders those balances.
 [comprobantes_bancos.rs](../src/contabilidad/comprobantes_bancos.rs) imports
 legacy CBC movement setup and CBD account lines to separate CSV files. It
 maintains the native rows, validates Table 15 types, detail sequences, chart
-accounts, and E/S debit-credit sides. Its bank-voucher generator maps receipt
-concepts to those configured lines, converts MN amounts using the shared rate
-engine, and emits a bimonetary registration template. Table 02 and Table 42
-must both contain the selected bank subjournal. The supplied CBC/CBD tables
-contain no active rows, and the manual does not establish generation order,
-rounding, or aggregation behavior.
+accounts, E/S debit-credit sides, and S/V line cardinality. Its bank-voucher
+generator maps receipt concepts to those configured lines, converts MN amounts
+using the shared rate engine, and emits a bimonetary registration template.
+Table 02 and Table 42 must both contain the selected bank subjournal. The
+supplied CBC/CBD tables contain no active rows, and the manual does not
+establish generation order, rounding, or aggregation behavior.
 
 [ctcheq01.rs](../src/contabilidad/ctcheq01.rs) builds a manual cheque-voucher
 registration template. It creates the bank credit line and configured
