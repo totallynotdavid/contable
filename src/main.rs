@@ -3004,27 +3004,50 @@ fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 fn emitir_ctregv11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 10 {
-        return Err("usage: contable ctregv11 JOURNAL.csv RECEIVABLE_ACCOUNTS.csv SALES_DOCUMENTS.csv SALES_SUBJOURNALS.csv SALES_ACCOUNTS.csv YYYY-MM RECALCULATE_BASE(N) CENTS_ADJUSTMENT|-".into());
+    if !matches!(args.len(), 10 | 11) {
+        return Err("usage: contable ctregv11 JOURNAL.csv RECEIVABLE_ACCOUNTS.csv SALES_DOCUMENTS.csv SALES_SUBJOURNALS.csv SALES_ACCOUNTS.csv YYYY-MM RECALCULATE_BASE(N) CENTS_ADJUSTMENT|- [STATES.csv|-]".into());
     }
     let adjustment = if args[9] == "-" {
         String::new()
     } else {
         args[9].to_string_lossy().into_owned()
     };
-    contabilidad::ctregv11::generar(
+    let month = args[7].to_string_lossy().into_owned();
+    let recalculate_base = args[8].to_string_lossy().into_owned();
+    let selection = contabilidad::ctregv11::Selection {
+        month: &month,
+        recalculate_base: &recalculate_base,
+        cents_adjustment: &adjustment,
+    };
+    let inputs = (
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
-        contabilidad::ctregv11::Selection {
-            month: &args[7].to_string_lossy(),
-            recalculate_base: &args[8].to_string_lossy(),
-            cents_adjustment: &adjustment,
-        },
-        io::stdout().lock(),
-    )
+    );
+    if let Some(states) = optional_path(args, 10) {
+        contabilidad::ctregv11::generar_con_estados(
+            inputs.0,
+            inputs.1,
+            inputs.2,
+            inputs.3,
+            inputs.4,
+            Some(states),
+            selection,
+            io::stdout().lock(),
+        )
+    } else {
+        contabilidad::ctregv11::generar(
+            inputs.0,
+            inputs.1,
+            inputs.2,
+            inputs.3,
+            inputs.4,
+            selection,
+            io::stdout().lock(),
+        )
+    }
 }
 
 fn emitir_ctregv13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -8834,7 +8857,7 @@ fn main() {
             "       contable ctregv12 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
         );
         eprintln!(
-            "       contable ctregv11 JOURNAL RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SALES_ACCOUNTS YYYY-MM N CENTS_ADJUSTMENT|-"
+            "       contable ctregv11 JOURNAL RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SALES_ACCOUNTS YYYY-MM N CENTS_ADJUSTMENT|- [STATES|-]"
         );
         eprintln!(
             "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"

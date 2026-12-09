@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, ctregv12},
-    vouchers::{cents, money},
+    vouchers::{cents, column, money},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -63,6 +63,12 @@ struct Columns {
     sales: HashMap<&'static str, usize>,
 }
 
+struct VoucherState {
+    date: String,
+    status: String,
+    hash: String,
+}
+
 pub fn generar(
     journal_path: &Path,
     receivable_accounts_path: &Path,
@@ -72,7 +78,31 @@ pub fn generar(
     selection: Selection<'_>,
     out: impl std::io::Write,
 ) -> Result<(), Box<dyn Error>> {
+    generar_con_estados(
+        journal_path,
+        receivable_accounts_path,
+        sales_documents_path,
+        sales_subjournals_path,
+        sales_accounts_path,
+        None,
+        selection,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar_con_estados(
+    journal_path: &Path,
+    receivable_accounts_path: &Path,
+    sales_documents_path: &Path,
+    sales_subjournals_path: &Path,
+    sales_accounts_path: &Path,
+    states_path: Option<&Path>,
+    selection: Selection<'_>,
+    out: impl std::io::Write,
+) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
+    let states = states_path.map(read_states).transpose()?;
     let receivable_accounts = read_catalog(receivable_accounts_path, &RECEIVABLE_HEADERS)?;
     let sales_documents = read_catalog(sales_documents_path, &DOCUMENT_HEADERS)?;
     let sales_subjournals = read_catalog(sales_subjournals_path, &SUBJOURNAL_HEADERS)?;
@@ -85,7 +115,7 @@ pub fn generar(
     let mut reader = csv::Reader::from_path(journal_path)?;
     let headers = reader.headers()?.clone();
     let columns = columns(&headers)?;
-    let mut groups = Vec::<(String, String, String, Vec<Vec<String>>)>::new();
+    let mut groups = Vec::<(String, String, String, Vec<csv::StringRecord>)>::new();
     let mut positions = HashMap::<(String, String, String), usize>::new();
     for (row_index, record) in reader.records().enumerate() {
         let record = record?;
@@ -96,17 +126,16 @@ pub fn generar(
             )
             .into());
         }
-        let row: Vec<String> = record.iter().map(str::to_owned).collect();
         let key = (
-            row[columns.date].clone(),
-            row[columns.subjournal].clone(),
-            row[columns.voucher].clone(),
+            record[columns.date].to_owned(),
+            record[columns.subjournal].to_owned(),
+            record[columns.voucher].to_owned(),
         );
         let index = *positions.entry(key.clone()).or_insert_with(|| {
             groups.push((key.0.clone(), key.1.clone(), key.2.clone(), Vec::new()));
             groups.len() - 1
         });
-        groups[index].3.push(row);
+        groups[index].3.push(record);
     }
 
     let mut output = Vec::new();
@@ -125,6 +154,21 @@ pub fn generar(
             .all(|row| row[columns.sales["sales_document_type"]].is_empty())
         {
             continue;
+        }
+        if let Some(states) = &states {
+            let state = states
+                .get(&(subjournal.clone(), voucher.clone()))
+                .ok_or_else(|| format!("sales voucher {subjournal}/{voucher} has no status row"))?;
+            if state.date != date {
+                return Err(format!(
+                    "sales voucher {subjournal}/{voucher} date does not match its status row"
+                )
+                .into());
+            }
+            if state.status != "F" {
+                continue;
+            }
+            comprobantes::validar_comprobante_finalizado(&headers, &rows, &state.hash)?;
         }
         let row = make_register_row(
             &date,
@@ -152,6 +196,45 @@ pub fn generar(
         output.push(row);
     }
     ctregv12::escribir(&output, out)
+}
+
+fn read_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let date = column(&headers, "date")?;
+    let status = column(&headers, "status")?;
+    let hash = column(&headers, "finalized_hash")?;
+    let mut states = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.len() != headers.len() {
+            return Err(format!("status row {row_number} has the wrong number of fields").into());
+        }
+        let key = (record[subjournal].to_owned(), record[voucher].to_owned());
+        let status_value = &record[status];
+        let hash_value = &record[hash];
+        if key.0.is_empty()
+            || key.1.is_empty()
+            || !comprobantes::valid_date(&record[date])
+            || !matches!(status_value, "P" | "F")
+            || (status_value == "P" && !hash_value.is_empty())
+            || (status_value == "F" && hash_value.is_empty())
+        {
+            return Err(format!("status row {row_number} is invalid").into());
+        }
+        let state = VoucherState {
+            date: record[date].to_owned(),
+            status: status_value.to_owned(),
+            hash: hash_value.to_owned(),
+        };
+        if states.insert(key, state).is_some() {
+            return Err(format!("status row {row_number} duplicates a voucher").into());
+        }
+    }
+    Ok(states)
 }
 
 fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
@@ -224,7 +307,7 @@ fn make_register_row(
     date: &str,
     subjournal: &str,
     voucher: &str,
-    rows: &[Vec<String>],
+    rows: &[csv::StringRecord],
     columns: &Columns,
     receivable_accounts: &[Vec<String>],
     sales_documents: &[Vec<String>],
@@ -236,7 +319,7 @@ fn make_register_row(
         columns
             .sales
             .get(field)
-            .map(|index| first[*index].as_str())
+            .map(|index| &first[*index])
             .unwrap_or("")
     };
     for row in rows.iter().skip(1) {
@@ -244,7 +327,7 @@ fn make_register_row(
             let Some(index) = columns.sales.get(field) else {
                 continue;
             };
-            if row[*index] != first[*index] {
+            if &row[*index] != &first[*index] {
                 return Err(format!(
                     "sales voucher {subjournal}/{voucher} has inconsistent {field}"
                 )
@@ -286,7 +369,7 @@ fn make_register_row(
         .collect();
     let receivable_rows: Vec<_> = rows
         .iter()
-        .filter(|row| receivable_codes.contains_key(row[columns.account].as_str()))
+        .filter(|row| receivable_codes.contains_key(&row[columns.account]))
         .collect();
     if receivable_rows.len() != 1 {
         return Err(
@@ -300,8 +383,8 @@ fn make_register_row(
         )
         .into());
     }
-    let currency = receivable_codes[receivable[columns.account].as_str()];
-    if !matches!(currency, "MN" | "US") || receivable[columns.currency] != currency {
+    let currency = receivable_codes[&receivable[columns.account]];
+    if !matches!(currency, "MN" | "US") || &receivable[columns.currency] != currency {
         return Err(format!(
             "sales voucher {subjournal}/{voucher} currency does not match its receivable account"
         )
@@ -316,7 +399,7 @@ fn make_register_row(
         .iter()
         .filter_map(|row| {
             sales_account_types
-                .get(row[columns.account].as_str())
+                .get(&row[columns.account])
                 .map(|kind| (row, *kind))
         })
         .collect();
@@ -330,7 +413,7 @@ fn make_register_row(
     let mut unaffected_base = 0i128;
     let mut export_base = 0i128;
     for (row, kind) in &sales_lines {
-        if row[columns.side] != "H" {
+        if &row[columns.side] != "H" {
             return Err(format!(
                 "CTREGV11 currently supports credit-side sales lines only in {subjournal}/{voucher}"
             )
@@ -398,7 +481,7 @@ fn make_register_row(
     if total <= 0 || total != expected_total {
         return Err(format!("sales voucher {subjournal}/{voucher} stored total does not match its persisted components").into());
     }
-    if receivable[columns.side] != "D"
+    if &receivable[columns.side] != "D"
         || amount(&receivable[columns.amount], "receivable amount")? != total
     {
         return Err(format!("sales voucher {subjournal}/{voucher} receivable line does not match a debit-side invoice total").into());

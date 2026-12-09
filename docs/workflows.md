@@ -1970,7 +1970,8 @@ with CTREGV11:
 
 ```sh
 contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
-  sales-subjournals.csv sales-accounts.csv 2025-03 N - > sales-register.csv
+  sales-subjournals.csv sales-accounts.csv 2025-03 N - states.csv \
+  > sales-register.csv
 ```
 
 This interim generator uses the persisted sales metadata, configured register
@@ -1987,7 +1988,12 @@ manual's recalculation formula and centavos adjustment are not implemented.
 Credit notes remain unsupported. The register column must fit the recovered
 one-character `VT_COLUM` field. The sales document number is split at `-`;
 without one, the first three characters are treated as its series. This series
-rule is provisional for sales input.
+rule is provisional for sales input. Pass `states.csv` to match the recovered
+generator's finalized-voucher filter. The command then includes only
+`status=F` vouchers whose date matches the status row, and verifies each
+finalized hash and currency balance. A sales voucher without a matching status
+row is an error. The optional state argument keeps existing invocations
+working; without it the generator does not filter pending vouchers.
 
 Consult and modify an already generated monthly sales register with CTREGV12:
 
