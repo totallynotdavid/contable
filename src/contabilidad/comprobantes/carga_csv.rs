@@ -243,6 +243,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
         validate_group(&group, numbering)?;
+        validate_conditional_references(&group)?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
         validate_currency_codes(&group, &general_table_codes)?;
         validate_payment_methods(&group, &general_table_codes)?;
@@ -455,6 +456,44 @@ fn validate_tax_rate_fields(
         })?;
         if !codes.contains(code) {
             return Err(format!("row {line}: unknown Table {table} tax rate {code}").into());
+        }
+    }
+    Ok(())
+}
+
+fn validate_conditional_references(group: &Group) -> Result<(), Box<dyn Error>> {
+    for (detail, line) in group.rows.iter().zip(&group.row_lines) {
+        if !matches!(detail[16].as_str(), "NA" | "ND")
+            && detail[24..29].iter().any(|value| !value.is_empty())
+        {
+            return Err(format!(
+                "row {line}: secondary document fields require document_type NA or ND"
+            )
+            .into());
+        }
+
+        let machine_reference_type = &detail[29];
+        let machine_number = &detail[30];
+        let operation_date = &detail[31];
+        if !machine_reference_type.is_empty() && machine_reference_type != "MQ" {
+            return Err(format!("row {line}: machine_reference_type must be MQ").into());
+        }
+        if (!machine_reference_type.is_empty()
+            || !machine_number.is_empty()
+            || !operation_date.is_empty())
+            && detail[16] != "TK"
+        {
+            return Err(
+                format!("row {line}: machine reference fields require document_type TK").into(),
+            );
+        }
+        if (!machine_number.is_empty() || !operation_date.is_empty())
+            && machine_reference_type != "MQ"
+        {
+            return Err(format!(
+                "row {line}: machine number and operation date require machine_reference_type MQ"
+            )
+            .into());
         }
     }
     Ok(())
