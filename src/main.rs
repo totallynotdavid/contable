@@ -1856,6 +1856,56 @@ fn emitir_ctlibr89(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn ejecutar_ctlibr89(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match args.get(2).map(|value| value.to_string_lossy().into_owned()).as_deref() {
+        Some("emitir") if matches!(args.len(), 18 | 19) => emitir_ctlibr89(args),
+        Some("cuentas") => {
+            let operation = args.get(3).map(|value| value.to_string_lossy().into_owned());
+            let output = io::stdout().lock();
+            match operation.as_deref() {
+                Some("crear") if args.len() == 4 => contabilidad::ctlibr89::crear_cuentas(output),
+                Some("listar") if args.len() == 6 => contabilidad::ctlibr89::listar_cuentas(
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    output,
+                ),
+                Some("consultar") if args.len() == 7 => {
+                    contabilidad::ctlibr89::consultar_cuenta(
+                        Path::new(&args[4]),
+                        &args[5].to_string_lossy(),
+                        Path::new(&args[6]),
+                        output,
+                    )
+                }
+                Some("agregar") | Some("modificar") if args.len() == 8 => {
+                    let operation = args[3].to_string_lossy();
+                    let function = if operation == "agregar" {
+                        contabilidad::ctlibr89::agregar_cuenta
+                    } else {
+                        contabilidad::ctlibr89::modificar_cuenta
+                    };
+                    function(
+                        Path::new(&args[4]),
+                        &args[5].to_string_lossy(),
+                        &args[6].to_string_lossy(),
+                        Path::new(&args[7]),
+                        output,
+                    )
+                }
+                Some("eliminar") if args.len() == 7 => {
+                    contabilidad::ctlibr89::eliminar_cuenta(
+                        Path::new(&args[4]),
+                        &args[5].to_string_lossy(),
+                        output,
+                    )
+                }
+                _ => Err("usage: contable ctlibr89 cuentas crear|listar|consultar|agregar|modificar|eliminar ...".into()),
+            }
+        }
+        _ => Err("usage: contable ctlibr89 emitir ... | cuentas crear|listar|consultar|agregar|modificar|eliminar ...".into()),
+    }
+}
+
 fn emitir_ctlibr311(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     let Some(references) = references else {
@@ -7621,8 +7671,8 @@ fn main() {
         emitir_ctlibr35(&args)
     } else if matches!(args.len(), 16 | 17) && args[1] == "ctlibr36" {
         emitir_ctlibr36(&args)
-    } else if matches!(args.len(), 18 | 19) && args[1] == "ctlibr89" && args[2] == "emitir" {
-        emitir_ctlibr89(&args)
+    } else if args.len() >= 3 && args[1] == "ctlibr89" {
+        ejecutar_ctlibr89(&args)
     } else if matches!(args.len(), 15 | 16) && args[1] == "ctlibr311" {
         emitir_ctlibr311(&args)
     } else if matches!(args.len(), 16 | 17) && args[1] == "ctlibr312" {
@@ -8244,6 +8294,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr89 emitir PERIODS STATES JOURNAL ACCOUNTS RATES INTANGIBLE_ACCOUNTS INTANGIBLE_TYPES INTANGIBLES YYYY-MM ANNEX_START ANNEX_END MN|US [COST_CENTERS|-] --references ANNEXES DOCUMENT_TYPES"
+        );
+        eprintln!(
+            "       contable ctlibr89 cuentas crear | listar CONFIG.csv ACCOUNTS.csv | consultar CONFIG.csv 01|02 ACCOUNTS.csv | agregar CONFIG.csv 01|02 ACCOUNT ACCOUNTS.csv | modificar CONFIG.csv 01|02 ACCOUNT ACCOUNTS.csv | eliminar CONFIG.csv 01|02"
         );
         eprintln!(
             "       contable ctlibr311 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US S|N [COST_CENTERS|-] --references ANNEXES DOCUMENT_TYPES"
