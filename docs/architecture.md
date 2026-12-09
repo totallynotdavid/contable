@@ -1635,3 +1635,10 @@ packages and loads the native chart, annexes, exchange rates, and general-table
 CSV files between installations. Its manifest records each file's byte length
 and SHA-256 digest; verification checks both before loading a package into a
 new dataset directory.
+
+[ctback01.rs](../src/contabilidad/ctback01.rs) creates a compressed snapshot of
+one CSV dataset directory and verifies its ZIP members against an embedded
+byte-length and SHA-256 manifest. It rejects symbolic links, unsafe archive
+paths, case-colliding names, and files that change during creation. Its single
+archive per dataset is the CSV-native CTBACK01 workflow; legacy DBF group
+selection and archive naming remain unported.
