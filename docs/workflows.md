@@ -4196,13 +4196,17 @@ the complete batch passes; auto numbering also writes a new numbering file.
 Output paths must not exist and must differ from every input. The native path
 validates periods, subjournals, accounts, supported annex/document references,
 cost centers, and per-currency balance. Append `areas.csv` when a detail has an
-area; its code is checked against Table 26 and the account's area setting. A
-nonblank `payment_method` must appear in Table S1. Tax-rate fields are accepted
+area; its code is checked against Table 26 and the account's area setting. When
+supplied, the general-table catalog validates voucher currency against Table 03
+and nonblank `payment_method` against Table S1. Tax-rate fields are accepted
 only for accounts configured as Tasa 1 or Tasa 2. A nonblank `tax_rate_type`
 must appear in Table 28 for Tasa 1 or Table 29 for Tasa 2. The numeric rate is
 checked against the documented range but is not compared with the table
-description. Legacy import ordering and exact legacy validation parity remain
-open. Pass `-` for the area catalog when only general tables are supplied.
+description.
+The native ledger currently supports only MN and US even if Table 03 defines
+additional currencies. Legacy import ordering and exact legacy validation
+parity remain open. Pass `-` for the area catalog when only general tables are
+supplied.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
