@@ -6208,6 +6208,13 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "ctanex07" && args[2] == "cargar" {
+        contabilidad::ctanex07::cargar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 5 || (args.len() == 7 && args[5] == "--complementary"))
         && args[1] == "anexos"
         && args[2] == "importar"
@@ -8230,6 +8237,9 @@ fn main() {
             "       contable ctregb04 STATES JOURNAL ACCOUNTS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- YYYY-MM ACCOUNT_START ACCOUNT_END MN|US|XX principal|movimientos|ambas 1|2 S|N"
         );
         eprintln!("       contable ctcuar06 importar PLANILLA.DBF GENERAL_TABLES.csv");
+        eprintln!(
+            "       contable ctanex07 cargar SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
+        );
         eprintln!("       contable ctfluj01 actividades importar TABLE_GENERAL.csv");
         eprintln!("       contable ctfluj01 rubros crear");
         eprintln!(
