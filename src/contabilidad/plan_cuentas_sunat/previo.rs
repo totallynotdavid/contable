@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     contabilidad::{comprobantes, consolidacion, periodos},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -271,10 +271,16 @@ fn accumulate(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<(String, String), Totals>::new();
     let mut used_accounts = BTreeSet::new();
     for row in reader.records() {
         let row = row?;
+        if let Some(index) = deleted_column {
+            if deleted(&row[index])? {
+                continue;
+            }
+        }
         if !row[date].starts_with(year) {
             continue;
         }
