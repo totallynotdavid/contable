@@ -3107,6 +3107,9 @@ movements:
 contable conciliacion comparar \
   bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
   accounting-bank-movements.csv 011 000101 > reconciliation-preview.csv
+contable ctconp04 comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 > reconciliation-preview.csv
 ```
 
 The command verifies the statement headers and movement totals before matching.
@@ -3159,8 +3162,10 @@ equal amounts in opposite directions do not match. These date and side choices
 are native rules; parity with Concar's automatic and manual reconciliation is
 unverified. The manual names `P` and `D` preliminary/definitive process modes;
 `comparar` implements the repeatable preview and does not change reconciliation
-state. Pass the history file after the manual-pairs argument to include pending
-rows from the latest definitive run:
+state. The `ctconp04` command maps to the menu's CTCONP04 process entry and
+supports both preview and definitive modes; generic `conciliacion` routes
+remain available. Pass the history file after the manual-pairs argument to
+include pending rows from the latest definitive run:
 
 ```sh
 contable conciliacion comparar \
@@ -3183,6 +3188,10 @@ Store a definitive comparison after reviewing its preview:
 
 ```sh
 contable conciliacion definitivo \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000101 reconciliation-history.csv \
+  manual-pairs.csv > reconciliation-history-new.csv
+contable ctconp04 definitivo \
   bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
   accounting-bank-movements.csv 011 000101 reconciliation-history.csv \
   manual-pairs.csv > reconciliation-history-new.csv

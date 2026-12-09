@@ -573,6 +573,10 @@ comparison with prior-year history requires a `TRANSFER` record for the prior
 December run. Carried
 statement items keep a stable `CF:` identifier so manual pairs can select them
 without colliding with current statement item numbers; that prefix is reserved.
+[ctconp04.rs](../src/contabilidad/conciliacion/ctconp04.rs) owns the
+menu-mapped CTCONP04 process entry for manual §10.2.4. Its `comparar` and
+`definitivo` functions delegate to the shared comparison and history workflows;
+the generic `conciliacion` routes remain available.
 The [estado.rs](../src/contabilidad/conciliacion/estado.rs) child owns the
 history transitions. It reads the prior 23-column history with statement
 situation defaulted to `P`, and writes the current 24-column schema.
