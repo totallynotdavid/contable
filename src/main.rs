@@ -4435,33 +4435,58 @@ fn ejecutar_ctmovi12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi12::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count) if command == "generar" && matches!(count, 19 | 20) => {
-            ctmovi12::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                Path::new(&args[16]),
-                Path::new(&args[17]),
-                Path::new(&args[18]),
-                optional_path(args, 19),
-                io::stdout().lock(),
-            )
+        (Some(command), count) if command == "generar" && matches!(count, 19 | 20 | 21) => {
+            let general_tables_path = optional_path(args, 19);
+            if count == 21 {
+                ctmovi12::generar_con_conversion(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    Path::new(&args[6]),
+                    Path::new(&args[7]),
+                    Path::new(&args[8]),
+                    Path::new(&args[9]),
+                    Path::new(&args[10]),
+                    Path::new(&args[11]),
+                    Path::new(&args[12]),
+                    Path::new(&args[13]),
+                    Path::new(&args[14]),
+                    Path::new(&args[15]),
+                    Path::new(&args[16]),
+                    Path::new(&args[17]),
+                    Path::new(&args[18]),
+                    optional_path(args, 20),
+                    general_tables_path,
+                    io::stdout().lock(),
+                )
+            } else {
+                ctmovi12::generar(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    Path::new(&args[6]),
+                    Path::new(&args[7]),
+                    Path::new(&args[8]),
+                    Path::new(&args[9]),
+                    Path::new(&args[10]),
+                    Path::new(&args[11]),
+                    Path::new(&args[12]),
+                    Path::new(&args[13]),
+                    Path::new(&args[14]),
+                    Path::new(&args[15]),
+                    Path::new(&args[16]),
+                    Path::new(&args[17]),
+                    Path::new(&args[18]),
+                    general_tables_path,
+                    io::stdout().lock(),
+                )
+            }
         }
         _ => Err(CTMOVI12_USAGE.into()),
     }
 }
 
-const CTMOVI12_USAGE: &str = "contable ctmovi12 preparar-journal JOURNAL.csv | generar RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SETTINGS SALES_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [GENERAL_TABLES.csv|-]";
+const CTMOVI12_USAGE: &str = "contable ctmovi12 preparar-journal JOURNAL.csv | generar RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SETTINGS SALES_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [GENERAL_TABLES.csv|-] [RATES.csv|-]";
 
 fn emitir_cuentas_origen_destino(
     args: &[std::ffi::OsString],

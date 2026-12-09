@@ -642,6 +642,27 @@ date,voucher,receivable_account,subjournal,customer,ruc,customer_name,document_t
 2025-01-15,AUTO,121001,08,C001,-,-,01,F001-000123,2025-01-15,2025-02-14,-,-,-,-,-,-,-,-,1,18.00,-,0.00,0.00,0.00,118.00,-,-,-,-,-,-,-,-,Factura F001-000123,Venta enero,-,0.00,-
 ```
 
+For a converted voucher, append `conversion_type,rate_date,rate_selection,
+custom_rate` after the ICBPER fields. `M` and `V` use the voucher date and the
+daily buy or sell rate. `F` uses the supplied rate date and `buy` or `sell`
+selection. `C` uses the supplied custom rate. For example, the same header can
+use `M,-,-,-` in those four fields. Append the rate CSV after the optional
+general-tables CSV when using `M`, `V`, or `F`; use `-` in place of the general
+tables file when it is not needed. Existing 36-column and 39-column headers
+remain supported.
+
+```sh
+contable ctmovi12 generar receivable-accounts.csv sales-documents.csv \
+  sales-subjournals.csv sales-settings.csv sales-accounts.csv igv-rates.csv \
+  isc-rates.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
+  centers.csv areas.csv journal-sales.csv sales-header-converted.csv \
+  sales-lines.csv general-tables.csv rates.csv > voucher-converted.csv
+```
+
+The shared converter emits `mn_amount`, `us_amount`, and voucher-level rate
+metadata. `comprobantes registrar-auto` stores those amounts and metadata with
+the registered voucher.
+
 The detail file can contain one or more element-7 sales accounts:
 
 ```csv
@@ -680,7 +701,8 @@ document data in the `sales_*` journal columns created by `preparar-journal`.
 A per-line `memo` overrides the header's
 `detail_memo`, which overrides `memo`; otherwise the generator uses the
 customer and referenced document as the default glosa. Common voucher
-registration, numbering, and conversion commands handle the generated rows.
+registration and numbering finalize the generated rows. A conversion selected
+in the header runs before the generator writes them.
 
 When a chart account has a tax-rate setting, provide its selected
 `account_tax_rate_type` in Table 28 for setting `1` or Table 29 for setting
@@ -692,15 +714,15 @@ CSVs.
 
 This is partial parity. The manual shows the total as sale value plus discount,
 but does not state a discount sign convention; this implementation accepts a
-positive discount and subtracts it from the receivable total. Discount and
-tax rounding have not been compared with a legacy result. The manual's credit
-and debit note dialog also captures the referenced document's IGV and taxable
-base; those separate reference amounts are not represented yet. Table 28/29
-rate calculations, format 14.1 sales-register output, PDB export, legacy-table
-import, and output parity remain open. The note's referenced IGV and taxable
-base are preserved as `sales_reference_igv_amount` and
-`sales_reference_base_amount`; their effect on posting is unverified. Currency
-conversion uses the shared voucher-conversion workflow.
+positive discount and subtracts it from the receivable total. Discount and tax
+rounding have not been compared with a legacy result. The manual's credit and
+debit note dialog also captures the referenced document's IGV and taxable base.
+The generator preserves these values as `sales_reference_igv_amount` and
+`sales_reference_base_amount`, but they do not affect the interim posting
+calculation. Table 28/29 rate calculations, format 14.1 sales-register output,
+PDB export, legacy-table import, and output parity remain open. The manual's
+M/V/F/C voucher conversion now uses the shared conversion engine, but its
+arithmetic parity and sales-register currency mapping remain unverified.
 
 ## Generate a purchase voucher
 
