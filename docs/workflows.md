@@ -2308,10 +2308,12 @@ Movement types are `E` (entry) or `S` (exit). The document type must exist in
 Table 15. Detail sequences are one digit, descriptions are at most ten
 characters, and the account must be an active posting account in the chart.
 Entry details use side `H`; exit details use `D`. The manual screenshot shows
-line type `S` as “UNA LINEA”. The importer preserves other one-character line
-types, but their runtime behavior is not documented. Deleting a movement is
-blocked while it has detail rows. The supplied CBC/CBD tables are empty, so
-populated configuration behavior and legacy screen parity remain unverified.
+line type `S` as “UNA LINEA”; the recovered setup offers `V` as “VARIAS
+LINEAS” (`decompiled.vb:352181–352187`). `S` accepts at most one concept per
+detail sequence. `V` accepts multiple concepts for that sequence. Deleting a
+movement is blocked while it has detail rows. The supplied CBC/CBD tables are
+empty, so populated configuration behavior and legacy screen parity remain
+unverified.
 
 Generate a bank voucher template from a receipt header and its concepts:
 
@@ -2346,7 +2348,8 @@ in Tables 02 and 42. The bank ledger account must be configured for Table 15.
 The generator writes the bank line first, then the concept lines. Entry
 movements debit the bank and credit their configured accounts; exit movements
 credit the bank and debit their configured accounts. It rejects detail line
-types other than `S`, which the manual labels “UNA LINEA”.
+types other than `S` or `V`. A configured `S` sequence accepts at most one
+concept; a `V` sequence accepts several, in input order.
 
 Conversion `M` or `V` uses the voucher-date buy or sell rate. `F` requires a
 rate date and `buy` or `sell`. `C` requires a custom rate. All concept amounts
