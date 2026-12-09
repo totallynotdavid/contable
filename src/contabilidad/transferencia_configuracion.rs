@@ -17,6 +17,11 @@ const RESOURCES: [&str; 4] = [
 ];
 const MANIFEST_HEADERS: [&str; 3] = ["file", "bytes", "sha256"];
 
+struct VerifiedBundle {
+    files: Vec<(&'static str, Vec<u8>)>,
+    manifest: Vec<u8>,
+}
+
 pub fn exportar(
     bundle: &Path,
     accounts: &Path,
@@ -74,10 +79,64 @@ fn write_bundle(bundle: &Path, files: &[(&str, Vec<u8>)]) -> Result<(), Box<dyn 
 }
 
 pub fn verificar(bundle: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    read_verified_bundle(bundle)?;
+    writeln!(out, "verified four configuration CSV files")?;
+    Ok(())
+}
+
+pub fn importar(
+    bundle: &Path,
+    destination: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let verified = read_verified_bundle(bundle)?;
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if !parent.is_dir() {
+        return Err("destination parent directory must already exist".into());
+    }
+    let name = destination
+        .file_name()
+        .filter(|name| !name.is_empty())
+        .ok_or("destination must name a new directory")?;
+    let bundle_root = bundle.canonicalize()?;
+    let destination_root = parent.canonicalize()?.join(name);
+    if destination_root.starts_with(&bundle_root) {
+        return Err("destination directory must be outside the bundle".into());
+    }
+
+    match fs::create_dir(destination) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err("destination directory already exists".into());
+        }
+        Err(error) => return Err(error.into()),
+    }
+
+    let result = write_import(destination, &verified.files, &verified.manifest);
+    if let Err(error) = result {
+        let _ = fs::remove_dir_all(destination);
+        return Err(error);
+    }
+    writeln!(
+        out,
+        "imported four configuration CSV files to {}",
+        destination.display()
+    )?;
+    Ok(())
+}
+
+fn read_verified_bundle(bundle: &Path) -> Result<VerifiedBundle, Box<dyn Error>> {
     if !bundle.is_dir() {
         return Err(format!("bundle directory does not exist: {}", bundle.display()).into());
     }
-    let manifest_data = fs::read(bundle.join("manifest.csv"))?;
+    let manifest_path = bundle.join("manifest.csv");
+    if !fs::symlink_metadata(&manifest_path)?.file_type().is_file() {
+        return Err("bundle manifest must be a regular file".into());
+    }
+    let manifest_data = fs::read(manifest_path)?;
     let mut reader = Reader::from_reader(manifest_data.as_slice());
     if reader.headers()?.iter().ne(MANIFEST_HEADERS) {
         return Err("manifest columns must be file,bytes,sha256".into());
@@ -108,17 +167,47 @@ pub fn verificar(bundle: &Path, mut out: impl Write) -> Result<(), Box<dyn Error
         return Err("manifest must list all four configuration CSV files".into());
     }
 
+    let mut files = Vec::with_capacity(RESOURCES.len());
     for name in RESOURCES {
         let (expected_size, expected_digest) = entries
             .get(name)
             .ok_or_else(|| format!("manifest is missing {name}"))?;
-        let data = fs::read(bundle.join(name))?;
+        let path = bundle.join(name);
+        if !fs::symlink_metadata(&path)?.file_type().is_file() {
+            return Err(format!("bundle file {name} must be a regular file").into());
+        }
+        let data = fs::read(path)?;
         validate_csv(name, &data)?;
         if data.len() != *expected_size || sha256(&data) != *expected_digest {
             return Err(format!("bundle file {name} does not match its manifest").into());
         }
+        files.push((name, data));
     }
-    writeln!(out, "verified four configuration CSV files")?;
+    Ok(VerifiedBundle {
+        files,
+        manifest: manifest_data,
+    })
+}
+
+fn write_import(
+    destination: &Path,
+    files: &[(&str, Vec<u8>)],
+    manifest: &[u8],
+) -> Result<(), Box<dyn Error>> {
+    for (name, data) in files {
+        write_new_file(&destination.join(name), data)?;
+    }
+    write_new_file(&destination.join("manifest.csv"), manifest)?;
+    Ok(())
+}
+
+fn write_new_file(path: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    file.write_all(data)?;
+    file.flush()?;
     Ok(())
 }
 
