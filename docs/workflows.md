@@ -3749,8 +3749,32 @@ The manual's examples include these historical values:
 ```csv
 system,institution,contribution_rate,mixed_commission_rate,flow_commission_rate,insurance_rate
 02,0005,2.50,0.35,0.35,1.23
-01,0008,5.00,0.00,0.00,0.00
+01,0008,5.00,,,
 ```
+
+Maintain the rate rows with the same six-column schema. ONP rows accept only a
+pension contribution rate; AFP rows accept contribution, mixed commission,
+flow commission, and insurance rates. The system and institution pair is the
+row key, and edits keep that key unchanged. Each add or edit entry file has the
+same six-column header and exactly one row.
+
+```sh
+contable honorarios tarifas listar pension-rates.csv
+contable honorarios tarifas consultar pension-rates.csv 02 0005
+```
+
+Run one mutation, review the output, then replace the source:
+
+```sh
+contable honorarios tarifas agregar pension-rates.csv new-rate.csv > pension-rates.next.csv
+mv pension-rates.next.csv pension-rates.csv
+```
+
+Use `modificar RATES.csv SYSTEM INSTITUTION ENTRY.csv` to edit an existing
+rate, or `eliminar RATES.csv SYSTEM INSTITUTION` to remove it. The manual
+describes creating, editing, and deleting rates by pension system and AFP/ONP
+annex. The CLI preserves file order and writes the updated CSV to stdout for
+review before replacement.
 
 Prepare one receipt row with the base honorarios fields plus the pension profile
 and conversion columns. An optional `voucher_description` column can be placed

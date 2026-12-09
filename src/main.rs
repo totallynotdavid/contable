@@ -6602,6 +6602,56 @@ fn main() {
         && args[3] == "inicializar"
     {
         contabilidad::honorarios_pensiones::inicializar_tarifas(io::stdout().lock())
+    } else if args.len() == 5
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "listar"
+    {
+        contabilidad::honorarios_pensiones::listar_tarifas(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "consultar"
+    {
+        contabilidad::honorarios_pensiones::consultar_tarifa(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "agregar"
+    {
+        contabilidad::honorarios_pensiones::agregar_tarifa(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "modificar"
+    {
+        contabilidad::honorarios_pensiones::modificar_tarifa(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "eliminar"
+    {
+        contabilidad::honorarios_pensiones::eliminar_tarifa(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 12 && args[1] == "honorarios" && args[2] == "generar-pensiones" {
         contabilidad::honorarios_pensiones::generar(
             Path::new(&args[3]),
@@ -8759,8 +8809,27 @@ fn main() {
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");
+        eprintln!("       contable honorarios inicializar");
         eprintln!(
-            "       contable honorarios inicializar | contable honorarios tarifas inicializar | contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE | contable honorarios eliminar SETTINGS.csv SECTION CODE | contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY] | contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv | contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
+            "       contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE"
+        );
+        eprintln!("       contable honorarios eliminar SETTINGS.csv SECTION CODE");
+        eprintln!(
+            "       contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY]"
+        );
+        eprintln!("       contable honorarios tarifas inicializar");
+        eprintln!("       contable honorarios tarifas listar RATES.csv");
+        eprintln!("       contable honorarios tarifas consultar RATES.csv 01|02 INSTITUTION");
+        eprintln!("       contable honorarios tarifas agregar RATES.csv ENTRY.csv");
+        eprintln!(
+            "       contable honorarios tarifas modificar RATES.csv 01|02 INSTITUTION ENTRY.csv"
+        );
+        eprintln!("       contable honorarios tarifas eliminar RATES.csv 01|02 INSTITUTION");
+        eprintln!(
+            "       contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv"
+        );
+        eprintln!(
+            "       contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
         );
         eprintln!(
             "       contable honorarios plame inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
