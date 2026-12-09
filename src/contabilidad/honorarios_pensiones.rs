@@ -66,10 +66,7 @@ impl Deductions {
 }
 
 pub fn inicializar_tarifas(out: impl Write) -> Result<(), Box<dyn Error>> {
-    let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(PENSION_RATE_HEADERS)?;
-    writer.flush()?;
-    Ok(())
+    write_rate_rows(&[], out)
 }
 
 fn parse_rate(value: &str) -> Result<i128, Box<dyn Error>> {
@@ -80,7 +77,7 @@ fn parse_rate(value: &str) -> Result<i128, Box<dyn Error>> {
     Ok(rate)
 }
 
-fn load_rates(path: &Path) -> Result<BTreeMap<(String, String), Rates>, Box<dyn Error>> {
+fn read_rate_rows(path: &Path) -> Result<Vec<csv::StringRecord>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     if reader.headers()?.iter().ne(PENSION_RATE_HEADERS) {
         return Err(format!(
@@ -90,10 +87,27 @@ fn load_rates(path: &Path) -> Result<BTreeMap<(String, String), Rates>, Box<dyn 
         .into());
     }
 
+    let mut rows = Vec::new();
+    for row in reader.records() {
+        rows.push(row?);
+    }
+    parse_rates(&rows)?;
+    Ok(rows)
+}
+
+fn parse_rates(
+    rows: &[csv::StringRecord],
+) -> Result<BTreeMap<(String, String), Rates>, Box<dyn Error>> {
     let mut rates = BTreeMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
+    for (index, row) in rows.iter().enumerate() {
         let row_number = index + 2;
+        if row.len() != PENSION_RATE_HEADERS.len() {
+            return Err(format!(
+                "pension rate row {row_number} must contain {} fields",
+                PENSION_RATE_HEADERS.len()
+            )
+            .into());
+        }
         let system = row[0].to_owned();
         let institution = row[1].to_owned();
         if !matches!(system.as_str(), "01" | "02")
@@ -103,17 +117,30 @@ fn load_rates(path: &Path) -> Result<BTreeMap<(String, String), Rates>, Box<dyn 
         {
             return Err(format!("pension rate row {row_number} has an invalid key").into());
         }
-        let value = Rates {
-            contribution: parse_rate(&row[2])?,
-            mixed_commission: parse_rate(&row[3])?,
-            flow_commission: parse_rate(&row[4])?,
-            insurance: parse_rate(&row[5])?,
+        let contribution = parse_rate(&row[2])?;
+        let value = if system == "01" {
+            for unused_rate in [&row[3], &row[4], &row[5]] {
+                if !unused_rate.is_empty() && parse_rate(unused_rate)? != 0 {
+                    return Err(format!(
+                        "ONP rate row {row_number} may only set contribution_rate"
+                    )
+                    .into());
+                }
+            }
+            Rates {
+                contribution,
+                mixed_commission: 0,
+                flow_commission: 0,
+                insurance: 0,
+            }
+        } else {
+            Rates {
+                contribution,
+                mixed_commission: parse_rate(&row[3])?,
+                flow_commission: parse_rate(&row[4])?,
+                insurance: parse_rate(&row[5])?,
+            }
         };
-        if system == "01"
-            && (value.mixed_commission != 0 || value.flow_commission != 0 || value.insurance != 0)
-        {
-            return Err(format!("ONP rate row {row_number} may only set contribution_rate").into());
-        }
         if rates
             .insert((system.clone(), institution.clone()), value)
             .is_some()
@@ -125,6 +152,126 @@ fn load_rates(path: &Path) -> Result<BTreeMap<(String, String), Rates>, Box<dyn 
         }
     }
     Ok(rates)
+}
+
+fn load_rates(path: &Path) -> Result<BTreeMap<(String, String), Rates>, Box<dyn Error>> {
+    parse_rates(&read_rate_rows(path)?)
+}
+
+fn read_rate_entry(path: &Path) -> Result<csv::StringRecord, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(PENSION_RATE_HEADERS) {
+        return Err(format!(
+            "pension rate columns must be {}",
+            PENSION_RATE_HEADERS.join(",")
+        )
+        .into());
+    }
+    let row = reader
+        .records()
+        .next()
+        .ok_or("pension rate entry is empty")??;
+    if reader.records().next().is_some() {
+        return Err("pension rate entry must contain one row".into());
+    }
+    parse_rates(std::slice::from_ref(&row))?;
+    Ok(row)
+}
+
+fn pension_rate_key(system: &str, institution: &str) -> Result<(String, String), Box<dyn Error>> {
+    if !matches!(system, "01" | "02")
+        || institution.is_empty()
+        || institution.len() > 12
+        || !institution.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return Err("invalid pension rate key".into());
+    }
+    Ok((system.to_owned(), institution.to_owned()))
+}
+
+fn write_rate_rows(rows: &[csv::StringRecord], out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(PENSION_RATE_HEADERS)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn listar_tarifas(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_rate_rows(&read_rate_rows(path)?, out)
+}
+
+pub fn consultar_tarifa(
+    path: &Path,
+    system: &str,
+    institution: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let key = pension_rate_key(system, institution)?;
+    let rows = read_rate_rows(path)?;
+    let matches: Vec<_> = rows
+        .iter()
+        .filter(|row| row[0] == key.0 && row[1] == key.1)
+        .cloned()
+        .collect();
+    if matches.is_empty() {
+        return Err("pension rate not found".into());
+    }
+    write_rate_rows(&matches, out)
+}
+
+pub fn agregar_tarifa(
+    path: &Path,
+    entry_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut rows = read_rate_rows(path)?;
+    rows.push(read_rate_entry(entry_path)?);
+    parse_rates(&rows)?;
+    write_rate_rows(&rows, out)
+}
+
+pub fn modificar_tarifa(
+    path: &Path,
+    system: &str,
+    institution: &str,
+    entry_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let key = pension_rate_key(system, institution)?;
+    let mut rows = read_rate_rows(path)?;
+    let replacement = read_rate_entry(entry_path)?;
+    if replacement[0] != key.0 || replacement[1] != key.1 {
+        return Err(
+            "replacement pension rate identity must match the selected system and institution"
+                .into(),
+        );
+    }
+    let index = rows
+        .iter()
+        .position(|row| row[0] == key.0 && row[1] == key.1)
+        .ok_or("pension rate not found")?;
+    rows[index] = replacement;
+    parse_rates(&rows)?;
+    write_rate_rows(&rows, out)
+}
+
+pub fn eliminar_tarifa(
+    path: &Path,
+    system: &str,
+    institution: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let key = pension_rate_key(system, institution)?;
+    let mut rows = read_rate_rows(path)?;
+    let index = rows
+        .iter()
+        .position(|row| row[0] == key.0 && row[1] == key.1)
+        .ok_or("pension rate not found")?;
+    rows.remove(index);
+    write_rate_rows(&rows, out)
 }
 
 fn receipt_headers(include_description: bool) -> Vec<&'static str> {
