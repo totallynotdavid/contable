@@ -928,20 +928,22 @@ Generate a monthly purchase-register CSV workpaper (§7.7.2) with CTREGC27:
 ```sh
 contable ctmovi45 preparar-journal journal.csv > journal-purchases.csv
 contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
-  unaffected-accounts.csv 2025-01 sin-recalculo > purchases-2025-01.csv
+  unaffected-accounts.csv 2025-01 MN sin-recalculo > purchases-2025-01-mn.csv
 ```
 
-The command selects voucher dates in the requested month. It includes purchase
-provisions using the register column configured for their subjournal, and cash
-purchase documents using the column saved by CTMOVI45. It reads the stored
-purchase amounts and rate, separates provision bases using the configured
-unaffected accounts, preserves journal currency, and writes one row per
-document. An empty `unaffected-accounts.csv` contains only the `account` header.
-The output marks every row `partial` and records the source as `provision` or
-`contado`. It includes an initially blank `external_service_document_number`
-field for the non-domiciled supplier payment document required by the purchase
-register. It also carries the configured `pdb_destination` and
-`external_purchase` flags required by the PDB Compras workflow.
+Select `MN` or `US` to match the legacy currency selector. Run the command once
+for each currency and write each result to a separate archive file. The
+generator selects voucher dates in the requested month and currency. It
+includes purchase provisions using the register column configured for their
+subjournal, and cash purchase documents using the column saved by CTMOVI45. It
+reads the stored purchase amounts and rate, separates provision bases using the
+configured unaffected accounts, and writes one row per document. An empty
+`unaffected-accounts.csv` contains only the `account` header. The output marks
+every row `partial` and records the source as `provision` or `contado`. It
+includes an initially blank `external_service_document_number` field for the
+non-domiciled supplier payment document required by the purchase register. It
+also carries the configured `pdb_destination` and `external_purchase` flags
+required by the PDB Compras workflow.
 
 Only `sin-recalculo` is implemented. The manual's Normal and Adjusted base
 recalculation modes, the full legacy monthly DBF layout, PDB/COA exports,
