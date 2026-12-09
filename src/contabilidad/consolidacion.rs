@@ -5,7 +5,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
-    fs,
+    fs::{self, OpenOptions},
     io::Write,
     path::Path,
 };
@@ -348,6 +348,312 @@ pub fn definitivo(
         document_types,
         out,
     )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn ejecutar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    kind: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let status = match kind {
+        "previo" => "P",
+        "definitivo" => "D",
+        _ => return Err("consolidation type must be previo or definitivo".into()),
+    };
+    periodos::validar_abierto(periods, month)?;
+    verificar_con_referencias(
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        cost_centers,
+        annexes,
+        document_types,
+        std::io::sink(),
+    )?;
+
+    let original_states = fs::read(states)?;
+    let original_journal = fs::read(journal)?;
+    validate_finalized_hashes(&original_states, &original_journal)?;
+
+    let (journal_output, generated_count) =
+        apply_fixed_destination_postings(&original_journal, &fs::read(accounts)?, month)?;
+    let states_output = update_finalized_hashes(&original_states, &journal_output)?;
+
+    fs::create_dir(output_dir).map_err(|error| {
+        format!(
+            "cannot create consolidation output directory {}: {error}",
+            output_dir.display()
+        )
+    })?;
+    let result = (|| -> Result<(), Box<dyn Error>> {
+        let output_journal = output_dir.join("journal.csv");
+        let output_states = output_dir.join("states.csv");
+        let output_periods = output_dir.join("periods.csv");
+        write_new_file(&output_journal, &journal_output)?;
+        write_new_file(&output_states, &states_output)?;
+        verificar_con_referencias(
+            &output_states,
+            &output_journal,
+            accounts,
+            rates,
+            month,
+            cost_centers,
+            annexes,
+            document_types,
+            std::io::sink(),
+        )?;
+        let mut period_data = Vec::new();
+        periodos::registrar(periods, month, status, &mut period_data)?;
+        write_new_file(&output_periods, &period_data)?;
+
+        let mut summary = csv::Writer::from_writer(&mut out);
+        summary.write_record([
+            "month",
+            "type",
+            "parity_status",
+            "fixed_destination_details",
+            "journal_file",
+            "states_file",
+            "periods_file",
+        ])?;
+        summary.write_record([
+            month,
+            kind,
+            "partial",
+            &generated_count.to_string(),
+            output_journal.to_string_lossy().as_ref(),
+            output_states.to_string_lossy().as_ref(),
+            output_periods.to_string_lossy().as_ref(),
+        ])?;
+        summary.flush()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(output_dir);
+    }
+    result
+}
+
+fn apply_fixed_destination_postings(
+    journal_data: &[u8],
+    account_data: &[u8],
+    month: &str,
+) -> Result<(Vec<u8>, usize), Box<dyn Error>> {
+    let journal_data =
+        comprobantes::prepare_journal_fixed_destination_schema(journal_data, account_data)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let origin = headers
+        .iter()
+        .position(|header| header == comprobantes::AUTOMATIC_ORIGIN_COLUMN);
+    let deleted = headers.iter().position(|header| header == "_deleted");
+    let mut source_rows = Vec::new();
+    let mut kept_rows = Vec::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {} has the wrong number of fields", index + 2).into());
+        }
+        let selected_month = row[date].get(..7) == Some(month);
+        let automatic = origin.map(|column| row[column].as_ref()).unwrap_or("");
+        if selected_month && automatic == comprobantes::FIXED_DESTINATION_ORIGIN {
+            continue;
+        }
+        if !automatic.is_empty() && automatic != comprobantes::FIXED_DESTINATION_ORIGIN {
+            return Err(format!(
+                "journal row {} has unknown automatic origin {automatic}",
+                index + 2
+            )
+            .into());
+        }
+        let is_deleted = if let Some(column) = deleted {
+            crate::vouchers::deleted(&row[column])
+                .map_err(|error| format!("journal row {}: {error}", index + 2))?
+        } else {
+            false
+        };
+        if selected_month && !is_deleted {
+            source_rows.push(row.clone());
+        }
+        kept_rows.push(row);
+    }
+    let generated = comprobantes::fixed_destination_rows(&headers, &source_rows, account_data)?;
+    let generated_count = generated.len();
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let mut generated_by_voucher = BTreeMap::<(String, String), Vec<csv::StringRecord>>::new();
+    for row in generated {
+        generated_by_voucher
+            .entry((row[subjournal].to_owned(), row[voucher].to_owned()))
+            .or_default()
+            .push(row);
+    }
+    let mut last_row_by_voucher = HashMap::new();
+    for (index, row) in kept_rows.iter().enumerate() {
+        last_row_by_voucher.insert((row[subjournal].to_owned(), row[voucher].to_owned()), index);
+    }
+    let mut output_rows = Vec::with_capacity(kept_rows.len() + generated_count);
+    for (index, row) in kept_rows.into_iter().enumerate() {
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        output_rows.push(row);
+        if last_row_by_voucher.get(&key) == Some(&index) {
+            if let Some(mut details) = generated_by_voucher.remove(&key) {
+                output_rows.append(&mut details);
+            }
+        }
+    }
+    if !generated_by_voucher.is_empty() {
+        return Err("generated fixed destination details have no source voucher".into());
+    }
+    Ok((
+        comprobantes::write_voucher_rows(&headers, &output_rows)?,
+        generated_count,
+    ))
+}
+
+fn grouped_journal_rows(
+    journal_data: &[u8],
+) -> Result<
+    (
+        csv::StringRecord,
+        BTreeMap<(String, String), Vec<csv::StringRecord>>,
+    ),
+    Box<dyn Error>,
+> {
+    let mut reader = csv::Reader::from_reader(journal_data);
+    let headers = reader.headers()?.clone();
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let mut groups = BTreeMap::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {} has the wrong number of fields", index + 2).into());
+        }
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        if key.0.is_empty() || key.1.is_empty() {
+            return Err(format!("journal row {} has an empty voucher key", index + 2).into());
+        }
+        groups.entry(key).or_insert_with(Vec::new).push(row);
+    }
+    Ok((headers, groups))
+}
+
+fn validate_finalized_hashes(state_data: &[u8], journal_data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let (journal_headers, groups) = grouped_journal_rows(journal_data)?;
+    let mut reader = csv::Reader::from_reader(state_data);
+    let state_headers = reader.headers()?.clone();
+    let subjournal = column(&state_headers, "subjournal")?;
+    let voucher = column(&state_headers, "voucher")?;
+    let status = column(&state_headers, "status")?;
+    let hash = column(&state_headers, "finalized_hash")?;
+    let mut seen = BTreeSet::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        if key.0.is_empty() || key.1.is_empty() || !seen.insert(key.clone()) {
+            return Err(format!(
+                "voucher status row {} has an empty or duplicate key",
+                index + 2
+            )
+            .into());
+        }
+        match row[status].as_ref() {
+            "P" if row[hash].is_empty() => {}
+            "P" => {
+                return Err(
+                    format!("pending voucher {}/{} has a finalized hash", key.0, key.1).into(),
+                );
+            }
+            "F" => {
+                let details = groups.get(&key).ok_or_else(|| {
+                    format!("finalized voucher {}/{} has no details", key.0, key.1)
+                })?;
+                let actual = comprobantes::voucher_hash(&comprobantes::write_voucher_rows(
+                    &journal_headers,
+                    details,
+                )?);
+                if actual != row[hash] {
+                    return Err(
+                        format!("voucher {}/{} changed since finalization", key.0, key.1).into(),
+                    );
+                }
+            }
+            _ => {
+                return Err(
+                    format!("voucher status row {} has an invalid status", index + 2).into(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn update_finalized_hashes(
+    state_data: &[u8],
+    journal_data: &[u8],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let (journal_headers, groups) = grouped_journal_rows(journal_data)?;
+    let mut reader = csv::Reader::from_reader(state_data);
+    let headers = reader.headers()?.clone();
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let status = column(&headers, "status")?;
+    let hash = column(&headers, "finalized_hash")?;
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        match row[status].as_ref() {
+            "P" if row[hash].is_empty() => {}
+            "F" => {
+                let details = groups.get(&key).ok_or_else(|| {
+                    format!("finalized voucher {}/{} has no details", key.0, key.1)
+                })?;
+                fields[hash] = comprobantes::voucher_hash(&comprobantes::write_voucher_rows(
+                    &journal_headers,
+                    details,
+                )?);
+            }
+            "P" => {
+                return Err(
+                    format!("pending voucher {}/{} has a finalized hash", key.0, key.1).into(),
+                );
+            }
+            _ => {
+                return Err(
+                    format!("voucher status row {} has an invalid status", index + 2).into(),
+                );
+            }
+        }
+        writer.write_record(fields)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
+fn write_new_file(path: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    if let Err(error) = file.write_all(data).and_then(|()| file.sync_all()) {
+        drop(file);
+        let _ = fs::remove_file(path);
+        return Err(error.into());
+    }
+    Ok(())
 }
 
 fn consolidar(

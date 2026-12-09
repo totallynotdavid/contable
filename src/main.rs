@@ -7387,6 +7387,22 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if (11..=14).contains(&args.len()) && args[1] == "consolidacion" && args[2] == "ejecutar"
+    {
+        contabilidad::consolidacion::ejecutar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            &args[9].to_string_lossy(),
+            &args[3].to_string_lossy(),
+            Path::new(&args[10]),
+            optional_path(&args, 11),
+            optional_path(&args, 12),
+            optional_path(&args, 13),
+            io::stdout().lock(),
+        )
     } else if (8..=11).contains(&args.len()) && args[1] == "consolidacion" && args[2] == "verificar"
     {
         contabilidad::consolidacion::verificar_con_referencias(
@@ -9470,6 +9486,9 @@ fn main() {
             "       contable ctlibr101 crear|listar|consultar|agregar|modificar|eliminar ..."
         );
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
+        eprintln!(
+            "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]"
+        );
         std::process::exit(2);
     };
     if let Err(error) = result {
