@@ -237,8 +237,8 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
     {
         return Err("month must be a valid YYYY-MM value".into());
     }
-    if !matches!(selection.order, "1" | "2" | "3" | "4" | "5") {
-        return Err("order must be 1, 2, 3, 4, or 5; order 6 is not recovered".into());
+    if !matches!(selection.order, "1" | "2" | "3" | "4" | "5" | "6") {
+        return Err("order must be between 1 and 6".into());
     }
     for (name, value) in [
         ("total-by-date", selection.total_by_date),
@@ -345,6 +345,13 @@ fn sort_key(
             document_type,
             series,
             number,
+        ),
+        "6" => (
+            document_type,
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
         ),
         _ => unreachable!("order was validated"),
     }

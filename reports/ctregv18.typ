@@ -76,7 +76,7 @@
 #if printed-at != "" { align(right)[Fecha y hora de emisión (UTC): #printed-at] }
 #v(4pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Reporte parcial.* Usa los importes MN y US almacenados en el archivo mensual y no recalcula conversiones. Si una moneda falta en alguna fila, deja en blanco sus importes y su total. El manual indica seis órdenes; este informe implementa las cinco órdenes recuperadas. Las columnas y la disposición exactas de CONCAR siguen sin comparar.
+  *Reporte parcial.* Usa los importes MN y US almacenados en el archivo mensual y no recalcula conversiones. Si una moneda falta en alguna fila, deja en blanco sus importes y su total. Implementa las seis órdenes del manual. La orden por tipo de documento conserva el orden del archivo entre tipos iguales; las columnas y la disposición exactas de CONCAR siguen sin comparar.
 ]
 #v(4pt)
 #if detail-rows.len() == 0 {

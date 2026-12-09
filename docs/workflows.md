@@ -1975,13 +1975,14 @@ typst compile --root / --input data=../sales-bimonetary.csv \
 ```
 
 Provide the generated CTREGV12 archive for the selected month. Choose one of
-the five recovered sort keys: document key, document date, voucher date,
-customer, or subjournal plus document date. Document-date totals require order
-`2`. The voucher number and UTC emission timestamp are optional. The report
-uses stored MN and US amounts without conversion; if a currency is absent from
-any row, its detail amounts and totals remain blank. The manual lists a sixth
-sort key, but its definition is not recovered. The exact columns, totals, and
-printed layout remain partial.
+the six manual sort keys: document key, document date, voucher date, customer,
+subjournal plus document date, or document type. Order `6` sorts by document
+type and preserves archive order within each type because the manual does not
+specify a tie-break. Document-date totals require order `2`. The voucher number
+and UTC emission timestamp are optional. The report uses stored MN and US
+amounts without conversion; if a currency is absent from any row, its detail
+amounts and totals remain blank. The exact columns, totals, and printed layout
+remain partial.
 
 Emit the small-format export sales register with CTREGV20:
 
