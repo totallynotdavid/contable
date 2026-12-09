@@ -339,6 +339,7 @@ pub fn generar(
     let amount_column = column(&input_headers, "amount")?;
     let mut input_writer = csv::Writer::from_writer(Vec::new());
     input_writer.write_record(&input_headers)?;
+    let mut single_line_counts = HashMap::<String, usize>::new();
     for (index, concept_row) in concept_rows.iter().enumerate() {
         if concept_row.len() != concept_headers.len() {
             return Err(format!(
@@ -356,8 +357,20 @@ pub fn generar(
                     concept["movement_sequence"]
                 )
             })?;
-        if line[6] != "S" {
-            return Err(format!("bank movement line type {} is not implemented", line[6]).into());
+        if line[6] == "S" {
+            let count = single_line_counts
+                .entry(concept["movement_sequence"].clone())
+                .or_default();
+            *count += 1;
+            if *count > 1 {
+                return Err(format!(
+                    "bank movement detail sequence {} accepts one concept line",
+                    concept["movement_sequence"]
+                )
+                .into());
+            }
+        } else if line[6] != "V" {
+            return Err(format!("invalid bank movement line type {}", line[6]).into());
         }
         let expected_detail_side = if movement_type == "E" { "H" } else { "D" };
         if line[5] != expected_detail_side {
@@ -640,8 +653,8 @@ fn validate_movement_line(
     if side != expected_side {
         return Err(format!("movement type {kind} requires side {expected_side}").into());
     }
-    if line_type.len() != 1 || !line_type.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
-        return Err("movement line type must be one letter or digit".into());
+    if !matches!(line_type, "S" | "V") {
+        return Err("movement line type must be S or V".into());
     }
     let chart = plan_de_cuentas::load_account_settings(&fs::read(accounts_path)?)?;
     let account_settings = chart
@@ -963,8 +976,7 @@ pub fn importar_detalles(path: &Path, out: impl Write) -> Result<(), Box<dyn Err
             || row[description].trim().is_empty()
             || row[account].trim().is_empty()
             || row[side].trim() != expected_side
-            || row[line_type].trim().is_empty()
-            || row[line_type].trim().len() != 1
+            || !matches!(row[line_type].trim(), "S" | "V")
         {
             return Err(format!("row {row_number}: invalid bank movement detail key").into());
         }
