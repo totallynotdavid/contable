@@ -2075,6 +2075,66 @@ fn emitir_ctlibr315(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::erro
     )
 }
 
+fn ejecutar_ctlibr315(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.get(2).is_some_and(|value| value == "configuracion") {
+        let operation = args
+            .get(3)
+            .map(|value| value.to_string_lossy().into_owned());
+        let output = io::stdout().lock();
+        return match operation.as_deref() {
+            Some("crear") if args.len() == 4 => {
+                contabilidad::ctlibr315::crear_configuracion(output)
+            }
+            Some("listar") if args.len() == 6 => {
+                contabilidad::ctlibr315::listar_configuracion(
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    output,
+                )
+            }
+            Some("consultar") if args.len() == 7 => {
+                contabilidad::ctlibr315::consultar_configuracion(
+                    Path::new(&args[4]),
+                    &args[5].to_string_lossy(),
+                    Path::new(&args[6]),
+                    output,
+                )
+            }
+            Some("agregar") if args.len() == 8 => {
+                contabilidad::ctlibr315::agregar_configuracion(
+                    Path::new(&args[4]),
+                    &args[5].to_string_lossy(),
+                    &args[6].to_string_lossy(),
+                    Path::new(&args[7]),
+                    output,
+                )
+            }
+            Some("modificar") if args.len() == 9 => {
+                contabilidad::ctlibr315::modificar_configuracion(
+                    Path::new(&args[4]),
+                    &args[5].to_string_lossy(),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    Path::new(&args[8]),
+                    output,
+                )
+            }
+            Some("eliminar") if args.len() == 6 => {
+                contabilidad::ctlibr315::eliminar_configuracion(
+                    Path::new(&args[4]),
+                    &args[5].to_string_lossy(),
+                    output,
+                )
+            }
+            _ => Err("usage: contable ctlibr315 configuracion crear|listar|consultar|agregar|modificar|eliminar ...".into()),
+        };
+    }
+    if matches!(args.len(), 13 | 14) {
+        return emitir_ctlibr315(args);
+    }
+    Err("usage: contable ctlibr315 PERIODS STATES JOURNAL ACCOUNTS RATES CONFIGURATION YYYY-MM MN|US [COST_CENTERS|-] --references ANNEXES DOCUMENT_TYPES | configuracion crear|listar|consultar|agregar|modificar|eliminar ...".into())
+}
+
 fn emitir_ctlibr317(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     let (cost_centers, annexes, document_types) = match references {
@@ -7681,8 +7741,8 @@ fn main() {
         emitir_ctlibr313(&args)
     } else if matches!(args.len(), 14 | 15) && args[1] == "ctlibr314" {
         emitir_ctlibr314(&args)
-    } else if matches!(args.len(), 13 | 14) && args[1] == "ctlibr315" {
-        emitir_ctlibr315(&args)
+    } else if args.len() >= 2 && args[1] == "ctlibr315" {
+        ejecutar_ctlibr315(&args)
     } else if matches!(args.len(), 10 | 11 | 13 | 14) && args[1] == "ctlibr317" {
         emitir_ctlibr317(&args)
     } else if matches!(args.len(), 15 | 16) && args[1] == "ctlibr316" {
@@ -8312,6 +8372,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctlibr315 PERIODS STATES JOURNAL ACCOUNTS RATES CONFIGURATION YYYY-MM MN|US [COST_CENTERS|-] --references ANNEXES DOCUMENT_TYPES"
+        );
+        eprintln!(
+            "       contable ctlibr315 configuracion crear | listar CONFIG.csv ACCOUNTS.csv | consultar CONFIG.csv ACCOUNT ACCOUNTS.csv | agregar CONFIG.csv ACCOUNT 2|3 ACCOUNTS.csv | modificar CONFIG.csv CURRENT_ACCOUNT ACCOUNT 2|3 ACCOUNTS.csv | eliminar CONFIG.csv ACCOUNT"
         );
         eprintln!(
             "       contable ctlibr317 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"

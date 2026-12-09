@@ -3,12 +3,14 @@ use crate::{
     vouchers::{cents, column, money},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
+
+const CONFIGURATION_HEADERS: [&str; 2] = ["account", "level"];
 
 const HEADERS: [&str; 18] = [
     "record_type",
@@ -40,6 +42,12 @@ struct Totals {
 struct Account {
     name: String,
     annex_type: String,
+    level: u8,
+}
+
+#[derive(Clone)]
+struct AccountLevelSetting {
+    account: String,
     level: u8,
 }
 
@@ -276,60 +284,248 @@ pub fn emitir(
     Ok(())
 }
 
+pub fn crear_configuracion(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_configuration(&[], &mut out)
+}
+
+pub fn listar_configuracion(
+    path: &Path,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let settings = load_account_level_settings(path)?;
+    validate_account_level_settings(&settings, accounts_path)?;
+    write_configuration(&settings, &mut out)
+}
+
+pub fn consultar_configuracion(
+    path: &Path,
+    account: &str,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let account = account.trim();
+    let settings = load_account_level_settings(path)?;
+    let selected = settings
+        .iter()
+        .find(|setting| setting.account == account)
+        .ok_or_else(|| format!("deferred-gains account {account} is not configured"))?;
+    validate_account_level_settings(std::slice::from_ref(selected), accounts_path)?;
+    write_configuration(std::slice::from_ref(selected), &mut out)
+}
+
+pub fn agregar_configuracion(
+    path: &Path,
+    account: &str,
+    level: &str,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let setting = new_account_level_setting(account, level)?;
+    validate_account_level_settings(std::slice::from_ref(&setting), accounts_path)?;
+    let mut settings = load_account_level_settings(path)?;
+    if settings
+        .iter()
+        .any(|existing| existing.account == setting.account)
+    {
+        return Err(format!(
+            "deferred-gains account {} is already configured",
+            setting.account
+        )
+        .into());
+    }
+    settings.push(setting);
+    write_configuration(&settings, &mut out)
+}
+
+pub fn modificar_configuracion(
+    path: &Path,
+    current_account: &str,
+    account: &str,
+    level: &str,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let replacement = new_account_level_setting(account, level)?;
+    validate_account_level_settings(std::slice::from_ref(&replacement), accounts_path)?;
+    let mut settings = load_account_level_settings(path)?;
+    let index = settings
+        .iter()
+        .position(|setting| setting.account == current_account.trim())
+        .ok_or_else(|| {
+            format!(
+                "deferred-gains account {} is not configured",
+                current_account.trim()
+            )
+        })?;
+    if settings
+        .iter()
+        .enumerate()
+        .any(|(position, setting)| position != index && setting.account == replacement.account)
+    {
+        return Err(format!(
+            "deferred-gains account {} is already configured",
+            replacement.account
+        )
+        .into());
+    }
+    settings[index] = replacement;
+    write_configuration(&settings, &mut out)
+}
+
+pub fn eliminar_configuracion(
+    path: &Path,
+    account: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let account = account.trim();
+    let mut settings = load_account_level_settings(path)?;
+    let before = settings.len();
+    settings.retain(|setting| setting.account != account);
+    if settings.len() == before {
+        return Err(format!("deferred-gains account {account} is not configured").into());
+    }
+    write_configuration(&settings, &mut out)
+}
+
 fn load_configuration(
     path: &Path,
     chart: &HashMap<String, plan_de_cuentas::AccountSettings>,
     names: &HashMap<String, String>,
 ) -> Result<BTreeMap<String, Account>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
-    let headers = reader.headers()?.clone();
-    let account = column(&headers, "account")?;
-    let level = column(&headers, "level")?;
+    let settings = load_account_level_settings(path)?;
     let mut selected = BTreeMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
+    for (index, setting) in settings.into_iter().enumerate() {
         let row_number = index + 2;
-        let code = &row[account];
-        let level = match &row[level] {
-            "2" => 2,
-            "3" => 3,
-            _ => return Err(format!("row {row_number}: level must be 2 or 3").into()),
-        };
-        let settings = chart
-            .get(code)
-            .ok_or_else(|| format!("row {row_number}: unknown account {code}"))?;
-        if settings.kind == "X" {
-            return Err(format!("row {row_number}: account {code} is a title account").into());
-        }
-        let name = names
-            .get(code)
-            .ok_or_else(|| format!("row {row_number}: account {code} has no name"))?;
-        if !code.starts_with("49") {
-            return Err(format!("row {row_number}: account {code} is not in account 49").into());
-        }
-        if level == 3 && settings.annex_type.is_empty() {
-            return Err(
-                format!("row {row_number}: level 3 account {code} needs an annex type").into(),
-            );
-        }
+        let (account, name) = validate_account_level_setting(&setting, chart, names)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
         if selected
             .insert(
-                code.to_owned(),
+                setting.account.clone(),
                 Account {
                     name: name.clone(),
-                    annex_type: settings.annex_type.clone(),
-                    level,
+                    annex_type: account.annex_type.clone(),
+                    level: setting.level,
                 },
             )
             .is_some()
         {
-            return Err(format!("row {row_number}: duplicate account {code}").into());
+            return Err(format!("row {row_number}: duplicate account {}", setting.account).into());
         }
     }
     if selected.is_empty() {
         return Err("at least one deferred-gains account is required".into());
     }
     Ok(selected)
+}
+
+fn load_account_level_settings(path: &Path) -> Result<Vec<AccountLevelSetting>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("deferred-gains configuration has empty or duplicate columns".into());
+    }
+    let account_column = column(&headers, "account")?;
+    let level_column = column(&headers, "level")?;
+    let mut settings = Vec::new();
+    let mut seen_accounts = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("row {row_number}: unexpected number of fields").into());
+        }
+        let account = row[account_column].trim();
+        if account.is_empty() {
+            return Err(format!("row {row_number}: account is required").into());
+        }
+        let level = parse_account_level(row[level_column].trim())
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        if !seen_accounts.insert(account.to_owned()) {
+            return Err(format!("row {row_number}: duplicate account {account}").into());
+        }
+        settings.push(AccountLevelSetting {
+            account: account.to_owned(),
+            level,
+        });
+    }
+    Ok(settings)
+}
+
+fn new_account_level_setting(
+    account: &str,
+    level: &str,
+) -> Result<AccountLevelSetting, Box<dyn Error>> {
+    let account = account.trim();
+    if account.is_empty() {
+        return Err("account is required".into());
+    }
+    Ok(AccountLevelSetting {
+        account: account.to_owned(),
+        level: parse_account_level(level)?,
+    })
+}
+
+fn parse_account_level(level: &str) -> Result<u8, Box<dyn Error>> {
+    match level {
+        "2" => Ok(2),
+        "3" => Ok(3),
+        _ => Err("level must be 2 or 3".into()),
+    }
+}
+
+fn validate_account_level_settings(
+    settings: &[AccountLevelSetting],
+    accounts_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let account_data = fs::read(accounts_path)?;
+    let chart = plan_de_cuentas::load_account_settings(&account_data)?;
+    let names = load_account_names(&account_data)?;
+    for setting in settings {
+        validate_account_level_setting(setting, &chart, &names)?;
+    }
+    Ok(())
+}
+
+fn validate_account_level_setting<'a>(
+    setting: &AccountLevelSetting,
+    chart: &'a HashMap<String, plan_de_cuentas::AccountSettings>,
+    names: &'a HashMap<String, String>,
+) -> Result<(&'a plan_de_cuentas::AccountSettings, &'a String), Box<dyn Error>> {
+    let code = setting.account.as_str();
+    let account = chart
+        .get(code)
+        .ok_or_else(|| format!("unknown account {code}"))?;
+    if account.kind == "X" {
+        return Err(format!("account {code} is a title account").into());
+    }
+    if !code.starts_with("49") {
+        return Err(format!("account {code} is not in account 49").into());
+    }
+    let name = names
+        .get(code)
+        .ok_or_else(|| format!("account {code} has no name"))?;
+    if setting.level == 3 && account.annex_type.is_empty() {
+        return Err(format!("level 3 account {code} needs an annex type").into());
+    }
+    Ok((account, name))
+}
+
+fn write_configuration(
+    settings: &[AccountLevelSetting],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(CONFIGURATION_HEADERS)?;
+    for setting in settings {
+        writer.write_record([&setting.account, &setting.level.to_string()])?;
+    }
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
 }
 
 fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
