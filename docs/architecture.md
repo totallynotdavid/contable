@@ -661,8 +661,9 @@ vouchers to be present before generating a later one, and rejects backfilling
 when a later configured voucher already exists. Monthly consolidation state
 cannot prove that each prior voucher was consolidated separately. This is a
 native calculation; the manual and empty sample journal do not establish exact
-legacy aggregation or line ordering. `X` operation sequences are not
-generated. Its `verificar-saldos` command checks for nonzero MN or US balances
+legacy aggregation or line ordering. It rejects configured sequences 013 and
+014 as manual entries, per §5.14.4. `X` operation sequences are not generated.
+Its `verificar-saldos` command checks for nonzero MN or US balances
 from account code `60` onward after definitive December consolidation, as
 required by manual §5.14.4 step 7.
 [ctmovi25.rs](../src/contabilidad/ctmovi25.rs) implements the documented
