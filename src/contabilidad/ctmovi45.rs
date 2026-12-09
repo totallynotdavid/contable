@@ -1,5 +1,5 @@
 use crate::contabilidad::{
-    anexos, comprobantes, ctmovi09, plan_de_cuentas, subdiarios, tipos_documento,
+    anexos, comprobantes, ctmovi09, plan_de_cuentas, subdiarios, tablas_generales, tipos_documento,
 };
 use crate::vouchers::{cents, column, money};
 use std::{
@@ -165,8 +165,14 @@ pub fn generar(
     purchases_path: &Path,
     details_path: &Path,
     rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let general_table_codes = general_tables_path
+        .map(fs::read)
+        .transpose()?
+        .map(|data| tablas_generales::load_code_catalog(&data))
+        .transpose()?;
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
     let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
     let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
@@ -722,6 +728,7 @@ pub fn generar(
             &bank_document_names,
             &cost_centers,
             &areas,
+            general_table_codes.as_ref(),
             line_header,
             fields,
             date,

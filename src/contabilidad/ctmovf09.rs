@@ -20,6 +20,7 @@ pub fn generar(
     header_path: &Path,
     details_path: &Path,
     rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     ctmovi09::generar_sin_credito_fiscal_con_conversion(
@@ -37,6 +38,7 @@ pub fn generar(
         header_path,
         details_path,
         rates_path,
+        general_tables_path,
         out,
     )
 }
