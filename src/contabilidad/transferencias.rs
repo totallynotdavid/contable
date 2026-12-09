@@ -10,7 +10,14 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 4] = ["cost_center", "debit_account", "credit_account", "factor"];
+const BASE_HEADERS: [&str; 4] = ["cost_center", "debit_account", "credit_account", "factor"];
+const HEADERS: [&str; 5] = [
+    "cost_center",
+    "debit_account",
+    "credit_account",
+    "factor",
+    "legacy_tt_cosdis",
+];
 
 #[derive(Clone)]
 struct Transferencia {
@@ -18,21 +25,28 @@ struct Transferencia {
     debit_account: String,
     credit_account: String,
     factor: u8,
+    legacy_tt_cosdis: String,
 }
 
 fn parse(data: &[u8]) -> Result<Vec<Transferencia>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(HEADERS) {
+    let has_legacy_tt_cosdis = if headers.iter().eq(BASE_HEADERS) {
+        false
+    } else if headers.iter().eq(HEADERS) {
+        true
+    } else {
         return Err(
-            "transfer table CSV columns must be cost_center,debit_account,credit_account,factor"
+            "transfer table CSV columns must be cost_center,debit_account,credit_account,factor[,legacy_tt_cosdis]"
                 .into(),
         );
-    }
-    let columns: Vec<_> = HEADERS
+    };
+    let columns: Vec<_> = BASE_HEADERS
         .iter()
         .map(|header| column(&headers, header))
         .collect::<Result<_, _>>()?;
+    let legacy_tt_cosdis = has_legacy_tt_cosdis.then(|| column(&headers, "legacy_tt_cosdis"));
+    let legacy_tt_cosdis = legacy_tt_cosdis.transpose()?;
     let mut rows = Vec::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
@@ -41,11 +55,55 @@ fn parse(data: &[u8]) -> Result<Vec<Transferencia>, Box<dyn Error>> {
             debit_account: record[columns[1]].to_owned(),
             credit_account: record[columns[2]].to_owned(),
             factor: parse_factor(&record[columns[3]], index + 2)?,
+            legacy_tt_cosdis: legacy_tt_cosdis
+                .map(|column| record[column].to_owned())
+                .unwrap_or_default(),
         };
         validate_row(&row, index + 2)?;
         rows.push(row);
     }
     Ok(rows)
+}
+
+pub fn importar(input: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(input)?;
+    let headers = reader.headers()?.clone();
+    let deleted = column(&headers, "_deleted")?;
+    let cost_center = column(&headers, "TT_CENCOS")?;
+    let debit_account = column(&headers, "TT_CTACAR")?;
+    let credit_account = column(&headers, "TT_CTAABO")?;
+    let factor = column(&headers, "TT_FACTOR")?;
+    let legacy_tt_cosdis = headers.iter().position(|header| header == "TT_COSDIS");
+    if headers
+        .iter()
+        .filter(|header| *header == "TT_COSDIS")
+        .count()
+        > 1
+    {
+        return Err("expected at most one column TT_COSDIS".into());
+    }
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        match &record[deleted] {
+            "false" => {}
+            "true" => continue,
+            _ => return Err(format!("row {row_number}: _deleted must be true or false").into()),
+        }
+        let row = Transferencia {
+            cost_center: record[cost_center].to_owned(),
+            debit_account: record[debit_account].to_owned(),
+            credit_account: record[credit_account].to_owned(),
+            factor: parse_factor(&record[factor], row_number)?,
+            legacy_tt_cosdis: legacy_tt_cosdis
+                .map(|column| record[column].to_owned())
+                .unwrap_or_default(),
+        };
+        validate_row(&row, row_number)?;
+        rows.push(row);
+    }
+    write(rows, out)
 }
 
 fn parse_factor(value: &str, row: usize) -> Result<u8, Box<dyn Error>> {
@@ -85,6 +143,13 @@ fn validate_references(
             return Err(
                 format!("row {row_number}: unknown cost center {}", row.cost_center).into(),
             );
+        }
+        if !row.legacy_tt_cosdis.is_empty() && !centers.contains_key(&row.legacy_tt_cosdis) {
+            return Err(format!(
+                "row {row_number}: unknown distribution cost center {}",
+                row.legacy_tt_cosdis
+            )
+            .into());
         }
         validate_account(&accounts, &row.debit_account, "debit", "9", row_number)?;
         validate_account(&accounts, &row.credit_account, "credit", "79", row_number)?;
@@ -151,6 +216,7 @@ pub fn consultar(
         "debit_account",
         "credit_account",
         "factor",
+        "legacy_tt_cosdis",
     ])?;
     for (index, row) in rows.iter().enumerate() {
         if query.is_empty()
@@ -158,6 +224,7 @@ pub fn consultar(
             || row.debit_account.to_lowercase().contains(&query)
             || row.credit_account.to_lowercase().contains(&query)
             || row.factor.to_string().contains(&query)
+            || row.legacy_tt_cosdis.to_lowercase().contains(&query)
         {
             writer.write_record([
                 (index + 1).to_string(),
@@ -165,6 +232,7 @@ pub fn consultar(
                 row.debit_account.clone(),
                 row.credit_account.clone(),
                 row.factor.to_string(),
+                row.legacy_tt_cosdis.clone(),
             ])?;
         }
     }
@@ -180,6 +248,7 @@ pub fn agregar(
     debit_account: &str,
     credit_account: &str,
     factor: &str,
+    legacy_tt_cosdis: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut rows = read_and_validate(path, centers, accounts)?;
@@ -189,6 +258,9 @@ pub fn agregar(
         debit_account,
         credit_account,
         factor,
+        legacy_tt_cosdis
+            .map(optional_distribution_center)
+            .unwrap_or_default(),
         row_number,
     )?;
     validate_references(
@@ -210,6 +282,7 @@ pub fn modificar(
     debit_account: &str,
     credit_account: &str,
     factor: &str,
+    legacy_tt_cosdis: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut rows = read_and_validate(path, centers, accounts)?;
@@ -219,6 +292,9 @@ pub fn modificar(
         debit_account,
         credit_account,
         factor,
+        legacy_tt_cosdis
+            .map(optional_distribution_center)
+            .unwrap_or_else(|| rows[index].legacy_tt_cosdis.clone()),
         index + 2,
     )?;
     validate_references(
@@ -229,6 +305,14 @@ pub fn modificar(
     )?;
     rows[index] = row;
     write(rows, out)
+}
+
+fn optional_distribution_center(value: &str) -> String {
+    if value == "-" {
+        String::new()
+    } else {
+        value.to_owned()
+    }
 }
 
 pub fn eliminar(path: &Path, row_number: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -261,12 +345,12 @@ pub(crate) fn posting_rows(
     let center = column(headers, "cost_center")?;
     let sequence = column(headers, "sequence")?;
     let origin = column(headers, comprobantes::AUTOMATIC_ORIGIN_COLUMN)?;
-    let mut by_center = HashMap::<&str, Vec<&Transferencia>>::new();
-    for transfer in &transfers {
+    let mut by_center = HashMap::<&str, Vec<(usize, &Transferencia)>>::new();
+    for (index, transfer) in transfers.iter().enumerate() {
         by_center
             .entry(&transfer.cost_center)
             .or_default()
-            .push(transfer);
+            .push((index + 2, transfer));
     }
     let mut occupied = HashMap::<(String, String), HashSet<String>>::new();
     let mut next = HashMap::<(String, String), u64>::new();
@@ -312,7 +396,13 @@ pub(crate) fn posting_rows(
             _ => return Err(format!("journal row {} has an invalid side", row_index + 2).into()),
         };
         let key = (source[subjournal].to_owned(), source[voucher].to_owned());
-        for configuration in configurations {
+        for (transfer_row, configuration) in configurations {
+            if !configuration.legacy_tt_cosdis.trim().is_empty() {
+                return Err(format!(
+                    "transfer table row {transfer_row}: TT_COSDIS (C.Costo a Distribuir) is populated; its consolidation behavior is not implemented"
+                )
+                .into());
+            }
             let scaled = source_amount
                 .checked_mul(i128::from(configuration.factor))
                 .ok_or("cost-center transfer amount overflow")?;
@@ -376,6 +466,7 @@ fn new_row(
     debit_account: &str,
     credit_account: &str,
     factor: &str,
+    legacy_tt_cosdis: String,
     row_number: usize,
 ) -> Result<Transferencia, Box<dyn Error>> {
     let row = Transferencia {
@@ -383,6 +474,7 @@ fn new_row(
         debit_account: debit_account.to_owned(),
         credit_account: credit_account.to_owned(),
         factor: parse_factor(factor, row_number)?,
+        legacy_tt_cosdis,
     };
     validate_row(&row, row_number)?;
     Ok(row)
@@ -407,6 +499,7 @@ fn write(rows: Vec<Transferencia>, out: impl Write) -> Result<(), Box<dyn Error>
             row.debit_account,
             row.credit_account,
             row.factor.to_string(),
+            row.legacy_tt_cosdis,
         ])?;
     }
     writer.flush()?;
