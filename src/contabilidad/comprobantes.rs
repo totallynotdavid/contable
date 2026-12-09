@@ -2226,7 +2226,7 @@ pub(crate) fn voucher_hash(data: &[u8]) -> String {
         .collect()
 }
 
-fn validar_comprobante_finalizado(
+pub(crate) fn validar_comprobante_finalizado(
     headers: &csv::StringRecord,
     rows: &[csv::StringRecord],
     expected_hash: &str,
