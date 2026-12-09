@@ -5400,6 +5400,22 @@ cost-center path before `--references`.
 Interactive six-level drill-down, the optional extended company name, exact
 subtotal calculations, and printed layout remain unverified.
 
+Use the recovered CTCOBR80 menu name for the same portable monthly balance
+workpaper:
+
+```sh
+contable ctcobr80 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2024-03 101000 479999 MN 2+3 2 > ctcobr80.csv
+typst compile --root / --input data=ctcobr80.csv \
+  --input report_title="Transferencia de saldos mensuales · CTCOBR80" \
+  reports/ctbala08.typ ctcobr80.pdf
+```
+
+CTCOBR80 selects a month, currency, account range, subtotal option, and line
+spacing. The manual says the workflow is not for general use and gives no TXT
+record layout. The CSV is a native interim format; compatibility with Cobra
+TXT remains unknown.
+
 ## Document and annex balances
 
 Query account documents or annex balances through a cutoff date:

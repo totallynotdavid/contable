@@ -116,6 +116,10 @@ and four-digit subtotal choices. Its CSV and
 [Typst report](../reports/ctbala08.typ) carry the currency, account range, and
 line spacing; interactive six-level drill-down and legacy calculation and
 layout parity remain open.
+[ctcobr80.rs](../src/contabilidad/ctcobr80.rs) exposes the recovered Cobra
+balance-transfer selection through the same cumulative-balance workpaper. Its
+CSV can use the CTBALA08 Typst report. The Cobra-specific TXT record layout is
+not documented, so this route does not claim compatibility with that file.
 [sumas_saldos.rs](../src/contabilidad/sumas_saldos.rs) joins register-level
 balances with each account's Balance, P&L function, P&L nature, and cost-format
 assignments. It can omit off-balance accounts. Title-level aggregation and the
