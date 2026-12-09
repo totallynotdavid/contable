@@ -100,7 +100,9 @@ fixed destinations to the selected month. `ejecutar_con_transferencias` also
 applies configured cost-center transfer rows when the caller supplies the
 transfer table. It emits one pair per source detail and transfer row, applies
 the factor to the source amount, and rounds half up to cents. Legacy
-aggregation, rounding, line order, and generated fields remain unverified.
+aggregation, rounding, line order, and generated fields remain unverified. A
+selected transfer row with a nonblank legacy `TT_COSDIS` value stops
+consolidation because its destination-center behavior is unresolved.
 Consolidation parity is partial. The command contract and limits are in
 [Run monthly consolidation](workflows.md#run-monthly-consolidation).
 `periodos::validar_abierto` blocks voucher changes through the close boundary.
@@ -945,11 +947,12 @@ lists each class-6 account's configured debit and credit destination from the
 chart, and [cuentas-origen-destino.typ](../reports/cuentas-origen-destino.typ)
 renders the mapping. Transfer-table destinations and monetary results remain
 partial.
-[transferencias.rs](../src/contabilidad/transferencias.rs) owns transfer-table
-CSV maintenance, validates center and account references, and prepares
-cost-center posting rows for consolidation. It handles element-6 source lines
-outside the 9X subjournal series and copies source dimensions to paired
-element-9 and account-79 details. Grouping and rounding parity remain
+[transferencias.rs](../src/contabilidad/transferencias.rs) imports exported
+`CTRUTR` rows, preserves the optional `TT_COSDIS` value in native CSV, owns
+transfer-table CSV maintenance, validates center and account references, and
+prepares cost-center posting rows for consolidation. It handles element-6
+source lines outside the 9X subjournal series and copies source dimensions to
+paired element-9 and account-79 details. Grouping and rounding parity remain
 unverified. [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
 applies fixed destinations configured on chart accounts and can apply transfer
 table postings when supplied. [export.rs](../src/export.rs) exports legacy

@@ -4193,28 +4193,48 @@ filter. The exact legacy ordering and balance presentation remain unverified.
 Maintain the optional transfer table described in section 4.5:
 
 ```csv
-cost_center,debit_account,credit_account,factor
+cost_center,debit_account,credit_account,factor,legacy_tt_cosdis
 ```
 
 ```sh
+contable export cp1252 CTRUTR.DBF > CTRUTR.csv
+contable transferencias importar CTRUTR.csv > transfers.csv
 contable transferencias agregar transfers.csv centers.csv accounts.csv 010 901101 791101 100 > transfers-new.csv
 contable transferencias listar transfers-new.csv centers.csv accounts.csv
 contable transferencias modificar transfers-new.csv centers.csv accounts.csv 1 010 901101 791101 50 > transfers-updated.csv
 contable transferencias eliminar transfers-updated.csv 1 > transfers-deleted.csv
 ```
 
+`importar` reads the CSV produced by `export` and maps `TT_CENCOS`,
+`TT_CTACAR`, `TT_CTAABO`, `TT_FACTOR`, and `TT_COSDIS`. It skips rows whose
+`_deleted` value is `true`. Older transfer tables without `TT_COSDIS` import an
+empty `legacy_tt_cosdis` value. Other exported DBF fields are not part of this
+working table. Existing four-column working CSVs remain readable; commands that
+write the table include the fifth field. `listar` displays the preserved value,
+and `modificar` keeps it when the optional final `TT_COSDIS` argument is
+omitted. `agregar` accepts that argument to set a distribution center;
+`modificar` accepts it to replace the value. Pass `-` to clear the field. A
+nonblank value must reference an existing center.
+
 Each row must reference an existing center, a posting account in element 9, and
 a posting account beginning with 79. The factor is an integer percentage from 0
 to 100; 100 represents the full amount. The manual does not specify a required
 sum across rows, so the table does not enforce one. `listar` adds a one-based
 `row` column; use that row number for modify and delete. All commands write new
-CSV output and leave their input unchanged. An empty table is valid. The table
-is not yet used to create accounting entries during consolidation. The manual
-says transfer postings use element-6 source accounts with a center and exclude
-subjournals in series 9X. Factor application, aggregation, and rounding remain
-unimplemented. The sample transfer DBF also contains `TT_COSDIS`, whose meaning
-is not in the manual; the native CSV does not map that field, so keep the raw
-archive. Fixed destinations configured on each account are applied by
+CSV output and leave their input unchanged. An empty table is valid. Pass the
+table to `consolidacion ejecutar --transfers` to generate transfer postings.
+The manual says these use element-6 source accounts with a center and exclude
+subjournals in series 9X. The current implementation applies the factor to each
+matching source line and writes an element-9 and account-79 pair. Aggregation,
+rounding parity, line order, and generated fields remain unverified.
+
+The legacy `TT_COSDIS` field is shown as “C.Costo a Distribuir” when Table 93
+enables it. Manual §12.15 shows a 50% allocation from cost center 900 to 200,
+but it does not show the resulting voucher. The exact generated rows, center
+placement, grouping, and rounding remain unresolved. The normalized CSV
+preserves the source value; consolidation stops when a selected transfer row
+has a nonblank value rather than generating entries with guessed semantics.
+Fixed destinations configured on each account are applied by
 `consolidacion ejecutar` below.
 
 Look up accounts by code or name. Omit the search term to list all accounts:
