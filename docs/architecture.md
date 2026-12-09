@@ -1036,6 +1036,12 @@ break. It carries signed journal amounts into month-end balances and supports
 the recovered decimal, spacing, and percentage controls. The percentage
 formulas and opening-balance treatment are native choices pending comparison;
 [ctbala10.typ](../reports/ctbala10.typ) keeps that parity status visible.
+[ctbala35.rs](../src/contabilidad/ctbala35.rs) emits the legacy inventory and
+balance report for periods through 2010. It lists account totals and the
+selected highest-balance annexes, with optional document details and opening
+amounts. [ctbala35.typ](../reports/ctbala35.typ) renders the CSV.
+Opening-subjournal selection, annex ranking, conversion behavior, and printed
+parity remain unverified.
 [balance_general_analitico.rs](../src/contabilidad/balance_general_analitico.rs)
 joins cumulative account balances to the selected Table 10 or Table 20 account
 format and emits a CSV workpaper. Its Typst template
