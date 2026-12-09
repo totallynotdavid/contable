@@ -11,7 +11,7 @@ use std::{
 };
 
 const PARAMETER_HEADERS: [&str; 3] = ["key", "value", "description"];
-const CANDIDATE_HEADERS: [&str; 18] = [
+pub(crate) const CANDIDATE_HEADERS: [&str; 18] = [
     "subjournal",
     "account",
     "account_name",
@@ -33,12 +33,12 @@ const CANDIDATE_HEADERS: [&str; 18] = [
 ];
 
 #[derive(Clone)]
-struct Parameter {
-    value: String,
+pub(crate) struct Parameter {
+    pub(crate) value: String,
     description: String,
 }
 
-type Parameters = BTreeMap<String, Parameter>;
+pub(crate) type Parameters = BTreeMap<String, Parameter>;
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 struct CandidateKey {
@@ -57,7 +57,7 @@ struct CandidateKey {
 }
 
 #[derive(Clone)]
-struct RegularizedAccount {
+pub(crate) struct RegularizedAccount {
     balance_level: String,
     annex_type: String,
     reference_currency: String,
@@ -217,7 +217,7 @@ fn valid_account(value: &str) -> bool {
     !value.is_empty() && value.len() <= 8 && value.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-fn parse_parameters(data: &[u8]) -> Result<Parameters, Box<dyn Error>> {
+pub(crate) fn parse_parameters(data: &[u8]) -> Result<Parameters, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     if reader.headers()?.iter().ne(PARAMETER_HEADERS) {
         return Err(format!(
@@ -409,7 +409,7 @@ pub fn generar_diferencia(
     Ok(())
 }
 
-fn configured_accounts(
+pub(crate) fn configured_accounts(
     parameters: &Parameters,
     settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
 ) -> Result<HashMap<String, RegularizedAccount>, Box<dyn Error>> {
