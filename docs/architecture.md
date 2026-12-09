@@ -798,9 +798,10 @@ documents by area and supports the manual's three subtotal groups and three
 glosa selections. The report filters by annex type and inclusive account-code
 range, carries opening balances and voucher movements through an inclusive
 date range, and writes CSV for [ctarea07.typ](../reports/ctarea07.typ). The
-recovered 2027 form also asks for exercise, which is not implemented. The
-manual does not define the report's date field or balance rule; parity remains
-partial.
+recovered 2027 form also asks for exercise; the CLI constrains selected dates
+to that year and retains earlier entries in opening balances. This is a native
+interpretation because the field's legacy effect is unknown. The manual does
+not define the report's date field or balance rule; parity remains partial.
 [ctarea05.rs](../src/contabilidad/ctarea05.rs) uses that catalog to accumulate
 annual journal debits and credits through the selected month and currency. It
 includes journal rows without a status filter. The
