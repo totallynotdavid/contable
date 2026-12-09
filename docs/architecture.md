@@ -917,16 +917,17 @@ selects accounts with configured annex types; [ctlibr35.rs](../src/contabilidad/
 emits summary balances grouped by annex; [ctlibr36.rs](../src/contabilidad/ctlibr36.rs)
 emits account summaries for Format 3.6. Formats 3.3 and 3.4 summary mode emits
 account balances, while detailed mode accumulates journal balances by annex
-type and code; Format 3.5 exposes the same detailed third-party balance rows.
-Format 3.6 does not calculate a provision or implement the manual's second
-option.
+type and code. Formats 3.5 and 3.6 expose detailed third-party balance rows;
+Format 3.6 limits detail to accounts with annex types configured. It does not
+calculate a provision.
 [anexos.rs](../src/contabilidad/anexos.rs) supplies annex names and identity
 numbers. The [Format 3.3](../reports/ctlibr33.typ) and
 [Format 3.4](../reports/ctlibr34.typ) Typst reports mark grouping and document
 identity mapping as partial. [Format 3.5](../reports/ctlibr35.typ) leaves the
 exact detail grouping and payment-voucher date open.
-[Format 3.6](../reports/ctlibr36.typ) labels the account-balance summary
-partial until the provision formula and detail option are recovered.
+[Format 3.6](../reports/ctlibr36.typ) labels both modes partial because account
+selection, provision formula, detailed grouping, and identity mapping are not
+fully recovered.
 [ctlibr89.rs](../src/contabilidad/ctlibr89.rs)
 loads book-value and amortization account settings, intangible type names, and
 annex metadata from CSV, then joins cumulative journal balances by annex.
