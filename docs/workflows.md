@@ -423,10 +423,12 @@ typst compile --root / --input data=/path/to/area-month.csv \
 ```
 
 The manual selects a month and currency; the recovered form labels the period
-field “Año-Mes.” This workpaper emits gross debit and credit totals by account
-and assigned area. It does not yet apply Table 71 account classification or
-Table 91 area groups. Sign formulas, consolidation filtering, and legacy
-presentation also remain unverified.
+field “Año-Mes.” The recovered CTAREA03 routine includes only chart accounts
+whose `requires_area` setting is `S`; the workpaper applies that filter and
+emits gross debit and credit totals by account and assigned area. The native
+report does not yet group totals by Table 91 area group. The Table 71
+classification, sign formulas, consolidation filtering, and legacy
+presentation remain unverified.
 
 Emit the annual area totals through the selected month:
 
