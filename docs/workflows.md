@@ -1953,18 +1953,19 @@ contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
 
 This interim generator uses the persisted sales metadata, configured register
 column, and subjournal's external-sale flag. It supports debit-side taxable
-column, and subjournal's external-sale flag. It supports debit-side taxable
-vouchers from ordinary subjournals, `INAFECTA` lines from ordinary subjournals,
-and export vouchers from subjournals marked external. It writes those bases to
-`VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`, respectively. External export sales may
-use blank or `EXPORTACION` sales-account types. `EXONERADA` remains unsupported.
-The generator writes amounts in each voucher's native currency and leaves
-converted currency fields blank. `N` disables base recalculation; the manual's
-recalculation formula and centavos adjustment are not implemented. Credit
-notes remain unsupported. The register column must fit the recovered
-one-character `VT_COLUM` field. The sales document number is
-split at `-`; without one, the first three characters are treated as its
-series. This series rule is provisional for sales input.
+vouchers from ordinary subjournals, `EXONERADA` and `INAFECTA` lines from
+ordinary subjournals, and export vouchers from subjournals marked external. It
+writes those bases to `VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`, respectively. The
+recovered archive combines `EXONERADA` and `INAFECTA` in `VT_*INAF`, so the
+source category cannot be distinguished in the archive or downstream PLE
+output. External export sales may use blank or `EXPORTACION` sales-account
+types. The generator writes amounts in each voucher's native currency and
+leaves converted currency fields blank. `N` disables base recalculation; the
+manual's recalculation formula and centavos adjustment are not implemented.
+Credit notes remain unsupported. The register column must fit the recovered
+one-character `VT_COLUM` field. The sales document number is split at `-`;
+without one, the first three characters are treated as its series. This series
+rule is provisional for sales input.
 
 Consult and modify an already generated monthly sales register with CTREGV12:
 
@@ -1985,14 +1986,16 @@ CSV is reviewed. The manual says that generating the month again replaces its
 manual edits (§7.6.3, pp.279–280).
 
 CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. The command
-does not yet handle currency conversion, base recalculation, credit documents,
-or `EXONERADA` sales account categories. It maps `INAFECTA` lines to
-`VT_*INAF`; the manual identifies external-sale subjournals as exports, whose
-persisted base maps to `VT_*EXPO`. It copies persisted ICBPER into the selected
-currency's `VT_MNICBPER` or `VT_USICBPER` field and checks that amount in the
-stored voucher total; journals without `sales_icbper_amount` continue to emit
-zero. CTREGV11 does not calculate ICBPER. Other original amount mappings,
-archive row selection, and exact output parity remain unverified.
+does not yet handle currency conversion, base recalculation, or credit
+documents. It maps `EXONERADA` and `INAFECTA` lines from ordinary subjournals to
+`VT_*INAF`; the recovered archive field and report column combine these
+categories, so their source distinction is lost. The manual identifies
+external-sale subjournals as exports, whose persisted base maps to `VT_*EXPO`.
+It copies persisted ICBPER into the selected currency's `VT_MNICBPER` or
+`VT_USICBPER` field and checks that amount in the stored voucher total; journals
+without `sales_icbper_amount` continue to emit zero. CTREGV11 does not calculate
+ICBPER. Other original amount mappings, archive row selection, and exact output
+parity remain unverified.
 
 Prepare the manual's 14.1 sales-register workpaper and readable report with
 CTREGV13:
@@ -2203,7 +2206,9 @@ official 35-field PLE text file and a same-field CSV review copy into the
 existing output directory. It refuses to overwrite either file.
 
 This slice accepts MN invoice type `01` rows and maps the CTREGV11 taxable,
-export, and unaffected amounts to their corresponding PLE fields. It emits
+export, and unaffected amounts to their corresponding PLE fields. Since
+CTREGV11 combines `EXONERADA` and `INAFECTA` in `VT_*INAF`, this generator
+cannot distinguish or separately map those source categories. It emits
 `VT_MDESCT` as a negative PLE base discount, limited to the taxable base. It
 writes currency `PEN` and exchange rate `1.000` for these national-currency
 archive rows. PLE 14.1 field 27 requires a positive rate in `#.###` format when
