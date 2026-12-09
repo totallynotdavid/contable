@@ -8215,7 +8215,11 @@ fn main() {
                 .unwrap_or_default(),
             io::stdout().lock(),
         )
-    } else if args.len() == 10 && args[1] == "transferencias" && args[2] == "agregar" {
+    } else if (args.len() == 10 || args.len() == 11)
+        && args[1] == "transferencias"
+        && args[2] == "agregar"
+    {
+        let distribution_center = args.get(10).map(|value| value.to_string_lossy());
         contabilidad::transferencias::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -8224,9 +8228,14 @@ fn main() {
             &args[7].to_string_lossy(),
             &args[8].to_string_lossy(),
             &args[9].to_string_lossy(),
+            distribution_center.as_deref(),
             io::stdout().lock(),
         )
-    } else if args.len() == 11 && args[1] == "transferencias" && args[2] == "modificar" {
+    } else if (args.len() == 11 || args.len() == 12)
+        && args[1] == "transferencias"
+        && args[2] == "modificar"
+    {
+        let distribution_center = args.get(11).map(|value| value.to_string_lossy());
         contabilidad::transferencias::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -8236,6 +8245,7 @@ fn main() {
             &args[8].to_string_lossy(),
             &args[9].to_string_lossy(),
             &args[10].to_string_lossy(),
+            distribution_center.as_deref(),
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "transferencias" && args[2] == "eliminar" {
@@ -8244,6 +8254,8 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "transferencias" && args[2] == "importar" {
+        contabilidad::transferencias::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5)
         && args[1] == "numeracion-comprobantes"
         && args[2] == "listar"
@@ -9523,6 +9535,9 @@ fn main() {
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         eprintln!(
             "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv]"
+        );
+        eprintln!(
+            "       contable transferencias importar RAW_EXPORT.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW"
         );
         std::process::exit(2);
     };
