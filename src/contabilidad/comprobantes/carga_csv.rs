@@ -131,7 +131,7 @@ pub struct Sources<'a> {
     pub annexes: Option<&'a Path>,
     pub document_types: Option<&'a Path>,
     pub areas: Option<&'a Path>,
-    pub general_tables: Option<&'a Path>,
+    pub general_tables: &'a Path,
 }
 
 pub struct Outputs<'a> {
@@ -228,11 +228,8 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let document_types = sources.document_types.map(fs::read).transpose()?;
     let area_data = sources.areas.map(fs::read).transpose()?;
     let area_catalog = area_data.as_deref().map(areas::load).transpose()?;
-    let general_table_data = sources.general_tables.map(fs::read).transpose()?;
-    let general_table_codes = general_table_data
-        .as_deref()
-        .map(load_general_table_codes)
-        .transpose()?;
+    let general_table_data = fs::read(sources.general_tables)?;
+    let general_table_codes = load_general_table_codes(&general_table_data)?;
     let mut numbering_data = if numbering == Numbering::Generate {
         Some(if let Some(path) = sources.numbering {
             numeracion_comprobantes::read_or_empty(path)?
@@ -247,11 +244,9 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     for group in groups {
         validate_group(&group, numbering)?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
-        if let Some(tables) = general_table_codes.as_ref() {
-            validate_currency_codes(&group, tables)?;
-        }
-        validate_payment_methods(&group, general_table_codes.as_ref())?;
-        validate_tax_rate_fields(&group, &account_settings, general_table_codes.as_ref())?;
+        validate_currency_codes(&group, &general_table_codes)?;
+        validate_payment_methods(&group, &general_table_codes)?;
+        validate_tax_rate_fields(&group, &account_settings, &general_table_codes)?;
         let journal_with_extensions = extend_journal(&journal)?;
         let raw = render_group(&group, &journal_with_extensions, numbering)?;
         let converted = convert_group(&group, &raw, sources.rates)?;
@@ -312,7 +307,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         sources.annexes,
         sources.document_types,
         sources.areas,
-        sources.general_tables,
+        Some(sources.general_tables),
     ]
     .into_iter()
     .flatten()
@@ -407,7 +402,7 @@ fn validate_currency_codes(
 
 fn validate_payment_methods(
     group: &Group,
-    tables: Option<&HashMap<String, HashSet<String>>>,
+    tables: &HashMap<String, HashSet<String>>,
 ) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         let code = &detail[23];
@@ -415,7 +410,7 @@ fn validate_payment_methods(
             continue;
         }
         let payment_methods = tables
-            .and_then(|tables| tables.get("S1"))
+            .get("S1")
             .ok_or("payment method codes require a general-tables CSV containing Table S1")?;
         if !payment_methods.contains(code) {
             return Err(format!("row {line}: unknown Table S1 payment method {code}").into());
@@ -427,7 +422,7 @@ fn validate_payment_methods(
 fn validate_tax_rate_fields(
     group: &Group,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
-    tables: Option<&HashMap<String, HashSet<String>>>,
+    tables: &HashMap<String, HashSet<String>>,
 ) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         let code = &detail[32];
@@ -455,7 +450,7 @@ fn validate_tax_rate_fields(
         if code.is_empty() {
             continue;
         }
-        let codes = tables.and_then(|tables| tables.get(table)).ok_or_else(|| {
+        let codes = tables.get(table).ok_or_else(|| {
             format!("tax rate codes require a general-tables CSV containing Table {table}")
         })?;
         if !codes.contains(code) {
