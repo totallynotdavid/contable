@@ -69,40 +69,19 @@ struct VoucherState {
     hash: String,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn generar(
     journal_path: &Path,
     receivable_accounts_path: &Path,
     sales_documents_path: &Path,
     sales_subjournals_path: &Path,
     sales_accounts_path: &Path,
-    selection: Selection<'_>,
-    out: impl std::io::Write,
-) -> Result<(), Box<dyn Error>> {
-    generar_con_estados(
-        journal_path,
-        receivable_accounts_path,
-        sales_documents_path,
-        sales_subjournals_path,
-        sales_accounts_path,
-        None,
-        selection,
-        out,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn generar_con_estados(
-    journal_path: &Path,
-    receivable_accounts_path: &Path,
-    sales_documents_path: &Path,
-    sales_subjournals_path: &Path,
-    sales_accounts_path: &Path,
-    states_path: Option<&Path>,
+    states_path: &Path,
     selection: Selection<'_>,
     out: impl std::io::Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
-    let states = states_path.map(read_states).transpose()?;
+    let states = read_states(states_path)?;
     let receivable_accounts = read_catalog(receivable_accounts_path, &RECEIVABLE_HEADERS)?;
     let sales_documents = read_catalog(sales_documents_path, &DOCUMENT_HEADERS)?;
     let sales_subjournals = read_catalog(sales_subjournals_path, &SUBJOURNAL_HEADERS)?;
@@ -155,21 +134,19 @@ pub fn generar_con_estados(
         {
             continue;
         }
-        if let Some(states) = &states {
-            let state = states
-                .get(&(subjournal.clone(), voucher.clone()))
-                .ok_or_else(|| format!("sales voucher {subjournal}/{voucher} has no status row"))?;
-            if state.date != date {
-                return Err(format!(
-                    "sales voucher {subjournal}/{voucher} date does not match its status row"
-                )
-                .into());
-            }
-            if state.status != "F" {
-                continue;
-            }
-            comprobantes::validar_comprobante_finalizado(&headers, &rows, &state.hash)?;
+        let state = states
+            .get(&(subjournal.clone(), voucher.clone()))
+            .ok_or_else(|| format!("sales voucher {subjournal}/{voucher} has no status row"))?;
+        if state.date != date {
+            return Err(format!(
+                "sales voucher {subjournal}/{voucher} date does not match its status row"
+            )
+            .into());
         }
+        if state.status != "F" {
+            continue;
+        }
+        comprobantes::validar_comprobante_finalizado(&headers, &rows, &state.hash)?;
         let row = make_register_row(
             &date,
             &subjournal,

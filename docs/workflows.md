@@ -1992,8 +1992,8 @@ rule is provisional for sales input. Pass `states.csv` to match the recovered
 generator's finalized-voucher filter. The command then includes only
 `status=F` vouchers whose date matches the status row, and verifies each
 finalized hash and currency balance. A sales voucher without a matching status
-row is an error. The optional state argument keeps existing invocations
-working; without it the generator does not filter pending vouchers.
+row is an error. The status file is required, so pending vouchers are always
+excluded.
 
 Consult and modify an already generated monthly sales register with CTREGV12:
 
