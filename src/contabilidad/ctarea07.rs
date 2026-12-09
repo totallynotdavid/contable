@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 31] = [
+const HEADERS: [&str; 32] = [
     "record_type",
     "scope",
     "filter_date_start",
@@ -42,6 +42,7 @@ const HEADERS: [&str; 31] = [
     "filter_annex_type",
     "filter_account_start",
     "filter_account_end",
+    "filter_exercise",
 ];
 
 pub struct Selection<'a> {
@@ -55,6 +56,7 @@ pub struct Selection<'a> {
     pub annex_type: &'a str,
     pub account_start: &'a str,
     pub account_end: &'a str,
+    pub exercise: &'a str,
 }
 
 #[derive(Clone, Copy)]
@@ -225,6 +227,18 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
     }
     if selection.date_start > selection.date_end {
         return Err("date start must not be after date end".into());
+    }
+    if selection.exercise != "-"
+        && (selection.exercise.len() != 4
+            || !selection.exercise.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return Err("exercise must be - or a four-digit year".into());
+    }
+    if selection.exercise != "-"
+        && (!selection.date_start.starts_with(selection.exercise)
+            || !selection.date_end.starts_with(selection.exercise))
+    {
+        return Err("date range must fall within the selected exercise".into());
     }
     if !matches!(selection.currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
@@ -590,6 +604,7 @@ fn empty_record(record_type: &str, selection: &Selection<'_>) -> Vec<String> {
     row[28] = selection.annex_type.to_owned();
     row[29] = selection.account_start.to_owned();
     row[30] = selection.account_end.to_owned();
+    row[31] = selection.exercise.to_owned();
     row
 }
 

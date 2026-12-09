@@ -8,7 +8,7 @@
   "area", "area_name", "account", "account_name", "annex_type", "annex", "annex_name",
   "document_type", "document_number", "document_date", "due_date", "date", "subjournal",
   "voucher", "principal_glosa", "movement_glosa", "debit", "credit", "open_balance",
-  "filter_annex_type", "filter_account_start", "filter_account_end",
+  "filter_annex_type", "filter_account_start", "filter_account_end", "filter_exercise",
 )
 #let headings = rows.first()
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
@@ -31,6 +31,7 @@
 #let annex-filter = criteria.at(28)
 #let account-start = criteria.at(29)
 #let account-end = criteria.at(30)
+#let exercise = criteria.at(31)
 #if date-start.match(date-pattern) == none or date-end.match(date-pattern) == none or date-start > date-end {
   panic("Invalid CTAREA07 date range")
 }
@@ -39,6 +40,9 @@
 #if annex-filter == "" { panic("Invalid CTAREA07 annex type") }
 #if account-start == "" or account-end == "" or ((account-start == "-") != (account-end == "-")) or account-start > account-end {
   panic("Invalid CTAREA07 account range")
+}
+#if exercise != "-" and (exercise.match(regex("^[0-9]{4}$")) == none or date-start.match(regex("^" + exercise + "-")) == none or date-end.match(regex("^" + exercise + "-")) == none) {
+  panic("Invalid CTAREA07 exercise or date range")
 }
 #if not (subtotal-kind in ("area-cuenta-anexo", "area-cuenta", "area-anexo")) {
   panic("Invalid CTAREA07 subtotal")
@@ -68,7 +72,7 @@
 #set text(size: 7pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Pendientes por área · CTAREA07]]
 #align(center)[Fechas: #date-start–#date-end · Áreas: #area-start–#area-end · Moneda: #currency]
-#align(center)[Cuenta: #account-start–#account-end · Tipo de anexo: #annex-filter]
+#align(center)[Cuenta: #account-start–#account-end · Tipo de anexo: #annex-filter · Ejercicio: #exercise]
 #align(center)[Subtotal: #subtotal-kind · Glosa: #glosa-kind · Saldo al #date-end]
 #v(5pt)
 #if details.len() == 0 {
@@ -117,4 +121,4 @@
 #v(5pt)
 #align(right)[*Total: #grand.at(25) debe · #grand.at(26) haber*]
 #v(4pt)
-#text(size: 6pt)[Paridad parcial: se aplican los filtros recuperados de tipo de anexo y rango de cuenta. El formulario CTAREA07 también pide ejercicio, que aún no se implementa. El saldo filtra fechas de comprobante; el mapeo de documentos y la presentación no se compararon con una salida CONCAR poblada.]
+#text(size: 6pt)[Paridad parcial: el ejercicio limita las fechas seleccionadas al año indicado y conserva movimientos previos para el saldo inicial; esta interpretación del campo recuperado no está verificada contra CONCAR. El saldo filtra fechas de comprobante; el mapeo de documentos y la presentación no se compararon con una salida CONCAR poblada.]
