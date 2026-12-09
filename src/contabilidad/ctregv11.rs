@@ -168,8 +168,10 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
         return Err("CTREGV11 currently supports only RECALCULATE_BASE=N; the legacy recalculation formula is not recovered".into());
     }
     if !selection.cents_adjustment.trim().is_empty() {
-        cents(selection.cents_adjustment)
-            .map_err(|error| format!("centavos adjustment: {error}"))?;
+        return Err(
+            "centavos adjustment cannot be applied because CTREGV11 supports only RECALCULATE_BASE=N"
+                .into(),
+        );
     }
     Ok(())
 }
