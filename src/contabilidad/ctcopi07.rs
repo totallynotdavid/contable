@@ -61,43 +61,88 @@ fn plantilla_copiada(
     let mut reader = csv::Reader::from_reader(source);
     let headers = reader.headers()?.clone();
     let columns = unique_columns(&headers, "journal")?;
-    if columns.contains_key("mn_amount") || columns.contains_key("us_amount") {
-        return Err("journal uses reserved bimonetary amount columns".into());
+    let has_mn_amount = columns.contains_key("mn_amount");
+    let has_us_amount = columns.contains_key("us_amount");
+    let has_single_currency = columns.contains_key("currency");
+    let has_single_amount = columns.contains_key("amount");
+    let bimonetary = has_mn_amount || has_us_amount;
+    if has_mn_amount != has_us_amount
+        || (bimonetary && (has_single_currency || has_single_amount))
+        || (!bimonetary && (!has_single_currency || !has_single_amount))
+    {
+        return Err("journal must use either currency/amount or mn_amount/us_amount".into());
+    }
+    let conversion_columns = [
+        "conversion_type",
+        "rate_date",
+        "rate_selection",
+        "exchange_rate",
+    ];
+    let conversion_column_count = conversion_columns
+        .iter()
+        .filter(|name| columns.contains_key(**name))
+        .count();
+    if conversion_column_count != 0 && conversion_column_count != conversion_columns.len() {
+        return Err("journal must contain all four per-line conversion columns".into());
     }
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let currency = columns.get("currency").copied();
+    let amount = columns.get("amount").copied();
+    let mn_amount = columns.get("mn_amount").copied();
+    let us_amount = columns.get("us_amount").copied();
     if voucher_description.is_some() && columns.contains_key("voucher_description") {
         return Err("voucher_description is reserved for voucher header metadata".into());
     }
-    let mut selected = Vec::<(csv::StringRecord, String, i128)>::new();
+    let mut selected = Vec::<csv::StringRecord>::new();
     let mut totals = BTreeMap::<String, (i128, i128)>::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "journal row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
         if &row[subjournal] != selected_subjournal
             || &row[voucher] != selected_voucher
             || &row[date] != source_date
         {
             continue;
         }
-        if !matches!(&row[currency], "MN" | "US") {
-            return Err("source voucher has an invalid currency".into());
-        }
-        let value = cents(&row[amount])?;
-        let (debit, credit) = totals.entry(row[currency].to_owned()).or_default();
-        let total = match &row[side] {
-            "D" | "+" => debit,
-            "H" | "-" => credit,
-            _ => return Err("source voucher has an invalid debit/credit side".into()),
+        let amounts = if bimonetary {
+            [
+                ("MN", &row[mn_amount.unwrap()]),
+                ("US", &row[us_amount.unwrap()]),
+            ]
+            .into_iter()
+            .map(|(currency, value)| {
+                let value = if value.is_empty() { 0 } else { cents(value)? };
+                Ok::<_, Box<dyn Error>>((currency, value))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+        } else {
+            let currency = &row[currency.unwrap()];
+            if !matches!(currency.as_ref(), "MN" | "US") {
+                return Err("source voucher has an invalid currency".into());
+            }
+            vec![(currency.as_ref(), cents(&row[amount.unwrap()])?)]
         };
-        *total = total
-            .checked_add(value)
-            .ok_or("source voucher amount total overflow")?;
-        let row_currency = row[currency].to_owned();
-        selected.push((row, row_currency, value));
+        for (currency, value) in amounts {
+            let (debit, credit) = totals.entry(currency.to_owned()).or_default();
+            let total = match &row[side] {
+                "D" | "+" => debit,
+                "H" | "-" => credit,
+                _ => return Err("source voucher has an invalid debit/credit side".into()),
+            };
+            *total = total
+                .checked_add(value)
+                .ok_or("source voucher amount total overflow")?;
+        }
+        selected.push(row);
     }
     if selected.is_empty() {
         return Err("voucher not found".into());
@@ -106,37 +151,52 @@ fn plantilla_copiada(
         return Err("source voucher is unbalanced".into());
     }
 
-    let mut output_headers = Vec::new();
-    for name in &headers {
-        match name.as_ref() {
-            "currency" => {}
-            "amount" => {
-                output_headers.push("mn_amount".to_owned());
-                output_headers.push("us_amount".to_owned());
+    let mut output_headers = if bimonetary {
+        headers.iter().map(str::to_owned).collect()
+    } else {
+        let mut output = Vec::new();
+        for name in &headers {
+            match name.as_ref() {
+                "currency" => {}
+                "amount" => {
+                    output.push("mn_amount".to_owned());
+                    output.push("us_amount".to_owned());
+                }
+                _ => output.push(name.to_owned()),
             }
-            _ => output_headers.push(name.to_owned()),
         }
-    }
+        output
+    };
     if voucher_description.is_some() {
         output_headers.push("voucher_description".to_owned());
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&output_headers)?;
-    for (source_row, source_currency, value) in selected {
-        let value = money(value);
-        let row: Result<Vec<_>, Box<dyn Error>> = output_headers
+    for source_row in selected {
+        let copied_row: Result<Vec<_>, Box<dyn Error>> = output_headers
             .iter()
             .map(|name| {
                 Ok(match name.as_str() {
                     "date" => new_date.to_owned(),
-                    "subjournal" => source_row[subjournal].to_owned(),
                     "voucher" => "AUTO".to_owned(),
-                    "mn_amount" if source_currency == "MN" => value.clone(),
-                    "mn_amount" => String::new(),
-                    "us_amount" if source_currency == "US" => value.clone(),
-                    "us_amount" => String::new(),
                     "voucher_description" => voucher_description.unwrap_or_default().to_owned(),
+                    "mn_amount" if !bimonetary => {
+                        let value = cents(&source_row[amount.unwrap()])?;
+                        if source_row.get(currency.unwrap()) == Some("MN") {
+                            money(value)
+                        } else {
+                            String::new()
+                        }
+                    }
+                    "us_amount" if !bimonetary => {
+                        let value = cents(&source_row[amount.unwrap()])?;
+                        if source_row.get(currency.unwrap()) == Some("US") {
+                            money(value)
+                        } else {
+                            String::new()
+                        }
+                    }
                     field => {
                         let index = columns
                             .get(field)
@@ -146,7 +206,7 @@ fn plantilla_copiada(
                 })
             })
             .collect();
-        writer.write_record(row?)?;
+        writer.write_record(copied_row?)?;
     }
     Ok(writer.into_inner()?)
 }
