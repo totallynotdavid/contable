@@ -3023,7 +3023,15 @@ fn ejecutar_transferir_configuracion(
             )?;
             Ok(())
         }
-        _ => Err("usage: contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | contable transferir-configuracion verificar BUNDLE_DIR".into()),
+        Some("cargar") if args.len() == 5 => {
+            contabilidad::transferencia_configuracion::importar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                io::stdout().lock(),
+            )?;
+            Ok(())
+        }
+        _ => Err("usage: contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR | cargar BUNDLE_DIR NEW_DATASET_DIR".into()),
     }
 }
 
@@ -8286,7 +8294,7 @@ fn main() {
             "       contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
         );
         eprintln!(
-            "       contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR"
+            "       contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR | cargar BUNDLE_DIR NEW_DATASET_DIR"
         );
         eprintln!(
             "       contable ctplec22 SALES_REGISTER.csv SALES_ADDITIONALS.csv YYYY-MM MN|US ORDER(1,2,4,5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"

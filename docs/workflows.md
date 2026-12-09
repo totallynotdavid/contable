@@ -6847,11 +6847,15 @@ installation, following manual section 12.13.1:
 contable transferir-configuracion exportar contable-config-31 \
   accounts.csv annexes.csv exchange-rates.csv general-tables.csv
 contable transferir-configuracion verificar contable-config-31
+contable transferir-configuracion cargar contable-config-31 receiving-company
 ```
 
 The output directory contains those four CSV files and `manifest.csv`. The
 manifest records each file's byte length and SHA-256 digest. Export requires a
 new output directory whose parent already exists; source files stay unchanged.
-Export and verification check CSV syntax, required columns, file lengths, and
-hashes. Use the transferred CSV paths as inputs on the receiving installation.
-This workflow does not merge the files into an existing dataset.
+Export, verification, and loading check CSV syntax, required columns, file
+lengths, and hashes. Loading verifies the package before creating a new dataset
+directory containing all four CSVs and the manifest. The destination directory
+must not exist, and its parent must already exist. Use the destination CSV paths
+as inputs on the receiving installation. Loading does not merge into an existing
+dataset.
