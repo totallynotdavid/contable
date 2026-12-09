@@ -4209,12 +4209,13 @@ contable transferencias eliminar transfers-updated.csv 1 > transfers-deleted.csv
 `TT_CTACAR`, `TT_CTAABO`, `TT_FACTOR`, and `TT_COSDIS`. It skips rows whose
 `_deleted` value is `true`. Older transfer tables without `TT_COSDIS` import an
 empty `legacy_tt_cosdis` value. Other exported DBF fields are not part of this
-working table. Existing four-column working CSVs remain readable; commands that
-write the table include the fifth field. `listar` displays the preserved value,
-and `modificar` keeps it when the optional final `TT_COSDIS` argument is
-omitted. `agregar` accepts that argument to set a distribution center;
-`modificar` accepts it to replace the value. Pass `-` to clear the field. A
-nonblank value must reference an existing center.
+working table. Existing four-column working CSVs remain readable. The table
+writer keeps the four-column format while all distribution-center values are
+blank and includes `legacy_tt_cosdis` when a value is present. `listar` always
+displays the field, and `modificar` keeps it when the optional final `TT_COSDIS`
+argument is omitted. `agregar` accepts that argument to set a distribution
+center; `modificar` accepts it to replace the value. Pass `-` to clear the
+field. A nonblank value must reference an existing center.
 
 Each row must reference an existing center, a posting account in element 9, and
 a posting account beginning with 79. The factor is an integer percentage from 0
