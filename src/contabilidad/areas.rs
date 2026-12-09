@@ -7,9 +7,9 @@ const MAX_CODE_LENGTH: usize = 3;
 const MAX_NAME_CHARS: usize = 60;
 
 #[derive(Clone)]
-struct Area {
-    name: String,
-    group_code: String,
+pub(crate) struct Area {
+    pub(crate) name: String,
+    pub(crate) group_code: String,
 }
 
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -88,10 +88,36 @@ fn split_group(description: &str, groups: &BTreeMap<String, String>) -> (String,
 }
 
 pub(crate) fn load(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
-    Ok(load_areas(data)?
+    Ok(load_catalog(data)?
         .into_iter()
         .map(|(code, area)| (code, area.name))
         .collect())
+}
+
+pub(crate) fn load_catalog(data: &[u8]) -> Result<BTreeMap<String, Area>, Box<dyn Error>> {
+    load_areas(data)
+}
+
+pub(crate) fn load_group_catalog(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    if headers.iter().collect::<Vec<_>>().as_slice() != GROUP_HEADERS {
+        return Err("area group columns must be code,name".into());
+    }
+    let mut groups = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        let code = row[0].to_owned();
+        let name = row[1].to_owned();
+        validate_code(&code, "area group")
+            .and_then(|()| validate_name(&name))
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        if groups.insert(code.clone(), name).is_some() {
+            return Err(format!("row {row_number}: duplicate area group {code}").into());
+        }
+    }
+    Ok(groups)
 }
 
 fn load_areas(data: &[u8]) -> Result<BTreeMap<String, Area>, Box<dyn Error>> {

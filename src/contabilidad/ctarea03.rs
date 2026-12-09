@@ -58,14 +58,37 @@ pub fn emitir(
     journal: &Path,
     accounts: &Path,
     area_path: &Path,
+    area_groups_path: Option<&Path>,
     selection: Selection<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
-    let area_names = areas::load(&fs::read(area_path)?)?;
+    let area_catalog = areas::load_catalog(&fs::read(area_path)?)?;
+    let group_names = match area_groups_path {
+        Some(path) => areas::load_group_catalog(&fs::read(path)?)?,
+        None => BTreeMap::new(),
+    };
+    if area_groups_path.is_some() {
+        for (area_code, area) in &area_catalog {
+            if !area.group_code.is_empty() && !group_names.contains_key(&area.group_code) {
+                return Err(format!(
+                    "area {area_code} references unknown Table 91 group {}",
+                    area.group_code
+                )
+                .into());
+            }
+        }
+    }
     let accounts = load_accounts(&fs::read(accounts)?)?;
-    let totals = accumulate(&fs::read(journal)?, &area_names, &accounts, &selection)?;
-    write_report(out, &area_names, &accounts, &totals, &selection)
+    let totals = accumulate(&fs::read(journal)?, &area_catalog, &accounts, &selection)?;
+    write_report(
+        out,
+        &area_catalog,
+        &group_names,
+        &accounts,
+        &totals,
+        &selection,
+    )
 }
 
 fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
@@ -135,7 +158,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
 
 fn accumulate(
     journal: &[u8],
-    area_names: &BTreeMap<String, String>,
+    area_catalog: &BTreeMap<String, areas::Area>,
     accounts: &HashMap<String, Account>,
     selection: &Selection<'_>,
 ) -> Result<BTreeMap<(String, String), Totals>, Box<dyn Error>> {
@@ -177,7 +200,7 @@ fn accumulate(
         if area_code.is_empty() {
             continue;
         }
-        if !area_names.contains_key(area_code) {
+        if !area_catalog.contains_key(area_code) {
             return Err(format!("row {row_number}: unknown area {area_code}").into());
         }
         let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
@@ -199,7 +222,8 @@ fn accumulate(
 
 fn write_report(
     out: impl Write,
-    area_names: &BTreeMap<String, String>,
+    area_catalog: &BTreeMap<String, areas::Area>,
+    group_names: &BTreeMap<String, String>,
     accounts: &HashMap<String, Account>,
     totals: &BTreeMap<(String, String), Totals>,
     selection: &Selection<'_>,
@@ -221,9 +245,10 @@ fn write_report(
     ])?;
 
     let mut area_totals = BTreeMap::<String, Totals>::new();
+    let mut group_totals = BTreeMap::<String, Totals>::new();
     let mut grand_total = Totals::default();
     for ((area_code, account_code), account_total) in totals {
-        let area_name = area_names
+        let area = area_catalog
             .get(area_code)
             .ok_or_else(|| format!("unknown area {area_code}"))?;
         let account_name = accounts
@@ -235,6 +260,12 @@ fn write_report(
             .entry(area_code.clone())
             .or_default()
             .add(account_total.debit, account_total.credit)?;
+        if !area.group_code.is_empty() {
+            group_totals
+                .entry(area.group_code.clone())
+                .or_default()
+                .add(account_total.debit, account_total.credit)?;
+        }
         grand_total.add(account_total.debit, account_total.credit)?;
         writer.write_record([
             "account_total",
@@ -242,7 +273,7 @@ fn write_report(
             &selection.period[5..],
             selection.currency,
             area_code,
-            area_name,
+            &area.name,
             account_code,
             account_name,
             &money(account_total.debit),
@@ -250,16 +281,35 @@ fn write_report(
             "partial",
         ])?;
     }
+    for (group_code, group_total) in group_totals {
+        writer.write_record([
+            "group_total",
+            &selection.period[..4],
+            &selection.period[5..],
+            selection.currency,
+            &group_code,
+            group_names
+                .get(&group_code)
+                .map(String::as_str)
+                .unwrap_or_default(),
+            "",
+            "",
+            &money(group_total.debit),
+            &money(group_total.credit),
+            "partial",
+        ])?;
+    }
     for (area_code, area_total) in area_totals {
+        let area = area_catalog
+            .get(&area_code)
+            .ok_or_else(|| format!("unknown area {area_code}"))?;
         writer.write_record([
             "area_total",
             &selection.period[..4],
             &selection.period[5..],
             selection.currency,
             &area_code,
-            area_names
-                .get(&area_code)
-                .ok_or_else(|| format!("unknown area {area_code}"))?,
+            &area.name,
             "",
             "",
             &money(area_total.debit),
