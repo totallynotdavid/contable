@@ -1558,6 +1558,10 @@ the manual's pension rates in CSV by system and institution, then uses rate and
 profile data to calculate income-tax and AFP/ONP deductions, supports M/V/F/C
 exchange conversion, and emits balanced voucher lines. The standard registrar
 performs period, balance, and catalog validation.
+[ctmovi10.rs](../src/contabilidad/ctmovi10.rs) and
+[ctmovi57.rs](../src/contabilidad/ctmovi57.rs) expose those shared generators
+under the legacy module names from the menu; they keep the accounting rules in
+their single owning implementations.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
 monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
 and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider

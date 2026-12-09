@@ -6771,6 +6771,30 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 10 && args[1] == "ctmovi10" && args[2] == "generar" {
+        contabilidad::ctmovi10::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 12 && args[1] == "ctmovi57" && args[2] == "generar" {
+        contabilidad::ctmovi57::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 12 && args[1] == "honorarios" && args[2] == "generar-pensiones" {
         contabilidad::honorarios_pensiones::generar(
             Path::new(&args[3]),
@@ -8946,7 +8970,13 @@ fn main() {
             "       contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv"
         );
         eprintln!(
+            "       contable ctmovi10 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv"
+        );
+        eprintln!(
             "       contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
+        );
+        eprintln!(
+            "       contable ctmovi57 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
         );
         eprintln!(
             "       contable honorarios plame inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"

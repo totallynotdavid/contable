@@ -3725,7 +3725,7 @@ date,voucher,currency,payable_account,provider,document_number,document_date,exp
 ```
 
 ```sh
-contable honorarios generar honorarios.csv accounts.csv annexes.csv \
+contable ctmovi10 generar honorarios.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv journal.csv receipt.csv > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   voucher.csv accounts.csv numbering.csv journal-new.csv states-new.csv \
@@ -3840,7 +3840,9 @@ the daily buy or sell rate on the receipt date; `F` uses `rate_date` and
 Generate balanced journal rows and pass them to the normal registrar:
 
 ```sh
-contable honorarios generar-pensiones honorarios.csv accounts.csv annexes.csv   document-types.csv subjournals.csv journal.csv pension-rates.csv rates.csv   pension-receipt.csv > voucher.csv
+contable ctmovi57 generar honorarios.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv journal.csv pension-rates.csv rates.csv \
+  pension-receipt.csv > voucher.csv
 ```
 
 The generator debits expense by gross, credits configured tax and pension
