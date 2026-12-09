@@ -7174,6 +7174,26 @@ fn main() {
             references.and_then(|index| optional_path(&args, index + 2)),
             io::stdout().lock(),
         )
+    } else if (args.len() == 12 || args.len() == 15)
+        && args[1] == "asientos-fasb52"
+        && args[2] == "generar-asiento"
+        && (args.len() != 15 || args[12] == "--references")
+    {
+        let references = (args.len() == 15).then_some(12);
+        contabilidad::asientos_fasb52::generar_asiento(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            &args[10].to_string_lossy(),
+            references.and_then(|index| optional_path(&args, index + 1)),
+            references.and_then(|index| optional_path(&args, index + 2)),
+            Path::new(&args[11]),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 6 || args.len() == 7)
         && args[1] == "asientos-cierre"
         && args[2] == "importar"
@@ -8996,7 +9016,7 @@ fn main() {
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
         eprintln!(
-            "       contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ctfact crear | importar CTFACT.csv | listar INDEXES.csv | consultar INDEXES.csv YEAR | agregar INDEXES.csv ENTRY.csv | modificar INDEXES.csv YEAR ENTRY.csv | eliminar INDEXES.csv YEAR"

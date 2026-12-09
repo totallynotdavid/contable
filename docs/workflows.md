@@ -6469,12 +6469,46 @@ The candidate file reports current and target balances, the adjustment, and
 the configured gain and loss accounts. It emits nonzero signed reference
 balances when the rounded target differs from the current balance. Debit is
 positive and credit is negative. Native calculation rounds to cents, half away
-from zero. The manual does not define signed-balance handling, that rounding
-rule, or the generated voucher lines, so this command does not choose a gain or
-loss account or register a voucher. Legacy result parity remains unverified.
-The manual also requires the Table 55 regularization first, but the native CSV
-state does not record whether that process ran. It cannot confirm that
-subjournal `56` is registered in the subjournal table.
+from zero. Legacy calculation parity remains unverified.
+
+Generate registration drafts for the month. This recalculates candidates from
+the current journal and configuration, checks that subjournal `56` exists in
+Table 02, and rejects voucher numbers already present in the journal. The
+output directory must be new. The command writes one CSV per currency that has
+adjustments and prints a manifest to standard output:
+
+```sh
+contable asientos-fasb52 generar-asiento \
+  periods.csv states.csv journal.csv accounts.csv rates.csv \
+  fasb52-parameters.csv subjournals.csv 2024-03 fasb52-2024-03 \
+  --references annexes.csv document-types.csv > fasb52-vouchers.csv
+```
+
+The files use voucher `030001` for US and `030002` for MN, dated on the last
+day of the month. Register each file through the shared voucher path, chaining
+the resulting journal and state CSVs when both currencies are present:
+
+```sh
+contable comprobantes registrar periods.csv states.csv journal.csv \
+  fasb52-2024-03/fasb52-2024-03-US.csv accounts.csv \
+  journal-us.csv states-us.csv subjournals.csv
+contable comprobantes registrar periods.csv states-us.csv journal-us.csv \
+  fasb52-2024-03/fasb52-2024-03-MN.csv accounts.csv \
+  journal-final.csv states-final.csv subjournals.csv
+```
+
+Each registration creates a pending voucher. Finalize each voucher through
+the shared voucher lifecycle after review.
+
+The native posting puts each adjustment on its configured balance account and
+offsets it to XGA or XGP. Account type (`A` or `P`), reference-balance sign, and
+adjustment direction select the counter account. The manual does not specify
+this mapping or the exact generated lines, so this rule is a native choice and
+legacy posting parity remains unverified. Accounts requiring cost center, area,
+payment, tax, or automatic destination details are rejected because the
+candidate file does not retain those fields. The manual also requires Table 55
+regularization first; the native CSV state does not record whether that process
+ran.
 
 Render the candidate CSV for review with Typst:
 

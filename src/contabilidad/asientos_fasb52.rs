@@ -1,10 +1,13 @@
 use crate::{
-    contabilidad::{comprobantes, consolidacion, periodos, plan_de_cuentas, tipo_cambio},
+    contabilidad::{
+        comprobantes, consolidacion, periodos, plan_de_cuentas, subdiarios, tipo_cambio,
+    },
     vouchers::{cents, column, deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
+    ffi::OsString,
     fs,
     io::Write,
     path::Path,
@@ -78,6 +81,19 @@ struct Rate {
     sell: i128,
     buy_text: String,
     sell_text: String,
+}
+
+struct Fasb52Posting {
+    candidate: Option<csv::StringRecord>,
+    account: String,
+    side: String,
+    amount: i128,
+}
+
+#[derive(Default)]
+struct Fasb52CurrencyPostings {
+    source: Vec<Fasb52Posting>,
+    counter: BTreeMap<(String, String), i128>,
 }
 
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -402,6 +418,509 @@ pub fn calcular(
     )
 }
 
+pub fn generar_asiento(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    parameters: &Path,
+    subjournals: &Path,
+    month: &str,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    output_dir: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut candidate_data = Vec::new();
+    calcular(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        parameters,
+        month,
+        annexes,
+        document_types,
+        &mut candidate_data,
+    )?;
+
+    let parameters = parse_parameters(&fs::read(parameters)?)?;
+    let account_data = fs::read(accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let configured = configured_accounts(&parameters, &account_settings)?;
+    let subjournal_names = subdiarios::load_names(subjournals)?;
+    let subjournal = &parameters["SUB"].value;
+    if !subjournal_names.contains_key(subjournal) {
+        return Err(format!("subjournal {subjournal} is missing from Table 02").into());
+    }
+    let gain_account = &parameters["XGA"].value;
+    let loss_account = &parameters["XGP"].value;
+    validate_fasb52_counter_account(&account_settings, gain_account)?;
+    validate_fasb52_counter_account(&account_settings, loss_account)?;
+    if gain_account == loss_account {
+        return Err("FASB52 gain and loss accounts must be different".into());
+    }
+
+    let posting_date = month_end(month)?;
+    let month_digits = &month[5..7];
+    let usd_voucher = format!("{month_digits}0001");
+    let mn_voucher = format!("{month_digits}0002");
+    validate_fasb52_voucher_numbers(journal, month, &usd_voucher, &mn_voucher)?;
+
+    let postings =
+        collect_fasb52_postings(&candidate_data, &parameters, &account_settings, &configured)?;
+    if postings.is_empty() {
+        return Err("no FASB52 adjustment candidates".into());
+    }
+
+    let journal_data = fs::read(journal)?;
+    let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
+    let journal_headers = journal_reader.headers()?.clone();
+    comprobantes::unique_columns(&journal_headers, "journal")?;
+    if journal_headers.iter().any(|header| {
+        matches!(
+            header,
+            "mn_amount" | "us_amount" | "voucher_description" | "voucher_conversion"
+        )
+    }) {
+        return Err("journal has reserved FASB52 voucher-template columns".into());
+    }
+    let mut output_headers = Vec::new();
+    for header in &journal_headers {
+        match header.as_ref() {
+            "currency" => {}
+            "amount" => {
+                output_headers.push("mn_amount".to_owned());
+                output_headers.push("us_amount".to_owned());
+            }
+            _ => output_headers.push(header.to_owned()),
+        }
+    }
+    output_headers.push("voucher_description".to_owned());
+
+    let mut files = Vec::new();
+    let mut manifest = csv::Writer::from_writer(Vec::new());
+    manifest.write_record(["currency", "voucher", "file", "detail_lines"])?;
+    for currency in ["US", "MN"] {
+        let Some(currency_postings) = postings.get(currency) else {
+            continue;
+        };
+        let voucher = if currency == "US" {
+            &usd_voucher
+        } else {
+            &mn_voucher
+        };
+        let mut output = csv::Writer::from_writer(Vec::new());
+        output.write_record(&output_headers)?;
+        let mut sequence = 0usize;
+        for line in &currency_postings.source {
+            sequence += 1;
+            write_fasb52_posting_row(
+                &mut output,
+                &output_headers,
+                &CANDIDATE_HEADERS,
+                line.candidate.as_ref(),
+                &posting_date,
+                subjournal,
+                voucher,
+                &line.account,
+                &line.side,
+                line.amount,
+                currency,
+                sequence,
+            )?;
+        }
+        for ((account, side), amount) in &currency_postings.counter {
+            sequence += 1;
+            write_fasb52_posting_row(
+                &mut output,
+                &output_headers,
+                &CANDIDATE_HEADERS,
+                None,
+                &posting_date,
+                subjournal,
+                voucher,
+                account,
+                side,
+                *amount,
+                currency,
+                sequence,
+            )?;
+        }
+        output.flush()?;
+        let file = format!("fasb52-{month}-{currency}.csv");
+        files.push((OsString::from(&file), output.into_inner()?));
+        manifest.write_record([currency, voucher, &file, &sequence.to_string()])?;
+    }
+    manifest.flush()?;
+    write_fasb52_directory(output_dir, &files)?;
+    out.write_all(&manifest.into_inner()?)?;
+    Ok(())
+}
+
+fn collect_fasb52_postings(
+    candidate_data: &[u8],
+    parameters: &Parameters,
+    account_settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    configured: &HashMap<String, FasbAccount>,
+) -> Result<BTreeMap<String, Fasb52CurrencyPostings>, Box<dyn Error>> {
+    let gain_account = &parameters["XGA"].value;
+    let loss_account = &parameters["XGP"].value;
+    let mut reader = csv::Reader::from_reader(candidate_data);
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(CANDIDATE_HEADERS) {
+        return Err("internal FASB52 candidate columns do not match the posting format".into());
+    }
+    let column_indexes = Fasb52CandidateColumns::new(&headers)?;
+    let mut postings = BTreeMap::<String, Fasb52CurrencyPostings>::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("candidate row {row_number} has the wrong number of fields").into(),
+            );
+        }
+        let account = row[column_indexes.account].to_owned();
+        let account_config = configured
+            .get(&account)
+            .ok_or_else(|| format!("candidate account {account} is not configured in Table 58"))?;
+        let settings = account_settings.get(&account).ok_or_else(|| {
+            format!("candidate row {row_number} references unknown account {account}")
+        })?;
+        if row[column_indexes.balance_level] != settings.balance_level
+            || row[column_indexes.annex_type] != settings.annex_type
+            || row[column_indexes.rate_type] != account_config.rate_type
+            || row[column_indexes.gain_account] != *gain_account
+            || row[column_indexes.loss_account] != *loss_account
+        {
+            return Err(format!(
+                "candidate row {row_number} no longer matches its FASB52 settings"
+            )
+            .into());
+        }
+        if account == gain_account.as_str() || account == loss_account.as_str() {
+            return Err(format!(
+                "candidate account {account} is also a FASB52 gain or loss account"
+            )
+            .into());
+        }
+        let reference_currency = &row[column_indexes.reference_currency];
+        let currency = &row[column_indexes.other_currency];
+        if !matches!(reference_currency, "MN" | "US")
+            || !matches!(currency, "MN" | "US")
+            || reference_currency == currency
+        {
+            return Err(format!("candidate row {row_number} has invalid currencies").into());
+        }
+        let reference_balance = cents(&row[column_indexes.reference_balance])?;
+        let current_balance = cents(&row[column_indexes.current_balance])?;
+        let target_balance = cents(&row[column_indexes.target_balance])?;
+        let adjustment = cents(&row[column_indexes.adjustment])?;
+        if reference_balance == 0
+            || adjustment == 0
+            || target_balance.checked_sub(current_balance) != Some(adjustment)
+        {
+            return Err(format!("candidate row {row_number} has inconsistent balances").into());
+        }
+        validate_fasb52_source_account(settings, &account, &row, &column_indexes)?;
+
+        let is_gain = match settings.kind.as_str() {
+            "A" => adjustment.signum() == reference_balance.signum(),
+            "P" => adjustment.signum() != reference_balance.signum(),
+            value => {
+                return Err(
+                    format!("FASB52 account {account} must be type A or P; found {value}").into(),
+                );
+            }
+        };
+        let counter_account = if is_gain { gain_account } else { loss_account };
+        let side = if adjustment > 0 { "D" } else { "H" };
+        let counter_side = if side == "D" { "H" } else { "D" };
+        let amount = adjustment
+            .checked_abs()
+            .ok_or("FASB52 posting amount overflow")?;
+        let currency_postings = postings.entry(currency.to_owned()).or_default();
+        currency_postings.source.push(Fasb52Posting {
+            candidate: Some(row),
+            account,
+            side: side.to_owned(),
+            amount,
+        });
+        let total = currency_postings
+            .counter
+            .entry((counter_account.to_owned(), counter_side.to_owned()))
+            .or_default();
+        *total = total
+            .checked_add(amount)
+            .ok_or("FASB52 posting total overflow")?;
+    }
+    Ok(postings)
+}
+
+struct Fasb52CandidateColumns {
+    account: usize,
+    balance_level: usize,
+    annex_type: usize,
+    annex: usize,
+    reference_annex: usize,
+    document_type: usize,
+    document_number: usize,
+    document_date: usize,
+    due_date: usize,
+    reference_2_type: usize,
+    reference_2_number: usize,
+    reference_2_date: usize,
+    reference_currency: usize,
+    reference_balance: usize,
+    other_currency: usize,
+    current_balance: usize,
+    rate_type: usize,
+    target_balance: usize,
+    adjustment: usize,
+    gain_account: usize,
+    loss_account: usize,
+}
+
+impl Fasb52CandidateColumns {
+    fn new(headers: &csv::StringRecord) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
+            account: column(headers, "account")?,
+            balance_level: column(headers, "balance_level")?,
+            annex_type: column(headers, "annex_type")?,
+            annex: column(headers, "annex")?,
+            reference_annex: column(headers, "reference_annex")?,
+            document_type: column(headers, "document_type")?,
+            document_number: column(headers, "document_number")?,
+            document_date: column(headers, "document_date")?,
+            due_date: column(headers, "due_date")?,
+            reference_2_type: column(headers, "document_reference_2_type")?,
+            reference_2_number: column(headers, "document_reference_2_number")?,
+            reference_2_date: column(headers, "document_reference_2_date")?,
+            reference_currency: column(headers, "reference_currency")?,
+            reference_balance: column(headers, "reference_balance")?,
+            other_currency: column(headers, "other_currency")?,
+            current_balance: column(headers, "current_balance")?,
+            rate_type: column(headers, "rate_type")?,
+            target_balance: column(headers, "target_balance")?,
+            adjustment: column(headers, "adjustment")?,
+            gain_account: column(headers, "gain_account")?,
+            loss_account: column(headers, "loss_account")?,
+        })
+    }
+}
+
+fn validate_fasb52_voucher_numbers(
+    journal: &Path,
+    month: &str,
+    usd_voucher: &str,
+    mn_voucher: &str,
+) -> Result<(), Box<dyn Error>> {
+    let data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {} has the wrong number of fields", index + 2).into());
+        }
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
+        if row.get(date).and_then(|value| value.get(..7)) == Some(month)
+            && row.get(subjournal) == Some("56")
+            && [usd_voucher, mn_voucher].contains(&row.get(voucher).unwrap_or_default())
+        {
+            return Err(
+                format!("FASB52 voucher {} already exists in {month}", &row[voucher]).into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn validate_fasb52_counter_account(
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    account: &str,
+) -> Result<(), Box<dyn Error>> {
+    let settings = accounts
+        .get(account)
+        .ok_or_else(|| format!("FASB52 counter-account {account} does not exist"))?;
+    if settings.kind == "X"
+        || settings.requires_cost_center
+        || settings.requires_area == "S"
+        || !settings.annex_type.is_empty()
+        || !settings.reference_annex_type.is_empty()
+        || settings.requires_document_reference == "S"
+        || settings.requires_due_date == "S"
+        || settings.requires_document_reference_2 == "S"
+        || settings.requires_payment_method == "S"
+        || !settings.tax_rate_type.is_empty()
+        || settings.registration_mode == "A"
+        || !settings.debit_destination.is_empty()
+        || !settings.credit_destination.is_empty()
+        || !matches!(settings.balance_level.as_str(), "" | "1")
+    {
+        return Err(format!(
+            "FASB52 counter-account {account} requires detail fields this workflow does not provide"
+        )
+        .into());
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_fasb52_source_account(
+    settings: &plan_de_cuentas::AccountSettings,
+    account: &str,
+    row: &csv::StringRecord,
+    columns: &Fasb52CandidateColumns,
+) -> Result<(), Box<dyn Error>> {
+    if settings.requires_cost_center || settings.requires_area == "S" {
+        return Err(format!(
+            "FASB52 account {account} requires a cost center or area not retained by the candidate"
+        )
+        .into());
+    }
+    if settings.requires_payment_method == "S" || !settings.tax_rate_type.is_empty() {
+        return Err(format!(
+            "FASB52 account {account} requires payment or tax fields not retained by the candidate"
+        )
+        .into());
+    }
+    if settings.registration_mode == "A"
+        || !settings.debit_destination.is_empty()
+        || !settings.credit_destination.is_empty()
+    {
+        return Err(format!(
+            "FASB52 account {account} has automatic posting settings this workflow does not apply"
+        )
+        .into());
+    }
+    if !settings.annex_type.is_empty() && row[columns.annex].is_empty() {
+        return Err(format!("FASB52 account {account} requires an annex").into());
+    }
+    if !settings.reference_annex_type.is_empty() && row[columns.reference_annex].is_empty() {
+        return Err(format!("FASB52 account {account} requires a reference annex").into());
+    }
+    if settings.requires_document_reference == "S"
+        && (row[columns.document_type].is_empty()
+            || row[columns.document_number].is_empty()
+            || row[columns.document_date].is_empty()
+            || !comprobantes::valid_date(&row[columns.document_date]))
+    {
+        return Err(format!("FASB52 account {account} requires a valid document reference").into());
+    }
+    if settings.requires_due_date == "S"
+        && (row[columns.due_date].is_empty() || !comprobantes::valid_date(&row[columns.due_date]))
+    {
+        return Err(format!("FASB52 account {account} requires a valid due date").into());
+    }
+    if settings.requires_document_reference_2 == "S"
+        && (row[columns.reference_2_type].is_empty()
+            || row[columns.reference_2_number].is_empty()
+            || row[columns.reference_2_date].is_empty()
+            || !comprobantes::valid_date(&row[columns.reference_2_date]))
+    {
+        return Err(
+            format!("FASB52 account {account} requires a valid second document reference").into(),
+        );
+    }
+    Ok(())
+}
+
+fn write_fasb52_posting_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    output_headers: &[String],
+    candidate_headers: &[&str],
+    candidate: Option<&csv::StringRecord>,
+    date: &str,
+    subjournal: &str,
+    voucher: &str,
+    account: &str,
+    side: &str,
+    amount: i128,
+    currency: &str,
+    sequence: usize,
+) -> Result<(), Box<dyn Error>> {
+    let candidate_value = |name: &str| {
+        candidate
+            .and_then(|row| {
+                candidate_headers
+                    .iter()
+                    .position(|header| *header == name)
+                    .and_then(|index| row.get(index))
+            })
+            .unwrap_or_default()
+    };
+    let mut row = Vec::with_capacity(output_headers.len());
+    for header in output_headers {
+        row.push(match header.as_str() {
+            "date" => date.to_owned(),
+            "subjournal" => subjournal.to_owned(),
+            "voucher" => voucher.to_owned(),
+            "account" => account.to_owned(),
+            "side" => side.to_owned(),
+            "mn_amount" if currency == "MN" => money(amount),
+            "us_amount" if currency == "US" => money(amount),
+            "mn_amount" | "us_amount" => String::new(),
+            "memo" => "Ajuste diferencia de cambio FASB52".to_owned(),
+            "sequence" => sequence.to_string(),
+            "voucher_description" => "Ajuste diferencia de cambio FASB52".to_owned(),
+            _ => candidate_value(header).to_owned(),
+        });
+    }
+    writer.write_record(row)?;
+    Ok(())
+}
+
+fn write_fasb52_directory(
+    output_dir: &Path,
+    files: &[(OsString, Vec<u8>)],
+) -> Result<(), Box<dyn Error>> {
+    match fs::symlink_metadata(output_dir) {
+        Ok(_) => return Err(format!("output path {} already exists", output_dir.display()).into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    let parent = output_dir
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if !parent.is_dir() {
+        return Err(format!("output parent {} is not a directory", parent.display()).into());
+    }
+    let name = output_dir
+        .file_name()
+        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?
+        .to_string_lossy();
+    let staging = parent.join(format!(".{name}.fasb52-{}.tmp", std::process::id()));
+    fs::create_dir(&staging)?;
+    let write_result = (|| -> Result<(), Box<dyn Error>> {
+        for (file_name, data) in files {
+            fs::write(staging.join(file_name), data)?;
+        }
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+    if let Err(error) = fs::rename(&staging, output_dir) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(error.into());
+    }
+    Ok(())
+}
+
 fn configured_accounts(
     parameters: &Parameters,
     settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
@@ -508,6 +1027,7 @@ fn calculate_balances(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex = headers.iter().position(|header| header == "annex");
     let reference_annex = headers
         .iter()
@@ -546,6 +1066,14 @@ fn calculate_balances(
     let mut balances = BTreeMap::<CandidateKey, [i128; 2]>::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {} has the wrong number of fields", index + 2).into());
+        }
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
         if !comprobantes::valid_date(&row[date]) {
             return Err(format!("journal row {} has an invalid date", index + 2).into());
         }
