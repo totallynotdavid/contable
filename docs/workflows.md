@@ -6229,8 +6229,8 @@ Check the documented prerequisites for an opening entry:
 ```sh
 contable asientos-apertura validar \
   prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
-  prior-rates.csv current-periods.csv current-accounts.csv 2025-01-01 \
-  - --references prior-annexes.csv prior-document-types.csv \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  2025-01-01 - --references prior-annexes.csv prior-document-types.csv \
   > opening-plan.csv
 ```
 
@@ -6243,7 +6243,10 @@ have the same account codes and the requested month to be open. Add the prior
 `centers.csv` when the prior journal contains cost centers. Append
 `--references prior-annexes.csv prior-document-types.csv` when
 chart settings enable those voucher fields. Use `-` for a missing center
-catalog before `--references`. It checks that accounts other than type `A`
+catalog before `--references`. The closing table must include sequence `017`;
+every configured, non-omitted earlier sequence must have its December
+subjournal `99` voucher in the prior journal, and sequence `017` must not yet
+be present. It checks that accounts other than type `A`
 (asset) or `P` (liability/equity) have zero net balance in each currency after
 the prior close. The output gives the prior and current months and the reserved
 subjournal: `00` for January or `92` for another month. It leaves all inputs
@@ -6255,7 +6258,8 @@ automatic numbering:
 ```sh
 contable asientos-apertura generar \
   prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
-  prior-rates.csv current-periods.csv current-accounts.csv 2025-01-01 MN \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  2025-01-01 MN \
   - --references prior-annexes.csv prior-document-types.csv > opening-mn.csv
 contable comprobantes registrar-auto \
   current-periods.csv current-states.csv current-journal.csv opening-mn.csv \
@@ -6269,7 +6273,8 @@ bimonetary voucher template:
 ```sh
 contable asientos-apertura generar \
   prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
-  prior-rates.csv current-periods.csv current-accounts.csv 2025-01-01 AMBAS \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  2025-01-01 AMBAS \
   - --references prior-annexes.csv prior-document-types.csv \
   > opening-bimonetary.csv
 contable comprobantes registrar-auto \
