@@ -1,6 +1,5 @@
 pub mod anexos;
 pub mod areas;
-pub mod asientos_apertura;
 pub mod asientos_cierre;
 pub mod asientos_diferencia_cambio;
 pub mod asientos_fasb52;
@@ -128,6 +127,7 @@ pub mod ctmovf09;
 pub mod ctmovi08;
 pub mod ctmovi09;
 pub mod ctmovi12;
+pub mod ctmovi25;
 pub mod ctmovi38;
 pub mod ctmovi45;
 pub mod ctpatn01;
