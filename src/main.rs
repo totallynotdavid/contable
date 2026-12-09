@@ -3266,7 +3266,8 @@ fn emitir_ctarea06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctarea07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let (cost_centers_index, annex_type, account_start, account_end) = ctarea07_options(args)?;
+    let (cost_centers_index, annex_type, account_start, account_end, exercise) =
+        ctarea07_options(args)?;
     contabilidad::ctarea07::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -3286,6 +3287,7 @@ fn emitir_ctarea07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
             annex_type: &annex_type,
             account_start: &account_start,
             account_end: &account_end,
+            exercise: &exercise,
         },
         io::stdout().lock(),
     )
@@ -3293,7 +3295,7 @@ fn emitir_ctarea07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 
 fn ctarea07_options(
     args: &[std::ffi::OsString],
-) -> Result<(Option<usize>, String, String, String), Box<dyn std::error::Error>> {
+) -> Result<(Option<usize>, String, String, String, String), Box<dyn std::error::Error>> {
     let mut index = 15;
     let mut cost_centers = None;
     if args
@@ -3307,9 +3309,11 @@ fn ctarea07_options(
     let mut annex_type = "-".to_owned();
     let mut account_start = "-".to_owned();
     let mut account_end = "-".to_owned();
+    let mut exercise = "-".to_owned();
     let mut saw_annex_type = false;
     let mut saw_account_range = false;
     let mut saw_cost_centers = false;
+    let mut saw_exercise = false;
     while index < args.len() {
         let option = args[index].to_string_lossy().into_owned();
         match option.as_str() {
@@ -3330,6 +3334,14 @@ fn ctarea07_options(
                 index += 3;
                 saw_account_range = true;
             }
+            "--exercise" => {
+                if saw_exercise || index + 1 >= args.len() {
+                    return Err("--exercise needs one year and may be used once".into());
+                }
+                exercise = args[index + 1].to_string_lossy().into_owned();
+                index += 2;
+                saw_exercise = true;
+            }
             "--cost-centers" => {
                 if cost_centers.is_some() || saw_cost_centers || index + 1 >= args.len() {
                     return Err("--cost-centers needs one path and may be used once".into());
@@ -3341,7 +3353,13 @@ fn ctarea07_options(
             _ => return Err(format!("unknown CTAREA07 option {option}").into()),
         }
     }
-    Ok((cost_centers, annex_type, account_start, account_end))
+    Ok((
+        cost_centers,
+        annex_type,
+        account_start,
+        account_end,
+        exercise,
+    ))
 }
 
 fn emitir_ctarea03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -8400,7 +8418,7 @@ fn main() {
             "       contable ctarea06 STATES JOURNAL ACCOUNTS AREAS ANNEXES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas"
         );
         eprintln!(
-            "       contable ctarea07 STATES JOURNAL ACCOUNTS AREAS ANNEXES DOCUMENT_TYPES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas [COST_CENTERS|-] [--annex-type TYPE] [--account-range START END]"
+            "       contable ctarea07 STATES JOURNAL ACCOUNTS AREAS ANNEXES DOCUMENT_TYPES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas [COST_CENTERS|-] [--annex-type TYPE] [--account-range START END] [--exercise YYYY]"
         );
         eprintln!(
             "       contable ctarea08 JOURNAL ACCOUNTS AREAS DATE_START DATE_END AREA_START AREA_END MN|US"
