@@ -24,6 +24,7 @@ fn run_opening(
         .arg(prior_rates)
         .arg(current_periods)
         .arg(current_accounts)
+        .arg(prior_journal.with_file_name("closing.csv"))
         .arg(date)
         .output()
         .unwrap()
@@ -51,6 +52,7 @@ fn run_opening_generation(
         .arg(prior_rates)
         .arg(current_periods)
         .arg(current_accounts)
+        .arg(prior_journal.with_file_name("closing.csv"))
         .args([date, currency])
         .args(["-", "--references"])
         .arg(prior_annexes)
@@ -77,6 +79,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     let prior_rates = dir.join("prior-rates.csv");
     let current_periods = dir.join("current-periods.csv");
     let current_accounts = dir.join("current-accounts.csv");
+    let closing_rules = dir.join("closing.csv");
     fs::write(&prior_periods, "month,status\n").unwrap();
     fs::write(
         &prior_states,
@@ -108,6 +111,11 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     .unwrap();
     fs::write(&current_periods, "month,status\n").unwrap();
     fs::write(&current_accounts, fs::read(&prior_accounts).unwrap()).unwrap();
+    fs::write(
+        &closing_rules,
+        "sequence,rule,description,voucher,operation,account,target_account\n017,01,Clear balance,017,S,1X,\n",
+    )
+    .unwrap();
     let prior_annexes = dir.join("prior-annexes.csv");
     let prior_document_types = dir.join("prior-document-types.csv");
     fs::write(
@@ -487,6 +495,11 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     let bad_journal = bad_dir.join("prior-journal.csv");
     let bad_rates = bad_dir.join("prior-rates.csv");
     let bad_current_periods = bad_dir.join("current-periods.csv");
+    fs::write(
+        bad_dir.join("closing.csv"),
+        "sequence,rule,description,voucher,operation,account,target_account\n017,01,Clear balance,017,S,1X,\n",
+    )
+    .unwrap();
     fs::write(&bad_periods, "month,status\n").unwrap();
     fs::write(
         &bad_states,
@@ -611,6 +624,7 @@ fn rejects_opening_when_the_prior_year_has_no_journal_entries() {
     let prior_rates = dir.join("prior-rates.csv");
     let current_periods = dir.join("current-periods.csv");
     let current_accounts = dir.join("current-accounts.csv");
+    let closing_rules = dir.join("closing.csv");
     fs::write(&prior_periods, "month,status\n2024-12,D\n").unwrap();
     fs::write(
         &prior_states,
@@ -626,6 +640,11 @@ fn rejects_opening_when_the_prior_year_has_no_journal_entries() {
     fs::write(&prior_rates, "date,currency,buy,sell\n").unwrap();
     fs::write(&current_periods, "month,status\n").unwrap();
     fs::write(&current_accounts, "code,name,type\n101,Cash,A\n").unwrap();
+    fs::write(
+        &closing_rules,
+        "sequence,rule,description,voucher,operation,account,target_account\n017,01,Clear balance,017,S,1X,\n",
+    )
+    .unwrap();
 
     let result = run_opening(
         &prior_periods,
