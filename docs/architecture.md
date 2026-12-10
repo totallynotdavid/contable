@@ -848,6 +848,8 @@ The native inputs cannot prove that the legacy final closing voucher was left
 unprocessed.
 [centros_costo.rs](../src/contabilidad/centros_costo.rs) owns the `code,name`
 cost-center CSV and checks journal and transfer-table references before deletion.
+CTCOST report modules omit journal rows marked `_deleted=true` from workpaper
+aggregation.
 [ctcost05.rs](../src/contabilidad/ctcost05.rs) validates a consolidated month,
 currency, and inclusive center range, then separates prior movement in the
 selected year, selected-month movement, and current-year movement by center.
