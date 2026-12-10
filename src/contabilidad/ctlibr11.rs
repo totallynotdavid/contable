@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, comprobantes},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -383,9 +383,13 @@ fn select_movements(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let memo = optional_column(&headers, "memo")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let movement_date = &row[date];
         if !comprobantes::valid_date(movement_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
@@ -461,10 +465,14 @@ fn load_contra_totals(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<String, (i128, i128)>::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let movement_date = &row[date];
         if !comprobantes::valid_date(movement_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
