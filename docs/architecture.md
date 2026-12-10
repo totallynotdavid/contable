@@ -949,7 +949,8 @@ accounts used in the special area-cost reports.
 selected Table General or all active rows from a CTG export as CSV, preserving
 source order. [tablas-generales.typ](../reports/tablas-generales.typ) renders
 the selected catalog as a readable PDF; print, screen, and text layout parity
-remain unverified.
+remain unverified. The sample menu names this workflow `CTTABL03`;
+[cttabl03.rs](../src/contabilidad/cttabl03.rs) and its CLI alias use that name.
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields.
