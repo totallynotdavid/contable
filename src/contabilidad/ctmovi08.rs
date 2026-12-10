@@ -1,4 +1,4 @@
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{cents, column, journal_row_is_deleted, money};
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
@@ -79,6 +79,7 @@ pub fn emitir(
     let amount = column(&headers, "amount")?;
     let sequence = optional_column(&headers, "sequence");
     let memo = optional_column(&headers, "memo").or_else(|| optional_column(&headers, "glosa"));
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut details: BTreeMap<VoucherKey, Vec<Detalle>> = BTreeMap::new();
     let mut currencies: BTreeMap<VoucherKey, BTreeSet<String>> = BTreeMap::new();
     let mut line_numbers: BTreeMap<VoucherKey, usize> = BTreeMap::new();
@@ -87,6 +88,9 @@ pub fn emitir(
         let row = row?;
         if row.len() != headers.len() {
             return Err(format!("row {}: wrong number of columns", index + 2).into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
         }
         let key = (
             row[subjournal_column].to_owned(),

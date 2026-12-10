@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, comprobantes, consolidacion, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -1024,9 +1024,13 @@ fn cargar(
     let reference_2_date = headers
         .iter()
         .position(|header| header == "document_reference_2_date");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut documents = DocumentTotals::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         if &row[date] > cutoff {
             continue;
         }
