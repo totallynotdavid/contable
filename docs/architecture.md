@@ -300,14 +300,16 @@ output parity remain unverified. [ctmovi45.rs](../src/contabilidad/ctmovi45.rs)
 implements a partial §5.4 cash-purchase flow: purchase-register documents,
 separate unaffected-account postings, cash IGV and perception postings,
 cancellation and extra journal lines. It converts each purchase document's
-taxable, unaffected, IGV, and perception amounts from its document currency to
-the voucher currency using the shared M/V/C/F converter. The journal extension
-retains source currency and applied conversion metadata; register amounts use
-voucher currency. Extra detail rows retain manual-supplied tax rate and base in
-purchase metadata, while their rate code uses the shared Table 28/29 validator.
-It uses the shared purchase-line validator and still rejects mixed document
-sides in one voucher. The detraction amount formula/posting, exact conversion
-rounding, and legacy output parity remain unverified.
+taxable, unaffected, IGV, perception, ICBPER, and other-tax amounts from its
+document currency to the voucher currency using the shared M/V/C/F converter.
+The journal extension retains supplier, source currency, and applied conversion
+metadata; register amounts use voucher currency. Extra detail rows retain
+manual-supplied tax rate and base in purchase metadata, while their rate code
+uses the shared Table 28/29 and purchase-line validators. Cash ICBPER and
+other-tax amounts post to selected accounts and CTREGC27 reports their sum as
+`other_taxes_amount`. The recovered form has no cash-purchase
+detraction fields. Mixed document sides, exact tax and conversion parity, and
+legacy output remain unverified.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
 warehouse-entry accounting path. It filters selected warehouse PE item rows by
 supplier and inclusive PE-date range, then delegates purchase, tax, account,
@@ -341,6 +343,8 @@ It excludes SUNAT document type 02, groups other documents by provider,
 currency, PDB destination, and external-purchase flag, and emits provider
 consistency flags from optional CAO data. It flags each missing required name
 field and keeps MN and US totals separate.
+The workpaper includes taxable base, unaffected base, IGV, ISC, perception,
+other taxes, and total as distinct amounts in detail and supplier summaries.
 Recovered `FRefresca` builds the purchase grid from RUC, subjournal, voucher,
 voucher date, document, document date, currency, taxable base, and unaffected
 base fields (`decompiled.vb:544045–544090`). `FREPPDT01` checks the person

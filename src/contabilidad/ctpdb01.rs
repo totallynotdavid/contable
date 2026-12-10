@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-const HEADERS: [&str; 33] = [
+const HEADERS: [&str; 34] = [
     "record_type",
     "parity",
     "period",
@@ -38,6 +38,7 @@ const HEADERS: [&str; 33] = [
     "PNSDOC",
     "identity_status",
     "review_status",
+    "other_taxes_amount",
 ];
 
 const PROVIDER: usize = 10;
@@ -86,6 +87,7 @@ const PNSN: usize = 29;
 const PNSDOC: usize = 30;
 const IDENTITY_STATUS: usize = 31;
 const REVIEW_STATUS: usize = 32;
+const OUT_OTHER_TAXES: usize = 33;
 
 type GroupKey = (String, String, String, String);
 
@@ -97,6 +99,7 @@ struct Totals {
     igv: i128,
     isc: i128,
     perception: i128,
+    other_taxes: i128,
     total: i128,
 }
 
@@ -119,6 +122,10 @@ impl Totals {
             &row[PERCEPTION_AMOUNT],
             "perception_amount",
         )?;
+        self.other_taxes = self
+            .other_taxes
+            .checked_add(optional_cents(&row[ctregc22::OTHER_TAXES_AMOUNT])?)
+            .ok_or("other_taxes_amount total overflows")?;
         self.total = add_amount(self.total, &row[TOTAL_AMOUNT], "total_amount")?;
         Ok(())
     }
@@ -293,6 +300,7 @@ pub fn emitir(
                 .map_err(|error| format!("purchase archive row {row_number}: {name}: {error}"))?;
             detail[output] = money(value);
         }
+        detail[OUT_OTHER_TAXES] = money(optional_cents(&row[ctregc22::OTHER_TAXES_AMOUNT])?);
         if sunat_type != "02" && !sunat_type.is_empty() {
             let key = (
                 provider.to_owned(),
@@ -368,6 +376,7 @@ pub fn emitir(
         row[OUT_ISC] = money(group.totals.isc);
         row[OUT_PERCEPTION] = money(group.totals.perception);
         row[OUT_TOTAL] = money(group.totals.total);
+        row[OUT_OTHER_TAXES] = money(group.totals.other_taxes);
         row[DOCUMENT_COUNT] = group.totals.documents.to_string();
         writer.write_record(row)?;
     }
@@ -444,4 +453,12 @@ fn add_amount(total: i128, value: &str, label: &str) -> Result<i128, Box<dyn Err
     total
         .checked_add(cents(value).map_err(|error| format!("{label}: {error}"))?)
         .ok_or_else(|| format!("{label} total overflows").into())
+}
+
+fn optional_cents(value: &str) -> Result<i128, Box<dyn Error>> {
+    if value.trim().is_empty() {
+        Ok(0)
+    } else {
+        cents(value).map_err(|error| error.into())
+    }
 }

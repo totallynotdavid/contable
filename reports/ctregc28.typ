@@ -33,7 +33,8 @@
 #let unaffected-base-index = index("unaffected_base")
 #let igv-index = index("igv_amount")
 #let isc-index = index("isc_amount")
-#let other-tax-index = index("perception_amount")
+#let perception-index = index("perception_amount")
+#let other-tax-index = index("other_taxes_amount")
 #let total-index = index("total_amount")
 #let records = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
@@ -67,7 +68,7 @@
   if row.at(provider-index) == "" or row.at(document-type-index) == "" or row.at(document-number-index) == "" {
     panic("Purchase provider and document identity are required")
   }
-  for index in (taxable-base-index, unaffected-base-index, igv-index, isc-index, other-tax-index, total-index) {
+  for index in (taxable-base-index, unaffected-base-index, igv-index, isc-index, perception-index, other-tax-index, total-index) {
     if row.at(index).match(amount-pattern) == none { panic("Invalid purchase amount") }
   }
   if row.at(reclassification-status-index) == "ingresado" {
@@ -87,13 +88,13 @@
   align(center)[No hay compras registradas para el mes y moneda seleccionados.]
 } else {
   table(
-    columns: (0.82in, 0.57in, 0.57in, 0.32in, 0.77in, 0.72in, 1.35fr, 0.72in, 0.29in, 0.72in, 0.72in, 0.58in, 0.52in, 0.62in, 0.72in, 0.82in),
-    align: (left, center, center, center, left, left, left, left, center, right, right, right, right, right, right, right),
+    columns: (0.82in, 0.57in, 0.57in, 0.32in, 0.77in, 0.72in, 1.35fr, 0.72in, 0.29in, 0.72in, 0.72in, 0.58in, 0.52in, 0.62in, 0.62in, 0.72in, 0.82in),
+    align: (left, center, center, center, left, left, left, left, center, right, right, right, right, right, right, right, right),
     stroke: none,
     inset: (x: 2pt, y: 2pt),
     table.header(repeat: true,
       [*Grupo*], [*Emisión*], [*Vence*], [*TD*], [*Documento*], [*RUC*], [*Proveedor*],
-      [*Subd./Comp.*], [*Col.*], [*Base gravada*], [*Inafecto*], [*IGV*], [*ISC*], [*Otros*], [*Total*], [*Reclasif.*],
+      [*Subd./Comp.*], [*Col.*], [*Base gravada*], [*Inafecto*], [*IGV*], [*ISC*], [*Percepción*], [*Otros*], [*Total*], [*Reclasif.*],
     ),
     ..purchases.map(row => (
       if (order == "1" or order == "6") and row.at(break-index) == "S" {
@@ -111,6 +112,7 @@
       row.at(unaffected-base-index),
       row.at(igv-index),
       row.at(isc-index),
+      row.at(perception-index),
       row.at(other-tax-index),
       row.at(total-index),
       if row.at(reclassification-status-index) == "ingresado" { row.at(reclassification-index) } else { [—] },
@@ -121,6 +123,7 @@
     total.at(unaffected-base-index),
     total.at(igv-index),
     total.at(isc-index),
+    total.at(perception-index),
     total.at(other-tax-index),
     total.at(total-index),
     if total.at(reclassification-index) == "" { [—] } else { total.at(reclassification-index) },

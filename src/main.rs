@@ -4290,13 +4290,17 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi45::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count) if command == "generar" && matches!(count, 18 | 19 | 20) => {
+        (Some(command), count) if command == "generar" && matches!(count, 18 | 19 | 20 | 21) => {
             let rates_path = args
                 .get(18)
                 .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
                 .map(Path::new);
             let general_tables_path = args
                 .get(19)
+                .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
+                .map(Path::new);
+            let other_tax_accounts_path = args
+                .get(20)
                 .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
                 .map(Path::new);
             ctmovi45::generar(
@@ -4317,6 +4321,7 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[17]),
                 rates_path,
                 general_tables_path,
+                other_tax_accounts_path,
                 io::stdout().lock(),
             )
         }
@@ -4324,7 +4329,7 @@ fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-]";
+const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-]";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE)";
 const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
