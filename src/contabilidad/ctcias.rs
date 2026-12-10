@@ -1,5 +1,5 @@
 use csv::{ReaderBuilder, Writer};
-use std::{collections::HashSet, error::Error, io::Write, path::Path};
+use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 
 const HEADERS: [&str; 12] = [
     "company_code",
@@ -139,6 +139,37 @@ fn validate_sources(rows: &[Row]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn validate_account_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    for field in ["code", "name", "type"] {
+        if !headers.iter().any(|header| header == field) {
+            return Err(format!("account CSV is missing {field}").into());
+        }
+    }
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "account row {} has {} columns; expected {}",
+                index + 2,
+                row.len(),
+                headers.len()
+            )
+            .into());
+        }
+    }
+    crate::contabilidad::plan_de_cuentas::load_account_settings(data)?;
+    Ok(())
+}
+
 fn write(rows: &[Row], mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = Writer::from_writer(&mut out);
     writer.write_record(HEADERS)?;
@@ -231,4 +262,66 @@ pub fn nuevo_ejercicio(
     }
     row[2] = exercise.to_owned();
     write(&rows, out)
+}
+
+pub fn preparar_plan(
+    path: &Path,
+    code: &str,
+    source_accounts: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let rows = read(path)?;
+    let row = rows
+        .iter()
+        .find(|row| row[0] == code)
+        .ok_or_else(|| format!("company {code} was not found"))?;
+    match row[9].as_str() {
+        "new" => {
+            if source_accounts.is_some() {
+                return Err("new chart setup does not accept a source chart".into());
+            }
+            let mut writer = csv::Writer::from_writer(&mut out);
+            writer.write_record(["code", "name", "type"])?;
+            writer.flush()?;
+        }
+        "copy" => {
+            let source_accounts =
+                source_accounts.ok_or("copy chart setup requires SOURCE_ACCOUNTS.csv")?;
+            let data = fs::read(source_accounts)?;
+            validate_account_csv(&data)?;
+            out.write_all(&data)?;
+        }
+        "shared" => {
+            return Err(format!(
+                "company {code} shares its chart with {}; use that company's account CSV directly",
+                row[10]
+            )
+            .into());
+        }
+        "pcge2011" => {
+            return Err("the PCGE 2011 account preset is not available as native data".into());
+        }
+        _ => return Err("company has an invalid chart-plan mode".into()),
+    }
+    Ok(())
+}
+
+pub fn migrar_anexos(
+    path: &Path,
+    code: &str,
+    source_annexes: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let rows = read(path)?;
+    let row = rows
+        .iter()
+        .find(|row| row[0] == code)
+        .ok_or_else(|| format!("company {code} was not found"))?;
+    if row[9] != "copy" || row[11] != "S" {
+        return Err("annex migration requires copy mode with migrate_annexes=S".into());
+    }
+    let data = fs::read(source_annexes)?;
+    crate::contabilidad::anexos::load_keys(&data)?;
+    out.write_all(&data)?;
+    Ok(())
 }
