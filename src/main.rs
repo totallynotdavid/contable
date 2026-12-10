@@ -4194,6 +4194,7 @@ fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-]";
 
 const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
+const CTMOVI28_USAGE: &str = "contable ctmovi28 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 
 fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovf09;
@@ -8744,6 +8745,18 @@ fn main() {
             &args[9].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 10 && args[1] == "ctmovi28" {
+        contabilidad::ctmovi28::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctmovi09" {
         ejecutar_ctmovi09(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi38" {
@@ -9052,6 +9065,7 @@ fn main() {
         eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {CTMOVI08_USAGE}");
+        eprintln!("       {CTMOVI28_USAGE}");
         eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");

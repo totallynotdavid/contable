@@ -4947,6 +4947,14 @@ source-currency marker or detail sequence, so the report shows the persisted MN
 and US rows separately and does not infer paired amounts. Its layout and output
 parity with CONCAR remain unverified.
 
+The sample menu's legacy name for this report is `CTMOVI28`. The equivalent
+module command accepts the same arguments:
+
+```sh
+contable ctmovi28 states.csv journal.csv 01 000001 999999 3 completa 40 \
+  > voucher-bimoneda.csv
+```
+
 Emit a conditional voucher report in the voucher's source currency:
 
 ```sh
