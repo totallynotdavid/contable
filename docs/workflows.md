@@ -6730,21 +6730,27 @@ contable comprobantes registrar-auto \
 
 The command checks the same prerequisites as `validar`, then derives balances
 for the selected currencies from finalized prior-year journal rows. It emits
-balance accounts (`A` and `P`) as a voucher template. Rows with the same
-account and reference details are netted. MN and US balances are kept separate
-and checked independently. If one account has opposite debit/credit balances
-across the two currencies, the template writes separate lines so each line has
-one side. The date is the opening date; the subjournal is `00` in January and
-`92` in another month. The voucher number is `AUTO`; `registrar-auto` assigns
-one number to both currencies and writes one pending voucher. A mode with no
-nonzero balances in its selected currencies produces an error. The template keeps
-the journal's account, cost-center, annex, and document fields so the normal
-registration checks still apply.
+balance accounts (`A` and `P`) as a voucher template. The grouping follows the
+account's configured balance level: level 1 by account, level 2 by account and
+annex, and level 3 by account, annex, document type, and document number
+(manual §4.1.1, pp.20–21; recovered CTMOVI25 and `A1CUENTA+A1CODANE+A1TIPDOC+A1NUMDOC`
+key). Required cost-center, area, due-date, document-reference, and payment
+method fields remain separate posting dimensions so registration can validate
+them. Optional detail fields are retained when their values agree within a
+group and blanked when they conflict. MN and US balances are kept separate and
+checked independently. If one account has opposite debit/credit balances across
+the two currencies, the template writes separate lines so each line has one
+side. The date is the opening date; the subjournal is `00` in January and `92`
+in another month. The voucher number is `AUTO`; `registrar-auto` assigns one
+number to both currencies and writes one pending voucher. A mode with no
+nonzero balances in its selected currencies produces an error.
 
 The native inputs do not identify whether the legacy final closing voucher 17
 was processed, so the command cannot confirm that it remains unprocessed. The
 manual requires the same plan of accounts in both years; the command compares
-account codes, not names or settings. Legacy output parity remains unverified.
+account codes, not names or settings. The recovered opening entry confirms the
+configured balance-level branches, but ancillary-field resolution and exact
+generated line layout remain unverified against populated legacy output.
 
 ## Prepare electronic book workpapers
 
