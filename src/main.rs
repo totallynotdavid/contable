@@ -9287,6 +9287,10 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctcoa02" {
+        contabilidad::ctcoa02::ejecutar(&args)
+    } else if args.len() >= 3 && args[1] == "ctcoa03" {
+        contabilidad::ctcoa03::ejecutar(&args)
     } else if args.len() == 6 && args[1] == "ctregc34" {
         contabilidad::ctregc34::emitir(
             Path::new(&args[2]),
@@ -9545,6 +9549,12 @@ fn main() {
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
+        eprintln!(
+            "       contable ctcoa02 inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
+        );
+        eprintln!(
+            "       contable ctcoa03 inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
+        );
         eprintln!("       {DAOT_COMPRAS_USAGE}");
         eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
