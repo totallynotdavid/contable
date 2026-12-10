@@ -305,6 +305,7 @@ fn load_movements(
     let due_date = optional_column(&headers, "due_date");
     let movement_glosa =
         optional_column(&headers, "memo").or_else(|| optional_column(&headers, "glosa"));
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     if selection.glosa_mode == "movimiento" && movement_glosa.is_none() {
         return Err("journal CSV needs memo or glosa for movement glosa".into());
     }
@@ -314,6 +315,9 @@ fn load_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let source_row = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, source_row)? {
+            continue;
+        }
         let account_code = row[account].trim();
         if account_code < selection.account_start || account_code > selection.account_end {
             continue;

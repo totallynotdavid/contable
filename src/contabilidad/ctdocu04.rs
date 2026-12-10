@@ -368,6 +368,7 @@ fn load_movements(
     let area = optional_column(&headers, "area");
     let movement_glosa =
         optional_column(&headers, "memo").or_else(|| optional_column(&headers, "glosa"));
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex_start = normalize_bound(selection.annex_start);
     let annex_end = normalize_bound(selection.annex_end);
     let mut openings = BTreeMap::<GroupKey, Totals>::new();
@@ -376,6 +377,9 @@ fn load_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let source_row = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, source_row)? {
+            continue;
+        }
         let account_code = row[account].trim();
         if account_code < selection.account_start || account_code > selection.account_end {
             continue;
