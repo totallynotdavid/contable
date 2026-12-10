@@ -1602,7 +1602,8 @@ remain unverified.
 [ctlibr11.rs](../src/contabilidad/ctlibr11.rs) validates the selected
 consolidated month, accumulates prior class-10 journal lines as each account's
 opening balance, and emits current-month movements, running balances, and
-account totals. Its optional contra-account summary groups non-class-10 lines
+account totals. It omits `_deleted=true` rows from opening balances, movements,
+and its optional contra-account summary. That summary groups non-class-10 lines
 from vouchers with selected cash movements.
 [ctlibr11.typ](../reports/ctlibr11.typ) renders the partial workpaper.
 [ctple11.rs](../src/contabilidad/ctple11.rs) converts its movements to the 19
@@ -1617,7 +1618,8 @@ the bank-account catalog and reuses CTLIBR11's consolidated-month balances for
 its linked class-10 ledger account. It adds the bank header, payment method,
 bank reference, related accounts, and available counterparty identity from
 the journal and annex catalog. It rejects bank-account records that share a
-ledger account and currency because journal rows cannot distinguish them.
+ledger account and currency because journal rows cannot distinguish them. It
+omits `_deleted=true` rows from movement enrichment.
 [ctlibr12.typ](../reports/ctlibr12.typ) renders the partial current-account
 workpaper. [ctple12.rs](../src/contabilidad/ctple12.rs) converts its movements
 to the 15 required Format 1.2 fields. A row-numbered CSV mapping supplies each
