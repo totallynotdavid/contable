@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::comprobantes,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -101,10 +101,14 @@ pub fn emitir(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     let mut activity = BTreeMap::<String, [MonthAmounts; 12]>::new();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let date_value = row[date].trim();
         if !comprobantes::valid_date(date_value) {
             return Err(format!("journal row {} has an invalid date", index + 2).into());
