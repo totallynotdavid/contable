@@ -84,9 +84,10 @@ pub(crate) const REGISTER_COLUMNS: [&str; 33] = [
     "pdb_destination",
     "other_taxes_amount",
 ];
-const OPTIONAL_JOURNAL_COLUMNS: [&str; 2] = [
+const OPTIONAL_JOURNAL_COLUMNS: [&str; 3] = [
     "cash_purchase_icbper_amount",
     "cash_purchase_other_tax_amount",
+    "cash_purchase_provider",
 ];
 
 type Indexes = HashMap<&'static str, usize>;
@@ -484,7 +485,12 @@ impl Compra {
         if !matches!(&row[indexes["currency"]], "MN" | "US") {
             return Err(format!("row {row_number}: currency must be MN or US").into());
         }
-        let provider = row[indexes["annex"]].to_owned();
+        let provider = indexes
+            .get("cash_purchase_provider")
+            .map(|index| &row[*index])
+            .filter(|provider| !provider.is_empty())
+            .unwrap_or_else(|| &row[indexes["annex"]])
+            .to_owned();
         let document_type = nonempty_or(
             &row[indexes["purchase_document_type"]],
             &row[indexes["document_type"]],

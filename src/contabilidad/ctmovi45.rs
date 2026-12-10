@@ -115,7 +115,7 @@ const DETAIL_TAX_HEADERS: [&str; 19] = [
     "tax_rate",
     "tax_base",
 ];
-const CASH_PURCHASE_FIELDS: [&str; 15] = [
+const CASH_PURCHASE_FIELDS: [&str; 16] = [
     "cash_purchase_register_column",
     "cash_purchase_taxable_base",
     "cash_purchase_unaffected_base",
@@ -131,7 +131,9 @@ const CASH_PURCHASE_FIELDS: [&str; 15] = [
     "cash_purchase_rate_selection",
     "cash_purchase_icbper_amount",
     "cash_purchase_other_tax_amount",
+    "cash_purchase_provider",
 ];
+const LEGACY_CASH_PURCHASE_FIELD_COUNT: usize = 13;
 
 type Row = HashMap<String, String>;
 
@@ -284,17 +286,24 @@ pub fn generar(
     }
 
     let mut journal_reader = csv::Reader::from_path(journal_path)?;
-    let journal_headers = journal_reader.headers()?.clone();
+    let mut journal_headers = journal_reader.headers()?.clone();
     let mut journal_columns = HashMap::new();
     for (index, name) in journal_headers.iter().enumerate() {
         if name.is_empty() || journal_columns.insert(name.to_owned(), index).is_some() {
             return Err("journal has empty or duplicate columns".into());
         }
     }
-    for field in CASH_PURCHASE_FIELDS {
+    for field in &CASH_PURCHASE_FIELDS[..LEGACY_CASH_PURCHASE_FIELD_COUNT] {
         column(&journal_headers, field).map_err(|_| {
             format!("journal is missing {field}; run ctmovi45 preparar-journal first")
         })?;
+    }
+    for field in &CASH_PURCHASE_FIELDS[LEGACY_CASH_PURCHASE_FIELD_COUNT..] {
+        if !journal_columns.contains_key(*field) {
+            let index = journal_headers.len();
+            journal_headers.push_field(field);
+            journal_columns.insert((*field).to_owned(), index);
+        }
     }
     for field in [
         "date",
@@ -1196,6 +1205,7 @@ fn cash_purchase_fields(purchase: &Row, subtotal: i128) -> Result<Vec<String>, B
             &purchase["other_tax_amount"],
             "other_tax_amount",
         )?),
+        purchase["provider"].clone(),
     ]
     .into())
 }
