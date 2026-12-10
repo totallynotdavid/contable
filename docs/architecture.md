@@ -205,13 +205,13 @@ balances, with an explicit accounting cutoff and filters for portfolio, annex
 type, annex range, and due-date range. The account mapping reuses Table 94's
 receivable/payable lists.
 [estado_cuenta_documento.rs](../src/contabilidad/estado_cuenta_documento.rs)
-builds the §8.4.6 statement from finalized voucher rows. It validates voucher
-hashes, joins account and annex names with Table 06 document names, then filters
-by document, account, annex, and voucher-date ranges. It keeps debit and credit
-amounts separate by currency and selects either voucher descriptions or
-movement memos for the glosa. It can emit per-document totals; it does not
-convert currencies. The date field and report layout remain unverified against
-legacy output.
+builds the §8.4.6 statement from finalized voucher rows. It validates hashes
+against raw finalized rows, then filters by document, account, annex, and
+voucher-date ranges. It omits `_deleted=true` rows from report details and
+totals and keeps debit and credit amounts separate by currency. The glosa comes
+from voucher descriptions or movement memos. It can emit per-document totals
+and does not convert currencies. The date field and report layout remain
+unverified against legacy output.
 [ctanac03.rs](../src/contabilidad/ctanac03.rs) builds the §8.4.5 bimonetary
 account statement by annex. It filters finalized voucher rows by annex type,
 annex-code range, and voucher-date range, then groups movements and native
@@ -1270,7 +1270,8 @@ It checks consolidation month by month. The
 calculation, and comparative layout as unverified.
 [ctdocu13.rs](../src/contabilidad/ctdocu13.rs) checks the selected month through
 the balance workpaper, then emits the chosen subjournal and voucher range with
-account names, movement references, MN/US amounts, and voucher totals. Its
+account names, movement references, MN/US amounts, and voucher totals. It omits
+`_deleted=true` rows from movement and voucher totals. Its
 [Typst report](../reports/ctdocu13.typ) applies the selected line spacing and
 marks the unverified currency and presentation choices as partial.
 [ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
