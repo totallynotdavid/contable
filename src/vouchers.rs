@@ -123,6 +123,19 @@ pub(crate) fn deleted(value: &str) -> Result<bool, Box<dyn Error>> {
         _ => Err("invalid _deleted value".into()),
     }
 }
+pub(crate) fn journal_row_is_deleted(
+    row: &csv::StringRecord,
+    deleted_column: Option<usize>,
+    row_number: usize,
+) -> Result<bool, Box<dyn Error>> {
+    let Some(column) = deleted_column else {
+        return Ok(false);
+    };
+    let value = row
+        .get(column)
+        .ok_or_else(|| format!("row {row_number}: missing _deleted value"))?;
+    deleted(value).map_err(|error| format!("row {row_number}: {error}").into())
+}
 pub(crate) fn cents(value: &str) -> Result<i128, &'static str> {
     let (negative, unsigned) = match value.strip_prefix('-') {
         Some(s) => (true, s),

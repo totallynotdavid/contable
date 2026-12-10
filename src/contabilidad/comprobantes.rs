@@ -167,13 +167,11 @@ fn validate_account_entries(
     let account = column(&headers, "account")?;
     let cost_center = headers.iter().position(|name| name == "cost_center");
     let area = headers.iter().position(|name| name == "area");
-    let is_deleted = headers.iter().position(|name| name == "_deleted");
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     for (i, row) in reader.records().enumerate() {
         let row = row?;
-        if let Some(index) = is_deleted {
-            if vouchers::deleted(&row[index]).map_err(|error| format!("row {}: {error}", i + 2))? {
-                continue;
-            }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, i + 2)? {
+            continue;
         }
         let code = &row[account];
         let settings = accounts_by_code.get(code);
@@ -262,7 +260,7 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     .iter()
     .map(|name| column(&headers, name))
     .collect::<Result<_, _>>()?;
-    let is_deleted = headers.iter().position(|name| name == "_deleted");
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     let area = headers.iter().position(|name| name == "area");
     let mut out = csv::Writer::from_writer(Vec::new());
     out.write_record([
@@ -271,10 +269,8 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     let mut dates = HashMap::new();
     for (i, row) in reader.records().enumerate() {
         let row = row?;
-        if let Some(index) = is_deleted {
-            if vouchers::deleted(&row[index]).map_err(|error| format!("row {}: {error}", i + 2))? {
-                continue;
-            }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, i + 2)? {
+            continue;
         }
         let date = &row[cols[0]];
         if !valid_date(date) {

@@ -302,6 +302,7 @@ pub fn generar_diferencia(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex = headers.iter().position(|header| header == "annex");
     let reference_annex = headers
         .iter()
@@ -323,8 +324,11 @@ pub fn generar_diferencia(
         .position(|header| header == "document_reference_2_date");
     let mut balances = BTreeMap::<CandidateKey, [i128; 2]>::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if crate::vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         if &row[date][..7] > month {
             continue;
         }

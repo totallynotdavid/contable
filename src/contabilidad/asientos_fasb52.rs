@@ -867,6 +867,7 @@ fn write_fasb52_posting_row<W: Write>(
             "date" => date.to_owned(),
             "subjournal" => subjournal.to_owned(),
             "voucher" => voucher.to_owned(),
+            "_deleted" => "false".to_owned(),
             "account" => account.to_owned(),
             "side" => side.to_owned(),
             "mn_amount" if currency == "MN" => money(amount),
