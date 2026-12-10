@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, comprobantes, consolidacion, periodos, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -269,6 +269,7 @@ fn collect_balances(
         .iter()
         .position(|header| header == "document_number");
     let document_date = headers.iter().position(|header| header == "document_date");
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     let selected_year = &selection.month[..4];
     let mut balances = BTreeMap::<String, AccountBalance>::new();
 
@@ -278,6 +279,9 @@ fn collect_balances(
             return Err(
                 format!("journal row {} has the wrong number of columns", index + 2).into(),
             );
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
         }
         let row_date = row[date].trim();
         if !comprobantes::valid_date(row_date) {
