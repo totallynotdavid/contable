@@ -3263,6 +3263,27 @@ that includes their original reconciliation month, statement and item. The
 identifier remains stable while the item stays pending; source statement items
 must not begin with `CF:`. Pending accounting rows retain their original
 voucher date and key. A definitive run reads the same history automatically.
+
+The reconciliation process also accepts these menu names:
+
+- `CTCONP01` (`ctconp01`): accumulate bank movements.
+- `CTCONP02` (`ctconp02 consultar`): query reconciliation control.
+- `CTCONP03` (`ctconp03 corregir`): correct an accumulated movement.
+- `CTCONP04` (`ctconp04 comparar` or `definitivo`): compare or finalize a
+  statement.
+- `CTCONP05` (`ctconp05 desconciliar`): undo a definitive run.
+- `CTCONP06` (`ctconp06 comparar`): compare with manual pairs.
+- `CTCONP07` (`ctconp07 eliminar`): remove one month's accumulated rows.
+- `CTCONP08` (`ctconp08 listar`, `agregar`, `modificar`, or `eliminar`):
+  maintain initial entries.
+- `CTCONP09` (`ctconp09 carga-inicial`, `pendientes`, `estado-cuenta`, or
+  `manuales`): emit document reports.
+
+Each alias takes the file paths and filters used by its corresponding workflow
+above. `ctconp06 comparar` requires a manual-pairs CSV and emits the same
+preview as `ctconp04 comparar`; it does not write definitive history. These
+routes expose the menu names, while legacy screen state and output parity remain
+unverified.
 The history does not store currency, so carry-forward assumes each bank account
 keeps the same currency. Initial pending entries seed the first comparison as
 described above. Table 16 category assignment is not integrated into the

@@ -44,6 +44,12 @@ owns statement headers, movements, queries, lists, and detail reports. Its
 statement registration, consultation, relation, printing, and movement-status
 correction entries to the shared implementation.
 
+[conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
+through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the
+menu-named reconciliation process paths. They delegate accumulation, control
+lookup, movement correction, comparison, undo, manual matching, initial-entry
+maintenance, and document reports to the modules that own those workflows.
+
 [comprobantes_bancos.rs](../src/contabilidad/comprobantes_bancos.rs) imports
 legacy CBC movement setup and CBD account lines to separate CSV files. It
 maintains the native rows, validates Table 15 types, detail sequences, chart
