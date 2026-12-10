@@ -9291,6 +9291,8 @@ fn main() {
         contabilidad::ctcoa02::ejecutar(&args)
     } else if args.len() >= 3 && args[1] == "ctcoa03" {
         contabilidad::ctcoa03::ejecutar(&args)
+    } else if args.len() >= 2 && args[1] == "ctcoa04" {
+        contabilidad::ctcoa04::ejecutar(&args)
     } else if args.len() == 6 && args[1] == "ctregc34" {
         contabilidad::ctregc34::emitir(
             Path::new(&args[2]),
@@ -9555,6 +9557,7 @@ fn main() {
         eprintln!(
             "       contable ctcoa03 inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
         );
+        eprintln!("       contable ctcoa04 X58CPCOA.csv");
         eprintln!("       {DAOT_COMPRAS_USAGE}");
         eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
