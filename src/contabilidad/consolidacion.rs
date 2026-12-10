@@ -398,7 +398,7 @@ pub fn ejecutar_con_transferencias(
     transfers: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    ejecutar_con_parametros_generales(
+    ejecutar_con_transferencias_distribucion(
         periods,
         states,
         journal,
@@ -411,13 +411,13 @@ pub fn ejecutar_con_transferencias(
         annexes,
         document_types,
         transfers,
-        None,
+        false,
         out,
     )
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn ejecutar_con_parametros_generales(
+pub fn ejecutar_con_transferencias_distribucion(
     periods: &Path,
     states: &Path,
     journal: &Path,
@@ -430,7 +430,7 @@ pub fn ejecutar_con_parametros_generales(
     annexes: Option<&Path>,
     document_types: Option<&Path>,
     transfers: Option<&Path>,
-    general_tables: Option<&Path>,
+    distribution_enabled: bool,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let status = match kind {
@@ -457,14 +457,6 @@ pub fn ejecutar_con_parametros_generales(
     let account_data = fs::read(accounts)?;
     let transfer_data = transfers.map(fs::read).transpose()?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
-    let distribution_enabled = if transfer_data.is_some() {
-        general_tables
-            .map(|path| crate::contabilidad::parametros_generales::habilitado(path, "PUDISCOS"))
-            .transpose()?
-            .unwrap_or(false)
-    } else {
-        false
-    };
     let (journal_output, fixed_count, transfer_count) = apply_automatic_postings(
         &original_journal,
         &account_data,

@@ -6514,7 +6514,9 @@ fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
     let annexes = optional_path(args, 12);
     let document_types = optional_path(args, 13);
     if args.len() == 18 {
-        contabilidad::consolidacion::ejecutar_con_parametros_generales(
+        let distribution_enabled =
+            contabilidad::parametros_generales::habilitado(Path::new(&args[17]), "PUDISCOS")?;
+        contabilidad::consolidacion::ejecutar_con_transferencias_distribucion(
             periods,
             states,
             journal,
@@ -6527,7 +6529,7 @@ fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
             annexes,
             document_types,
             Some(Path::new(&args[15])),
-            Some(Path::new(&args[17])),
+            distribution_enabled,
             io::stdout().lock(),
         )
     } else if args.len() == 16 {
