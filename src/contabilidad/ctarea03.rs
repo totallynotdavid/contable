@@ -165,7 +165,7 @@ fn accumulate(
     let mut totals = BTreeMap::<(String, String), Totals>::new();
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let document_date = column(&headers, "document_date")?;
     let area = column(&headers, "area")?;
     let account = column(&headers, "account")?;
     let currency = column(&headers, "currency")?;
@@ -179,9 +179,9 @@ fn accumulate(
         if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
             continue;
         }
-        let row_date = &row[date];
+        let row_date = &row[document_date];
         if !comprobantes::valid_date(row_date) {
-            return Err(format!("row {row_number}: invalid voucher date").into());
+            return Err(format!("row {row_number}: invalid document date").into());
         }
         if &row_date[..4] != &selection.period[..4] || &row_date[5..7] > &selection.period[5..] {
             continue;
