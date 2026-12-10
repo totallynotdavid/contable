@@ -32,7 +32,7 @@
 #align(center)[#text(size: 8pt)[Vista parcial · Manual CONCAR CB §11.7.4]]
 #align(center)[#text(size: 7pt)[El manual marca las opciones de §11.7 como en desuso.]]
 #v(5pt)
-#if invoices.is-empty() {
+#if invoices.len() == 0 {
   align(center)[No hay facturas activas en el archivo.]
 } else {
   table(
