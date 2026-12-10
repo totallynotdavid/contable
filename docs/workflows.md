@@ -5543,11 +5543,10 @@ typst compile --root / --input data=/path/to/cost-register.csv \
 and accounts. Their balance is debit minus credit. `FOR` rubrics evaluate in
 configuration order; references must name earlier rubrics. Formula values use
 fixed-point cents. Multiplication and division round half away from zero to
-cents after each operation. The report reads all journal rows in the selected
-month.
-It does not filter posting status or supply the legacy RUC and company-name
-header. Legacy period, sign, rounding, and presentation rules remain
-unverified.
+cents after each operation. The report reads active journal rows in the selected
+month and skips rows marked `_deleted=true`. It does not filter posting status or
+supply the legacy RUC and company-name header. Legacy period, sign, rounding,
+and presentation rules remain unverified.
 
 Emit the account-register analysis with previous balance and selected-month
 movement:
