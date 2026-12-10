@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, subdiarios},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -118,17 +118,21 @@ pub fn emitir(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut grouped: BTreeMap<(String, String), Totals> = BTreeMap::new();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         if row.get(currency) != Some(selection.currency)
             || row[subjournal] < *selection.subjournal_start
             || row[subjournal] > *selection.subjournal_end
         {
             continue;
         }
-        let row_number = index + 2;
         let subjournal_code = row[subjournal].trim();
         if !valid_codes.contains(subjournal_code) && !subdiarios::is_system_code(subjournal_code) {
             return Err(format!("row {row_number}: unknown subjournal {subjournal_code}").into());
