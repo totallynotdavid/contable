@@ -8,7 +8,8 @@ reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
 codes and balances using integer cents. Rows marked `_deleted=true` are omitted
 from validation and ledger calculations. The same rule applies to period
-discovery, opening and closing balances, and exchange-difference candidates.
+discovery, opening and closing balances, exchange-difference candidates, and
+CTAREA reports.
 Voucher hashes retain every raw detail row, including deletion markers, so a
 post-finalization edit remains detectable. Generated vouchers mark their rows
 active. For account totals,
@@ -922,7 +923,8 @@ parity remain unverified.
 [areas.rs](../src/contabilidad/areas.rs) imports the Table 91 area-group catalog
 and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
 the native area catalog. Cost-area reports load area names through the same
-module, and deletion checks supplied journal references.
+module, and deletion checks supplied journal references. CTAREA reports ignore
+journal rows marked `_deleted=true`.
 [ctarea01.rs](../src/contabilidad/ctarea01.rs) aggregates selected journal
 rows by area and currency, keeps debit and credit totals separate, and writes
 the CSV consumed by [ctarea01.typ](../reports/ctarea01.typ). The manual's
