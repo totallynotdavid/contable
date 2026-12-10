@@ -3549,11 +3549,11 @@ unchanged. Deletion is a native command; the manual's maintenance description
 does not establish legacy deletion behavior. The optional
 `--complementary CAO.csv` import preserves CAO fields as `legacy_cao_*`
 columns and maps `ATIPTRA`, `APATERNO`, `AMATERNO`, `ANOMBRE`, `ADOCIDE`, and
-`ANUMIDE` to the native `person_type`, `paternal_surname`, `maternal_surname`,
-`given_names`, `identity_document_type`, and `identity_document_number`
-columns. The legacy fields remain available for source review. When an older
-annex CSV lacks the native columns, `personas modificar` adds them and copies
-the imported CAO values first.
+`ANUMIDE` to native person columns. It maps `ATELEFO`, `ADIRECC`, `APROVIN`,
+`ADEPART`, `APAIS`, and `AZONPOS` to native contact columns. The source fields
+remain available for review. When an older annex CSV lacks these native
+columns, the matching maintenance command adds them and copies the imported CAO
+values first.
 
 List and maintain these person details:
 
@@ -3571,6 +3571,23 @@ requires both surnames and given names. The native columns drive CTPDB01
 identity checks. Unrecognized CAO fields remain preserved under
 `legacy_cao_*`. Voucher details carry annex codes and validate them when the
 annex catalog is supplied; deletion does not scan every historical journal.
+
+List or maintain the contact fields available in CAO:
+
+```sh
+contable anexos contacto listar annexes.csv
+contable anexos contacto modificar annexes.csv P PROV001 555-0100 \
+  "Av. Ejemplo 123" Lima Lima Perú 15001 > annexes-updated.csv
+```
+
+The contact columns map `ATELEFO` to `phone`, `ADIRECC` to `address`,
+`APROVIN` to `province`, `ADEPART` to `department`, `APAIS` to `country`, and
+`AZONPOS` to `postal_code`. Maximum text lengths follow the CAO field capacities
+(30, 50, 30, 30, 30, and 10 characters). Pass `-` to clear a field. The
+manual's provider fields for sex, birth date, nationality, email, EsSalud Vida,
+residence status, route/zone details, Ubigeo, situation, and double-tax treaty
+are not present in the supplied CAO schema, so this workflow does not claim to
+maintain them.
 
 Emit the menu-mapped CTANEX06 report for one type or all types:
 

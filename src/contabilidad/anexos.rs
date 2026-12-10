@@ -25,6 +25,14 @@ const PERSON_HEADERS: [&str; 6] = [
     "identity_document_type",
     "identity_document_number",
 ];
+const CONTACT_HEADERS: [&str; 6] = [
+    "phone",
+    "address",
+    "province",
+    "department",
+    "country",
+    "postal_code",
+];
 const CAO_PERSON_FIELDS: [(&str, &str); 6] = [
     ("person_type", "ATIPTRA"),
     ("paternal_surname", "APATERNO"),
@@ -32,6 +40,14 @@ const CAO_PERSON_FIELDS: [(&str, &str); 6] = [
     ("given_names", "ANOMBRE"),
     ("identity_document_type", "ADOCIDE"),
     ("identity_document_number", "ANUMIDE"),
+];
+const CAO_CONTACT_FIELDS: [(&str, &str); 6] = [
+    ("phone", "ATELEFO"),
+    ("address", "ADIRECC"),
+    ("province", "APROVIN"),
+    ("department", "ADEPART"),
+    ("country", "APAIS"),
+    ("postal_code", "AZONPOS"),
 ];
 
 #[derive(Clone)]
@@ -414,11 +430,12 @@ fn parse(data: &[u8]) -> Result<AnnexTable, Box<dyn Error>> {
         .skip(HEADERS.len())
         .map(str::to_owned)
         .collect();
-    if legacy_headers
-        .iter()
-        .any(|header| !header.starts_with("legacy_") && !PERSON_HEADERS.contains(&header.as_str()))
-    {
-        return Err("extra annex columns must use legacy_ or a recognized person field".into());
+    if legacy_headers.iter().any(|header| {
+        !header.starts_with("legacy_")
+            && !PERSON_HEADERS.contains(&header.as_str())
+            && !CONTACT_HEADERS.contains(&header.as_str())
+    }) {
+        return Err("extra annex columns must use legacy_ or a recognized profile field".into());
     }
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
@@ -508,7 +525,7 @@ fn legacy_values(
 struct ComplementaryTable {
     headers: Vec<String>,
     records: BTreeMap<(String, String), Vec<String>>,
-    person_data: BTreeMap<(String, String), Vec<String>>,
+    profile_data: BTreeMap<(String, String), Vec<String>>,
 }
 
 fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>> {
@@ -532,7 +549,7 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
         .map(|(_, header)| format!("legacy_cao_{}", header.to_ascii_lowercase()))
         .collect::<Vec<_>>();
     let mut records = BTreeMap::new();
-    let mut person_data = BTreeMap::new();
+    let mut profile_data = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         if deleted(&row[is_deleted])? {
@@ -541,8 +558,9 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
         let row_number = index + 2;
         let key = (row[kind].to_owned(), row[code].to_owned());
         let values = legacy_values(&headers, &row, &mapped);
-        let person_values = CAO_PERSON_FIELDS
+        let profile_values = CAO_PERSON_FIELDS
             .iter()
+            .chain(CAO_CONTACT_FIELDS.iter())
             .map(|(_, source)| {
                 headers
                     .iter()
@@ -560,12 +578,12 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
             )
             .into());
         }
-        person_data.insert(key, person_values);
+        profile_data.insert(key, profile_values);
     }
     Ok(ComplementaryTable {
         headers: legacy_headers,
         records,
-        person_data,
+        profile_data,
     })
 }
 
@@ -614,6 +632,7 @@ pub fn importar(
         legacy_headers.extend(complementary.headers.iter().cloned());
     }
     legacy_headers.extend(PERSON_HEADERS.iter().map(|header| (*header).to_owned()));
+    legacy_headers.extend(CONTACT_HEADERS.iter().map(|header| (*header).to_owned()));
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -634,13 +653,18 @@ pub fn importar(
             );
             legacy.extend(
                 complementary
-                    .person_data
+                    .profile_data
                     .get(&(kind_value.clone(), code_value.clone()))
                     .cloned()
-                    .unwrap_or_else(|| vec![String::new(); PERSON_HEADERS.len()]),
+                    .unwrap_or_else(|| {
+                        vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()]
+                    }),
             );
         } else {
-            legacy.extend(vec![String::new(); PERSON_HEADERS.len()]);
+            legacy.extend(vec![
+                String::new();
+                PERSON_HEADERS.len() + CONTACT_HEADERS.len()
+            ]);
         }
         let annex = Annex {
             kind: kind_value,
@@ -846,13 +870,14 @@ pub fn eliminar(
     write(table, out)
 }
 
-fn person_field<'a>(table: &'a AnnexTable, annex: &'a Annex, field: &str) -> &'a str {
+fn profile_field<'a>(table: &'a AnnexTable, annex: &'a Annex, field: &str) -> &'a str {
     let direct = table
         .legacy_headers
         .iter()
         .position(|header| header == field);
     let legacy = CAO_PERSON_FIELDS
         .iter()
+        .chain(CAO_CONTACT_FIELDS.iter())
         .find(|(native, _)| *native == field)
         .map(|(_, source)| format!("legacy_cao_{}", source.to_ascii_lowercase()))
         .and_then(|name| {
@@ -868,8 +893,8 @@ fn person_field<'a>(table: &'a AnnexTable, annex: &'a Annex, field: &str) -> &'a
         .unwrap_or_default()
 }
 
-fn ensure_person_columns(table: &mut AnnexTable) {
-    for (native, source) in CAO_PERSON_FIELDS {
+fn ensure_profile_columns(table: &mut AnnexTable, fields: &[(&str, &str)]) {
+    for (native, source) in fields {
         if table.legacy_headers.iter().any(|header| header == native) {
             continue;
         }
@@ -878,7 +903,7 @@ fn ensure_person_columns(table: &mut AnnexTable) {
             .legacy_headers
             .iter()
             .position(|header| header == &legacy_name);
-        table.legacy_headers.push(native.to_owned());
+        table.legacy_headers.push((*native).to_owned());
         for annex in table.records.values_mut() {
             let value = legacy_index
                 .and_then(|index| annex.legacy.get(index))
@@ -907,7 +932,7 @@ pub fn listar_personas(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         row.extend(
             PERSON_HEADERS
                 .iter()
-                .map(|header| person_field(&table, annex, header).to_owned()),
+                .map(|header| profile_field(&table, annex, header).to_owned()),
         );
         writer.write_record(row)?;
     }
@@ -962,7 +987,7 @@ pub fn modificar_persona(
     if !table.records.contains_key(&key) {
         return Err(format!("unknown annex {kind}/{code}").into());
     }
-    ensure_person_columns(&mut table);
+    ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS);
     let positions: Vec<_> = PERSON_HEADERS
         .iter()
         .map(|header| {
@@ -971,6 +996,78 @@ pub fn modificar_persona(
                 .iter()
                 .position(|candidate| candidate == header)
                 .ok_or_else(|| format!("missing native person field {header}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let annex = table.records.get_mut(&key).ok_or("annex not found")?;
+    for (position, value) in positions.into_iter().zip(values) {
+        annex.legacy[position] = value;
+    }
+    write(table, out)
+}
+
+pub fn listar_contacto(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let table = read(path)?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["type", "code"].into_iter().chain(CONTACT_HEADERS))?;
+    for annex in table.records.values() {
+        let row = [annex.kind.as_str(), annex.code.as_str()]
+            .into_iter()
+            .chain(
+                CONTACT_HEADERS
+                    .iter()
+                    .map(|header| profile_field(&table, annex, header)),
+            );
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn modificar_contacto(
+    path: &Path,
+    kind: &str,
+    code: &str,
+    phone: &str,
+    address: &str,
+    province: &str,
+    department: &str,
+    country: &str,
+    postal_code: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let values = [
+        optional(phone),
+        optional(address),
+        optional(province),
+        optional(department),
+        optional(country),
+        optional(postal_code),
+    ];
+    for (value, (field, _, max)) in values.iter().zip([
+        ("phone", "phone", 30),
+        ("address", "address", 50),
+        ("province", "province", 30),
+        ("department", "department", 30),
+        ("country", "country", 30),
+        ("postal code", "postal_code", 10),
+    ]) {
+        validate_text(value, field, max, false)?;
+    }
+
+    let mut table = read(path)?;
+    let key = (kind.to_owned(), code.to_owned());
+    if !table.records.contains_key(&key) {
+        return Err(format!("unknown annex {kind}/{code}").into());
+    }
+    ensure_profile_columns(&mut table, &CAO_CONTACT_FIELDS);
+    let positions: Vec<_> = CONTACT_HEADERS
+        .iter()
+        .map(|header| {
+            table
+                .legacy_headers
+                .iter()
+                .position(|candidate| candidate == header)
+                .ok_or_else(|| format!("missing native contact field {header}"))
         })
         .collect::<Result<_, _>>()?;
     let annex = table.records.get_mut(&key).ok_or("annex not found")?;
