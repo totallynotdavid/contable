@@ -3267,7 +3267,9 @@ side, and the document type must be one of `EN`, `CH`, `NA`, `ND`, `XA`, or
 
 The output carries the voucher date and document date separately, plus the
 voucher key, sequence, bank, account, document reference, side, currency and
-amount. The journal must contain `document_type` and `document_number` columns
+amount. Rows marked `_deleted=true` are omitted; when sequence is absent, row
+positions still include those deleted lines. The journal must contain
+`document_type` and `document_number` columns
 for selected bank rows. If it has no `sequence` column, the command records each
 line's one-based position within its voucher. It writes a derived CSV and does
 not persist a control status or reconcile anything. The manual specifies month
