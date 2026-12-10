@@ -5364,6 +5364,11 @@ const ESTADOS_CUENTA_USAGE: &str = "contable conciliacion estados agregar|modifi
 const ESTADOS_RELACION_USAGE: &str = "contable conciliacion estados relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const ESTADOS_IMPRIMIR_USAGE: &str = "contable conciliacion estados imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const ESTADOS_MOVIMIENTOS_USAGE: &str = "contable conciliacion estados movimientos agregar|modificar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM DATE REFERENCE DOCUMENT_TYPE DOCUMENT_NUMBER AMOUNT | contable conciliacion estados movimientos situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R | contable conciliacion estados movimientos eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM";
+const CTCONE01_USAGE: &str = "contable ctcone01 agregar|modificar|eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK NUMBER ... | contable ctcone01 movimientos agregar|modificar|eliminar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM ...";
+const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMENTS BANK NUMBER | contable ctcone02 buscar BANK_ACCOUNTS STATEMENTS QUERY";
+const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
+const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
+const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
 const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
@@ -5529,13 +5534,13 @@ fn movimientos_estado_cuenta(
                 amount: text(16),
             };
             let run = if verb == "agregar" {
-                estados_cuenta::agregar_movimiento
+                contabilidad::conciliacion::ctcone01::agregar_movimiento
             } else {
-                estados_cuenta::modificar_movimiento
+                contabilidad::conciliacion::ctcone01::modificar_movimiento
             };
             run(path(5), path(6), path(7), path(8), &input, out)
         }
-        (Some("eliminar"), 12) => estados_cuenta::eliminar_movimiento(
+        (Some("eliminar"), 12) => contabilidad::conciliacion::ctcone01::eliminar_movimiento(
             path(5),
             path(6),
             path(7),
@@ -5545,7 +5550,7 @@ fn movimientos_estado_cuenta(
             &text(11),
             out,
         ),
-        (Some("situacion"), 13) => estados_cuenta::cambiar_situacion(
+        (Some("situacion"), 13) => contabilidad::conciliacion::ctcone05::cambiar_situacion(
             path(5),
             path(6),
             path(7),
@@ -5561,6 +5566,68 @@ fn movimientos_estado_cuenta(
             std::process::exit(2);
         }
     }
+}
+
+fn argumentos_conciliacion_legacy(
+    args: &[std::ffi::OsString],
+    prefix: &[&str],
+) -> Vec<std::ffi::OsString> {
+    let mut rewritten = Vec::with_capacity(args.len() + prefix.len() - 1);
+    rewritten.push(args[0].clone());
+    rewritten.extend(prefix.iter().map(|part| std::ffi::OsString::from(*part)));
+    rewritten.extend(args.iter().skip(2).cloned());
+    rewritten
+}
+
+fn ejecutar_ctcone01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(
+        args.get(2).and_then(|arg| arg.to_str()),
+        Some("agregar" | "modificar" | "eliminar" | "movimientos")
+    ) {
+        return Err(CTCONE01_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(args, &["conciliacion", "estados"]);
+    if args.get(2).is_some_and(|arg| arg == "movimientos") {
+        movimientos_estado_cuenta(&rewritten)
+    } else {
+        mantenimiento_estados_cuenta(&rewritten)
+    }
+}
+
+fn ejecutar_ctcone02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(
+        args.get(2).and_then(|arg| arg.to_str()),
+        Some("consultar" | "buscar")
+    ) {
+        return Err(CTCONE02_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(args, &["conciliacion", "estados"]);
+    mantenimiento_estados_cuenta(&rewritten)
+}
+
+fn ejecutar_ctcone03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.get(2).and_then(|arg| arg.to_str()) != Some("relacion") {
+        return Err(CTCONE03_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(args, &["conciliacion", "estados"]);
+    mantenimiento_estados_cuenta(&rewritten)
+}
+
+fn ejecutar_ctcone04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.get(2).and_then(|arg| arg.to_str()) != Some("imprimir") {
+        return Err(CTCONE04_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(args, &["conciliacion", "estados"]);
+    mantenimiento_estados_cuenta(&rewritten)
+}
+
+fn ejecutar_ctcone05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.get(2).and_then(|arg| arg.to_str()) != Some("situacion") {
+        return Err(CTCONE05_USAGE.into());
+    }
+    let rewritten =
+        argumentos_conciliacion_legacy(args, &["conciliacion", "estados", "movimientos"]);
+    movimientos_estado_cuenta(&rewritten)
 }
 
 fn mantenimiento_estados_cuenta(
@@ -5587,17 +5654,23 @@ fn mantenimiento_estados_cuenta(
                 opening_balance: optional(15),
             };
             let run = if verb == "agregar" {
-                estados_cuenta::agregar_estado
+                contabilidad::conciliacion::ctcone01::agregar_estado
             } else {
-                estados_cuenta::modificar_estado
+                contabilidad::conciliacion::ctcone01::modificar_estado
             };
             run(path(4), path(5), path(6), path(7), &input, out)
         }
-        (Some("buscar"), 7) => estados_cuenta::buscar_estados(path(4), path(5), &text(6), out),
-        (Some("consultar"), 8) => {
-            estados_cuenta::consultar_estado(path(4), path(5), &text(6), &text(7), out)
+        (Some("buscar"), 7) => {
+            contabilidad::conciliacion::ctcone02::buscar_estados(path(4), path(5), &text(6), out)
         }
-        (Some("relacion"), 12) => estados_cuenta::relacion(
+        (Some("consultar"), 8) => contabilidad::conciliacion::ctcone02::consultar_estado(
+            path(4),
+            path(5),
+            &text(6),
+            &text(7),
+            out,
+        ),
+        (Some("relacion"), 12) => contabilidad::conciliacion::ctcone03::relacion(
             path(4),
             path(5),
             &text(6),
@@ -5612,7 +5685,7 @@ fn mantenimiento_estados_cuenta(
             eprintln!("usage: {ESTADOS_RELACION_USAGE}");
             std::process::exit(2);
         }
-        (Some("imprimir"), 13) => estados_cuenta::imprimir(
+        (Some("imprimir"), 13) => contabilidad::conciliacion::ctcone04::imprimir(
             path(4),
             path(5),
             path(6),
@@ -5628,7 +5701,7 @@ fn mantenimiento_estados_cuenta(
             eprintln!("usage: {ESTADOS_IMPRIMIR_USAGE}");
             std::process::exit(2);
         }
-        (Some("eliminar"), 10) => estados_cuenta::eliminar_estado(
+        (Some("eliminar"), 10) => contabilidad::conciliacion::ctcone01::eliminar_estado(
             path(4),
             path(5),
             path(6),
@@ -6343,6 +6416,16 @@ fn main() {
         transferir_comprobantes_csv(&args)
     } else if args.len() == 15 && args[1] == "comprobantes" && args[2] == "cargar-transferencia" {
         cargar_transferencia_csv(&args)
+    } else if args.len() >= 3 && args[1] == "ctcone01" {
+        ejecutar_ctcone01(&args)
+    } else if args.len() >= 3 && args[1] == "ctcone02" {
+        ejecutar_ctcone02(&args)
+    } else if args.len() >= 3 && args[1] == "ctcone03" {
+        ejecutar_ctcone03(&args)
+    } else if args.len() >= 3 && args[1] == "ctcone04" {
+        ejecutar_ctcone04(&args)
+    } else if args.len() >= 3 && args[1] == "ctcone05" {
+        ejecutar_ctcone05(&args)
     } else if args.len() >= 3 && args[1] == "ctconp04" {
         ejecutar_ctconp04(&args)
     } else if (10..=13).contains(&args.len()) && args[1] == "conciliacion" && args[2] == "comparar"
