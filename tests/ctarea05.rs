@@ -60,15 +60,16 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
     fs::write(
         &journal,
         concat!(
-            "date,area,currency,account,side,amount\n",
-            "2025-01-15,001,MN,601,D,10.00\n",
-            "2025-02-04,001,MN,601,H,2.00\n",
-            "2025-02-05,010,MN,601,H,7.50\n",
-            "2025-03-01,002,MN,601,D,99.00\n",
-            "2024-12-31,002,MN,601,D,88.00\n",
-            "2025-02-06,002,US,601,D,5.00\n",
-            "2025-02-07,,MN,601,D,4.00\n",
-            "2025-02-08,001,MN,702,D,100.00\n",
+            "date,document_date,area,currency,account,side,amount\n",
+            "2025-01-15,2025-01-15,001,MN,601,D,10.00\n",
+            "2025-02-04,2025-02-04,001,MN,601,H,2.00\n",
+            "2025-02-05,2025-02-05,010,MN,601,H,7.50\n",
+            "2025-03-01,2025-02-28,002,MN,601,D,99.00\n",
+            "2025-02-28,2025-03-01,002,MN,601,D,88.00\n",
+            "2024-12-31,2024-12-31,002,MN,601,D,88.00\n",
+            "2025-02-06,2025-02-06,002,US,601,D,5.00\n",
+            "2025-02-07,2025-02-07,,MN,601,D,4.00\n",
+            "2025-02-08,2025-02-08,001,MN,702,D,100.00\n",
         ),
     )
     .unwrap();
@@ -100,9 +101,9 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
             "record_type,year,month_limit,currency,area,area_name,income_total,expense_total,net_total,scope\n",
             "criteria,2025,02,MN,,,,,,partial\n",
             "area_total,2025,02,MN,001,Apertura,10.00,2.00,8.00,partial\n",
-            "area_total,2025,02,MN,002,Transferencias,0.00,0.00,0.00,partial\n",
+            "area_total,2025,02,MN,002,Transferencias,99.00,0.00,99.00,partial\n",
             "area_total,2025,02,MN,010,Cobranza,0.00,7.50,-7.50,partial\n",
-            "grand_total,2025,02,MN,,,10.00,9.50,0.50,partial\n",
+            "grand_total,2025,02,MN,,,109.00,9.50,99.50,partial\n",
         )
     );
     fs::write(&csv, &result.stdout).unwrap();
@@ -149,7 +150,7 @@ fn rejects_invalid_periods_and_reports_undefined_areas() {
     fs::write(&accounts, "code,requires_area\n601,S\n").unwrap();
     fs::write(
         &journal,
-        "date,area,currency,account,side,amount\n2025-01-15,999,MN,601,D,10.00\n",
+        "date,document_date,area,currency,account,side,amount\n2025-01-15,2025-01-15,999,MN,601,D,10.00\n",
     )
     .unwrap();
 
