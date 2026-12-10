@@ -4336,11 +4336,11 @@ matching source line and writes an element-9 and account-79 pair. Aggregation,
 rounding parity, line order, and generated fields remain unverified.
 
 The legacy `TT_COSDIS` field is shown as “C.Costo a Distribuir” when Table 93
-enables it. Manual §12.15 shows a 50% allocation from cost center 900 to 200,
-but it does not show the resulting voucher. The exact generated rows, center
-placement, grouping, and rounding remain unresolved. The normalized CSV
-preserves the source value; consolidation stops when a selected transfer row
-has a nonblank value rather than generating entries with guessed semantics.
+enables it. Manual §12.15 describes a 50% allocation that changes cost center
+900 to 200 after consolidation. The generated element-9 and account-79 details
+use the configured distribution center when `legacy_tt_cosdis` is nonblank.
+The manual does not show the resulting voucher or specify grouping, rounding,
+line order, or other generated fields, so transfer parity remains partial.
 Fixed destinations configured on each account are applied by
 `consolidacion ejecutar` below.
 
@@ -5103,11 +5103,11 @@ It marks these rows `automatic_origin=cost_center_transfer`; rerunning with
 preserved. Voucher copying omits both kinds of generated row.
 
 The manual confirms the element-6, center, percentage, element-9 and 79 rules,
-and the 9X exclusion. The recovered handler confirms generated details during
-consolidation. Legacy aggregation, rounding, line order, and exact generated
-fields are not established. The recovered `TT_COSDIS` filter is not represented
-in the native four-column transfer CSV. The native per-detail arithmetic is an
-interim choice and parity remains partial.
+the 9X exclusion, and the distribution-center example. The recovered handler
+confirms generated details during consolidation. Legacy aggregation, rounding,
+line order, and exact generated fields are not established. The native
+per-detail arithmetic and distribution-center assignment are parity choices
+that remain partial.
 
 `previo` records `P` and leaves the month open. `definitivo` records `D` and
 closes it. Account balances remain derived from the journal when reports run;
