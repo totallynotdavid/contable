@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, areas, comprobantes, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -311,11 +311,15 @@ fn load_movements(
     let document_number = optional_column(&headers, "document_number")?;
     let document_date = optional_column(&headers, "document_date")?;
     let memo = optional_column(&headers, "memo")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         let source_row = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, source_row)? {
+            continue;
+        }
         let row_date = &row[date];
         if !comprobantes::valid_date(row_date) {
             return Err(format!("row {source_row}: invalid voucher date").into());

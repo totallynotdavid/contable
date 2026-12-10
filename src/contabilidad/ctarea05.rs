@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{areas, comprobantes, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -94,10 +94,14 @@ fn accumulate(
         .transpose()?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let row_date = &row[date];
         if !comprobantes::valid_date(row_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
