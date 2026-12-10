@@ -74,6 +74,17 @@ pub fn habilitado(path: &Path, key: &str) -> Result<bool, Box<dyn Error>> {
     Ok(active_setting(&table, key)?.is_some_and(|row| row[table.value].trim() == "S"))
 }
 
+pub fn exigir_valor(path: &Path, key: &str, expected: &str) -> Result<(), Box<dyn Error>> {
+    let table = read(path)?;
+    let setting = active_setting(&table, key)?
+        .ok_or_else(|| format!("active Table 93 setting {key} is required"))?;
+    let value = setting[table.value].trim();
+    if value != expected {
+        return Err(format!("Table 93 setting {key} must be {expected}, found {value}").into());
+    }
+    Ok(())
+}
+
 pub fn listar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let table = read(path)?;
     let mut writer = Writer::from_writer(out);
