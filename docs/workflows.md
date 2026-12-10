@@ -614,10 +614,10 @@ store the Table 06 code, debit/credit side for the tax line, and whether the
 voucher requires a due date. Subjournal rows map the manual's purchase-register
 column and PDB fields. The one-row settings file stores the generic provider,
 ISC/IGV accounts and rate, the cash-purchase IGV, reference annex, and
-perception account, and optional detraction account, DR document, and minimum
-detraction amount. Initialization writes ten columns; the previous seven-field
+perception account, and optional detraction account, DR document, and 4 UIT
+minimum in MN. Initialization writes ten columns; the previous seven-field
 configure command and seven-column settings files remain supported without
-detraction settings. A positive detraction amount requires the new settings.
+detraction settings. Entering detraction fields requires the new settings.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's
@@ -820,22 +820,29 @@ opposite side, and the supplied detail lines. The detail amounts must sum to
 `net_amount`, and the entered
 `total_amount` must equal net plus IGV plus ISC. The manual does not define the
 ISC arithmetic or tax rounding rule; this reconciliation is an explicit
-interim contract, so calculation parity remains partial. When configured, the
-generator posts a credit to the detraction account with document type `DR` if
-the entered detraction amount meets the configured minimum and IGV is positive.
-The manual says an amount below the minimum does not generate a detraction
-entry, so equality meets the threshold. Contable uses the entered amount; it
-does not calculate that amount from the purchase lines. The manual identifies
-the configured minimum as the amount for 4 UIT but does not specify how to
-convert it for US vouchers; Contable compares the supplied values directly.
-For credit-side document types, Contable adds
-the detraction amount to the debit payable line to balance the fixed credit
-posting; the manual does not describe this case, so that behavior is a native
-interpretation. Any detraction data requires Table 93 `PUDETRA=S`; without an
+interim contract, so calculation parity remains partial. The generator posts
+the entered detraction amount to the configured detraction account with
+document type `DR` when Table 93 `PUDETRA` is enabled, a detraction number is
+present, IGV is positive, and the document total is strictly greater than the
+configured minimum. The minimum is stored in MN. For US vouchers, Contable
+divides it by the voucher exchange rate and rounds to two decimals using
+midpoint-to-even rounding, matching the recovered .NET handler. The entered
+detraction amount is separate from this threshold and is posted even when it
+is zero. The manual §4.11 p.309 describes comparing the detraction amount;
+recovered `frmCTMOVI09` instead compares `txtIMPORTE` (the document total)
+with the 4 UIT minimum. Contable follows the recovered handler, so this
+conflict remains partial pending a populated legacy comparison. A US voucher
+with a positive minimum and detraction number needs a resolved exchange rate.
+The manual does not state the US conversion rule.
+Recovered `frmCTMOVI09` preserves the full payable line, then adds a detraction
+line and a balancing line to the payable account. The current settings CSV does
+not retain the legacy Table 53 `DETDOC` side flag, so Contable assumes a credit
+detraction line and debit payable offset; exact side parity remains open. Any
+detraction data requires Table 93 `PUDETRA=S`; without an
 active setting, the command rejects the entry. Pass the raw CTG export with
-`--system-settings`. The manual does not specify how to convert the 4 UIT
-minimum for US vouchers; Contable compares the supplied values directly, so
-that currency behavior remains partial.
+`--system-settings`. Legacy parity remains partial because the manual and
+recovered handler describe different threshold operands, and no populated
+legacy comparison is available.
 The generator stores RUC, supplier name, document dates, tax amounts, rate, and
 deduction fields in the `purchase_*` journal columns added by
 `preparar-journal`. It copies
@@ -925,9 +932,10 @@ purchase header and whose entry date falls within the inclusive range. Each PE
 and item pair must be unique. The selected lines pass through the §5.3 purchase
 generator, so account dimensions and the net, tax, and total amounts must meet
 its rules. It checks selected tax-rate codes against the Table 28/29 catalog.
-The §5.3 purchase generator applies the same detraction settings and
-threshold. Conversion of the 4 UIT minimum for US vouchers remains
-unestablished.
+The §5.3 purchase generator applies the same recovered threshold behavior:
+strict document-total comparison, with the 4 UIT minimum converted from MN for
+US vouchers using the voucher rate. The manual's threshold wording conflicts
+with the recovered handler, so legacy parity remains partial.
 Pass the catalog after the optional conversion-rate file; use `-` when
 conversion rates are not needed. The catalog is optional when no tax-rate
 codes are supplied. The output carries `source_entry_part`, `source_entry_date`,
