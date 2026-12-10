@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, comprobantes, subdiarios},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
 
@@ -254,6 +254,7 @@ fn load_movements(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let cost_center = headers.iter().position(|header| header == "cost_center");
     let document_type = headers.iter().position(|header| header == "document_type");
     let document_number = headers
@@ -265,10 +266,13 @@ fn load_movements(
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         if row[date].get(..7) != Some(month) || &row[subjournal] != selected_subjournal {
             continue;
         }
-        let row_number = index + 2;
         if !comprobantes::valid_date(&row[date]) {
             return Err(format!("row {row_number}: invalid voucher date").into());
         }
