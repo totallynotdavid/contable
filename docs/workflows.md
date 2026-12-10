@@ -3284,6 +3284,19 @@ above. `ctconp06 comparar` requires a manual-pairs CSV and emits the same
 preview as `ctconp04 comparar`; it does not write definitive history. These
 routes expose the menu names, while legacy screen state and output parity remain
 unverified.
+
+The report, query, and year-transfer entries also use their menu names:
+
+- `CTCONR01` through `CTCONR05` expose the corresponding cancellation,
+  accounting-movement, reconciliation-summary, pending-by-category, and
+  pending-comparison workflows. `CTCONR04` retains its existing rubric report.
+- `CTCONC01` and `CTCONC02` expose the accounting-movement and statement
+  queries by bank.
+- `CTCONM01` exposes the prior-year pending-transfer command.
+
+These aliases accept the filters and optional inputs documented for each
+workflow. The manual does not settle several report periods, formulas, or
+layouts; those choices remain partial.
 The history does not store currency, so carry-forward assumes each bank account
 keeps the same currency. Initial pending entries seed the first comparison as
 described above. Table 16 category assignment is not integrated into the

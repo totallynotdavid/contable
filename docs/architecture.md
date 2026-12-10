@@ -50,6 +50,12 @@ menu-named reconciliation process paths. They delegate accumulation, control
 lookup, movement correction, comparison, undo, manual matching, initial-entry
 maintenance, and document reports to the modules that own those workflows.
 
+[conciliacion/ctconr01.rs](../src/contabilidad/conciliacion/ctconr01.rs)
+through [ctconr05.rs](../src/contabilidad/conciliacion/ctconr05.rs) expose the
+reconciliation reports; `ctconc01` and `ctconc02` expose its bank queries, and
+`ctconm01` exposes the year-transfer workflow. Each path delegates to the
+report or query implementation in the same subsystem.
+
 [comprobantes_bancos.rs](../src/contabilidad/comprobantes_bancos.rs) imports
 legacy CBC movement setup and CBD account lines to separate CSV files. It
 maintains the native rows, validates Table 15 types, detail sequences, chart

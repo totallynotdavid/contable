@@ -8,11 +8,14 @@ use std::{
 
 pub mod carga_inicial;
 pub mod consultas;
+pub mod ctconc01;
+pub mod ctconc02;
 pub mod ctcone01;
 pub mod ctcone02;
 pub mod ctcone03;
 pub mod ctcone04;
 pub mod ctcone05;
+pub mod ctconm01;
 pub mod ctconp01;
 pub mod ctconp02;
 pub mod ctconp03;
@@ -22,7 +25,11 @@ pub mod ctconp06;
 pub mod ctconp07;
 pub mod ctconp08;
 pub mod ctconp09;
+pub mod ctconr01;
+pub mod ctconr02;
+pub mod ctconr03;
 pub mod ctconr04;
+pub mod ctconr05;
 pub mod estado;
 pub mod estados_cuenta;
 pub mod movimiento_contable_bancario;

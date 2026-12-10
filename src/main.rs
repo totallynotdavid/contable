@@ -5473,6 +5473,15 @@ const CTCONP06_USAGE: &str = "contable ctconp06 comparar BANK_ACCOUNTS DOCUMENT_
 const CTCONP07_USAGE: &str = "contable ctconp07 eliminar MOVEMENTS YYYY-MM";
 const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
+const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
+const CTCONR02_USAGE: &str = "contable ctconr02 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const CTCONR03_USAGE: &str = "contable ctconr03 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
+const CTCONR04_USAGE: &str = "contable ctconr04 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
+const CTCONR05_USAGE: &str = "contable ctconr05 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
+const CTCONC01_USAGE: &str = "contable ctconc01 MOVEMENTS HISTORY [QUERY]";
+const CTCONC02_USAGE: &str =
+    "contable ctconc02 BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY]";
+const CTCONM01_USAGE: &str = "contable ctconm01 HISTORY BANK TARGET_YEAR";
 
 fn carga_inicial(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy().into_owned();
@@ -5740,6 +5749,88 @@ fn ejecutar_ctconp09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     estado_conciliacion(&rewritten)
 }
 
+fn ejecutar_ctconr01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 7 {
+        return Err(CTCONR01_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(
+        args,
+        &["conciliacion", "reportes", "cancelacion-documentos"],
+    );
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconr02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 9 | 10 | 12 | 13) {
+        return Err(CTCONR02_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(
+        args,
+        &["conciliacion", "reportes", "movimiento-contable-bancario"],
+    );
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconr03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 7 {
+        return Err(CTCONR03_USAGE.into());
+    }
+    let rewritten =
+        argumentos_conciliacion_legacy(args, &["conciliacion", "reportes", "resumen-conciliacion"]);
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconr04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 7 {
+        return Err(CTCONR04_USAGE.into());
+    }
+    let rewritten =
+        argumentos_conciliacion_legacy(args, &["conciliacion", "reportes", "pendientes-rubro"]);
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconr05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 7 {
+        return Err(CTCONR05_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(
+        args,
+        &["conciliacion", "reportes", "pendientes-comparativo"],
+    );
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 4 | 5) {
+        return Err(CTCONC01_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(
+        args,
+        &["conciliacion", "consultas", "movimiento-contable-banco"],
+    );
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconc02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 7 | 8) {
+        return Err(CTCONC02_USAGE.into());
+    }
+    let rewritten = argumentos_conciliacion_legacy(
+        args,
+        &["conciliacion", "consultas", "movimientos-estado-banco"],
+    );
+    estado_conciliacion(&rewritten)
+}
+
+fn ejecutar_ctconm01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 5 {
+        return Err(CTCONM01_USAGE.into());
+    }
+    let rewritten =
+        argumentos_conciliacion_legacy(args, &["conciliacion", "transferir-pendientes"]);
+    estado_conciliacion(&rewritten)
+}
+
 fn mantenimiento_estados_cuenta(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -5924,7 +6015,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
             )
         }
         Some("reportes") if args.len() == 9 && args[3] == "cancelacion-documentos" => {
-            contabilidad::conciliacion::reportes::cancelacion_documentos(
+            contabilidad::conciliacion::ctconr01::cancelacion_documentos(
                 Path::new(&args[4]),
                 Path::new(&args[5]),
                 &text(6),
@@ -5934,7 +6025,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
             )
         }
         Some("reportes") if args.len() == 9 && args[3] == "resumen-conciliacion" => {
-            contabilidad::conciliacion::resumen_conciliacion::emitir(
+            contabilidad::conciliacion::ctconr03::emitir(
                 Path::new(&args[4]),
                 Path::new(&args[5]),
                 &text(6),
@@ -5944,7 +6035,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
             )
         }
         Some("reportes") if args.len() == 9 && args[3] == "pendientes-comparativo" => {
-            contabilidad::conciliacion::pendientes_comparativo::emitir(
+            contabilidad::conciliacion::ctconr05::emitir(
                 Path::new(&args[4]),
                 Path::new(&args[5]),
                 &text(6),
@@ -5966,7 +6057,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
         Some("consultas")
             if matches!(args.len(), 6 | 7) && args[3] == "movimiento-contable-banco" =>
         {
-            contabilidad::conciliacion::consultas::movimiento_contable_banco(
+            contabilidad::conciliacion::ctconc01::movimiento_contable_banco(
                 Path::new(&args[4]),
                 Path::new(&args[5]),
                 &args
@@ -5979,7 +6070,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
         Some("consultas")
             if matches!(args.len(), 9 | 10) && args[3] == "movimientos-estado-banco" =>
         {
-            contabilidad::conciliacion::consultas::movimientos_estado_banco(
+            contabilidad::conciliacion::ctconc02::movimientos_estado_banco(
                 Path::new(&args[4]),
                 Path::new(&args[5]),
                 Path::new(&args[6]),
@@ -6023,7 +6114,7 @@ fn estado_conciliacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
             )
         }
         Some("transferir-pendientes") if args.len() == 6 => {
-            contabilidad::conciliacion::estado::transferir_pendientes(
+            contabilidad::conciliacion::ctconm01::transferir_pendientes(
                 Path::new(&args[3]),
                 &text(4),
                 &text(5),
@@ -6063,7 +6154,7 @@ fn movimiento_contable_bancario(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::conciliacion::movimiento_contable_bancario::emitir(
+    contabilidad::conciliacion::ctconr02::emitir(
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
@@ -6554,6 +6645,22 @@ fn main() {
         ejecutar_ctconp08(&args)
     } else if args.len() >= 3 && args[1] == "ctconp09" {
         ejecutar_ctconp09(&args)
+    } else if args.len() >= 3 && args[1] == "ctconr01" {
+        ejecutar_ctconr01(&args)
+    } else if args.len() >= 3 && args[1] == "ctconr02" {
+        ejecutar_ctconr02(&args)
+    } else if args.len() >= 3 && args[1] == "ctconr03" {
+        ejecutar_ctconr03(&args)
+    } else if args.len() >= 3 && args[1] == "ctconr04" {
+        ejecutar_ctconr04(&args)
+    } else if args.len() >= 3 && args[1] == "ctconr05" {
+        ejecutar_ctconr05(&args)
+    } else if args.len() >= 3 && args[1] == "ctconc01" {
+        ejecutar_ctconc01(&args)
+    } else if args.len() >= 3 && args[1] == "ctconc02" {
+        ejecutar_ctconc02(&args)
+    } else if args.len() >= 3 && args[1] == "ctconm01" {
+        ejecutar_ctconm01(&args)
     } else if (10..=13).contains(&args.len()) && args[1] == "conciliacion" && args[2] == "comparar"
     {
         contabilidad::conciliacion::ctconp04::comparar(
