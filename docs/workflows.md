@@ -5827,7 +5827,8 @@ The selected month must be consolidated. The command filters one subjournal and
 an inclusive voucher range. It lists account movements with available document
 references and glosas, separate MN and US debit/credit columns, voucher totals,
 and a general total. Select spacing `1` or `2`; the Typst report changes row
-spacing. The manual does not specify currency layout, sort order, or text
+spacing. The report omits `_deleted=true` rows from movement and voucher
+totals. The manual does not specify currency layout, sort order, or text
 selection, so the CSV and Typst report mark parity partial. Append an optional
 cost-center CSV after the spacing value when the journal uses cost centers.
 Append `--references ANNEXES DOCUMENT_TYPES` after the center CSV when chart
@@ -6226,9 +6227,10 @@ does not identify the date field.
 `principal` prints the voucher description; `movimiento` prints the journal's
 `memo` or `glosa`. The first `S|N` flag includes annex columns in the PDF; the
 second adds debit and credit totals per document and currency. CSV details
-always retain annex codes and names. The report includes finalized vouchers
-and validates their stored hashes. It omits pending vouchers and keeps MN and
-US amounts separate without conversion. It groups by document type and number,
+always retain annex codes and names. Hash validation uses raw finalized voucher
+rows; report details and totals omit `_deleted=true` rows. The report also omits
+pending vouchers and keeps MN and US amounts separate without conversion. It
+groups by document type and number,
 then orders movements by voucher date, account, annex, subjournal, and voucher.
 Selection and printed layout remain unverified against a populated legacy
 result.
