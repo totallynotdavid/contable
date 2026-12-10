@@ -285,24 +285,29 @@ pub fn nuevo_ejercicio(
 pub fn preparar_plan(
     path: &Path,
     code: &str,
-    source_accounts: Option<&Path>,
+    data_root: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
     let row = company_row(&rows, code)?;
     match row[9].as_str() {
         "new" => {
-            if source_accounts.is_some() {
-                return Err("new chart setup does not accept a source chart".into());
+            if data_root.is_some() {
+                return Err("new chart setup does not accept DATA_ROOT".into());
             }
             let mut writer = csv::Writer::from_writer(&mut out);
             writer.write_record(["code", "name", "type"])?;
             writer.flush()?;
         }
         "copy" => {
-            let source_accounts =
-                source_accounts.ok_or("copy chart setup requires SOURCE_ACCOUNTS.csv")?;
-            let data = fs::read(source_accounts)?;
+            let data_root = data_root.ok_or("copy chart setup requires DATA_ROOT")?;
+            let (source_owner, source_path) =
+                dataset_location(&rows, &row[10], "accounts", data_root)?;
+            let (target_owner, _) = dataset_location(&rows, code, "accounts", data_root)?;
+            if source_owner == target_owner {
+                return Err("copy chart source resolves to the target dataset".into());
+            }
+            let data = fs::read(source_path)?;
             validate_account_csv(&data)?;
             out.write_all(&data)?;
         }
@@ -323,7 +328,7 @@ pub fn preparar_plan(
 pub fn migrar_anexos(
     path: &Path,
     code: &str,
-    source_annexes: &Path,
+    data_root: &Path,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
@@ -331,10 +336,43 @@ pub fn migrar_anexos(
     if row[9] != "copy" || row[11] != "S" {
         return Err("annex migration requires copy mode with migrate_annexes=S".into());
     }
-    let data = fs::read(source_annexes)?;
+    let (source_owner, source_path) = dataset_location(&rows, &row[10], "annexes", data_root)?;
+    let (target_owner, _) = dataset_location(&rows, code, "annexes", data_root)?;
+    if source_owner == target_owner {
+        return Err("annex source resolves to the target dataset".into());
+    }
+    let data = fs::read(source_path)?;
     crate::contabilidad::anexos::load_keys(&data)?;
     out.write_all(&data)?;
     Ok(())
+}
+
+fn dataset_location(
+    rows: &[Row],
+    code: &str,
+    dataset: &str,
+    data_root: &Path,
+) -> Result<(String, std::path::PathBuf), Box<dyn Error>> {
+    if data_root.as_os_str().is_empty() {
+        return Err("data root is required".into());
+    }
+    let filename = match dataset {
+        "accounts" => "accounts.csv",
+        "annexes" => "annexes.csv",
+        "general-tables" => "CTG.csv",
+        _ => return Err(format!("unsupported company dataset {dataset}").into()),
+    };
+    let company = company_row(rows, code)?;
+    let owner = if company[9] == "shared" {
+        shared_owner(rows, code)?
+    } else {
+        code.to_owned()
+    };
+    if dataset == "accounts" && company_row(rows, &owner)?[9] == "pcge2011" {
+        return Err("the PCGE 2011 account preset is not available as native data".into());
+    }
+    let path = data_root.join(&owner).join(filename);
+    Ok((owner, path))
 }
 
 pub fn rutas(
@@ -343,29 +381,11 @@ pub fn rutas(
     data_root: &Path,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if data_root.as_os_str().is_empty() {
-        return Err("data root is required".into());
-    }
     let rows = read(path)?;
-    let row = company_row(&rows, code)?;
-    let mode = row[9].as_str();
     let mut routes = Vec::new();
-    for (dataset, filename) in [
-        ("accounts", "accounts.csv"),
-        ("annexes", "annexes.csv"),
-        ("general-tables", "CTG.csv"),
-    ] {
-        let owner = if mode == "shared" {
-            shared_owner(&rows, code)?
-        } else {
-            code.to_owned()
-        };
-        if dataset == "accounts" && company_row(&rows, &owner)?[9] == "pcge2011" {
-            return Err("the PCGE 2011 account preset is not available as native data".into());
-        }
-        let path = data_root
-            .join(&owner)
-            .join(filename)
+    for dataset in ["accounts", "annexes", "general-tables"] {
+        let (owner, path) = dataset_location(&rows, code, dataset, data_root)?;
+        let path = path
             .into_os_string()
             .into_string()
             .map_err(|_| "workspace paths must be valid UTF-8")?;
