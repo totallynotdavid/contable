@@ -1,5 +1,5 @@
 use super::{balance_comprobacion, centros_costo};
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{self, cents, column, money};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,
@@ -219,10 +219,14 @@ fn accumulate(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let center_column = column(&headers, "cost_center")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut details = Details::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let row_date = &row[date];
         let row_month = row_date
             .get(..7)

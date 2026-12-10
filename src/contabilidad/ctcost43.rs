@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{centros_costo, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     cmp::Ordering,
@@ -281,11 +281,15 @@ fn select_movements(
     let document_number = optional_column(&headers, "document_number");
     let document_date = optional_column(&headers, "document_date");
     let memo = optional_column(&headers, "memo");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let row_date = &row[date];
         if row_date < selection.date_start || row_date > selection.date_end {
             continue;
