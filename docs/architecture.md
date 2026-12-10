@@ -496,6 +496,8 @@ under their persisted MN and US currencies. The
 complete and two-page modes with one to three signature lines. The native
 journal has no required source-currency marker or detail sequence, so the
 bimonetary report prints persisted MN and US rows without pairing them.
+The sample menu names this workflow `CTMOVI28`; [ctmovi28.rs](../src/contabilidad/ctmovi28.rs)
+exposes that legacy module path for the same report.
 Whole-voucher and per-line conversion metadata preserve source currency in
 voucher state for [ctmovi08.rs](../src/contabilidad/ctmovi08.rs), the manual's
 conditional report. It uses that marker or infers currency when the journal
