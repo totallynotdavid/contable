@@ -4,6 +4,7 @@ use std::{error::Error, ffi::OsString, io, io::Write, path::Path};
 pub enum Archive {
     Invoices,
     CreditNotes,
+    Suppliers,
 }
 
 impl Archive {
@@ -49,6 +50,13 @@ impl Archive {
                 "X68SUBDIA",
                 "X68COMPRO",
             ],
+            Self::Suppliers => &[
+                "X61NROREG",
+                "X61NRORUC",
+                "X61CINTER",
+                "X61NOMBRE",
+                "X61ESTADO",
+            ],
         }
     }
 
@@ -60,6 +68,7 @@ impl Archive {
         match self {
             Self::Invoices => "CTCOA02 X58CPCOA",
             Self::CreditNotes => "CTCOA03 X68CPCOA",
+            Self::Suppliers => "CTCOA06 X61COAPR",
         }
     }
 
@@ -67,6 +76,7 @@ impl Archive {
         let command = match self {
             Self::Invoices => "ctcoa02",
             Self::CreditNotes => "ctcoa03",
+            Self::Suppliers => "ctcoa06",
         };
         format!(
             "contable {command} inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
@@ -186,6 +196,7 @@ pub fn agregar(
         .ok_or("COA record number overflow")?;
     row[0] = next.to_string();
     validar_fila(archive, &row)?;
+    validar_ruc_unico(archive, &table.rows, &row)?;
     table.rows.push(row);
     escribir(archive, &table.rows, out)
 }
@@ -316,7 +327,7 @@ fn validar_fila(archive: Archive, row: &[String]) -> Result<(), Box<dyn Error>> 
     }
     for (header, value) in headers.iter().zip(row) {
         let width = match *header {
-            "X58NROREG" | "X68NROREG" => 15,
+            "X58NROREG" | "X68NROREG" | "X61NROREG" => 15,
             "X58IDENT" | "X68IDENT" | "X58FLAGMON" | "X68FLAGMON" | "X58ESTADO" | "X68ESTADO" => 1,
             "X58PERIODO" | "X68PERIODO" | "X58NORDEN" | "X68NORDEN" => 6,
             "X58FECHA" | "X68FECHA" | "X68FECORI" => 8,
@@ -327,6 +338,10 @@ fn validar_fila(archive: Archive, row: &[String]) -> Result<(), Box<dyn Error>> 
             "X58BASE" | "X68BASE" | "X58IGV" | "X68IGV" => 15,
             "X58CODIGO" | "X68CODIGO" => 3,
             "X58COMPRO" | "X68COMPRO" => 6,
+            "X61NRORUC" => 11,
+            "X61CINTER" => 15,
+            "X61NOMBRE" => 40,
+            "X61ESTADO" => 1,
             _ => 0,
         };
         if value.chars().count() > width {
@@ -346,6 +361,20 @@ fn validar_fila(archive: Archive, row: &[String]) -> Result<(), Box<dyn Error>> 
                 return Err(format!("{header} must be a decimal with at most 2 places").into());
             }
         }
+    }
+    Ok(())
+}
+
+fn validar_ruc_unico(
+    archive: Archive,
+    rows: &[Vec<String>],
+    row: &[String],
+) -> Result<(), Box<dyn Error>> {
+    if matches!(archive, Archive::Suppliers)
+        && !row[1].is_empty()
+        && rows.iter().any(|existing| existing[1] == row[1])
+    {
+        return Err("X61NRORUC already exists".into());
     }
     Ok(())
 }
