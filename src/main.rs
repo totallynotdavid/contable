@@ -3004,8 +3004,8 @@ fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 fn emitir_ctregv11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 11 {
-        return Err("usage: contable ctregv11 JOURNAL.csv RECEIVABLE_ACCOUNTS.csv SALES_DOCUMENTS.csv SALES_SUBJOURNALS.csv SALES_ACCOUNTS.csv YYYY-MM RECALCULATE_BASE(N) CENTS_ADJUSTMENT|- STATES.csv".into());
+    if !matches!(args.len(), 11 | 12) {
+        return Err("usage: contable ctregv11 JOURNAL.csv RECEIVABLE_ACCOUNTS.csv SALES_DOCUMENTS.csv SALES_SUBJOURNALS.csv SALES_ACCOUNTS.csv YYYY-MM RECALCULATE_BASE(N) CENTS_ADJUSTMENT|- STATES.csv [SALES_SETTINGS.csv|-]".into());
     }
     let adjustment = if args[9] == "-" {
         String::new()
@@ -3026,12 +3026,17 @@ fn emitir_ctregv11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[5]),
         Path::new(&args[6]),
     );
+    let sales_settings = args
+        .get(11)
+        .filter(|path| path.as_os_str() != "-")
+        .map(Path::new);
     contabilidad::ctregv11::generar(
         inputs.0,
         inputs.1,
         inputs.2,
         inputs.3,
         inputs.4,
+        sales_settings,
         Path::new(&args[10]),
         selection,
         io::stdout().lock(),
@@ -9369,7 +9374,7 @@ fn main() {
             "       contable ctregv12 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
         );
         eprintln!(
-            "       contable ctregv11 JOURNAL RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SALES_ACCOUNTS YYYY-MM N CENTS_ADJUSTMENT|- STATES"
+            "       contable ctregv11 JOURNAL RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SALES_ACCOUNTS YYYY-MM N CENTS_ADJUSTMENT|- STATES [SALES_SETTINGS|-]"
         );
         eprintln!(
             "       contable ctregv13 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
