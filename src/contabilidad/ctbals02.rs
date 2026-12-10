@@ -219,6 +219,9 @@ fn pdt_text(entries: &[Entry], currency: &str) -> Result<String, Box<dyn Error>>
 
     let mut output = String::new();
     for entry in selected {
+        if entry.account == "89" {
+            continue;
+        }
         if nonzero(entry.amounts[10]) || nonzero(entry.amounts[11]) {
             return Err(format!(
                 "account {} has NIIF adjustment amounts that the PDT import schema cannot represent",
@@ -255,13 +258,6 @@ fn pdt_text(entries: &[Entry], currency: &str) -> Result<String, Box<dyn Error>>
         if fields.len() != 9 {
             return Err("PDT row does not contain nine fields".into());
         }
-        if fields
-            .iter()
-            .skip(1)
-            .all(|value| value.is_empty() || value == "0")
-        {
-            continue;
-        }
         for field in fields {
             output.push_str(&field);
             output.push('|');
@@ -269,7 +265,7 @@ fn pdt_text(entries: &[Entry], currency: &str) -> Result<String, Box<dyn Error>>
         output.push('\n');
     }
     if output.is_empty() {
-        return Err("workpaper has no non-zero MN accounts to export".into());
+        return Err("workpaper has no exportable MN accounts".into());
     }
     Ok(output)
 }

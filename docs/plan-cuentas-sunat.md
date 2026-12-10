@@ -132,8 +132,11 @@ The name is `PDT_CODE` + 11-digit RUC + year + `.txt`, as in the manual's
 historical PDT 0654 instructions: account, sums-major debit/credit,
 transfer/cancellation debit/credit, additions, deductions, and REI debit/credit.
 Indicator 2 sums opening and exercise movement for the sums-major fields;
-indicator 3 uses exercise movement; indicator 1 uses REI. Zero-only accounts
-are omitted. The command requires whole-sol amounts and does not round cents.
+indicator 3 uses exercise movement; indicator 1 uses REI. Zero-value accounts
+are retained, except SUNAT account `89`, which the recovered handler skips
+(`decompiled.vb:521877–521959`). The manual requires every SUNAT account in the
+prior balance file, including accounts without movement (§11.5.4, p.507). The
+command requires whole-sol amounts and does not round cents.
 It accepts MN only because the presentation-currency conversion is not
 documented. Nonzero NIIF adjustments block export because the import layout has
 no verified mapping for them. [SUNAT's 2024 Form 0710 instructions](https://renta.sunat.gob.pe/sites/default/files/inline-files/COMPL2024_Ayuda%20FV_710_completo_2024_V05112024%20%28002%29.pdf)
