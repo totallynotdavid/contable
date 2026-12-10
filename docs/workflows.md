@@ -1176,6 +1176,39 @@ selection uses journal voucher date; legacy selection and calculation parity
 remain unverified. This CSV is an intermediate register workpaper, not the
 official printed or electronic purchase book.
 
+## Maintain the legacy COA purchase archives
+
+The legacy COA invoice and credit-note archives can be brought into CSV and
+maintained without CodeBase:
+
+```sh
+contable export cp1252 /data/X58CPCOA.DBF > x58-export.csv
+contable ctcoa02 importar x58-export.csv > x58-invoices.csv
+contable ctcoa02 listar x58-invoices.csv
+contable ctcoa02 consultar x58-invoices.csv 1
+
+contable export cp1252 /data/X68CPCOA.DBF > x68-export.csv
+contable ctcoa03 importar x68-export.csv > x68-credit-notes.csv
+contable ctcoa03 listar x68-credit-notes.csv
+```
+
+`ctcoa02` maintains the recovered 16-column X58 invoice schema. `ctcoa03`
+maintains the 20-column X68 credit and debit note schema, including the original
+document fields. Create a header with `ctcoa02 inicializar` or
+`ctcoa03 inicializar`.
+For `agregar` and `modificar`, pass a one-row CSV with the matching headers;
+leave the record number blank when adding. The command assigns the next number
+above the highest imported record number, including deleted DBF records.
+`consultar`, `modificar`, and `eliminar` select records by number. Each command
+writes a replacement CSV to standard output and leaves its input unchanged.
+`importar` removes records marked `_deleted=true` by `contable export`.
+
+The X58 and X68 field layouts come from the recovered CTCOA01 table definitions
+and CTCOA02/03 forms. The monthly COA generator, SUNAT text output, field-level
+legacy validation rules, and comparison with populated legacy archives remain
+unimplemented or unverified. This CSV maintenance workflow does not claim
+current SUNAT format compliance.
+
 Consult, search, and modify the generated purchase archive with CTREGC22:
 
 ```sh

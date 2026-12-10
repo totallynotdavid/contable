@@ -432,6 +432,13 @@ layout remain unknown.
 [ctregc04.rs](../src/contabilidad/ctregc04.rs) emits the small bimonetary
 purchase-register workpaper from a monthly archive and keyed annotations. The
 [ctregc04.typ](../reports/ctregc04.typ) template renders its partial report.
+[ctcoa02.rs](../src/contabilidad/ctcoa02.rs) and
+[ctcoa03.rs](../src/contabilidad/ctcoa03.rs) maintain the legacy X58 invoice
+and X68 credit/debit note archives as CSV. Their shared schema and CRUD operations
+live in [ctcoa_archive.rs](../src/contabilidad/ctcoa_archive.rs). The import
+path accepts `_deleted` markers from DBF export and emits only active records.
+The monthly generator, SUNAT text output, and legacy validation parity remain
+open.
 [ctlist14.rs](../src/contabilidad/ctlist14.rs) groups stored purchase totals by
 provider and archive month for the [ctlist14.typ](../reports/ctlist14.typ)
 comparison report.
