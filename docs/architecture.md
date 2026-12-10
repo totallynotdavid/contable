@@ -7,9 +7,10 @@ For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
 codes and balances using integer cents. Rows marked `_deleted=true` are omitted
-from validation and ledger calculations. The same rule applies to period
-discovery, opening and closing balances, exchange-difference candidates, and
-CTAREA reports.
+from balance validation and journal aggregation. The same rule applies to
+period discovery, opening and closing balances, exchange-difference candidates,
+CTAREA and CTREGB reports, and CTBALA10/35, CTCUEN01/02/04, and
+CTLIBR51/52/61 workpapers.
 Voucher hashes retain every raw detail row, including deletion markers, so a
 post-finalization edit remains detectable. Generated vouchers mark their rows
 active. For account totals,
@@ -1678,8 +1679,7 @@ MN/US/both currency output, three glosa choices, line spacing, and optional
 system date. It carries earlier journal rows into opening balances and emits
 selected-month movements. Optional reference-voucher and exchange-rate journal
 columns are preserved when supplied; their mapping to legacy data remains
-unverified. All four CTREGB reports omit `_deleted=true` journal rows from
-opening balances, movement detail, and totals.
+unverified.
 
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
