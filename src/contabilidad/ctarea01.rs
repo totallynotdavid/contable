@@ -1,8 +1,14 @@
 use crate::{
-    contabilidad::{areas, comprobantes},
+    contabilidad::{areas, comprobantes, plan_de_cuentas},
     vouchers::{self, cents, column, money},
 };
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 9] = [
     "record_type",
@@ -45,12 +51,27 @@ impl Totals {
 pub fn emitir(
     journal: &Path,
     area_path: &Path,
+    accounts_path: Option<&Path>,
     selection: Selection<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
     let area_names = areas::load(&fs::read(area_path)?)?;
-    let totals = accumulate(&fs::read(journal)?, &area_names, &selection)?;
+    let area_accounts = if let Some(accounts_path) = accounts_path {
+        let data = fs::read(accounts_path)?;
+        Some(
+            plan_de_cuentas::load_area_account_codes(&data)?
+                .ok_or("accounts CSV must include requires_area")?,
+        )
+    } else {
+        None
+    };
+    let totals = accumulate(
+        &fs::read(journal)?,
+        &area_names,
+        area_accounts.as_ref(),
+        &selection,
+    )?;
     write_report(out, &area_names, &totals, &selection)
 }
 
@@ -72,6 +93,7 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
 fn accumulate(
     journal: &[u8],
     area_names: &BTreeMap<String, String>,
+    area_accounts: Option<&HashSet<String>>,
     selection: &Selection<'_>,
 ) -> Result<BTreeMap<String, Totals>, Box<dyn Error>> {
     let mut totals = area_names
@@ -82,6 +104,9 @@ fn accumulate(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let area = column(&headers, "area")?;
+    let account = area_accounts
+        .map(|_| column(&headers, "account"))
+        .transpose()?;
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
@@ -106,6 +131,11 @@ fn accumulate(
         }
         if row_currency != selection.currency {
             continue;
+        }
+        if let (Some(account_column), Some(area_accounts)) = (account, area_accounts) {
+            if !area_accounts.contains(&row[account_column]) {
+                continue;
+            }
         }
         let area_code = &row[area];
         if area_code.is_empty() {
