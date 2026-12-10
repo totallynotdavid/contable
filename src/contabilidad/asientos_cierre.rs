@@ -320,13 +320,21 @@ pub fn generar(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     let details: Vec<_> = headers
         .iter()
         .enumerate()
         .filter_map(|(index, name)| {
             (!matches!(
                 name,
-                "date" | "subjournal" | "voucher" | "currency" | "account" | "side" | "amount"
+                "_deleted"
+                    | "date"
+                    | "subjournal"
+                    | "voucher"
+                    | "currency"
+                    | "account"
+                    | "side"
+                    | "amount"
             ))
             .then_some(index)
         })
@@ -364,8 +372,15 @@ pub fn generar(
     let mut output_vouchers = csv::Writer::from_writer(Vec::new());
     let mut existing_closing_vouchers = HashSet::new();
     let mut balances = BTreeMap::<Vec<String>, [i128; 2]>::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column {
+            if vouchers::deleted(&row[deleted_column])
+                .map_err(|error| format!("journal row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
         let row_date = row.get(date).unwrap_or_default();
         if row_date.get(..4) != Some(year) {
             continue;

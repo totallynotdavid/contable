@@ -6575,11 +6575,12 @@ contable comprobantes registrar \
 
 The generator requires P/D consolidation for each month from January through
 December and verifies finalized voucher hashes for every month with voucher
-data. It reads the selected calendar year's journal balances, sets the
-template date to December 31, uses subjournal `99`, and uses the voucher number
-from the selected sequence. `S` reverses the matched source balances. `T`
-reverses each matched source balance and posts the same signed amount to its
-target. Account patterns ending in `X` match account prefixes. MN and US
+data. It reads active journal rows in the selected calendar year, ignoring rows
+marked `_deleted=true`. It sets the template date to December 31, uses subjournal
+`99`, and uses the voucher number from the selected sequence. `S` reverses the
+matched source balances. `T` reverses each matched source balance and posts the
+same signed amount to its target. Account patterns ending in `X` match account
+prefixes. MN and US
 balances are calculated and checked independently. The template retains the
 journal's other detail fields, grouping by account and those fields. `X`
 operation sequences are omissions and do not produce a voucher template.
