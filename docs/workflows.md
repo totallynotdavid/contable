@@ -606,7 +606,8 @@ contable ctcomp01 importar-detraccion purchase-settings-new.csv CTG.csv \
   > purchase-settings-table53.csv
 
 contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
-  purchase-subjournals-new.csv purchase-settings-new.csv unaffected-accounts.csv \
+  purchase-subjournals-new.csv purchase-settings-table53.csv \
+  unaffected-accounts.csv \
   other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
   > purchase-parameters-check.csv
 ```
