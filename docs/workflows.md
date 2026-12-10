@@ -2933,6 +2933,13 @@ does not calculate the legacy monthly final balance, accumulate accounting
 bank movements, match entries, apply Table 16 categories, or perform
 reconciliation.
 
+The legacy menu names these statement functions `CTCONE01` through
+`CTCONE05`. Their command aliases use the same arguments as the workflows
+above: `ctcone01` registers headers and movements, `ctcone02` consults or
+searches headers, `ctcone03` emits the statement relation, `ctcone04` emits
+statement details, and `ctcone05` changes a movement between pending and manual
+reconciliation.
+
 Register the reconciliation items still pending at the end of the month before
 reconciliation starts. Start from a header-only CSV and add one entry per
 document:

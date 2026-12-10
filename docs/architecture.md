@@ -38,6 +38,12 @@ the bank registry and derives previous-day and selected-day balances by the
 bank account's currency. It writes CSV with the requested date and currency
 filter. [ctbanc01.typ](../reports/ctbanc01.typ) renders those balances.
 
+[conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
+owns statement headers, movements, queries, lists, and detail reports. Its
+`ctcone01`–`ctcone05` module paths and CLI aliases map the sample menu's
+statement registration, consultation, relation, printing, and movement-status
+correction entries to the shared implementation.
+
 [comprobantes_bancos.rs](../src/contabilidad/comprobantes_bancos.rs) imports
 legacy CBC movement setup and CBD account lines to separate CSV files. It
 maintains the native rows, validates Table 15 types, detail sequences, chart

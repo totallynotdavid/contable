@@ -8,6 +8,11 @@ use std::{
 
 pub mod carga_inicial;
 pub mod consultas;
+pub mod ctcone01;
+pub mod ctcone02;
+pub mod ctcone03;
+pub mod ctcone04;
+pub mod ctcone05;
 pub mod ctconp04;
 pub mod ctconr04;
 pub mod estado;
