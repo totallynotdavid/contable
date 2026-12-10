@@ -1,4 +1,4 @@
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{self, cents, column, money};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,
@@ -73,14 +73,18 @@ pub fn emitir(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut grouped: BTreeMap<String, Totals> = BTreeMap::new();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         if row.get(currency) != Some(selection.currency) {
             continue;
         }
-        let row_number = index + 2;
         let account_code = row[account].trim();
         if account_code.is_empty() || !account_code.is_ascii() {
             return Err(format!("row {row_number}: invalid account code").into());

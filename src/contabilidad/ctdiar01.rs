@@ -169,9 +169,14 @@ fn load_entries(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut entries = Vec::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let subjournal_code = &row[subjournal];
         if subjournal_code < selection.subjournal_start
             || subjournal_code > selection.subjournal_end
@@ -181,13 +186,13 @@ fn load_entries(
         if !subjournals.contains_key(subjournal_code)
             && !super::subdiarios::is_system_code(subjournal_code)
         {
-            return Err(format!("row {}: unknown subjournal {subjournal_code}", index + 2).into());
+            return Err(format!("row {row_number}: unknown subjournal {subjournal_code}").into());
         }
         let account_code = &row[account];
         let account_name = accounts
             .get(account_code)
-            .ok_or_else(|| format!("row {}: unknown account {account_code}", index + 2))?;
-        let amount = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
+            .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
+        let amount = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
         let entry = Entry {
             date: row[date].to_owned(),
             subjournal: subjournal_code.to_owned(),
@@ -201,7 +206,7 @@ fn load_entries(
         let mut check = Totals::default();
         check
             .add(&entry.currency, &entry.side, amount)
-            .map_err(|error| format!("row {}: {error}", index + 2))?;
+            .map_err(|error| format!("row {row_number}: {error}"))?;
         entries.push(entry);
     }
     entries.sort_by(|left, right| {
