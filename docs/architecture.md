@@ -985,11 +985,14 @@ on import but not refreshed by native edits.
 [ctpatn03.rs](../src/contabilidad/ctpatn03.rs) emits gross debit and credit
 movements for those rubric/account mappings by active type N annex through the
 selected month, in MN or US, including zero rows for the active-annex and
-mapping cross-product; [ctpatn03.typ](../reports/ctpatn03.typ) renders those
-rows. The report requires element-5 accounts configured with annex type N. The
-calendar-year accumulation start is a documented assumption; net changes,
-opening/closing balances, annex selection, and the CONASEV/3.19 layouts remain
-unimplemented or unverified.
+mapping cross-product. It checks the Table 93 prerequisite documented in the
+[equity statement workflow](workflows.md#report-equity-statement-movements)
+through [parametros_generales.rs](../src/contabilidad/parametros_generales.rs).
+[ctpatn03.typ](../reports/ctpatn03.typ) renders the rows. The report requires
+element-5 accounts configured with annex type N. The calendar-year
+accumulation start is a documented assumption; net changes, opening/closing
+balances, annex selection, and the CONASEV/3.19 layouts remain unimplemented or
+unverified.
 [ctcost41.rs](../src/contabilidad/ctcost41.rs) filters
 document-level journal rows by voucher date, center, and area, then groups
 details and totals by area and center. It reads an optional `area` journal
