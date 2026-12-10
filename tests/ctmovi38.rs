@@ -234,7 +234,7 @@ fn cli_rejects_selected_parts_outside_supplier_date_filter() {
 }
 
 #[test]
-fn cli_requires_pudetra_and_uses_purchase_total_for_detraction_threshold() {
+fn cli_requires_pudetra_and_uses_detraction_amount_for_minimum() {
     let (fixture, paths) = fixture();
     fs::write(
         &paths[3],
@@ -296,7 +296,7 @@ fn cli_requires_pudetra_and_uses_purchase_total_for_detraction_threshold() {
         &paths[3],
         concat!(
             "generic_supplier,isc_account,igv_account,igv_rate,cash_igv_account,reference_annex,perception_account,detraction_account,detraction_document,detraction_minimum\n",
-            "P999,,401111,18,,,-,422001,DR,119.00\n",
+            "P999,,401111,18,,,-,422001,DR,100.00\n",
         ),
     )
     .unwrap();
@@ -305,13 +305,13 @@ fn cli_requires_pudetra_and_uses_purchase_total_for_detraction_threshold() {
         "--system-settings".to_owned(),
         system_settings.display().to_string(),
     ]);
-    let below_threshold = run(args);
+    let below_minimum = run(args);
     assert!(
-        below_threshold.status.success(),
+        below_minimum.status.success(),
         "{}",
-        String::from_utf8_lossy(&below_threshold.stderr)
+        String::from_utf8_lossy(&below_minimum.stderr)
     );
-    let mut reader = csv::Reader::from_reader(below_threshold.stdout.as_slice());
+    let mut reader = csv::Reader::from_reader(below_minimum.stdout.as_slice());
     let headers = reader.headers().unwrap().clone();
     let account = headers
         .iter()
@@ -328,7 +328,7 @@ fn cli_requires_pudetra_and_uses_purchase_total_for_detraction_threshold() {
         &paths[3],
         concat!(
             "generic_supplier,isc_account,igv_account,igv_rate,cash_igv_account,reference_annex,perception_account,detraction_account,detraction_document,detraction_minimum\n",
-            "P999,,401111,18,,,-,422001,DR,100.00\n",
+            "P999,,401111,18,,,-,422001,DR,20.00\n",
         ),
     )
     .unwrap();
