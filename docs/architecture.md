@@ -281,9 +281,11 @@ cancellation and extra journal lines. It converts each purchase document's
 taxable, unaffected, IGV, and perception amounts from its document currency to
 the voucher currency using the shared M/V/C/F converter. The journal extension
 retains source currency and applied conversion metadata; register amounts use
-voucher currency. It uses the shared purchase-line validator and still rejects
-mixed document sides in one voucher. CTMOVI45 detraction posting, exact
-conversion rounding, and legacy output parity remain unverified.
+voucher currency. Extra detail rows retain manual-supplied tax rate and base in
+purchase metadata, while their rate code uses the shared Table 28/29 validator.
+It uses the shared purchase-line validator and still rejects mixed document
+sides in one voucher. The detraction amount formula/posting, exact conversion
+rounding, and legacy output parity remain unverified.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
 warehouse-entry accounting path. It filters selected warehouse PE item rows by
 supplier and inclusive PE-date range, then delegates purchase, tax, account,

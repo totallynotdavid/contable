@@ -949,9 +949,16 @@ file is not needed. A nonblank `account_tax_rate_type` must match Table 28 or
 when no tax-rate codes are supplied. One voucher may include documents in
 either source currency.
 
-Use `-` for blank optional values. `extra-details.csv` has the same columns as
-the §5.3 detail CSV; it may contain only its header when no extra lines are
-needed.
+Use `-` for blank optional values. `extra-details.csv` has the same 17-column
+format as the §5.3 detail CSV; it may contain only its header when no extra
+lines are needed. To preserve the manual's detail-level tax rate and base,
+append `tax_rate,tax_base` to that header. The existing 17-column format stays
+valid. Supply both fields or neither. They require a nonblank
+`account_tax_rate_type`, which is validated against Table 28 or 29 based on the
+chart account. Supply the rate from the selected table; the current Table 28/29
+catalog validates the code but does not provide its percentage. The rate and
+base are stored as purchase metadata on that line; they do not calculate a
+detraction amount or create a detraction posting.
 
 The one-row header identifies the voucher and the account that cancels the
 cash purchases. `purchases.csv` has one row per document included in the
@@ -977,9 +984,11 @@ currency after conversion.
 
 The manual describes exchange conversion for each purchase document, but its
 exact component rounding and total calculation are not confirmed against a
-populated legacy result. Multiple document-side combinations in one voucher,
-ICBPER/other-tax controls visible in the recovered form, and exact legacy
-output are not implemented or verified. The cash-purchase workflow remains
+populated legacy result. The manual's minimum detraction setting is not enough
+to establish the cash-purchase amount formula or posting rows. Multiple
+document-side combinations in one voucher, ICBPER/other-tax controls visible in
+the recovered form, detraction calculation/posting, and exact legacy output
+remain unimplemented or unverified. The cash-purchase workflow remains
 partial; its component-wise conversion and posting rules are the portable
 generator's current contract pending legacy comparison.
 

@@ -90,6 +90,27 @@ const DETAIL_HEADERS: [&str; 17] = [
     "account_tax_rate_type",
     "memo",
 ];
+const DETAIL_TAX_HEADERS: [&str; 19] = [
+    "account",
+    "side",
+    "amount",
+    "annex",
+    "cost_center",
+    "area",
+    "due_date",
+    "reference_annex",
+    "document_type",
+    "document_number",
+    "document_date",
+    "document_reference_2_type",
+    "document_reference_2_number",
+    "document_reference_2_date",
+    "payment_method",
+    "account_tax_rate_type",
+    "memo",
+    "tax_rate",
+    "tax_base",
+];
 const CASH_PURCHASE_FIELDS: [&str; 13] = [
     "cash_purchase_register_column",
     "cash_purchase_taxable_base",
@@ -175,11 +196,7 @@ pub fn generar(
     let settings = ctmovi09::read_purchase_settings(settings_path)?;
     let header = read_one(header_path, &HEADER_FIELDS, "cash-purchase header")?;
     let purchases = read_cash_purchase_documents(purchases_path)?;
-    let details = read_many(
-        details_path,
-        &DETAIL_HEADERS,
-        "cash-purchase journal details",
-    )?;
+    let details = read_cash_purchase_details(details_path)?;
     if purchases.is_empty() {
         return Err("cash-purchase documents must contain at least one row".into());
     }
@@ -689,9 +706,26 @@ pub fn generar(
             }
         }
         validate_memo(&detail["memo"], "detail memo")?;
+        let mut detail = detail;
+        let tax_rate = detail.get("tax_rate").cloned().unwrap_or_default();
+        let tax_base = detail.get("tax_base").cloned().unwrap_or_default();
+        if tax_rate.is_empty() != tax_base.is_empty() {
+            return Err("detail tax_rate and tax_base must be supplied together".into());
+        }
+        if !tax_rate.is_empty() {
+            if detail["account_tax_rate_type"].is_empty() {
+                return Err("detail tax_rate and tax_base require account_tax_rate_type".into());
+            }
+            nonnegative_rate_units(&tax_rate)?;
+            let base = nonnegative_amount(&tax_base, "detail tax_base")?;
+            detail.insert("tax_base".to_owned(), money(base));
+        }
         let mut fields = detail;
         fields.insert("amount".to_owned(), money(amount));
-        generated.push((blank_header.clone(), fields, side, false, true, None));
+        let mut detail_header = blank_header.clone();
+        detail_header.insert("tax_rate".to_owned(), tax_rate);
+        detail_header.insert("tax_base".to_owned(), fields["tax_base"].clone());
+        generated.push((detail_header, fields, side, false, true, None));
     }
 
     let mut lines = Vec::new();
@@ -1170,6 +1204,56 @@ fn read_cash_purchase_documents(path: &Path) -> Result<Vec<Row>, Box<dyn Error>>
     Ok(rows)
 }
 
+fn read_cash_purchase_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy = headers.iter().eq(DETAIL_HEADERS.iter().copied());
+    let extended = headers.iter().eq(DETAIL_TAX_HEADERS.iter().copied());
+    if !legacy && !extended {
+        return Err(format!(
+            "cash-purchase detail columns must be {} or {}",
+            DETAIL_HEADERS.join(","),
+            DETAIL_TAX_HEADERS.join(",")
+        )
+        .into());
+    }
+    let expected = if extended {
+        &DETAIL_TAX_HEADERS[..]
+    } else {
+        &DETAIL_HEADERS[..]
+    };
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != expected.len() {
+            return Err(format!(
+                "cash-purchase detail row {} has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        let mut row = map_row(
+            expected,
+            record
+                .iter()
+                .map(|value| {
+                    if value == "-" {
+                        String::new()
+                    } else {
+                        value.to_owned()
+                    }
+                })
+                .collect(),
+        );
+        if legacy {
+            row.insert("tax_rate".to_owned(), String::new());
+            row.insert("tax_base".to_owned(), String::new());
+        }
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
 fn map_row(headers: &[&str], values: Vec<String>) -> Row {
     headers
         .iter()
@@ -1222,6 +1306,27 @@ fn nonnegative_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> 
         return Err(format!("{label} cannot be negative").into());
     }
     Ok(amount)
+}
+
+fn nonnegative_rate_units(value: &str) -> Result<i128, Box<dyn Error>> {
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
+    if whole.is_empty()
+        || !whole.bytes().all(|byte| byte.is_ascii_digit())
+        || fraction.len() > 7
+        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+        || value.ends_with('.')
+    {
+        return Err(
+            "detail tax_rate must be a nonnegative decimal with at most seven fractional digits"
+                .into(),
+        );
+    }
+    let whole = whole.parse::<i128>()?;
+    let fraction = format!("{fraction:0<7}").parse::<i128>()?;
+    whole
+        .checked_mul(crate::contabilidad::tipo_cambio::RATE_SCALE)
+        .and_then(|integer| integer.checked_add(fraction))
+        .ok_or_else(|| "detail tax_rate overflow".into())
 }
 
 fn validate_memo(value: &str, label: &str) -> Result<(), Box<dyn Error>> {
