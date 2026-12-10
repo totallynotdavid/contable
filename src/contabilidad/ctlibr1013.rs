@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctlibr101::{self, Rubric},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -130,10 +130,16 @@ fn load_activity(
     let row_currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut activity = HashMap::<(String, String), Totals>::new();
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
+        if let Some(deleted_column) = deleted_column {
+            if deleted(&row[deleted_column])? {
+                continue;
+            }
+        }
         let date_value = &row[date];
         if !date_value.starts_with(month) {
             continue;
