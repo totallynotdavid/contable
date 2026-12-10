@@ -345,12 +345,12 @@ pub(crate) fn posting_rows(
     let center = column(headers, "cost_center")?;
     let sequence = column(headers, "sequence")?;
     let origin = column(headers, comprobantes::AUTOMATIC_ORIGIN_COLUMN)?;
-    let mut by_center = HashMap::<&str, Vec<(usize, &Transferencia)>>::new();
-    for (index, transfer) in transfers.iter().enumerate() {
+    let mut by_center = HashMap::<&str, Vec<&Transferencia>>::new();
+    for transfer in &transfers {
         by_center
             .entry(&transfer.cost_center)
             .or_default()
-            .push((index + 2, transfer));
+            .push(transfer);
     }
     let mut occupied = HashMap::<(String, String), HashSet<String>>::new();
     let mut next = HashMap::<(String, String), u64>::new();
@@ -396,13 +396,7 @@ pub(crate) fn posting_rows(
             _ => return Err(format!("journal row {} has an invalid side", row_index + 2).into()),
         };
         let key = (source[subjournal].to_owned(), source[voucher].to_owned());
-        for (transfer_row, configuration) in configurations {
-            if !configuration.legacy_tt_cosdis.trim().is_empty() {
-                return Err(format!(
-                    "transfer table row {transfer_row}: TT_COSDIS (C.Costo a Distribuir) is populated; its consolidation behavior is not implemented"
-                )
-                .into());
-            }
+        for configuration in configurations {
             let scaled = source_amount
                 .checked_mul(i128::from(configuration.factor))
                 .ok_or("cost-center transfer amount overflow")?;
@@ -443,12 +437,18 @@ pub(crate) fn posting_rows(
             debit_fields[account] = configuration.debit_account.clone();
             debit_fields[side] = scaled_sides.0.to_owned();
             debit_fields[amount] = money(transfer_amount);
+            if !configuration.legacy_tt_cosdis.trim().is_empty() {
+                debit_fields[center] = configuration.legacy_tt_cosdis.clone();
+            }
             debit_fields[sequence] = sequence_value.to_string();
             debit_fields[origin] = comprobantes::COST_CENTER_TRANSFER_ORIGIN.to_owned();
             let mut credit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
             credit_fields[account] = configuration.credit_account.clone();
             credit_fields[side] = scaled_sides.1.to_owned();
             credit_fields[amount] = money(transfer_amount);
+            if !configuration.legacy_tt_cosdis.trim().is_empty() {
+                credit_fields[center] = configuration.legacy_tt_cosdis.clone();
+            }
             credit_fields[sequence] = credit_sequence.to_string();
             credit_fields[origin] = comprobantes::COST_CENTER_TRANSFER_ORIGIN.to_owned();
             slots.insert(sequence_value.to_string());
