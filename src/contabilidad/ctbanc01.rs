@@ -3,7 +3,7 @@ use crate::{
         comprobantes,
         cuentas_bancos::{self, BankAccountDetails},
     },
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -95,10 +95,14 @@ pub fn emit(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let annex = column(&headers, "annex")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&record, deleted_column, row_number)? {
+            continue;
+        }
         let movement_date = &record[date];
         if !comprobantes::valid_date(movement_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());

@@ -34,14 +34,16 @@ normal registration path. The command syntax is in
 
 [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
 the bank account's `annex` code and ledger account. It filters by voucher date,
-applies the report's three sort orders, and writes detail and currency totals
-to CSV along with the selected filters. [ctbanc02.typ](../reports/ctbanc02.typ)
+ignores deleted journal rows, applies the report's three sort orders, and writes
+detail and currency totals to CSV along with the selected filters.
+[ctbanc02.typ](../reports/ctbanc02.typ)
 renders those details, filters, and totals.
 
 [ctbanc01.rs](../src/contabilidad/ctbanc01.rs) matches journal movements to
 the bank registry and derives previous-day and selected-day balances by the
-bank account's currency. It writes CSV with the requested date and currency
-filter. [ctbanc01.typ](../reports/ctbanc01.typ) renders those balances.
+bank account's currency, ignoring deleted journal rows. It writes CSV with the
+requested date and currency filter. [ctbanc01.typ](../reports/ctbanc01.typ)
+renders those balances.
 
 [conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
 owns statement headers, movements, queries, lists, and detail reports. Its

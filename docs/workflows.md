@@ -2741,10 +2741,11 @@ code, and the journal account must match its `ledger_account`. Choose
 `document-date`, `document-type`, or `voucher-date` to apply the recovered
 report ordering. Use `S` to include zero-value movements and `N` to omit them.
 The CSV keeps each journal row's currency and amount, with debit as income and
-credit as expense. It adds bank and grand totals by currency. The report
-records the selected dates, bank range, order, and zero-row setting in its
-criteria row, so the Typst output can show the applied filters. The report
-workflow is implemented by [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) and
+credit as expense. It adds bank and grand totals by currency. It skips rows
+marked `_deleted=true`. The report records the selected dates, bank range,
+order, and zero-row setting in its criteria row, so the Typst output can show
+the applied filters. The report workflow is implemented by
+[ctbanc02.rs](../src/contabilidad/ctbanc02.rs) and
 [ctbanc02.typ](../reports/ctbanc02.typ).
 
 Generate the issued-cheque report from an exported PCH01 or PCH02 table:
@@ -2897,8 +2898,9 @@ The currency is `MN`, `US`, or `XX` for every bank-account currency. The report
 matches journal rows by bank `annex`, ledger account, and the currency in the
 bank registry. It calculates prior balance through the day before the selected
 date, selected-day debit income and credit expense, and the resulting balance.
-The CSV records the requested date and currency filter. The legacy report prints
-both currency columns; Contable uses one currency per bank row. Arithmetic and
+It skips rows marked `_deleted=true`. The CSV records the requested date and
+currency filter. The legacy report prints both currency columns; Contable uses
+one currency per bank row. Arithmetic and
 layout parity remain unverified. See
 [ctbanc01.rs](../src/contabilidad/ctbanc01.rs) and
 [ctbanc01.typ](../reports/ctbanc01.typ).
