@@ -4436,11 +4436,12 @@ contable journal-totals journal.csv accounts.csv
 
 Pass `centers.csv` when the journal contains center codes. Pass `-` in its
 position to provide annex or document type catalogs without a center catalog.
-Both commands validate configured annex and document reference fields. A
-nonblank annex code must exist under the account's configured annex type. A
-document type must exist in Table 06 or 15 according to the account's
-bank-reconciliation setting. Configured document references, due dates, and
-second document references are required and must contain valid dates.
+Both commands validate configured annex and supplied document reference
+fields. A nonblank annex code must exist under the account's configured annex
+type. A document type must exist in Table 06 or 15 according to the account's
+bank-reconciliation setting. Account settings make document references and due
+dates mandatory when enabled; when optional values are supplied, references
+must be complete and catalog-valid, and dates must be valid.
 
 Generate a ledger of the journal's movements:
 
