@@ -119,8 +119,8 @@ applies configured cost-center transfer rows when the caller supplies the
 transfer table. It emits one pair per source detail and transfer row, applies
 the factor to the source amount, and rounds half up to cents. A nonblank
 `TT_COSDIS` value assigns its configured distribution center to the generated
-pair. Legacy aggregation, rounding, line order, and generated fields remain
-unverified.
+pair only when Table 93 `PUDISCOS` is enabled. Legacy aggregation, rounding,
+line order, and generated fields remain unverified.
 Consolidation parity is partial. The command contract and limits are in
 [Run monthly consolidation](workflows.md#run-monthly-consolidation).
 `periodos::validar_abierto` blocks voucher changes through the close boundary.
