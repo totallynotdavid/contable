@@ -3546,12 +3546,31 @@ contable anexos eliminar annexes-updated.csv annex-types.csv 1 > annexes-deleted
 `listar` adds a one-based `row` column sorted by type and code. Use that row for
 modify and delete. Commands write CSV to standard output and leave their inputs
 unchanged. Deletion is a native command; the manual's maintenance description
-does not establish legacy deletion behavior. The optional `--complementary
-CAO.csv` import preserves CAO fields as `legacy_cao_*` columns. CTPDB01 reads
-the preserved person type, surnames, given names, and identity-document fields
-for its consistency workpaper. The native model does not normalize these
-fields or represent domestic and foreign status. Journal entries do not yet
-reference annexes, so deletion cannot check journal references.
+does not establish legacy deletion behavior. The optional
+`--complementary CAO.csv` import preserves CAO fields as `legacy_cao_*`
+columns and maps `ATIPTRA`, `APATERNO`, `AMATERNO`, `ANOMBRE`, `ADOCIDE`, and
+`ANUMIDE` to the native `person_type`, `paternal_surname`, `maternal_surname`,
+`given_names`, `identity_document_type`, and `identity_document_number`
+columns. The legacy fields remain available for source review. When an older
+annex CSV lacks the native columns, `personas modificar` adds them and copies
+the imported CAO values first.
+
+List and maintain these person details:
+
+```sh
+contable anexos personas listar annexes.csv
+contable anexos personas modificar annexes.csv P PROV001 N "Pérez" "Rojas" \
+  "Ana María" DNI 12345678 > annexes-updated.csv
+```
+
+Pass the exact person-type code from `CAO.ATIPTRA`; `-` clears a value.
+Surname and given-name fields are limited to 20 characters, person type to 1,
+identity-document type to 2, and document number to 15, matching the CAO
+fields. For a natural person (`N`) in annex types C, P, or H, the manual
+requires both surnames and given names. The native columns drive CTPDB01
+identity checks. Unrecognized CAO fields remain preserved under
+`legacy_cao_*`. Voucher details carry annex codes and validate them when the
+annex catalog is supplied; deletion does not scan every historical journal.
 
 Emit the menu-mapped CTANEX06 report for one type or all types:
 

@@ -6551,6 +6551,26 @@ fn main() {
     } else if args.len() == 5 && args[1] == "anexos" && args[2] == "tipos" && args[3] == "importar"
     {
         contabilidad::anexos::importar_tipos(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "anexos" && args[2] == "personas" && args[3] == "listar"
+    {
+        contabilidad::anexos::listar_personas(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 13
+        && args[1] == "anexos"
+        && args[2] == "personas"
+        && args[3] == "modificar"
+    {
+        contabilidad::anexos::modificar_persona(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 4 && args[1] == "subdiarios" && args[2] == "importar" {
         contabilidad::subdiarios::importar(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "subdiarios" && args[2] == "importar-bancos" {

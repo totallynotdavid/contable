@@ -130,10 +130,10 @@ fn imports_and_maintains_annexes_against_table_07() {
     assert_eq!(
         imported_csv,
         concat!(
-            "type,code,name,reference,ruc,currency,status,legacy_adate,legacy_ahora,legacy_avrete,legacy_aporre\n",
-            "C,0000,CLIENTES VARIOS,,,,V,20231126,03:57,Y,0.000\n",
-            "C,20100000001,CLIENTE DE PRUEBA,AV. EJEMPLO 123,20100000001,MN,V,20231126,03:57,N,0.000\n",
-            "P,EXT0001,PROVEEDOR EXTRANJERO,REFERENCIA,EXT001,,V,20231126,03:57,N,0.000\n"
+            "type,code,name,reference,ruc,currency,status,legacy_adate,legacy_ahora,legacy_avrete,legacy_aporre,person_type,paternal_surname,maternal_surname,given_names,identity_document_type,identity_document_number\n",
+            "C,0000,CLIENTES VARIOS,,,,V,20231126,03:57,Y,0.000,,,,,,\n",
+            "C,20100000001,CLIENTE DE PRUEBA,AV. EJEMPLO 123,20100000001,MN,V,20231126,03:57,N,0.000,,,,,,\n",
+            "P,EXT0001,PROVEEDOR EXTRANJERO,REFERENCIA,EXT001,,V,20231126,03:57,N,0.000,,,,,,\n"
         )
     );
     fs::write(&annexes, imported_csv).unwrap();
@@ -151,8 +151,8 @@ fn imports_and_maintains_annexes_against_table_07() {
     assert_eq!(
         stdout(listed),
         concat!(
-            "type,code,name,reference,ruc,currency,status,legacy_adate,legacy_ahora,legacy_avrete,legacy_aporre,row\n",
-            "P,EXT0001,PROVEEDOR EXTRANJERO,REFERENCIA,EXT001,,V,20231126,03:57,N,0.000,3\n"
+            "type,code,name,reference,ruc,currency,status,legacy_adate,legacy_ahora,legacy_avrete,legacy_aporre,person_type,paternal_surname,maternal_surname,given_names,identity_document_type,identity_document_number,row\n",
+            "P,EXT0001,PROVEEDOR EXTRANJERO,REFERENCIA,EXT001,,V,20231126,03:57,N,0.000,,,,,,,3\n"
         )
     );
 
