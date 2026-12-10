@@ -2463,8 +2463,12 @@ pub(crate) fn validar_comprobante_finalizado(
     let currency = column(headers, "currency")?;
     let side = column(headers, "side")?;
     let amount = column(headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals: BTreeMap<String, (i128, i128)> = BTreeMap::new();
-    for row in rows {
+    for (index, row) in rows.iter().enumerate() {
+        if vouchers::journal_row_is_deleted(row, deleted_column, index + 2)? {
+            continue;
+        }
         if row[currency].is_empty() {
             return Err("voucher detail has no currency".into());
         }

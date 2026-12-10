@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, ctregv12},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -125,7 +125,8 @@ pub fn generar(
     let mut reader = csv::Reader::from_path(journal_path)?;
     let headers = reader.headers()?.clone();
     let columns = columns(&headers)?;
-    let mut groups = Vec::<(String, String, String, Vec<csv::StringRecord>)>::new();
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut groups = Vec::<(String, String, String, Vec<(usize, csv::StringRecord)>)>::new();
     let mut positions = HashMap::<(String, String, String), usize>::new();
     for (row_index, record) in reader.records().enumerate() {
         let record = record?;
@@ -145,12 +146,12 @@ pub fn generar(
             groups.push((key.0.clone(), key.1.clone(), key.2.clone(), Vec::new()));
             groups.len() - 1
         });
-        groups[index].3.push(record);
+        groups[index].3.push((row_index + 2, record));
     }
 
     let mut output = Vec::new();
     let mut document_keys = HashSet::new();
-    for (date, subjournal, voucher, rows) in groups {
+    for (date, subjournal, voucher, indexed_rows) in groups {
         if !comprobantes::valid_date(&date) {
             return Err(
                 format!("journal voucher {subjournal}/{voucher} has an invalid date").into(),
@@ -159,7 +160,18 @@ pub fn generar(
         if date.get(..7) != Some(selection.month) {
             continue;
         }
-        if rows
+        let mut rows = Vec::with_capacity(indexed_rows.len());
+        let mut active_rows = Vec::with_capacity(indexed_rows.len());
+        for (row_number, row) in indexed_rows {
+            if !vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+                active_rows.push(row.clone());
+            }
+            rows.push(row);
+        }
+        if active_rows.is_empty() {
+            continue;
+        }
+        if active_rows
             .iter()
             .all(|row| row[columns.sales["sales_document_type"]].is_empty())
         {
@@ -187,7 +199,7 @@ pub fn generar(
                 &date,
                 &subjournal,
                 &voucher,
-                &rows,
+                &active_rows,
                 &columns,
                 &receivable_accounts,
                 &sales_documents,
@@ -201,7 +213,7 @@ pub fn generar(
                 &date,
                 &subjournal,
                 &voucher,
-                &rows,
+                &active_rows,
                 &columns,
                 &receivable_accounts,
                 &sales_documents,

@@ -1,4 +1,4 @@
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{self, cents, column, money};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
@@ -157,6 +157,7 @@ impl Recalculation {
 struct JournalSchema {
     indexes: Indexes,
     field_count: usize,
+    deleted_column: Option<usize>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -327,6 +328,7 @@ fn indexar_journal(data: &[u8]) -> Result<JournalSchema, Box<dyn Error>> {
     Ok(JournalSchema {
         indexes,
         field_count: headers.len(),
+        deleted_column: headers.iter().position(|header| header == "_deleted"),
     })
 }
 
@@ -343,6 +345,9 @@ fn vouchers_contado(
         let row = row?;
         let row_number = index + 2;
         validar_largo(&row, schema.field_count, row_number)?;
+        if vouchers::journal_row_is_deleted(&row, schema.deleted_column, row_number)? {
+            continue;
+        }
         if row[schema.indexes["date"]].get(..7) != Some(month)
             || row[schema.indexes["currency"]] != *currency
         {
@@ -371,6 +376,9 @@ fn bases_inafectas(
         let row = row?;
         let row_number = index + 2;
         validar_largo(&row, schema.field_count, row_number)?;
+        if vouchers::journal_row_is_deleted(&row, schema.deleted_column, row_number)? {
+            continue;
+        }
         let indexes = &schema.indexes;
         if row[indexes["date"]].get(..7) != Some(month) || row[indexes["currency"]] != *currency {
             continue;
@@ -417,6 +425,9 @@ fn compras_mes(
         let row = row?;
         let row_number = index + 2;
         validar_largo(&row, schema.field_count, row_number)?;
+        if vouchers::journal_row_is_deleted(&row, schema.deleted_column, row_number)? {
+            continue;
+        }
         let indexes = &schema.indexes;
         if row[indexes["date"]].get(..7) != Some(month) || row[indexes["currency"]] != *currency {
             continue;
