@@ -6666,7 +6666,9 @@ settings exist.
 The importer keeps active Table 55 account, subjournal, gain, and loss settings.
 Candidate generation requires the configured subjournal 55 and valid posting
 accounts. It verifies consolidated months, finalized voucher hashes, balances,
-and required exchange rates. It groups selected accounts at their configured
+and required exchange rates. Deleted journal rows do not contribute to
+candidate balances; finalized voucher hashes still cover their raw details. It
+groups selected accounts at their configured
 balance level and lists rows whose chart reference currency has a zero balance
 while the other currency has a nonzero balance. Review the resulting CSV before
 building a voucher template.
@@ -6821,7 +6823,8 @@ contable asientos-fasb52 generar-asiento \
 ```
 
 The files use voucher `030001` for US and `030002` for MN, dated on the last
-day of the month. Register each file through the shared voucher path, chaining
+day of the month. If the journal has a `_deleted` column, generated rows set it
+to `false`. Register each file through the shared voucher path, chaining
 the resulting journal and state CSVs when both currencies are present:
 
 ```sh
@@ -6871,8 +6874,8 @@ contable asientos-apertura validar \
 
 The command requires at least one journal entry in the prior fiscal year, as
 well as a definitively consolidated prior December (§5.14.1, p.177). It repeats
-the consolidation checks for every month with journal or status records through
-December, including finalized, balanced vouchers, matching details and hashes,
+the consolidation checks for each month with active journal rows or voucher
+statuses through December, including finalized, balanced vouchers, matching details and hashes,
 and that month's first-day US rate. It requires the prior and current charts to
 have the same account codes and the requested month to be open. Add the prior
 `centers.csv` when the prior journal contains cost centers. Append
@@ -6884,8 +6887,9 @@ subjournal `99` voucher in the prior journal, and sequence `017` must not yet
 be present. It checks that accounts other than type `A`
 (asset) or `P` (liability/equity) have zero net balance in each currency after
 the prior close. The output gives the prior and current months and the reserved
-subjournal: `00` for January or `92` for another month. It leaves all inputs
-unchanged.
+subjournal: `00` for January or `92` for another month. Deleted journal rows do
+not count as prior-year data, closing vouchers, or balances. Generated rows use
+`_deleted=false` when that column exists. It leaves all inputs unchanged.
 
 Generate separate voucher templates for each currency and register them with
 automatic numbering:
