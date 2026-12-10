@@ -274,8 +274,10 @@ two-character alphanumeric codes.
 parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,
 and other-tax accounts. Its validator joins these settings to the chart, Table
-06 document types, Table 02 subjournals, and provider annexes. Legacy table
-import remains unimplemented. The recovered VB6 menu identifies CTMOVI09 as
+06 document types, Table 02 subjournals, and provider annexes. The settings
+importer reads detraction account, document type, minimum, and side from active
+Table 53 rows in a raw CTG export. Other purchase-table imports remain open.
+The recovered VB6 menu identifies CTMOVI09 as
 Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; recovered form
 strings identify CTMOVF09 for §5.5; see
 [legacy-binary-analysis.md](legacy-binary-analysis.md). The manual's §5.3
@@ -291,7 +293,10 @@ converter to emit a bimonetary voucher. The native mapping selects daily buy
 for M and daily sell for V. The purchase generators pass the general-table
 catalog to their shared line validator. Entering detraction data requires
 Table 93 `PUDETRA=S` from the raw CTG export; an absent or disabled setting
-blocks the entry. The shared generator applies the configured 4 UIT minimum to
+blocks the entry. Table 53 provides the detraction account, document, minimum,
+and side; invoice types `NA` and `PA` override the detraction side to debit.
+The payable offset uses the side opposite the invoice document side. The
+shared generator applies the configured 4 UIT minimum to
 the document total, converts that minimum from MN for US vouchers using the
 voucher rate, and posts the entered detraction amount separately. Recovered
 `frmCTMOVI09` source supports this rule, while manual §4.11 describes a

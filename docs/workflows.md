@@ -600,11 +600,14 @@ contable ctcomp01 agregar documentos purchase-documents.csv 01 D S \
 contable ctcomp01 agregar subdiarios purchase-subjournals.csv 08 1 001 N \
   > purchase-subjournals-new.csv
 contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
-  "" "" 0.00 \
+  "" "" 0.00 "" \
   > purchase-settings-new.csv
+contable ctcomp01 importar-detraccion purchase-settings-new.csv CTG.csv \
+  > purchase-settings-table53.csv
 
 contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
-  purchase-subjournals-new.csv purchase-settings-new.csv unaffected-accounts.csv \
+  purchase-subjournals-new.csv purchase-settings-table53.csv \
+  unaffected-accounts.csv \
   other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
   > purchase-parameters-check.csv
 ```
@@ -614,14 +617,22 @@ store the Table 06 code, debit/credit side for the tax line, and whether the
 voucher requires a due date. Subjournal rows map the manual's purchase-register
 column and PDB fields. The one-row settings file stores the generic provider,
 ISC/IGV accounts and rate, the cash-purchase IGV, reference annex, and
-perception account, and optional detraction account, DR document, and 4 UIT
-minimum in MN. Initialization writes ten columns; the previous seven-field
-configure command and seven-column settings files remain supported without
-detraction settings. Entering detraction fields requires the new settings.
+perception account, and optional detraction account, document type, 4 UIT
+minimum in MN, and detraction side. Initialization writes eleven columns.
+Seven-field configuration commands and seven-column settings files remain
+supported without detraction settings. Ten-column settings files remain
+supported; a configured detraction account in that schema defaults to credit
+to preserve its previous behavior. The detraction importer reads active Table
+53 `DETCTA`, `DETDOC`, and `DET4UIT` values from the raw CTG export. `DETCTA`
+uses its first eight characters; `DETDOC` supplies the document type in its
+first two characters and the side in character ten; `DET4UIT` supplies its
+first six characters. The raw export must contain `TCOD`, `TCLAVE`, and
+`TDESCRI`; `_deleted` is optional. The importer preserves the other settings
+and ignores deleted CTG rows.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's
-legacy table import mapping remains open.
+other purchase-table import mappings remain open.
 
 ## Maintain sales parameters
 
@@ -821,9 +832,10 @@ opposite side, and the supplied detail lines. The detail amounts must sum to
 `total_amount` must equal net plus IGV plus ISC. The manual does not define the
 ISC arithmetic or tax rounding rule; this reconciliation is an explicit
 interim contract, so calculation parity remains partial. The generator posts
-the entered detraction amount to the configured detraction account with
-document type `DR` when Table 93 `PUDETRA` is enabled, a detraction number is
-present, IGV is positive, and the document total is strictly greater than the
+the entered detraction amount to the configured detraction account with the
+Table 53 `DETDOC` document type when Table 93 `PUDETRA` is enabled, a
+detraction number is present, IGV is positive, and the document total is
+strictly greater than the
 configured minimum. The minimum is stored in MN. For US vouchers, Contable
 divides it by the voucher exchange rate and rounds to two decimals using
 midpoint-to-even rounding, matching the recovered .NET handler. The entered
@@ -836,9 +848,9 @@ conflict remains partial pending a populated legacy comparison. A US voucher
 with a positive minimum and detraction number needs a resolved exchange rate.
 The manual does not state the US conversion rule.
 Recovered `frmCTMOVI09` preserves the full payable line, then adds a detraction
-line and a balancing line to the payable account. The current settings CSV does
-not retain the legacy Table 53 `DETDOC` side flag, so Contable assumes a credit
-detraction line and debit payable offset; exact side parity remains open. The
+line and an offset line to the payable account. The detraction line uses the
+Table 53 `DETDOC` side except for invoice types `NA` and `PA`, which use debit.
+The offset uses the side opposite the invoice document side. The
 recovered handler carries the invoice reference onto the payable offset row;
 Contable does so only when the chart account requires document references.
 Any detraction data requires Table 93 `PUDETRA=S`; without an

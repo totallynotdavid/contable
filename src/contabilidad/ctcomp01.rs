@@ -1,5 +1,5 @@
 use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento};
-use crate::vouchers::cents;
+use crate::vouchers::{cents, column, deleted, money};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
@@ -52,6 +52,7 @@ impl Catalogo {
                 "detraction_account",
                 "detraction_document",
                 "detraction_minimum",
+                "detraction_side",
             ],
             Self::Inafectos | Self::OtrosImpuestos => &["account"],
         }
@@ -126,8 +127,10 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
             let detraction_account = fields[7].trim();
             let detraction_document = fields[8].trim();
             let detraction_minimum = fields[9].trim();
+            let detraction_side = fields[10].trim();
             if detraction_account.is_empty() {
                 if !detraction_document.is_empty()
+                    || !detraction_side.is_empty()
                     || (!detraction_minimum.is_empty() && cents(detraction_minimum)? != 0)
                 {
                     return Err(format!(
@@ -137,12 +140,23 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
                 }
             } else {
                 validate_account_code(detraction_account, row)?;
-                if detraction_document != "DR" {
-                    return Err(format!("row {row}: detraction document must be DR").into());
+                if detraction_document.is_empty()
+                    || detraction_document.len() > 2
+                    || !detraction_document
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric())
+                {
+                    return Err(format!(
+                        "row {row}: detraction document must be one or two letters or digits"
+                    )
+                    .into());
                 }
                 required(9, "detraction minimum")?;
                 if cents(detraction_minimum)? < 0 {
                     return Err(format!("row {row}: detraction minimum cannot be negative").into());
+                }
+                if !matches!(detraction_side, "D" | "H") {
+                    return Err(format!("row {row}: detraction side must be D or H").into());
                 }
             }
         }
@@ -173,7 +187,23 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
             "reference_annex",
             "perception_account",
         ]);
-    if !legacy_parameters && headers.iter().ne(kind.headers().iter().copied()) {
+    let legacy_detraction_settings = matches!(kind, Catalogo::Parametros)
+        && headers.iter().eq([
+            "generic_supplier",
+            "isc_account",
+            "igv_account",
+            "igv_rate",
+            "cash_igv_account",
+            "reference_annex",
+            "perception_account",
+            "detraction_account",
+            "detraction_document",
+            "detraction_minimum",
+        ]);
+    if !legacy_parameters
+        && !legacy_detraction_settings
+        && headers.iter().ne(kind.headers().iter().copied())
+    {
         return Err(format!(
             "{} columns must be {}",
             kind.name(),
@@ -187,7 +217,18 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
         let row = record?;
         let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
         if legacy_parameters {
-            fields.extend([String::new(), String::new(), "0.00".to_owned()]);
+            fields.extend([
+                String::new(),
+                String::new(),
+                "0.00".to_owned(),
+                String::new(),
+            ]);
+        } else if legacy_detraction_settings {
+            fields.push(if fields[7].trim().is_empty() {
+                String::new()
+            } else {
+                "H".to_owned()
+            });
         }
         validate_row(kind, &fields, index + 2).map_err(|error| error.to_string())?;
         if let Some(key) = kind.key().map(|column| fields[column].clone()) {
@@ -307,13 +348,136 @@ pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(),
     let kind = Catalogo::Parametros;
     let mut fields = fields.to_vec();
     if fields.len() == 7 {
-        fields.extend([String::new(), String::new(), "0.00".to_owned()]);
+        fields.extend([
+            String::new(),
+            String::new(),
+            "0.00".to_owned(),
+            String::new(),
+        ]);
+    } else if fields.len() == 10 {
+        fields.push(if fields[7].trim().is_empty() {
+            String::new()
+        } else {
+            "H".to_owned()
+        });
     }
     validate_row(kind, &fields, 2)?;
     let mut rows = read(kind, path)?;
     rows.clear();
     rows.push(fields);
     write(kind, &rows, out)
+}
+
+pub fn importar_detraccion(
+    settings_path: &Path,
+    general_table_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let imported = read_table53_detraction(general_table_path)?;
+    settings[0][7] = imported.account;
+    settings[0][8] = imported.document;
+    settings[0][9] = imported.minimum;
+    settings[0][10] = imported.side;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
+struct DetractionSettings {
+    account: String,
+    document: String,
+    minimum: String,
+    side: String,
+}
+
+fn read_table53_detraction(path: &Path) -> Result<DetractionSettings, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("general-table CSV has empty or duplicate columns".into());
+    }
+    let table = column(&headers, "TCOD")?;
+    let key = column(&headers, "TCLAVE")?;
+    let description = column(&headers, "TDESCRI")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut values = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row = index + 2;
+        if record.len() != headers.len() {
+            return Err(
+                format!("row {row}: general-table row has the wrong number of columns").into(),
+            );
+        }
+        if let Some(deleted_index) = deleted_column {
+            if deleted(&record[deleted_index])? {
+                continue;
+            }
+        }
+        if record[table].trim() != "53" {
+            continue;
+        }
+        let code = record[key].trim();
+        if !matches!(code, "DETCTA" | "DETDOC" | "DET4UIT") {
+            continue;
+        }
+        if values
+            .insert(code.to_owned(), record[description].to_owned())
+            .is_some()
+        {
+            return Err(format!("row {row}: duplicate active Table 53 key {code}").into());
+        }
+    }
+
+    let account = values
+        .get("DETCTA")
+        .ok_or("Table 53 is missing DETCTA")?
+        .chars()
+        .take(8)
+        .collect::<String>()
+        .trim()
+        .to_owned();
+    let document_description = values.get("DETDOC").ok_or("Table 53 is missing DETDOC")?;
+    let document_chars: Vec<_> = document_description.chars().collect();
+    let document = document_chars
+        .iter()
+        .take(2)
+        .copied()
+        .collect::<String>()
+        .trim()
+        .to_owned();
+    let side = document_chars
+        .get(9)
+        .ok_or("Table 53 DETDOC must contain a D or H side in character 10")?;
+    if !matches!(side, 'D' | 'H') {
+        return Err("Table 53 DETDOC side in character 10 must be D or H".into());
+    }
+    let minimum = values
+        .get("DET4UIT")
+        .ok_or("Table 53 is missing DET4UIT")?
+        .chars()
+        .take(6)
+        .collect::<String>();
+    let minimum = if minimum.trim().is_empty() {
+        "0.00".to_owned()
+    } else {
+        money(cents(minimum.trim())?)
+    };
+
+    Ok(DetractionSettings {
+        account,
+        document,
+        minimum,
+        side: side.to_string(),
+    })
 }
 
 pub fn validar(
@@ -384,8 +548,12 @@ pub fn validar(
             }
         }
     }
-    if !settings[7].is_empty() && !document_names.contains_key("DR") {
-        return Err("purchase settings: detraction document DR is missing from Table 06".into());
+    if !settings[7].is_empty() && !document_names.contains_key(&settings[8]) {
+        return Err(format!(
+            "purchase settings: detraction document {} is missing from Table 06",
+            settings[8]
+        )
+        .into());
     }
     for (label, code) in [
         ("generic supplier", settings[0].as_str()),

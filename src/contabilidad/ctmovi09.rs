@@ -19,7 +19,7 @@ const PURCHASE_SUBJOURNALS: [&str; 4] = [
     "pdb_destination",
     "external_purchase",
 ];
-const PURCHASE_SETTINGS: [&str; 10] = [
+const PURCHASE_SETTINGS: [&str; 11] = [
     "generic_supplier",
     "isc_account",
     "igv_account",
@@ -30,6 +30,7 @@ const PURCHASE_SETTINGS: [&str; 10] = [
     "detraction_account",
     "detraction_document",
     "detraction_minimum",
+    "detraction_side",
 ];
 const LEGACY_PURCHASE_SETTINGS: [&str; 7] = [
     "generic_supplier",
@@ -550,8 +551,12 @@ fn generar_modo_con_entradas(
         if detraction_account.kind == "X" {
             return Err("detraction account cannot be a title account".into());
         }
-        if !document_types.contains_key("DR") {
-            return Err("detraction document DR is missing from Table 06".into());
+        if !document_types.contains_key(&settings["detraction_document"]) {
+            return Err(format!(
+                "detraction document {} is missing from Table 06",
+                settings["detraction_document"]
+            )
+            .into());
         }
     }
     let subjournal_names = subdiarios::load_names(subjournals_path)?;
@@ -708,12 +713,12 @@ fn generar_modo_con_entradas(
         if settings["detraction_account"].is_empty() {
             return Err("configure the detraction account before posting a detraction".into());
         }
-        if settings["detraction_document"] != "DR"
-            || !document_types.contains_key(&settings["detraction_document"])
-        {
-            return Err(
-                "configure detraction document DR in Table 06 before posting a detraction".into(),
-            );
+        if !document_types.contains_key(&settings["detraction_document"]) {
+            return Err(format!(
+                "configure detraction document {} in Table 06 before posting a detraction",
+                settings["detraction_document"]
+            )
+            .into());
         }
         deduction_amount
     } else {
@@ -787,16 +792,21 @@ fn generar_modo_con_entradas(
         ));
     }
     if post_detraction {
+        let detraction_side = if matches!(header["document_type"].as_str(), "NA" | "PA") {
+            "D"
+        } else {
+            settings["detraction_side"].as_str()
+        };
         generated.push((
             settings["detraction_account"].as_str(),
-            "H",
+            detraction_side,
             detraction_amount,
             "",
             "DETRACCION",
         ));
         generated.push((
             payable_account.as_str(),
-            "D",
+            tax_side,
             detraction_amount,
             "",
             "DETRACCION_OFFSET",
@@ -1307,7 +1317,22 @@ pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>>
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let legacy_schema = headers.iter().eq(LEGACY_PURCHASE_SETTINGS.iter().copied());
-    if !legacy_schema && headers.iter().ne(PURCHASE_SETTINGS.iter().copied()) {
+    let legacy_detraction_schema = headers.iter().eq([
+        "generic_supplier",
+        "isc_account",
+        "igv_account",
+        "igv_rate",
+        "cash_igv_account",
+        "reference_annex",
+        "perception_account",
+        "detraction_account",
+        "detraction_document",
+        "detraction_minimum",
+    ]);
+    if !legacy_schema
+        && !legacy_detraction_schema
+        && headers.iter().ne(PURCHASE_SETTINGS.iter().copied())
+    {
         return Err(format!(
             "{} columns must be {}",
             path.display(),
@@ -1327,7 +1352,18 @@ pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>>
         }
         let mut row: Vec<_> = record.iter().map(str::to_owned).collect();
         if legacy_schema {
-            row.extend([String::new(), String::new(), "0.00".to_owned()]);
+            row.extend([
+                String::new(),
+                String::new(),
+                "0.00".to_owned(),
+                String::new(),
+            ]);
+        } else if legacy_detraction_schema {
+            row.push(if row[7].trim().is_empty() {
+                String::new()
+            } else {
+                "H".to_owned()
+            });
         }
         rows.push(row);
     }
@@ -1344,13 +1380,23 @@ pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>>
         return Err("detraction_minimum cannot be negative".into());
     }
     if settings["detraction_account"].is_empty() {
-        if !settings["detraction_document"].is_empty() || detraction_minimum != 0 {
+        if !settings["detraction_document"].is_empty()
+            || !settings["detraction_side"].is_empty()
+            || detraction_minimum != 0
+        {
             return Err(
                 "detraction account is required when detraction settings are supplied".into(),
             );
         }
-    } else if settings["detraction_document"] != "DR" || settings["detraction_minimum"].is_empty() {
-        return Err("detraction settings require document DR and a minimum amount".into());
+    } else if settings["detraction_document"].is_empty()
+        || settings["detraction_document"].len() > 2
+        || !settings["detraction_document"]
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric())
+        || !matches!(settings["detraction_side"].as_str(), "D" | "H")
+        || settings["detraction_minimum"].is_empty()
+    {
+        return Err("detraction settings require a document, side, and minimum amount".into());
     }
     Ok(settings)
 }
