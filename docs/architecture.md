@@ -352,15 +352,16 @@ SISALM/MODCOM DBF layout, item valuation, and exact legacy output remain
 unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
 purchase-register workpaper from the provision and cash-purchase metadata in
-the journal. It keeps journal currency and uses the configured unaffected
-accounts when separating provision bases. It supports no-recalc, the manual's
-normal S/ 10.00 cap, and adjusted modes, transferring capped amounts from
-unaffected to taxable base while keeping totals unchanged. Applying either cap
-to each purchase is a native interpretation pending legacy comparison. The
-complete legacy register schema, PDB/COA text generation, source currency
-pairing, and legacy calculation parity remain open. It adds the non-domiciled
-service-document field to the CSV with an empty initial value and preserves the
-configured PDB destination and external-purchase flag.
+the journal and omits rows marked `_deleted=true`. It keeps journal currency
+and uses the configured unaffected accounts when separating provision bases.
+It supports no-recalc, the manual's normal S/ 10.00 cap, and adjusted modes.
+The cap modes transfer capped amounts from unaffected to taxable base and keep
+totals unchanged. Applying either cap per purchase is a native interpretation
+pending legacy comparison. The complete legacy register schema, PDB/COA text
+generation, source currency pairing, and legacy calculation parity remain
+open. It adds an initially blank service-document field for non-domiciled
+suppliers and preserves the configured PDB destination and external-purchase
+flag.
 [ctregc22.rs](../src/contabilidad/ctregc22.rs) lists, searches, consults, and
 modifies the generated archive by voucher/document identity. It supports IGV
 and the non-domiciled service-document number, writes a replacement CSV, and
@@ -1483,9 +1484,10 @@ debit/credit document sides. The archive combines `EXONERADA` and `INAFECTA` in
 `VT_MNICBPER` or `VT_USICBPER` field and validates them against the stored
 total. Converted vouchers also map the persisted MN/US journal rows using
 sales-settings accounts and copy the stored rate to `VT_TIPCAM`. It requires a
-status CSV, includes only finalized vouchers, and verifies their hashes and
-currency balances. Base recalculation, populated legacy comparisons, and exact
-output parity remain open.
+status CSV and includes only finalized vouchers. Hash validation uses every
+raw voucher row; currency balance checks and archive generation omit
+`_deleted=true` rows. Base recalculation, populated legacy comparisons, and
+exact output parity remain open.
 [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
 this CSV archive. The recovered `VT_*` field declarations and document key are
 type, series, and number; edit parity remains unverified.

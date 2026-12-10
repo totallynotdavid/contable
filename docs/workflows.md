@@ -1139,13 +1139,14 @@ contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
 
 Select `MN` or `US` to match the legacy currency selector. Run the command once
 for each currency and write each result to a separate archive file. The
-generator selects voucher dates in the requested month and currency. It
-includes purchase provisions using the register column configured for their
-subjournal, and cash purchase documents using the column saved by CTMOVI45. It
-reads the stored purchase amounts and rate, separates provision bases using the
-configured unaffected accounts, combines cash-purchase ICBPER and other-tax
-amounts as `other_taxes_amount`, and writes one row per document. An empty
-`unaffected-accounts.csv` contains only the `account` header. The output marks
+generator selects voucher dates in the requested month and currency. It omits
+journal rows marked `_deleted=true`. It includes purchase provisions using the
+register column configured for their subjournal and cash purchase documents
+using the column saved by CTMOVI45. It reads stored purchase amounts and rates,
+separates provision bases using configured unaffected accounts, combines
+cash-purchase ICBPER and other-tax amounts as `other_taxes_amount`, and writes
+one row per document. An empty `unaffected-accounts.csv` contains only the
+`account` header. The output marks
 every row `partial` and records the source as `provision` or `contado`. It
 includes an initially blank `external_service_document_number` field for the
 non-domiciled supplier payment document required by the purchase register. It
@@ -2215,11 +2216,13 @@ matching the recovered CTREGV12 index. Keep the generated source until the new
 CSV is reviewed. The manual says that generating the month again replaces its
 manual edits (§7.6.3, pp.279–280).
 
-CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. It uses the
-configured document side to validate voucher lines: D-side documents require
-H-side sales lines and a D-side receivable line; H-side documents require
-D-side sales lines and an H-side receivable line. It writes H-side document
-amounts as negative values, following the recovered accumulator's
+CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata and omits
+journal rows marked `_deleted=true`. Hash validation uses every raw voucher
+row, including tombstones; currency balance checks use active rows. The
+configured document side validates voucher lines. D-side documents require
+H-side sales lines and a D-side receivable line. H-side documents require
+D-side sales lines and an H-side receivable line. CTREGV11 writes H-side
+document amounts as negative values, following the recovered accumulator's
 debit/credit treatment. Populated archive output has not been compared. The
 command consumes persisted currency-conversion rows but does not implement
 base recalculation. It maps
