@@ -1,5 +1,6 @@
 use crate::contabilidad::{
-    anexos, comprobantes, plan_de_cuentas, subdiarios, tablas_generales, tipos_documento,
+    anexos, comprobantes, parametros_generales, plan_de_cuentas, subdiarios, tablas_generales,
+    tipos_documento,
 };
 use crate::vouchers::{cents, column, money};
 use std::{
@@ -193,6 +194,7 @@ pub fn generar_con_conversion(
     details_path: &Path,
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     generar_modo(
@@ -213,6 +215,7 @@ pub fn generar_con_conversion(
         "ctmovi09",
         rates_path,
         general_tables_path,
+        general_settings_path,
         out,
     )
 }
@@ -233,6 +236,7 @@ pub fn generar_sin_credito_fiscal_con_conversion(
     details_path: &Path,
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     generar_modo(
@@ -253,6 +257,7 @@ pub fn generar_sin_credito_fiscal_con_conversion(
         "ctmovf09",
         rates_path,
         general_tables_path,
+        general_settings_path,
         out,
     )
 }
@@ -275,6 +280,7 @@ fn generar_modo(
     module_name: &str,
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let header = read_purchase_header(header_path)?;
@@ -309,6 +315,7 @@ fn generar_modo(
         igv_creditable,
         module_name,
         general_table_codes.as_ref(),
+        general_settings_path,
         &mut generated,
     )?;
     if let Some(conversion) = conversion {
@@ -382,6 +389,7 @@ pub(crate) fn generar_desde_datos(
     header: Row,
     details: Vec<Row>,
     general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let general_table_codes = general_tables_path
@@ -406,6 +414,7 @@ pub(crate) fn generar_desde_datos(
         true,
         "ctmovi38",
         general_table_codes.as_ref(),
+        general_settings_path,
         out,
     )
 }
@@ -427,6 +436,7 @@ fn generar_modo_con_entradas(
     igv_creditable: bool,
     module_name: &str,
     general_table_codes: Option<&tablas_generales::CodeCatalog>,
+    general_settings_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
@@ -436,6 +446,10 @@ fn generar_modo_con_entradas(
     unique_keys(&purchase_documents, "purchase document types")?;
     unique_keys(&purchase_subjournals, "purchase subjournals")?;
     let settings = read_purchase_settings(settings_path)?;
+    let detraction_enabled = general_settings_path
+        .map(|path| parametros_generales::habilitado(path, "PUDETRA"))
+        .transpose()?
+        .unwrap_or(false);
     if details.is_empty() {
         return Err("purchase details must contain at least one row".into());
     }
@@ -645,6 +659,12 @@ fn generar_modo_con_entradas(
     } else {
         nonnegative_amount(&header["deduction_amount"], "deduction_amount")?
     };
+    let detraction_entered = !header["deduction_number"].is_empty()
+        || !header["deduction_date"].is_empty()
+        || deduction_amount > 0;
+    if detraction_entered && !detraction_enabled {
+        return Err("Table 93 PUDETRA must be enabled to enter purchase detractions".into());
+    }
     if deduction_amount > 0 && header["deduction_number"].is_empty() {
         return Err("deduction_number is required when deduction_amount is positive".into());
     }
@@ -659,7 +679,7 @@ fn generar_modo_con_entradas(
     } else {
         cents(&settings["detraction_minimum"])?
     };
-    let detraction_amount = if deduction_amount > 0 && deduction_amount >= detraction_minimum {
+    let detraction_amount = if deduction_amount > 0 && total > detraction_minimum && igv > 0 {
         if settings["detraction_account"].is_empty() {
             return Err("configure the detraction account before posting a detraction".into());
         }

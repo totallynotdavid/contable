@@ -1,5 +1,5 @@
 use super::ctmovi09::{self, Row};
-use crate::{contabilidad::comprobantes, vouchers::cents};
+use crate::contabilidad::comprobantes;
 use csv::{Reader, Writer};
 use std::{
     collections::{HashMap, HashSet},
@@ -91,6 +91,7 @@ pub fn generar(
     selected_path: &Path,
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
     entry_date_start: &str,
     entry_date_end: &str,
     mut out: impl Write,
@@ -149,10 +150,11 @@ pub fn generar(
         header.clone(),
         details,
         general_tables_path,
+        general_settings_path,
         &mut generated,
     )?;
     let mut referenced = Vec::new();
-    add_source_references(&generated, &selected_lines, &header, &mut referenced)?;
+    add_source_references(&generated, &selected_lines, &mut referenced)?;
     if let Some(conversion) = conversion {
         let converted = comprobantes::conversion::convertir_journal_bytes(&referenced, conversion)?;
         out.write_all(&converted)?;
@@ -300,13 +302,8 @@ fn reject_posted_parts(path: &Path, selected: &[String]) -> Result<(), Box<dyn E
 fn add_source_references(
     generated: &[u8],
     parts: &[PartLine],
-    header: &Row,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let generated_lines = 1
-        + usize::from(nonzero(&header["igv_amount"])?)
-        + usize::from(nonzero(&header["isc_amount"])?)
-        + parts.len();
     let mut reader = Reader::from_reader(generated);
     let headers = reader.headers()?.clone();
     let indexes: Vec<_> = SOURCE_FIELDS
@@ -326,9 +323,11 @@ fn add_source_references(
     for record in reader.records() {
         records.push(record?);
     }
-    if records.len() != generated_lines {
-        return Err("generated purchase voucher has an unexpected number of lines".into());
-    }
+    let source_start = records
+        .len()
+        .checked_sub(parts.len())
+        .filter(|start| *start > 0)
+        .ok_or("generated purchase voucher has fewer lines than selected PE data")?;
 
     let mut writer = Writer::from_writer(out);
     writer.write_record(&headers)?;
@@ -339,21 +338,18 @@ fn add_source_references(
                 "generated voucher row has a different number of columns than its header".into(),
             );
         }
-        if let Some(part) = index.checked_sub(generated_lines - parts.len()) {
-            if let Some(source) = parts.get(part) {
-                row[indexes[0]] = source.part.clone();
-                row[indexes[1]] = source.date.clone();
-                row[indexes[2]] = source.item.clone();
-            }
+        if let Some(source) = index
+            .checked_sub(source_start)
+            .and_then(|part| parts.get(part))
+        {
+            row[indexes[0]] = source.part.clone();
+            row[indexes[1]] = source.date.clone();
+            row[indexes[2]] = source.item.clone();
         }
         writer.write_record(row)?;
     }
     writer.flush()?;
     Ok(())
-}
-
-fn nonzero(value: &str) -> Result<bool, Box<dyn Error>> {
-    Ok(cents(value)? > 0)
 }
 
 fn read_records(

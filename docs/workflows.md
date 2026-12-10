@@ -523,7 +523,10 @@ Read and change Table 93 system switches:
 ```sh
 contable export cp1252 /data/CTG.DBF > CTG.csv
 contable parametros-generales listar CTG.csv
-contable parametros-generales configurar CTG.csv PUDISCOS S > CTG-updated.csv
+contable parametros-generales configurar CTG.csv PUDISCOS S \
+  > CTG-updated.csv
+contable parametros-generales configurar CTG-updated.csv PUDETRA S \
+  > CTG-purchases.csv
 ```
 
 `listar` emits active Table 93 keys and values. `configurar` sets a key to `S`
@@ -531,10 +534,12 @@ or `N`, creates its row when absent, and preserves all other table rows and
 columns. The input is the raw exported `CTG.csv`, not the reduced output from
 `tablas-generales emitir`. The recovered CTPARA01 form identifies `PUDISCOS` as
 the cost-center distribution switch. Cost-center transfer consolidation reads
-that switch when `--general-tables` is supplied. A missing setting or omitted
-file leaves distribution disabled, matching the legacy default. Other Table 93
-switches are stored but their workflows are not yet connected. The manual's
-key for “centros de costos en todas las cuentas” remains unresolved.
+that switch when `--general-tables` is supplied. The `PUDETRA` switch enables
+purchase detraction postings; CTMOVI09, CTMOVF09, and CTMOVI38 read it from a
+raw CTG export passed with `--system-settings`. A missing setting or omitted
+file leaves the corresponding behavior disabled. The `PUGVENIE` sales-register
+field mapping and the key for “centros de costos en todas las cuentas” remain
+unresolved.
 
 Import document types from Tables 06 and 15 in the same `CTG` export:
 
@@ -610,9 +615,9 @@ voucher requires a due date. Subjournal rows map the manual's purchase-register
 column and PDB fields. The one-row settings file stores the generic provider,
 ISC/IGV accounts and rate, the cash-purchase IGV, reference annex, and
 perception account, and optional detraction account, DR document, and minimum
-amount. Initialization writes ten columns; the previous seven-field configure
-command and seven-column settings files remain supported without detraction
-settings. A positive detraction amount requires the new settings.
+purchase amount. Initialization writes ten columns; the previous seven-field
+configure command and seven-column settings files remain supported without
+detraction settings. A positive detraction amount requires the new settings.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's
@@ -782,7 +787,8 @@ contable ctmovi09 preparar-journal journal.csv > journal-purchases.csv
 contable ctmovi09 generar-provision purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv journal-purchases.csv \
-  purchase-header.csv purchase-lines.csv - general-tables.csv > voucher.csv
+  purchase-header.csv purchase-lines.csv - general-tables.csv \
+  --system-settings CTG.csv > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv \
   journal-purchases.csv voucher.csv accounts.csv numbering.csv \
   journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
@@ -816,17 +822,22 @@ opposite side, and the supplied detail lines. The detail amounts must sum to
 ISC arithmetic or tax rounding rule; this reconciliation is an explicit
 interim contract, so calculation parity remains partial. When configured, the
 generator posts a credit to the detraction account with document type `DR` if
-the entered detraction amount reaches the configured minimum. It reduces the
-payable posting by that amount for debit-side purchase documents. If the amount
-is below the minimum, it keeps the detraction fields in journal metadata but
+the purchase total is greater than the configured minimum and IGV is positive.
+It uses the entered detraction amount; it does not calculate that amount from
+the purchase lines. A detraction amount below the minimum does not block a
+posting when the purchase total exceeds the minimum. If the purchase total is
+at or below the minimum, it keeps the detraction fields in journal metadata but
 does not add a detraction line. For credit-side document types, Contable adds
 the detraction amount to the debit payable line to balance the fixed credit
 posting; the manual does not describe this case, so that behavior is a native
-interpretation. Contable compares the entered amount and threshold directly in
-the purchase currency; the manual does not specify threshold conversion for US
-documents. The generator stores RUC, supplier name, document dates, tax
-amounts, rate, and deduction fields in the `purchase_*` journal columns added
-by `preparar-journal`. It copies
+interpretation. Any detraction data requires Table 93 `PUDETRA=S`; without an
+active setting, the command rejects the entry. Pass the raw CTG export with
+`--system-settings`. The legacy code converts the 4 UIT threshold when the
+voucher currency is US; Contable currently compares the configured minimum
+directly with the purchase total, so that currency conversion remains open.
+The generator stores RUC, supplier name, document dates, tax amounts, rate, and
+deduction fields in the `purchase_*` journal columns added by
+`preparar-journal`. It copies
 `account_tax_rate_type` to `tax_rate_type` for a detail account whose chart
 setting requires a rate selection. When a rate code is supplied, the generator
 checks it against the exported Table 28/29 catalog. A detail code must match
@@ -855,7 +866,8 @@ contable ctmovf09 preparar-journal journal.csv > journal-prepared.csv
 contable ctmovf09 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv \
-  journal-prepared.csv header.csv details.csv - general-tables.csv > voucher.csv
+  journal-prepared.csv header.csv details.csv - general-tables.csv \
+  --system-settings CTG.csv > voucher.csv
 ```
 
 Use a purchase subjournal configured for purchase-register column `4`. The
@@ -864,7 +876,10 @@ line for `total_amount` and does not emit an IGV account line. User-entered
 expense or asset details must sum to `net_amount + igv_amount`, so the
 non-creditable IGV remains in cost or expense. A positive ISC amount still
 uses the configured ISC account as in the §5.3 generator. The voucher must
-balance before output is written.
+balance before output is written. Entering detraction data requires Table 93
+`PUDETRA=S` in the raw CTG export passed with `--system-settings`. A posting is
+generated only when IGV is positive and the purchase total exceeds the
+configured minimum.
 
 The manual does not show a CTMOVF09 sample journal or exact ISC posting detail.
 Separate ISC treatment and legacy output parity remain unverified. The
@@ -885,7 +900,8 @@ contable ctmovi38 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
   document-types.csv subjournals.csv centers.csv areas.csv journal-parts.csv \
   purchase-header.csv warehouse-parts.csv selected-parts.csv \
-  2025-01-01 2025-01-31 - general-tables.csv > voucher.csv
+  2025-01-01 2025-01-31 - general-tables.csv \
+  --system-settings CTG.csv > voucher.csv
 contable comprobantes registrar-auto periods.csv states.csv \
   journal-parts.csv voucher.csv accounts.csv numbering.csv \
   journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
@@ -908,6 +924,9 @@ purchase header and whose entry date falls within the inclusive range. Each PE
 and item pair must be unique. The selected lines pass through the §5.3 purchase
 generator, so account dimensions and the net, tax, and total amounts must meet
 its rules. It checks selected tax-rate codes against the Table 28/29 catalog.
+Entering detraction data requires Table 93 `PUDETRA=S` in the raw CTG export
+passed with `--system-settings`. A posting is generated only when IGV is
+positive and the purchase total exceeds the configured minimum.
 Pass the catalog after the optional conversion-rate file; use `-` when
 conversion rates are not needed. The catalog is optional when no tax-rate
 codes are supplied. The output carries `source_entry_part`, `source_entry_date`,

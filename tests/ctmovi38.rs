@@ -234,6 +234,156 @@ fn cli_rejects_selected_parts_outside_supplier_date_filter() {
 }
 
 #[test]
+fn cli_requires_pudetra_and_uses_purchase_total_for_detraction_threshold() {
+    let (fixture, paths) = fixture();
+    fs::write(
+        &paths[3],
+        concat!(
+            "generic_supplier,isc_account,igv_account,igv_rate,cash_igv_account,reference_annex,perception_account,detraction_account,detraction_document,detraction_minimum\n",
+            "P999,,401111,18,,,-,422001,DR,100.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &paths[4],
+        concat!(
+            "code,name,type,annex_type,requires_cost_center,registration_mode\n",
+            "421001,Accounts payable,P,P,false,M\n",
+            "401111,IGV,P,,false,M\n",
+            "422001,Detraction payable,P,P,false,M\n",
+            "630101,Office expense,G,,false,M\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &paths[6],
+        "table,code,name,side\n06,01,Invoice,\n06,DR,Detraction receipt,\n",
+    )
+    .unwrap();
+    fs::write(
+        &paths[11],
+        concat!(
+            "date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,net_amount,igv_amount,igv_rate,isc_amount,total_amount,igv_annex,isc_annex,deduction_number,deduction_date,deduction_amount,tax_rate_type,tax_rate,tax_base,payment_method,memo\n",
+            "2025-01-15,AUTO,421001,08,P001,-,-,01,F001-000123,2025-01-10,-,-,-,-,-,-,-,100.00,18.00,18.00,0.00,118.00,-,-,D001,2025-01-12,20.00,-,-,-,-,Factura F001-000123\n",
+        ),
+    )
+    .unwrap();
+    prepare_journal(&paths);
+
+    let disabled = run(generate_args(&paths, "2025-01-01", "2025-01-31"));
+    assert!(!disabled.status.success());
+    assert!(String::from_utf8_lossy(&disabled.stderr).contains("Table 93 PUDETRA"));
+
+    let system_settings = fixture.write(
+        "CTG.csv",
+        "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,93,PUDETRA,N\n",
+    );
+    let mut args = generate_args(&paths, "2025-01-01", "2025-01-31");
+    args.extend([
+        "--system-settings".to_owned(),
+        system_settings.display().to_string(),
+    ]);
+    let disabled_setting = run(args);
+    assert!(!disabled_setting.status.success());
+    assert!(String::from_utf8_lossy(&disabled_setting.stderr).contains("Table 93 PUDETRA"));
+
+    fs::write(
+        &system_settings,
+        "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,93,PUDETRA,S\n",
+    )
+    .unwrap();
+    fs::write(
+        &paths[3],
+        concat!(
+            "generic_supplier,isc_account,igv_account,igv_rate,cash_igv_account,reference_annex,perception_account,detraction_account,detraction_document,detraction_minimum\n",
+            "P999,,401111,18,,,-,422001,DR,119.00\n",
+        ),
+    )
+    .unwrap();
+    let mut args = generate_args(&paths, "2025-01-01", "2025-01-31");
+    args.extend([
+        "--system-settings".to_owned(),
+        system_settings.display().to_string(),
+    ]);
+    let below_threshold = run(args);
+    assert!(
+        below_threshold.status.success(),
+        "{}",
+        String::from_utf8_lossy(&below_threshold.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(below_threshold.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let account = headers
+        .iter()
+        .position(|header| header == "account")
+        .unwrap();
+    assert!(
+        !reader
+            .records()
+            .map(Result::unwrap)
+            .any(|row| row.get(account) == Some("422001"))
+    );
+
+    fs::write(
+        &paths[3],
+        concat!(
+            "generic_supplier,isc_account,igv_account,igv_rate,cash_igv_account,reference_annex,perception_account,detraction_account,detraction_document,detraction_minimum\n",
+            "P999,,401111,18,,,-,422001,DR,100.00\n",
+        ),
+    )
+    .unwrap();
+    let mut args = generate_args(&paths, "2025-01-01", "2025-01-31");
+    args.extend([
+        "--system-settings".to_owned(),
+        system_settings.display().to_string(),
+    ]);
+    let output = run(args);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let account = headers
+        .iter()
+        .position(|header| header == "account")
+        .unwrap();
+    let side = headers.iter().position(|header| header == "side").unwrap();
+    let amount = headers
+        .iter()
+        .position(|header| header == "amount")
+        .unwrap();
+    let document_type = headers
+        .iter()
+        .position(|header| header == "document_type")
+        .unwrap();
+    let document_number = headers
+        .iter()
+        .position(|header| header == "document_number")
+        .unwrap();
+    let source_part = headers
+        .iter()
+        .position(|header| header == "source_entry_part")
+        .unwrap();
+    let rows: Vec<_> = reader.records().map(Result::unwrap).collect();
+    let detraction = rows
+        .iter()
+        .find(|row| row.get(account) == Some("422001"))
+        .unwrap();
+    assert_eq!(&detraction[side], "H");
+    assert_eq!(&detraction[amount], "20.00");
+    assert_eq!(&detraction[document_type], "DR");
+    assert_eq!(&detraction[document_number], "D001");
+    let detail = rows
+        .iter()
+        .find(|row| row.get(source_part) == Some("PE-000014"))
+        .unwrap();
+    assert_eq!(&detail[account], "630101");
+}
+
+#[test]
 fn journal_preparation_appends_source_columns() {
     let (_fixture, paths) = fixture();
     let output = run(["ctmovi38", "preparar-journal", paths[10].to_str().unwrap()]);
