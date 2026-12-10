@@ -721,7 +721,13 @@ cannot prove that each prior voucher was consolidated separately. This is a
 native calculation; the manual and empty sample journal do not establish exact
 legacy aggregation or line ordering. It reserves sequences 013 and 014 for
 manual entries and rejects requests to generate them, per §5.14.4. `X`
-operation sequences are not generated.
+operation sequences are not generated. Sequence 017 follows the manual's
+reopen step: it requires the November `REAPERTURA` boundary, validates earlier
+months through November, and checks December's finalized vouchers and
+references without requiring December to remain consolidated. Other generated
+sequences require December to be consolidated. The closing command does not
+receive the next year's journal, so it cannot verify that the opening voucher
+was registered before the reopening.
 Its `verificar-saldos` command checks for nonzero MN or US balances
 from account code `60` onward after definitive December consolidation, as
 required by manual §5.14.4 step 7.

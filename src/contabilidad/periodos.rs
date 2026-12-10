@@ -64,6 +64,19 @@ pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error
     Err(format!("accounting month {month} has not been consolidated").into())
 }
 
+pub fn validar_reapertura(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
+    validar_mes(month)?;
+    let periods = leer(path)?;
+    let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
+    let reopened_boundary = periods
+        .get(&prior_month)
+        .is_some_and(|period| period.status == "D" && period.reported_kind() == "REAPERTURA");
+    if ultimo_cierre(&periods) == Some(prior_month.as_str()) && reopened_boundary {
+        return Ok(());
+    }
+    Err(format!("accounting month {month} has not been reopened").into())
+}
+
 pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
     let periods = leer(path)?;
