@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, balance_comprobacion, comprobantes, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -479,9 +479,13 @@ fn load_values(
     let row_currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut values = BTreeMap::<String, Values>::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let date_value = &row[date];
         if !comprobantes::valid_date(date_value) {
             return Err(format!("row {}: invalid voucher date", index + 2).into());

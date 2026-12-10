@@ -3,7 +3,7 @@ use crate::{
         comprobantes::{conversion, valid_date},
         ctpres12, ctpres30, plan_de_cuentas, tipo_cambio,
     },
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -342,6 +342,7 @@ fn add_execution(
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let year = &selection.month_limit[..4];
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -349,6 +350,9 @@ fn add_execution(
             return Err(
                 format!("journal row {} has the wrong number of columns", index + 2).into(),
             );
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
         }
         let date_value = row[date].trim();
         if !valid_date(date_value) {

@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, comprobantes},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -390,6 +390,7 @@ fn accumulate(
     let account_code = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut balances = BTreeMap::<(String, usize), i128>::new();
     let mut movements = BTreeMap::<(usize, usize), i128>::new();
 
@@ -399,6 +400,9 @@ fn accumulate(
             return Err(
                 format!("journal row {} has the wrong number of columns", index + 2).into(),
             );
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
         }
         let date_value = row[date].trim();
         if !comprobantes::valid_date(date_value) {

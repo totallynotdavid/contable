@@ -4,7 +4,7 @@ use crate::{
         comprobantes::{conversion, valid_date},
         ctpres30, plan_de_cuentas, tipo_cambio,
     },
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
@@ -371,6 +371,7 @@ fn accumulate_execution(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let center_column = headers.iter().position(|header| header == "cost_center");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     if selection.break_by_center == "S" && center_column.is_none() {
         return Err("cost-center break requires a journal cost_center column".into());
     }
@@ -381,6 +382,9 @@ fn accumulate_execution(
             return Err(
                 format!("journal row {} has the wrong number of columns", index + 2).into(),
             );
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
         }
         let date_value = row[date].trim();
         if !valid_date(date_value) {
