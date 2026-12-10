@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, comprobantes, cuentas_bancos},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -276,8 +276,12 @@ fn load_detail_balances(
     let annex = column(&headers, "annex")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let voucher_date = &row[date];
         if !comprobantes::valid_date(voucher_date) {
             return Err(format!("row {}: invalid voucher date", index + 2).into());

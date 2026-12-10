@@ -3,7 +3,7 @@ use crate::{
         anexos::{self, ReportIdentity},
         centros_costo, comprobantes, cpproa01, periodos, plan_de_cuentas,
     },
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -251,12 +251,16 @@ fn add_execution(
     let annex = column(&headers, "annex")?;
     let reference_annex = column(&headers, "reference_annex")?;
     let center = column(&headers, "cost_center")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
         if row.len() != headers.len() {
             return Err(format!("journal row {row_number} has the wrong number of columns").into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
         }
         let posting_date = row[date].trim();
         if !comprobantes::valid_date(posting_date) {

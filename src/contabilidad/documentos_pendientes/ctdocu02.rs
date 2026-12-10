@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     contabilidad::{anexos, comprobantes},
-    vouchers::money,
+    vouchers::{journal_row_is_deleted, money},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
@@ -261,10 +261,14 @@ fn load_history(
     let reference_2_date = headers
         .iter()
         .position(|header| header == "document_reference_2_date");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     let mut vouchers = BTreeMap::<(DocumentKey, String, String, String), Totals>::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let posting_date = &row[date];
         if posting_date > selection.cutoff_date {
             continue;
