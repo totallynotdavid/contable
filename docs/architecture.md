@@ -973,10 +973,11 @@ amounts to egresos, and calculates net as ingresos minus egresos. The
 [ctarea05.typ](../reports/ctarea05.typ) report renders those columns in a CSV
 workpaper; printed layout and voucher-state filtering remain unverified.
 [ctarea02.rs](../src/contabilidad/ctarea02.rs) selects journal movements by
-inclusive voucher date and currency, then groups them by assigned area. It
-supports the manual's principal, movement, and combined glosa options and
-writes debit/credit totals to [ctarea02.typ](../reports/ctarea02.typ). Legacy
-ordering and sign presentation remain unverified.
+inclusive `document_date` range (recovered `DFECCOM2`) and currency, then groups
+them by assigned area. Its CSV and Typst report retain voucher and document
+dates separately. It supports the manual's principal, movement, and combined
+glosa options and writes debit/credit totals. Legacy ordering and sign
+presentation remain unverified.
 [ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates from January through
 the selected month and currency, requires the chart's `requires_area=S` filter,
 groups assigned-area journal rows by account, and writes gross debit/credit

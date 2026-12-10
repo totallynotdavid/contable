@@ -476,7 +476,7 @@ calculates net as ingresos minus egresos from the recovered routine. Voucher-
 state filtering, exact printed layout, and comparison with a populated legacy
 report remain unverified.
 
-Emit the area movement report for an inclusive date range:
+Emit the area movement report for an inclusive document-date range:
 
 ```sh
 contable ctarea02 journal.csv accounts.csv areas.csv states.csv \
@@ -489,12 +489,14 @@ typst compile --root / \
 ```
 
 `states.csv` may be `-` when selecting `movimientos`; `principal` and `ambas`
-require its voucher-description rows. The report filters journal rows by date
-and currency, groups them by assigned area, and lists account movements with
-debit and credit amounts. Movement glosa is the default in the legacy form.
-The report leaves unassigned-area rows out and does not convert currencies. It
-includes journal rows regardless of consolidation status. Area ordering,
-legacy sign presentation, and exact report layout remain unverified.
+require its voucher-description rows. The journal must include `document_date`.
+The date bounds select that field, matching the recovered `DFECCOM2` selector;
+the report prints voucher and document dates separately. It groups rows by
+assigned area and lists account movements with debit and credit amounts.
+Movement glosa is the default in the legacy form. The report leaves
+unassigned-area rows out and does not convert currencies. It includes journal
+rows regardless of consolidation status. Area ordering, legacy sign
+presentation, and exact report layout remain unverified.
 
 Emit one general table or every active table row from the same CTG export:
 
