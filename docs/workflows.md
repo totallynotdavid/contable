@@ -230,6 +230,7 @@ layouts remain unknown; the Typst output labels these results partial.
 
 CTAREA01 reports gross debit and credit movements by area. The manual's
 income/expense account mapping and CTAREA01 screen behavior remain open.
+All CTAREA journal workpapers skip rows marked `_deleted=true`.
 
 Summarize area movements for an inclusive date range:
 
