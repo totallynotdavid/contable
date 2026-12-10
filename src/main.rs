@@ -4072,12 +4072,12 @@ fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
             io::stdout().lock(),
         ),
         (Some(command), 6) if command == "preparar-plan" => {
-            let source = args[5].to_string_lossy();
-            let source = (source != "-").then(|| Path::new(args[5].as_os_str()));
+            let data_root = args[5].to_string_lossy();
+            let data_root = (data_root != "-").then(|| Path::new(args[5].as_os_str()));
             ctcias::preparar_plan(
                 Path::new(&args[3]),
                 &args[4].to_string_lossy(),
-                source,
+                data_root,
                 io::stdout().lock(),
             )
         }
@@ -4097,7 +4097,7 @@ fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
-const CTCIAS_USAGE: &str = "contable ctcias inicializar | listar COMPANIES.csv [QUERY] | consultar COMPANIES.csv CODE | agregar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011 SOURCE_CODE|- S|N | modificar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011 SOURCE_CODE|- S|N | nuevo-ejercicio COMPANIES.csv CODE YYYY | preparar-plan COMPANIES.csv CODE SOURCE_ACCOUNTS.csv|- | migrar-anexos COMPANIES.csv CODE SOURCE_ANNEXES.csv | rutas COMPANIES.csv CODE DATA_ROOT";
+const CTCIAS_USAGE: &str = "contable ctcias inicializar | listar COMPANIES.csv [QUERY] | consultar COMPANIES.csv CODE | agregar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011 SOURCE_CODE|- S|N | modificar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011 SOURCE_CODE|- S|N | nuevo-ejercicio COMPANIES.csv CODE YYYY | preparar-plan COMPANIES.csv CODE DATA_ROOT|- | migrar-anexos COMPANIES.csv CODE DATA_ROOT | rutas COMPANIES.csv CODE DATA_ROOT";
 
 fn ejecutar_parametros_ventas(
     args: &[std::ffi::OsString],
