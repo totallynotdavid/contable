@@ -280,9 +280,10 @@ typst compile --root / --input data=/path/to/area-account-statement.csv \
   reports/ctarea06.typ area-account-statement.pdf
 ```
 
-The statement filters by the inclusive voucher-date range, selected currency,
-and inclusive area range. It includes journal rows for accounts marked as
-requiring an area and supports the manual's three subtotal groups and three
+The journal must include `document_date`. The statement filters by its
+inclusive range, matching the recovered `DFECCOM2` selector, plus the selected
+currency and inclusive area range. It includes journal rows for accounts marked
+as requiring an area and supports the manual's three subtotal groups and three
 glosa choices. Its range balance starts at zero. The manual does not specify
 opening balance, signs, sort order, or exact subtotal calculations, so those
 remain unverified.

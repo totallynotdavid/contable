@@ -309,7 +309,7 @@ fn load_movements(
     let annex = optional_column(&headers, "annex")?;
     let document_type = optional_column(&headers, "document_type")?;
     let document_number = optional_column(&headers, "document_number")?;
-    let document_date = optional_column(&headers, "document_date")?;
+    let document_date = column(&headers, "document_date")?;
     let memo = optional_column(&headers, "memo")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
@@ -324,7 +324,11 @@ fn load_movements(
         if !comprobantes::valid_date(row_date) {
             return Err(format!("row {source_row}: invalid voucher date").into());
         }
-        if row_date < selection.date_start || row_date > selection.date_end {
+        let row_document_date = &row[document_date];
+        if !comprobantes::valid_date(row_document_date) {
+            return Err(format!("row {source_row}: invalid document date").into());
+        }
+        if row_document_date < selection.date_start || row_document_date > selection.date_end {
             continue;
         }
         if row[currency] != *selection.currency {
@@ -387,9 +391,7 @@ fn load_movements(
             document_number: document_number
                 .map_or("", |column| row.get(column).unwrap_or(""))
                 .to_owned(),
-            document_date: document_date
-                .map_or("", |column| row.get(column).unwrap_or(""))
-                .to_owned(),
+            document_date: row_document_date.to_owned(),
             principal_glosa: if glosa.principal() {
                 descriptions.get(&voucher_key).cloned().unwrap_or_default()
             } else {

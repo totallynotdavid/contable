@@ -948,12 +948,12 @@ date, area range, and currency, then emits account/area, area, and grand totals
 for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
 area-account workflow CTAREA04; the recovered 2027 menu uses CTAREA08.
 [ctarea06.rs](../src/contabilidad/ctarea06.rs) emits area-assigned account
-movements for an inclusive voucher-date, currency, and area selection. It
-supports three subtotal groups and three glosa selections in
-[ctarea06.typ](../reports/ctarea06.typ). The report starts its running balance
-at zero for the selected range because the manual does not define opening
-balance, sign, or balance carry rules. Legacy ordering and layout remain
-unverified.
+movements for an inclusive `document_date` range (recovered `DFECCOM2`),
+currency, and area selection. It supports three subtotal groups and three
+glosa selections in the [ctarea06.typ](../reports/ctarea06.typ) report. It
+starts its running balance at zero for the selected range because the manual
+does not define opening balance, sign, or balance carry rules. Legacy ordering
+and layout remain unverified.
 [ctarea07.rs](../src/contabilidad/ctarea07.rs) lists pending balance-level-3
 documents by area and supports the manual's three subtotal groups and three
 glosa selections. The report filters by annex type and inclusive account-code
