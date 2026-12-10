@@ -593,7 +593,6 @@ contable ctcias agregar companies.csv AB "Empresa Demo" 2025 \
 contable ctcias listar companies-new.csv
 contable ctcias consultar companies-new.csv AB
 contable ctcias nuevo-ejercicio companies-new.csv AB 2026 > companies-2026.csv
-contable ctcias preparar-plan companies-new.csv AB - > accounts-AB.csv
 ```
 
 The CSV stores the two-character company code, screen and report names,
@@ -606,22 +605,30 @@ migration applies only to `copy`. `preparar-plan` writes an empty
 native account CSV for `copy`:
 
 ```sh
-contable ctcias preparar-plan companies.csv AB - > accounts-AB.csv
-contable ctcias preparar-plan companies.csv AC accounts-AB.csv > accounts-AC.csv
-contable ctcias migrar-anexos companies.csv AC annexes-AB.csv > annexes-AC.csv
+mkdir -p ./data/AB ./data/AC
+contable ctcias preparar-plan companies.csv AB - > ./data/AB/accounts.csv
+contable ctcias preparar-plan companies.csv AC ./data/AB/accounts.csv > ./data/AC/accounts.csv
+contable ctcias migrar-anexos companies.csv AC ./data/AB/annexes.csv > ./data/AC/annexes.csv
+contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 ```
 
-The second example assumes company `AC` is configured with `chart_plan_mode`
-`copy`, `chart_plan_source=AB`, and `migrate_annexes=S`. Annex migration
-validates and copies the native annex catalog. When `migrate_annexes=N`, do not
-run that command. For `shared`, pass the source company's chart, general tables,
-and annex catalogs directly to accounting workflows; this command does not
-create shared filesystem aliases.
+The `new` chart command assumes company `AB` uses `new` mode. The account-copy
+command assumes company `AC` uses `copy` mode with `chart_plan_source=AB`. The
+annex-copy command additionally assumes `migrate_annexes=S`; it validates and
+copies the native annex catalog. When `migrate_annexes=N`, do not run it.
+
+`rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
+the account, annex, and general-table catalogs. Its workspace layout is
+`<data-root>/<owner-company>/accounts.csv`, `annexes.csv`, and `CTG.csv` for
+general tables. A `shared` profile resolves all three catalogs to its source
+company; `new` and `copy` resolve them to the selected company. The command
+follows chains of shared profiles to their owning company, rejects cycles, and
+does not create directories or filesystem aliases.
+
 The PCGE 2011 preset is not included in the supplied native data, so
-`preparar-plan` reports it as unavailable. `nuevo-ejercicio` updates the
-company's current exercise in a new CSV; it does not create or copy that
-exercise's accounting data. Table migration and shared general-table behavior
-remain open.
+`preparar-plan` and `rutas` report it as unavailable. `nuevo-ejercicio` updates
+the company's current exercise in a new CSV; it does not create or copy that
+exercise's accounting data. Table migration remains open.
 
 Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 

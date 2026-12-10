@@ -170,6 +170,27 @@ fn validate_account_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn company_row<'a>(rows: &'a [Row], code: &str) -> Result<&'a Row, Box<dyn Error>> {
+    rows.iter()
+        .find(|row| row[0] == code)
+        .ok_or_else(|| format!("company {code} was not found").into())
+}
+
+fn shared_owner(rows: &[Row], code: &str) -> Result<String, Box<dyn Error>> {
+    let mut current = code;
+    let mut visited = HashSet::new();
+    loop {
+        if !visited.insert(current) {
+            return Err(format!("company chart sharing contains a cycle at {current}").into());
+        }
+        let row = company_row(rows, current)?;
+        if row[9] != "shared" {
+            return Ok(row[0].clone());
+        }
+        current = &row[10];
+    }
+}
+
 fn write(rows: &[Row], mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = Writer::from_writer(&mut out);
     writer.write_record(HEADERS)?;
@@ -201,10 +222,7 @@ pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn E
 
 pub fn consultar(path: &Path, code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
-    let row = rows
-        .iter()
-        .find(|row| row[0] == code)
-        .ok_or_else(|| format!("company {code} was not found"))?;
+    let row = company_row(&rows, code)?;
     write(std::slice::from_ref(row), out)
 }
 
@@ -271,10 +289,7 @@ pub fn preparar_plan(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
-    let row = rows
-        .iter()
-        .find(|row| row[0] == code)
-        .ok_or_else(|| format!("company {code} was not found"))?;
+    let row = company_row(&rows, code)?;
     match row[9].as_str() {
         "new" => {
             if source_accounts.is_some() {
@@ -293,8 +308,7 @@ pub fn preparar_plan(
         }
         "shared" => {
             return Err(format!(
-                "company {code} shares its chart with {}; use that company's account CSV directly",
-                row[10]
+                "company {code} uses a shared chart; resolve its owner with ctcias rutas"
             )
             .into());
         }
@@ -313,15 +327,55 @@ pub fn migrar_anexos(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
-    let row = rows
-        .iter()
-        .find(|row| row[0] == code)
-        .ok_or_else(|| format!("company {code} was not found"))?;
+    let row = company_row(&rows, code)?;
     if row[9] != "copy" || row[11] != "S" {
         return Err("annex migration requires copy mode with migrate_annexes=S".into());
     }
     let data = fs::read(source_annexes)?;
     crate::contabilidad::anexos::load_keys(&data)?;
     out.write_all(&data)?;
+    Ok(())
+}
+
+pub fn rutas(
+    path: &Path,
+    code: &str,
+    data_root: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if data_root.as_os_str().is_empty() {
+        return Err("data root is required".into());
+    }
+    let rows = read(path)?;
+    let row = company_row(&rows, code)?;
+    let mode = row[9].as_str();
+    let mut routes = Vec::new();
+    for (dataset, filename) in [
+        ("accounts", "accounts.csv"),
+        ("annexes", "annexes.csv"),
+        ("general-tables", "CTG.csv"),
+    ] {
+        let owner = if mode == "shared" {
+            shared_owner(&rows, code)?
+        } else {
+            code.to_owned()
+        };
+        if dataset == "accounts" && company_row(&rows, &owner)?[9] == "pcge2011" {
+            return Err("the PCGE 2011 account preset is not available as native data".into());
+        }
+        let path = data_root
+            .join(&owner)
+            .join(filename)
+            .into_os_string()
+            .into_string()
+            .map_err(|_| "workspace paths must be valid UTF-8")?;
+        routes.push((dataset, owner, path));
+    }
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["dataset", "owner_company", "path"])?;
+    for (dataset, owner, path) in routes {
+        writer.write_record([dataset, owner.as_str(), path.as_str()])?;
+    }
+    writer.flush()?;
     Ok(())
 }

@@ -273,12 +273,13 @@ two-character alphanumeric codes.
 [ctcias.rs](../src/contabilidad/ctcias.rs) maintains native company profiles
 from the fields and chart-plan choices in manual §12.5. It supports create,
 modify, search, lookup, current-exercise updates, empty-chart setup, chart
-copy, and optional annex migration. Copy validates the native chart and annex
-catalog before streaming it to a new CSV. Shared charts still use their source
-company's CSV directly; PCGE 2011 preset data and general-table migration are
-not supplied. The CSV uses full-year dates and does not initialize exercise
-data. The legacy data file is named CTCIAS, but the menu module identifier was
-not recovered.
+copy, optional annex migration, and workspace path resolution. Copy validates
+the native chart and annex catalog before streaming it to a CSV. The resolver
+maps shared accounts, annexes, and general tables to the source company's
+directory, while new and copied datasets use the target company's directory.
+PCGE 2011 preset data and general-table migration are not supplied. The CSV
+uses full-year dates and does not initialize exercise data. The legacy data
+file is named CTCIAS, but the menu module identifier was not recovered.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
 parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,
