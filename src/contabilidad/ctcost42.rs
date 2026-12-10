@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{areas, centros_costo, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -183,11 +183,15 @@ fn collect_totals(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::new();
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let row_date = &row[date];
         if row_date < selection.date_start || row_date > selection.date_end {
             continue;

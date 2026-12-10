@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{centros_costo, consolidacion, periodos},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -198,10 +198,14 @@ fn accumulate(
     let center = column(&headers, "cost_center")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<(String, String, String, String), Totals>::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let row_month = &row[date][..7];
         if row_month < first_month.as_str()
             || row_month > month

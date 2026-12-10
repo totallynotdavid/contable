@@ -4198,6 +4198,9 @@ years in that file before deleting. Cost-center commands write a new CSV and
 leave their input unchanged. Pass `-` as the transfer table when the optional
 table is not used.
 
+CTCOST workpapers omit journal rows marked `_deleted=true` from their movement
+and balance totals.
+
 Emit the monthly cost-center summary by Table 12 rubric:
 
 ```sh
