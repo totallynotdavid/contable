@@ -3,7 +3,7 @@ use super::comprobantes::{
     conversion::{self, TipoConversion},
     unique_columns,
 };
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{cents, column, journal_row_is_deleted, money};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
@@ -294,6 +294,7 @@ fn plantilla_copiada(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let side = column(&headers, "side")?;
     let automatic_origin = columns.get(comprobantes::AUTOMATIC_ORIGIN_COLUMN).copied();
     let currency = columns.get("currency").copied();
@@ -313,6 +314,9 @@ fn plantilla_copiada(
                 index + 2
             )
             .into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
         }
         if &row[subjournal] != selected_subjournal
             || &row[voucher] != selected_voucher

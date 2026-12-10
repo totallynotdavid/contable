@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::balance_comprobacion,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -181,10 +181,14 @@ fn accumulate_months(
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<String, AccountMonths>::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let date = &row[date];
         let period = date.get(..7).ok_or("journal date must use YYYY-MM-DD")?;
         let (year, month_number) = parse_period(period)?;

@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{centros_costo, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -184,11 +184,15 @@ fn collect_accounts(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut reports = BTreeMap::<AccountOrder, AccountReport>::new();
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let account_code = &row[account];
         if account_code < selection.account_start || account_code > selection.account_end {
             continue;

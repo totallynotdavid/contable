@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, periodos},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -343,12 +343,16 @@ fn select_movements(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let memo = headers.iter().position(|header| header == "memo");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let month_prefix = format!("{month}-");
     let mut movements = Vec::new();
     let mut voucher_dates = HashMap::<(String, String), String>::new();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         if !row[date].starts_with(&month_prefix) || row.get(currency_column) != Some(currency) {
             continue;
         }
