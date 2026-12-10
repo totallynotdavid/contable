@@ -34,7 +34,11 @@ fn year_to_month_workpaper_filters_currency_and_period_then_renders_typst() {
     let report = directory.join("ctarea03.csv");
     let pdf = directory.join("ctarea03.pdf");
 
-    fs::write(&accounts, "code,name\n601,Office expense\n701,Sales\n").unwrap();
+    fs::write(
+        &accounts,
+        "code,name,requires_area\n601,Office expense,S\n701,Sales,S\n702,No area,N\n",
+    )
+    .unwrap();
     fs::write(
         &areas,
         "code,name,group_code\n001,Administration,\n002,Operations,\n",
@@ -48,6 +52,7 @@ fn year_to_month_workpaper_filters_currency_and_period_then_renders_typst() {
             "2025-03-10,MN,001,601,H,5.00\n",
             "2025-03-15,MN,002,701,H,12.00\n",
             "2025-03-15,US,001,601,D,90.00\n",
+            "2025-03-18,MN,001,702,D,100.00\n",
             "2025-02-28,MN,001,601,D,20.00\n",
             "2025-04-01,MN,001,601,D,40.00\n",
             "2025-03-20,MN,,601,D,25.00\n",
