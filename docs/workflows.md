@@ -3690,9 +3690,10 @@ Maintain the independent SUNAT chart, assign company accounts, generate the
 December preview, and review the CTBALS02 balance workpaper for PDT Renta Anual.
 See [SUNAT chart, balance preview, and export](plan-cuentas-sunat.md) for the
 CSV formats and commands (§11.5.1–§11.5.4). The text exporter accepts whole-sol
-MN values only, retains zero-value rows, and skips SUNAT account `89` as the
-recovered CTBALS02 handler does (`decompiled.vb:521877–521959`). Currency
-conversion, cents rounding, and NIIF adjustment mapping remain unverified.
+MN values only, omits rows without information, and skips SUNAT account `89` as
+the recovered CTBALS02 handler does (`decompiled.vb:521877–521959`). The review
+workpaper still retains zero-value accounts. Currency conversion, cents
+rounding, and NIIF adjustment mapping remain unverified.
 
 Import the payment-method catalog from Table 51 and the per-program settings
 from either PGP table:
