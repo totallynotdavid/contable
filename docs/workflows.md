@@ -593,6 +593,7 @@ contable ctcias agregar companies.csv AB "Empresa Demo" 2025 \
 contable ctcias listar companies-new.csv
 contable ctcias consultar companies-new.csv AB
 contable ctcias nuevo-ejercicio companies-new.csv AB 2026 > companies-2026.csv
+contable ctcias preparar-plan companies-new.csv AB - > accounts-AB.csv
 ```
 
 The CSV stores the two-character company code, screen and report names,
@@ -600,10 +601,27 @@ exercise, optional extended report name, currency, start period, RUC, electronic
 book plan type, and the selected chart-plan setup. Exercise and start period use
 `YYYY` and `YYYY-MM`. The chart-plan modes are `shared`, `new`, `copy`, and
 `pcge2011`; `shared` and `copy` name an existing source company, and annex
-migration applies only to `copy`. `nuevo-ejercicio` updates the company's
-current exercise in a new CSV. It does not create or copy that exercise's
-accounting data. The legacy workflow's chart/table/annex initialization and
-shared-data behavior remain open.
+migration applies only to `copy`. `preparar-plan` writes an empty
+`code,name,type` chart for `new`, or validates and copies the source company's
+native account CSV for `copy`:
+
+```sh
+contable ctcias preparar-plan companies.csv AB - > accounts-AB.csv
+contable ctcias preparar-plan companies.csv AC accounts-AB.csv > accounts-AC.csv
+contable ctcias migrar-anexos companies.csv AC annexes-AB.csv > annexes-AC.csv
+```
+
+The second example assumes company `AC` is configured with `chart_plan_mode`
+`copy`, `chart_plan_source=AB`, and `migrate_annexes=S`. Annex migration
+validates and copies the native annex catalog. When `migrate_annexes=N`, do not
+run that command. For `shared`, pass the source company's chart, general tables,
+and annex catalogs directly to accounting workflows; this command does not
+create shared filesystem aliases.
+The PCGE 2011 preset is not included in the supplied native data, so
+`preparar-plan` reports it as unavailable. `nuevo-ejercicio` updates the
+company's current exercise in a new CSV; it does not create or copy that
+exercise's accounting data. Table migration and shared general-table behavior
+remain open.
 
 Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 
