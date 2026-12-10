@@ -1058,17 +1058,18 @@ subjournal, and general totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups
 the report by subjournal and accepts company-name inputs. Legacy layout parity
 is unverified. [ctdiar01.rs](../src/contabilidad/ctdiar01.rs)
 emits each selected voucher line with MN and US debit and credit columns and
-optional voucher totals.
+optional voucher totals. It omits rows marked `_deleted=true`.
 [ctdiar01.typ](../reports/ctdiar01.typ) renders that
 workpaper; legacy order and layout remain unverified.
 [ctdiar03.rs](../src/contabilidad/ctdiar03.rs) groups journal debit and credit
-amounts by the selected account-code prefix and currency. Its
+amounts by the selected account-code prefix and currency, omitting rows marked
+`_deleted=true`. Its
 [Typst report](../reports/ctdiar03.typ) is a partial replacement for the
 manual's Libro Diario a 2/3 dígitos report; currency selection, group-name
 fallback, order, and page layout remain unverified.
 [ctdiar04.rs](../src/contabilidad/ctdiar04.rs) adds an inclusive subjournal
 range and groups the same selected-currency amounts by subjournal and account
-prefix, with optional explicit report date. The
+prefix, with optional explicit report date. It omits rows marked `_deleted=true`.
 [Typst report](../reports/ctdiar04.typ) marks the output partial; currency
 conversion, grouping labels, ordering, and page layout remain unverified.
 [ctlibr51.rs](../src/contabilidad/ctlibr51.rs) emits the selected voucher

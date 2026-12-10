@@ -1527,7 +1527,7 @@ typst compile --root / --input data=/path/to/ctdiar01.csv \
 
 The report shows each voucher line in MN and US debit and credit columns. Use
 `S` to add totals by voucher. The manual does not specify row order or exact
-print layout; those remain unverified.
+print layout; those remain unverified. Rows marked `_deleted=true` are omitted.
 
 Emit the single-currency journal report by subjournal:
 
@@ -1556,10 +1556,11 @@ typst compile --root / --input data=diario-resumido.csv \
 
 The command selects `MN` or `US` and groups account codes at two, three, or
 eight characters, matching the recovered form's account-level choices. It
-sums debit and credit amounts for journal lines in the selected currency. CSV
-and Typst replace the legacy print, screen, and text outputs. The workpaper is
-partial: exact currency selection, group-name fallback, ordering, and printed
-layout have not been compared with the legacy program.
+sums debit and credit amounts for journal lines in the selected currency and
+omits rows marked `_deleted=true`. CSV and Typst replace the legacy print,
+screen, and text outputs. The workpaper is partial. Currency selection,
+group-name fallback, ordering, and printed layout have not been compared with
+the legacy program.
 
 Create a readable Format 5.1 journal workpaper:
 
@@ -1889,8 +1890,9 @@ typst compile --root / --input data=resumen-diario.csv \
 Choose currency, an inclusive subjournal range, account level (2, 3, or 8),
 and whether to show a report date. Pass `-` as the date when the option is
 `N`; supplying the date explicitly keeps the report reproducible. The report
-separates debit and credit totals by subjournal and account. Its currency
-conversion, grouping labels, order, and layout remain partial.
+separates debit and credit totals by subjournal and account, omitting rows
+marked `_deleted=true`. Currency conversion, grouping labels, order, and layout
+remain partial.
 
 Emit the Format 3.17 inventory and balance trial balance:
 
