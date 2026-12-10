@@ -956,7 +956,7 @@ contable ctmovi45 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv unaffected-accounts.csv purchase-settings.csv \
   accounts.csv annexes.csv document-types.csv subjournals.csv \
   centers.csv areas.csv journal-prepared.csv header.csv purchases.csv \
-  extra-details.csv - general-tables.csv > voucher.csv
+  extra-details.csv - general-tables.csv other-tax-accounts.csv > voucher.csv
 ```
 
 `header.csv` has one row:
@@ -966,11 +966,13 @@ date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancell
 2025-01-15,000001,08,MN,101101,-,-,-,-,-,VR,000001,2025-01-15,-,-,-,-,Cancelación compra contado
 ```
 
-`purchases.csv` uses one row per register document:
+`purchases.csv` uses one row per register document. Append the four final
+columns to the original or conversion-enabled format to enter the recovered
+form's ICBPER and other-tax fields:
 
 ```csv
-account,unaffected_account,provider,ruc,provider_name,document_type,document_number,document_date,due_date,document_currency,purchase_column,taxable_base,unaffected_base,igv_amount,perception_amount,total_paid,igv_rate,account_tax_rate_type,igv_annex,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,memo,conversion_type,rate_date,rate_selection,custom_rate
-632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros,,,,
+account,unaffected_account,provider,ruc,provider_name,document_type,document_number,document_date,due_date,document_currency,purchase_column,taxable_base,unaffected_base,igv_amount,perception_amount,total_paid,igv_rate,account_tax_rate_type,igv_annex,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,memo,conversion_type,rate_date,rate_selection,custom_rate,icbper_account,icbper_amount,other_tax_account,other_tax_amount
+632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros,,,,,-,0.00,-,0.00
 ```
 
 The original 27-column format remains valid. To enable per-document conversion,
@@ -987,6 +989,16 @@ file is not needed. A nonblank `account_tax_rate_type` must match Table 28 or
 when no tax-rate codes are supplied. One voucher may include documents in
 either source currency.
 
+The appended columns are `icbper_account,icbper_amount,other_tax_account,
+other_tax_amount`. Positive ICBPER requires an existing non-title chart
+account. Positive `other_tax_amount` requires its account in
+`other-tax-accounts.csv`, created with
+`contable ctcomp01 inicializar otros-impuestos`. Add that catalog after the
+optional general-table catalog. Use `-` when no other-tax catalog or entries
+are needed. Both amounts post on the purchase document's configured side and
+are included in `total_paid`. The monthly workpaper reports their sum as
+`other_taxes_amount`.
+
 Use `-` for blank optional values. `extra-details.csv` has the same 17-column
 format as the §5.3 detail CSV; it may contain only its header when no extra
 lines are needed. To preserve the manual's detail-level tax rate and base,
@@ -999,36 +1011,35 @@ base are stored as purchase metadata on that line; they do not calculate a
 detraction amount or create a detraction posting.
 
 The one-row header identifies the voucher and the account that cancels the
-cash purchases. `purchases.csv` has one row per document included in the
-purchase register. It records the configured purchase account and register
+cash purchases. `purchases.csv` records the purchase account and register
 column, supplier and document identity, taxable and unaffected bases, IGV,
-perception, total paid, and the account dimensions. For an unaffected base,
-select an account from `unaffected-accounts.csv`; CTMOVI45 emits it separately
-from the taxable purchase account. The generator emits the configured
-cash-purchase IGV and perception accounts on the document type's configured
-side, then a cancellation row on the opposite side. It requires
-`total_paid = taxable_base + unaffected_base + igv_amount + perception_amount`
-in the document currency. For documents whose currency differs from the
-voucher, CTMOVI45 converts taxable base, unaffected base, IGV, and perception
-separately through the shared M/V/C/F converter, then recomputes `total_paid`
-from those converted components in voucher currency. It balances the complete
-journal before writing output. `extra-details.csv`
+perception, ICBPER, other taxes, total paid, and account dimensions. For an
+unaffected base, select an account from `unaffected-accounts.csv`; CTMOVI45
+emits it separately from the taxable purchase account. The generator emits
+the configured cash-purchase IGV and perception accounts, plus selected
+ICBPER and other-tax accounts, on the document type's configured side. It
+adds the cancellation row on the opposite side. It requires
+`total_paid = taxable_base + unaffected_base + igv_amount + perception_amount
++ icbper_amount + other_tax_amount` in the document currency. For documents
+whose currency differs from the voucher, CTMOVI45 converts each of those six
+amounts separately through the shared M/V/C/F converter, then recomputes
+`total_paid` in voucher currency. It balances the complete journal before
+writing output. `extra-details.csv`
 uses the standard purchase detail columns for journal lines that should not
 appear in the purchase register. The generated register lines retain the
-selected purchase column, both base amounts, subtotal, perception, total paid,
-cost center, area, source document currency, and applied conversion metadata in
-`cash_purchase_*` journal columns. Register amount fields are in voucher
-currency after conversion.
+selected purchase column, both base amounts, subtotal, perception, ICBPER,
+other tax, total paid, cost center, area, source document currency, and applied
+conversion metadata in `cash_purchase_*` journal columns. Register amount
+fields are in voucher currency after conversion.
 
 The manual describes exchange conversion for each purchase document, but its
 exact component rounding and total calculation are not confirmed against a
-populated legacy result. The manual's minimum detraction setting is not enough
-to establish the cash-purchase amount formula or posting rows. Multiple
-document-side combinations in one voucher, ICBPER/other-tax controls visible in
-the recovered form, detraction calculation/posting, and exact legacy output
-remain unimplemented or unverified. The cash-purchase workflow remains
-partial; its component-wise conversion and posting rules are the portable
-generator's current contract pending legacy comparison.
+populated legacy result. The recovered CTMOVI45 form has ICBPER and other-tax
+account and amount controls. It has no detraction number, date, or amount
+controls; the manual's minimum detraction setting does not establish cash
+purchase detraction postings. Multiple document-side combinations in one
+voucher, conversion rounding, tax posting parity, and exact legacy output
+remain unverified. The cash-purchase workflow remains partial.
 
 Generate a monthly purchase-register CSV workpaper (§7.7.2) with CTREGC27:
 
@@ -1048,7 +1059,8 @@ generator selects voucher dates in the requested month and currency. It
 includes purchase provisions using the register column configured for their
 subjournal, and cash purchase documents using the column saved by CTMOVI45. It
 reads the stored purchase amounts and rate, separates provision bases using the
-configured unaffected accounts, and writes one row per document. An empty
+configured unaffected accounts, combines cash-purchase ICBPER and other-tax
+amounts as `other_taxes_amount`, and writes one row per document. An empty
 `unaffected-accounts.csv` contains only the `account` header. The output marks
 every row `partial` and records the source as `provision` or `contado`. It
 includes an initially blank `external_service_document_number` field for the
@@ -1118,7 +1130,10 @@ complementary annex import above. Totals remain separated by stored currency; th
 US amounts to soles or write the legacy PDB text file. Grouping by currency,
 destination, and the external-purchase flag preserves those values; exact
 legacy grouping remains unverified.
-Its CSV and Typst output are review workpapers, not PDB submission files.
+The review preserves taxable base, unaffected base, IGV, ISC, perception, and
+other taxes as separate amounts; older purchase archives without an
+`other_taxes_amount` field report zero. Its CSV and Typst output are review
+workpapers, not PDB submission files.
 Type-specific field mapping, conversion, PDB text layout, ordering, and printed
 parity remain open.
 
