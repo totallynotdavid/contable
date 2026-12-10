@@ -1,4 +1,4 @@
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{cents, column, journal_row_is_deleted, money};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,
@@ -484,11 +484,15 @@ fn select_rows(
     let document_number = optional_column(&headers, "document_number")?;
     let memo = optional_column(&headers, "memo")?;
     let reference_annex = optional_column(&headers, "reference_annex")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut result = Vec::new();
 
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let row_date = &row[date];
         let row_document_date = &row[document_date];
         if row_document_date.is_empty()

@@ -11,7 +11,8 @@ from balance validation and journal aggregation. The same rule applies to
 period discovery, opening and closing balances, exchange-difference candidates,
 CTAREA and CTREGB reports, and CTBALA10/35, CTCUEN01/02/04, and
 CTLIBR51/52/61 workpapers. It also applies to document-pending reports and the
-CTMOVI08 and CTVARI06 reports.
+CTMOVI08 and CTVARI06 reports, the twelve-month balance, CTCOMCO1, CTPVC01,
+cost-elements, CTCOPI07, CTCPL557, and PLE exports.
 Voucher hashes retain every raw detail row, including deletion markers, so a
 post-finalization edit remains detectable. Generated vouchers mark their rows
 active. For account totals,

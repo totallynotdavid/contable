@@ -1,4 +1,4 @@
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{cents, column, journal_row_is_deleted, money};
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, btree_map::Entry},
@@ -177,6 +177,7 @@ pub fn emitir(
     let total_paid = column(&headers, "cash_purchase_total_paid")?;
     let cost_center = column(&headers, "cash_purchase_cost_center")?;
     let area = column(&headers, "cash_purchase_area")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut purchases = BTreeMap::new();
     let mut line_numbers: BTreeMap<(String, String), usize> = BTreeMap::new();
 
@@ -187,6 +188,9 @@ pub fn emitir(
             return Err(
                 format!("row {row_number}: journal row has the wrong number of columns").into(),
             );
+        }
+        if journal_row_is_deleted(&record, deleted_column, row_number)? {
+            continue;
         }
         if !valid_date(&record[date]) {
             return Err(format!("row {row_number}: invalid voucher date").into());
