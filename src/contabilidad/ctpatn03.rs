@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{anexos, comprobantes, consolidacion, ctpatn01},
+    contabilidad::{anexos, comprobantes, consolidacion, ctpatn01, parametros_generales},
     vouchers::{cents, column, deleted, money},
 };
 use std::{
@@ -70,10 +70,12 @@ pub fn emitir(
     annexes: &Path,
     document_types: Option<&Path>,
     items_path: &Path,
+    general_tables: &Path,
     selection: Selection<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(selection)?;
+    parametros_generales::exigir_valor(general_tables, "PUANEPAT", "N")?;
     let cutoff = month_end(selection.month)?;
     let period_start = format!("{}-01-01", &selection.month[..4]);
     let annex_data = fs::read(annexes)?;

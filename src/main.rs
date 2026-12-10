@@ -2753,15 +2753,15 @@ fn emitir_ctpatn01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctpatn03::{self, Selection};
 
-    if args.len() != 15 {
-        return Err("usage: contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES.csv DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
+    if args.len() != 16 {
+        return Err("usage: contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES.csv DOC_TYPES|- EQUITY_ITEMS.csv GENERAL_TABLES.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)".into());
     }
-    let month = args[9].to_string_lossy();
-    let currency = args[10].to_string_lossy();
-    let format = args[11].to_string_lossy();
-    let company = args[12].to_string_lossy();
-    let company_extended = args[13].to_string_lossy();
-    let use_extended_company = args[14].to_string_lossy();
+    let month = args[10].to_string_lossy();
+    let currency = args[11].to_string_lossy();
+    let format = args[12].to_string_lossy();
+    let company = args[13].to_string_lossy();
+    let company_extended = args[14].to_string_lossy();
+    let use_extended_company = args[15].to_string_lossy();
     ctpatn03::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -2770,6 +2770,7 @@ fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[6]),
         optional_path(args, 7),
         Path::new(&args[8]),
+        Path::new(&args[9]),
         Selection {
             month: &month,
             currency: &currency,
@@ -9870,7 +9871,7 @@ fn main() {
         eprintln!("       contable ctpatn01 consultar ITEMS.csv CODE");
         eprintln!("       contable ctpatn01 listar ITEMS.csv [QUERY]");
         eprintln!(
-            "       contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES.csv DOC_TYPES|- EQUITY_ITEMS.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+            "       contable ctpatn03 STATES.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS|- ANNEXES.csv DOC_TYPES|- EQUITY_ITEMS.csv GENERAL_TABLES.csv YYYY-MM MN|US conasev|3.19 COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"

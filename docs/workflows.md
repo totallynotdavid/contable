@@ -202,23 +202,29 @@ audit stamps because the portable CLI has no legacy user identity.
 After preparing `equity-items.csv` with `ctpatn01`, emit the partial workpaper:
 
 ```sh
+contable export cp1252 /data/CTG01.DBF > general-tables.csv
+contable parametros-generales configurar general-tables.csv PUANEPAT N \
+  > general-tables-patrimony.csv
 contable ctpatn03 states.csv journal.csv accounts.csv cost-centers.csv \
-  annexes.csv document-types.csv equity-items.csv 2025-12 MN conasev \
+  annexes.csv document-types.csv equity-items.csv general-tables-patrimony.csv \
+  2025-12 MN conasev \
   "Example Company" - N > equity-workpaper.csv
 typst compile --root . --input data=../equity-workpaper.csv \
   reports/ctpatn03.typ equity-workpaper.pdf
 ```
 
 Pass `-` for cost centers or document types only when the journal does not use
-those references. Supply `annexes.csv`; the report requires active type N
-patrimonial annexes and accounts in element 5 configured with annex type N.
-Use `MN` or `US`, `conasev` or `3.19`, and `S` or `N` for the extended
-company name option. The report validates vouchers through the selected cutoff,
-then emits gross debit and credit totals by configured rubric, active type N
-annex, and mapped account for the selected currency, including zero-movement
-rows for the cross-product of active annexes and mappings. This selection is a
-native interim choice. It assumes a calendar-year start and preserves the
-format selection in the CSV. The formula for net changes, opening and closing
+those references. The exported general-table CSV must contain active Table 93
+setting `PUANEPAT` with value `N`; the report rejects a missing or different
+value. Supply `annexes.csv`; the report requires active type N patrimonial
+annexes and accounts in element 5 configured with annex type N. Use `MN` or
+`US`, `conasev` or `3.19`, and `S` or `N` for the extended company name option.
+The report validates vouchers through the selected cutoff, then emits gross
+debit and credit totals by configured rubric, active type N annex, and mapped
+account for the selected currency, including zero-movement rows for the
+cross-product of active annexes and mappings. This selection is a native
+interim choice. It assumes a calendar-year start and preserves the format
+selection in the CSV. The formula for net changes, opening and closing
 balances, fiscal-year boundaries, legacy selection rules, and format-specific
 layouts remain unknown; the Typst output labels these results partial.
 
