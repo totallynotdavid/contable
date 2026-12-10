@@ -441,6 +441,9 @@ path accepts `_deleted` markers from DBF export and emits only active records.
 CSV workpaper for [ctcoa04.typ](../reports/ctcoa04.typ). It preserves source
 rows and marks the report partial. The monthly generator, SUNAT text output,
 legacy report grouping, and validation parity remain open.
+[ctcoa06.rs](../src/contabilidad/ctcoa06.rs) maintains the five-field X61
+supplier archive through the shared CSV archive operations. The monthly
+supplier generator and legacy validation parity remain open.
 [ctlist14.rs](../src/contabilidad/ctlist14.rs) groups stored purchase totals by
 provider and archive month for the [ctlist14.typ](../reports/ctlist14.typ)
 comparison report.
