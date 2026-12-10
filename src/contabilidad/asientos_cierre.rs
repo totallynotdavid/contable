@@ -263,21 +263,52 @@ pub fn generar(
         return Ok(());
     }
 
-    for month_number in 1..=12 {
-        let month = format!("{year}-{month_number:02}");
-        periodos::validar_consolidado(periods, &month)?;
+    if sequence == "017" {
+        periodos::validar_reapertura(periods, month)?;
+        for month_number in 1..=11 {
+            let prior_month = format!("{year}-{month_number:02}");
+            periodos::validar_consolidado(periods, &prior_month)?;
+        }
+        let november = format!("{year}-11");
+        consolidacion::verificar_meses_hasta(
+            periods,
+            states,
+            journal,
+            accounts_path,
+            rates,
+            &november,
+            cost_centers,
+            annexes,
+            document_types,
+        )?;
+        consolidacion::verificar_con_referencias(
+            states,
+            journal,
+            accounts_path,
+            rates,
+            month,
+            cost_centers,
+            annexes,
+            document_types,
+            std::io::sink(),
+        )?;
+    } else {
+        for month_number in 1..=12 {
+            let month = format!("{year}-{month_number:02}");
+            periodos::validar_consolidado(periods, &month)?;
+        }
+        consolidacion::verificar_meses_hasta(
+            periods,
+            states,
+            journal,
+            accounts_path,
+            rates,
+            month,
+            cost_centers,
+            annexes,
+            document_types,
+        )?;
     }
-    consolidacion::verificar_meses_hasta(
-        periods,
-        states,
-        journal,
-        accounts_path,
-        rates,
-        month,
-        cost_centers,
-        annexes,
-        document_types,
-    )?;
 
     let journal_data = fs::read(journal)?;
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());

@@ -6402,8 +6402,16 @@ voucher is already present. Its normal consolidation checks also require
 finalized voucher hashes. The period file records consolidation by month, so it
 cannot prove that a separate preview consolidation followed each earlier
 sequence. Run preview consolidation after registering each generated
-voucher. If December is definitively closed, reopen it before registering a
-generated template. The command does not update journal, state, or consolidation files.
+voucher. Sequence `017` follows the manual's year-end order: consolidate
+December definitively, generate the next year's opening entry, reopen December
+to the November boundary, generate `017`, then consolidate December
+definitively again. For `017`, the command requires a recorded December
+reopening, verifies finalized vouchers and references through November, and
+separately verifies December vouchers and references without requiring December
+to remain consolidated. It cannot check that the opening voucher exists in the
+next year's journal because that file is not an input. Other sequences require
+December to be consolidated.
+The command does not update journal, state, or consolidation files.
 
 After definitive consolidation in December, check that the profit-and-loss
 accounts are zero in both currencies, as required by manual step 7:
