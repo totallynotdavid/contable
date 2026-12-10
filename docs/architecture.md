@@ -547,8 +547,12 @@ the voucher summaries and details with one- or two-line spacing. It uses a
 stored sequence when available and otherwise numbers lines in journal order.
 The source currency and exact legacy layout remain unverified. The
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
-configured annexes and document references against the native annex and
-document type catalogs. It maps the legacy detail field `DMEDPAG` to the native
+configured annexes and supplied document references against the native annex
+and document type catalogs. Account settings make document references and due
+dates mandatory when enabled; optional supplied references must still be
+complete and catalog-valid, and optional dates must be valid. This preserves
+references written by legacy posting flows even when the account does not
+require them. The module maps the legacy detail field `DMEDPAG` to the native
 `payment_method` column and requires it when `PVMEDPAG` is enabled in the chart.
 It enforces the legacy field's eight-byte limit. The
 [tipos_pago_programa.rs](../src/contabilidad/tipos_pago_programa.rs) module

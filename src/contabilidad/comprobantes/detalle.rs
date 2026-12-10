@@ -196,16 +196,11 @@ fn validate_document_reference(
         .iter()
         .map(|field| value(row, headers, field))
         .collect();
-    if matches!(setting, FieldSetting::Disabled) {
-        if values
-            .iter()
-            .any(|value| value.is_some_and(|value| !value.is_empty()))
-        {
-            return Err(format!(
-                "row {row_number}: account {account} is not configured for {type_field}"
-            )
-            .into());
-        }
+    let required = matches!(setting, FieldSetting::Enabled);
+    let has_value = values
+        .iter()
+        .any(|value| value.is_some_and(|value| !value.is_empty()));
+    if !required && !has_value {
         return Ok(());
     }
 
@@ -217,7 +212,12 @@ fn validate_document_reference(
             .into());
         }
         if field_value.unwrap().is_empty() {
-            return Err(format!("row {row_number}: account {account} requires {field}").into());
+            let message = if required {
+                format!("account {account} requires {field}")
+            } else {
+                format!("incomplete {type_field} fields: missing {field}")
+            };
+            return Err(format!("row {row_number}: {message}").into());
         }
     }
 
@@ -246,20 +246,21 @@ fn validate_date_field(
     setting: FieldSetting,
 ) -> Result<(), Box<dyn Error>> {
     let date = value(row, headers, field);
-    if matches!(setting, FieldSetting::Disabled) {
-        if date.is_some_and(|date| !date.is_empty()) {
+    let required = matches!(setting, FieldSetting::Enabled);
+    let Some(date) = date else {
+        if required {
             return Err(format!(
-                "row {row_number}: account {account} is not configured for {field}"
+                "row {row_number}: journal is missing {field} column for account {account}"
             )
             .into());
         }
         return Ok(());
-    }
-    let date = date.ok_or_else(|| {
-        format!("row {row_number}: journal is missing {field} column for account {account}")
-    })?;
+    };
     if date.is_empty() {
-        return Err(format!("row {row_number}: account {account} requires {field}").into());
+        if required {
+            return Err(format!("row {row_number}: account {account} requires {field}").into());
+        }
+        return Ok(());
     }
     if !super::valid_date(date) {
         return Err(format!("row {row_number}: invalid {field}").into());
