@@ -1,7 +1,7 @@
 use crate::contabilidad::{
     asientos_cierre, comprobantes, consolidacion, periodos, plan_de_cuentas,
 };
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{self, cents, column, money};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
@@ -142,9 +142,13 @@ fn validar_cierre_orden(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut closing_vouchers = BTreeSet::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         if row[date].get(..7) == Some(prior_month) && row.get(subjournal) == Some("99") {
             closing_vouchers.insert(row[voucher].to_owned());
         }
@@ -219,13 +223,14 @@ fn calcular_saldos_de_apertura(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let detail_fields: Vec<_> = headers
         .iter()
         .enumerate()
         .filter_map(|(index, name)| {
             (!matches!(
                 name,
-                "date" | "subjournal" | "voucher" | "currency" | "side" | "amount"
+                "_deleted" | "date" | "subjournal" | "voucher" | "currency" | "side" | "amount"
             ))
             .then_some((name.to_owned(), index))
         })
@@ -233,8 +238,11 @@ fn calcular_saldos_de_apertura(
     let mut balances = BTreeMap::<Vec<String>, SaldoApertura>::new();
     let mut totals = [0i128; 2];
     let both_currencies = currency == "AMBAS";
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         if &row[date][..7] > prior_month || (!both_currencies && &row[source_currency] != currency)
         {
             continue;
@@ -372,6 +380,7 @@ fn escribir_plantilla(
                         "side" => side.to_owned(),
                         "mn_amount" => mn_amount.clone(),
                         "us_amount" => us_amount.clone(),
+                        "_deleted" => "false".to_owned(),
                         field => {
                             let position = grouped_positions
                                 .get(field)
@@ -463,11 +472,15 @@ fn validar_saldos_de_cierre(
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut balances = BTreeMap::new();
     let prior_year = &prior_month[..4];
     let mut has_prior_year_data = false;
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let row_date = &row[date];
         if row_date.get(..4) == Some(prior_year) {
             has_prior_year_data = true;

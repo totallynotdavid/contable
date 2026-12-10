@@ -7,7 +7,11 @@ For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
 codes and balances using integer cents. Rows marked `_deleted=true` are omitted
-from validation and ledger calculations. For account totals,
+from validation and ledger calculations. The same rule applies to period
+discovery, opening and closing balances, and exchange-difference candidates.
+Voucher hashes retain every raw detail row, including deletion markers, so a
+post-finalization edit remains detectable. Generated vouchers mark their rows
+active. For account totals,
 [movements.rs](../src/movements.rs) sums the validated rows. For the journal
 ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard

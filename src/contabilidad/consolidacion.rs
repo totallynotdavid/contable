@@ -32,8 +32,14 @@ pub(crate) fn verificar_meses_hasta(
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
     let journal_headers = journal_reader.headers()?.clone();
     let date = column(&journal_headers, "date")?;
-    for row in journal_reader.records() {
+    let deleted_column = journal_headers
+        .iter()
+        .position(|header| header == "_deleted");
+    for (index, row) in journal_reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let row_month = &row[date][..7];
         if row_month <= month {
             months.insert(row_month.to_owned());
@@ -92,8 +98,14 @@ pub(crate) fn verificar_vouchers_hasta_fecha(
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
     let journal_headers = journal_reader.headers()?.clone();
     let date = column(&journal_headers, "date")?;
-    for row in journal_reader.records() {
+    let deleted_column = journal_headers
+        .iter()
+        .position(|header| header == "_deleted");
+    for (index, row) in journal_reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         if &row[date] <= cutoff {
             months.insert(row[date][..7].to_owned());
         }
