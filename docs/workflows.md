@@ -583,6 +583,28 @@ Voucher add, modification, and registration commands require this catalog and
 reject unknown subjournal codes. Automatic numbering uses the same code length
 and character rule.
 
+Maintain the native company profile catalog based on manual §12.5:
+
+```sh
+contable ctcias inicializar > companies.csv
+contable ctcias agregar companies.csv AB "Empresa Demo" 2025 \
+  "Empresa Demo S.A.C." "Empresa Demo Sociedad Anónima Cerrada" MN 2025-01 \
+  20123456789 01 new - N > companies-new.csv
+contable ctcias listar companies-new.csv
+contable ctcias consultar companies-new.csv AB
+contable ctcias nuevo-ejercicio companies-new.csv AB 2026 > companies-2026.csv
+```
+
+The CSV stores the two-character company code, screen and report names,
+exercise, optional extended report name, currency, start period, RUC, electronic
+book plan type, and the selected chart-plan setup. Exercise and start period use
+`YYYY` and `YYYY-MM`. The chart-plan modes are `shared`, `new`, `copy`, and
+`pcge2011`; `shared` and `copy` name an existing source company, and annex
+migration applies only to `copy`. `nuevo-ejercicio` updates the company's
+current exercise in a new CSV. It does not create or copy that exercise's
+accounting data. The legacy workflow's chart/table/annex initialization and
+shared-data behavior remain open.
+
 Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 
 ```sh
