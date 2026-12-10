@@ -226,9 +226,9 @@ workpaper by account and currency, renders the review through
 [ctbals02.typ](../reports/ctbals02.typ), and writes the SUNAT text import for
 whole-sol MN rows. It refuses USD conversion, fractional amounts, and nonzero
 NIIF adjustments because the corresponding legacy rules are not established.
-The PDT export retains zero-value rows for mapped accounts and skips SUNAT
-account `89`, matching the recovered handler at
-`decompiled.vb:521877–521959`.
+The review workpaper retains zero-value accounts, while the PDT export omits
+rows without information and skips SUNAT account `89`, matching its import
+instructions and the recovered handler at `decompiled.vb:521877–521959`.
 [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
 imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The
 primary and alternate format commands check each code against its table and

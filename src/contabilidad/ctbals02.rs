@@ -258,6 +258,13 @@ fn pdt_text(entries: &[Entry], currency: &str) -> Result<String, Box<dyn Error>>
         if fields.len() != 9 {
             return Err("PDT row does not contain nine fields".into());
         }
+        if fields
+            .iter()
+            .skip(1)
+            .all(|value| value.is_empty() || value == "0")
+        {
+            continue;
+        }
         for field in fields {
             output.push_str(&field);
             output.push('|');
