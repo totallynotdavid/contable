@@ -7,7 +7,7 @@ pub enum Archive {
 }
 
 impl Archive {
-    fn headers(self) -> &'static [&'static str] {
+    pub(crate) fn headers(self) -> &'static [&'static str] {
         match self {
             Self::Invoices => &[
                 "X58NROREG",
@@ -77,6 +77,13 @@ impl Archive {
 struct Table {
     rows: Vec<Vec<String>>,
     last_id: u64,
+}
+
+pub(crate) fn active_rows(
+    archive: Archive,
+    path: &Path,
+) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    Ok(leer(archive, path)?.rows)
 }
 
 pub fn inicializar(archive: Archive, out: impl Write) -> Result<(), Box<dyn Error>> {

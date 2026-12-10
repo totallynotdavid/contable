@@ -1209,6 +1209,21 @@ legacy validation rules, and comparison with populated legacy archives remain
 unimplemented or unverified. This CSV maintenance workflow does not claim
 current SUNAT format compliance.
 
+## Print the X58 invoice archive with CTCOA04
+
+Render the active X58 invoice rows to CSV, then compile the Typst report:
+
+```sh
+contable ctcoa04 x58-invoices.csv > x58-report.csv
+typst compile --input data=x58-report.csv reports/ctcoa04.typ x58-report.pdf
+```
+
+Prepare `x58-invoices.csv` with `ctcoa02 importar`. CTCOA04 preserves each
+active source row and all 16 archive fields. The CSV and report mark parity as
+partial. They do not group documents or calculate the legacy report totals.
+The manual marks all §11.7 options as out of use; the legacy ASC layout and
+selection behavior remain unverified.
+
 Consult, search, and modify the generated purchase archive with CTREGC22:
 
 ```sh

@@ -437,8 +437,10 @@ purchase-register workpaper from a monthly archive and keyed annotations. The
 and X68 credit/debit note archives as CSV. Their shared schema and CRUD operations
 live in [ctcoa_archive.rs](../src/contabilidad/ctcoa_archive.rs). The import
 path accepts `_deleted` markers from DBF export and emits only active records.
-The monthly generator, SUNAT text output, and legacy validation parity remain
-open.
+[ctcoa04.rs](../src/contabilidad/ctcoa04.rs) reads the X58 archive and writes a
+CSV workpaper for [ctcoa04.typ](../reports/ctcoa04.typ). It preserves source
+rows and marks the report partial. The monthly generator, SUNAT text output,
+legacy report grouping, and validation parity remain open.
 [ctlist14.rs](../src/contabilidad/ctlist14.rs) groups stored purchase totals by
 provider and archive month for the [ctlist14.typ](../reports/ctlist14.typ)
 comparison report.
