@@ -693,10 +693,12 @@ the bank account registry from `PCU`, preserving unmapped fields under
 chart.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
-and preserves unmapped legacy columns. It validates annex types, keys, names,
-references, RUC, currency, and status for new entries. Voucher rows do not yet
-reference annexes, and the module does not store the manual's person, document,
-or address details from `CAO`.
+and preserves unmapped legacy columns. It maps `CAO` person type, surnames,
+given names, and identity-document fields to native columns while keeping the
+source fields for review. `personas modificar` maintains those values and
+applies the manual's required names for natural C/P/H annexes. Voucher details
+carry annex codes and validate them against the catalog when supplied;
+deletion does not scan every historical journal.
 [ctanex07.rs](../src/contabilidad/ctanex07.rs) merges a normalized source
 annex CSV into the current native annex CSV by `(type, code)`. Existing
 destination rows win; only missing keys are appended to a new output directory.
