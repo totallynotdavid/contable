@@ -50,6 +50,7 @@ pub mod ctcheq06;
 pub mod ctcheq08;
 pub mod ctcheq09;
 pub mod ctcheq10;
+pub mod ctcias;
 pub mod ctcobr80;
 pub mod ctcomco1;
 pub mod ctcomp01;
