@@ -827,18 +827,21 @@ present, IGV is positive, and the document total is strictly greater than the
 configured minimum. The minimum is stored in MN. For US vouchers, Contable
 divides it by the voucher exchange rate and rounds to two decimals using
 midpoint-to-even rounding, matching the recovered .NET handler. The entered
-detraction amount is separate from this threshold and is posted even when it
-is zero. The manual §4.11 p.309 describes comparing the detraction amount;
-recovered `frmCTMOVI09` instead compares `txtIMPORTE` (the document total)
-with the 4 UIT minimum. Contable follows the recovered handler, so this
+detraction amount is separate from this threshold; the generator emits the
+detraction row even when its amount is zero. The manual §4.11 p.309 describes
+comparing the detraction amount; recovered `frmCTMOVI09` instead compares
+`txtIMPORTE` (the document total) with the 4 UIT minimum. Contable follows the
+recovered handler, so this
 conflict remains partial pending a populated legacy comparison. A US voucher
 with a positive minimum and detraction number needs a resolved exchange rate.
 The manual does not state the US conversion rule.
 Recovered `frmCTMOVI09` preserves the full payable line, then adds a detraction
 line and a balancing line to the payable account. The current settings CSV does
 not retain the legacy Table 53 `DETDOC` side flag, so Contable assumes a credit
-detraction line and debit payable offset; exact side parity remains open. Any
-detraction data requires Table 93 `PUDETRA=S`; without an
+detraction line and debit payable offset; exact side parity remains open. The
+recovered handler carries the invoice reference onto the payable offset row;
+Contable does so only when the chart account requires document references.
+Any detraction data requires Table 93 `PUDETRA=S`; without an
 active setting, the command rejects the entry. Pass the raw CTG export with
 `--system-settings`. Legacy parity remains partial because the manual and
 recovered handler describe different threshold operands, and no populated
