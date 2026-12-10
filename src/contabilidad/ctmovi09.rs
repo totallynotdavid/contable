@@ -988,6 +988,19 @@ pub(crate) fn make_line(
     }
 
     let payable_line = account_code.as_str() == header["payable_account"].as_str();
+    if payable_line && generated_line {
+        for field in [
+            "document_type",
+            "document_number",
+            "document_date",
+            "due_date",
+        ] {
+            let value = preferred_value(detail, header, field);
+            if !value.is_empty() {
+                set_optional(columns, &mut row, field, value)?;
+            }
+        }
+    }
     let memo = preferred_value(detail, header, "memo");
     let memo = if memo.is_empty() {
         automatic_memo(header, "COMPRA")

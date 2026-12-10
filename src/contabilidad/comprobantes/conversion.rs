@@ -176,9 +176,6 @@ pub(crate) fn convertir_bytes(
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
         let source = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        if source == 0 {
-            return Err(format!("row {}: amount must be nonzero", index + 2).into());
-        }
         let converted = convert_amount(source, rate, moneda_origen)
             .map_err(|error| format!("row {}: {error}", index + 2))?;
         let (mn, us) = match moneda_origen {
@@ -486,13 +483,6 @@ pub fn convertir_detalle_con_moneda(
             } else {
                 (us, mn)
             };
-            if source == 0 {
-                return Err(format!(
-                    "row {}: conversion requires a nonzero {moneda_origen} amount",
-                    index + 2
-                )
-                .into());
-            }
             if target != 0 {
                 let target_field = if moneda_origen == "MN" {
                     "us_amount"
