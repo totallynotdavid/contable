@@ -1395,13 +1395,15 @@ bands remain native choices.
 document movement details with optional annex columns and per-document totals.
 [ctanac03.rs](../src/contabilidad/ctanac03.rs) emits the §8.4.4
 single-currency and §8.4.5 bimonetary account statements by annex and account.
-It selects finalized journal detail and preserves the requested native
-currency. [ctanac03.typ](../reports/ctanac03.typ) renders either currency mode;
-the date basis and legacy calculations remain unverified.
+It selects finalized journal detail, omits `_deleted=true` rows, and preserves
+the requested native currency. The [Typst report](../reports/ctanac03.typ)
+renders either currency mode; the date basis and legacy calculations remain
+unverified.
 [ctanac02.rs](../src/contabilidad/ctanac02.rs) builds the §8.4.7 statement for
 one annex, a Table 04 cost title, cost-center and account ranges, and voucher
-dates. It reads finalized journal rows, selects principal or movement glosa,
-prints signed MN and US amounts separately, and totals by account and center.
+dates. It reads finalized journal rows, omits `_deleted=true` rows, selects
+principal or movement glosa, prints signed MN and US amounts separately, and
+totals by account and center.
 The title-to-center-code rule, native amount mapping, subtotal behavior, and
 printed layout remain unverified against a populated legacy result.
 [ctanac02.typ](../reports/ctanac02.typ) renders the statement with its filters,
@@ -1417,22 +1419,24 @@ balances by account and annex; [ctanac05.typ](../reports/ctanac05.typ) renders
 the report.
 [ctanac06.rs](../src/contabilidad/ctanac06.rs) builds the §8.4.14 general
 annex-account statement. It filters finalized, hash-verified journal rows by
-regular annex code and voucher-date ranges, and selects principal or movement
-glosa. Account annex type comes from the chart. The workpaper groups by annex
-type, annex, and account; its MN and US running balances start at zero within
-the selected range. The manual does not specify opening balances, balance
-formulas, or printed layout. The
+regular annex code and voucher-date ranges and omits `_deleted=true` rows. It
+selects principal or movement glosa. Account annex type comes from the chart.
+The workpaper groups by annex type, annex, and account; its MN and US running
+balances start at zero within the selected range. The manual does not specify
+opening balances, balance formulas, or printed layout. The
 [Typst report](../reports/ctanac06.typ) marks those parts partial.
 [ctanre01.rs](../src/contabilidad/ctanre01.rs) builds the §8.4.11
 statement by reference annex. It filters finalized, hash-verified rows by the
 chart's reference-annex type and the selected annex, voucher-date, and account
-ranges, then writes separate MN and US movements and running balances. The
-[Typst report](../reports/ctanre01.typ) renders the CSV and marks parity
+ranges, omitting `_deleted=true` rows, then writes separate MN and US movements
+and running balances. The [Typst report](../reports/ctanre01.typ) renders the
+CSV and marks parity
 partial.
 [ctanre02.rs](../src/contabilidad/ctanre02.rs) builds the §8.4.12 annual
 reference-annex, cost-center, and account workpaper. It filters by configured
 reference-annex type, annex range, cost-center range, account range, date range,
-and one currency. Annual mode uses the selected date range and adds monthly
+and one currency, omitting `_deleted=true` rows from report totals. Annual mode
+uses the selected date range and adds monthly
 totals; accumulated mode starts on January 1 of the ending year. These mode
 semantics are native interpretations: the manual specifies a month and annual
 or accumulated output, while the recovered form exposes date and account
@@ -1442,8 +1446,9 @@ balances at zero and marks parity partial.
 [ctanre03.rs](../src/contabilidad/ctanre03.rs) builds the manual's §8.4.16 wide
 reference-annex statement. It filters by configured reference-annex type,
 annex, voucher date, and account; selects principal or movement glosa; and
-prints MN and US debit/credit columns without a net balance. It groups by
-reference annex and account and includes finalized, hash-verified vouchers.
+prints MN and US debit/credit columns without a net balance, omitting
+`_deleted=true` rows. It groups by reference annex and account and includes
+finalized, hash-verified vouchers.
 Subtotals and row ordering are native choices. The
 [Typst report](../reports/ctanre03.typ) marks parity partial until its totals
 and printed layout can be compared with populated legacy output.

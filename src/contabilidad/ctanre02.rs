@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, centros_costo, comprobantes, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -572,6 +572,7 @@ fn load_movements(
     let document_date = optional_column(&headers, "document_date");
     let due_date = optional_column(&headers, "due_date");
     let glosa = optional_column(&headers, "memo").or_else(|| optional_column(&headers, "glosa"));
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -580,6 +581,9 @@ fn load_movements(
             return Err(
                 format!("row {row_number}: journal row has the wrong number of columns").into(),
             );
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
         }
         let posting_date = row[date].trim();
         if posting_date < effective.start.as_str() || posting_date > effective.end.as_str() {

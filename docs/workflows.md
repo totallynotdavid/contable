@@ -6242,13 +6242,13 @@ typst compile --root / --input data=annex-statement-mn.csv \
 ```
 
 Select `MN` or `US`, an annex type, inclusive annex bounds, inclusive voucher
-date bounds, and the principal or movement glosa. The report includes
-finalized vouchers, validates their hashes, and groups movements by annex and
-account. It keeps the selected currency's debit and credit amounts and totals
-only; it does not convert currency. Applying the selected currency to journal
-detail and using voucher date are native choices until checked against a
-populated §8.4.4 result. Legacy calculations and printed layout remain
-unverified.
+date bounds, and the principal or movement glosa. The report validates hashes
+against raw finalized voucher rows, then omits `_deleted=true` rows from
+movement grouping. It keeps the selected currency's debit and credit amounts,
+reports account and annex totals, and does not convert currency. Applying the
+selected currency to journal detail and using voucher date are native choices
+until checked against a populated §8.4.4 result. Legacy calculations and
+printed layout remain unverified.
 
 Build the §8.4.5 bimonetary account statement by annex:
 
@@ -6262,10 +6262,11 @@ typst compile --root / --input data=annex-statement.csv \
 The annex type selects the account group and Table 07 annex names. Annex bounds
 are inclusive text codes; use `-` for an open bound. Date bounds are inclusive
 voucher dates. `principal` prints the voucher description; `movimiento` prints
-the journal memo or glosa. The report includes finalized vouchers, validates
-their hashes, and groups detail by annex and account. It prints account and
-annex totals with MN and US amounts in separate debit and credit columns. It
-does not convert currencies. Legacy filters and printed layout remain partial
+the journal memo or glosa. The report validates hashes against raw finalized
+voucher rows, then omits `_deleted=true` rows from detail. It groups by annex
+and account and prints account and annex totals with MN and US amounts in
+separate debit and credit columns. It does not convert currencies. Legacy
+filters and printed layout remain partial
 until compared with a populated CTANAC03 result.
 
 Emit the CTANAC02 statement by annex, cost center, and account:
@@ -6282,9 +6283,10 @@ typst compile --root / --input data=ctanac02.csv \
 
 The command selects one annex, a Table 04 cost title, inclusive cost-center
 and account ranges, voucher dates, and principal or movement glosa. It includes
-finalized hash-verified vouchers with the selected annex type. Debits are
-positive and credits negative in separate MN and US amount columns. Rows sort
-by annex, cost center, account, document date, voucher, and detail sequence;
+finalized hash-verified vouchers with the selected annex type and omits
+`_deleted=true` rows from report totals. Debits are positive and credits
+negative in separate MN and US amount columns. Rows sort by annex, cost center,
+account, document date, voucher, and detail sequence;
 the report shows account, center, and grand totals. Voucher date controls the
 range while document date appears in the detail, following the recovered
 CTANAC02 handler. Recovered code does not show how the Table 04 title selects
@@ -6373,10 +6375,11 @@ ranges, and inclusive voucher dates. The type must match the account's
 reference-annex code, and voucher date. Contable groups details by reference
 annex and account, then orders voucher dates within each group. It reads the
 journal's `cost_center` and `memo` or `glosa` fields; the recovered form has no
-glosa selector, so movement glosa is a native choice. The command includes
-finalized, hash-verified vouchers and omits pending vouchers. It writes MN and
-US amounts separately, account subtotals, and debit-minus-credit running
-balances. The manual does not define these status and balance rules. The CSV
+glosa selector, so movement glosa is a native choice. The command checks hashes
+against raw finalized rows, omits `_deleted=true` rows from detail, and omits
+pending vouchers. It writes MN and US amounts separately, account subtotals,
+and debit-minus-credit running balances. The manual does not define these
+status and balance rules. The CSV
 and Typst report mark parity partial because the opening balance, exact sort,
 calculations, and printed layout have not been compared with populated legacy
 output.
@@ -6393,10 +6396,11 @@ The command selects a configured reference-annex type and inclusive annex,
 cost-center, account, and voucher-date ranges. Use `-` for an open code bound.
 It selects one currency and either `anual` or `acumulado`. Contable currently
 interprets `anual` as the selected date range with monthly totals, and
-`acumulado` as January 1 through the ending date. It includes finalized,
-hash-verified vouchers, filters out title accounts, and groups movements by
-reference annex, cost center, and account. Detail rows include the regular
-annex as well as the reference annex. The CSV reports movement amounts and
+`acumulado` as January 1 through the ending date. It checks hashes against raw
+finalized rows, omits `_deleted=true` rows from report totals, filters out title
+accounts, and groups movements by reference annex, cost center, and account.
+Detail rows include the regular annex as well as the reference annex. The CSV
+reports movement amounts and
 balances that start at zero within each group.
 
 The manual describes a selected month and annual/accumulated output; the
@@ -6418,8 +6422,9 @@ voucher-date range, and `principal` or `movimiento` glosa. The account's
 `reference_annex_type` must match the selected type. Principal glosa comes from
 `description` in `states.csv`; movement glosa comes from journal `memo` or
 `glosa`. The report carries annex, document, and cost-center fields when the
-journal supplies them. It includes finalized, hash-verified vouchers and keeps
-MN and US debit and credit amounts separate, without a net balance.
+journal supplies them. Hash checks use raw finalized rows; report totals omit
+`_deleted=true` rows. The report keeps MN and US debit and credit amounts
+separate, without a net balance.
 
 The manual says this format shows charges and credits instead of a net total.
 The recovered CTANRE03 handler indexes by reference-annex type, annex, and
@@ -6465,11 +6470,12 @@ Anexo /Cuenta”; its index orders rows by annex, account, and voucher date. The
 manual maps the general annex-account statement to §8.4.14, while §8.4.11 is a
 separate reference-annex workflow handled by CTANRE01.
 
-This workpaper includes finalized, hash-verified vouchers and omits pending
-vouchers. It writes native MN and US movements, account subtotals, and
-debit-minus-credit running balances initialized at zero within the selected
-date range. The manual does not specify opening balances, balance formulas, or
-the printed layout. Those native choices and the added document fields remain
+Hash checks use raw finalized rows; the workpaper omits `_deleted=true` rows
+and pending vouchers from movement totals. It writes native MN and US
+movements, account subtotals, and debit-minus-credit running balances
+initialized at zero within the selected date range. The manual does not specify
+opening balances, balance formulas, or the printed layout. Those native choices
+and the added document fields remain
 partial until compared with a populated legacy result.
 
 Reopen a closed month before reopening or writing vouchers in it:
