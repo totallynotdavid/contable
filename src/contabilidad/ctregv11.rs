@@ -18,6 +18,14 @@ const SUBJOURNAL_HEADERS: [&str; 5] = [
     "external_sale",
 ];
 const SALES_ACCOUNT_HEADERS: [&str; 2] = ["account", "sales_type"];
+const SALES_SETTINGS_HEADERS: [&str; 6] = [
+    "igv_account",
+    "isc_account",
+    "other_non_base_account",
+    "discount_account",
+    "voided_client",
+    "generic_client",
+];
 const SALES_METADATA: [&str; 19] = [
     "sales_ruc",
     "sales_customer_name",
@@ -39,7 +47,7 @@ const SALES_METADATA: [&str; 19] = [
     "sales_reference_igv_amount",
     "sales_reference_base_amount",
 ];
-const OPTIONAL_SALES_METADATA: [&str; 1] = ["sales_icbper_amount"];
+const OPTIONAL_SALES_METADATA: [&str; 2] = ["sales_icbper_amount", "sales_icbper_account"];
 
 pub struct Selection<'a> {
     pub month: &'a str,
@@ -67,6 +75,22 @@ struct VoucherState {
     date: String,
     status: String,
     hash: String,
+    conversion: String,
+    conversion_type: String,
+    exchange_rate: String,
+    source_currency: String,
+}
+
+#[derive(Default)]
+struct RegisterAmounts {
+    taxable: i128,
+    unaffected: i128,
+    export: i128,
+    discount: i128,
+    isc: i128,
+    igv: i128,
+    other: i128,
+    icbper: i128,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -76,6 +100,7 @@ pub fn generar(
     sales_documents_path: &Path,
     sales_subjournals_path: &Path,
     sales_accounts_path: &Path,
+    sales_settings_path: Option<&Path>,
     states_path: &Path,
     selection: Selection<'_>,
     out: impl std::io::Write,
@@ -86,6 +111,12 @@ pub fn generar(
     let sales_documents = read_catalog(sales_documents_path, &DOCUMENT_HEADERS)?;
     let sales_subjournals = read_catalog(sales_subjournals_path, &SUBJOURNAL_HEADERS)?;
     let sales_accounts = read_catalog(sales_accounts_path, &SALES_ACCOUNT_HEADERS)?;
+    let sales_settings = sales_settings_path
+        .map(|path| read_catalog(path, &SALES_SETTINGS_HEADERS))
+        .transpose()?;
+    if sales_settings.as_ref().is_some_and(|rows| rows.len() != 1) {
+        return Err("sales settings CSV must contain exactly one row".into());
+    }
     unique_keys(&receivable_accounts, "receivable accounts")?;
     unique_keys(&sales_documents, "sales document types")?;
     unique_keys(&sales_subjournals, "sales subjournals")?;
@@ -147,17 +178,37 @@ pub fn generar(
             continue;
         }
         comprobantes::validar_comprobante_finalizado(&headers, &rows, &state.hash)?;
-        let row = make_register_row(
-            &date,
-            &subjournal,
-            &voucher,
-            &rows,
-            &columns,
-            &receivable_accounts,
-            &sales_documents,
-            &sales_subjournals,
-            &sales_accounts,
-        )?;
+        let row = if state.conversion == "S" || !state.conversion_type.is_empty() {
+            let settings = sales_settings
+                .as_ref()
+                .and_then(|rows| rows.first())
+                .ok_or("converted sales vouchers require SALES_SETTINGS.csv")?;
+            make_converted_register_row(
+                &date,
+                &subjournal,
+                &voucher,
+                &rows,
+                &columns,
+                &receivable_accounts,
+                &sales_documents,
+                &sales_subjournals,
+                &sales_accounts,
+                settings,
+                state,
+            )?
+        } else {
+            make_register_row(
+                &date,
+                &subjournal,
+                &voucher,
+                &rows,
+                &columns,
+                &receivable_accounts,
+                &sales_documents,
+                &sales_subjournals,
+                &sales_accounts,
+            )?
+        };
         let key = (
             row[ctregv12::indice("VT_TIPDOC").ok_or("VT_TIPDOC is missing")?].clone(),
             row[ctregv12::indice("VT_SERDOC").ok_or("VT_SERDOC is missing")?].clone(),
@@ -183,6 +234,14 @@ fn read_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, B
     let date = column(&headers, "date")?;
     let status = column(&headers, "status")?;
     let hash = column(&headers, "finalized_hash")?;
+    let conversion = headers.iter().position(|header| header == "conversion");
+    let conversion_type = headers
+        .iter()
+        .position(|header| header == "conversion_type");
+    let exchange_rate = headers.iter().position(|header| header == "exchange_rate");
+    let source_currency = headers
+        .iter()
+        .position(|header| header == "source_currency");
     let mut states = HashMap::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
@@ -206,6 +265,18 @@ fn read_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, B
             date: record[date].to_owned(),
             status: status_value.to_owned(),
             hash: hash_value.to_owned(),
+            conversion: conversion
+                .map(|index| record[index].to_owned())
+                .unwrap_or_default(),
+            conversion_type: conversion_type
+                .map(|index| record[index].to_owned())
+                .unwrap_or_default(),
+            exchange_rate: exchange_rate
+                .map(|index| record[index].to_owned())
+                .unwrap_or_default(),
+            source_currency: source_currency
+                .map(|index| record[index].to_owned())
+                .unwrap_or_default(),
         };
         if states.insert(key, state).is_some() {
             return Err(format!("status row {row_number} duplicates a voucher").into());
@@ -548,6 +619,348 @@ fn make_register_row(
     }
     ctregv12::validar_fila(&result)?;
     Ok(result)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_converted_register_row(
+    date: &str,
+    subjournal: &str,
+    voucher: &str,
+    rows: &[csv::StringRecord],
+    columns: &Columns,
+    receivable_accounts: &[Vec<String>],
+    sales_documents: &[Vec<String>],
+    sales_subjournals: &[Vec<String>],
+    sales_accounts: &[Vec<String>],
+    sales_settings: &[String],
+    state: &VoucherState,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    if !matches!(state.conversion.as_str(), "" | "S") {
+        return Err(format!(
+            "sales voucher {subjournal}/{voucher} has inconsistent conversion metadata"
+        )
+        .into());
+    }
+    if !matches!(state.conversion_type.as_str(), "M" | "V" | "F" | "C") {
+        return Err(format!(
+            "sales voucher {subjournal}/{voucher} has no supported conversion type"
+        )
+        .into());
+    }
+    if !matches!(state.source_currency.as_str(), "MN" | "US") {
+        return Err(format!(
+            "sales voucher {subjournal}/{voucher} has no source currency in its status row"
+        )
+        .into());
+    }
+    if state.exchange_rate.trim().is_empty() {
+        return Err(format!(
+            "sales voucher {subjournal}/{voucher} has no exchange rate in its status row"
+        )
+        .into());
+    }
+    if crate::contabilidad::tipo_cambio::rate_units(&state.exchange_rate)? == 0 {
+        return Err(
+            format!("sales voucher {subjournal}/{voucher} has a zero exchange rate").into(),
+        );
+    }
+    let first = rows.first().ok_or("sales voucher has no journal rows")?;
+    for row in rows {
+        if !matches!(row[columns.currency].as_ref(), "MN" | "US") {
+            return Err(format!(
+                "sales voucher {subjournal}/{voucher} has an invalid journal currency"
+            )
+            .into());
+        }
+        for field in SALES_METADATA.iter().chain(OPTIONAL_SALES_METADATA.iter()) {
+            let Some(index) = columns.sales.get(field) else {
+                continue;
+            };
+            if &row[*index] != &first[*index] {
+                return Err(format!(
+                    "sales voucher {subjournal}/{voucher} has inconsistent {field}"
+                )
+                .into());
+            }
+        }
+    }
+
+    let source_currency = state.source_currency.as_str();
+    let opposite_currency = if source_currency == "MN" { "US" } else { "MN" };
+    let source_rows: Vec<_> = rows
+        .iter()
+        .filter(|row| row.get(columns.currency) == Some(source_currency))
+        .cloned()
+        .collect();
+    let opposite_rows: Vec<_> = rows
+        .iter()
+        .filter(|row| row.get(columns.currency) == Some(opposite_currency))
+        .collect();
+    if source_rows.is_empty() || opposite_rows.is_empty() {
+        return Err(format!(
+            "converted sales voucher {subjournal}/{voucher} is missing one currency's journal rows"
+        )
+        .into());
+    }
+    let mut result = make_register_row(
+        date,
+        subjournal,
+        voucher,
+        &source_rows,
+        columns,
+        receivable_accounts,
+        sales_documents,
+        sales_subjournals,
+        sales_accounts,
+    )?;
+
+    let metadata = |field: &str| {
+        columns
+            .sales
+            .get(field)
+            .map(|index| &first[*index])
+            .unwrap_or("")
+    };
+    let document_type = metadata("sales_document_type");
+    let document = sales_documents
+        .iter()
+        .find(|row| row[0] == document_type)
+        .ok_or_else(|| format!("sales document type {document_type} is not configured"))?;
+    let credit_side_document = match document[1].as_str() {
+        "D" => false,
+        "H" => true,
+        _ => {
+            return Err(format!(
+                "sales document type {document_type} has an invalid debit/credit setting"
+            )
+            .into());
+        }
+    };
+    let expected_sales_side = if credit_side_document { "D" } else { "H" };
+    let expected_receivable_side = if credit_side_document { "H" } else { "D" };
+    let subjournal_config = sales_subjournals
+        .iter()
+        .find(|row| row[0] == subjournal)
+        .ok_or_else(|| format!("sales subjournal {subjournal} is not configured"))?;
+    let external_sale = match subjournal_config[4].as_str() {
+        "S" => true,
+        "N" => false,
+        _ => {
+            return Err(format!(
+                "sales subjournal {subjournal} has an invalid external_sale setting"
+            )
+            .into());
+        }
+    };
+
+    let receivable_codes: HashMap<_, _> = receivable_accounts
+        .iter()
+        .map(|row| (row[0].as_str(), row[1].as_str()))
+        .collect();
+    let receivable_account = source_rows
+        .iter()
+        .find(|row| receivable_codes.contains_key(&row[columns.account]))
+        .map(|row| row[columns.account].as_ref())
+        .ok_or_else(|| {
+            format!("sales voucher {subjournal}/{voucher} has no source-currency receivable line")
+        })?;
+    let configured_currency = receivable_codes[receivable_account];
+    if configured_currency != source_currency {
+        return Err(format!("sales voucher {subjournal}/{voucher} source currency does not match its receivable account").into());
+    }
+    let opposite_receivables: Vec<_> = opposite_rows
+        .iter()
+        .filter(|row| receivable_codes.contains_key(&row[columns.account]))
+        .collect();
+    if opposite_receivables.len() != 1
+        || opposite_receivables[0].get(columns.account) != Some(receivable_account)
+    {
+        return Err(format!("converted sales voucher {subjournal}/{voucher} must have one {opposite_currency}-currency receivable line").into());
+    }
+    let opposite_receivable = opposite_receivables[0];
+    if &opposite_receivable[columns.side] != expected_receivable_side {
+        return Err(format!(
+            "converted sales voucher {subjournal}/{voucher} receivable line has the wrong side"
+        )
+        .into());
+    }
+    let total = nonnegative_amount(
+        &opposite_receivable[columns.amount],
+        "converted receivable amount",
+    )?;
+
+    let sales_account_types: HashMap<_, _> = sales_accounts
+        .iter()
+        .map(|row| (row[0].as_str(), row[1].as_str()))
+        .collect();
+    let icbper_account = metadata("sales_icbper_account");
+    let role_accounts = [
+        (
+            "discount",
+            sales_settings[3].as_str(),
+            expected_receivable_side,
+        ),
+        ("isc", sales_settings[1].as_str(), expected_sales_side),
+        ("igv", sales_settings[0].as_str(), expected_sales_side),
+        ("other", sales_settings[2].as_str(), expected_sales_side),
+        ("icbper", icbper_account, expected_sales_side),
+    ];
+    let mut roles_by_account = HashMap::new();
+    for (role, account, side) in role_accounts {
+        if account.is_empty() {
+            continue;
+        }
+        if account == receivable_account || sales_account_types.contains_key(account) {
+            return Err(format!("sales account {account} has conflicting register roles").into());
+        }
+        if roles_by_account.insert(account, (role, side)).is_some() {
+            return Err(format!("sales account {account} has conflicting register roles").into());
+        }
+    }
+    for (role, setting_index, metadata_field) in [
+        ("discount", 3, "sales_discount_amount"),
+        ("isc", 1, "sales_isc_amount"),
+        ("igv", 0, "sales_igv_amount"),
+        ("other", 2, "sales_other_non_base_amount"),
+    ] {
+        if sales_settings[setting_index].is_empty()
+            && nonnegative_amount(metadata(metadata_field), metadata_field)? > 0
+        {
+            return Err(format!(
+                "converted sales voucher {subjournal}/{voucher} needs a configured {role} account"
+            )
+            .into());
+        }
+    }
+    if nonnegative_amount(metadata("sales_icbper_amount"), "sales ICBPER")? > 0
+        && icbper_account.is_empty()
+    {
+        return Err(format!(
+            "converted sales voucher {subjournal}/{voucher} has no persisted ICBPER account"
+        )
+        .into());
+    }
+
+    let mut amounts = RegisterAmounts::default();
+    for row in opposite_rows {
+        let account = row
+            .get(columns.account)
+            .ok_or("converted journal row is missing its account")?;
+        if account == receivable_account {
+            continue;
+        }
+        let value = nonnegative_amount(&row[columns.amount], "converted sales amount")?;
+        if let Some(kind) = sales_account_types.get(account) {
+            if &row[columns.side] != expected_sales_side {
+                return Err(format!(
+                    "sales voucher {subjournal}/{voucher} sales account line has the wrong side"
+                )
+                .into());
+            }
+            let target = match (external_sale, *kind) {
+                (true, "" | "EXPORTACION") => &mut amounts.export,
+                (true, _) => return Err(format!("CTREGV11 cannot combine external-sale subjournal {subjournal} with sales type {kind}").into()),
+                (false, "") => &mut amounts.taxable,
+                (false, "EXONERADA" | "INAFECTA") => &mut amounts.unaffected,
+                (false, _) => return Err(format!("CTREGV11 does not map sales type {kind} for ordinary subjournal {subjournal}").into()),
+            };
+            add_register_amount(target, value, "converted sales base")?;
+            continue;
+        }
+        if let Some((role, expected_side)) = roles_by_account.get(account) {
+            if &row[columns.side] != *expected_side {
+                return Err(format!(
+                    "sales voucher {subjournal}/{voucher} {role} line has the wrong side"
+                )
+                .into());
+            }
+            let target = match *role {
+                "discount" => &mut amounts.discount,
+                "isc" => &mut amounts.isc,
+                "igv" => &mut amounts.igv,
+                "other" => &mut amounts.other,
+                "icbper" => &mut amounts.icbper,
+                _ => return Err("unknown converted sales amount role".into()),
+            };
+            add_register_amount(target, value, "converted sales component")?;
+            continue;
+        }
+        return Err(format!(
+            "converted sales voucher {subjournal}/{voucher} has an unmapped {opposite_currency} line for account {account}"
+        )
+        .into());
+    }
+
+    let base = amounts
+        .taxable
+        .checked_add(amounts.unaffected)
+        .and_then(|value| value.checked_add(amounts.export))
+        .ok_or("converted sales base overflow")?;
+    let expected_total = base
+        .checked_sub(amounts.discount)
+        .and_then(|value| value.checked_add(amounts.isc))
+        .and_then(|value| value.checked_add(amounts.igv))
+        .and_then(|value| value.checked_add(amounts.other))
+        .and_then(|value| value.checked_add(amounts.icbper))
+        .ok_or("converted sales total overflow")?;
+    if total <= 0 || total != expected_total {
+        return Err(format!("converted {opposite_currency} sales voucher {subjournal}/{voucher} components do not equal its receivable total").into());
+    }
+    write_currency_amounts(
+        &mut result,
+        opposite_currency,
+        total,
+        &amounts,
+        credit_side_document,
+    )?;
+    set(&mut result, "VT_TIPCAM", &state.exchange_rate)?;
+    ctregv12::validar_fila(&result)?;
+    Ok(result)
+}
+
+fn add_register_amount(total: &mut i128, value: i128, label: &str) -> Result<(), Box<dyn Error>> {
+    *total = total
+        .checked_add(value)
+        .ok_or_else(|| format!("{label} overflow"))?;
+    Ok(())
+}
+
+fn write_currency_amounts(
+    result: &mut [String],
+    currency: &str,
+    total: i128,
+    amounts: &RegisterAmounts,
+    credit_side_document: bool,
+) -> Result<(), Box<dyn Error>> {
+    let prefix = if currency == "MN" { "VT_MN" } else { "VT_US" };
+    for (suffix, value) in [
+        ("IMPOR", total),
+        ("AFEC", amounts.taxable),
+        ("INAF", amounts.unaffected),
+        ("IGV", amounts.igv),
+        ("TOTAL", total),
+        ("ISC", amounts.isc),
+        ("OTR", amounts.other),
+        ("EXPO", amounts.export),
+        ("ICBPER", amounts.icbper),
+    ] {
+        set(
+            result,
+            &format!("{prefix}{suffix}"),
+            &money(signed_amount(value, credit_side_document)?),
+        )?;
+    }
+    let discount_field = if currency == "MN" {
+        "VT_MDESCT"
+    } else {
+        "VT_UDESCT"
+    };
+    set(
+        result,
+        discount_field,
+        &money(signed_amount(amounts.discount, credit_side_document)?),
+    )?;
+    Ok(())
 }
 
 fn set(row: &mut [String], field: &str, value: &str) -> Result<(), Box<dyn Error>> {

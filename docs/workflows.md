@@ -2021,7 +2021,7 @@ with CTREGV11:
 ```sh
 contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
   sales-subjournals.csv sales-accounts.csv 2025-03 N - states.csv \
-  > sales-register.csv
+  sales-settings.csv > sales-register.csv
 ```
 
 This interim generator uses the persisted sales metadata, configured register
@@ -2035,9 +2035,13 @@ those bases to `VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`, respectively. The
 recovered archive combines `EXONERADA` and `INAFECTA` in `VT_*INAF`, so the
 source category cannot be distinguished in the archive or downstream PLE
 output. External export sales may use blank or `EXPORTACION` sales-account
-types. The generator writes amounts in each voucher's native currency and
-leaves converted currency fields blank. `N` disables base recalculation; the
-manual's recalculation formula and centavos adjustment are not implemented.
+types. Native-currency vouchers populate only their configured currency fields.
+Converted vouchers require both persisted currency buckets and the optional
+`sales-settings.csv` argument; the generator classifies the converted journal
+lines with its configured sales, tax, discount, and ICBPER accounts. It copies
+the stored exchange rate to `VT_TIPCAM`. Converted lines that do not map to
+those roles are rejected. `N` disables base recalculation; the manual's
+recalculation formula and centavos adjustment are not implemented.
 The register column must fit the recovered one-character `VT_COLUM` field.
 The sales document number is split at `-`; without one, the first three
 characters are treated as its series. This series rule is provisional for
@@ -2071,16 +2075,22 @@ H-side sales lines and a D-side receivable line; H-side documents require
 D-side sales lines and an H-side receivable line. It writes H-side document
 amounts as negative values, following the recovered accumulator's
 debit/credit treatment. Populated archive output has not been compared. The
-command does not yet handle currency conversion or base recalculation. It maps
+command consumes persisted currency-conversion rows but does not implement
+base recalculation. It maps
 `EXONERADA` and `INAFECTA` lines from ordinary subjournals to `VT_*INAF`; the
 recovered archive field and report column combine these categories, so their
 source distinction is lost. The manual identifies external-sale subjournals
 as exports, whose persisted base maps to `VT_*EXPO`. It copies persisted ICBPER
 into the selected currency's `VT_MNICBPER` or `VT_USICBPER` field and checks
 that amount in the stored voucher total; journals without
-`sales_icbper_amount` continue to emit zero. CTREGV11 does not calculate
-ICBPER. Other original amount mappings, archive row selection, and exact output
-parity remain unverified.
+`sales_icbper_amount` continue to emit zero. Converted ICBPER rows also require
+the persisted `sales_icbper_account` so the opposite-currency journal line can
+be classified. CTREGV11 does not calculate ICBPER or exchange rates. Its
+converted amounts come from CTMOVI12's persisted MN/US journal rows, and the
+stored rate is written to `VT_TIPCAM`; rates with more precision than that
+field supports are rejected by the archive schema. Exact legacy amount
+classification, recalculation, row selection, and printed parity remain
+unverified.
 
 Prepare the manual's 14.1 sales-register workpaper and readable report with
 CTREGV13:

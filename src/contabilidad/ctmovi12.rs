@@ -146,7 +146,7 @@ const JOURNAL_SALES_FIELDS: [&str; 19] = [
     "sales_reference_igv_amount",
     "sales_reference_base_amount",
 ];
-const OPTIONAL_JOURNAL_SALES_FIELDS: [&str; 1] = ["sales_icbper_amount"];
+const OPTIONAL_JOURNAL_SALES_FIELDS: [&str; 2] = ["sales_icbper_amount", "sales_icbper_account"];
 
 type Row = HashMap<String, String>;
 
@@ -560,6 +560,15 @@ pub fn generar_con_conversion(
             "journal is missing sales_icbper_amount; run ctmovi12 preparar-journal first".into(),
         );
     }
+    if icbper > 0
+        && !journal_headers
+            .iter()
+            .any(|header| header == OPTIONAL_JOURNAL_SALES_FIELDS[1])
+    {
+        return Err(
+            "journal is missing sales_icbper_account; run ctmovi12 preparar-journal first".into(),
+        );
+    }
     let columns: HashMap<_, _> = journal_headers
         .iter()
         .enumerate()
@@ -964,13 +973,13 @@ fn make_line(
     ]) {
         set_required(columns, &mut row, target, &header[source])?;
     }
-    if columns.contains_key(OPTIONAL_JOURNAL_SALES_FIELDS[0]) {
-        set_required(
-            columns,
-            &mut row,
-            OPTIONAL_JOURNAL_SALES_FIELDS[0],
-            &header["icbper_amount"],
-        )?;
+    for (target, source) in [
+        (OPTIONAL_JOURNAL_SALES_FIELDS[0], "icbper_amount"),
+        (OPTIONAL_JOURNAL_SALES_FIELDS[1], "icbper_account"),
+    ] {
+        if columns.contains_key(target) {
+            set_required(columns, &mut row, target, &header[source])?;
+        }
     }
     Ok(row)
 }
