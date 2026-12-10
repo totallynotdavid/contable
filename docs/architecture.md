@@ -291,7 +291,9 @@ converter to emit a bimonetary voucher. The native mapping selects daily buy
 for M and daily sell for V. The purchase generators pass the general-table
 catalog to their shared line validator. Entering detraction data requires
 Table 93 `PUDETRA=S` from the raw CTG export; an absent or disabled setting
-blocks the entry. Legacy calculation and rounding parity remain open.
+blocks the entry. The shared generator applies the configured minimum to the
+entered detraction amount; the workflow documentation records the remaining
+currency and calculation gaps.
 [ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
 implements the partial §5.5 no-credit purchase flow. It folds IGV into
 user-entered cost or expense details and omits a separate IGV posting. It

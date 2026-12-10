@@ -679,7 +679,8 @@ fn generar_modo_con_entradas(
     } else {
         cents(&settings["detraction_minimum"])?
     };
-    let detraction_amount = if deduction_amount > 0 && total > detraction_minimum && igv > 0 {
+    let post_detraction = deduction_amount > 0 && deduction_amount >= detraction_minimum && igv > 0;
+    let detraction_amount = if post_detraction {
         if settings["detraction_account"].is_empty() {
             return Err("configure the detraction account before posting a detraction".into());
         }
