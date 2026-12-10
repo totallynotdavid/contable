@@ -272,10 +272,13 @@ synthetic row to the catalog. Automatic numbering accepts the same one- or
 two-character alphanumeric codes.
 [ctcias.rs](../src/contabilidad/ctcias.rs) maintains native company profiles
 from the fields and chart-plan choices in manual §12.5. It supports create,
-modify, search, lookup, and current-exercise updates. The CSV uses full-year
-dates and does not initialize or share accounting datasets; legacy chart,
-table, and annex copy behavior remains open. The legacy data file is named
-CTCIAS, but the menu module identifier was not recovered.
+modify, search, lookup, current-exercise updates, empty-chart setup, chart
+copy, and optional annex migration. Copy validates the native chart and annex
+catalog before streaming it to a new CSV. Shared charts still use their source
+company's CSV directly; PCGE 2011 preset data and general-table migration are
+not supplied. The CSV uses full-year dates and does not initialize exercise
+data. The legacy data file is named CTCIAS, but the menu module identifier was
+not recovered.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
 parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,
