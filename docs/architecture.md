@@ -939,8 +939,10 @@ module, and deletion checks supplied journal references. CTAREA reports ignore
 journal rows marked `_deleted=true`.
 [ctarea01.rs](../src/contabilidad/ctarea01.rs) aggregates selected journal
 rows by area and currency, keeps debit and credit totals separate, and writes
-the CSV consumed by [ctarea01.typ](../reports/ctarea01.typ). The manual's
-income/expense account mapping and legacy presentation remain unverified.
+the CSV consumed by [ctarea01.typ](../reports/ctarea01.typ). When given the
+chart, it selects accounts with `requires_area=S`, matching the recovered
+handler's `PVAREA=S` filter. The income/expense sign formula and legacy
+presentation remain unverified.
 [ctarea08.rs](../src/contabilidad/ctarea08.rs) selects account movements by
 date, area range, and currency, then emits account/area, area, and grand totals
 for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
