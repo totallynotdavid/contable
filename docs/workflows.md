@@ -445,12 +445,10 @@ typst compile --root / --input data=/path/to/area-month.csv \
 The manual selects a month and currency; the recovered form labels the period
 field “Año-Mes” and the report title says “Movimiento anual y acumulado por
 áreas al mes.” The workpaper accumulates January through the selected month in
-the selected year. The recovered CTAREA03 routine includes only chart accounts
-whose `requires_area` setting is `S`; the workpaper applies that filter when
-the column is present. Imported Concar charts include this control. Older
-native account CSVs without it retain the earlier all-account behavior for
-compatibility. The report emits gross debit and credit totals by account and
-assigned area, plus group totals from the area catalog's `group_code` values.
+the selected year. It requires the chart's `requires_area` column and includes
+only accounts marked `S`, matching the recovered `PVAREA=S` filter. The report
+emits gross debit and credit totals by account and assigned area, plus group
+totals from the area catalog's `group_code` values.
 The optional `--groups` catalog supplies Table 91 names and validates those
 links; without it, the report shows group codes with blank names. Table 71
 classification, group subtotal behavior, sign formulas, consolidation
@@ -469,9 +467,8 @@ typst compile --root / \
 
 The recovered CTAREA05 routine selects chart accounts marked `PVAREA=S` before
 it accumulates journal rows by voucher date from January through the month
-limit. Pass the imported chart with `--accounts` to apply that filter; older
-native account CSVs without `requires_area` and invocations without `--accounts`
-retain the all-account behavior. The report emits every configured area,
+limit. The command requires `--accounts` and the chart's `requires_area` column
+to apply that filter. The report emits every configured area,
 including areas with no activity. It keeps journal area codes absent from
 Table 26 under `NO DEFINIDA EN TABLA 26` and leaves unassigned rows out. It
 presents debit amounts as ingresos and credit amounts as egresos, then

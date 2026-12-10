@@ -964,9 +964,9 @@ to that year and retains earlier entries in opening balances. This is a native
 interpretation because the field's legacy effect is unknown. The manual does
 not define the report's date field or balance rule; parity remains partial.
 [ctarea05.rs](../src/contabilidad/ctarea05.rs) accumulates annual journal
-debits and credits through the selected month and currency. When an account
-chart is supplied, it filters to `requires_area=S`; without the control column
-or chart input it preserves the all-account behavior. It includes journal
+debits and credits through the selected month and currency. It requires the
+chart's `requires_area` control and filters to `S`, matching the recovered
+`PVAREA=S` selection. It includes journal
 rows without a status filter and labels unknown area codes `NO DEFINIDA EN
 TABLA 26`. The recovered routine maps debit amounts to ingresos, credit
 amounts to egresos, and calculates net as ingresos minus egresos. The
@@ -978,11 +978,11 @@ supports the manual's principal, movement, and combined glosa options and
 writes debit/credit totals to [ctarea02.typ](../reports/ctarea02.typ). Legacy
 ordering and sign presentation remain unverified.
 [ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates from January through
-the selected month and currency, filters accounts marked `requires_area=S`
-when that chart column is present, groups their assigned-area journal rows by
-account, and writes gross debit/credit totals to
-[ctarea03.typ](../reports/ctarea03.typ). It also totals assigned Table 91 group
-codes; an optional group catalog supplies names and validates the assignments.
+the selected month and currency, requires the chart's `requires_area=S` filter,
+groups assigned-area journal rows by account, and writes gross debit/credit
+totals to [ctarea03.typ](../reports/ctarea03.typ). It also totals assigned Table
+91 group codes; an optional group catalog supplies names and validates the
+assignments.
 Table 71 classification, group subtotal behavior, sign rules, and legacy
 presentation remain unverified. Its current scope and limitations are
 documented in

@@ -53,23 +53,26 @@ fn available(tool: &str, args: &[&str]) -> bool {
 fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
     let dir = workdir();
     let journal = dir.join("journal.csv");
+    let accounts = dir.join("accounts.csv");
     let areas = dir.join("areas.csv");
     let csv = dir.join("annual-areas.csv");
     let pdf = dir.join("annual-areas.pdf");
     fs::write(
         &journal,
         concat!(
-            "date,area,currency,side,amount\n",
-            "2025-01-15,001,MN,D,10.00\n",
-            "2025-02-04,001,MN,H,2.00\n",
-            "2025-02-05,010,MN,H,7.50\n",
-            "2025-03-01,002,MN,D,99.00\n",
-            "2024-12-31,002,MN,D,88.00\n",
-            "2025-02-06,002,US,D,5.00\n",
-            "2025-02-07,,MN,D,4.00\n",
+            "date,area,currency,account,side,amount\n",
+            "2025-01-15,001,MN,601,D,10.00\n",
+            "2025-02-04,001,MN,601,H,2.00\n",
+            "2025-02-05,010,MN,601,H,7.50\n",
+            "2025-03-01,002,MN,601,D,99.00\n",
+            "2024-12-31,002,MN,601,D,88.00\n",
+            "2025-02-06,002,US,601,D,5.00\n",
+            "2025-02-07,,MN,601,D,4.00\n",
+            "2025-02-08,001,MN,702,D,100.00\n",
         ),
     )
     .unwrap();
+    fs::write(&accounts, "code,requires_area\n601,S\n702,N\n").unwrap();
     fs::write(
         &areas,
         "code,name,group_code\n001,Apertura,000\n002,Transferencias,\n010,Cobranza,101\n",
@@ -83,6 +86,8 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
         "2025",
         "02",
         "MN",
+        "--accounts",
+        accounts.to_str().unwrap(),
     ]);
     assert!(
         result.status.success(),
@@ -138,11 +143,13 @@ fn accumulates_selected_currency_through_month_limit_and_renders_typst() {
 fn rejects_invalid_periods_and_reports_undefined_areas() {
     let dir = workdir();
     let journal = dir.join("journal.csv");
+    let accounts = dir.join("accounts.csv");
     let areas = dir.join("areas.csv");
     fs::write(&areas, "code,name\n001,Apertura\n").unwrap();
+    fs::write(&accounts, "code,requires_area\n601,S\n").unwrap();
     fs::write(
         &journal,
-        "date,area,currency,side,amount\n2025-01-15,999,MN,D,10.00\n",
+        "date,area,currency,account,side,amount\n2025-01-15,999,MN,601,D,10.00\n",
     )
     .unwrap();
 
@@ -153,6 +160,8 @@ fn rejects_invalid_periods_and_reports_undefined_areas() {
         "2025",
         "13",
         "MN",
+        "--accounts",
+        accounts.to_str().unwrap(),
     ]);
     assert!(!invalid_month.status.success());
     assert!(String::from_utf8_lossy(&invalid_month.stderr).contains("month limit"));
@@ -164,6 +173,8 @@ fn rejects_invalid_periods_and_reports_undefined_areas() {
         "2025",
         "01",
         "MN",
+        "--accounts",
+        accounts.to_str().unwrap(),
     ]);
     assert!(
         unknown_area.status.success(),

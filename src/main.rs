@@ -3666,15 +3666,9 @@ fn emitir_ctarea03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctarea05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let accounts = match args.len() {
-        7 => None,
-        9 if args[7] == "--accounts" => Some(Path::new(&args[8])),
-        9 => return Err("CTAREA05 optional account argument must use --accounts".into()),
-        _ => return Err("invalid CTAREA05 arguments".into()),
-    };
     contabilidad::ctarea05::emitir(
         Path::new(&args[2]),
-        accounts,
+        Path::new(&args[8]),
         Path::new(&args[3]),
         &args[4].to_string_lossy(),
         &args[5].to_string_lossy(),
@@ -9470,7 +9464,7 @@ fn main() {
         .is_some_and(|value| value == "parametros-generales")
     {
         ejecutar_parametros_generales(&args)
-    } else if matches!(args.len(), 7 | 9) && args[1] == "ctarea05" {
+    } else if args.len() == 9 && args[1] == "ctarea05" && args[7] == "--accounts" {
         emitir_ctarea05(&args)
     } else if args.len() == 5
         && args[1] == "tablas-generales"
@@ -9977,7 +9971,7 @@ fn main() {
             "       contable ctcost09 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END mensual|acumulado [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable ctarea05 JOURNAL.csv AREAS.csv YYYY MM MN|US [--accounts ACCOUNTS.csv]"
+            "       contable ctarea05 JOURNAL.csv AREAS.csv YYYY MM MN|US --accounts ACCOUNTS.csv"
         );
         eprintln!(
             "       contable areas importar CTG.csv | contable areas grupos importar CTG.csv"
