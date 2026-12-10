@@ -38,7 +38,7 @@ const HEADER_FIELDS: [&str; 18] = [
     "cancellation_payment_method",
     "cancellation_memo",
 ];
-const CASH_PURCHASE_HEADERS: [&str; 31] = [
+const CASH_PURCHASE_HEADERS: [&str; 35] = [
     "account",
     "unaffected_account",
     "provider",
@@ -70,6 +70,10 @@ const CASH_PURCHASE_HEADERS: [&str; 31] = [
     "rate_date",
     "rate_selection",
     "custom_rate",
+    "icbper_account",
+    "icbper_amount",
+    "other_tax_account",
+    "other_tax_amount",
 ];
 const DETAIL_HEADERS: [&str; 17] = [
     "account",
@@ -111,7 +115,7 @@ const DETAIL_TAX_HEADERS: [&str; 19] = [
     "tax_rate",
     "tax_base",
 ];
-const CASH_PURCHASE_FIELDS: [&str; 13] = [
+const CASH_PURCHASE_FIELDS: [&str; 15] = [
     "cash_purchase_register_column",
     "cash_purchase_taxable_base",
     "cash_purchase_unaffected_base",
@@ -125,6 +129,8 @@ const CASH_PURCHASE_FIELDS: [&str; 13] = [
     "cash_purchase_exchange_rate",
     "cash_purchase_exchange_date",
     "cash_purchase_rate_selection",
+    "cash_purchase_icbper_amount",
+    "cash_purchase_other_tax_amount",
 ];
 
 type Row = HashMap<String, String>;
@@ -178,6 +184,7 @@ pub fn generar(
     details_path: &Path,
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
+    other_tax_accounts_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let general_table_codes = general_tables_path
@@ -189,10 +196,15 @@ pub fn generar(
     let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
     let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
     let unaffected_accounts = read_catalog(unaffected_accounts_path, &["account"])?;
+    let other_tax_accounts = other_tax_accounts_path
+        .map(|path| read_catalog(path, &["account"]))
+        .transpose()?
+        .unwrap_or_default();
     unique_key(&purchase_accounts, "purchase accounts")?;
     unique_key(&purchase_documents, "purchase document types")?;
     unique_key(&purchase_subjournals, "purchase subjournals")?;
     unique_key(&unaffected_accounts, "unaffected expense accounts")?;
+    unique_key(&other_tax_accounts, "other-tax accounts")?;
     let settings = ctmovi09::read_purchase_settings(settings_path)?;
     let header = read_one(header_path, &HEADER_FIELDS, "cash-purchase header")?;
     let purchases = read_cash_purchase_documents(purchases_path)?;
@@ -460,6 +472,9 @@ pub fn generar(
         let source_igv = nonnegative_amount(&purchase["igv_amount"], "igv_amount")?;
         let source_perception =
             nonnegative_amount(&purchase["perception_amount"], "perception_amount")?;
+        let source_icbper = nonnegative_amount(&purchase["icbper_amount"], "icbper_amount")?;
+        let source_other_tax =
+            nonnegative_amount(&purchase["other_tax_amount"], "other_tax_amount")?;
         let source_subtotal = source_taxable
             .checked_add(source_unaffected)
             .and_then(|value| value.checked_add(source_igv))
@@ -467,9 +482,11 @@ pub fn generar(
         let source_total = positive_amount(&purchase["total_paid"], "total_paid")?;
         let expected_source_total = source_subtotal
             .checked_add(source_perception)
+            .and_then(|value| value.checked_add(source_icbper))
+            .and_then(|value| value.checked_add(source_other_tax))
             .ok_or("cash-purchase total overflow")?;
         if source_total != expected_source_total {
-            return Err(format!("row {row_number}: total_paid must equal taxable_base + unaffected_base + igv_amount + perception_amount").into());
+            return Err(format!("row {row_number}: total_paid must equal taxable_base + unaffected_base + igv_amount + perception_amount + icbper_amount + other_tax_amount").into());
         }
         let mut purchase_input =
             convert_purchase(purchase, currency, date, subjournal, voucher, rates_path)
@@ -479,6 +496,43 @@ pub fn generar(
         let igv = nonnegative_amount(&purchase_input["igv_amount"], "igv_amount")?;
         let perception =
             nonnegative_amount(&purchase_input["perception_amount"], "perception_amount")?;
+        let icbper = nonnegative_amount(&purchase_input["icbper_amount"], "icbper_amount")?;
+        let other_tax =
+            nonnegative_amount(&purchase_input["other_tax_amount"], "other_tax_amount")?;
+        for (label, account_code, amount) in [
+            ("ICBPER", purchase["icbper_account"].as_str(), source_icbper),
+            (
+                "other tax",
+                purchase["other_tax_account"].as_str(),
+                source_other_tax,
+            ),
+        ] {
+            if amount == 0 {
+                continue;
+            }
+            if account_code.is_empty() {
+                return Err(format!(
+                    "row {row_number}: {label} account is required when its amount is positive"
+                )
+                .into());
+            }
+            let account = account_settings.get(account_code).ok_or_else(|| {
+                format!("row {row_number}: unknown {label} account {account_code}")
+            })?;
+            if account.kind == "X" {
+                return Err(format!(
+                    "row {row_number}: {label} account {account_code} cannot be a title account"
+                )
+                .into());
+            }
+            if label == "other tax" && !other_tax_accounts.iter().any(|row| row[0] == account_code)
+            {
+                return Err(format!(
+                    "row {row_number}: other_tax_account {account_code} is not configured in other-tax accounts"
+                )
+                .into());
+            }
+        }
         let entered_subtotal = taxable
             .checked_add(unaffected)
             .and_then(|value| value.checked_add(igv))
@@ -611,7 +665,35 @@ pub fn generar(
                 document[1].clone(),
                 true,
                 false,
-                Some(cash_fields),
+                Some(cash_fields.clone()),
+            ));
+        }
+        for (label, account, amount) in [
+            ("ICBPER", purchase["icbper_account"].as_str(), icbper),
+            (
+                "OTROS TRIBUTOS",
+                purchase["other_tax_account"].as_str(),
+                other_tax,
+            ),
+        ] {
+            if amount == 0 {
+                continue;
+            }
+            let fields = make_generated_detail(
+                account,
+                &document[1],
+                amount,
+                &provider,
+                &purchase_header,
+                label,
+            );
+            generated.push((
+                purchase_header.clone(),
+                fields,
+                document[1].clone(),
+                true,
+                false,
+                Some(cash_fields.clone()),
             ));
         }
     }
@@ -979,6 +1061,8 @@ fn convert_purchase(
         "unaffected_base",
         "igv_amount",
         "perception_amount",
+        "icbper_amount",
+        "other_tax_amount",
     ];
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(["date", "subjournal", "voucher", "amount"])?;
@@ -1104,6 +1188,14 @@ fn cash_purchase_fields(purchase: &Row, subtotal: i128) -> Result<Vec<String>, B
         purchase["cash_purchase_exchange_rate"].clone(),
         purchase["cash_purchase_exchange_date"].clone(),
         purchase["cash_purchase_rate_selection"].clone(),
+        money(nonnegative_amount(
+            &purchase["icbper_amount"],
+            "icbper_amount",
+        )?),
+        money(nonnegative_amount(
+            &purchase["other_tax_amount"],
+            "other_tax_amount",
+        )?),
     ]
     .into())
 }
@@ -1157,17 +1249,23 @@ fn read_cash_purchase_documents(path: &Path) -> Result<Vec<Row>, Box<dyn Error>>
     let headers = reader.headers()?.clone();
     let legacy_headers = &CASH_PURCHASE_HEADERS[..27];
     let legacy = headers.iter().eq(legacy_headers.iter().copied());
-    let extended = headers.iter().eq(CASH_PURCHASE_HEADERS.iter().copied());
-    if !legacy && !extended {
+    let with_conversion = headers
+        .iter()
+        .eq(CASH_PURCHASE_HEADERS[..31].iter().copied());
+    let with_taxes = headers.iter().eq(CASH_PURCHASE_HEADERS.iter().copied());
+    if !legacy && !with_conversion && !with_taxes {
         return Err(format!(
-            "cash-purchase documents columns must be {} or {}",
+            "cash-purchase documents columns must be {}, {}, or {}",
             legacy_headers.join(","),
+            CASH_PURCHASE_HEADERS[..31].join(","),
             CASH_PURCHASE_HEADERS.join(",")
         )
         .into());
     }
-    let expected = if extended {
+    let expected = if with_taxes {
         &CASH_PURCHASE_HEADERS[..]
+    } else if with_conversion {
+        &CASH_PURCHASE_HEADERS[..31]
     } else {
         legacy_headers
     };
@@ -1194,8 +1292,8 @@ fn read_cash_purchase_documents(path: &Path) -> Result<Vec<Row>, Box<dyn Error>>
                 })
                 .collect(),
         );
-        if legacy {
-            for field in &CASH_PURCHASE_HEADERS[27..] {
+        if !with_taxes {
+            for field in &CASH_PURCHASE_HEADERS[expected.len()..] {
                 row.insert((*field).to_owned(), String::new());
             }
         }

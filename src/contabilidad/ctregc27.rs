@@ -49,7 +49,7 @@ const JOURNAL_COLUMNS: [&str; 32] = [
     "cash_purchase_perception",
     "cash_purchase_total_paid",
 ];
-pub(crate) const REGISTER_COLUMNS: [&str; 32] = [
+pub(crate) const REGISTER_COLUMNS: [&str; 33] = [
     "record_type",
     "parity",
     "month",
@@ -82,6 +82,11 @@ pub(crate) const REGISTER_COLUMNS: [&str; 32] = [
     "external_purchase",
     "external_service_document_number",
     "pdb_destination",
+    "other_taxes_amount",
+];
+const OPTIONAL_JOURNAL_COLUMNS: [&str; 2] = [
+    "cash_purchase_icbper_amount",
+    "cash_purchase_other_tax_amount",
 ];
 
 type Indexes = HashMap<&'static str, usize>;
@@ -174,6 +179,7 @@ struct Compra {
     igv_amount: i128,
     isc_amount: i128,
     perception_amount: i128,
+    other_taxes_amount: i128,
     total_amount: i128,
     reference_annex: String,
     deduction_number: String,
@@ -235,6 +241,7 @@ impl Compra {
             self.external_purchase.as_str(),
             "",
             self.pdb_destination.as_str(),
+            money(self.other_taxes_amount).as_str(),
         ])?;
         Ok(())
     }
@@ -252,6 +259,7 @@ struct MontosCompra {
     unaffected_base: i128,
     igv: i128,
     perception: i128,
+    other_taxes: i128,
     total: i128,
 }
 
@@ -309,6 +317,11 @@ fn indexar_journal(data: &[u8]) -> Result<JournalSchema, Box<dyn Error>> {
     let mut indexes = HashMap::new();
     for name in JOURNAL_COLUMNS {
         indexes.insert(name, column(&headers, name)?);
+    }
+    for name in OPTIONAL_JOURNAL_COLUMNS {
+        if let Some(index) = headers.iter().position(|header| header == name) {
+            indexes.insert(name, index);
+        }
     }
     Ok(JournalSchema {
         indexes,
@@ -534,6 +547,7 @@ impl Compra {
             igv_amount: amounts.igv,
             isc_amount: amount_at(row, indexes["purchase_isc_amount"], row_number)?,
             perception_amount: amounts.perception,
+            other_taxes_amount: amounts.other_taxes,
             total_amount: amounts.total,
             reference_annex: row[indexes["reference_annex"]].to_owned(),
             deduction_number: row[indexes["purchase_deduction_number"]].to_owned(),
@@ -561,14 +575,21 @@ impl MontosCompra {
             .filter(|value| *value >= 0)
             .ok_or_else(|| format!("row {row_number}: purchase subtotal is below its bases"))?;
         let perception = amount_at(row, indexes["cash_purchase_perception"], row_number)?;
+        let icbper = optional_amount_at(row, indexes, "cash_purchase_icbper_amount", row_number)?;
+        let other_tax =
+            optional_amount_at(row, indexes, "cash_purchase_other_tax_amount", row_number)?;
+        let other_taxes = icbper
+            .checked_add(other_tax)
+            .ok_or("other purchase taxes overflow")?;
         let total = amount_at(row, indexes["cash_purchase_total_paid"], row_number)?;
         if total
             != subtotal
                 .checked_add(perception)
+                .and_then(|value| value.checked_add(other_taxes))
                 .ok_or("purchase total overflow")?
         {
             return Err(format!(
-                "row {row_number}: cash-purchase total does not equal subtotal plus perception"
+                "row {row_number}: cash-purchase total does not equal subtotal plus perception and other taxes"
             )
             .into());
         }
@@ -577,6 +598,7 @@ impl MontosCompra {
             unaffected_base,
             igv,
             perception,
+            other_taxes,
             total,
         })
     }
@@ -612,6 +634,7 @@ impl MontosCompra {
             unaffected_base,
             igv,
             perception: 0,
+            other_taxes: 0,
             total,
         })
     }
@@ -737,6 +760,18 @@ fn amount_at(row: &csv::StringRecord, index: usize, number: usize) -> Result<i12
         Ok(0)
     } else {
         cents(&row[index]).map_err(|error| format!("row {number}: invalid amount: {error}").into())
+    }
+}
+
+fn optional_amount_at(
+    row: &csv::StringRecord,
+    indexes: &Indexes,
+    field: &'static str,
+    number: usize,
+) -> Result<i128, Box<dyn Error>> {
+    match indexes.get(field) {
+        Some(index) => amount_at(row, *index, number),
+        None => Ok(0),
     }
 }
 

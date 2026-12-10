@@ -127,7 +127,7 @@ const METADATA_COLUMNS: [&str; 7] = [
     "sort_name",
     "subjournal_break",
 ];
-const AMOUNT_COLUMNS: [usize; 7] = [17, 18, 20, 21, 22, 23, 27];
+const AMOUNT_COLUMNS: [usize; 8] = [17, 18, 20, 21, 22, 23, 27, 32];
 
 pub fn emitir(
     archive_path: &Path,

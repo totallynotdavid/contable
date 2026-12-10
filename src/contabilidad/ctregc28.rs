@@ -5,7 +5,7 @@ use crate::{
 use std::{collections::HashMap, error::Error, io::Write, path::Path};
 
 const SOURCE_COLUMNS_START: usize = 4;
-const AMOUNT_COLUMNS: [usize; 7] = [17, 18, 20, 21, 22, 23, 27];
+const AMOUNT_COLUMNS: [usize; 8] = [17, 18, 20, 21, 22, 23, 27, 32];
 const RECLASS_MN: &str = "mn_import_reclassification_amount";
 const RECLASS_US: &str = "us_import_reclassification_amount";
 const MAPPING_COLUMNS: [&str; 10] = [

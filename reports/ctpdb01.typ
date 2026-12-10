@@ -10,7 +10,7 @@
   "document_type", "sunat_document_type", "document_number", "document_date",
   "voucher_date", "subjournal", "voucher", "taxable_base", "unaffected_base",
   "igv_amount", "isc_amount", "perception_amount", "total_amount", "document_count",
-  "PJSR", "PNSN", "PNSDOC", "identity_status", "review_status",
+  "PJSR", "PNSN", "PNSDOC", "identity_status", "review_status", "other_taxes_amount",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, wanted)) => actual != wanted) {
   panic("CSV columns do not match the CTPDB01 workpaper")
@@ -38,7 +38,7 @@
     panic("CTPDB01 row is malformed or missing its partial marker")
   }
   if row.at(0) == "supplier_summary" or row.at(0) == "detail" {
-    for index in range(21, 27) {
+    for index in (21, 22, 23, 24, 25, 26, 33) {
       if row.at(index).match(amount-pattern) == none {
         panic("Invalid CTPDB01 amount " + row.at(index))
       }
@@ -63,16 +63,16 @@
   align(center)[No hay documentos incluidos para el período seleccionado.]
 } else {
   table(
-    columns: (2fr, 1fr, 0.7fr, 0.7fr, 0.7fr, 0.8fr, 0.8fr, 0.8fr, 0.8fr, 0.8fr, 0.8fr),
-    align: (left, left, center, center, center, right, right, right, right, right, right),
+    columns: (1.7fr, 0.9fr, 0.55fr, 0.7fr, 0.55fr, 0.55fr, 0.8fr, 0.8fr, 0.65fr, 0.65fr, 0.8fr, 0.8fr, 0.8fr),
+    align: (left, left, center, center, center, right, right, right, right, right, right, right, right),
     stroke: none,
     table.header(repeat: true,
       [*Proveedor*], [*RUC*], [*Moneda*], [*Destino*], [*Externa*], [*Docs.*],
-      [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Total*],
+      [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Percepción*], [*Otros imp.*], [*Total*],
     ),
     ..summaries.map(row => (
       row.at(6), row.at(7), row.at(11), row.at(12), row.at(13), row.at(27),
-      row.at(21), row.at(22), row.at(23), row.at(24), row.at(26),
+      row.at(21), row.at(22), row.at(23), row.at(24), row.at(25), row.at(33), row.at(26),
     )).flatten(),
   )
 }
@@ -99,16 +99,16 @@
   align(center)[No hay documentos para mostrar.]
 } else {
   table(
-    columns: (0.8fr, 1.5fr, 0.8fr, 0.8fr, 1fr, 1fr, 0.7fr, 0.7fr, 0.8fr, 0.8fr, 0.8fr),
-    align: (left, left, center, left, left, left, right, right, right, right, right),
+    columns: (0.65fr, 1.3fr, 0.65fr, 0.65fr, 0.85fr, 0.7fr, 0.75fr, 0.75fr, 0.65fr, 0.65fr, 0.75fr, 0.75fr, 0.75fr),
+    align: (left, left, center, left, left, left, right, right, right, right, right, right, right),
     stroke: none,
     table.header(repeat: true,
       [*Estado*], [*Proveedor*], [*Fec. doc.*], [*Tipo SUNAT*], [*Nro. doc.*],
-      [*Destino*], [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Total*],
+      [*Destino*], [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Percepción*], [*Otros imp.*], [*Total*],
     ),
     ..details.map(row => (
       row.at(0), row.at(6), row.at(17), row.at(15), row.at(16), row.at(12),
-      row.at(21), row.at(22), row.at(23), row.at(24), row.at(26),
+      row.at(21), row.at(22), row.at(23), row.at(24), row.at(25), row.at(33), row.at(26),
     )).flatten(),
   )
 }
