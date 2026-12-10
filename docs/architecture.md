@@ -1069,7 +1069,8 @@ manual's Libro Diario a 2/3 dígitos report; currency selection, group-name
 fallback, order, and page layout remain unverified.
 [ctdiar04.rs](../src/contabilidad/ctdiar04.rs) adds an inclusive subjournal
 range and groups the same selected-currency amounts by subjournal and account
-prefix, with optional explicit report date. It omits rows marked `_deleted=true`.
+prefix, with optional explicit report date. It omits rows marked
+`_deleted=true`.
 [Typst report](../reports/ctdiar04.typ) marks the output partial; currency
 conversion, grouping labels, ordering, and page layout remain unverified.
 [ctlibr51.rs](../src/contabilidad/ctlibr51.rs) emits the selected voucher
