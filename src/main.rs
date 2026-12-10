@@ -6554,6 +6554,26 @@ fn main() {
     } else if args.len() == 5 && args[1] == "anexos" && args[2] == "personas" && args[3] == "listar"
     {
         contabilidad::anexos::listar_personas(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "anexos" && args[2] == "contacto" && args[3] == "listar"
+    {
+        contabilidad::anexos::listar_contacto(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 13
+        && args[1] == "anexos"
+        && args[2] == "contacto"
+        && args[3] == "modificar"
+    {
+        contabilidad::anexos::modificar_contacto(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 13
         && args[1] == "anexos"
         && args[2] == "personas"
