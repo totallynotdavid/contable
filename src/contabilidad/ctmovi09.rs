@@ -821,7 +821,16 @@ fn generar_modo_con_entradas(
         fields.insert("amount".to_owned(), money(amount));
         fields.insert("annex".to_owned(), annex.to_owned());
         fields.insert("memo".to_owned(), automatic_memo(&header, label));
-        if label == "DETRACCION" {
+        if label == "PROVISION" {
+            for field in [
+                "document_type",
+                "document_number",
+                "document_date",
+                "due_date",
+            ] {
+                fields.insert(field.to_owned(), header[field].clone());
+            }
+        } else if label == "DETRACCION" {
             fields.insert(
                 "document_type".to_owned(),
                 settings["detraction_document"].clone(),
@@ -831,6 +840,7 @@ fn generar_modo_con_entradas(
                 header["deduction_number"].clone(),
             );
             fields.insert("document_date".to_owned(), header["deduction_date"].clone());
+            fields.insert("due_date".to_owned(), header["due_date"].clone());
             if account_settings
                 .get(account)
                 .is_some_and(|account| account.annex_type == "P")
@@ -844,6 +854,7 @@ fn generar_modo_con_entradas(
                 header["document_number"].clone(),
             );
             fields.insert("document_date".to_owned(), header["document_date"].clone());
+            fields.insert("due_date".to_owned(), header["due_date"].clone());
             if account_settings
                 .get(account)
                 .is_some_and(|account| account.annex_type == "P")
@@ -851,7 +862,7 @@ fn generar_modo_con_entradas(
                 fields.insert("annex".to_owned(), provider.clone());
             }
         }
-        let row = make_line(
+        let mut row = make_line(
             &columns,
             &journal_headers,
             &account_settings,
@@ -872,15 +883,18 @@ fn generar_modo_con_entradas(
             true,
             false,
         )?;
-        if label == "DETRACCION" {
-            let mut row = row;
+        if matches!(label, "PROVISION" | "DETRACCION" | "DETRACCION_OFFSET") {
             for field in ["document_type", "document_number", "document_date"] {
                 set_required(&columns, &mut row, field, &fields[field])?;
             }
-            writer.write_record(row)?;
-        } else {
-            writer.write_record(row)?;
+            set_optional(
+                &columns,
+                &mut row,
+                "due_date",
+                fields.get("due_date").map(String::as_str).unwrap_or(""),
+            )?;
         }
+        writer.write_record(row)?;
         sequence += 1;
     }
     for detail in &details {
