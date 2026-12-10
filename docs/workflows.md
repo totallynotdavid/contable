@@ -244,14 +244,16 @@ typst compile --root / --input data=/path/to/area-summary.csv \
   reports/ctarea01.typ area-summary.pdf
 ```
 
-The report selects journal rows by voucher date and currency, skips
-unassigned-area rows, and presents gross debit and credit totals for every
-configured area plus a grand total. `--accounts` restricts rows to chart
-accounts with `requires_area=S`, the CSV form of legacy `PVAREA=S`; omitting it
-keeps the prior unrestricted workpaper behavior. The report does not convert
-currencies or filter on consolidation status. The manual describes income and
-expense totals but does not specify their sign formula, so this workpaper keeps
-debit and credit separate and marks that gap in the output.
+The report selects journal rows by `document_date` when the column exists,
+matching the recovered `DFECCOM2` filter; it falls back to `date` for simplified
+journals without that column. It skips unassigned-area rows and presents gross
+debit and credit totals for every configured area plus a grand total.
+The `--accounts` option restricts rows to chart accounts with
+`requires_area=S`, the CSV form of legacy `PVAREA=S`; omitting it keeps the prior
+unrestricted workpaper behavior. The report does not convert currencies or
+filter on consolidation status. The manual describes income and expense totals
+but does not specify their sign formula, so this workpaper keeps debit and
+credit separate and marks that gap in the output.
 
 Summarize account movements by area for a date range and area range:
 
