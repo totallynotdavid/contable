@@ -396,6 +396,41 @@ pub fn ejecutar_con_transferencias(
     annexes: Option<&Path>,
     document_types: Option<&Path>,
     transfers: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    ejecutar_con_transferencias_distribucion(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        kind,
+        output_dir,
+        cost_centers,
+        annexes,
+        document_types,
+        transfers,
+        false,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn ejecutar_con_transferencias_distribucion(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    kind: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    transfers: Option<&Path>,
+    distribution_enabled: bool,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let status = match kind {
@@ -428,6 +463,7 @@ pub fn ejecutar_con_transferencias(
         month,
         transfer_data.as_deref(),
         cost_center_data.as_deref(),
+        distribution_enabled,
     )?;
     let states_output = update_finalized_hashes(&original_states, &journal_output)?;
 
@@ -494,6 +530,7 @@ fn apply_automatic_postings(
     month: &str,
     transfer_data: Option<&[u8]>,
     cost_center_data: Option<&[u8]>,
+    distribution_enabled: bool,
 ) -> Result<(Vec<u8>, usize, usize), Box<dyn Error>> {
     let mut journal_data =
         comprobantes::prepare_journal_fixed_destination_schema(journal_data, account_data)?;
@@ -556,6 +593,7 @@ fn apply_automatic_postings(
             transfer_data,
             cost_center_data,
             account_data,
+            distribution_enabled,
         )?,
         None => Vec::new(),
     };

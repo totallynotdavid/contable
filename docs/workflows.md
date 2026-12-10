@@ -518,6 +518,24 @@ rows, removes DBF padding, and retains source record order. The Typst report
 replaces the legacy print, screen, or text destination; output layout parity
 remains unverified.
 
+Read and change Table 93 system switches:
+
+```sh
+contable export cp1252 /data/CTG.DBF > CTG.csv
+contable parametros-generales listar CTG.csv
+contable parametros-generales configurar CTG.csv PUDISCOS S > CTG-updated.csv
+```
+
+`listar` emits active Table 93 keys and values. `configurar` sets a key to `S`
+or `N`, creates its row when absent, and preserves all other table rows and
+columns. The input is the raw exported `CTG.csv`, not the reduced output from
+`tablas-generales emitir`. The recovered CTPARA01 form identifies `PUDISCOS` as
+the cost-center distribution switch. Cost-center transfer consolidation reads
+that switch when `--general-tables` is supplied. A missing setting or omitted
+file leaves distribution disabled, matching the legacy default. Other Table 93
+switches are stored but their workflows are not yet connected. The manual's
+key for “centros de costos en todas las cuentas” remains unresolved.
+
 Import document types from Tables 06 and 15 in the same `CTG` export:
 
 ```sh
@@ -4336,11 +4354,12 @@ matching source line and writes an element-9 and account-79 pair. Aggregation,
 rounding parity, line order, and generated fields remain unverified.
 
 The legacy `TT_COSDIS` field is shown as “C.Costo a Distribuir” when Table 93
-enables it. Manual §12.15 describes a 50% allocation that changes cost center
-900 to 200 after consolidation. The generated element-9 and account-79 details
-use the configured distribution center when `legacy_tt_cosdis` is nonblank.
-The manual does not show the resulting voucher or specify grouping, rounding,
-line order, or other generated fields, so transfer parity remains partial.
+enables `PUDISCOS`. Manual §12.15 describes a 50% allocation that changes cost
+center 900 to 200 after consolidation. The generated element-9 and account-79
+details use the configured distribution center only when `PUDISCOS=S` and
+`legacy_tt_cosdis` is nonblank. The manual does not show the resulting voucher
+or specify grouping, rounding, line order, or other generated fields, so
+transfer parity remains partial.
 Fixed destinations configured on each account are applied by
 `consolidacion ejecutar` below.
 
@@ -5067,7 +5086,8 @@ contable consolidacion ejecutar definitivo \
   run-2024-03-close - annexes.csv document-types.csv > consolidation-close.csv
 contable consolidacion ejecutar definitivo periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 run-2024-03-transfers centers.csv \
-  annexes.csv document-types.csv --transfers transfers.csv > consolidation-transfers.csv
+  annexes.csv document-types.csv --transfers transfers.csv \
+  --general-tables CTG-updated.csv > consolidation-transfers.csv
 ```
 
 Append `centers.csv` when the journal contains cost-center codes, then the
@@ -5090,7 +5110,10 @@ unmarked 8000-series lines in imported legacy data.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
-cost-center catalog in the first optional slot. For each selected, active
+cost-center catalog in the first optional slot. Add
+`--general-tables CTG-updated.csv` to enable the manual's Table 93
+`PUDISCOS` setting; without an active `PUDISCOS=S` row, configured
+`TT_COSDIS` centers do not replace the source center. For each selected, active
 element-6 line with a cost center, the command applies every matching transfer
 row, writing one element-9 detail on the source side and one account-79 detail
 on the opposite side. It excludes subjournals whose code begins with `9`. Each

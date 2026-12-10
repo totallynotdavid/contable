@@ -4102,6 +4102,27 @@ fn ejecutar_parametros_ventas(
     }
 }
 
+fn ejecutar_parametros_generales(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "listar" => {
+            contabilidad::parametros_generales::listar(Path::new(&args[3]), io::stdout().lock())
+        }
+        (Some(command), 6) if command == "configurar" => {
+            contabilidad::parametros_generales::configurar(
+                Path::new(&args[3]),
+                &args[4].to_string_lossy(),
+                &args[5].to_string_lossy(),
+                io::stdout().lock(),
+            )
+        }
+        _ => Err(PARAMETROS_GENERALES_USAGE.into()),
+    }
+}
+
+const PARAMETROS_GENERALES_USAGE: &str = "contable parametros-generales listar GENERAL_TABLES.csv | configurar GENERAL_TABLES.csv KEY S|N";
+
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
 
 fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -6492,7 +6513,26 @@ fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
     let centers = optional_path(args, 11);
     let annexes = optional_path(args, 12);
     let document_types = optional_path(args, 13);
-    if args.len() == 16 {
+    if args.len() == 18 {
+        let distribution_enabled =
+            contabilidad::parametros_generales::habilitado(Path::new(&args[17]), "PUDISCOS")?;
+        contabilidad::consolidacion::ejecutar_con_transferencias_distribucion(
+            periods,
+            states,
+            journal,
+            accounts,
+            rates,
+            month,
+            kind,
+            output,
+            centers,
+            annexes,
+            document_types,
+            Some(Path::new(&args[15])),
+            distribution_enabled,
+            io::stdout().lock(),
+        )
+    } else if args.len() == 16 {
         contabilidad::consolidacion::ejecutar_con_transferencias(
             periods,
             states,
@@ -7796,7 +7836,9 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if ((11..=14).contains(&args.len()) || (args.len() == 16 && args[14] == "--transfers"))
+    } else if ((11..=14).contains(&args.len())
+        || (args.len() == 16 && args[14] == "--transfers")
+        || (args.len() == 18 && args[14] == "--transfers" && args[16] == "--general-tables"))
         && args[1] == "consolidacion"
         && args[2] == "ejecutar"
     {
@@ -9316,6 +9358,11 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args
+        .get(1)
+        .is_some_and(|value| value == "parametros-generales")
+    {
+        ejecutar_parametros_generales(&args)
     } else if matches!(args.len(), 7 | 9) && args[1] == "ctarea05" {
         emitir_ctarea05(&args)
     } else if args.len() == 5
@@ -9855,6 +9902,7 @@ fn main() {
         );
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
+        eprintln!("       {PARAMETROS_GENERALES_USAGE}");
         eprintln!("       {DOCUMENTOS_ANTIGUEDAD_USAGE}");
         eprintln!("       {DOCUMENTOS_VENCIMIENTO_USAGE}");
         eprintln!("       {CTVENC02_USAGE}");
@@ -9920,7 +9968,7 @@ fn main() {
         );
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         eprintln!(
-            "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv]"
+            "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
         );
         eprintln!(
             "       contable transferencias importar RAW_EXPORT.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW"

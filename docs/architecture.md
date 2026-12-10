@@ -119,8 +119,8 @@ applies configured cost-center transfer rows when the caller supplies the
 transfer table. It emits one pair per source detail and transfer row, applies
 the factor to the source amount, and rounds half up to cents. A nonblank
 `TT_COSDIS` value assigns its configured distribution center to the generated
-pair. Legacy aggregation, rounding, line order, and generated fields remain
-unverified.
+pair only when Table 93 `PUDISCOS` is enabled. Legacy aggregation, rounding,
+line order, and generated fields remain unverified.
 Consolidation parity is partial. The command contract and limits are in
 [Run monthly consolidation](workflows.md#run-monthly-consolidation).
 `periodos::validar_abierto` blocks voucher changes through the close boundary.
@@ -972,6 +972,10 @@ remain unverified. The sample menu names this workflow `CTTABL03`;
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields.
+[parametros_generales.rs](../src/contabilidad/parametros_generales.rs) reads,
+lists, and changes active Table 93 settings in the exported general-table CSV.
+Consolidation uses `PUDISCOS` to gate the legacy `TT_COSDIS` distribution
+center; the other switches and the all-accounts cost-center key remain open.
 [ctcost42.rs](../src/contabilidad/ctcost42.rs) aggregates signed US and MN
 journal amounts by center and area and renders through
 [ctcost42.typ](../reports/ctcost42.typ). The area reports mark their scope
@@ -992,11 +996,13 @@ transfer-table CSV maintenance, validates center and account references, and
 prepares cost-center posting rows for consolidation. It handles element-6
 source lines outside the 9X subjournal series and copies source dimensions to
 paired element-9 and account-79 details, using `TT_COSDIS` as the pair's cost
-center when configured. Grouping and rounding parity remain unverified.
+center only when Table 93 `PUDISCOS` is enabled. Grouping and rounding parity
+remain unverified.
 [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
 applies fixed destinations configured on chart accounts and can apply transfer
-table postings when supplied. [export.rs](../src/export.rs) exports legacy
-tables and [raw.rs](../src/raw.rs) preserves their original bytes.
+table postings when supplied. It reads Table 93 when transfer distribution is
+requested. [export.rs](../src/export.rs) exports legacy tables and
+[raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
 journal rows by currency and inclusive subjournal range. It selects the glosa
