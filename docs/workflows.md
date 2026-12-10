@@ -263,9 +263,10 @@ typst compile --root / --input data=/path/to/area-account-summary.csv \
   reports/ctarea08.typ area-account-summary.pdf
 ```
 
-The report filters by voucher date, area code, and currency, then totals each
-account/area pair and emits area and grand totals. It keeps debit and credit
-separate and does not convert currencies or filter on consolidation status.
+The report filters by `document_date` (`DFECCOM2`), area code, and currency,
+then totals each account/area pair and emits area and grand totals. It keeps
+debit and credit separate and does not convert currencies or filter on
+consolidation status.
 The recovered 2027 menu names this workflow CTAREA08; the supplied 2023 menu
 uses CTAREA04 for its area-account entry. The account ordering, legacy signs,
 status filtering, and report layout remain unverified.
@@ -445,11 +446,12 @@ typst compile --root / --input data=/path/to/area-month.csv \
 
 The manual selects a month and currency; the recovered form labels the period
 field “Año-Mes” and the report title says “Movimiento anual y acumulado por
-áreas al mes.” The workpaper accumulates January through the selected month in
-the selected year. It requires the chart's `requires_area` column and includes
-only accounts marked `S`, matching the recovered `PVAREA=S` filter. The report
-emits gross debit and credit totals by account and assigned area, plus group
-totals from the area catalog's `group_code` values.
+áreas al mes.” The workpaper accumulates `document_date` (`DFECCOM2`) from
+January through the selected month in the selected year. It requires the
+chart's `requires_area` column and includes only accounts marked `S`, matching
+the recovered `PVAREA=S` filter. The report emits gross debit and credit totals
+by account and assigned area, plus group totals from the area catalog's
+`group_code` values.
 The optional `--groups` catalog supplies Table 91 names and validates those
 links; without it, the report shows group codes with blank names. Table 71
 classification, group subtotal behavior, sign formulas, consolidation
@@ -467,10 +469,10 @@ typst compile --root / \
 ```
 
 The recovered CTAREA05 routine selects chart accounts marked `PVAREA=S` before
-it accumulates journal rows by voucher date from January through the month
-limit. The command requires `--accounts` and the chart's `requires_area` column
-to apply that filter. The report emits every configured area,
-including areas with no activity. It keeps journal area codes absent from
+it accumulates journal rows by `document_date` (`DFECCOM2`) from January
+through the month limit. The command requires `--accounts` and the chart's
+`requires_area` column to apply that filter. The report emits every configured
+area, including areas with no activity. It keeps journal area codes absent from
 Table 26 under `NO DEFINIDA EN TABLA 26` and leaves unassigned rows out. It
 presents debit amounts as ingresos and credit amounts as egresos, then
 calculates net as ingresos minus egresos from the recovered routine. Voucher-

@@ -944,8 +944,9 @@ filter. It keeps debit and credit totals separate and writes the CSV consumed
 by [ctarea01.typ](../reports/ctarea01.typ). The income/expense sign formula and
 legacy presentation remain unverified.
 [ctarea08.rs](../src/contabilidad/ctarea08.rs) selects account movements by
-date, area range, and currency, then emits account/area, area, and grand totals
-for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
+inclusive `document_date` range (recovered `DFECCOM2`), area range, and
+currency, then emits account/area, area, and grand totals for
+[ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
 area-account workflow CTAREA04; the recovered 2027 menu uses CTAREA08.
 [ctarea06.rs](../src/contabilidad/ctarea06.rs) emits area-assigned account
 movements for an inclusive `document_date` range (recovered `DFECCOM2`),
@@ -964,11 +965,12 @@ to that year and retains earlier entries in opening balances. This is a native
 interpretation because the field's legacy effect is unknown. The manual does
 not define the report's date field or balance rule; parity remains partial.
 [ctarea05.rs](../src/contabilidad/ctarea05.rs) accumulates annual journal
-debits and credits through the selected month and currency. It requires the
-chart's `requires_area` control and filters to `S`, matching the recovered
-`PVAREA=S` selection. It includes journal
-rows without a status filter and labels unknown area codes `NO DEFINIDA EN
-TABLA 26`. The recovered routine maps debit amounts to ingresos, credit
+debits and credits by `document_date` (recovered `DFECCOM2`) through the
+selected month and currency. It requires the chart's `requires_area` control
+and filters to `S`, matching the recovered `PVAREA=S` selection. It includes
+journal rows without a status filter and labels unknown area codes
+`NO DEFINIDA EN TABLA 26`. The recovered routine maps debit amounts to ingresos,
+credit
 amounts to egresos, and calculates net as ingresos minus egresos. The
 [ctarea05.typ](../reports/ctarea05.typ) report renders those columns in a CSV
 workpaper; printed layout and voucher-state filtering remain unverified.
@@ -978,10 +980,11 @@ them by assigned area. Its CSV and Typst report retain voucher and document
 dates separately. It supports the manual's principal, movement, and combined
 glosa options and writes debit/credit totals. Legacy ordering and sign
 presentation remain unverified.
-[ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates from January through
-the selected month and currency, requires the chart's `requires_area=S` filter,
-groups assigned-area journal rows by account, and writes gross debit/credit
-totals to [ctarea03.typ](../reports/ctarea03.typ). It also totals assigned Table
+[ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates by `document_date`
+(recovered `DFECCOM2`) from January through the selected month and currency,
+requires the chart's `requires_area=S` filter, groups assigned-area journal
+rows by account, and writes gross debit/credit totals to
+[ctarea03.typ](../reports/ctarea03.typ). It also totals assigned Table
 91 group codes; an optional group catalog supplies names and validates the
 assignments.
 Table 71 classification, group subtotal behavior, sign rules, and legacy
