@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, cuentas_bancos, plan_de_cuentas, tipos_documento},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::HashMap,
@@ -152,6 +152,7 @@ pub fn acumular(
     let document_number = headers.iter().position(|name| name == "document_number");
     let sequence = headers.iter().position(|name| name == "sequence");
     let document_date = headers.iter().position(|name| name == "document_date");
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     let mut movements = Vec::new();
     let mut line_sequences: HashMap<(String, String, String), usize> = HashMap::new();
 
@@ -166,6 +167,9 @@ pub fn acumular(
         let line_sequence = line_sequences.entry(voucher_key).or_default();
         *line_sequence += 1;
         let fallback_sequence = *line_sequence;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let voucher_date = &row[date];
         if !comprobantes::valid_date(voucher_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());

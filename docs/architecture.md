@@ -626,8 +626,10 @@ CSVs remain readable as `P`, and writes use the nine-column schema. The detail
 report includes each movement's situation.
 Its `movimientos_contables` child derives the selected month's bank-ledger rows
 from validated journal CSV, using the configured bank ledger account and Table
-15 side. It emits a CSV instead of persisting legacy reconciliation state;
-currency conversion and ambiguous bank-to-ledger mappings remain unsupported.
+15 side. It skips deleted rows and preserves physical row order for fallback
+sequence numbers. It emits a CSV instead of persisting legacy reconciliation
+state; currency conversion and ambiguous bank-to-ledger mappings remain
+unsupported.
 The `corregir` command changes a selected accumulated movement's Table 15
 document type, number, or document date in a derived CSV. It checks that the
 movement key is unique and that a replacement type keeps the accounting side;
