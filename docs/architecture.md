@@ -289,8 +289,9 @@ purchase-register metadata in purchase-prefixed journal columns. Both purchase
 generators accept the manual's M/V/C/F conversion inputs and use the shared
 converter to emit a bimonetary voucher. The native mapping selects daily buy
 for M and daily sell for V. The purchase generators pass the general-table
-catalog to their shared line validator. Legacy calculation and rounding parity
-remain open.
+catalog to their shared line validator. Entering detraction data requires
+Table 93 `PUDETRA=S` from the raw CTG export; an absent or disabled setting
+blocks the entry. Legacy calculation and rounding parity remain open.
 [ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
 implements the partial §5.5 no-credit purchase flow. It folds IGV into
 user-entered cost or expense details and omits a separate IGV posting. It
@@ -313,7 +314,8 @@ supplier and inclusive PE-date range, then delegates purchase, tax, account,
 and voucher validation to CTMOVI09. Its journal extension records each source
 PE, date, and item to prevent reposting and preserve line provenance. Warehouse
 data enters through CSV. Optional M/V/C/F exchange conversion reuses the shared
-voucher converter and emits its standard bimonetary voucher shape. The external
+voucher converter and emits its standard bimonetary voucher shape. It reads the
+same Table 93 `PUDETRA` setting for detraction postings. The external
 SISALM/MODCOM DBF layout, item valuation, and exact legacy output remain
 unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
