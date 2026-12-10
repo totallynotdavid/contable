@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ganancias_perdidas::load_workpaper,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{error::Error, io::Write, path::Path};
 
@@ -42,6 +42,7 @@ pub fn emitir(
     let side_column = column(&headers, "side")?;
     let amount_column = column(&headers, "amount")?;
     let memo_column = headers.iter().position(|header| header == "memo");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record([
@@ -59,8 +60,11 @@ pub fn emitir(
         "credit",
         "memo",
     ])?;
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let date = &row[date_column];
         if date.get(..7) != Some(month)
             || &row[currency_column] != currency

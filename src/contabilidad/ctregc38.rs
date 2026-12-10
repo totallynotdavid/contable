@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{areas, comprobantes, ctregc23, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -163,6 +163,7 @@ fn read_report(
         return Err("journal headers must be nonempty and unique".into());
     }
     let columns = JournalColumns::new(&headers)?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut details = Vec::new();
     let mut totals = BTreeMap::<String, (i128, i128)>::new();
 
@@ -174,6 +175,9 @@ fn read_report(
                 "row {row_number} has a different number of columns than its header"
             )
             .into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
         }
         let Some(detail) = read_detail(
             &row,
