@@ -1056,9 +1056,10 @@ requested. [export.rs](../src/export.rs) exports legacy tables and
 exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
 journal rows by currency and inclusive subjournal range. It selects the glosa
 from the stored voucher description or movement memo, and can include voucher,
-subjournal, and general totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups
-the report by subjournal and accepts company-name inputs. Legacy layout parity
-is unverified. [ctdiar01.rs](../src/contabilidad/ctdiar01.rs)
+subjournal, and general totals. It omits `_deleted=true` rows from movements
+and totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups the report by
+subjournal and accepts company-name inputs. Legacy layout parity is unverified.
+[ctdiar01.rs](../src/contabilidad/ctdiar01.rs)
 emits each selected voucher line with MN and US debit and credit columns and
 optional voucher totals. It omits rows marked `_deleted=true`.
 [ctdiar01.typ](../reports/ctdiar01.typ) renders that
@@ -1163,7 +1164,8 @@ and a partial-parity notice; legacy signs, accumulation, account selection,
 and spreadsheet layout have not been compared.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
-split into debit and credit totals. The
+split into debit and credit totals. It omits `_deleted=true` rows from
+aggregation. The
 [Typst report](../reports/ctdiar06.typ) keeps the output partial because the
 legacy net formula and presentation are not established.
 [ctple531.rs](../src/contabilidad/ctple531.rs) stores the correction month,

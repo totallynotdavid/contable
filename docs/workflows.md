@@ -1543,8 +1543,8 @@ typst compile --root / --input data=/path/to/diario.csv \
 Select `MN` or `US`, an inclusive subjournal range, `principal` or
 `movimientos` for the glosa, and `S` or `N` for voucher totals and the extended
 company name. Pass `-` for states when using movement glosas. The CSV groups
-movement, voucher, subjournal, and general totals. Legacy order and print
-layout remain unverified.
+movement, voucher, subjournal, and general totals, omitting `_deleted=true`
+journal rows. Legacy order and print layout remain unverified.
 
 Emit the journal summarized by account prefix with the CTDIAR03 workpaper:
 
@@ -1979,6 +1979,8 @@ contable ctdiar06 journal.csv accounts.csv subjournals.csv 03 fecha \
 typst compile --root / --input data=subjournal-annex-summary.csv \
   reports/ctdiar06.typ subjournal-annex-summary.pdf
 ```
+
+The summary skips journal rows marked `_deleted=true`.
 
 ## User-defined ratios
 
