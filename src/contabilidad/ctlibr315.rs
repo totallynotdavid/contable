@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, balance_comprobacion, comprobantes, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -114,6 +114,7 @@ pub fn emitir(
     let row_currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let (annex, document_type, document_number) = if needs_documents {
         (
             Some(column(&headers, "annex")?),
@@ -127,6 +128,9 @@ pub fn emitir(
     let mut document_totals = BTreeMap::<DocumentKey, Totals>::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
         let voucher_date = &row[date];
         if !comprobantes::valid_date(voucher_date) {
             return Err(format!("row {}: invalid voucher date", index + 2).into());
