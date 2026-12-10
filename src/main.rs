@@ -4195,6 +4195,7 @@ const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | g
 
 const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
 const CTMOVI28_USAGE: &str = "contable ctmovi28 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
+const CTTABL03_USAGE: &str = "contable cttabl03 CTG.csv [TABLE_CODE|-]";
 
 fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovf09;
@@ -9037,6 +9038,15 @@ fn main() {
                 .unwrap_or_default(),
             io::stdout().lock(),
         )
+    } else if matches!(args.len(), 3 | 4) && args[1] == "cttabl03" {
+        contabilidad::cttabl03::emitir(
+            Path::new(&args[2]),
+            &args
+                .get(3)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
     } else {
         eprintln!();
         eprintln!("usage:");
@@ -9066,6 +9076,7 @@ fn main() {
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {CTMOVI08_USAGE}");
         eprintln!("       {CTMOVI28_USAGE}");
+        eprintln!("       {CTTABL03_USAGE}");
         eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI45_USAGE}");

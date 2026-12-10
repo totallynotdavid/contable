@@ -491,6 +491,7 @@ Emit one general table or every active table row from the same CTG export:
 ```sh
 contable tablas-generales emitir CTG.csv 02 > table-02.csv
 contable tablas-generales emitir CTG.csv > general-tables.csv
+contable cttabl03 CTG.csv 02 > table-02.csv
 typst compile --root / --input data=/path/to/general-tables.csv \
   reports/tablas-generales.typ general-tables.pdf
 ```
