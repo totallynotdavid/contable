@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, centros_costo, comprobantes},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -437,6 +437,7 @@ fn load_movements(
         .iter()
         .position(|header| header == "memo")
         .or_else(|| headers.iter().position(|header| header == "glosa"));
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     if selection.glosa_mode == "movimiento" && memo.is_none() {
         return Err("journal CSV needs memo or glosa for movement glosa".into());
     }
@@ -444,6 +445,9 @@ fn load_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let voucher_date = row.get(date).ok_or("missing voucher date")?;
         if !comprobantes::valid_date(voucher_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());

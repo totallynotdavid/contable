@@ -409,6 +409,7 @@ fn load_movements(
     let due_date = optional_column(&headers, "due_date");
     let movement_glosa =
         optional_column(&headers, "memo").or_else(|| optional_column(&headers, "glosa"));
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     if selection.glosa_mode == "movimiento" && movement_glosa.is_none() {
         return Err("journal CSV needs memo or glosa for movement glosa".into());
     }
@@ -421,6 +422,9 @@ fn load_movements(
             return Err(
                 format!("row {row_number}: journal row has the wrong number of columns").into(),
             );
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
         }
         let account_code = row[account].trim();
         let account_info = accounts

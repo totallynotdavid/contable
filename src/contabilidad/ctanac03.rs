@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, comprobantes},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -429,10 +429,14 @@ fn load_movements(
     }
     let annex_start = (selection.annex_start != "-").then_some(selection.annex_start);
     let annex_end = (selection.annex_end != "-").then_some(selection.annex_end);
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let row_date = row.get(date).ok_or("missing voucher date")?;
         if row_date < selection.date_start || row_date > selection.date_end {
             continue;
