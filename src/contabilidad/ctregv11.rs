@@ -317,9 +317,16 @@ fn make_register_row(
         .iter()
         .find(|row| row[0] == document_type)
         .ok_or_else(|| format!("sales document type {document_type} is not configured"))?;
-    if document[1] != "D" {
-        return Err(format!("CTREGV11 currently supports debit-side sales documents only; {document_type} is configured as {}", document[1]).into());
-    }
+    let credit_side_document = match document[1].as_str() {
+        "D" => false,
+        "H" => true,
+        _ => {
+            return Err(format!(
+                "sales document type {document_type} has an invalid debit/credit setting"
+            )
+            .into());
+        }
+    };
 
     let subjournal_config = sales_subjournals
         .iter()
@@ -386,13 +393,14 @@ fn make_register_row(
         )
         .into());
     }
+    let expected_sales_side = if credit_side_document { "D" } else { "H" };
     let mut taxable_base = 0i128;
     let mut unaffected_base = 0i128;
     let mut export_base = 0i128;
     for (row, kind) in &sales_lines {
-        if &row[columns.side] != "H" {
+        if &row[columns.side] != expected_sales_side {
             return Err(format!(
-                "CTREGV11 currently supports credit-side sales lines only in {subjournal}/{voucher}"
+                "sales voucher {subjournal}/{voucher} sales account lines must be on the {expected_sales_side} side for document type {document_type}"
             )
             .into());
         }
@@ -458,10 +466,11 @@ fn make_register_row(
     if total <= 0 || total != expected_total {
         return Err(format!("sales voucher {subjournal}/{voucher} stored total does not match its persisted components").into());
     }
-    if &receivable[columns.side] != "D"
-        || amount(&receivable[columns.amount], "receivable amount")? != total
+    let expected_receivable_side = if credit_side_document { "H" } else { "D" };
+    if &receivable[columns.side] != expected_receivable_side
+        || nonnegative_amount(&receivable[columns.amount], "receivable amount")? != total
     {
-        return Err(format!("sales voucher {subjournal}/{voucher} receivable line does not match a debit-side invoice total").into());
+        return Err(format!("sales voucher {subjournal}/{voucher} receivable line does not match the {expected_receivable_side}-side document total").into());
     }
     let prefix = if currency == "MN" { "VT_MN" } else { "VT_US" };
     for (suffix, value) in [
@@ -475,14 +484,22 @@ fn make_register_row(
         ("EXPO", export_base),
         ("ICBPER", icbper),
     ] {
-        set(&mut result, &format!("{prefix}{suffix}"), &money(value))?;
+        set(
+            &mut result,
+            &format!("{prefix}{suffix}"),
+            &money(signed_amount(value, credit_side_document)?),
+        )?;
     }
     let discount_field = if currency == "MN" {
         "VT_MDESCT"
     } else {
         "VT_UDESCT"
     };
-    set(&mut result, discount_field, &money(discount))?;
+    set(
+        &mut result,
+        discount_field,
+        &money(signed_amount(discount, credit_side_document)?),
+    )?;
     set(&mut result, "VT_IGVPOR", metadata("sales_igv_rate"))?;
     set(&mut result, "VT_NOMBRE", metadata("sales_customer_name"))?;
     set(&mut result, "VT_RUC", metadata("sales_ruc"))?;
@@ -577,6 +594,16 @@ fn nonnegative_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> 
         return Err(format!("{label} cannot be negative").into());
     }
     Ok(amount)
+}
+
+fn signed_amount(value: i128, credit_side_document: bool) -> Result<i128, Box<dyn Error>> {
+    if credit_side_document {
+        value
+            .checked_neg()
+            .ok_or_else(|| Box::<dyn Error>::from("sales register amount overflow"))
+    } else {
+        Ok(value)
+    }
 }
 
 fn read_catalog(path: &Path, expected: &[&str]) -> Result<Vec<Vec<String>>, Box<dyn Error>> {

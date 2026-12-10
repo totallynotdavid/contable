@@ -2025,25 +2025,27 @@ contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
 ```
 
 This interim generator uses the persisted sales metadata, configured register
-column, and subjournal's external-sale flag. It supports debit-side taxable
-vouchers from ordinary subjournals, `EXONERADA` and `INAFECTA` lines from
-ordinary subjournals, and export vouchers from subjournals marked external. It
-writes those bases to `VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`, respectively. The
+column, and subjournal's external-sale flag. It supports D-side and H-side
+document configurations, taxable vouchers from ordinary subjournals,
+`EXONERADA` and `INAFECTA` lines from ordinary subjournals, and export vouchers
+from subjournals marked external. D-side documents require H-side sales lines
+and a D-side receivable line. H-side documents require D-side sales lines and
+an H-side receivable line; their register amounts are negative. It writes
+those bases to `VT_*AFEC`, `VT_*INAF`, and `VT_*EXPO`, respectively. The
 recovered archive combines `EXONERADA` and `INAFECTA` in `VT_*INAF`, so the
 source category cannot be distinguished in the archive or downstream PLE
 output. External export sales may use blank or `EXPORTACION` sales-account
 types. The generator writes amounts in each voucher's native currency and
 leaves converted currency fields blank. `N` disables base recalculation; the
 manual's recalculation formula and centavos adjustment are not implemented.
-Credit notes remain unsupported. The register column must fit the recovered
-one-character `VT_COLUM` field. The sales document number is split at `-`;
-without one, the first three characters are treated as its series. This series
-rule is provisional for sales input. Pass `states.csv` to match the recovered
-generator's finalized-voucher filter. The command then includes only
-`status=F` vouchers whose date matches the status row, and verifies each
-finalized hash and currency balance. A sales voucher without a matching status
-row is an error. The status file is required, so pending vouchers are always
-excluded.
+The register column must fit the recovered one-character `VT_COLUM` field.
+The sales document number is split at `-`; without one, the first three
+characters are treated as its series. This series rule is provisional for
+sales input. Pass `states.csv` to match the recovered generator's
+finalized-voucher filter. The command then includes only `status=F` vouchers
+whose date matches the status row, and verifies each finalized hash and
+currency balance. A sales voucher without a matching status row is an error.
+The status file is required, so pending vouchers are always excluded.
 
 Consult and modify an already generated monthly sales register with CTREGV12:
 
@@ -2063,15 +2065,20 @@ matching the recovered CTREGV12 index. Keep the generated source until the new
 CSV is reviewed. The manual says that generating the month again replaces its
 manual edits (§7.6.3, pp.279–280).
 
-CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. The command
-does not yet handle currency conversion, base recalculation, or credit
-documents. It maps `EXONERADA` and `INAFECTA` lines from ordinary subjournals to
-`VT_*INAF`; the recovered archive field and report column combine these
-categories, so their source distinction is lost. The manual identifies
-external-sale subjournals as exports, whose persisted base maps to `VT_*EXPO`.
-It copies persisted ICBPER into the selected currency's `VT_MNICBPER` or
-`VT_USICBPER` field and checks that amount in the stored voucher total; journals
-without `sales_icbper_amount` continue to emit zero. CTREGV11 does not calculate
+CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata. It uses the
+configured document side to validate voucher lines: D-side documents require
+H-side sales lines and a D-side receivable line; H-side documents require
+D-side sales lines and an H-side receivable line. It writes H-side document
+amounts as negative values, following the recovered accumulator's
+debit/credit treatment. Populated archive output has not been compared. The
+command does not yet handle currency conversion or base recalculation. It maps
+`EXONERADA` and `INAFECTA` lines from ordinary subjournals to `VT_*INAF`; the
+recovered archive field and report column combine these categories, so their
+source distinction is lost. The manual identifies external-sale subjournals
+as exports, whose persisted base maps to `VT_*EXPO`. It copies persisted ICBPER
+into the selected currency's `VT_MNICBPER` or `VT_USICBPER` field and checks
+that amount in the stored voucher total; journals without
+`sales_icbper_amount` continue to emit zero. CTREGV11 does not calculate
 ICBPER. Other original amount mappings, archive row selection, and exact output
 parity remain unverified.
 
