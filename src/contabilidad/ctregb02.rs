@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, comprobantes, consolidacion, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -413,10 +413,14 @@ fn read_journal(
     let currency = column(&headers, "currency")?;
     let amount = column(&headers, "amount")?;
     let month_end = month_end(selection.month)?;
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let movement_date = row.get(date).unwrap_or_default();
         if !comprobantes::valid_date(movement_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());

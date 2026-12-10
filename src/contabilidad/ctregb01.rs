@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, consolidacion},
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
 use time::OffsetDateTime;
@@ -266,9 +266,13 @@ fn select_movements(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let movement_glosa = optional_column(&headers, "memo")?;
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         let movement_date = &row[date];
         if !comprobantes::valid_date(movement_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
