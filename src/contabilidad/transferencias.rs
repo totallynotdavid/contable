@@ -333,6 +333,7 @@ pub(crate) fn posting_rows(
     transfer_data: &[u8],
     cost_center_data: Option<&[u8]>,
     account_data: &[u8],
+    distribution_enabled: bool,
 ) -> Result<Vec<csv::StringRecord>, Box<dyn Error>> {
     let centers = cost_center_data.ok_or("cost-center transfers require a cost-center catalog")?;
     let transfers = parse(transfer_data)?;
@@ -437,7 +438,7 @@ pub(crate) fn posting_rows(
             debit_fields[account] = configuration.debit_account.clone();
             debit_fields[side] = scaled_sides.0.to_owned();
             debit_fields[amount] = money(transfer_amount);
-            if !configuration.legacy_tt_cosdis.trim().is_empty() {
+            if distribution_enabled && !configuration.legacy_tt_cosdis.trim().is_empty() {
                 debit_fields[center] = configuration.legacy_tt_cosdis.clone();
             }
             debit_fields[sequence] = sequence_value.to_string();
@@ -446,7 +447,7 @@ pub(crate) fn posting_rows(
             credit_fields[account] = configuration.credit_account.clone();
             credit_fields[side] = scaled_sides.1.to_owned();
             credit_fields[amount] = money(transfer_amount);
-            if !configuration.legacy_tt_cosdis.trim().is_empty() {
+            if distribution_enabled && !configuration.legacy_tt_cosdis.trim().is_empty() {
                 credit_fields[center] = configuration.legacy_tt_cosdis.clone();
             }
             credit_fields[sequence] = credit_sequence.to_string();

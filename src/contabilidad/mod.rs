@@ -205,6 +205,7 @@ mod libro_inventarios_auxiliares;
 pub mod libro_mayor;
 pub mod libro_mayor_bimoneda;
 pub mod numeracion_comprobantes;
+pub mod parametros_generales;
 pub mod parametros_ventas;
 pub(crate) mod pdb;
 pub mod periodos;
