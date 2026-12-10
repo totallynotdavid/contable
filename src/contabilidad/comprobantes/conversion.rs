@@ -4,6 +4,7 @@ use crate::{
 };
 use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 
+#[derive(Clone, Copy)]
 pub enum TipoConversion<'a> {
     Diaria {
         tasas: &'a Path,
@@ -175,9 +176,6 @@ pub(crate) fn convertir_bytes(
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
         let source = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        if source == 0 {
-            return Err(format!("row {}: amount must be nonzero", index + 2).into());
-        }
         let converted = convert_amount(source, rate, moneda_origen)
             .map_err(|error| format!("row {}: {error}", index + 2))?;
         let (mn, us) = match moneda_origen {
@@ -295,6 +293,13 @@ fn resolve_voucher_rate(
     };
     let units = tipo_cambio::rate_units(&metadata.rate)?;
     Ok((units, metadata))
+}
+
+pub(crate) fn resolved_rate_units(
+    voucher_date: &str,
+    tipo: &TipoConversion<'_>,
+) -> Result<i128, Box<dyn Error>> {
+    resolve_voucher_rate(voucher_date, *tipo).map(|(rate, _)| rate)
 }
 
 fn rate_fecha_value(tasas: &Path, fecha: &str, seleccion: &str) -> Result<String, Box<dyn Error>> {
@@ -478,13 +483,6 @@ pub fn convertir_detalle_con_moneda(
             } else {
                 (us, mn)
             };
-            if source == 0 {
-                return Err(format!(
-                    "row {}: conversion requires a nonzero {moneda_origen} amount",
-                    index + 2
-                )
-                .into());
-            }
             if target != 0 {
                 let target_field = if moneda_origen == "MN" {
                     "us_amount"
@@ -632,6 +630,19 @@ pub(crate) fn convert_amount(
     round_ratio(numerator, denominator)
 }
 
+pub(crate) fn minimum_mn_to_us(minimum_mn: i128, rate: i128) -> Result<i128, &'static str> {
+    if minimum_mn < 0 {
+        return Err("minimum cannot be negative");
+    }
+    if rate <= 0 {
+        return Err("exchange rate must be positive");
+    }
+    let numerator = minimum_mn
+        .checked_mul(tipo_cambio::RATE_SCALE)
+        .ok_or("amount overflow")?;
+    round_ratio_to_even(numerator, rate)
+}
+
 fn round_ratio(numerator: i128, denominator: i128) -> Result<i128, &'static str> {
     let absolute = numerator.checked_abs().ok_or("amount overflow")?;
     let rounded_up = denominator / 2 + denominator % 2;
@@ -644,5 +655,20 @@ fn round_ratio(numerator: i128, denominator: i128) -> Result<i128, &'static str>
         result.checked_neg().ok_or("amount overflow")
     } else {
         Ok(result)
+    }
+}
+
+fn round_ratio_to_even(numerator: i128, denominator: i128) -> Result<i128, &'static str> {
+    if numerator < 0 || denominator <= 0 {
+        return Err("amount and denominator must be nonnegative and positive, respectively");
+    }
+    let quotient = numerator / denominator;
+    let remainder = numerator % denominator;
+    let round_up = remainder > denominator - remainder
+        || (remainder == denominator - remainder && quotient % 2 == 1);
+    if round_up {
+        quotient.checked_add(1).ok_or("amount overflow")
+    } else {
+        Ok(quotient)
     }
 }

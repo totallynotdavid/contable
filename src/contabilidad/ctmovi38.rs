@@ -116,6 +116,10 @@ pub fn generar(
         &header["custom_rate"],
         rates_path,
     )?;
+    let conversion_rate = conversion
+        .as_ref()
+        .map(|tipo| comprobantes::conversion::resolved_rate_units(&header["date"], tipo))
+        .transpose()?;
     let selected = read_selection(selected_path)?;
     let parts = read_parts(parts_path)?;
     let selected_lines = select_parts(
@@ -151,6 +155,7 @@ pub fn generar(
         details,
         general_tables_path,
         general_settings_path,
+        conversion_rate,
         &mut generated,
     )?;
     let mut referenced = Vec::new();

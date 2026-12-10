@@ -291,6 +291,15 @@ fn generar_modo(
         &header["custom_rate"],
         rates_path,
     )?;
+    let conversion_rate = conversion
+        .as_ref()
+        .map(|tipo| {
+            crate::contabilidad::comprobantes::conversion::resolved_rate_units(
+                &header["date"],
+                tipo,
+            )
+        })
+        .transpose()?;
     let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
     let general_table_codes = general_tables_path
         .map(fs::read)
@@ -316,6 +325,7 @@ fn generar_modo(
         module_name,
         general_table_codes.as_ref(),
         general_settings_path,
+        conversion_rate,
         &mut generated,
     )?;
     if let Some(conversion) = conversion {
@@ -390,6 +400,7 @@ pub(crate) fn generar_desde_datos(
     details: Vec<Row>,
     general_tables_path: Option<&Path>,
     general_settings_path: Option<&Path>,
+    conversion_rate: Option<i128>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let general_table_codes = general_tables_path
@@ -415,6 +426,7 @@ pub(crate) fn generar_desde_datos(
         "ctmovi38",
         general_table_codes.as_ref(),
         general_settings_path,
+        conversion_rate,
         out,
     )
 }
@@ -437,6 +449,7 @@ fn generar_modo_con_entradas(
     module_name: &str,
     general_table_codes: Option<&tablas_generales::CodeCatalog>,
     general_settings_path: Option<&Path>,
+    conversion_rate: Option<i128>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
@@ -671,15 +684,26 @@ fn generar_modo_con_entradas(
     if header["deduction_number"].chars().count() > 20 {
         return Err("deduction_number cannot exceed twenty characters".into());
     }
-    if deduction_amount > total {
-        return Err("deduction_amount cannot exceed total_amount".into());
+    if !header["deduction_number"].is_empty() && header["deduction_date"].is_empty() {
+        return Err("deduction_date is required when deduction_number is supplied".into());
     }
-    let detraction_minimum = if settings["detraction_minimum"].is_empty() {
+    let detraction_minimum_mn = if settings["detraction_minimum"].is_empty() {
         0
     } else {
         cents(&settings["detraction_minimum"])?
     };
-    let post_detraction = deduction_amount > 0 && deduction_amount >= detraction_minimum && igv > 0;
+    let detraction_minimum = if currency == "US"
+        && detraction_minimum_mn > 0
+        && !header["deduction_number"].is_empty()
+    {
+        let rate = conversion_rate
+            .ok_or("US-currency detraction threshold requires a resolved exchange rate")?;
+        comprobantes::conversion::minimum_mn_to_us(detraction_minimum_mn, rate)?
+    } else {
+        detraction_minimum_mn
+    };
+    let post_detraction =
+        !header["deduction_number"].is_empty() && total > detraction_minimum && igv > 0;
     let detraction_amount = if post_detraction {
         if settings["detraction_account"].is_empty() {
             return Err("configure the detraction account before posting a detraction".into());
@@ -690,9 +714,6 @@ fn generar_modo_con_entradas(
             return Err(
                 "configure detraction document DR in Table 06 before posting a detraction".into(),
             );
-        }
-        if header["deduction_date"].is_empty() {
-            return Err("deduction_date is required when a detraction is posted".into());
         }
         deduction_amount
     } else {
@@ -756,33 +777,29 @@ fn generar_modo_con_entradas(
             "ISC",
         ));
     }
-    let payable_amount = if detraction_amount == 0 {
-        total
-    } else if payable_side == "H" {
-        total
-            .checked_sub(detraction_amount)
-            .ok_or("detraction exceeds payable amount")?
-    } else {
-        total
-            .checked_add(detraction_amount)
-            .ok_or("payable amount overflow")?
-    };
-    if payable_amount > 0 {
+    if total > 0 {
         generated.push((
             payable_account.as_str(),
             payable_side,
-            payable_amount,
+            total,
             "",
             "PROVISION",
         ));
     }
-    if detraction_amount > 0 {
+    if post_detraction {
         generated.push((
             settings["detraction_account"].as_str(),
             "H",
             detraction_amount,
             "",
             "DETRACCION",
+        ));
+        generated.push((
+            payable_account.as_str(),
+            "D",
+            detraction_amount,
+            "",
+            "DETRACCION_OFFSET",
         ));
     }
 
@@ -804,6 +821,19 @@ fn generar_modo_con_entradas(
                 header["deduction_number"].clone(),
             );
             fields.insert("document_date".to_owned(), header["deduction_date"].clone());
+            if account_settings
+                .get(account)
+                .is_some_and(|account| account.annex_type == "P")
+            {
+                fields.insert("annex".to_owned(), provider.clone());
+            }
+        } else if label == "DETRACCION_OFFSET" {
+            fields.insert("document_type".to_owned(), header["document_type"].clone());
+            fields.insert(
+                "document_number".to_owned(),
+                header["document_number"].clone(),
+            );
+            fields.insert("document_date".to_owned(), header["document_date"].clone());
             if account_settings
                 .get(account)
                 .is_some_and(|account| account.annex_type == "P")
