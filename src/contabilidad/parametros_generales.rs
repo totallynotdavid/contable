@@ -71,8 +71,7 @@ fn active_setting<'a>(
 
 pub fn habilitado(path: &Path, key: &str) -> Result<bool, Box<dyn Error>> {
     let table = read(path)?;
-    Ok(active_setting(&table, key)?
-        .is_some_and(|row| row[table.value].trim_start().starts_with('S')))
+    Ok(active_setting(&table, key)?.is_some_and(|row| row[table.value].trim() == "S"))
 }
 
 pub fn listar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
