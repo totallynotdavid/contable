@@ -10,11 +10,12 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 17] = [
+const HEADERS: [&str; 18] = [
     "record_type",
     "area",
     "area_name",
     "date",
+    "document_date",
     "subjournal",
     "voucher",
     "account",
@@ -68,6 +69,7 @@ struct Movement {
     area: String,
     area_name: String,
     date: String,
+    document_date: String,
     subjournal: String,
     voucher: String,
     account: String,
@@ -209,6 +211,7 @@ fn select_movements(
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
+    let document_date = column(&headers, "document_date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
@@ -230,7 +233,11 @@ fn select_movements(
         if !comprobantes::valid_date(row_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
         }
-        if row_date < selection.date_start || row_date > selection.date_end {
+        let row_document_date = &row[document_date];
+        if !comprobantes::valid_date(row_document_date) {
+            return Err(format!("row {row_number}: invalid document date").into());
+        }
+        if row_document_date < selection.date_start || row_document_date > selection.date_end {
             continue;
         }
         let row_currency = &row[currency];
@@ -270,6 +277,7 @@ fn select_movements(
             area: area_code.to_owned(),
             area_name: area_name.clone(),
             date: row_date.to_owned(),
+            document_date: row_document_date.to_owned(),
             subjournal: row[subjournal].to_owned(),
             voucher: row[voucher].to_owned(),
             account: account_code.to_owned(),
@@ -317,10 +325,10 @@ fn write_report(
     let mut criteria = vec![String::new(); HEADERS.len()];
     criteria[0] = "criteria".to_owned();
     criteria[12] = "partial".to_owned();
-    criteria[13] = selection.date_start.to_owned();
-    criteria[14] = selection.date_end.to_owned();
-    criteria[15] = selection.currency.to_owned();
-    criteria[16] = selection.glosa.to_owned();
+    criteria[14] = selection.date_start.to_owned();
+    criteria[15] = selection.date_end.to_owned();
+    criteria[16] = selection.currency.to_owned();
+    criteria[17] = selection.glosa.to_owned();
     writer.write_record(criteria)?;
 
     let mut area_totals = BTreeMap::<(String, String), Totals>::new();
@@ -336,6 +344,7 @@ fn write_report(
             &movement.area,
             &movement.area_name,
             &movement.date,
+            &movement.document_date,
             &movement.subjournal,
             &movement.voucher,
             &movement.account,
@@ -363,6 +372,7 @@ fn write_report(
             "",
             "",
             "",
+            "",
             &money(totals.debit),
             &money(totals.credit),
             "partial",
@@ -374,6 +384,7 @@ fn write_report(
     }
     writer.write_record([
         "grand_total",
+        "",
         "",
         "",
         "",
