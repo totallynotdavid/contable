@@ -84,7 +84,7 @@ fn accumulate(
         .collect::<BTreeMap<_, _>>();
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let document_date = column(&headers, "document_date")?;
     let area = column(&headers, "area")?;
     let row_currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
@@ -101,9 +101,9 @@ fn accumulate(
         if !area_accounts.contains(&row[account]) {
             continue;
         }
-        let row_date = &row[date];
+        let row_date = &row[document_date];
         if !comprobantes::valid_date(row_date) {
-            return Err(format!("row {row_number}: invalid voucher date").into());
+            return Err(format!("row {row_number}: invalid document date").into());
         }
         let row_year = &row_date[..4];
         let row_month = row_date[5..7].parse::<u8>()?;
