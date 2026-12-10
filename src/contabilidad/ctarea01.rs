@@ -51,27 +51,16 @@ impl Totals {
 pub fn emitir(
     journal: &Path,
     area_path: &Path,
-    accounts_path: Option<&Path>,
+    accounts_path: &Path,
     selection: Selection<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
     let area_names = areas::load(&fs::read(area_path)?)?;
-    let area_accounts = if let Some(accounts_path) = accounts_path {
-        let data = fs::read(accounts_path)?;
-        Some(
-            plan_de_cuentas::load_area_account_codes(&data)?
-                .ok_or("accounts CSV must include requires_area")?,
-        )
-    } else {
-        None
-    };
-    let totals = accumulate(
-        &fs::read(journal)?,
-        &area_names,
-        area_accounts.as_ref(),
-        &selection,
-    )?;
+    let account_data = fs::read(accounts_path)?;
+    let area_accounts = plan_de_cuentas::load_area_account_codes(&account_data)?
+        .ok_or("accounts CSV must include requires_area")?;
+    let totals = accumulate(&fs::read(journal)?, &area_names, &area_accounts, &selection)?;
     write_report(out, &area_names, &totals, &selection)
 }
 
@@ -93,7 +82,7 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
 fn accumulate(
     journal: &[u8],
     area_names: &BTreeMap<String, String>,
-    area_accounts: Option<&HashSet<String>>,
+    area_accounts: &HashSet<String>,
     selection: &Selection<'_>,
 ) -> Result<BTreeMap<String, Totals>, Box<dyn Error>> {
     let mut totals = area_names
@@ -102,15 +91,9 @@ fn accumulate(
         .collect::<BTreeMap<_, _>>();
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
-    let document_date = headers.iter().position(|header| header == "document_date");
-    let date = match document_date {
-        Some(column) => column,
-        None => column(&headers, "date")?,
-    };
+    let date = column(&headers, "document_date")?;
     let area = column(&headers, "area")?;
-    let account = area_accounts
-        .map(|_| column(&headers, "account"))
-        .transpose()?;
+    let account = column(&headers, "account")?;
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
@@ -122,8 +105,11 @@ fn accumulate(
         if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
             continue;
         }
+        if !area_accounts.contains(&row[account]) {
+            continue;
+        }
         let row_date = &row[date];
-        if row_date.is_empty() && document_date.is_some() {
+        if row_date.is_empty() {
             continue;
         }
         if !comprobantes::valid_date(row_date) {
@@ -138,11 +124,6 @@ fn accumulate(
         }
         if row_currency != selection.currency {
             continue;
-        }
-        if let (Some(account_column), Some(area_accounts)) = (account, area_accounts) {
-            if !area_accounts.contains(&row[account_column]) {
-                continue;
-            }
         }
         let area_code = &row[area];
         if area_code.is_empty() {

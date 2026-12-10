@@ -3483,11 +3483,10 @@ fn emitir_ctcost41(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctarea01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let accounts = (args.len() == 9).then(|| Path::new(&args[8]));
     contabilidad::ctarea01::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
-        accounts,
+        Path::new(&args[8]),
         contabilidad::ctarea01::Selection {
             date_start: &args[4].to_string_lossy(),
             date_end: &args[5].to_string_lossy(),
@@ -9176,9 +9175,7 @@ fn main() {
         emitir_ctcost35(&args)
     } else if args.len() == 15 && args[1] == "ctcost41" {
         emitir_ctcost41(&args)
-    } else if (args.len() == 7 || (args.len() == 9 && args[7] == "--accounts"))
-        && args[1] == "ctarea01"
-    {
+    } else if args.len() == 9 && args[1] == "ctarea01" && args[7] == "--accounts" {
         emitir_ctarea01(&args)
     } else if args.len() == 10 && args[1] == "ctarea02" {
         emitir_ctarea02(&args)
@@ -9995,7 +9992,7 @@ fn main() {
             "       contable areas modificar AREAS.csv CODE NAME | contable areas eliminar AREAS.csv JOURNAL.csv CODE"
         );
         eprintln!(
-            "       contable ctarea01 JOURNAL AREAS DATE_START DATE_END MN|US [--accounts ACCOUNTS.csv]"
+            "       contable ctarea01 JOURNAL AREAS DATE_START DATE_END MN|US --accounts ACCOUNTS.csv"
         );
         eprintln!(
             "       contable ctarea02 JOURNAL ACCOUNTS AREAS STATES|- DATE_START DATE_END MN|US principal|movimientos|ambas"
