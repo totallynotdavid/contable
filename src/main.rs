@@ -7,7 +7,7 @@ mod vouchers;
 use std::{
     env, fs,
     io::{self, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 fn inventory(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn std::error::Error>> {
@@ -4125,25 +4125,64 @@ const PARAMETROS_GENERALES_USAGE: &str = "contable parametros-generales listar G
 
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
 
+struct PurchaseOptions {
+    rates: Option<PathBuf>,
+    general_tables: Option<PathBuf>,
+    system_settings: Option<PathBuf>,
+}
+
+fn purchase_options(
+    args: &[std::ffi::OsString],
+    start: usize,
+) -> Result<PurchaseOptions, Box<dyn std::error::Error>> {
+    let mut positional = Vec::new();
+    let mut system_settings = None;
+    let mut index = start;
+    while index < args.len() {
+        if args[index] == "--system-settings" {
+            if system_settings.is_some() {
+                return Err("--system-settings may be supplied only once".into());
+            }
+            let path = args
+                .get(index + 1)
+                .filter(|path| !path.to_string_lossy().starts_with("--"))
+                .ok_or("--system-settings requires a raw CTG.csv path")?;
+            system_settings = Some(PathBuf::from(path));
+            index += 2;
+        } else {
+            if args[index].to_string_lossy().starts_with("--") {
+                return Err(
+                    format!("unknown purchase option {}", args[index].to_string_lossy()).into(),
+                );
+            }
+            positional.push(PathBuf::from(&args[index]));
+            if positional.len() > 2 {
+                return Err("purchase commands accept at most rates and general-table CSVs".into());
+            }
+            index += 1;
+        }
+    }
+    let optional_path = |index: usize| {
+        positional
+            .get(index)
+            .filter(|path| path.as_path() != Path::new("-"))
+            .cloned()
+    };
+    Ok(PurchaseOptions {
+        rates: optional_path(0),
+        general_tables: optional_path(1),
+        system_settings,
+    })
+}
+
 fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi09;
     match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count)
-            if command == "generar-provision" && matches!(count, 16 | 17 | 18) =>
-        {
-            let rates = args.get(16).map(|value| value.to_string_lossy());
-            let rates_path = rates
-                .as_deref()
-                .filter(|value| *value != "-")
-                .map(Path::new);
-            let tables = args.get(17).map(|value| value.to_string_lossy());
-            let general_tables_path = tables
-                .as_deref()
-                .filter(|value| *value != "-")
-                .map(Path::new);
+        (Some(command), count) if command == "generar-provision" && (16..=20).contains(&count) => {
+            let options = purchase_options(args, 16)?;
             ctmovi09::generar_con_conversion(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -4158,8 +4197,9 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[13]),
                 Path::new(&args[14]),
                 Path::new(&args[15]),
-                rates_path,
-                general_tables_path,
+                options.rates.as_deref(),
+                options.general_tables.as_deref(),
+                options.system_settings.as_deref(),
                 io::stdout().lock(),
             )
         }
@@ -4167,7 +4207,7 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-]";
+const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
 
 fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi38;
@@ -4175,17 +4215,8 @@ fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi38::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count) if command == "generar" && matches!(count, 19 | 20 | 21) => {
-            let rates = args.get(19).map(|value| value.to_string_lossy());
-            let rates_path = rates
-                .as_deref()
-                .filter(|value| *value != "-")
-                .map(Path::new);
-            let tables = args.get(20).map(|value| value.to_string_lossy());
-            let general_tables_path = tables
-                .as_deref()
-                .filter(|value| *value != "-")
-                .map(Path::new);
+        (Some(command), count) if command == "generar" && (19..=23).contains(&count) => {
+            let options = purchase_options(args, 19)?;
             ctmovi38::generar(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -4201,8 +4232,9 @@ fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[14]),
                 Path::new(&args[15]),
                 Path::new(&args[16]),
-                rates_path,
-                general_tables_path,
+                options.rates.as_deref(),
+                options.general_tables.as_deref(),
+                options.system_settings.as_deref(),
                 &args[17].to_string_lossy(),
                 &args[18].to_string_lossy(),
                 io::stdout().lock(),
@@ -4212,7 +4244,7 @@ fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-]";
+const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
 
 const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
 const CTMOVI28_USAGE: &str = "contable ctmovi28 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
@@ -4224,17 +4256,8 @@ fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovf09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count) if command == "generar" && matches!(count, 16 | 17 | 18) => {
-            let rates = args.get(16).map(|value| value.to_string_lossy());
-            let rates_path = rates
-                .as_deref()
-                .filter(|value| *value != "-")
-                .map(Path::new);
-            let tables = args.get(17).map(|value| value.to_string_lossy());
-            let general_tables_path = tables
-                .as_deref()
-                .filter(|value| *value != "-")
-                .map(Path::new);
+        (Some(command), count) if command == "generar" && (16..=20).contains(&count) => {
+            let options = purchase_options(args, 16)?;
             ctmovf09::generar(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -4249,8 +4272,9 @@ fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[13]),
                 Path::new(&args[14]),
                 Path::new(&args[15]),
-                rates_path,
-                general_tables_path,
+                options.rates.as_deref(),
+                options.general_tables.as_deref(),
+                options.system_settings.as_deref(),
                 io::stdout().lock(),
             )
         }
@@ -4258,7 +4282,7 @@ fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTMOVF09_USAGE: &str = "contable ctmovf09 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-]";
+const CTMOVF09_USAGE: &str = "contable ctmovf09 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
 
 fn ejecutar_ctmovi45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi45;
