@@ -744,9 +744,11 @@ records through December, checks configured closing vouchers before sequence
 continuity, and requires an open target month. It rejects nonzero closing
 balances on accounts outside the balance types `A` and `P`. Its `generar`
 command emits registration templates from finalized balance-account rows
-grouped by account and journal detail fields. Separate MN or US vouchers and
-one combined bimonetary voucher are supported; the currencies balance
-independently.
+grouped by configured balance level: account, account plus annex, or account
+plus annex and document identity. Required posting controls remain grouping
+dimensions. Conflicting optional journal fields are blanked within a group.
+Separate MN or US vouchers and one combined bimonetary voucher are supported;
+the currencies balance independently.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.

@@ -19,8 +19,13 @@ struct PeriodoApertura {
 struct SaldosApertura {
     headers: csv::StringRecord,
     detail_fields: Vec<(String, usize)>,
-    balances: BTreeMap<Vec<String>, [i128; 2]>,
+    balances: BTreeMap<Vec<String>, SaldoApertura>,
     totals: [i128; 2],
+}
+
+struct SaldoApertura {
+    currencies: [i128; 2],
+    details: Vec<Option<String>>,
 }
 
 pub fn validar(
@@ -225,7 +230,7 @@ fn calcular_saldos_de_apertura(
             .then_some((name.to_owned(), index))
         })
         .collect();
-    let mut balances = BTreeMap::<Vec<String>, [i128; 2]>::new();
+    let mut balances = BTreeMap::<Vec<String>, SaldoApertura>::new();
     let mut totals = [0i128; 2];
     let both_currencies = currency == "AMBAS";
     for row in reader.records() {
@@ -246,18 +251,31 @@ fn calcular_saldos_de_apertura(
         if !matches!(settings.kind.as_str(), "A" | "P") {
             continue;
         }
+        let group_fields = campos_de_saldo(&headers, settings, account_code)?;
         let amount = cents(&row[amount])?;
         let signed = match &row[side] {
             "D" | "+" => amount,
             "H" | "-" => amount.checked_neg().ok_or("opening balance overflow")?,
             _ => return Err("invalid debit/credit side".into()),
         };
-        let key: Vec<_> = detail_fields
+        let key: Vec<_> = group_fields
             .iter()
-            .map(|(_, index)| row[*index].to_owned())
+            .map(|index| row[*index].to_owned())
             .collect();
-        let balance = &mut balances.entry(key).or_default()[currency_index];
-        *balance = balance
+        let balance = balances.entry(key).or_insert_with(|| SaldoApertura {
+            currencies: [0; 2],
+            details: detail_fields
+                .iter()
+                .map(|(_, index)| Some(row[*index].to_owned()))
+                .collect(),
+        });
+        for (value, (_, index)) in balance.details.iter_mut().zip(&detail_fields) {
+            if value.as_deref() != Some(&row[*index]) {
+                *value = None;
+            }
+        }
+        let currency_balance = &mut balance.currencies[currency_index];
+        *currency_balance = currency_balance
             .checked_add(signed)
             .ok_or("opening balance overflow")?;
         totals[currency_index] = totals[currency_index]
@@ -289,9 +307,9 @@ fn escribir_plantilla(
         }
     }
     if !saldos.balances.values().any(|balances| {
-        [(0, "MN"), (1, "US")]
-            .iter()
-            .any(|(index, code)| includes_currency(currency, code) && balances[*index] != 0)
+        [(0, "MN"), (1, "US")].iter().any(|(index, code)| {
+            includes_currency(currency, code) && balances.currencies[*index] != 0
+        })
     }) {
         return Err(format!("no opening balances for {currency}").into());
     }
@@ -314,14 +332,14 @@ fn escribir_plantilla(
         }
     }
     let mut output_rows = Vec::new();
-    for (key, balances) in &saldos.balances {
+    for balances in saldos.balances.values() {
         let mn_balance = if includes_currency(currency, "MN") {
-            balances[0]
+            balances.currencies[0]
         } else {
             0
         };
         let us_balance = if includes_currency(currency, "US") {
-            balances[1]
+            balances.currencies[1]
         } else {
             0
         };
@@ -358,7 +376,7 @@ fn escribir_plantilla(
                             let position = grouped_positions
                                 .get(field)
                                 .ok_or_else(|| format!("unsupported opening field {field}"))?;
-                            key[*position].clone()
+                            balances.details[*position].clone().unwrap_or_default()
                         }
                     })
                 })
@@ -374,6 +392,58 @@ fn escribir_plantilla(
     }
     writer.flush()?;
     Ok(())
+}
+
+fn campos_de_saldo(
+    headers: &csv::StringRecord,
+    settings: &plan_de_cuentas::AccountSettings,
+    account: &str,
+) -> Result<Vec<usize>, Box<dyn Error>> {
+    let mut fields = vec![column(headers, "account")?];
+    let mut add = |name: &str| -> Result<(), Box<dyn Error>> {
+        let index = column(headers, name)
+            .map_err(|_| format!("account {account} requires journal field {name}"))?;
+        if !fields.contains(&index) {
+            fields.push(index);
+        }
+        Ok(())
+    };
+
+    match settings.balance_level.as_str() {
+        "" | "1" => {}
+        "2" => add("annex")?,
+        "3" => {
+            add("annex")?;
+            add("document_type")?;
+            add("document_number")?;
+        }
+        level => {
+            return Err(format!("account {account} has unsupported balance level {level}").into());
+        }
+    }
+    if settings.requires_cost_center {
+        add("cost_center")?;
+    }
+    if settings.requires_area == "S" {
+        add("area")?;
+    }
+    if settings.requires_document_reference == "S" {
+        add("document_type")?;
+        add("document_number")?;
+        add("document_date")?;
+    }
+    if settings.requires_due_date == "S" {
+        add("due_date")?;
+    }
+    if settings.requires_document_reference_2 == "S" {
+        add("document_reference_2_type")?;
+        add("document_reference_2_number")?;
+        add("document_reference_2_date")?;
+    }
+    if settings.requires_payment_method == "S" {
+        add("payment_method")?;
+    }
+    Ok(fields)
 }
 
 fn includes_currency(selection: &str, currency: &str) -> bool {
