@@ -850,9 +850,10 @@ The manual does not state the US conversion rule.
 Recovered `frmCTMOVI09` preserves the full payable line, then adds a detraction
 line and an offset line to the payable account. The detraction line uses the
 Table 53 `DETDOC` side except for invoice types `NA` and `PA`, which use debit.
-The offset uses the side opposite the invoice document side. The
-recovered handler carries the invoice reference onto the payable offset row;
-Contable does so only when the chart account requires document references.
+The offset uses the side opposite the invoice document side. Recovered
+`frmCTMOVI09` writes document references and due dates onto the payable,
+detraction, and offset rows. Contable preserves those values even when the
+chart account does not require them.
 Any detraction data requires Table 93 `PUDETRA=S`; without an
 active setting, the command rejects the entry. Pass the raw CTG export with
 `--system-settings`. Legacy parity remains partial because the manual and
