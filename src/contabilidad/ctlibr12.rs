@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{anexos, ctlibr11, cuentas_bancos, plan_de_cuentas},
-    vouchers::column,
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
@@ -187,11 +187,15 @@ fn load_enrichment(
     let reference_annex = optional_column(&headers, "reference_annex")?;
     let payee_name = optional_column(&headers, "payee_name")?;
     let payee_ruc = optional_column(&headers, "payee_ruc")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut enrichment = HashMap::<VoucherKey, Enrichment>::new();
 
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&record, deleted_column, row_number)? {
+            continue;
+        }
         let movement_date = record.get(date).unwrap_or_default();
         if movement_date.len() < 7 || &movement_date[..7] != month {
             continue;

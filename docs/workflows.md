@@ -7073,7 +7073,8 @@ journal memo. The two `S` or `N` flags select the extended company name and
 print date. Use `-` for the report date when print date is `N`. The final flag
 prints the optional contra-account summary when set to `S`. That summary adds
 non-class-10 lines once for each voucher that contains a selected cash
-movement.
+movement. Rows marked `_deleted=true` are excluded from opening balances,
+selected movements, and contra totals.
 
 This is a partial readable workpaper. To emit the SUNAT Format 1.1 PLE file,
 prepare one mapped row per movement:
@@ -7245,10 +7246,12 @@ those voucher fields. Use `-` for a missing catalog. The selected bank account
 supplies the bank name, financial-entity code, account
 number, currency, and class-10 ledger account. The command derives the opening
 balance from earlier journal entries, then reports the selected month's
-movements and running balance. `principal` uses the voucher description from
-the states CSV when its `description` column is present; `movimientos` uses the
-journal memo. Payment method and the optional `bank_reference` column come
-from the selected bank journal lines. Counterparty name and RUC come from
+movements and running balance. It excludes `_deleted=true` journal rows from
+balances, movements, and enrichment fields. `principal` uses the voucher
+description from the states CSV when its `description` column is present;
+`movimientos` uses the journal memo. Payment method and the optional
+`bank_reference` column come from the selected bank journal lines. Counterparty
+name and RUC come from
 annexes on the other voucher lines when the account chart identifies their
 annex type. Missing identity data stays blank; multiple identities are shown
 as `varios`.
