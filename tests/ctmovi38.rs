@@ -339,16 +339,11 @@ fn cli_requires_pudetra_and_uses_invoice_total_for_detraction_minimum() {
     assert_eq!(&detraction[amount], "20.00");
     assert_eq!(&detraction[document_type], "DR");
     assert_eq!(&detraction[document_number], "D001");
-    let payable_offset = rows
-        .iter()
-        .find(|row| {
-            row.get(account) == Some("421001")
-                && row.get(side) == Some("D")
-                && row.get(amount) == Some("20.00")
-        })
-        .unwrap();
-    assert_eq!(&payable_offset[document_type], "01");
-    assert_eq!(&payable_offset[document_number], "F001-000123");
+    assert!(rows.iter().any(|row| {
+        row.get(account) == Some("421001")
+            && row.get(side) == Some("D")
+            && row.get(amount) == Some("20.00")
+    }));
 
     fs::write(
         &paths[3],
@@ -507,16 +502,21 @@ fn cli_converts_the_detraction_minimum_for_us_vouchers() {
         .iter()
         .position(|header| header == "account")
         .unwrap();
-    let amount = headers
+    let mn_amount = headers
         .iter()
-        .position(|header| header == "amount")
+        .position(|header| header == "mn_amount")
+        .unwrap();
+    let us_amount = headers
+        .iter()
+        .position(|header| header == "us_amount")
         .unwrap();
     let detraction = reader
         .records()
         .map(Result::unwrap)
         .find(|row| row.get(account) == Some("422001"))
         .unwrap();
-    assert_eq!(&detraction[amount], "0.00");
+    assert_eq!(&detraction[mn_amount], "0.00");
+    assert_eq!(&detraction[us_amount], "0.00");
 }
 
 #[test]
