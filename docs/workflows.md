@@ -607,15 +607,20 @@ native account CSV for `copy`:
 ```sh
 mkdir -p ./data/AB ./data/AC
 contable ctcias preparar-plan companies.csv AB - > ./data/AB/accounts.csv
-contable ctcias preparar-plan companies.csv AC ./data/AB/accounts.csv > ./data/AC/accounts.csv
-contable ctcias migrar-anexos companies.csv AC ./data/AB/annexes.csv > ./data/AC/annexes.csv
+contable ctcias preparar-plan companies.csv AC ./data > ./data/AC/accounts.csv
+contable ctcias migrar-anexos companies.csv AC ./data > ./data/AC/annexes.csv
 contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 ```
 
 The `new` chart command assumes company `AB` uses `new` mode. The account-copy
-command assumes company `AC` uses `copy` mode with `chart_plan_source=AB`. The
-annex-copy command additionally assumes `migrate_annexes=S`; it validates and
-copies the native annex catalog. When `migrate_annexes=N`, do not run it.
+command assumes company `AC` uses `copy` mode with `chart_plan_source=AB`. It
+resolves `AB` through the company catalog and reads the owner's
+`<data-root>/<owner>/accounts.csv`; it does not accept an arbitrary chart path.
+The annex-copy command resolves the same configured source and reads its
+`annexes.csv`. It additionally assumes `migrate_annexes=S`, validates the
+native annex catalog, and copies it to standard output. When
+`migrate_annexes=N`, do not run it. Both commands reject a source route that
+resolves to the target company's own dataset.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
 the account, annex, and general-table catalogs. Its workspace layout is
