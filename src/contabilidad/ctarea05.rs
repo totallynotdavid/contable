@@ -31,7 +31,7 @@ struct Totals {
 
 pub fn emitir(
     journal: &Path,
-    accounts_path: Option<&Path>,
+    accounts_path: &Path,
     area_path: &Path,
     year: &str,
     month_limit: &str,
@@ -40,14 +40,12 @@ pub fn emitir(
 ) -> Result<(), Box<dyn Error>> {
     let month_limit = validate_selection(year, month_limit, currency)?;
     let area_names = areas::load(&fs::read(area_path)?)?;
-    let area_accounts = match accounts_path {
-        Some(path) => plan_de_cuentas::load_area_account_codes(&fs::read(path)?)?,
-        None => None,
-    };
+    let area_accounts = plan_de_cuentas::load_area_account_codes(&fs::read(accounts_path)?)?
+        .ok_or("accounts CSV must include requires_area")?;
     let totals = accumulate(
         &fs::read(journal)?,
         &area_names,
-        area_accounts.as_ref(),
+        &area_accounts,
         year,
         month_limit,
         currency,
@@ -75,7 +73,7 @@ fn validate_selection(year: &str, month: &str, currency: &str) -> Result<u8, Box
 fn accumulate(
     journal: &[u8],
     area_names: &BTreeMap<String, String>,
-    area_accounts: Option<&HashSet<String>>,
+    area_accounts: &HashSet<String>,
     year: &str,
     month_limit: u8,
     currency: &str,
@@ -89,9 +87,7 @@ fn accumulate(
     let date = column(&headers, "date")?;
     let area = column(&headers, "area")?;
     let row_currency = column(&headers, "currency")?;
-    let account = area_accounts
-        .map(|_| column(&headers, "account"))
-        .transpose()?;
+    let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
@@ -100,6 +96,9 @@ fn accumulate(
         let row = record?;
         let row_number = index + 2;
         if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
+        if !area_accounts.contains(&row[account]) {
             continue;
         }
         let row_date = &row[date];
@@ -111,12 +110,6 @@ fn accumulate(
         if row_year != year || row_month > month_limit || &row[row_currency] != currency {
             continue;
         }
-        if let (Some(area_accounts), Some(account_column)) = (area_accounts, account) {
-            if !area_accounts.contains(&row[account_column]) {
-                continue;
-            }
-        }
-
         let area_code = &row[area];
         if area_code.is_empty() {
             continue;
