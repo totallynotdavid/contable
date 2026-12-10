@@ -228,11 +228,12 @@ selection in the CSV. The formula for net changes, opening and closing
 balances, fiscal-year boundaries, legacy selection rules, and format-specific
 layouts remain unknown; the Typst output labels these results partial.
 
-CTAREA01 reports gross debit and credit movements by area. When supplied, the
-chart filters the journal to accounts whose `requires_area` setting is `S`,
-matching the recovered handler's `PVAREA=S` selection. The income/expense sign
-formula and screen behavior remain open. All CTAREA journal workpapers skip
-rows marked `_deleted=true`.
+CTAREA01 reports gross debit and credit movements by area. It requires the
+chart and filters the journal to accounts whose `requires_area` setting is
+`S`, matching the recovered handler's `PVAREA=S` selection. It also requires
+`document_date`, the native CSV field for recovered `DFECCOM2`. The
+income/expense sign formula and screen behavior remain open. All CTAREA journal
+workpapers skip rows marked `_deleted=true`.
 
 Summarize area movements for an inclusive date range:
 
@@ -244,13 +245,11 @@ typst compile --root / --input data=/path/to/area-summary.csv \
   reports/ctarea01.typ area-summary.pdf
 ```
 
-The report selects journal rows by `document_date` when the column exists,
-matching the recovered `DFECCOM2` filter; it falls back to `date` for simplified
-journals without that column. It skips unassigned-area rows and presents gross
-debit and credit totals for every configured area plus a grand total.
-The `--accounts` option restricts rows to chart accounts with
-`requires_area=S`, the CSV form of legacy `PVAREA=S`; omitting it keeps the prior
-unrestricted workpaper behavior. The report does not convert currencies or
+The report selects journal rows by `document_date`, matching the recovered
+`DFECCOM2` filter, and requires `--accounts` so it can restrict rows to chart
+accounts with `requires_area=S`, the CSV form of legacy `PVAREA=S`. It skips
+unassigned-area rows and presents gross debit and credit totals for every
+configured area plus a grand total. The report does not convert currencies or
 filter on consolidation status. The manual describes income and expense totals
 but does not specify their sign formula, so this workpaper keeps debit and
 credit separate and marks that gap in the output.

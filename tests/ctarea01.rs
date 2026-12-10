@@ -26,10 +26,11 @@ fn workdir() -> PathBuf {
 }
 
 #[test]
-fn summary_filters_journal_rows_by_date_and_currency_then_renders_typst() {
+fn summary_filters_by_document_date_area_setting_and_currency_then_renders_typst() {
     let directory = workdir();
     let journal = directory.join("journal.csv");
     let areas = directory.join("areas.csv");
+    let accounts = directory.join("accounts.csv");
     let report = directory.join("ctarea01.csv");
     let pdf = directory.join("ctarea01.pdf");
     fs::write(
@@ -43,14 +44,24 @@ fn summary_filters_journal_rows_by_date_and_currency_then_renders_typst() {
     )
     .unwrap();
     fs::write(
+        &accounts,
+        concat!(
+            "code,name,requires_area\n",
+            "6001,Area expense,S\n",
+            "6002,No area,N\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
         &journal,
         concat!(
-            "date,currency,area,side,amount\n",
-            "2025-01-02,MN,001,D,11.00\n",
-            "2025-01-03,MN,002,H,7.00\n",
-            "2025-01-04,US,001,D,50.00\n",
-            "2025-02-01,MN,003,D,9.00\n",
-            "2025-01-05,MN,,D,100.00\n",
+            "date,document_date,account,currency,area,side,amount\n",
+            "2024-12-31,2025-01-02,6001,MN,001,D,11.00\n",
+            "2025-01-03,2025-01-03,6001,MN,002,H,7.00\n",
+            "2025-01-04,2025-01-04,6001,US,001,D,50.00\n",
+            "2025-02-01,2025-02-01,6001,MN,003,D,9.00\n",
+            "2025-01-05,2025-01-05,6001,MN,,D,100.00\n",
+            "2025-01-06,2025-01-06,6002,MN,001,D,99.00\n",
         ),
     )
     .unwrap();
@@ -59,7 +70,8 @@ fn summary_filters_journal_rows_by_date_and_currency_then_renders_typst() {
         .args(["ctarea01"])
         .arg(&journal)
         .arg(&areas)
-        .args(["2025-01-01", "2025-01-31", "MN"])
+        .args(["2025-01-01", "2025-01-31", "MN", "--accounts"])
+        .arg(&accounts)
         .output()
         .unwrap();
     assert!(

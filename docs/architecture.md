@@ -938,12 +938,11 @@ the native area catalog. Cost-area reports load area names through the same
 module, and deletion checks supplied journal references. CTAREA reports ignore
 journal rows marked `_deleted=true`.
 [ctarea01.rs](../src/contabilidad/ctarea01.rs) aggregates selected journal
-rows by report date, area, and currency. It keeps debit and credit totals
-separate and writes the CSV consumed by [ctarea01.typ](../reports/ctarea01.typ).
-When given the chart, it selects accounts with `requires_area=S`, matching the
-recovered handler's `PVAREA=S` filter. It uses `document_date` when available to
-match `DFECCOM2`, and falls back to `date` for simplified journals. The
-income/expense sign formula and legacy presentation remain unverified.
+rows by `document_date`, area, and currency. It requires the chart and selects
+accounts with `requires_area=S`, matching the recovered handler's `PVAREA=S`
+filter. It keeps debit and credit totals separate and writes the CSV consumed
+by [ctarea01.typ](../reports/ctarea01.typ). The income/expense sign formula and
+legacy presentation remain unverified.
 [ctarea08.rs](../src/contabilidad/ctarea08.rs) selects account movements by
 date, area range, and currency, then emits account/area, area, and grand totals
 for [ctarea08.typ](../reports/ctarea08.typ). The 2023 sample menu labels this
