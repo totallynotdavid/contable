@@ -1330,18 +1330,21 @@ contract and marks parity partial.
 [ctdocu04.rs](../src/contabilidad/ctdocu04.rs) emits CTDOCU04 account and
 account-annex statements from journal movements, with opening and running
 balances by currency, date and annex filters, and the recovered glosa modes.
-It uses voucher date and UTC print time as native choices; its
+It omits `_deleted=true` rows from report balances and movements. Voucher date
+and UTC print time are native choices; its
 [Typst report](../reports/ctdocu04.typ) marks parity partial.
 [ctdocu18.rs](../src/contabilidad/ctdocu18.rs) emits CTDOCU18 statements for
 balance-level-2 or level-3 accounts. It filters an account and voucher-date
 range, keeps MN and US amounts separate, and supports per-account pagination
-and an optional UTC print timestamp. Voucher date, balance calculations, form
-size, and exact layout remain unverified in the
+and an optional UTC print timestamp. It omits `_deleted=true` rows from report
+balances and movements. Voucher date, balance calculations, form size, and
+exact layout remain unverified in the
 [Typst report](../reports/ctdocu18.typ).
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
-each annex opening, and prints separate MN and US running balances. The
+each annex opening, and prints separate MN and US running balances while
+omitting `_deleted=true` rows from openings and movements. The
 [Typst report](../reports/ctdocu21.typ) marks the glosa mapping, balance signs,
 legacy order, and layout partial.
 [ctcuen01.rs](../src/contabilidad/ctcuen01.rs) emits the annual account

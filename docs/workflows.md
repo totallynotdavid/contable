@@ -6058,8 +6058,9 @@ glosa. The first `S|N` flag includes or omits the current UTC print timestamp;
 the second selects large or standard format. The report calculates balances
 before the start date and carries them into the selected period. MN and US
 amounts stay separate. It reads current journal rows without requiring a
-period-close state. The manual does not define the cutoff field or exact
-grouping and layout; balance and presentation parity remain unverified.
+period-close state, but omits `_deleted=true` rows from opening and period
+balances. The manual does not define the cutoff field or exact grouping and
+layout; balance and presentation parity remain unverified.
 
 Render bimonetary account-annex balances from the exported CTANAR table:
 
@@ -6309,8 +6310,8 @@ Select balance level `2` or `3`, inclusive account and voucher-date ranges,
 principal or movement glosa, the small or large form, and whether to paginate
 by account or print the current UTC date and time. Use `-` for the states file
 when selecting movement glosa or for the cost-center catalog when the journal
-has no cost-center entries. The report calculates opening and running balances
-from journal rows, keeping MN and US separate. Voucher-date selection,
+has no cost-center entries. The report omits `_deleted=true` rows from opening
+and movement balances, which keep MN and US separate. Voucher-date selection,
 balance calculations, paper size, and exact printed layout remain unverified
 against legacy output.
 
@@ -6450,7 +6451,8 @@ time if needed. Use `N - -` to include every annex. The report carries
 finalized movements before the selected date range into each annex opening
 balance and keeps MN and US running balances separate. `states.csv` needs
 `status` and `finalized_hash`; principal glosa also needs `description`.
-Movement glosa uses `memo` or `glosa` from the journal. Glosa mapping, balance
+Movement glosa uses `memo` or `glosa` from the journal. The report omits
+`_deleted=true` rows from opening and movement balances. Glosa mapping, balance
 signs, annex ordering, and printed layout remain partial pending populated
 legacy output (manual §8.4.13, pp.414–415).
 
