@@ -302,12 +302,12 @@ separate unaffected-account postings, cash IGV and perception postings,
 cancellation and extra journal lines. It converts each purchase document's
 taxable, unaffected, IGV, perception, ICBPER, and other-tax amounts from its
 document currency to the voucher currency using the shared M/V/C/F converter.
-The journal extension retains source currency and applied conversion metadata;
-register amounts use voucher currency. Extra detail rows retain manual-supplied
-tax rate and base in purchase metadata, while their rate code uses the shared
-Table 28/29 validator. It uses the shared purchase-line validator. Cash
-ICBPER and other-tax amounts post to selected accounts and CTREGC27 reports
-their sum as `other_taxes_amount`. The recovered form has no cash-purchase
+The journal extension retains supplier, source currency, and applied conversion
+metadata; register amounts use voucher currency. Extra detail rows retain
+manual-supplied tax rate and base in purchase metadata, while their rate code
+uses the shared Table 28/29 and purchase-line validators. Cash ICBPER and
+other-tax amounts post to selected accounts and CTREGC27 reports their sum as
+`other_taxes_amount`. The recovered form has no cash-purchase
 detraction fields. Mixed document sides, exact tax and conversion parity, and
 legacy output remain unverified.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3

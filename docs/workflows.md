@@ -1028,9 +1028,9 @@ writing output. `extra-details.csv`
 uses the standard purchase detail columns for journal lines that should not
 appear in the purchase register. The generated register lines retain the
 selected purchase column, both base amounts, subtotal, perception, ICBPER,
-other tax, total paid, cost center, area, source document currency, and applied
-conversion metadata in `cash_purchase_*` journal columns. Register amount
-fields are in voucher currency after conversion.
+other tax, total paid, provider, cost center, area, source document currency,
+and applied conversion metadata in `cash_purchase_*` journal columns. Register
+amount fields are in voucher currency after conversion.
 
 The manual describes exchange conversion for each purchase document, but its
 exact component rounding and total calculation are not confirmed against a
