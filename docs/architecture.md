@@ -270,6 +270,12 @@ deletion, and validates new voucher subjournals. The validator recognizes the
 manual-listed codes as built-ins if an export omits one; it does not add a
 synthetic row to the catalog. Automatic numbering accepts the same one- or
 two-character alphanumeric codes.
+[ctcias.rs](../src/contabilidad/ctcias.rs) maintains native company profiles
+from the fields and chart-plan choices in manual §12.5. It supports create,
+modify, search, lookup, and current-exercise updates. The CSV uses full-year
+dates and does not initialize or share accounting datasets; legacy chart,
+table, and annex copy behavior remains open. The legacy data file is named
+CTCIAS, but the menu module identifier was not recovered.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
 parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,
