@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, subdiarios},
-    vouchers::{cents, column, money},
+    vouchers::{self, cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -252,6 +252,7 @@ fn group_movements(
     let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex = match level {
         Level::Account => None,
         Level::AccountAnnex | Level::AccountAnnexCenter => Some(column(&headers, "annex")?),
@@ -264,10 +265,13 @@ fn group_movements(
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
         if row[subjournal].trim() != selection.subjournal {
             continue;
         }
-        let row_number = index + 2;
         let within_range = match range_type {
             RangeType::Voucher => {
                 let value = row[voucher].trim();
