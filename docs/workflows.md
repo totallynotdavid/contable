@@ -1224,6 +1224,23 @@ partial. They do not group documents or calculate the legacy report totals.
 The manual marks all §11.7 options as out of use; the legacy ASC layout and
 selection behavior remain unverified.
 
+## Maintain the X61 supplier archive with CTCOA06
+
+Import the legacy provider table and maintain it as CSV:
+
+```sh
+contable export cp1252 /data/X61COAPR.DBF > x61-export.csv
+contable ctcoa06 importar x61-export.csv > x61-suppliers.csv
+contable ctcoa06 listar x61-suppliers.csv
+contable ctcoa06 consultar x61-suppliers.csv 1
+```
+
+The archive uses `X61NROREG`, `X61NRORUC`, `X61CINTER`, `X61NOMBRE`, and
+`X61ESTADO`. `X61NROREG` is assigned when adding a row. Add or modify with a
+one-row CSV using those headers; the RUC field must be unique when adding.
+Import removes rows marked `_deleted=true`. The manual marks §11.7 as out of
+use. CTCOA05 supplier generation and legacy screen parity remain open.
+
 Consult, search, and modify the generated purchase archive with CTREGC22:
 
 ```sh
