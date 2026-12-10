@@ -95,12 +95,8 @@ pub fn configurar(
     value: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if key.is_empty()
-        || key.trim() != key
-        || key.chars().any(char::is_control)
-        || key.chars().count() > 8
-    {
-        return Err("Table 93 key must be 1 to 8 unpadded characters".into());
+    if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) || key.len() > 8 {
+        return Err("Table 93 key must fit its 8-byte field without padding".into());
     }
     if !matches!(value, "S" | "N") {
         return Err("setting value must be S or N".into());

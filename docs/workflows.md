@@ -530,9 +530,9 @@ contable parametros-generales configurar CTG.csv PUDISCOS S > CTG-updated.csv
 or `N`, creates its row when absent, and preserves all other table rows and
 columns. The input is the raw exported `CTG.csv`, not the reduced output from
 `tablas-generales emitir`. The recovered CTPARA01 form identifies `PUDISCOS` as
-the cost-center distribution switch. Cost-center transfer consolidation reads that switch when
-`--general-tables` is supplied; a missing setting or omitted file leaves
-distribution disabled, matching the legacy default. The other Table 93
+the cost-center distribution switch. Cost-center transfer consolidation reads
+that switch when `--general-tables` is supplied. A missing setting or omitted
+file leaves distribution disabled, matching the legacy default. Other Table 93
 switches are stored but their workflows are not yet connected. The manual's
 key for “centros de costos en todas las cuentas” remains unresolved.
 
@@ -5111,7 +5111,7 @@ unmarked 8000-series lines in imported legacy data.
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
 cost-center catalog in the first optional slot. Add
-`--general-tables CTG.csv` to enable the manual's Table 93
+`--general-tables CTG-updated.csv` to enable the manual's Table 93
 `PUDISCOS` setting; without an active `PUDISCOS=S` row, configured
 `TT_COSDIS` centers do not replace the source center. For each selected, active
 element-6 line with a cost center, the command applies every matching transfer
