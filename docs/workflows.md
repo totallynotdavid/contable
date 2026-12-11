@@ -907,9 +907,12 @@ has these ICBPER inputs, but the manual does not describe its amount formula or
 account-selection rule, so the portable workflow uses the values supplied in
 CSV and remains partial. It validates account dimensions and stores sales
 document data in the `sales_*` journal columns created by `preparar-journal`.
-A per-line `memo` overrides the header's
-`detail_memo`, which overrides `memo`; otherwise the generator uses the
-customer and referenced document as the default glosa. Common voucher
+The header `memo` is the manual's 30-character general voucher glosa; the
+generator stores it as `voucher_description`, using its customer/document
+default when blank.
+`detail_memo` supplies the movement-glosa default. A per-line `memo` overrides
+`detail_memo`; otherwise the generator uses the customer and referenced
+document as the default movement glosa. Common voucher
 registration and numbering finalize the generated rows. A conversion selected
 in the header runs before the generator writes them.
 
