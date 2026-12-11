@@ -1900,3 +1900,9 @@ byte-length and SHA-256 manifest. It rejects symbolic links, unsafe archive
 paths, case-colliding names, and files that change during creation. Its single
 archive per dataset is the CSV-native CTBACK01 workflow; legacy DBF group
 selection and archive naming remain unported.
+
+[sunat_consulta_cpe.rs](../src/sunat_consulta_cpe.rs) handles the e-CONCAR
+invoice viewer's OAuth-backed SUNAT REST query. It reads credentials and
+optional provider base URLs from the environment, obtains a short-lived token,
+posts the CPE fields, and writes the result and observations as CSV. Its parity
+status stays partial while the separate SOAP checker remains unported.

@@ -8158,3 +8158,44 @@ backup so its files describe one consistent accounting state.
 This is the CSV-native CTBACK01 workflow. It produces one ZIP archive per
 dataset directory; the legacy routine's multiple DBF archive groups and exact
 archive names are not reproduced.
+
+## Query SUNAT for an electronic invoice
+
+Set the SUNAT API credentials in the environment, then query one electronic
+invoice:
+
+```sh
+export CONTAB_SUNAT_CLIENT_ID=client-id
+read -rsp 'SUNAT client secret: ' CONTAB_SUNAT_CLIENT_SECRET
+export CONTAB_SUNAT_CLIENT_SECRET
+printf '\n'
+contable sunat cpe consultar 20100066603 01 F001 749 29/06/2018 236.00 \
+  > cpe-result.csv
+```
+
+The CSV repeats the queried CPE fields and contains SUNAT's result codes, their
+recovered Spanish descriptions, and any observations. `parity_status` is
+`partial`. A response with
+`success=false` is still written to CSV; HTTP and authentication failures exit
+with an error. The CSV writes one row per observation and one blank observation
+row when there are none. Unknown status codes keep their raw code and have a
+blank description.
+
+The command follows the REST request and OAuth client-credentials flow in
+[SUNAT's consultation manual](https://cpe.sunat.gob.pe/sites/default/files/inline-files/Manual-de-Consulta-Integrada-de-Comprobante-de-Pago-por-ServicioWEB_v2.pdf).
+The default API base is
+`https://api.sunat.gob.pe/v1/contribuyente/contribuyentes`; the default token
+base is `https://api-seguridad.sunat.gob.pe/v1/clientesextranet`. Set
+`CONTAB_SUNAT_API_BASE_URL` or `CONTAB_SUNAT_TOKEN_BASE_URL` to use another
+provider. Each base URL must use HTTPS. The token base must end before the
+client ID path segment.
+
+The command accepts RUC, document type, series, number, issue date, and amount.
+It requires an 11-digit RUC, a two-character document type, a valid
+`dd/MM/yyyy` date, and a nonnegative amount with up to eight integer and two
+decimal digits. The request timeout is five seconds. The query covers the
+OAuth-backed REST path used by the e-CONCAR invoice viewer. The separate legacy
+SOAP checker remains unported, so e-CONCAR parity is incomplete.
+
+`CONTAB_SUNAT_CLIENT_ID` and `CONTAB_SUNAT_CLIENT_SECRET` hold the SUNAT API
+credentials. The client secret is not accepted as a command-line argument.
