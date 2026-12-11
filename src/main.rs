@@ -4561,7 +4561,7 @@ const CTPDB01_USAGE: &str =
     "contable ctpdb01 PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC";
 const CTPDB02_USAGE: &str =
     "contable ctpdb02 SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC";
-const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC";
+const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n       contable ctpdb04 exportar RATES.csv YYYY-MM COMPANY_RUC OUTPUT_DIR";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
@@ -9506,6 +9506,14 @@ fn main() {
             Path::new(&args[5]),
             &args[6].to_string_lossy(),
             &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctpdb04" && args[2] == "exportar" {
+        contabilidad::ctpdb04::exportar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "ctpdb04" {

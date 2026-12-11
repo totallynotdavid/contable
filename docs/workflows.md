@@ -1416,10 +1416,24 @@ typst compile --root . --input data=pdb-tipo-cambio.csv \
 
 The command selects stored `US` rates whose dates fall in the requested month,
 orders them by date, and records the filename `{RUC}.tc`. The CSV and Typst
-output preserve the stored purchase and sale values. They are review files,
-not the official PDB import: the manual identifies the monthly selection and
-filename, but the `.tc` record serialization has not been verified. The
-normalized rate CSV also omits the legacy maintenance date `XDATE`.
+output preserve the stored purchase and sale values. They are review files.
+The normalized rate CSV omits the legacy maintenance date `XDATE`.
+
+Generate the PDB exchange-rate text file in an existing output directory:
+
+```sh
+contable ctpdb04 exportar rates.csv 2025-01 20100017491 output/
+```
+
+The [CTPDB04 exporter](../src/contabilidad/ctpdb04.rs) writes
+`output/20100017491.tc` with one `DD/MM/YYYY|buy|sell|` line per stored `US`
+rate in January. It rounds values to three decimals using decimal half-up
+rounding and writes CRLF line endings. It refuses to replace an existing file.
+The recovered handler selects `US` rates and formats both values to three
+decimals; the manual names the `{RUC}.tc` file (manual §11.6.3, pp.517–518;
+recovered `frmCTPDB04.GrabaFileTXT` and `Proc_347_11`). The row serialization
+and higher-precision rounding are native choices because the recovered output
+does not establish them. Acceptance by the PDB importer remains unverified.
 
 Emit a partial, readable §7.7.4.1 purchase-register workpaper with CTREGC23:
 
