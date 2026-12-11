@@ -1158,8 +1158,8 @@ date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancell
 ```
 
 The header format remains valid without `voucher_description`. Append it after
-`cancellation_memo` to set the 40-character voucher glosa. The generator
-repeats it across the generated rows for voucher registration.
+`cancellation_memo` to set the 30-character general voucher glosa. The
+generator repeats it across the generated rows for voucher registration.
 
 `purchases.csv` uses one row per register document. Append the four final
 columns to the original or conversion-enabled format to enter the recovered
@@ -1174,6 +1174,11 @@ The provider must exist in the P annex. A named provider uses the annex name
 and identifier; the generic provider requires `provider_name` and an
 11-character RUC or DNI. Enter a DNI as three leading spaces followed by eight
 digits, as specified in §5.4.
+
+Each purchase row's `memo` is its movement glosa. CTMOVI45 copies it unchanged
+to each generated line for that document. An empty `memo` uses the automatic
+supplier and document-reference glosa. Extra-detail rows use their own
+`memo`, and the cancellation row uses `cancellation_memo`.
 
 The original 27-column format remains valid. To enable per-document conversion,
 append `conversion_type,rate_date,rate_selection,custom_rate`. The voucher
