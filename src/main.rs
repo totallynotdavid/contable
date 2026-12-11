@@ -3541,6 +3541,22 @@ fn emitir_ctarea04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctarea04_resumen(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctarea08::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        contabilidad::ctarea08::Selection {
+            date_start: &args[6].to_string_lossy(),
+            date_end: &args[7].to_string_lossy(),
+            area_start: &args[8].to_string_lossy(),
+            area_end: &args[9].to_string_lossy(),
+            currency: &args[10].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctarea06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctarea06::emitir(
         Path::new(&args[2]),
@@ -9209,6 +9225,8 @@ fn main() {
         emitir_ctarea01(&args)
     } else if args.len() == 10 && args[1] == "ctarea02" {
         emitir_ctarea02(&args)
+    } else if args.len() == 11 && args[1] == "ctarea04" && args[2] == "resumen" {
+        emitir_ctarea04_resumen(&args)
     } else if args.len() == 7 && args[1] == "ctarea04" {
         emitir_ctarea04(&args)
     } else if args.len() == 14 && args[1] == "ctarea06" {
@@ -10052,6 +10070,9 @@ fn main() {
             "       contable ctarea02 JOURNAL ACCOUNTS AREAS STATES|- DATE_START DATE_END MN|US principal|movimientos|ambas"
         );
         eprintln!("       contable ctarea04 JOURNAL ACCOUNTS YYYY-MM-START YYYY-MM-END MN|US");
+        eprintln!(
+            "       contable ctarea04 resumen JOURNAL ACCOUNTS AREAS DATE_START DATE_END AREA_START AREA_END MN|US"
+        );
         eprintln!(
             "       contable ctarea06 STATES JOURNAL ACCOUNTS AREAS ANNEXES DATE_START DATE_END MN|US AREA_START AREA_END area-cuenta-anexo|area-cuenta|area-anexo principal|movimientos|ambas"
         );

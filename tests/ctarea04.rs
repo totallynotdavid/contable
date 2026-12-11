@@ -138,3 +138,48 @@ fn rejects_cash_account_rows_with_an_unsupported_currency() {
 
     fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn routes_the_2023_menu_name_to_the_area_account_summary() {
+    let directory = workdir();
+    let journal = directory.join("journal.csv");
+    let accounts = directory.join("accounts.csv");
+    let areas = directory.join("areas.csv");
+
+    fs::write(&accounts, "code,name\n601,Supplies\n").unwrap();
+    fs::write(&areas, "code,name,group_code\n001,Administration,\n").unwrap();
+    fs::write(
+        &journal,
+        concat!(
+            "date,document_date,currency,area,account,side,amount\n",
+            "2025-01-10,2025-01-10,MN,001,601,D,25.00\n",
+        ),
+    )
+    .unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctarea04", "resumen"])
+        .arg(&journal)
+        .arg(&accounts)
+        .arg(&areas)
+        .args(["2025-01-01", "2025-01-31", "001", "001", "MN"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let rows = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+    assert_eq!(rows[0].get(field("record_type")), Some("criteria"));
+    assert_eq!(rows[1].get(field("record_type")), Some("account_total"));
+    assert_eq!(rows[1].get(field("area")), Some("001"));
+    assert_eq!(rows[1].get(field("account")), Some("601"));
+    assert_eq!(rows[1].get(field("debit_total")), Some("25.00"));
+
+    fs::remove_dir_all(directory).unwrap();
+}
