@@ -1086,8 +1086,9 @@ opening-cash and Table 11 inflation mappings. Net cash signs, the recovered
 The account settings map uses only active chart rows.
 [ctpatn01.rs](../src/contabilidad/ctpatn01.rs) maintains equity statement
 rubrics keyed by rubric and chart account, imports the recovered CTPATN01
-fields, and writes the native CSV configuration. Its audit fields are preserved
-on import but not refreshed by native edits.
+fields, and writes the native CSV configuration. It validates mapped accounts
+against the eligibility rule used by the equity movement report. Its audit
+fields are preserved on import but not refreshed by native edits.
 [ctpatn03.rs](../src/contabilidad/ctpatn03.rs) emits gross debit and credit
 movements for those rubric/account mappings by active type N annex through the
 selected month, in MN or US, including zero rows for the active-annex and

@@ -242,8 +242,10 @@ values. The recovered fields are `CN_CCODRUB` (12 characters), `CN_CCTAPAT`
 (8), and `CN_CDESRUB` (50). Import reads them and the four audit fields from
 the legacy table, then skips deleted rows. The recovered index key is the
 rubric/account pair, so a rubric can map to several accounts. The chart account
-must exist when adding or importing a row. The manual recommends sequential
-rubric codes but does not require them. New or edited rows do not receive user
+must be active, belong to element 5, and use `annex_type=N` when adding, editing,
+or importing a row. This applies the same account precondition as the equity
+movement report. The manual recommends sequential rubric codes but does not
+require them. New or edited rows do not receive user
 audit stamps because the portable CLI has no legacy user identity.
 
 ## Report equity statement movements
