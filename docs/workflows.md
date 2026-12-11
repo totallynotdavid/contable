@@ -612,6 +612,32 @@ importer separates it into `side`. Table 06 rows have an empty side. Voucher
 validation uses Table 15 when the account has
 `bank_reconciliation=S`, and Table 06 otherwise.
 
+Maintain imported Table 06 and Table 15 entries in a new native CSV:
+
+```sh
+contable export cp1252 /data/CTTABE.DBF > CTTABE.csv
+contable tablas-generales cabeceras importar CTTABE.csv > table-headers.csv
+contable tipos-documento crear > document-types.csv
+contable tipos-documento agregar document-types.csv table-headers.csv 06 01 \
+  "Factura" - > document-types-new.csv
+contable tipos-documento agregar document-types-new.csv table-headers.csv 15 CH \
+  "Cheque" H > document-types-bank.csv
+contable tipos-documento modificar document-types-bank.csv table-headers.csv \
+  06 01 01 "Factura de venta" - > document-types-updated.csv
+contable tipos-documento consultar document-types-updated.csv 06 01
+contable tipos-documento listar document-types-updated.csv - factura
+contable tipos-documento eliminar document-types-updated.csv 15 CH \
+  > document-types-deleted.csv
+```
+
+Add and modify read the selected table's key width from `table-headers.csv`.
+Codes must fit that width. Table 06 names have no side; Table 15 entries use
+`D` or `H`. `-` means no side. Each command writes the complete native catalog
+to standard output. The source CSV remains unchanged unless the caller replaces
+it. Key changes do not rewrite existing vouchers or reconciliation movements.
+The legacy maintenance screen's reference checks and field limits beyond the
+recovered table width are unverified.
+
 Import and maintain the Table 02 subjournal catalog from the same `CTG` export:
 
 ```sh
