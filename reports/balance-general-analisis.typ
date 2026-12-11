@@ -10,6 +10,16 @@
 #if format-table != "10" and format-table != "20" { panic("Table must be 10 or 20") }
 #let include-acm = sys.inputs.at("include-acm", default: none)
 #if include-acm != "S" and include-acm != "N" { panic("include-acm must be S or N") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" { company-extended } else { company }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -60,9 +70,17 @@
 #set document(title: "Análisis del balance general")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 0.65cm, y: 1cm))
 #set text(size: 7.5pt)
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 15pt, weight: "bold")[Análisis del balance general]]
 #align(center)[Período: #month · Moneda: #currency · Formato Tabla #format-table (#format-label) · Cuentas ACM: #if include-acm == "S" { "incluidas" } else { "excluidas" }]
 #v(8pt)
+#text(size: 7pt, fill: gray)[
+  Paridad parcial: no están verificados los subtotales por formato, la
+  presentación de signos ni la aritmética y el diseño de impresión heredados.
+]
+#v(6pt)
 #if entries.len() == 0 {
   align(center)[No hay cuentas analíticas asignadas al formato seleccionado.]
 } else {

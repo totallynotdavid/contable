@@ -1276,14 +1276,16 @@ consolidated month, joins account balances to standard Table 10, alternate
 Table 20, or official format 3.1, and aggregates by account type and rubric. Its
 [Typst report](../reports/ctbala03.typ) renders side-by-side or continuous
 sections. Opening-only mode reads January subjournal 00 balances; its
-interaction with order accounts remains unverified. The report marks rubric
-formulas and legacy layout as partial. CTBALA04 is a separate
+interaction with order accounts remains unverified. The report accepts the
+short or extended company name and marks rubric formulas and legacy layout as
+partial. CTBALA04 is a separate
 historical/adjusted report.
 [ctbala04.rs](../src/contabilidad/ctbala04.rs) groups supplied historical and
 ACM adjustment values by the selected Table 10 or Table 20 rubric. It computes
 the adjusted column by adding the supplied values. The
 [Typst report](../reports/ctbala04.typ) renders the two print modes and order
-accounts. CTFACT adjustment calculation and legacy value parity remain open.
+accounts and accepts the short or extended company name. CTFACT adjustment
+calculation and legacy value parity remain open.
 [ctbala10.rs](../src/contabilidad/ctbala10.rs) emits the annual net-account
 balance workpaper for a currency, account range, month range, and account-prefix
 break. It carries signed journal amounts into month-end balances and supports
@@ -1307,11 +1309,13 @@ sign presentation, and print layout remain unverified.
 emits prior balance, selected-month movement, and current balance by account,
 with the manual's January opening and optional ACM rules. Its Typst template
 [balance-general-analisis.typ](../reports/balance-general-analisis.typ) renders
-the workpaper; subtotals and legacy presentation parity remain unverified.
+the workpaper and accepts the short or extended company name. Subtotals and
+legacy presentation parity remain unverified.
 [balance_general_doce_meses.rs](../src/contabilidad/balance_general_doce_meses.rs)
 builds an annual opening balance and monthly CSV workpaper. Its Typst template
 [balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
-renders the workpaper. The invocation and CSV behavior are in
+renders the workpaper and accepts the short or extended company name. The
+invocation and CSV behavior are in
 [workflows](workflows.md#emit-the-general-balance-through-each-month-of-the-fiscal-year-up-to-the-selected-month).
 CTBALA03, CTBALA04, and the general-balance account loaders skip `_deleted=true`
 chart rows before reading format or adjustment settings.
