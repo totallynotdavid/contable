@@ -85,9 +85,9 @@ pub fn emitir(
             )
             .into());
         }
-        if row[archive_currency] != "MN" {
+        if !matches!(row[archive_currency].as_str(), "MN" | "US") {
             return Err(format!(
-                "sales archive row {} uses currency {}; CTCPL514 currently supports MN only",
+                "sales archive row {} uses unsupported currency {}",
                 row_number + 2,
                 row[archive_currency]
             )
@@ -392,6 +392,45 @@ fn make_record(
             "document date must be valid and belong to the selected period".into(),
         ));
     }
+    let currency = get("VT_CODMON")?;
+    let (
+        base_field,
+        export_field,
+        unaffected_field,
+        discount_field,
+        igv_field,
+        isc_field,
+        other_field,
+        icbper_field,
+        total_field,
+        exchange_rate,
+    ) = match currency {
+        "MN" => (
+            "VT_MNAFEC",
+            "VT_MNEXPO",
+            "VT_MNINAF",
+            "VT_MDESCT",
+            "VT_MNIGV",
+            "VT_MNISC",
+            "VT_MNOTR",
+            "VT_MNICBPER",
+            "VT_MNTOTAL",
+            "1.000".to_owned(),
+        ),
+        "US" => (
+            "VT_USAFEC",
+            "VT_USEXPO",
+            "VT_USINAF",
+            "VT_UDESCT",
+            "VT_USIGV",
+            "VT_USISC",
+            "VT_USOTR",
+            "VT_USICBPER",
+            "VT_USTOTAL",
+            ple_exchange_rate(get("VT_TIPCAM")?).map_err(|error| fail(error.to_string()))?,
+        ),
+        _ => return Err(fail(format!("unsupported sales currency {currency}"))),
+    };
     let customer_identity = get("VT_RUC")?.trim();
     let customer_identity_type = match customer_identity.len() {
         8 if customer_identity.bytes().all(|byte| byte.is_ascii_digit()) => "1",
@@ -421,20 +460,20 @@ fn make_record(
             return Err(fail(format!("{field} has no verified PLE field mapping")));
         }
     }
-    let base = parse_amount(get("VT_MNAFEC")?, "taxable base")?;
-    let export = parse_amount(get("VT_MNEXPO")?, "export value")?;
-    let unaffected = parse_amount(get("VT_MNINAF")?, "unaffected sales")?;
-    let discount = parse_amount(get("VT_MDESCT")?, "base discount")?;
+    let base = parse_amount(get(base_field)?, "taxable base")?;
+    let export = parse_amount(get(export_field)?, "export value")?;
+    let unaffected = parse_amount(get(unaffected_field)?, "unaffected sales")?;
+    let discount = parse_amount(get(discount_field)?, "base discount")?;
     if discount < 0 || discount > base {
         return Err(fail(
             "base discount must be nonnegative and cannot exceed the taxable base".into(),
         ));
     }
-    let igv = parse_amount(get("VT_MNIGV")?, "IGV")?;
-    let isc = parse_amount(get("VT_MNISC")?, "ISC")?;
-    let other = parse_amount(get("VT_MNOTR")?, "other taxes")?;
-    let icbper = parse_amount(get("VT_MNICBPER")?, "ICBPER")?;
-    let total = parse_amount(get("VT_MNTOTAL")?, "total")?;
+    let igv = parse_amount(get(igv_field)?, "IGV")?;
+    let isc = parse_amount(get(isc_field)?, "ISC")?;
+    let other = parse_amount(get(other_field)?, "other taxes")?;
+    let icbper = parse_amount(get(icbper_field)?, "ICBPER")?;
+    let total = parse_amount(get(total_field)?, "total")?;
     let gross_base = base
         .checked_add(export)
         .and_then(|value| value.checked_add(unaffected))
@@ -477,8 +516,8 @@ fn make_record(
     record[22] = money(icbper);
     record[23] = money(other);
     record[24] = money(total);
-    record[25] = currency_code("MN")?.to_owned();
-    record[26] = "1.000".into();
+    record[25] = currency_code(currency)?.to_owned();
+    record[26] = exchange_rate;
     record[34] = "1".into();
     validate_record(&record).map_err(fail)?;
     Ok(record)
