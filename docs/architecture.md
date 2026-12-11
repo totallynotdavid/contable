@@ -45,10 +45,10 @@ detail and currency totals to CSV along with the selected filters.
 renders those details, filters, and totals.
 
 [ctbanc01.rs](../src/contabilidad/ctbanc01.rs) matches journal movements to
-the bank registry and derives previous-day and selected-day balances by the
-bank account's currency, ignoring deleted journal rows. It writes CSV with the
-requested date and currency filter. [ctbanc01.typ](../reports/ctbanc01.typ)
-renders those balances.
+the bank registry and derives previous-day and selected-day balances in MN and
+US, ignoring deleted journal rows. It reads converted amounts from the journal's
+MN/US columns and uses `currency` plus `amount` for unconverted rows.
+[ctbanc01.typ](../reports/ctbanc01.typ) renders both currency balances.
 
 [conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
 owns statement headers, movements, queries, lists, and detail reports. Its
