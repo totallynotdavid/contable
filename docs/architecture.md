@@ -1300,8 +1300,9 @@ parity remain unverified.
 joins cumulative account balances to the selected Table 10 or Table 20 account
 format and emits a CSV workpaper. Its Typst template
 [balance-general-analitico.typ](../reports/balance-general-analitico.typ)
-prints the assigned rubro and account balances without inferred format totals;
-legacy arithmetic and layout parity remain unverified.
+prints the assigned rubro, account balances, and selected company name without
+inferred format totals. Legacy arithmetic, exact account selection, subtotals,
+sign presentation, and print layout remain unverified.
 [balance_general_analisis.rs](../src/contabilidad/balance_general_analisis.rs)
 emits prior balance, selected-month movement, and current balance by account,
 with the manual's January opening and optional ACM rules. Its Typst template

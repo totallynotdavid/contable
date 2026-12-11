@@ -5627,6 +5627,9 @@ contable balance-general analitico periods.csv states.csv journal.csv \
   accounts.csv rates.csv formats.csv 2024-03 MN 10 > balance-general.csv
 typst compile --root / --input data=/tmp/balance-general.csv \
   --input month=2024-03 --input currency=MN --input table=10 \
+  --input company="Example S.A.C." \
+  --input company_extended="Example Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/balance-general-analitico.typ /tmp/balance-general.pdf
 ```
 
@@ -5647,8 +5650,11 @@ alternate rubric in the liabilities/equity section, and a liability with a
 debit balance moves to its alternate rubric in the assets section. Without an
 alternate rubric, the account stays in its assigned section. Contable reports
 each account's debit and credit balances without adding format totals. The
-extended company-name option and Excel/Word exports are not implemented. Legacy
-arithmetic and visual parity remain unverified.
+Typst report uses `company` by default. Set `use_extended_company=S` with
+`company_extended` to print the full legal name; pass `N` to use the short
+`company` name. The workpaper does not carry company settings, so provide these
+values as Typst inputs. The report marks its unresolved account selection,
+arithmetic, subtotals, sign presentation, and print layout as partial parity.
 
 Maintain the rubrics for cost-register Format 10.1:
 
