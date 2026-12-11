@@ -6793,7 +6793,9 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 4
+    let result = if args.len() >= 3 && args[1] == "usuarios" {
+        contabilidad::usuarios::run(&args[2..])
+    } else if args.len() == 4
         && args[1] == "comprobantes"
         && args[2] == "carga-csv"
         && args[3] == "plantilla"
@@ -9750,6 +9752,12 @@ fn main() {
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
+        eprintln!(
+            "       contable usuarios inicializar USERS.csv | listar USERS.csv [QUERY] | consultar USERS.csv CODE | agregar USERS.csv OUT.csv CODE NAME master|supervisor|operador | modificar USERS.csv OUT.csv CODE NAME ROLE | eliminar USERS.csv OUT.csv CODE | cambiar-clave USERS.csv OUT.csv CODE | autenticar USERS.csv CODE | autorizar USERS.csv PROGRAMS.csv COMPANY_ACCESS.csv USER PROGRAM_CODE COMPANY_CODE"
+        );
+        eprintln!(
+            "       contable usuarios programas inicializar|listar|asignar|eliminar ... | companias inicializar|listar|consultar|asignar|modificar|eliminar ..."
+        );
         eprintln!(
             "       contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
         );
