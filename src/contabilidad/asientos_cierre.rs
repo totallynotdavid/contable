@@ -314,6 +314,7 @@ pub fn generar(
             document_types,
             std::io::sink(),
         )?;
+        verificar_saldos_diario(journal, accounts_path, month)?;
         validar_asientos_apertura(year, opening_entries)?;
     } else {
         for month_number in 1..=12 {
@@ -677,7 +678,67 @@ pub fn verificar_saldos(
         &mut balance_report,
     )?;
 
-    let mut reader = csv::Reader::from_reader(balance_report.as_slice());
+    escribir_verificacion_saldos(&balance_report, out)
+}
+
+fn verificar_saldos_diario(
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut balance_report = Vec::new();
+    balance_comprobacion::emitir_monedas_diario(
+        journal,
+        accounts,
+        month,
+        Some("60"),
+        Some("99999999"),
+        &mut balance_report,
+    )?;
+    let findings = saldos_no_cero(&balance_report)?;
+    if findings.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "December closing leaves {} account(s) with nonzero balances from account 60 onward",
+            findings.len()
+        )
+        .into())
+    }
+}
+
+fn escribir_verificacion_saldos(
+    balance_report: &[u8],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let findings = saldos_no_cero(balance_report)?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "account",
+        "name",
+        "type",
+        "mn_debit_balance",
+        "mn_credit_balance",
+        "us_debit_balance",
+        "us_credit_balance",
+    ])?;
+    for finding in &findings {
+        writer.write_record(finding)?;
+    }
+    writer.flush()?;
+    if findings.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "December closing leaves {} account(s) with nonzero balances from account 60 onward",
+            findings.len()
+        )
+        .into())
+    }
+}
+
+fn saldos_no_cero(balance_report: &[u8]) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(balance_report);
     let headers = reader.headers()?.clone();
     let account = column(&headers, "account")?;
     let name = column(&headers, "name")?;
@@ -714,29 +775,7 @@ pub fn verificar_saldos(
         }
     }
 
-    let mut writer = csv::Writer::from_writer(out);
-    writer.write_record([
-        "account",
-        "name",
-        "type",
-        "mn_debit_balance",
-        "mn_credit_balance",
-        "us_debit_balance",
-        "us_credit_balance",
-    ])?;
-    for finding in &findings {
-        writer.write_record(finding)?;
-    }
-    writer.flush()?;
-    if findings.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "December closing leaves {} account(s) with nonzero balances from account 60 onward",
-            findings.len()
-        )
-        .into())
-    }
+    Ok(findings)
 }
 
 fn matches_pattern(pattern: &str, account: &str) -> bool {
