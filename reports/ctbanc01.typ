@@ -15,10 +15,14 @@
 #let account-name = index("account_name")
 #let currency = index("currency")
 #let balance-date = index("balance_date")
-#let previous-balance = index("previous_balance")
-#let income = index("income")
-#let expense = index("expense")
-#let current-balance = index("current_balance")
+#let previous-us = index("previous_balance_us")
+#let income-us = index("income_us")
+#let expense-us = index("expense_us")
+#let current-us = index("current_balance_us")
+#let previous-mn = index("previous_balance_mn")
+#let income-mn = index("income_mn")
+#let expense-mn = index("expense_mn")
+#let current-mn = index("current_balance_mn")
 #let filter-currency = index("filter_currency")
 #let date-pattern = regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
@@ -40,10 +44,8 @@
       panic("Invalid balance date " + row.at(balance-date))
     }
     for value in (
-      row.at(previous-balance),
-      row.at(income),
-      row.at(expense),
-      row.at(current-balance),
+      row.at(previous-us), row.at(income-us), row.at(expense-us), row.at(current-us),
+      row.at(previous-mn), row.at(income-mn), row.at(expense-mn), row.at(current-mn),
     ) {
       if value.match(amount-pattern) == none { panic("Invalid balance amount " + value) }
     }
@@ -76,14 +78,18 @@ if criteria.at(filter-currency) != "MN"
   align(center)[No bank accounts matched the currency filter.]
 } else {
   table(
-    columns: (0.65in, 1fr, 0.85in, 1fr, 0.45in, 0.95in, 0.85in, 0.85in, 0.95in),
-    align: (left, left, left, left, center, right, right, right, right),
+    columns: (0.55in, 1fr, 0.8in, 1fr, 0.38in, 0.75in, 0.7in, 0.7in, 0.75in, 0.75in, 0.7in, 0.7in, 0.75in),
+    align: (left, left, left, left, center, right, right, right, right, right, right, right, right),
     inset: (x: 4pt, y: 3pt),
     stroke: none,
     table.header(
       repeat: true,
-      [*Bank*], [*Description*], [*Ledger account*], [*Account name*], [*Currency*],
-      [*Previous balance*], [*Income*], [*Expense*], [*Current balance*],
+      table.cell(rowspan: 2)[*Bank*], table.cell(rowspan: 2)[*Description*],
+      table.cell(rowspan: 2)[*Ledger account*], table.cell(rowspan: 2)[*Account name*],
+      table.cell(rowspan: 2)[*Account currency*], table.cell(colspan: 4)[*USD*],
+      table.cell(colspan: 4)[*MN*],
+      [*Previous*], [*Income*], [*Expense*], [*Current*],
+      [*Previous*], [*Income*], [*Expense*], [*Current*],
     ),
     ..balances.map(row => (
       row.at(bank),
@@ -91,10 +97,16 @@ if criteria.at(filter-currency) != "MN"
       row.at(ledger-account),
       row.at(account-name),
       row.at(currency),
-      row.at(previous-balance),
-      row.at(income),
-      row.at(expense),
-      row.at(current-balance),
+      row.at(previous-us),
+      row.at(income-us),
+      row.at(expense-us),
+      row.at(current-us),
+      row.at(previous-mn),
+      row.at(income-mn),
+      row.at(expense-mn),
+      row.at(current-mn),
     )).flatten(),
   )
 }
+#v(8pt)
+#align(center)[#text(size: 7pt, weight: "bold")[Aviso: la paridad de cálculo y presentación con CONCAR no está verificada.]]
