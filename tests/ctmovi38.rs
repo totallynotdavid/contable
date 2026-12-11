@@ -142,8 +142,45 @@ fn generate_args(paths: &[PathBuf], start: &str, end: &str) -> Vec<String> {
     args
 }
 
+fn mark_source_part_deleted(journal: &PathBuf, part: &str) {
+    let mut reader = csv::Reader::from_path(journal).unwrap();
+    let headers = reader.headers().unwrap().clone();
+    let part_column = headers
+        .iter()
+        .position(|header| header == "source_entry_part")
+        .unwrap();
+    let deleted_column = headers
+        .iter()
+        .position(|header| header == "_deleted")
+        .unwrap_or(headers.len());
+    let add_deleted_column = deleted_column == headers.len();
+    let mut headers = headers;
+    if add_deleted_column {
+        headers.push_field("_deleted");
+    }
+    let rows = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+    drop(reader);
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers).unwrap();
+    let mut found = false;
+    for record in rows {
+        let mut row = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        if add_deleted_column {
+            row.push("false".to_owned());
+        }
+        if row[part_column] == part {
+            row[deleted_column] = "true".to_owned();
+            found = true;
+        }
+        writer.write_record(row).unwrap();
+    }
+    assert!(found, "source part {part} was not in the journal");
+    fs::write(journal, writer.into_inner().unwrap()).unwrap();
+}
+
 #[test]
-fn cli_generates_voucher_with_selected_pe_provenance_and_blocks_reposting() {
+fn cli_generates_voucher_with_selected_pe_provenance_and_blocks_active_reposting() {
     let (fixture, mut paths) = fixture();
     prepare_journal(&paths);
     let output = run(generate_args(&paths, "2025-01-01", "2025-01-31"));
@@ -222,6 +259,14 @@ fn cli_generates_voucher_with_selected_pe_provenance_and_blocks_reposting() {
     let repost = run(generate_args(&paths, "2025-01-01", "2025-01-31"));
     assert!(!repost.status.success());
     assert!(String::from_utf8_lossy(&repost.stderr).contains("already present in the journal"));
+
+    mark_source_part_deleted(&paths[14], "PE-000014");
+    let repost_deleted = run(generate_args(&paths, "2025-01-01", "2025-01-31"));
+    assert!(
+        repost_deleted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&repost_deleted.stderr)
+    );
 }
 
 #[test]
