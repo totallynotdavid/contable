@@ -12,6 +12,16 @@
 #if measure != "S" and measure != "M" { panic("Measure must be S or M") }
 #let form = sys.inputs.at("form", default: none)
 #if form != "80" and form != "132" { panic("Form must be 80 or 132") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" { company-extended } else { company }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -91,10 +101,18 @@
   margin: (x: 0.45cm, y: 0.65cm),
 )
 #set text(size: if form == "80" { 8pt } else { 7pt })
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 15pt, weight: "bold")[Balance general hasta doce meses]]
 #align(center)[Período hasta: #month · Moneda: #currency · Formato Tabla #format-table (#format-label)]
 #align(center)[#measure-label · Debe positivo y haber negativo · Formulario #form columnas]
 #v(8pt)
+#text(size: 7pt, fill: gray)[
+  Paridad parcial: los subtotales por formato y la salida impresa heredada no
+  están verificados.
+]
+#v(6pt)
 #if entries.len() == 0 {
   align(center)[No hay cuentas con movimientos y formato asignado en el período.]
 } else if form == "80" and periods.len() > 6 {

@@ -5550,6 +5550,9 @@ typst compile --root / --input data=/path/to/balance-general.csv \
   --input mode=dos-columnas --input include-zero=N --input opening-only=N \
   --input include-acm=N --input include-order=N \
   --input page-break-passive=N --input language=es \
+  --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/ctbala03.typ balance-general.pdf
 ```
 
@@ -5575,11 +5578,14 @@ require those catalogs. Pass `-` when no centers apply.
 The two-column report places Assets and Liabilities/equity side by side.
 Continuous mode lists them in sequence and may start Liabilities on a new page.
 The order-account switch adds mapped type `O` accounts. The zero-rubric switch
-adds every selected format code to both balance sections. The CSV and Typst
-report mark this output partial. Notes, date/time, extended company name,
-report-title selection, rubric formulas, official 3.1 layout, and opening-only
-interactions with order accounts remain unimplemented or unverified. CTBALA04 is the separate
-historical/adjusted balance report.
+adds every selected format code to both balance sections. The Typst report
+uses `company` by default. Set `use_extended_company=S` with `company_extended`
+to print the full legal name; pass `N` to use the short name. These values are
+Typst inputs because the workpaper does not carry company settings. The CSV
+and Typst report mark this output partial. Notes, date/time, report-title
+selection, rubric formulas, official 3.1 layout, and opening-only interactions
+with order accounts remain unimplemented or unverified. CTBALA04 is the
+separate historical/adjusted balance report.
 
 Emit the historical and adjusted general balance:
 
@@ -5590,6 +5596,9 @@ typst compile --root / --input data=/path/to/balance-historico.csv \
   --input month=2024-03 --input currency=MN --input table=10 \
   --input mode=dos-columnas --input include-zero=N --input include-order=N \
   --input page-break-passive=N --input language=es \
+  --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/ctbala04.typ balance-historico.pdf
 ```
 
@@ -5611,13 +5620,17 @@ Rows for other months or currencies are ignored.
 
 Use `S` or `N` for zero rubrics and order accounts. Choose `dos-columnas` or
 `continuo`; a passive-section page break requires continuous mode. Set the
-language to `es` or `en`. Accounts without a matching rubric are omitted.
+language to `es` or `en`. The Typst report uses `company` by default. Set
+`use_extended_company=S` with `company_extended` to print the full legal name;
+pass `N` to use the short name. These values are Typst inputs because the
+workpaper does not carry company settings. Accounts without a matching rubric
+are omitted.
 
 The supplied data does not establish how CTFACT indices produce the legacy
 adjustment value. This workpaper therefore consumes historical and adjustment
 amounts from CSV rather than calculating inflation adjustments. The output is
-partial; notes, date/time, extended company name, exact legacy account
-selection, and print layout remain unverified.
+partial; notes, date/time, exact legacy account selection, and print layout
+remain unverified.
 
 Emit the accumulated analytical general balance from the standard Table 10 or
 alternate Table 20 account format:
@@ -5751,7 +5764,10 @@ contable balance-general analisis periods.csv states.csv journal.csv \
   > balance-general-analysis.csv
 typst compile --root / --input data=/tmp/balance-general-analysis.csv \
   --input month=2024-03 --input currency=MN --input table=10 \
-  --input include-acm=N reports/balance-general-analisis.typ \
+  --input include-acm=N --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
+  reports/balance-general-analisis.typ \
   /tmp/balance-general-analysis.pdf
 ```
 
@@ -5767,9 +5783,11 @@ append `--references ANNEXES DOCUMENT_TYPES` after the center when chart
 settings require those catalogs.
 
 This preserves the manual's opening-balance case and ACM filter. It does not
-infer format subtotals or the legacy report's signed display. The extended
-company-name option, Excel/Word exports, and legacy arithmetic/layout parity
-remain unimplemented or unverified.
+infer format subtotals or the legacy report's signed display. The Typst report
+uses `company` by default. Set `use_extended_company=S` with
+`company_extended` to print the full legal name; pass `N` to use the short
+name. These values are Typst inputs because the workpaper does not carry
+company settings. Legacy arithmetic and layout parity remain unverified.
 
 Emit the general balance through each month of the fiscal year up to the
 selected month:
@@ -5779,7 +5797,9 @@ contable balance-general doce-meses periods.csv states.csv journal.csv \
   accounts.csv rates.csv formats.csv 2024-06 MN 10 S 80 > balance-12.csv
 typst compile --root / --input data=balance-12.csv \
   --input month=2024-06 --input currency=MN --input table=10 \
-  --input measure=S --input form=80 \
+  --input measure=S --input form=80 --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/balance-general-doce-meses.typ balance-12.pdf
 ```
 
@@ -5796,9 +5816,11 @@ together. Append a cost-center CSV after the form when the journal uses
 centers; append `--references ANNEXES DOCUMENT_TYPES` after the center when
 chart settings require those catalogs. Pass `-` when no centers apply.
 
-Format subtotals, the manual's extended company-name option, and direct legacy
-output comparison remain unresolved. Typst replaces the legacy print and
-spreadsheet output paths.
+The Typst report uses `company` by default. Set `use_extended_company=S` with
+`company_extended` to print the full legal name; pass `N` to use the short
+name. These values are Typst inputs because the workpaper does not carry
+company settings. Format subtotals and comparison with legacy output remain
+unresolved. Typst replaces the legacy print and spreadsheet output paths.
 
 Emit the selected-month and year-to-date profit and loss activity by account:
 

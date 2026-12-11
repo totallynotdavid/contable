@@ -25,6 +25,16 @@
 }
 #let language = sys.inputs.at("language", default: "es")
 #if language != "es" and language != "en" { panic("language must be es or en") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" { company-extended } else { company }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -84,6 +94,9 @@
 #set document(title: title)
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1cm))
 #set text(size: 9pt)
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 16pt, weight: "bold")[#title · CTBALA04]]
 #align(center)[#month · #if language == "en" { "Currency" } else { "Moneda" }: #currency · #if language == "en" { "Format" } else { "Formato" } #format-table (#table-name) · #print-mode]
 #v(8pt)
@@ -100,8 +113,8 @@
 }
 #v(8pt)
 #let parity-note = if language == "en" {
-  "Partial workpaper: historical and ACM adjustment values come from the input CSV. Contable adds the supplied adjustment to the historical value and groups both by rubric. The CTFACT inflation calculation, exact legacy account selection, notes, date/time, extended company name, and print layout have not been verified."
+  "Partial workpaper: historical and ACM adjustment values come from the input CSV. Contable adds the supplied adjustment to the historical value and groups both by rubric. The CTFACT inflation calculation, exact legacy account selection, notes, date/time, and print layout have not been verified."
 } else {
-  "Trabajo parcial: los valores históricos y de ajuste ACM provienen del CSV de entrada. Contable suma el ajuste proporcionado al valor histórico y agrupa ambos por rubro. No están verificados el cálculo de inflación CTFACT, la selección exacta de cuentas, las notas, la fecha/hora, el nombre extendido de compañía ni el diseño de impresión."
+  "Trabajo parcial: los valores históricos y de ajuste ACM provienen del CSV de entrada. Contable suma el ajuste proporcionado al valor histórico y agrupa ambos por rubro. No están verificados el cálculo de inflación CTFACT, la selección exacta de cuentas, las notas, la fecha/hora ni el diseño de impresión."
 }
 #text(size: 7pt)[#parity-note]
