@@ -253,3 +253,39 @@ fn accepts_legacy_metadata_for_regular_purchase_documents() {
     assert_eq!(fields[6], "F001");
     assert_eq!(fields[8], "987");
 }
+
+#[test]
+fn emits_purchase_note_reference_fields_from_metadata() {
+    let fixture = Fixture::new("07", "F001-987");
+    let mut headers = LEGACY_METADATA_HEADERS.to_vec();
+    headers.extend([
+        "dua_year",
+        "reference_date",
+        "reference_type",
+        "reference_series",
+        "reference_customs_office",
+        "reference_number",
+    ]);
+    let mut values = metadata_values("07", "F001-987");
+    values.extend(
+        ["", "2025-01-15", "50", "118", "118", "321"]
+            .into_iter()
+            .map(str::to_owned),
+    );
+    fixture.write_metadata(&headers, &values);
+    let result = fixture.emit();
+    assert_success(&result);
+
+    let fields = fixture
+        .ple_text(&result)
+        .trim_end_matches("|\r\n")
+        .split('|')
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    assert_eq!(fields[5], "07");
+    assert_eq!(fields[26], "15/01/2025");
+    assert_eq!(fields[27], "50");
+    assert_eq!(fields[28], "118");
+    assert_eq!(fields[29], "118");
+    assert_eq!(fields[30], "321");
+}
