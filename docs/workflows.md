@@ -6832,6 +6832,7 @@ against its current details.
 Maintain exchange rates in a CSV with columns `date,currency,buy,sell`:
 
 ```sh
+contable tipo-cambio crear > rates.csv
 contable tipo-cambio agregar rates.csv 2024-02-29 US 3.7123456 3.7600000 > rates-new.csv
 contable tipo-cambio modificar rates-new.csv 2024-02-29 US 3.72 3.77 > rates-updated.csv
 contable tipo-cambio eliminar rates-updated.csv 2024-02-29 US > rates-deleted.csv
@@ -6842,9 +6843,10 @@ contable tipo-cambio resolver F rates-new.csv 2024-02-29 US 2024-02-28 sell
 contable tipo-cambio resolver C 2024-02-29 US 3.74
 ```
 
-Rates are positive decimals with up to seven fractional digits. Each date and
-currency pair is unique. The commands add, modify, delete, or look up one pair
-and write CSV to standard output. Keep output in a different file from the
+`crear` writes the empty catalog header. Rates are positive decimals with up
+to seven fractional digits. Each date and currency pair is unique. The commands
+add, modify, delete, or look up one pair and write CSV to standard output. Keep
+output in a different file from the
 input. `US` stores a daily rate. `UZ` stores a closing rate and must use the
 last day of the month. A rate for the first day of each month is required for
 month-end close, and consolidation checks for it before recording period state.
