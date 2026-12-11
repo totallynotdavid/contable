@@ -1136,9 +1136,13 @@ contable ctmovi45 generar purchase-accounts.csv purchase-documents.csv \
 `header.csv` has one row:
 
 ```csv
-date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancellation_cost_center,cancellation_area,cancellation_due_date,cancellation_reference_annex,cancellation_document_type,cancellation_document_number,cancellation_document_date,cancellation_document_reference_2_type,cancellation_document_reference_2_number,cancellation_document_reference_2_date,cancellation_payment_method,cancellation_memo
-2025-01-15,000001,08,MN,101101,-,-,-,-,-,VR,000001,2025-01-15,-,-,-,-,Cancelación compra contado
+date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancellation_cost_center,cancellation_area,cancellation_due_date,cancellation_reference_annex,cancellation_document_type,cancellation_document_number,cancellation_document_date,cancellation_document_reference_2_type,cancellation_document_reference_2_number,cancellation_document_reference_2_date,cancellation_payment_method,cancellation_memo,voucher_description
+2025-01-15,000001,08,MN,101101,-,-,-,-,-,VR,000001,2025-01-15,-,-,-,-,Cancelación compra contado,Compras caja chica
 ```
+
+The header format remains valid without `voucher_description`. Append it after
+`cancellation_memo` to set the 40-character voucher glosa. The generator
+repeats it across the generated rows for voucher registration.
 
 `purchases.csv` uses one row per register document. Append the four final
 columns to the original or conversion-enabled format to enter the recovered
