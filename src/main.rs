@@ -8072,6 +8072,50 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctutil22" && args[2] == "plantilla" {
+        contabilidad::ctutil22::plantilla(io::stdout().lock())
+    } else if matches!(args.len(), 6 | 7) && args[1] == "ctutil22" && args[2] == "listar" {
+        contabilidad::ctutil22::listar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            args.get(6).map(|value| value.to_string_lossy()).as_deref(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctutil22" && args[2] == "consultar" {
+        contabilidad::ctutil22::consultar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctutil22" && args[2] == "agregar" {
+        contabilidad::ctutil22::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctutil22" && args[2] == "modificar" {
+        contabilidad::ctutil22::modificar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctutil22" && args[2] == "eliminar" {
+        contabilidad::ctutil22::eliminar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil30" && args[2] == "plantilla" {
         contabilidad::ctutil30::plantilla(io::stdout().lock())
     } else if args.len() == 16 && args[1] == "ctutil30" && args[2] == "validar" {
@@ -10252,6 +10296,19 @@ fn main() {
         );
         eprintln!(
             "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!("       contable ctutil22 plantilla");
+        eprintln!(
+            "       contable ctutil22 listar EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv [QUERY]"
+        );
+        eprintln!(
+            "       contable ctutil22 consultar EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv SOURCE_ACCOUNT"
+        );
+        eprintln!(
+            "       contable ctutil22 agregar|modificar EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv SOURCE_ACCOUNT TARGET_ACCOUNT"
+        );
+        eprintln!(
+            "       contable ctutil22 eliminar EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv SOURCE_ACCOUNT"
         );
         eprintln!("       contable ctutil30 plantilla");
         eprintln!(
