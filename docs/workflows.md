@@ -1124,6 +1124,34 @@ and checks order currency. The Rust command also requires the provider to match
 the purchase header. Populated legacy posting results and exact voucher parity
 remain unverified.
 
+## Account for SISPAG purchases linked to orders
+
+Prepare the journal and provide the supplier codes available to SISPAG:
+
+```sh
+contable ctmovi31 preparar-journal journal.csv > journal-sispag.csv
+contable ctmovi31 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv journal-sispag.csv \
+  purchase-header.csv sispag-suppliers.csv orders.csv warehouse-receipts.csv \
+  order-lines.csv selected-receipts.csv 001 000014 rates.csv general-tables.csv \
+  --system-settings CTG.csv > voucher.csv
+```
+
+The supplier file has one `provider` column with one SISPAG supplier code per
+row. The command requires active Table 93 key `SISPAG` to have value `S`. It
+checks the purchase header's provider against that file, then applies the same
+order, receipt, item, currency, and duplicate-posting checks as CTMOVI07. The
+purchase lines pass through the shared CTMOVI09 generator.
+
+Manual §5.10.2 is marked “En desuso” and gives no workflow. Recovered CTMOVI31
+strings include a missing-SISPAG-provider error and a Table 93 account prompt;
+the form branches on its SISPAG mode and reads the same C5/C6 warehouse fields
+as CTMOVI07. The normalized supplier key and the Table 93 account mapping are
+native choices because their source fields are unknown. SISPAG payment output,
+warehouse update behavior, and populated legacy voucher parity remain
+unverified.
+
 ## Account for warehouse entry parts
 
 CTMOVI38 accounts for selected warehouse purchase-entry parts (§5.10.3). Export
