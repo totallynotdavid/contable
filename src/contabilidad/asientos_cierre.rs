@@ -4,11 +4,11 @@ use crate::{
 };
 use plan_de_cuentas::AccountSettings;
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 const HEADERS: [&str; 7] = [
@@ -30,6 +30,13 @@ struct ClosingRule {
     operation: String,
     account: String,
     target_account: String,
+}
+
+pub struct OpeningEntryRequest {
+    pub journal: PathBuf,
+    pub date: String,
+    pub subjournal: String,
+    pub voucher: String,
 }
 
 fn number(value: &str, width: usize, label: &str) -> Result<String, Box<dyn Error>> {
@@ -241,6 +248,7 @@ pub fn generar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    opening_entries: &[OpeningEntryRequest],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) || &month[5..7] != "12"
@@ -259,9 +267,20 @@ pub fn generar(
         .cloned()
         .collect();
     let first = rules.first().ok_or("closing sequence has no rules")?;
+    if sequence != "017" && !opening_entries.is_empty() {
+        return Err("--opening-entry is only valid for closing sequence 017".into());
+    }
     // Manual §4.7.1 defines X as Omitir, so it needs no chart-account match.
     if first.operation == "X" {
+        if !opening_entries.is_empty() {
+            return Err("--opening-entry cannot be used for an omitted closing sequence".into());
+        }
         return Ok(());
+    }
+    if sequence == "017" && opening_entries.is_empty() {
+        return Err(
+            "closing sequence 017 requires at least one registered next-year opening entry".into(),
+        );
     }
     let accounts = load_accounts(accounts_path)?;
     validate_accounts(&rules, &accounts)?;
@@ -295,6 +314,7 @@ pub fn generar(
             document_types,
             std::io::sink(),
         )?;
+        validar_asientos_apertura(year, opening_entries)?;
     } else {
         for month_number in 1..=12 {
             let month = format!("{year}-{month_number:02}");
@@ -524,6 +544,101 @@ pub fn generar(
         output_vouchers.write_record(row)?;
     }
     out.write_all(&output_vouchers.into_inner()?)?;
+    Ok(())
+}
+
+fn validar_asientos_apertura(
+    closing_year: &str,
+    entries: &[OpeningEntryRequest],
+) -> Result<(), Box<dyn Error>> {
+    let next_year = closing_year
+        .parse::<u32>()?
+        .checked_add(1)
+        .ok_or("opening year overflow")?;
+    let expected_year = format!("{next_year:04}");
+    let mut requested_by_journal = BTreeMap::<PathBuf, BTreeSet<(String, String, String)>>::new();
+    for entry in entries {
+        if !comprobantes::valid_date(&entry.date)
+            || entry.date.get(..4) != Some(expected_year.as_str())
+        {
+            return Err(format!(
+                "opening entry date {} must be in the year after {closing_year}",
+                entry.date
+            )
+            .into());
+        }
+        let expected_subjournal = if &entry.date[5..7] == "01" {
+            "00"
+        } else {
+            "92"
+        };
+        if entry.subjournal != expected_subjournal {
+            return Err(format!(
+                "opening entry {} must use subjournal {expected_subjournal} for date {}",
+                entry.voucher, entry.date
+            )
+            .into());
+        }
+        if entry.voucher.is_empty() {
+            return Err("opening entry voucher must not be empty".into());
+        }
+        let identity = (
+            entry.date.clone(),
+            entry.subjournal.clone(),
+            entry.voucher.clone(),
+        );
+        if !requested_by_journal
+            .entry(entry.journal.clone())
+            .or_default()
+            .insert(identity)
+        {
+            return Err(format!(
+                "opening entry {}/{}/{} was specified more than once",
+                entry.date, entry.subjournal, entry.voucher
+            )
+            .into());
+        }
+    }
+
+    for (journal, mut requested) in requested_by_journal {
+        let data = fs::read(&journal)?;
+        let mut reader = csv::Reader::from_reader(data.as_slice());
+        let headers = reader.headers()?.clone();
+        let date = column(&headers, "date")?;
+        let subjournal = column(&headers, "subjournal")?;
+        let voucher = column(&headers, "voucher")?;
+        let deleted_column = headers.iter().position(|header| header == "_deleted");
+        for (index, row) in reader.records().enumerate() {
+            let row = row?;
+            if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+                continue;
+            }
+            if let Some(identity) = requested
+                .iter()
+                .find(|(entry_date, entry_subjournal, entry_voucher)| {
+                    row.get(date) == Some(entry_date.as_str())
+                        && row.get(subjournal) == Some(entry_subjournal.as_str())
+                        && row.get(voucher) == Some(entry_voucher.as_str())
+                })
+                .cloned()
+            {
+                requested.remove(&identity);
+                if requested.is_empty() {
+                    break;
+                }
+            }
+        }
+        if let Some((date, subjournal, voucher)) = requested.into_iter().next() {
+            return Err(format!(
+                "registered next-year opening entry {}/{}/{} is missing from {}",
+                date,
+                subjournal,
+                voucher,
+                journal.display()
+            )
+            .into());
+        }
+    }
     Ok(())
 }
 

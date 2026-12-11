@@ -5735,7 +5735,7 @@ const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES J
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CONVERTIR_USAGE: &str = "contable comprobantes convertir RATES MN|US M|V VOUCHER | contable comprobantes convertir MN|US C RATE VOUCHER | contable comprobantes convertir RATES MN|US F RATE_DATE buy|sell VOUCHER";
-const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
     "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER";
@@ -8032,30 +8032,64 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 11 | 12 | 14 | 15)
-        && args[1] == "asientos-cierre"
-        && args[2] == "generar"
-        && (args.len() != 14 || args[11] == "--references")
-        && (args.len() != 15 || args[12] == "--references")
-    {
-        let references = args.iter().position(|argument| argument == "--references");
-        let cost_centers = matches!(args.len(), 12 | 15)
-            .then(|| optional_path(&args, 11))
-            .flatten();
-        contabilidad::asientos_cierre::generar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            &args[9].to_string_lossy(),
-            &args[10].to_string_lossy(),
-            cost_centers,
-            references.and_then(|index| optional_path(&args, index + 1)),
-            references.and_then(|index| optional_path(&args, index + 2)),
-            io::stdout().lock(),
-        )
+    } else if args.len() >= 11 && args[1] == "asientos-cierre" && args[2] == "generar" {
+        (|| {
+            let mut option_index = 11;
+            let mut cost_centers = None;
+            if args
+                .get(option_index)
+                .is_some_and(|argument| argument != "--references" && argument != "--opening-entry")
+            {
+                cost_centers = optional_path(&args, option_index);
+                option_index += 1;
+            }
+            let mut references = None;
+            let mut opening_entries = Vec::new();
+            while option_index < args.len() {
+                match args[option_index].to_str() {
+                    Some("--references") => {
+                        if references.is_some() || option_index + 2 >= args.len() {
+                            return Err(
+                                "--references requires ANNEXES and DOCUMENT_TYPES once".into()
+                            );
+                        }
+                        references = Some(option_index);
+                        option_index += 3;
+                    }
+                    Some("--opening-entry") => {
+                        if option_index + 4 >= args.len() {
+                            return Err(
+                                "--opening-entry requires NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER"
+                                    .into(),
+                            );
+                        }
+                        opening_entries.push(contabilidad::asientos_cierre::OpeningEntryRequest {
+                            journal: PathBuf::from(&args[option_index + 1]),
+                            date: args[option_index + 2].to_string_lossy().into_owned(),
+                            subjournal: args[option_index + 3].to_string_lossy().into_owned(),
+                            voucher: args[option_index + 4].to_string_lossy().into_owned(),
+                        });
+                        option_index += 5;
+                    }
+                    _ => return Err("invalid asientos-cierre generar options".into()),
+                }
+            }
+            contabilidad::asientos_cierre::generar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                &args[9].to_string_lossy(),
+                &args[10].to_string_lossy(),
+                cost_centers,
+                references.and_then(|index| optional_path(&args, index + 1)),
+                references.and_then(|index| optional_path(&args, index + 2)),
+                &opening_entries,
+                io::stdout().lock(),
+            )
+        })()
     } else if matches!(args.len(), 9 | 10 | 12 | 13)
         && args[1] == "asientos-cierre"
         && args[2] == "verificar-saldos"
