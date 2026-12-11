@@ -174,7 +174,7 @@ impl Fixture {
             ("identity_type", "6"),
             ("identity_number", "20123456789"),
             ("supplier_name", "Proveedor Demo"),
-            ("purchase_column", "01"),
+            ("purchase_column", "1"),
             ("currency", "MN"),
             ("taxable_base_1", "100.00"),
             ("igv_1", "18.00"),
