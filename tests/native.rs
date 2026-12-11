@@ -790,7 +790,7 @@ fn manages_cost_centers_and_protects_journal_references() {
     .unwrap();
     fs::write(
         &journal,
-        "date,subjournal,voucher,currency,account,cost_center,side,amount\n2024-03-01,01,1,PEN,101,010,D,10.00\n",
+        "date,subjournal,voucher,currency,account,cost_center,side,amount,_deleted\n2024-03-01,01,1,PEN,101,010,D,10.00,false\n",
     )
     .unwrap();
     let call = |action: &str, args: &[&str]| {
@@ -839,6 +839,26 @@ fn manages_cost_centers_and_protects_journal_references() {
         .unwrap();
     assert!(!referenced.status.success());
     assert!(String::from_utf8_lossy(&referenced.stderr).contains("used by the journal"));
+
+    fs::write(
+        &journal,
+        "date,subjournal,voucher,currency,account,cost_center,side,amount,_deleted\n2024-03-01,01,1,PEN,101,010,D,10.00,true\n",
+    )
+    .unwrap();
+    let deleted_reference = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["centros-costo", "eliminar"])
+        .arg(&centers)
+        .arg(&journal)
+        .arg(&transfers)
+        .arg("010")
+        .output()
+        .unwrap();
+    assert!(
+        deleted_reference.status.success(),
+        "{}",
+        String::from_utf8_lossy(&deleted_reference.stderr)
+    );
+    fs::write(&centers, &deleted_reference.stdout).unwrap();
 
     let unreferenced = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["centros-costo", "eliminar"])

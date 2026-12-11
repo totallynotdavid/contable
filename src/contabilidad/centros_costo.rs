@@ -1,4 +1,4 @@
-use crate::vouchers::column;
+use crate::vouchers::{self, column};
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 
 const MAX_DESCRIPTION_CHARS: usize = 60;
@@ -92,8 +92,12 @@ pub fn eliminar(
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
     if let Some(index) = headers.iter().position(|name| name == "cost_center") {
-        for row in reader.records() {
+        let deleted_column = headers.iter().position(|name| name == "_deleted");
+        for (row_number, row) in reader.records().enumerate() {
             let row = row?;
+            if vouchers::journal_row_is_deleted(&row, deleted_column, row_number + 2)? {
+                continue;
+            }
             if &row[index] == code {
                 return Err(format!("cost center {code} is used by the journal").into());
             }
