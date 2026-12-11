@@ -695,8 +695,9 @@ book plan type, and the selected chart-plan setup. Exercise and start period use
 `YYYY` and `YYYY-MM`. The chart-plan modes are `shared`, `new`, `copy`, and
 `pcge2011`; `shared` and `copy` name an existing source company, and annex
 migration applies only to `copy`. `preparar-plan` writes an empty
-`code,name,type` chart for `new`, or validates and copies the source company's
-native account CSV for `copy`:
+`code,name,type` chart for `new`, validates and copies the source company's
+native account CSV for `copy`, or imports the exported `CPL01.csv` chart for
+`pcge2011`:
 
 ```sh
 mkdir -p ./data/AB ./data/AC
@@ -706,28 +707,40 @@ contable ctcias migrar-anexos companies.csv AC ./data > ./data/AC/annexes.csv
 contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 ```
 
+For `pcge2011`, place the exported `CPL01.csv` at the data root before creating
+the chart. Use the encoding selected for the source DBF when exporting it.
+`ctcias::preparar_plan` imports its active account fields through
+[ctcias.rs](../src/contabilidad/ctcias.rs) and
+[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs), then validates the
+native chart settings before writing it:
+
+```sh
+mkdir -p ./data/AD
+contable ctcias preparar-plan companies.csv AD ./data > ./data/AD/accounts.csv
+```
+
 The `new` chart command assumes company `AB` uses `new` mode. The account-copy
 command assumes company `AC` uses `copy` mode with `chart_plan_source=AB`. It
 resolves `AB` through the company catalog and reads the owner's
 `<data-root>/<owner>/accounts.csv`; it does not accept an arbitrary chart path.
-The annex-copy command resolves the same configured source and reads its
-`annexes.csv`. It additionally assumes `migrate_annexes=S`, validates the
-native annex catalog, and copies it to standard output. When
-`migrate_annexes=N`, do not run it. Both commands reject a source route that
-resolves to the target company's own dataset.
+The PCGE 2011 command assumes company `AD` uses `pcge2011` mode and imports
+`<data-root>/CPL01.csv`, the exported chart for demo company 0001. The
+annex-copy command resolves the configured source and reads its `annexes.csv`.
+It additionally assumes `migrate_annexes=S`, validates the native annex
+catalog, and copies it to standard output. When `migrate_annexes=N`, do not run
+it. Both copy commands reject a source route that resolves to the target
+company's own dataset.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
 the account, annex, and general-table catalogs. Its workspace layout is
 `<data-root>/<owner-company>/accounts.csv`, `annexes.csv`, and `CTG.csv` for
 general tables. A `shared` profile resolves all three catalogs to its source
-company; `new` and `copy` resolve them to the selected company. The command
-follows chains of shared profiles to their owning company, rejects cycles, and
-does not create directories or filesystem aliases.
-
-The PCGE 2011 preset is not included in the supplied native data, so
-`preparar-plan` and `rutas` report it as unavailable. `nuevo-ejercicio` updates
-the company's current exercise in a new CSV; it does not create or copy that
-exercise's accounting data. Table migration remains open.
+company; `new`, `copy`, and `pcge2011` resolve them to the selected company. The
+command follows chains of shared profiles to their owning company, rejects
+cycles, and does not create directories or filesystem aliases.
+`nuevo-ejercicio` updates the company's current exercise in a new CSV; it does
+not create or copy that exercise's accounting data. PCGE 2020 and general-table
+migration remain open.
 
 Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 
