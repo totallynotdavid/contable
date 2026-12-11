@@ -386,7 +386,7 @@ pub fn generar_con_conversion(
     let (customer_name, ruc) = if customer == generic_client {
         let name = header["customer_name"].trim();
         let ruc = header["ruc"].trim_end();
-        if name.is_empty() || !valid_customer_document(ruc) {
+        if name.is_empty() || !anexos::valid_ruc_or_dni(ruc) {
             return Err("generic client requires a name and an eleven-character RUC or DNI".into());
         }
         (name.to_owned(), ruc.to_owned())
@@ -403,7 +403,7 @@ pub fn generar_con_conversion(
         }
         (name.clone(), annex_ruc)
     };
-    if !valid_customer_document(&ruc) {
+    if !anexos::valid_ruc_or_dni(&ruc) {
         return Err("customer RUC or DNI must contain eleven characters".into());
     }
     if customer_name.chars().count() > 40 || customer_name.chars().any(char::is_control) {
@@ -1209,14 +1209,6 @@ fn sum_amounts(rows: &[Row]) -> Result<i128, Box<dyn Error>> {
         sum.checked_add(amount)
             .ok_or_else(|| Box::<dyn Error>::from("sales detail total overflow"))
     })
-}
-
-fn valid_customer_document(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    (bytes.len() == 11 && bytes.iter().all(u8::is_ascii_digit))
-        || (bytes.len() == 11
-            && bytes[..3] == [b' '; 3]
-            && bytes[3..].iter().all(u8::is_ascii_digit))
 }
 
 fn positive_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {

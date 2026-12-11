@@ -177,6 +177,14 @@ pub(crate) fn load_names(
         .collect())
 }
 
+pub(crate) fn valid_ruc_or_dni(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    (bytes.len() == 11 && bytes.iter().all(u8::is_ascii_digit))
+        || (bytes.len() == 11
+            && bytes[..3] == [b' '; 3]
+            && bytes[3..].iter().all(u8::is_ascii_digit))
+}
+
 pub(crate) struct ReportRow {
     pub(crate) kind: String,
     pub(crate) type_name: String,

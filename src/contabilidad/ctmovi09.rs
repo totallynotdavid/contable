@@ -574,7 +574,7 @@ fn generar_modo_con_entradas(
     let (provider_name, ruc) = if provider.as_str() == generic_supplier.as_str() {
         let name = header["provider_name"].trim();
         let ruc = header["ruc"].trim_end();
-        if name.is_empty() || !valid_provider_document(ruc) {
+        if name.is_empty() || !anexos::valid_ruc_or_dni(ruc) {
             return Err(
                 "generic supplier requires a name and an eleven-character RUC or DNI".into(),
             );
@@ -595,7 +595,7 @@ fn generar_modo_con_entradas(
         }
         (annex_name.clone(), annex_ruc)
     };
-    if !valid_provider_document(&ruc) {
+    if !anexos::valid_ruc_or_dni(&ruc) {
         return Err("provider RUC or DNI must contain eleven characters".into());
     }
 
@@ -1488,14 +1488,6 @@ fn load_annex_field(data: &[u8], field: &str) -> Result<HashMap<String, String>,
         }
     }
     Ok(fields)
-}
-
-fn valid_provider_document(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    (bytes.len() == 11 && bytes.iter().all(u8::is_ascii_digit))
-        || (bytes.len() == 11
-            && bytes[..3] == [b' '; 3]
-            && bytes[3..].iter().all(u8::is_ascii_digit))
 }
 
 fn positive_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
