@@ -7764,12 +7764,52 @@ contable ctutil30 generar \
 
 The generator groups balances using the target account's balance level and
 posting controls, then writes the equivalent account code. It accepts `MN`,
-`US`, or `AMBAS`. The native CSV map replaces the legacy equivalence screen;
-importing the legacy equivalence DBF and reproducing its account-maintenance
-screen remain unimplemented. The recovered CTUTIL30 handler requires matching
-account type, annex, and currency, and a target balance level no lower than the
-source. Exact legacy grouping, conversion of every chart setting, and output
-parity remain unverified.
+`US`, or `AMBAS`. CTUTIL22 maintains this CSV map against the source and target
+charts. Direct legacy equivalence DBF import, table updates, and the original
+screen remain unimplemented. Exact legacy grouping, conversion of every chart
+setting, and output parity remain unverified.
+
+## Maintain account equivalences with CTUTIL22
+
+Use the same `source_account,target_account` CSV for CTUTIL22 and CTUTIL30.
+Create its header, then review the source-to-target chart assignments:
+
+```sh
+contable ctutil22 plantilla > pcge-equivalences.csv
+contable ctutil22 listar pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv
+```
+
+`prior-accounts.csv` holds the existing chart. `current-accounts.csv` holds the
+new PCGE chart. Listing includes every active source account, including
+accounts without an equivalence. Each row shows the account's name, type,
+balance level, annex type, reference currency, and any assigned target
+settings. An optional query matches either account code or name.
+
+Add, change, or remove an equivalence by source account. Each command writes the
+complete updated map to standard output, after validating every row against
+both charts. Redirect it to a new file, review it, then replace the original:
+
+```sh
+contable ctutil22 agregar pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv 101001 101001 > pcge-equivalences.next.csv
+contable ctutil22 modificar pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv 101001 101002 > pcge-equivalences.next.csv
+contable ctutil22 eliminar pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv 101001 > pcge-equivalences.next.csv
+```
+
+The mapped accounts must exist, must not be title accounts, and must have the
+same account type, annex type, and reference currency. The target balance
+level must be at least the source balance level. One source account can have
+only one equivalence. The commands retain the map's row order and do not write
+to the input file.
+
+The manual documents entry by analytical account and a completeness report
+before the new chart is used (§2.3, pp.43–48). CTUTIL22's recovered form
+confirms the title-account restriction and mapping fields. The CSV workflow
+does not import the legacy equivalence DBF, update companion tables, or
+reproduce the legacy screen and report layout.
 
 ## Prepare electronic book workpapers
 

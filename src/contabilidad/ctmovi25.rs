@@ -1,5 +1,5 @@
 use crate::contabilidad::{
-    asientos_cierre, comprobantes, consolidacion, periodos, plan_de_cuentas,
+    asientos_cierre, comprobantes, consolidacion, ctutil22, periodos, plan_de_cuentas,
 };
 use crate::vouchers::{self, cents, column, money};
 use std::{
@@ -389,75 +389,8 @@ fn validar_requisitos_con_equivalencias(
     )?;
     let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
     let current = plan_de_cuentas::load_account_settings(&fs::read(current_accounts)?)?;
-    let mappings = read_equivalences(equivalences, &prior, &current)?;
+    let mappings = ctutil22::load_equivalences(equivalences, &prior, &current)?;
     Ok((prior, current, mappings))
-}
-
-fn read_equivalences(
-    path: &Path,
-    prior: &HashMap<String, plan_de_cuentas::AccountSettings>,
-    current: &HashMap<String, plan_de_cuentas::AccountSettings>,
-) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::ReaderBuilder::new()
-        .trim(csv::Trim::All)
-        .from_path(path)?;
-    if reader
-        .headers()?
-        .iter()
-        .ne(["source_account", "target_account"])
-    {
-        return Err("account equivalence columns must be source_account,target_account".into());
-    }
-    let mut mappings = HashMap::new();
-    for (index, record) in reader.records().enumerate() {
-        let row = record?;
-        let line = index + 2;
-        if row.len() != 2 || row[0].is_empty() || row[1].is_empty() {
-            return Err(format!("row {line}: both account codes are required").into());
-        }
-        let source = prior
-            .get(&row[0])
-            .ok_or_else(|| format!("row {line}: source account {} was not found", &row[0]))?;
-        let target = current
-            .get(&row[1])
-            .ok_or_else(|| format!("row {line}: target account {} was not found", &row[1]))?;
-        if source.kind == "X" || target.kind == "X" {
-            return Err(format!("row {line}: title accounts cannot be assigned").into());
-        }
-        if source.kind != target.kind {
-            return Err(format!("row {line}: account types must match").into());
-        }
-        let source_level = balance_level(&source.balance_level, &row[0])?;
-        let target_level = balance_level(&target.balance_level, &row[1])?;
-        if target_level < source_level {
-            return Err(format!(
-                "row {line}: target balance level must be at least the source level"
-            )
-            .into());
-        }
-        if source.annex_type != target.annex_type {
-            return Err(format!("row {line}: annex types must match").into());
-        }
-        if source.reference_currency != target.reference_currency {
-            return Err(format!("row {line}: reference currencies must match").into());
-        }
-        if mappings
-            .insert(row[0].to_owned(), row[1].to_owned())
-            .is_some()
-        {
-            return Err(format!("row {line}: duplicate source account {}", &row[0]).into());
-        }
-    }
-    Ok(mappings)
-}
-
-fn balance_level(value: &str, account: &str) -> Result<u8, Box<dyn Error>> {
-    match value {
-        "" | "1" => Ok(1),
-        "2" => Ok(2),
-        "3" => Ok(3),
-        _ => Err(format!("account {account} has unsupported balance level {value}").into()),
-    }
 }
 
 fn validar_mapeos_con_diario(
