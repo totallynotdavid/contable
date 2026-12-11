@@ -256,12 +256,12 @@ pub fn generar(
         .cloned()
         .collect();
     let first = rules.first().ok_or("closing sequence has no rules")?;
-    let accounts = load_accounts(accounts_path)?;
-    validate_accounts(&rules, &accounts)?;
-    // §4.7 defines X as Omitir but gives no posting formula; keep it as a no-op.
+    // Manual §4.7.1 defines X as Omitir, so it needs no chart-account match.
     if first.operation == "X" {
         return Ok(());
     }
+    let accounts = load_accounts(accounts_path)?;
+    validate_accounts(&rules, &accounts)?;
 
     if sequence == "017" {
         periodos::validar_reapertura(periods, month)?;
