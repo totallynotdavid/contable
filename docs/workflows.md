@@ -2558,14 +2558,16 @@ when that month has no correction or omission rows. The command writes the
 official 35-field PLE text file and a same-field CSV review copy into the
 existing output directory. It refuses to overwrite either file.
 
-This slice accepts MN invoice type `01` rows and maps the CTREGV11 taxable,
-export, and unaffected amounts to their corresponding PLE fields. Since
+This slice accepts MN and US invoice type `01` rows. It maps CTREGV11 taxable,
+export, and unaffected amounts to the corresponding PLE fields. Since
 CTREGV11 combines `EXONERADA` and `INAFECTA` in `VT_*INAF`, this generator
 cannot distinguish or separately map those source categories. It emits
-`VT_MDESCT` as a negative PLE base discount, limited to the taxable base. It
-writes currency `PEN` and exchange rate `1.000` for these national-currency
-archive rows. PLE 14.1 field 27 requires a positive rate in `#.###` format when
-field 26 contains a currency ([SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf)).
+`VT_MDESCT` or `VT_UDESCT` as a negative PLE base discount, limited to the
+taxable base. MN archive rows use the MN amount fields, currency `PEN`, and
+exchange rate `1.000`. US rows use the corresponding US amount fields, currency
+`USD`, and `VT_TIPCAM`, normalized to the PLE `#.###` format. PLE 14.1 field 27
+requires a positive rate in `#.###` format when field 26 contains a currency
+([SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf)).
 Base archive rows accept an eight-digit DNI or an eleven-digit RUC in `VT_RUC`.
 For a DNI, the exporter trims the three leading spaces used in the sales
 archive and writes identity type `1`; for an RUC, it writes identity type `6`
