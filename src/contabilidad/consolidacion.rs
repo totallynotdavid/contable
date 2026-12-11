@@ -205,6 +205,7 @@ fn verificar_vouchers_con_referencias(
     let state_date = column(&h, "date")?;
     let hash = column(&h, "finalized_hash")?;
     let mut statuses = HashMap::new();
+    let mut first_pending_voucher = None;
     for row in state_reader.records() {
         let row = row?;
         let key = (row[sub].to_owned(), row[number].to_owned());
@@ -214,6 +215,13 @@ fn verificar_vouchers_con_referencias(
             || !comprobantes::valid_date(&row[state_date])
         {
             return Err("invalid voucher status row".into());
+        }
+        if row.get(status) == Some("P")
+            && &row[state_date][..7] == month
+            && through_date.is_none_or(|cutoff| &row[state_date] <= cutoff)
+            && first_pending_voucher.is_none()
+        {
+            first_pending_voucher = Some(key.clone());
         }
         if statuses
             .insert(
@@ -229,13 +237,8 @@ fn verificar_vouchers_con_referencias(
             return Err("duplicate voucher status".into());
         }
     }
-    for ((sub, number), (status, date, _)) in &statuses {
-        if &date[..7] == month
-            && through_date.map_or(true, |cutoff| date.as_str() <= cutoff)
-            && status == "P"
-        {
-            return Err(format!("pending voucher {sub}/{number}").into());
-        }
+    if let Some((sub, number)) = first_pending_voucher {
+        return Err(format!("pending voucher {sub}/{number}").into());
     }
     let mut reader = csv::Reader::from_reader(journal.as_slice());
     let headers = reader.headers()?.clone();
