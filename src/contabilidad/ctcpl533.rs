@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const METADATA_COLUMNS: [&str; 12] = [
+const LEGACY_METADATA_COLUMNS: [&str; 12] = [
     "voucher_date",
     "subjournal",
     "voucher",
@@ -23,6 +23,21 @@ const METADATA_COLUMNS: [&str; 12] = [
     "state",
     "exchange_rate",
     "payment_method_indicator",
+];
+const METADATA_COLUMNS: [&str; 13] = [
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "provider",
+    "document_type",
+    "document_number",
+    "currency",
+    "entry_number",
+    "base_field",
+    "state",
+    "exchange_rate",
+    "payment_method_indicator",
+    "dua_year",
 ];
 
 const PLE_COLUMNS: [&str; 42] = [
@@ -79,6 +94,7 @@ struct Metadata {
     state: String,
     exchange_rate: String,
     payment_method_indicator: String,
+    dua_year: String,
 }
 
 pub fn emitir(
@@ -169,17 +185,23 @@ fn leer_metadata(
     currency: &str,
 ) -> Result<HashMap<PurchaseKey, Metadata>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
-    if reader.headers()?.iter().ne(METADATA_COLUMNS) {
+    let headers = reader.headers()?.clone();
+    let has_dua_year = if headers.iter().eq(METADATA_COLUMNS) {
+        true
+    } else if headers.iter().eq(LEGACY_METADATA_COLUMNS) {
+        false
+    } else {
         return Err(format!(
             "PLE metadata columns must be {}",
             METADATA_COLUMNS.join(",")
         )
         .into());
-    }
+    };
+    let column_count = headers.len();
     let mut rows = HashMap::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
-        if record.len() != METADATA_COLUMNS.len() {
+        if record.len() != column_count {
             return Err(format!(
                 "PLE metadata row {} has the wrong number of fields",
                 index + 2
@@ -241,6 +263,11 @@ fn leer_metadata(
             } else {
                 record[11].to_owned()
             },
+            dua_year: if has_dua_year {
+                record[12].to_owned()
+            } else {
+                String::new()
+            },
         };
         if rows.insert(key, value).is_some() {
             return Err(format!("PLE metadata row {} duplicates a purchase key", index + 2).into());
@@ -265,9 +292,9 @@ fn record_from_archive(
     }
     let doc_type = &row[ctregc22::DOCUMENT_TYPE];
     validar_tipo_documento(doc_type).map_err(|error| fail(error.into()))?;
-    if matches!(doc_type.as_str(), "50" | "52") {
+    if !matches!(doc_type.as_str(), "50" | "52") && !metadata.dua_year.is_empty() {
         return Err(fail(
-            "DUA or DSI year and customs office are not stored in the purchase archive".into(),
+            "dua_year is only valid for DUA or DSI documents".into(),
         ));
     }
     let document_date = &row[ctregc22::DOCUMENT_DATE];
@@ -338,6 +365,7 @@ fn record_from_archive(
         .unwrap_or_default();
     record[5] = doc_type.clone();
     record[6] = series;
+    record[7] = metadata.dua_year.clone();
     record[8] = document_number;
     record[10] = "6".into();
     record[11] = ruc.clone();
