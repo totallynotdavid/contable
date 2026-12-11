@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::periodos,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -103,10 +103,17 @@ fn load_accounts(
     let acm_column = headers
         .iter()
         .position(|header| header == "inflation_adjustment");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
+        }
         let account_code = row[code].trim().to_owned();
         let acm = acm_column
             .and_then(|index| row.get(index))

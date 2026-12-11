@@ -272,24 +272,7 @@ fn subjournal_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Err
 }
 
 fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = HashMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        if row[code].is_empty() || row[name].is_empty() {
-            return Err(format!("account row {} has no code or name", index + 2).into());
-        }
-        if names
-            .insert(row[code].to_owned(), row[name].to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {}", &row[code]).into());
-        }
-    }
-    Ok(names)
+    crate::contabilidad::plan_de_cuentas::load_active_account_names(data)
 }
 
 fn load_descriptions(

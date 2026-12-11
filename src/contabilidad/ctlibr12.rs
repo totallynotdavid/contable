@@ -357,20 +357,11 @@ fn write_report(
 }
 
 fn load_account_names(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = BTreeMap::new();
-    for (index, record) in reader.records().enumerate() {
-        let record = record?;
-        let account = record.get(code).unwrap_or_default().to_owned();
-        let account_name = record.get(name).unwrap_or_default().to_owned();
-        if names.insert(account.clone(), account_name).is_some() {
-            return Err(format!("duplicate account {account} at row {}", index + 2).into());
-        }
-    }
-    Ok(names)
+    Ok(
+        crate::contabilidad::plan_de_cuentas::load_active_account_names(&std::fs::read(path)?)?
+            .into_iter()
+            .collect(),
+    )
 }
 
 fn optional_column(

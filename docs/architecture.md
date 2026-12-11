@@ -232,7 +232,9 @@ flags, primary and alternate report formats, manual or automatic registration,
 payment-method and tax-rate settings, and fixed debit and credit destinations.
 It maps the corresponding `CPL` fields to native columns. Unmapped fields keep
 a `legacy_*` prefix. The `PVAREA` flag is shared by area and result-account
-cost workflows. The inflation-adjustment flag records the account setting;
+cost workflows. `load_active_account_names` provides report code/name lookups
+that skip `_deleted=true` chart rows and validate duplicate active codes. The
+inflation-adjustment flag records the account setting;
 its workflow remains unimplemented. Payment-method and tax reporting are also
 not implemented. `configurar-control` checks annex type codes against the
 catalog owned by [anexos.rs](../src/contabilidad/anexos.rs).
@@ -1009,7 +1011,8 @@ dates separately. It supports the manual's principal, movement, and combined
 glosa options and writes debit/credit totals. Legacy ordering and sign
 presentation remain unverified. CTAREA02, CTAREA06, CTAREA07, and CTAREA08 share
 active chart-account name loading; rows marked `_deleted=true` do not enter
-their account lookups.
+their account lookups. CTAREA03 and CTAREA04 also omit deleted chart rows from
+their account settings and cash-account lookup.
 [ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates by `document_date`
 (recovered `DFECCOM2`) from January through the selected month and currency,
 requires the chart's `requires_area=S` filter, groups assigned-area journal
@@ -1302,6 +1305,8 @@ builds an annual opening balance and monthly CSV workpaper. Its Typst template
 [balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
 renders the workpaper. The invocation and CSV behavior are in
 [workflows](workflows.md#emit-the-general-balance-through-each-month-of-the-fiscal-year-up-to-the-selected-month).
+CTBALA03, CTBALA04, and the general-balance account loaders skip `_deleted=true`
+chart rows before reading format or adjustment settings.
 [ganancias_perdidas.rs](../src/contabilidad/ganancias_perdidas.rs) owns the
 shared workpaper loader. It validates consolidation state, maps account
 assignments to the selected standard or alternate format, and accumulates
