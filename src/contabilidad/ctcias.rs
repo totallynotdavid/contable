@@ -318,7 +318,12 @@ pub fn preparar_plan(
             .into());
         }
         "pcge2011" => {
-            return Err("the PCGE 2011 account preset is not available as native data".into());
+            let data_root = data_root.ok_or("PCGE 2011 chart setup requires DATA_ROOT")?;
+            let source = data_root.join("CPL01.csv");
+            let mut accounts = Vec::new();
+            crate::contabilidad::plan_de_cuentas::import_accounts(&source, &mut accounts)?;
+            validate_account_csv(&accounts)?;
+            out.write_all(&accounts)?;
         }
         _ => return Err("company has an invalid chart-plan mode".into()),
     }
@@ -368,9 +373,6 @@ fn dataset_location(
     } else {
         code.to_owned()
     };
-    if dataset == "accounts" && company_row(rows, &owner)?[9] == "pcge2011" {
-        return Err("the PCGE 2011 account preset is not available as native data".into());
-    }
     let path = data_root.join(&owner).join(filename);
     Ok((owner, path))
 }
