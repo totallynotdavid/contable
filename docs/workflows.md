@@ -2620,10 +2620,12 @@ when that month has no correction or omission rows. The command writes the
 official 35-field PLE text file and a same-field CSV review copy into the
 existing output directory. It refuses to overwrite either file.
 
-This slice accepts MN and US invoice type `01` rows. It maps CTREGV11 taxable,
-export, and unaffected amounts to the corresponding PLE fields. Since
-CTREGV11 combines `EXONERADA` and `INAFECTA` in `VT_*INAF`, this generator
-cannot distinguish or separately map those source categories. It emits
+This slice accepts MN and US invoice type `01` and sales-receipt type `03` rows
+when the archive has an eight-digit DNI or eleven-digit RUC and a customer
+name. It maps CTREGV11 taxable, export, and unaffected amounts to the
+corresponding PLE fields. Since CTREGV11 combines `EXONERADA` and `INAFECTA` in
+`VT_*INAF`, this generator cannot distinguish or separately map those source
+categories. It emits
 `VT_MDESCT` or `VT_UDESCT` as a negative PLE base discount, limited to the
 taxable base. MN archive rows use the MN amount fields, currency `PEN`, and
 exchange rate `1.000`. US rows use the corresponding US amount fields, currency
