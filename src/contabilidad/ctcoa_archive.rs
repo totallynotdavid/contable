@@ -328,7 +328,8 @@ fn validar_fila(archive: Archive, row: &[String]) -> Result<(), Box<dyn Error>> 
     for (header, value) in headers.iter().zip(row) {
         let width = match *header {
             "X58NROREG" | "X68NROREG" | "X61NROREG" => 15,
-            "X58IDENT" | "X68IDENT" | "X58FLAGMON" | "X68FLAGMON" | "X58ESTADO" | "X68ESTADO" => 1,
+            "X58IDENT" | "X68IDENT" => 15,
+            "X58FLAGMON" | "X68FLAGMON" | "X58ESTADO" | "X68ESTADO" => 1,
             "X58PERIODO" | "X68PERIODO" | "X58NORDEN" | "X68NORDEN" => 6,
             "X58FECHA" | "X68FECHA" | "X68FECORI" => 8,
             "X58TIPO" | "X68TIPO" | "X58TIPDOC" | "X68TIPDOC" | "X68TIPORI" => 2,
