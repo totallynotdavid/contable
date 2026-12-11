@@ -3551,6 +3551,23 @@ fn emitir_ctple52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
+fn emitir_ctple61(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple61::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcpl557(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctcpl557::emitir(
         Path::new(&args[2]),
@@ -9642,6 +9659,8 @@ fn main() {
         emitir_ctple51(&args)
     } else if args.len() == 13 && args[1] == "ctple52" {
         emitir_ctple52(&args)
+    } else if args.len() == 13 && args[1] == "ctple61" {
+        emitir_ctple61(&args)
     } else if args.len() == 8 && args[1] == "ctdiar01" {
         emitir_ctdiar01(&args)
     } else if matches!(args.len(), 14 | 17) && args[1] == "ctcost09" {
@@ -10526,6 +10545,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctple52 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple61 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP MN|US PLAN_CODE principal|movimientos S|N RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctcpl557 JOURNAL ACCOUNTS SUBJOURNALS PERIODS STATES|- MN|US principal|movimientos S|N S|N S|N S|N all|empty|none all|empty|none"
