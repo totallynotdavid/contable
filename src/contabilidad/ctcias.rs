@@ -334,7 +334,7 @@ pub fn preparar_plan(
             let source = data_root.join("PCGE2020").join("accounts.csv");
             let data = fs::read(source)?;
             validate_account_csv(&data)?;
-            if crate::contabilidad::plan_de_cuentas::load_account_settings(&data)?.is_empty() {
+            if crate::contabilidad::plan_de_cuentas::load_active_account_names(&data)?.is_empty() {
                 return Err("PCGE 2020 chart template contains no active accounts".into());
             }
             out.write_all(&data)?;
