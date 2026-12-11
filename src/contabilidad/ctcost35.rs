@@ -123,11 +123,18 @@ fn select_centers(
 fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let code = column(&headers, "code")?;
     let alternate_costs_format = column(&headers, "alternate_costs_format")?;
     let mut accounts = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && crate::vouchers::deleted(&row[deleted_column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
+        }
         let account_code = row[code].to_owned();
         let account = Account {
             alternate_costs_format: row[alternate_costs_format].trim().to_owned(),
