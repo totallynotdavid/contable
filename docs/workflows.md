@@ -1113,6 +1113,11 @@ account,unaffected_account,provider,ruc,provider_name,document_type,document_num
 632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros,,,,,-,0.00,-,0.00
 ```
 
+The provider must exist in the P annex. A named provider uses the annex name
+and identifier; the generic provider requires `provider_name` and an
+11-character RUC or DNI. Enter a DNI as three leading spaces followed by eight
+digits, as specified in §5.4.
+
 The original 27-column format remains valid. To enable per-document conversion,
 append `conversion_type,rate_date,rate_selection,custom_rate`. The voucher
 header currency is the posting currency; `document_currency` is the source
