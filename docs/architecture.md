@@ -1676,12 +1676,13 @@ joins CUO and entry numbers from the shared voucher map; additions also require
 an exact CTREGV11 sequence and document match to supply the customer identity
 number. It maps taxable, export, and unaffected bases plus a taxable-base
 discount bounded by the taxable amount, and checks the stored total against
-those bases and mapped taxes. Base archive rows carry `PEN` and exchange rate
-`1.000`; CTCPL510 additions retain their currency, with MN rates set to
-`1.000` and USD rates normalized from the stored value. It emits the official
-text file and a CSV review copy. The base archive path still accepts only MN
-invoice type 01; unsupported base rows and exact legacy field mapping remain
-partial.
+those bases and mapped taxes. Base archive rows retain `PEN`/`USD`, use rate
+`1.000` for MN and the stored rate for US. CTCPL510 additions retain their
+currency, with MN rates set to `1.000` and USD rates normalized from the stored
+value. It emits the official text file and a CSV review copy. Base archive rows
+support invoice type 01 and sales-receipt type 03 in MN or US when a DNI or RUC
+and customer name are present.
+Other base document types and exact legacy field mapping remain partial.
 The same module's `ctcpl514-simplificado` path projects supported rows to the
 26-field PLE 14.2 schema and rejects amounts that have no corresponding field.
 It supports MN/US values for taxable base, IGV, ICBPER, other taxes, and total;
