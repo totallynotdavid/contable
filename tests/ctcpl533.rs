@@ -146,6 +146,63 @@ impl Fixture {
         fs::write(&self.additions, result.stdout).unwrap();
     }
 
+    fn write_legacy_empty_additions(&self) {
+        let mut reader = csv::Reader::from_path(&self.additions).unwrap();
+        let headers = reader.headers().unwrap().clone();
+        drop(reader);
+        let mut writer = csv::Writer::from_path(&self.additions).unwrap();
+        writer
+            .write_record(headers.iter().take(headers.len() - 1))
+            .unwrap();
+        writer.flush().unwrap();
+    }
+
+    fn add_purchase_note(&self) {
+        let mut reader = csv::Reader::from_path(&self.additions).unwrap();
+        let headers = reader.headers().unwrap().clone();
+        let mut row = vec![String::new(); headers.len()];
+        for (field, value) in [
+            ("declaration_period", "2025-02"),
+            ("original_subjournal", "03"),
+            ("original_voucher", "000145"),
+            ("sequence_type", "M"),
+            ("sequence", "001"),
+            ("document_type", "07"),
+            ("series", "F002"),
+            ("document_number", "987"),
+            ("document_date", "2025-01-15"),
+            ("identity_type", "6"),
+            ("identity_number", "20123456789"),
+            ("supplier_name", "Proveedor Demo"),
+            ("purchase_column", "01"),
+            ("currency", "MN"),
+            ("taxable_base_1", "100.00"),
+            ("igv_1", "18.00"),
+            ("reference_date", "2025-01-10"),
+            ("reference_type", "50"),
+            ("reference_series", "118"),
+            ("reference_number", "123456"),
+            ("reference_customs_office", "118"),
+        ] {
+            let index = headers.iter().position(|header| header == field).unwrap();
+            row[index] = value.to_owned();
+        }
+        let entry = self.directory.join("addition-entry.csv");
+        let mut writer = csv::Writer::from_path(&entry).unwrap();
+        writer.write_record(&headers).unwrap();
+        writer.write_record(row).unwrap();
+        writer.flush().unwrap();
+
+        let result = Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["ctcpl530", "agregar"])
+            .arg(&self.additions)
+            .arg(entry)
+            .output()
+            .unwrap();
+        assert_success(&result);
+        fs::write(&self.additions, result.stdout).unwrap();
+    }
+
     fn write_metadata(&self, headers: &[&str], values: &[String]) {
         let mut writer = csv::Writer::from_path(&self.metadata).unwrap();
         writer.write_record(headers).unwrap();
@@ -239,6 +296,7 @@ fn emits_dua_with_explicit_issue_year_from_metadata() {
 #[test]
 fn accepts_legacy_metadata_for_regular_purchase_documents() {
     let fixture = Fixture::new("01", "F001-987");
+    fixture.write_legacy_empty_additions();
     let values = metadata_values("01", "F001-987");
     fixture.write_metadata(&LEGACY_METADATA_HEADERS, &values);
     let result = fixture.emit();
@@ -288,4 +346,26 @@ fn emits_purchase_note_reference_fields_from_metadata() {
     assert_eq!(fields[28], "118");
     assert_eq!(fields[29], "118");
     assert_eq!(fields[30], "321");
+}
+
+#[test]
+fn emits_customs_office_for_purchase_addition_note_reference() {
+    let fixture = Fixture::new("01", "F001-987");
+    fixture.add_purchase_note();
+    let values = metadata_values("01", "F001-987");
+    fixture.write_metadata(&LEGACY_METADATA_HEADERS, &values);
+    let result = fixture.emit();
+    assert_success(&result);
+
+    let ple_text = fixture.ple_text(&result);
+    let note = ple_text
+        .lines()
+        .map(|line| line.split('|').collect::<Vec<_>>())
+        .find(|fields| fields[5] == "07")
+        .expect("the purchase note appears in PLE output");
+    assert_eq!(note[26], "10/01/2025");
+    assert_eq!(note[27], "50");
+    assert_eq!(note[28], "118");
+    assert_eq!(note[29], "118");
+    assert_eq!(note[30], "123456");
 }
