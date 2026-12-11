@@ -566,6 +566,7 @@ fn records_from_additions(
     let sequence_type = index("sequence_type")?;
     let sequence = index("sequence")?;
     let mut output = Vec::new();
+    let document_date_limit = format!("{month}-31");
     for (offset, result) in reader.records().enumerate() {
         let row = result?;
         let row_number = offset + 2;
@@ -590,7 +591,7 @@ fn records_from_additions(
             .get(rectified_period)
             .ok_or("purchase addition has no rectified period")?;
         if !comprobantes::valid_date(document_date)
-            || document_date > &format!("{month}-31")
+            || document_date > document_date_limit.as_str()
             || get("document_date")?.get(..7) > Some(month)
             || get("document_date")?.get(..7) > Some(rectified_month)
         {
