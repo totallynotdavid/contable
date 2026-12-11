@@ -265,7 +265,7 @@ fn validar_seleccion(month: &str, currency: &str) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
-fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
     let Some((year, month_number)) = month.split_once('-') else {
         return Err("month must be YYYY-MM".into());
     };
