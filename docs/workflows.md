@@ -3007,13 +3007,15 @@ typst compile --root / \
 ```
 
 The currency is `MN`, `US`, or `XX` for every bank-account currency. The report
-matches journal rows by bank `annex`, ledger account, and the currency in the
-bank registry. It calculates prior balance through the day before the selected
-date, selected-day debit income and credit expense, and the resulting balance.
-It skips rows marked `_deleted=true`. The CSV records the requested date and
-currency filter. The legacy report prints both currency columns; Contable uses
-one currency per bank row. Arithmetic and
-layout parity remain unverified. See
+matches journal rows by bank `annex` and ledger account, then emits MN and US
+balances side by side. It reads converted amounts from `mn_amount` and
+`us_amount`; when both are blank, it places `amount` in the currency named by
+`currency`. It calculates prior balances through the day before the selected
+date, selected-day debit income and credit expense, and current balances in
+each currency. It skips rows marked `_deleted=true`. The currency filter selects
+registered bank accounts; it does not hide the other currency balance. The
+recovered report prints both currency columns and reads `DMNIMPOR` and
+`DUSIMPOR`. Exact arithmetic and printed layout parity remain unverified. See
 [ctbanc01.rs](../src/contabilidad/ctbanc01.rs) and
 [ctbanc01.typ](../reports/ctbanc01.typ).
 

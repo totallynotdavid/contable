@@ -13,7 +13,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 12] = [
+const HEADERS: [&str; 16] = [
     "record_type",
     "bank",
     "bank_description",
@@ -21,10 +21,14 @@ const HEADERS: [&str; 12] = [
     "account_name",
     "currency",
     "balance_date",
-    "previous_balance",
-    "income",
-    "expense",
-    "current_balance",
+    "previous_balance_us",
+    "income_us",
+    "expense_us",
+    "current_balance_us",
+    "previous_balance_mn",
+    "income_mn",
+    "expense_mn",
+    "current_balance_mn",
     "filter_currency",
 ];
 
@@ -37,10 +41,16 @@ struct Bank {
 }
 
 #[derive(Default)]
-struct Balances {
+struct CurrencyBalances {
     previous: i128,
     income: i128,
     expense: i128,
+}
+
+#[derive(Default)]
+struct Balances {
+    mn: CurrencyBalances,
+    us: CurrencyBalances,
 }
 
 pub fn emit(
@@ -61,15 +71,15 @@ pub fn emit(
     let account_names = load_account_names(&fs::read(accounts)?)?;
     let mut banks = BTreeMap::new();
     for detail in cuentas_bancos::load_report_accounts(bank_accounts)? {
-        if currency_filter != "XX" && detail.currency != currency_filter {
-            continue;
-        }
         if !matches!(detail.currency.as_str(), "MN" | "US") {
             return Err(format!(
                 "bank account {} has unsupported currency {}",
                 detail.code, detail.currency
             )
             .into());
+        }
+        if currency_filter != "XX" && detail.currency != currency_filter {
+            continue;
         }
         if detail.ledger_account.is_empty() {
             return Err(format!("bank account {} has no ledger account", detail.code).into());
@@ -95,6 +105,11 @@ pub fn emit(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let annex = column(&headers, "annex")?;
+    let mn_amount = headers.iter().position(|header| header == "mn_amount");
+    let us_amount = headers.iter().position(|header| header == "us_amount");
+    if mn_amount.is_some() != us_amount.is_some() {
+        return Err("journal must include both mn_amount and us_amount columns".into());
+    }
     let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     for (index, record) in reader.records().enumerate() {
@@ -110,8 +125,11 @@ pub fn emit(
         let Some(bank) = banks.get(&record[annex]) else {
             continue;
         };
-        if record[account] != bank.ledger_account || record[currency] != bank.currency {
+        if record[account] != bank.ledger_account {
             continue;
+        }
+        if !matches!(record[currency].as_ref(), "MN" | "US") {
+            return Err(format!("row {row_number}: currency must be MN or US").into());
         }
         if movement_date > balance_date {
             continue;
@@ -121,32 +139,45 @@ pub fn emit(
             "H" | "-" => "H",
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let amount =
-            cents(&record[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let (amount_mn, amount_us) = match (mn_amount, us_amount) {
+            (Some(mn_column), Some(us_column))
+                if !record[mn_column].is_empty() || !record[us_column].is_empty() =>
+            {
+                (
+                    parse_optional_amount(&record[mn_column], row_number, "mn_amount")?,
+                    parse_optional_amount(&record[us_column], row_number, "us_amount")?,
+                )
+            }
+            _ => {
+                let source_amount =
+                    cents(&record[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+                match record[currency].as_ref() {
+                    "MN" => (source_amount, 0),
+                    "US" => (0, source_amount),
+                    _ => {
+                        return Err(format!(
+                            "row {row_number}: currency must be MN or US when dual-currency amounts are empty"
+                        )
+                        .into());
+                    }
+                }
+            }
+        };
         let balance = balances
             .get_mut(&bank.code)
             .expect("every selected bank has a balance row");
-        if movement_date < balance_date {
-            let signed = if side == "D" {
-                amount
-            } else {
-                amount.checked_neg().ok_or("previous balance overflow")?
-            };
-            balance.previous = balance
-                .previous
-                .checked_add(signed)
-                .ok_or("previous balance overflow")?;
-        } else if side == "D" {
-            balance.income = balance
-                .income
-                .checked_add(amount)
-                .ok_or("income total overflow")?;
-        } else {
-            balance.expense = balance
-                .expense
-                .checked_add(amount)
-                .ok_or("expense total overflow")?;
-        }
+        accumulate(
+            &mut balance.mn,
+            amount_mn,
+            side,
+            movement_date < balance_date,
+        )?;
+        accumulate(
+            &mut balance.us,
+            amount_us,
+            side,
+            movement_date < balance_date,
+        )?;
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
@@ -154,7 +185,7 @@ pub fn emit(
     let mut criteria = vec![String::new(); HEADERS.len()];
     criteria[0] = "criteria".to_owned();
     criteria[6] = balance_date.to_owned();
-    criteria[11] = currency_filter.to_owned();
+    criteria[15] = currency_filter.to_owned();
     writer.write_record(criteria)?;
     for (code, bank) in &banks {
         write_balance(&mut writer, bank, &balances[code], balance_date)?;
@@ -197,21 +228,58 @@ fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Er
     Ok(names)
 }
 
+fn parse_optional_amount(value: &str, row: usize, field: &str) -> Result<i128, Box<dyn Error>> {
+    if value.is_empty() {
+        Ok(0)
+    } else {
+        cents(value).map_err(|error| {
+            format!(
+                "row {row_number}: invalid {field}: {error}",
+                row_number = row
+            )
+            .into()
+        })
+    }
+}
+
+fn accumulate(
+    balance: &mut CurrencyBalances,
+    amount: i128,
+    side: &str,
+    prior_day: bool,
+) -> Result<(), Box<dyn Error>> {
+    if prior_day {
+        let signed = if side == "D" {
+            amount
+        } else {
+            amount.checked_neg().ok_or("previous balance overflow")?
+        };
+        balance.previous = balance
+            .previous
+            .checked_add(signed)
+            .ok_or("previous balance overflow")?;
+    } else if side == "D" {
+        balance.income = balance
+            .income
+            .checked_add(amount)
+            .ok_or("income total overflow")?;
+    } else {
+        balance.expense = balance
+            .expense
+            .checked_add(amount)
+            .ok_or("expense total overflow")?;
+    }
+    Ok(())
+}
+
 fn write_balance(
     writer: &mut csv::Writer<Vec<u8>>,
     bank: &Bank,
     balances: &Balances,
     balance_date: &str,
 ) -> Result<(), Box<dyn Error>> {
-    let current = balances
-        .previous
-        .checked_add(balances.income)
-        .and_then(|value| value.checked_sub(balances.expense))
-        .ok_or("current balance overflow")?;
-    let previous = money(balances.previous);
-    let income = money(balances.income);
-    let expense = money(balances.expense);
-    let current = money(current);
+    let current_us = current_balance(&balances.us)?;
+    let current_mn = current_balance(&balances.mn)?;
     writer.write_record([
         "balance",
         &bank.code,
@@ -220,11 +288,23 @@ fn write_balance(
         &bank.account_name,
         &bank.currency,
         balance_date,
-        &previous,
-        &income,
-        &expense,
-        &current,
+        &money(balances.us.previous),
+        &money(balances.us.income),
+        &money(balances.us.expense),
+        &money(current_us),
+        &money(balances.mn.previous),
+        &money(balances.mn.income),
+        &money(balances.mn.expense),
+        &money(current_mn),
         "",
     ])?;
     Ok(())
+}
+
+fn current_balance(balance: &CurrencyBalances) -> Result<i128, Box<dyn Error>> {
+    balance
+        .previous
+        .checked_add(balance.income)
+        .and_then(|value| value.checked_sub(balance.expense))
+        .ok_or_else(|| "current balance overflow".into())
 }

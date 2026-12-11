@@ -83,7 +83,7 @@ fn records(output: &Output) -> Vec<csv::StringRecord> {
 }
 
 fn value<'a>(record: &'a csv::StringRecord, name: &str) -> &'a str {
-    const HEADERS: [&str; 12] = [
+    const HEADERS: [&str; 16] = [
         "record_type",
         "bank",
         "bank_description",
@@ -91,10 +91,14 @@ fn value<'a>(record: &'a csv::StringRecord, name: &str) -> &'a str {
         "account_name",
         "currency",
         "balance_date",
-        "previous_balance",
-        "income",
-        "expense",
-        "current_balance",
+        "previous_balance_us",
+        "income_us",
+        "expense_us",
+        "current_balance_us",
+        "previous_balance_mn",
+        "income_mn",
+        "expense_mn",
+        "current_balance_mn",
         "filter_currency",
     ];
     &record[HEADERS.iter().position(|header| *header == name).unwrap()]
@@ -114,21 +118,65 @@ fn report_calculates_prior_balance_and_selected_day_movements_by_bank_currency()
 
     let sol = balance(&rows, "011");
     assert_eq!(value(sol, "currency"), "MN");
-    assert_eq!(value(sol, "previous_balance"), "30.00");
-    assert_eq!(value(sol, "income"), "20.00");
-    assert_eq!(value(sol, "expense"), "2.00");
-    assert_eq!(value(sol, "current_balance"), "48.00");
+    assert_eq!(value(sol, "previous_balance_mn"), "30.00");
+    assert_eq!(value(sol, "income_mn"), "20.00");
+    assert_eq!(value(sol, "expense_mn"), "2.00");
+    assert_eq!(value(sol, "current_balance_mn"), "48.00");
+    assert_eq!(value(sol, "current_balance_us"), "0.00");
 
     let dollars = balance(&rows, "012");
     assert_eq!(value(dollars, "currency"), "US");
-    assert_eq!(value(dollars, "previous_balance"), "75.00");
-    assert_eq!(value(dollars, "income"), "0.00");
-    assert_eq!(value(dollars, "expense"), "10.00");
-    assert_eq!(value(dollars, "current_balance"), "65.00");
+    assert_eq!(value(dollars, "previous_balance_us"), "75.00");
+    assert_eq!(value(dollars, "income_us"), "0.00");
+    assert_eq!(value(dollars, "expense_us"), "10.00");
+    assert_eq!(value(dollars, "current_balance_us"), "65.00");
+    assert_eq!(value(dollars, "current_balance_mn"), "0.00");
 
     let empty = balance(&rows, "013");
-    assert_eq!(value(empty, "previous_balance"), "0.00");
-    assert_eq!(value(empty, "current_balance"), "0.00");
+    assert_eq!(value(empty, "previous_balance_mn"), "0.00");
+    assert_eq!(value(empty, "current_balance_mn"), "0.00");
+    assert_eq!(value(empty, "current_balance_us"), "0.00");
+}
+
+#[test]
+fn report_uses_stored_dual_currency_amounts_and_falls_back_for_unconverted_rows() {
+    let fixture = fixture();
+    fs::write(
+        &fixture.journal,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,annex,mn_amount,us_amount\n",
+            "2025-01-02,01,000001,MN,10401,D,40.00,011,,\n",
+            "2025-01-03,01,000002,US,10401,H,6.00,011,90.00,6.00\n",
+            "2025-01-05,01,000003,US,10401,D,1.00,011,15.00,1.00\n",
+            "2025-01-06,01,000004,MN,10401,D,999.00,011,999.00,999.00\n",
+        ),
+    )
+    .unwrap();
+    let rows = records(&command(&fixture, "XX"));
+    let sol = balance(&rows, "011");
+
+    assert_eq!(value(sol, "previous_balance_mn"), "-50.00");
+    assert_eq!(value(sol, "income_mn"), "15.00");
+    assert_eq!(value(sol, "current_balance_mn"), "-35.00");
+    assert_eq!(value(sol, "previous_balance_us"), "-6.00");
+    assert_eq!(value(sol, "income_us"), "1.00");
+    assert_eq!(value(sol, "current_balance_us"), "-5.00");
+}
+
+#[test]
+fn rejects_a_journal_with_only_one_dual_currency_amount_column() {
+    let fixture = fixture();
+    fs::write(
+        &fixture.journal,
+        "date,currency,account,side,amount,annex,mn_amount\n2025-01-05,MN,10401,D,10.00,011,10.00\n",
+    )
+    .unwrap();
+    let output = command(&fixture, "XX");
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("journal must include both mn_amount and us_amount columns")
+    );
 }
 
 #[test]
@@ -216,7 +264,16 @@ fn bank_balances_render_with_typst() {
         String::from_utf8_lossy(&result.stderr)
     );
     let text = pdf_text(&pdf);
-    for expected in ["CTBANC01", "2025-01-05", "All currencies", "48.00", "65.00"] {
+    for expected in [
+        "CTBANC01",
+        "2025-01-05",
+        "All currencies",
+        "48.00",
+        "65.00",
+        "USD",
+        "MN",
+        "paridad de cálculo y presentación con CONCAR no está verificada",
+    ] {
         assert!(
             text.contains(expected),
             "missing {expected:?} in PDF text: {text}"
