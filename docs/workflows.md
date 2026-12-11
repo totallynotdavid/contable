@@ -157,7 +157,15 @@ expense; those formulas and source mappings are not recovered.
 
 The 2023 sample menu assigns CTAREA04 to the area-account summary now exposed
 as CTAREA08. The recovered 2027 menu assigns CTAREA04 to this cash-flow report.
-Use the code mapping from the matching menu version.
+Use the `resumen` subcommand for the 2023 area-account report; the direct form
+selects the recovered 2027 cash-flow report:
+
+```sh
+contable ctarea04 resumen JOURNAL.csv ACCOUNTS.csv AREAS.csv \
+  2025-01-01 2025-03-31 001 099 MN > ctarea08.csv
+typst compile --root . --input data=../ctarea08.csv \
+  reports/ctarea08.typ ctarea08.pdf
+```
 
 ## Emit the cash-flow report
 

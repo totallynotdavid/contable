@@ -1026,7 +1026,8 @@ debit, credit, net movement, and selected-range running net to CSV.
 partial because its projected quota and ordinary/extraordinary categories are
 not recovered. The recovered 2027 menu uses CTAREA04 for this cash-flow report;
 the 2023 sample menu uses CTAREA04 for the area-account summary now exposed by
-CTAREA08.
+CTAREA08. The `ctarea04 resumen` CLI form routes that older menu entry to
+CTAREA08 without changing the current cash-flow command.
 [ctfluj01.rs](../src/contabilidad/ctfluj01.rs) maintains CTFLUJ01 cash-flow
 rubrics and imports active Table 27 activities. [ctfluj02.rs](../src/contabilidad/ctfluj02.rs)
 maintains the areas assigned to each rubric. Their single CSV workpaper keeps
