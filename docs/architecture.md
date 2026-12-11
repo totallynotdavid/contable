@@ -462,9 +462,11 @@ excluded details, and reports MN and US archive fields separately. It applies
 the same customer consistency checks as CTPDB01. The recovered CTPDB02
 generator reads `VT_MNIMPOR`, customer RUC, stored consistency flags, and the
 sales currency/subjournal fields (`decompiled.vb:546339–546916`), but its text
-serialization remains unclear. The official PDB text file, soles conversion,
-exact grouping/order, external-sale archive generation, and legacy print
-parity remain open; [ctpdb02.typ](../reports/ctpdb02.typ) marks that boundary.
+serialization remains unclear. Its CLI supports exact customer RUC or
+identity-document lookup and alphabetic ordering over the review rows. The
+official PDB text file, soles conversion, exact grouping/order, external-sale
+archive generation, and legacy print parity remain open;
+[ctpdb02.typ](../reports/ctpdb02.typ) marks that boundary.
 [ctregc23.rs](../src/contabilidad/ctregc23.rs) filters that archive by month and
 currency, applies the six recovered register orders, and writes a partial CSV
 for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums the stored
