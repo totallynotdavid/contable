@@ -1,6 +1,6 @@
 use crate::vouchers::column;
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap},
     error::Error,
     fs,
     io::Write,
@@ -201,12 +201,17 @@ pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn E
     write_selected(&selected, out)
 }
 
-fn load_accounts(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>> {
+struct Account {
+    annex_type: String,
+}
+
+fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let code_column = column(&headers, "code")?;
+    let annex_type_column = column(&headers, "annex_type")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let mut accounts = HashSet::new();
+    let mut accounts = HashMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         if let Some(deleted_column) = deleted_column {
@@ -222,19 +227,34 @@ fn load_accounts(data: &[u8]) -> Result<HashSet<String>, Box<dyn Error>> {
         if code.is_empty() {
             return Err(format!("row {}: account code is required", index + 2).into());
         }
-        if !accounts.insert(code.to_owned()) {
+        if accounts
+            .insert(
+                code.to_owned(),
+                Account {
+                    annex_type: row[annex_type_column].trim().to_owned(),
+                },
+            )
+            .is_some()
+        {
             return Err(format!("row {}: duplicate account {code}", index + 2).into());
         }
     }
     Ok(accounts)
 }
 
-fn validate_item(item: &Item, accounts: &HashSet<String>) -> Result<(), Box<dyn Error>> {
+fn validate_item(item: &Item, accounts: &HashMap<String, Account>) -> Result<(), Box<dyn Error>> {
     validate_text(&item.rubric_code, "rubric code", 12)?;
     validate_text(&item.description, "description", 50)?;
     validate_text(&item.account_code, "account code", 8)?;
-    if !accounts.contains(&item.account_code) {
-        return Err(format!("unknown chart account {}", item.account_code).into());
+    let account = accounts
+        .get(&item.account_code)
+        .ok_or_else(|| format!("unknown chart account {}", item.account_code))?;
+    if !item.account_code.starts_with('5') || account.annex_type != "N" {
+        return Err(format!(
+            "equity account {} must be in element 5 and use annex type N",
+            item.account_code
+        )
+        .into());
     }
     Ok(())
 }
