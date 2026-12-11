@@ -7149,6 +7149,8 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "anexos" && args[2] == "tipos" && args[3] == "crear" {
+        contabilidad::anexos::crear_tipos(io::stdout().lock())
     } else if args.len() == 5 && args[1] == "anexos" && args[2] == "tipos" && args[3] == "importar"
     {
         contabilidad::anexos::importar_tipos(Path::new(&args[4]), io::stdout().lock())
@@ -7214,6 +7216,8 @@ fn main() {
             &args[12].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "subdiarios" && args[2] == "crear" {
+        contabilidad::subdiarios::crear(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "subdiarios" && args[2] == "importar" {
         contabilidad::subdiarios::importar(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "subdiarios" && args[2] == "importar-bancos" {
@@ -7609,6 +7613,8 @@ fn main() {
         && args[3] == "importar"
     {
         contabilidad::conciliacion::importar_rubros(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 3 && args[1] == "cuentas-bancos" && args[2] == "crear" {
+        contabilidad::cuentas_bancos::crear(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "cuentas-bancos" && args[2] == "importar" {
         contabilidad::cuentas_bancos::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5)
@@ -8856,6 +8862,8 @@ fn main() {
         )
     } else if args.len() >= 10 && args[1] == "libro-mayor-bimoneda" {
         emitir_libro_mayor_bimoneda(&args)
+    } else if args.len() == 3 && args[1] == "centros-costo" && args[2] == "crear" {
+        contabilidad::centros_costo::crear(io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5)
         && args[1] == "centros-costo"
         && args[2] == "listar"
@@ -9619,6 +9627,8 @@ fn main() {
             &args[2].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "areas" && args[2] == "crear" {
+        contabilidad::areas::crear(io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5) && args[1] == "areas" && args[2] == "listar" {
         contabilidad::areas::consultar(
             Path::new(&args[3]),

@@ -411,6 +411,10 @@ fn write_types(types: Types, out: impl Write) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub fn crear_tipos(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_types(Types::new(), out)
+}
+
 pub fn importar_tipos(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();

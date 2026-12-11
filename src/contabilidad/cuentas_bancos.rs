@@ -207,6 +207,16 @@ fn write(accounts: BankAccounts, out: impl Write) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
+pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write(
+        BankAccounts {
+            legacy_headers: Vec::new(),
+            rows: BTreeMap::new(),
+        },
+        out,
+    )
+}
+
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
