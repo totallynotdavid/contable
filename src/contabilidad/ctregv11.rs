@@ -85,6 +85,7 @@ struct VoucherState {
 struct RegisterAmounts {
     taxable: i128,
     unaffected: i128,
+    inaffected: i128,
     export: i128,
     discount: i128,
     isc: i128,
@@ -105,7 +106,7 @@ pub fn generar(
     selection: Selection<'_>,
     out: impl std::io::Write,
 ) -> Result<(), Box<dyn Error>> {
-    validate_selection(&selection)?;
+    let recalculate_cap = validate_selection(&selection)?;
     let states = read_states(states_path)?;
     let receivable_accounts = read_catalog(receivable_accounts_path, &RECEIVABLE_HEADERS)?;
     let sales_documents = read_catalog(sales_documents_path, &DOCUMENT_HEADERS)?;
@@ -207,6 +208,7 @@ pub fn generar(
                 &sales_accounts,
                 settings,
                 state,
+                recalculate_cap,
             )?
         } else {
             make_register_row(
@@ -219,6 +221,7 @@ pub fn generar(
                 &sales_documents,
                 &sales_subjournals,
                 &sales_accounts,
+                recalculate_cap,
             )?
         };
         let key = (
@@ -297,7 +300,7 @@ fn read_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, B
     Ok(states)
 }
 
-fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
+fn validate_selection(selection: &Selection<'_>) -> Result<Option<i128>, Box<dyn Error>> {
     let bytes = selection.month.as_bytes();
     if bytes.len() != 7
         || bytes[4] != b'-'
@@ -307,16 +310,22 @@ fn validate_selection(selection: &Selection<'_>) -> Result<(), Box<dyn Error>> {
     {
         return Err("month must use YYYY-MM format".into());
     }
-    if selection.recalculate_base != "N" {
-        return Err("CTREGV11 currently supports only RECALCULATE_BASE=N; the legacy recalculation formula is not recovered".into());
+    match selection.recalculate_base {
+        "N" if selection.cents_adjustment.trim().is_empty() => Ok(None),
+        "N" => Err("centavos adjustment requires RECALCULATE_BASE=S".into()),
+        "S" => {
+            let cap = if selection.cents_adjustment.trim().is_empty() {
+                20
+            } else {
+                nonnegative_amount(selection.cents_adjustment, "centavos adjustment")?
+            };
+            if cap > 99 {
+                return Err("centavos adjustment must be between 0.00 and 0.99".into());
+            }
+            Ok(Some(cap))
+        }
+        _ => Err("RECALCULATE_BASE must be S or N".into()),
     }
-    if !selection.cents_adjustment.trim().is_empty() {
-        return Err(
-            "centavos adjustment cannot be applied because CTREGV11 supports only RECALCULATE_BASE=N"
-                .into(),
-        );
-    }
-    Ok(())
 }
 
 fn columns(headers: &csv::StringRecord) -> Result<Columns, Box<dyn Error>> {
@@ -373,6 +382,7 @@ fn make_register_row(
     sales_documents: &[Vec<String>],
     sales_subjournals: &[Vec<String>],
     sales_accounts: &[Vec<String>],
+    recalculate_cap: Option<i128>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let first = rows.first().ok_or("sales voucher has no journal rows")?;
     let metadata = |field: &str| {
@@ -479,6 +489,7 @@ fn make_register_row(
     let expected_sales_side = if credit_side_document { "D" } else { "H" };
     let mut taxable_base = 0i128;
     let mut unaffected_base = 0i128;
+    let mut inaffected_base = 0i128;
     let mut export_base = 0i128;
     for (row, kind) in &sales_lines {
         if &row[columns.side] != expected_sales_side {
@@ -496,7 +507,16 @@ fn make_register_row(
                 .into());
             }
             (false, "") => &mut taxable_base,
-            (false, "EXONERADA" | "INAFECTA") => &mut unaffected_base,
+            (false, "EXONERADA" | "INAFECTA") => {
+                if *kind == "INAFECTA" {
+                    add_register_amount(
+                        &mut inaffected_base,
+                        nonnegative_amount(&row[columns.amount], "sales detail amount")?,
+                        "inaffected sales base",
+                    )?;
+                }
+                &mut unaffected_base
+            }
             (false, _) => {
                 return Err(format!(
                     "CTREGV11 does not map sales type {kind} for ordinary subjournal {subjournal}"
@@ -573,6 +593,19 @@ fn make_register_row(
             &money(signed_amount(value, credit_side_document)?),
         )?;
     }
+    if let Some(cap) = recalculate_cap {
+        let base = capped_recalculated_base(taxable_base, inaffected_base, cap)?;
+        let field = if currency == "MN" {
+            "VT_MNBAIMR"
+        } else {
+            "VT_USBAIMR"
+        };
+        set(
+            &mut result,
+            field,
+            &money(signed_amount(base, credit_side_document)?),
+        )?;
+    }
     let discount_field = if currency == "MN" {
         "VT_MDESCT"
     } else {
@@ -646,6 +679,7 @@ fn make_converted_register_row(
     sales_accounts: &[Vec<String>],
     sales_settings: &[String],
     state: &VoucherState,
+    recalculate_cap: Option<i128>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     if !matches!(state.conversion.as_str(), "" | "S") {
         return Err(format!(
@@ -724,6 +758,7 @@ fn make_converted_register_row(
         sales_documents,
         sales_subjournals,
         sales_accounts,
+        recalculate_cap,
     )?;
 
     let metadata = |field: &str| {
@@ -877,6 +912,9 @@ fn make_converted_register_row(
                 (false, _) => return Err(format!("CTREGV11 does not map sales type {kind} for ordinary subjournal {subjournal}").into()),
             };
             add_register_amount(target, value, "converted sales base")?;
+            if !external_sale && *kind == "INAFECTA" {
+                add_register_amount(&mut amounts.inaffected, value, "converted inaffected base")?;
+            }
             continue;
         }
         if let Some((role, expected_side)) = roles_by_account.get(account) {
@@ -924,6 +962,7 @@ fn make_converted_register_row(
         total,
         &amounts,
         credit_side_document,
+        recalculate_cap,
     )?;
     set(&mut result, "VT_TIPCAM", &state.exchange_rate)?;
     ctregv12::validar_fila(&result)?;
@@ -943,6 +982,7 @@ fn write_currency_amounts(
     total: i128,
     amounts: &RegisterAmounts,
     credit_side_document: bool,
+    recalculate_cap: Option<i128>,
 ) -> Result<(), Box<dyn Error>> {
     let prefix = if currency == "MN" { "VT_MN" } else { "VT_US" };
     for (suffix, value) in [
@@ -962,6 +1002,19 @@ fn write_currency_amounts(
             &money(signed_amount(value, credit_side_document)?),
         )?;
     }
+    if let Some(cap) = recalculate_cap {
+        let base = capped_recalculated_base(amounts.taxable, amounts.inaffected, cap)?;
+        let field = if currency == "MN" {
+            "VT_MNBAIMR"
+        } else {
+            "VT_USBAIMR"
+        };
+        set(
+            result,
+            field,
+            &money(signed_amount(base, credit_side_document)?),
+        )?;
+    }
     let discount_field = if currency == "MN" {
         "VT_MDESCT"
     } else {
@@ -973,6 +1026,17 @@ fn write_currency_amounts(
         &money(signed_amount(amounts.discount, credit_side_document)?),
     )?;
     Ok(())
+}
+
+fn capped_recalculated_base(
+    taxable_base: i128,
+    inaffected_base: i128,
+    cap: i128,
+) -> Result<i128, Box<dyn Error>> {
+    let adjustment = (inaffected_base % 100).min(cap);
+    taxable_base
+        .checked_add(adjustment)
+        .ok_or_else(|| Box::<dyn Error>::from("recalculated sales base overflow"))
 }
 
 fn set(row: &mut [String], field: &str, value: &str) -> Result<(), Box<dyn Error>> {
