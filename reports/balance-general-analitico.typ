@@ -8,6 +8,16 @@
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #let format-table = sys.inputs.at("table", default: none)
 #if format-table != "10" and format-table != "20" { panic("Table must be 10 or 20") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" { company-extended } else { company }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -47,9 +57,18 @@
 #set document(title: "Balance general analítico")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1.2cm))
 #set text(size: 9pt)
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 16pt, weight: "bold")[Balance general analítico]]
 #align(center)[Período consolidado: #month · Moneda: #currency · Formato Tabla #format-table (#format-label)]
 #v(8pt)
+#text(size: 7pt, fill: gray)[
+  Paridad parcial: no están verificados la aritmética heredada, la selección
+  exacta de cuentas, los subtotales, la presentación de signos ni el diseño de
+  impresión.
+]
+#v(6pt)
 #if entries.len() == 0 {
   align(center)[No hay cuentas analíticas asignadas al formato seleccionado.]
 } else {
