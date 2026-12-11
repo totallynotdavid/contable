@@ -1,12 +1,16 @@
 use std::{env, error::Error, io::Write, time::Duration};
 
+use quick_xml::{Reader, events::Event};
 use reqwest::{Url, blocking::Client};
 use serde::{Deserialize, Serialize};
 use time::{Date, format_description};
 
 const DEFAULT_API_BASE: &str = "https://api.sunat.gob.pe/v1/contribuyente/contribuyentes";
 const DEFAULT_TOKEN_BASE: &str = "https://api-seguridad.sunat.gob.pe/v1/clientesextranet";
+const DEFAULT_SOAP_URL: &str =
+    "https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService";
 const SUNAT_SCOPE: &str = "https://api.sunat.gob.pe/v1/contribuyente/contribuyentes";
+const SOAP_ACTION: &str = "urn:validaCDPcriterios";
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Serialize)]
@@ -21,6 +25,18 @@ struct CpeRequest<'a> {
     #[serde(rename = "fechaEmision")]
     fecha_emision: &'a str,
     monto: &'a str,
+}
+
+pub struct SoapCpeRequest<'a> {
+    pub issuer_ruc: &'a str,
+    pub document_type: &'a str,
+    pub series: &'a str,
+    pub number: &'a str,
+    pub recipient_document_type: &'a str,
+    pub recipient_document_number: &'a str,
+    pub issue_date: &'a str,
+    pub amount: &'a str,
+    pub authorization_number: &'a str,
 }
 
 #[derive(Deserialize)]
@@ -111,6 +127,204 @@ pub fn consultar(
         .json()?;
 
     write_csv(&mut out, response, &request)?;
+    Ok(())
+}
+
+pub fn consultar_soap(
+    request: SoapCpeRequest<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let issuer_ruc = request.issuer_ruc.trim();
+    let document_type = request.document_type.trim();
+    let series = request.series.trim();
+    let number = request.number.trim();
+    let recipient_document_type = request.recipient_document_type.trim();
+    let recipient_document_number = request.recipient_document_number.trim();
+    let issue_date = request.issue_date.trim();
+    let amount = request.amount.trim();
+    let authorization_number = request.authorization_number.trim();
+    validate_request(
+        issuer_ruc,
+        document_type,
+        series,
+        number,
+        issue_date,
+        amount,
+    )?;
+    if recipient_document_type.is_empty() || recipient_document_number.is_empty() {
+        return Err("recipient document type and number are required".into());
+    }
+
+    let username = required_env("CONTAB_SUNAT_SOAP_USERNAME")?;
+    let password = required_env("CONTAB_SUNAT_SOAP_PASSWORD")?;
+    required_env("CONTAB_SUNAT_SOAP_RUC")?;
+    let service = env::var("CONTAB_SUNAT_SOAP_URL").unwrap_or_else(|_| DEFAULT_SOAP_URL.to_owned());
+    let service_url = endpoint(&service, &[])?;
+    let envelope = soap_envelope(
+        &username,
+        &password,
+        &SoapCpeRequest {
+            issuer_ruc,
+            document_type,
+            series,
+            number,
+            recipient_document_type,
+            recipient_document_number,
+            issue_date,
+            amount,
+            authorization_number,
+        },
+    );
+    let client = Client::builder().timeout(TIMEOUT).build()?;
+    let response = client
+        .post(service_url)
+        .header("Content-Type", "text/xml; charset=utf-8")
+        .header("SOAPAction", format!("\"{SOAP_ACTION}\""))
+        .body(envelope)
+        .send()?;
+    let status = response.status();
+    let body = response.text()?;
+    if !status.is_success() {
+        let message = parse_soap_reply(&body)
+            .map(|reply| {
+                if reply.fault.is_empty() {
+                    reply.status_message
+                } else {
+                    reply.fault
+                }
+            })
+            .unwrap_or_default();
+        return Err(format!("SUNAT SOAP returned HTTP {}: {message}", status.as_u16()).into());
+    }
+    let reply = parse_soap_reply(&body)?;
+
+    write_soap_csv(
+        &mut out,
+        &SoapCpeRequest {
+            issuer_ruc,
+            document_type,
+            series,
+            number,
+            recipient_document_type,
+            recipient_document_number,
+            issue_date,
+            amount,
+            authorization_number,
+        },
+        &reply,
+    )?;
+    Ok(())
+}
+
+struct SoapReply {
+    status_code: String,
+    status_message: String,
+    fault: String,
+}
+
+fn soap_envelope(username: &str, password: &str, request: &SoapCpeRequest<'_>) -> String {
+    use quick_xml::escape::escape;
+
+    let xml = |value: &str| escape(value).into_owned();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\
+<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\
+<soap:Header><wsse:Security soap:mustUnderstand=\"1\" \
+xmlns:wsse=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd\">\
+<wsse:UsernameToken><wsse:Username>{}</wsse:Username>\
+<wsse:Password Type=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText\">{}</wsse:Password>\
+</wsse:UsernameToken></wsse:Security></soap:Header>\
+<soap:Body><validaCDPcriterios xmlns=\"http://service.sunat.gob.pe\">\
+<rucEmisor>{}</rucEmisor><tipoCDP>{}</tipoCDP><serieCDP>{}</serieCDP>\
+<numeroCDP>{}</numeroCDP><tipoDocIdReceptor>{}</tipoDocIdReceptor>\
+<numeroDocIdReceptor>{}</numeroDocIdReceptor><fechaEmision>{}</fechaEmision>\
+<importeTotal>{}</importeTotal><nroAutorizacion>{}</nroAutorizacion>\
+</validaCDPcriterios></soap:Body></soap:Envelope>",
+        xml(username),
+        xml(password),
+        xml(request.issuer_ruc),
+        xml(request.document_type),
+        xml(request.series),
+        xml(request.number),
+        xml(request.recipient_document_type),
+        xml(request.recipient_document_number),
+        xml(request.issue_date),
+        xml(request.amount),
+        xml(request.authorization_number),
+    )
+}
+
+fn parse_soap_reply(body: &str) -> Result<SoapReply, Box<dyn Error>> {
+    let mut reader = Reader::from_str(body);
+    reader.config_mut().trim_text(true);
+    let mut reply = SoapReply {
+        status_code: String::new(),
+        status_message: String::new(),
+        fault: String::new(),
+    };
+    loop {
+        match reader.read_event()? {
+            Event::Start(element) => {
+                let name = element.local_name();
+                let target = if name.as_ref() == "statusCode" {
+                    Some(&mut reply.status_code)
+                } else if name.as_ref() == "statusMessage" {
+                    Some(&mut reply.status_message)
+                } else if name.as_ref() == "faultstring" {
+                    Some(&mut reply.fault)
+                } else {
+                    None
+                };
+                if let Some(target) = target {
+                    let text = reader.read_text(element.name())?;
+                    *target = quick_xml::escape::unescape(text.as_ref())?.into_owned();
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if reply.status_code.is_empty() && reply.fault.is_empty() {
+        return Err("SUNAT SOAP response has no statusCode or faultstring".into());
+    }
+    Ok(reply)
+}
+
+fn write_soap_csv(
+    out: &mut impl Write,
+    request: &SoapCpeRequest<'_>,
+    reply: &SoapReply,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "parity_status",
+        "issuer_ruc",
+        "document_type",
+        "series",
+        "number",
+        "recipient_document_type",
+        "recipient_document_number",
+        "issue_date",
+        "amount",
+        "authorization_number",
+        "status_code",
+        "status_message",
+    ])?;
+    writer.write_record([
+        "partial",
+        request.issuer_ruc,
+        request.document_type,
+        request.series,
+        request.number,
+        request.recipient_document_type,
+        request.recipient_document_number,
+        request.issue_date,
+        request.amount,
+        request.authorization_number,
+        &reply.status_code,
+        &reply.status_message,
+    ])?;
+    writer.flush()?;
     Ok(())
 }
 
