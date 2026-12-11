@@ -14,7 +14,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(identities: &[&str]) -> Self {
+    fn new(identities: &[(&str, &str)]) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "contable-ctcpl514-{}-{}",
             std::process::id(),
@@ -76,7 +76,7 @@ impl Fixture {
         fixture
     }
 
-    fn write_sales_rows(&self, header_data: &[u8], identities: &[&str]) {
+    fn write_sales_rows(&self, header_data: &[u8], identities: &[(&str, &str)]) {
         let mut reader = csv::Reader::from_reader(header_data);
         let headers = reader.headers().unwrap().clone();
         let mut writer = csv::WriterBuilder::new().has_headers(false).from_writer(
@@ -85,7 +85,7 @@ impl Fixture {
                 .open(&self.sales_register)
                 .unwrap(),
         );
-        for (index, identity) in identities.iter().enumerate() {
+        for (index, (identity, currency)) in identities.iter().enumerate() {
             let number = index + 1;
             let mut row = vec![String::new(); headers.len()];
             set(&headers, &mut row, "VT_SUBDIA", "03");
@@ -95,10 +95,27 @@ impl Fixture {
             set(&headers, &mut row, "VT_TIPDOC", "01");
             set(&headers, &mut row, "VT_SERDOC", "B001");
             set(&headers, &mut row, "VT_NUMDOC", &format!("{number:06}"));
-            set(&headers, &mut row, "VT_CODMON", "MN");
-            set(&headers, &mut row, "VT_MNAFEC", "100.00");
-            set(&headers, &mut row, "VT_MNIGV", "18.00");
-            set(&headers, &mut row, "VT_MNTOTAL", "118.00");
+            set(&headers, &mut row, "VT_CODMON", currency);
+            match *currency {
+                "MN" => {
+                    set(&headers, &mut row, "VT_MNAFEC", "100.00");
+                    set(&headers, &mut row, "VT_MNIGV", "18.00");
+                    set(&headers, &mut row, "VT_MNTOTAL", "118.00");
+                }
+                "US" => {
+                    set(&headers, &mut row, "VT_TIPCAM", "3.75");
+                    set(&headers, &mut row, "VT_USAFEC", "100.00");
+                    set(&headers, &mut row, "VT_USEXPO", "10.00");
+                    set(&headers, &mut row, "VT_USINAF", "5.00");
+                    set(&headers, &mut row, "VT_UDESCT", "1.00");
+                    set(&headers, &mut row, "VT_USIGV", "18.00");
+                    set(&headers, &mut row, "VT_USISC", "2.00");
+                    set(&headers, &mut row, "VT_USOTR", "3.00");
+                    set(&headers, &mut row, "VT_USICBPER", "1.00");
+                    set(&headers, &mut row, "VT_USTOTAL", "138.00");
+                }
+                _ => {}
+            }
             set(&headers, &mut row, "VT_NOMBRE", "Cliente de prueba");
             set(&headers, &mut row, "VT_RUC", identity);
             writer.write_record(row).unwrap();
@@ -150,7 +167,7 @@ fn output_file(output: &Output) -> PathBuf {
 
 #[test]
 fn emits_dni_and_ruc_identity_types_and_unpads_dni() {
-    let fixture = Fixture::new(&["   12345678", "20123456789"]);
+    let fixture = Fixture::new(&[("   12345678", "MN"), ("20123456789", "MN")]);
     let output = fixture.generate();
     assert_success(&output);
 
@@ -167,12 +184,52 @@ fn emits_dni_and_ruc_identity_types_and_unpads_dni() {
 
 #[test]
 fn rejects_customer_identity_without_a_supported_digit_length() {
-    let fixture = Fixture::new(&["123456789"]);
+    let fixture = Fixture::new(&[("123456789", "MN")]);
     let output = fixture.generate();
     assert!(!output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stderr)
             .contains("customer identity must be an 8-digit DNI or an 11-digit RUC"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn exports_us_archive_amounts_with_currency_and_exchange_rate() {
+    let fixture = Fixture::new(&[("20123456789", "US"), ("20123456789", "MN")]);
+    let output = fixture.generate();
+    assert_success(&output);
+
+    let text = fs::read_to_string(output_file(&output)).unwrap();
+    let rows = text.lines().collect::<Vec<_>>();
+    assert_eq!(rows.len(), 2);
+    let us = rows[0].split('|').collect::<Vec<_>>();
+    assert_eq!(us[12], "10.00");
+    assert_eq!(us[13], "100.00");
+    assert_eq!(us[14], "-1.00");
+    assert_eq!(us[15], "18.00");
+    assert_eq!(us[18], "5.00");
+    assert_eq!(us[19], "2.00");
+    assert_eq!(us[22], "1.00");
+    assert_eq!(us[23], "3.00");
+    assert_eq!(us[24], "138.00");
+    assert_eq!(us[25], "USD");
+    assert_eq!(us[26], "3.750");
+    let mn = rows[1].split('|').collect::<Vec<_>>();
+    assert_eq!(mn[13], "100.00");
+    assert_eq!(mn[24], "118.00");
+    assert_eq!(mn[25], "PEN");
+    assert_eq!(mn[26], "1.000");
+}
+
+#[test]
+fn rejects_archive_currency_outside_mn_and_us() {
+    let fixture = Fixture::new(&[("20123456789", "ZZ")]);
+    let output = fixture.generate();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("uses unsupported currency ZZ"),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
