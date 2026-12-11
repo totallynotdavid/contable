@@ -2,7 +2,13 @@ use crate::{
     contabilidad::{anexos, ctregv12, pdb},
     vouchers::{cents, money},
 };
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 46] = [
     "record_type",
@@ -113,6 +119,13 @@ const SUBJOURNAL_HEADERS: [&str; 5] = [
 ];
 
 type GroupKey = (String, String, String, String);
+
+#[derive(Clone, Copy)]
+enum View<'a> {
+    All,
+    Alphabetical,
+    Search(&'a str),
+}
 
 struct Columns {
     voucher_date: usize,
@@ -250,6 +263,75 @@ pub fn emitir(
     subjournals_path: &Path,
     period: &str,
     company_ruc: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_vista(
+        sales_path,
+        annexes_path,
+        table_general_path,
+        subjournals_path,
+        period,
+        company_ruc,
+        View::All,
+        out,
+    )
+}
+
+pub fn ordenar(
+    sales_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    subjournals_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_vista(
+        sales_path,
+        annexes_path,
+        table_general_path,
+        subjournals_path,
+        period,
+        company_ruc,
+        View::Alphabetical,
+        out,
+    )
+}
+
+pub fn buscar(
+    sales_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    subjournals_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    query: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Err("customer RUC or identity document must not be empty".into());
+    }
+    emitir_vista(
+        sales_path,
+        annexes_path,
+        table_general_path,
+        subjournals_path,
+        period,
+        company_ruc,
+        View::Search(query),
+        out,
+    )
+}
+
+fn emitir_vista(
+    sales_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    subjournals_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    view: View<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     pdb::validar_seleccion(period, company_ruc)?;
@@ -437,6 +519,7 @@ pub fn emitir(
     criteria[REVIEW_STATUS] = "PDB text layout and soles conversion are not emitted".into();
     writer.write_record(criteria)?;
 
+    let mut summaries = Vec::new();
     for group in groups.into_values() {
         let mut row = blank_row();
         row[0] = "customer_summary".into();
@@ -453,29 +536,69 @@ pub fn emitir(
         );
         write_amounts(&mut row, &group.totals.mn, &group.totals.us);
         row[DOCUMENT_COUNT] = group.totals.documents.to_string();
-        writer.write_record(row)?;
+        summaries.push(row);
     }
-    details.sort_by(|left, right| {
-        (
-            &left[CUSTOMER_NAME],
-            &left[VOUCHER_DATE],
-            &left[DOCUMENT_TYPE],
-            &left[SERIES],
-            &left[DOCUMENT_NUMBER],
-        )
-            .cmp(&(
-                &right[CUSTOMER_NAME],
-                &right[VOUCHER_DATE],
-                &right[DOCUMENT_TYPE],
-                &right[SERIES],
-                &right[DOCUMENT_NUMBER],
-            ))
-    });
+
+    if let View::Search(query) = view {
+        let customers = details
+            .iter()
+            .filter(|row| row[RUC].trim() == query || row[ID_NUMBER].trim() == query)
+            .map(|row| customer_profile(row))
+            .collect::<BTreeSet<_>>();
+        summaries.retain(|row| customers.contains(&customer_profile(row)));
+        details.retain(|row| customers.contains(&customer_profile(row)));
+    }
+
+    if matches!(view, View::Alphabetical) {
+        ordenar_por_nombre(&mut summaries);
+        ordenar_por_nombre(&mut details);
+    } else {
+        details.sort_by(|left, right| {
+            (
+                &left[CUSTOMER_NAME],
+                &left[VOUCHER_DATE],
+                &left[DOCUMENT_TYPE],
+                &left[SERIES],
+                &left[DOCUMENT_NUMBER],
+            )
+                .cmp(&(
+                    &right[CUSTOMER_NAME],
+                    &right[VOUCHER_DATE],
+                    &right[DOCUMENT_TYPE],
+                    &right[SERIES],
+                    &right[DOCUMENT_NUMBER],
+                ))
+        });
+    }
+    for summary in summaries {
+        writer.write_record(summary)?;
+    }
     for detail in details {
         writer.write_record(detail)?;
     }
     writer.flush()?;
     Ok(())
+}
+
+fn customer_profile(row: &[String]) -> (String, String, String) {
+    (
+        row[CUSTOMER].clone(),
+        row[RUC].clone(),
+        row[ID_NUMBER].clone(),
+    )
+}
+
+fn ordenar_por_nombre(rows: &mut [Vec<String>]) {
+    rows.sort_by_cached_key(|row| {
+        (
+            pdb::clave_alfabetica(&row[CUSTOMER_NAME]),
+            row[CUSTOMER].clone(),
+            row[VOUCHER_DATE].clone(),
+            row[DOCUMENT_TYPE].clone(),
+            row[SERIES].clone(),
+            row[DOCUMENT_NUMBER].clone(),
+        )
+    });
 }
 
 fn leer_subjournals(path: &Path) -> Result<BTreeMap<String, Subjournal>, Box<dyn Error>> {

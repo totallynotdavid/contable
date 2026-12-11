@@ -51,3 +51,41 @@ pub(crate) fn validar_seleccion(period: &str, company_ruc: &str) -> Result<(), B
 pub(crate) fn nombre_archivo(prefix: &str, company_ruc: &str, period: &str) -> String {
     format!("{prefix}{company_ruc}{}{}.txt", &period[..4], &period[5..7])
 }
+
+pub(crate) fn clave_alfabetica(value: &str) -> Vec<u32> {
+    value
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|character| match character {
+            'a' | 'á' | 'à' | 'ä' | 'â' => 100,
+            'b' => 101,
+            'c' | 'ç' => 102,
+            'd' => 103,
+            'e' | 'é' | 'è' | 'ë' | 'ê' => 104,
+            'f' => 105,
+            'g' => 106,
+            'h' => 107,
+            'i' | 'í' | 'ì' | 'ï' | 'î' => 108,
+            'j' => 109,
+            'k' => 110,
+            'l' => 111,
+            'm' => 112,
+            'n' => 113,
+            'ñ' => 114,
+            'o' | 'ó' | 'ò' | 'ö' | 'ô' => 115,
+            'p' => 116,
+            'q' => 117,
+            'r' => 118,
+            's' => 119,
+            't' => 120,
+            'u' | 'ú' | 'ù' | 'ü' | 'û' => 121,
+            'v' => 122,
+            'w' => 123,
+            'x' => 124,
+            'y' => 125,
+            'z' => 126,
+            other => other as u32,
+        })
+        .collect()
+}
