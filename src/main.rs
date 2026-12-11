@@ -2,6 +2,7 @@ mod contabilidad;
 mod export;
 mod movements;
 mod raw;
+mod sunat_consulta_cpe;
 mod vouchers;
 
 use std::{
@@ -5734,7 +5735,7 @@ const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES J
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CONVERTIR_USAGE: &str = "contable comprobantes convertir RATES MN|US M|V VOUCHER | contable comprobantes convertir MN|US C RATE VOUCHER | contable comprobantes convertir RATES MN|US F RATE_DATE buy|sell VOUCHER";
-const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
     "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER";
@@ -5761,6 +5762,7 @@ const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RE
 const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar RECEIPT DETAILS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
+const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
@@ -6899,7 +6901,40 @@ fn main() {
             }
         }
     }
-    let result = if args.len() >= 3 && args[1] == "usuarios" {
+    let result = if args.len() == 10
+        && args[1] == "sunat"
+        && args[2] == "cpe"
+        && args[3] == "consultar"
+    {
+        sunat_consulta_cpe::consultar(
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 13
+        && args[1] == "sunat"
+        && args[2] == "cpe"
+        && args[3] == "consultar-soap"
+    {
+        sunat_consulta_cpe::consultar_soap(
+            sunat_consulta_cpe::SoapCpeRequest {
+                issuer_ruc: &args[4].to_string_lossy(),
+                document_type: &args[5].to_string_lossy(),
+                series: &args[6].to_string_lossy(),
+                number: &args[7].to_string_lossy(),
+                recipient_document_type: &args[8].to_string_lossy(),
+                recipient_document_number: &args[9].to_string_lossy(),
+                issue_date: &args[10].to_string_lossy(),
+                amount: &args[11].to_string_lossy(),
+                authorization_number: &args[12].to_string_lossy(),
+            },
+            io::stdout().lock(),
+        )
+    } else if args.len() >= 3 && args[1] == "usuarios" {
         contabilidad::usuarios::run(&args[2..])
     } else if args.len() == 4
         && args[1] == "comprobantes"
@@ -7474,6 +7509,17 @@ fn main() {
         && args[3] == "inicializar"
     {
         contabilidad::honorarios_pensiones::inicializar_tarifas(io::stdout().lock())
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "importar"
+    {
+        contabilidad::honorarios_pensiones::importar_tarifas(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5
         && args[1] == "honorarios"
         && args[2] == "tarifas"
@@ -7491,7 +7537,7 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 6
+    } else if args.len() == 8
         && args[1] == "honorarios"
         && args[2] == "tarifas"
         && args[3] == "agregar"
@@ -7499,18 +7545,22 @@ fn main() {
         contabilidad::honorarios_pensiones::agregar_tarifa(
             Path::new(&args[4]),
             Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
             io::stdout().lock(),
         )
-    } else if args.len() == 8
+    } else if args.len() == 10
         && args[1] == "honorarios"
         && args[2] == "tarifas"
         && args[3] == "modificar"
     {
         contabilidad::honorarios_pensiones::modificar_tarifa(
             Path::new(&args[4]),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            Path::new(&args[7]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
             io::stdout().lock(),
         )
     } else if args.len() == 7
@@ -7997,30 +8047,64 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 11 | 12 | 14 | 15)
-        && args[1] == "asientos-cierre"
-        && args[2] == "generar"
-        && (args.len() != 14 || args[11] == "--references")
-        && (args.len() != 15 || args[12] == "--references")
-    {
-        let references = args.iter().position(|argument| argument == "--references");
-        let cost_centers = matches!(args.len(), 12 | 15)
-            .then(|| optional_path(&args, 11))
-            .flatten();
-        contabilidad::asientos_cierre::generar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            &args[9].to_string_lossy(),
-            &args[10].to_string_lossy(),
-            cost_centers,
-            references.and_then(|index| optional_path(&args, index + 1)),
-            references.and_then(|index| optional_path(&args, index + 2)),
-            io::stdout().lock(),
-        )
+    } else if args.len() >= 11 && args[1] == "asientos-cierre" && args[2] == "generar" {
+        (|| {
+            let mut option_index = 11;
+            let mut cost_centers = None;
+            if args
+                .get(option_index)
+                .is_some_and(|argument| argument != "--references" && argument != "--opening-entry")
+            {
+                cost_centers = optional_path(&args, option_index);
+                option_index += 1;
+            }
+            let mut references = None;
+            let mut opening_entries = Vec::new();
+            while option_index < args.len() {
+                match args[option_index].to_str() {
+                    Some("--references") => {
+                        if references.is_some() || option_index + 2 >= args.len() {
+                            return Err(
+                                "--references requires ANNEXES and DOCUMENT_TYPES once".into()
+                            );
+                        }
+                        references = Some(option_index);
+                        option_index += 3;
+                    }
+                    Some("--opening-entry") => {
+                        if option_index + 4 >= args.len() {
+                            return Err(
+                                "--opening-entry requires NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER"
+                                    .into(),
+                            );
+                        }
+                        opening_entries.push(contabilidad::asientos_cierre::OpeningEntryRequest {
+                            journal: PathBuf::from(&args[option_index + 1]),
+                            date: args[option_index + 2].to_string_lossy().into_owned(),
+                            subjournal: args[option_index + 3].to_string_lossy().into_owned(),
+                            voucher: args[option_index + 4].to_string_lossy().into_owned(),
+                        });
+                        option_index += 5;
+                    }
+                    _ => return Err("invalid asientos-cierre generar options".into()),
+                }
+            }
+            contabilidad::asientos_cierre::generar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                &args[9].to_string_lossy(),
+                &args[10].to_string_lossy(),
+                cost_centers,
+                references.and_then(|index| optional_path(&args, index + 1)),
+                references.and_then(|index| optional_path(&args, index + 2)),
+                &opening_entries,
+                io::stdout().lock(),
+            )
+        })()
     } else if matches!(args.len(), 9 | 10 | 12 | 13)
         && args[1] == "asientos-cierre"
         && args[2] == "verificar-saldos"
@@ -9846,11 +9930,16 @@ fn main() {
             "       contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY]"
         );
         eprintln!("       contable honorarios tarifas inicializar");
+        eprintln!(
+            "       contable honorarios tarifas importar SETTINGS.csv ANNEXES.csv CSISPEN.csv"
+        );
         eprintln!("       contable honorarios tarifas listar RATES.csv");
         eprintln!("       contable honorarios tarifas consultar RATES.csv 01|02 INSTITUTION");
-        eprintln!("       contable honorarios tarifas agregar RATES.csv ENTRY.csv");
         eprintln!(
-            "       contable honorarios tarifas modificar RATES.csv 01|02 INSTITUTION ENTRY.csv"
+            "       contable honorarios tarifas agregar SETTINGS.csv ANNEXES.csv RATES.csv ENTRY.csv"
+        );
+        eprintln!(
+            "       contable honorarios tarifas modificar SETTINGS.csv ANNEXES.csv RATES.csv 01|02 INSTITUTION ENTRY.csv"
         );
         eprintln!("       contable honorarios tarifas eliminar RATES.csv 01|02 INSTITUTION");
         eprintln!(
@@ -10345,6 +10434,7 @@ fn main() {
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
         );
         eprintln!("       {PLAN_CUENTAS_SUNAT_USAGE}");
+        eprintln!("       {SUNAT_CPE_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGN_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_LIST_ASSIGNMENTS_USAGE}");

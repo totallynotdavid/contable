@@ -496,8 +496,8 @@ fn valid_month(value: &str) -> bool {
             .enumerate()
             .all(|(index, byte)| index == 4 || byte.is_ascii_digit())
         && &bytes[..4] != b"0000"
-        && &bytes[5..] >= b"01"
-        && &bytes[5..] <= b"12"
+        && &value[5..] >= "01"
+        && &value[5..] <= "12"
 }
 
 fn month_end(month: &str) -> Result<String, Box<dyn Error>> {

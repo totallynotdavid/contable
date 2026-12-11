@@ -1,7 +1,7 @@
 use super::{
     anexos, comprobantes, honorarios, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
 };
-use crate::vouchers::cents;
+use crate::vouchers::{cents, column, deleted};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
@@ -34,7 +34,21 @@ const PENSION_RATE_HEADERS: [&str; 6] = [
     "flow_commission_rate",
     "insurance_rate",
 ];
+const LEGACY_PENSION_RATE_HEADERS: [&str; 10] = [
+    "_deleted",
+    "SP_CCODIGO",
+    "SP_CTPSIST",
+    "SP_CDESCRI",
+    "SP_NAPORTA",
+    "SP_NMIXTAS",
+    "SP_NFLUTAS",
+    "SP_NPRITAS",
+    "SP_DFECVIG",
+    "SP_CEDITAR",
+];
 const DECIMAL_SCALE: i128 = 10_000_000;
+const PENSION_RATE_SCALE: i128 = 10_000;
+const PERCENT_DENOMINATOR: i128 = PENSION_RATE_SCALE * 100;
 
 #[derive(Clone, Copy)]
 struct Rates {
@@ -72,8 +86,29 @@ pub fn inicializar_tarifas(out: impl Write) -> Result<(), Box<dyn Error>> {
 }
 
 fn parse_rate(value: &str) -> Result<i128, Box<dyn Error>> {
-    let rate = cents(value)?;
-    if !(0..=10_000).contains(&rate) {
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
+    if whole.is_empty()
+        || !whole.bytes().all(|byte| byte.is_ascii_digit())
+        || fraction.len() > 4
+        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+        || (value.ends_with('.') && fraction.is_empty())
+    {
+        return Err("pension rates must be decimals with at most four fractional digits".into());
+    }
+    let whole = whole.parse::<i128>()?;
+    let fraction = if fraction.is_empty() {
+        0
+    } else {
+        fraction
+            .parse::<i128>()?
+            .checked_mul(10_i128.pow((4 - fraction.len()) as u32))
+            .ok_or("pension rate overflow")?
+    };
+    let rate = whole
+        .checked_mul(PENSION_RATE_SCALE)
+        .and_then(|whole| whole.checked_add(fraction))
+        .ok_or("pension rate overflow")?;
+    if !(0..=100 * PENSION_RATE_SCALE).contains(&rate) {
         return Err("pension rates must be between 0 and 100 percent".into());
     }
     Ok(rate)
@@ -114,7 +149,7 @@ fn parse_rates(
         let institution = row[1].to_owned();
         if !matches!(system.as_str(), "01" | "02")
             || institution.is_empty()
-            || institution.len() > 12
+            || institution.len() > 18
             || !institution.bytes().all(|byte| byte.is_ascii_alphanumeric())
         {
             return Err(format!("pension rate row {row_number} has an invalid key").into());
@@ -183,7 +218,7 @@ fn read_rate_entry(path: &Path) -> Result<csv::StringRecord, Box<dyn Error>> {
 fn pension_rate_key(system: &str, institution: &str) -> Result<(String, String), Box<dyn Error>> {
     if !matches!(system, "01" | "02")
         || institution.is_empty()
-        || institution.len() > 12
+        || institution.len() > 18
         || !institution.bytes().all(|byte| byte.is_ascii_alphanumeric())
     {
         return Err("invalid pension rate key".into());
@@ -224,26 +259,102 @@ pub fn consultar_tarifa(
     write_rate_rows(&matches, out)
 }
 
+fn validate_tariff_institution(
+    settings_path: &Path,
+    annexes_path: &Path,
+    institution: &str,
+) -> Result<(), Box<dyn Error>> {
+    let settings = honorarios::parse(&fs::read(settings_path)?)?;
+    let annex_type = required_setting(&settings, "anexo-pension")?;
+    let annex_keys = anexos::load_keys(&fs::read(annexes_path)?)?;
+    if !annex_keys.contains(&(annex_type.to_owned(), institution.to_owned())) {
+        return Err(format!(
+            "pension institution {institution} must exist in annex type {annex_type}"
+        )
+        .into());
+    }
+    Ok(())
+}
+
+pub fn importar_tarifas(
+    settings_path: &Path,
+    annexes_path: &Path,
+    legacy_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(legacy_path)?;
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(LEGACY_PENSION_RATE_HEADERS) {
+        return Err(format!(
+            "legacy pension rate columns must be {}",
+            LEGACY_PENSION_RATE_HEADERS.join(",")
+        )
+        .into());
+    }
+    let deleted_column = column(&headers, "_deleted")?;
+    let code_column = column(&headers, "SP_CCODIGO")?;
+    let system_column = column(&headers, "SP_CTPSIST")?;
+    let contribution_column = column(&headers, "SP_NAPORTA")?;
+    let mixed_column = column(&headers, "SP_NMIXTAS")?;
+    let flow_column = column(&headers, "SP_NFLUTAS")?;
+    let insurance_column = column(&headers, "SP_NPRITAS")?;
+
+    let mut rows = Vec::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("CSISPEN row {row_number} has the wrong field count").into());
+        }
+        if deleted(&row[deleted_column])
+            .map_err(|error| format!("CSISPEN row {row_number}: {error}"))?
+        {
+            continue;
+        }
+
+        let system = row[system_column].trim();
+        let institution = row[code_column].trim();
+        validate_tariff_institution(settings_path, annexes_path, institution)
+            .map_err(|error| format!("CSISPEN row {row_number}: {error}"))?;
+        rows.push(csv::StringRecord::from(vec![
+            system.to_owned(),
+            institution.to_owned(),
+            row[contribution_column].trim().to_owned(),
+            row[mixed_column].trim().to_owned(),
+            row[flow_column].trim().to_owned(),
+            row[insurance_column].trim().to_owned(),
+        ]));
+    }
+    parse_rates(&rows)?;
+    write_rate_rows(&rows, out)
+}
+
 pub fn agregar_tarifa(
-    path: &Path,
+    settings_path: &Path,
+    annexes_path: &Path,
+    rates_path: &Path,
     entry_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let mut rows = read_rate_rows(path)?;
-    rows.push(read_rate_entry(entry_path)?);
+    let mut rows = read_rate_rows(rates_path)?;
+    let entry = read_rate_entry(entry_path)?;
+    validate_tariff_institution(settings_path, annexes_path, &entry[1])?;
+    rows.push(entry);
     parse_rates(&rows)?;
     write_rate_rows(&rows, out)
 }
 
 pub fn modificar_tarifa(
-    path: &Path,
+    settings_path: &Path,
+    annexes_path: &Path,
+    rates_path: &Path,
     system: &str,
     institution: &str,
     entry_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let key = pension_rate_key(system, institution)?;
-    let mut rows = read_rate_rows(path)?;
+    let mut rows = read_rate_rows(rates_path)?;
     let replacement = read_rate_entry(entry_path)?;
     if replacement[0] != key.0 || replacement[1] != key.1 {
         return Err(
@@ -251,6 +362,7 @@ pub fn modificar_tarifa(
                 .into(),
         );
     }
+    validate_tariff_institution(settings_path, annexes_path, institution)?;
     let index = rows
         .iter()
         .position(|row| row[0] == key.0 && row[1] == key.1)
@@ -483,8 +595,8 @@ fn convert_from_local(amount: i128, rate: i128) -> Result<i128, Box<dyn Error>> 
 fn percent(amount: i128, rate: i128) -> Result<i128, Box<dyn Error>> {
     amount
         .checked_mul(rate)
-        .and_then(|value| value.checked_add(5_000))
-        .map(|value| value / 10_000)
+        .and_then(|value| value.checked_add(PERCENT_DENOMINATOR / 2))
+        .map(|value| value / PERCENT_DENOMINATOR)
         .ok_or_else(|| "honorarios percentage calculation overflow".into())
 }
 

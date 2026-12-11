@@ -208,7 +208,7 @@ pub fn generar(
     unique_key(&unaffected_accounts, "unaffected expense accounts")?;
     unique_key(&other_tax_accounts, "other-tax accounts")?;
     let settings = ctmovi09::read_purchase_settings(settings_path)?;
-    let header = read_one(header_path, &HEADER_FIELDS, "cash-purchase header")?;
+    let (header, has_voucher_description) = read_cash_purchase_header(header_path)?;
     let purchases = read_cash_purchase_documents(purchases_path)?;
     let details = read_cash_purchase_details(details_path)?;
     if purchases.is_empty() {
@@ -316,6 +316,17 @@ pub fn generar(
     ] {
         column(&journal_headers, field)?;
     }
+    if journal_columns.contains_key("voucher_description") {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
+    let voucher_description_column = if has_voucher_description {
+        let index = journal_headers.len();
+        journal_headers.push_field("voucher_description");
+        journal_columns.insert("voucher_description".to_owned(), index);
+        Some(index)
+    } else {
+        None
+    };
 
     let mut generated = Vec::new();
     let mut common_side: Option<String> = None;
@@ -325,6 +336,12 @@ pub fn generar(
     for (index, purchase) in purchases.iter().enumerate() {
         let row_number = index + 2;
         let document_type = &purchase["document_type"];
+        if document_type == "RH" {
+            return Err(format!(
+                "row {row_number}: honorarios receipts must use the honorarios workflow"
+            )
+            .into());
+        }
         let document = purchase_documents
             .iter()
             .find(|row| row[0] == *document_type)
@@ -599,7 +616,6 @@ pub fn generar(
                 taxable,
                 &provider,
                 &purchase_header,
-                "COMPRA",
             );
             generated.push((
                 purchase_header.clone(),
@@ -617,7 +633,6 @@ pub fn generar(
                 unaffected,
                 &provider,
                 &purchase_header,
-                "GASTO INAFECTO",
             );
             generated.push((
                 purchase_header.clone(),
@@ -637,14 +652,8 @@ pub fn generar(
             } else {
                 purchase["igv_annex"].as_str()
             };
-            let mut fields = make_generated_detail(
-                igv_account,
-                &document[1],
-                igv,
-                igv_annex,
-                &purchase_header,
-                "IGV",
-            );
+            let mut fields =
+                make_generated_detail(igv_account, &document[1], igv, igv_annex, &purchase_header);
             fields.insert("annex".to_owned(), igv_annex.to_owned());
             generated.push((
                 purchase_header.clone(),
@@ -667,7 +676,6 @@ pub fn generar(
                 perception,
                 &provider,
                 &purchase_header,
-                "PERCEPCION",
             );
             generated.push((
                 purchase_header.clone(),
@@ -678,25 +686,15 @@ pub fn generar(
                 Some(cash_fields.clone()),
             ));
         }
-        for (label, account, amount) in [
-            ("ICBPER", purchase["icbper_account"].as_str(), icbper),
-            (
-                "OTROS TRIBUTOS",
-                purchase["other_tax_account"].as_str(),
-                other_tax,
-            ),
+        for (account, amount) in [
+            (purchase["icbper_account"].as_str(), icbper),
+            (purchase["other_tax_account"].as_str(), other_tax),
         ] {
             if amount == 0 {
                 continue;
             }
-            let fields = make_generated_detail(
-                account,
-                &document[1],
-                amount,
-                &provider,
-                &purchase_header,
-                label,
-            );
+            let fields =
+                make_generated_detail(account, &document[1], amount, &provider, &purchase_header);
             generated.push((
                 purchase_header.clone(),
                 fields,
@@ -853,6 +851,9 @@ pub fn generar(
             *generated_line,
             *allow_bank,
         )?;
+        if let Some(column) = voucher_description_column {
+            row[column] = header["voucher_description"].clone();
+        }
         if let Some(values) = cash_fields {
             for (name, value) in CASH_PURCHASE_FIELDS.iter().zip(values) {
                 row[journal_columns[*name]] = value.clone();
@@ -980,15 +981,11 @@ fn make_generated_detail(
     amount: i128,
     annex: &str,
     header: &Row,
-    label: &str,
 ) -> Row {
     let memo = if header["memo"].is_empty() {
-        format!(
-            "{} {} {label}",
-            header["provider_name"], header["document_number"]
-        )
+        ctmovi09::automatic_movement_memo(header)
     } else {
-        format!("{} {label}", header["memo"])
+        header["memo"].clone()
     };
     let mut row = Row::new();
     for (name, value) in [
@@ -1242,17 +1239,45 @@ fn read_catalog(path: &Path, expected: &[&str]) -> Result<Vec<Vec<String>>, Box<
     Ok(rows)
 }
 
-fn read_one(path: &Path, expected: &[&str], label: &str) -> Result<Row, Box<dyn Error>> {
-    let mut rows = read_many(path, expected, label)?;
-    if rows.len() != 1 {
-        return Err(format!("{label} must contain exactly one row").into());
+fn read_cash_purchase_header(path: &Path) -> Result<(Row, bool), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let has_voucher_description = headers.len() == HEADER_FIELDS.len() + 1
+        && headers.iter().take(HEADER_FIELDS.len()).eq(HEADER_FIELDS)
+        && headers.iter().last() == Some("voucher_description");
+    if headers.iter().ne(HEADER_FIELDS) && !has_voucher_description {
+        return Err(format!(
+            "cash-purchase header columns must be {} with optional voucher_description last",
+            HEADER_FIELDS.join(",")
+        )
+        .into());
     }
-    Ok(rows.remove(0))
-}
-
-fn read_many(path: &Path, expected: &[&str], label: &str) -> Result<Vec<Row>, Box<dyn Error>> {
-    let rows = read_catalog(path, expected).map_err(|error| format!("{label}: {error}"))?;
-    Ok(rows.into_iter().map(|row| map_row(expected, row)).collect())
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    if rows.len() != 1 {
+        return Err("cash-purchase header must contain exactly one row".into());
+    }
+    if rows[0].len() != headers.len() {
+        return Err("cash-purchase header row has the wrong number of fields".into());
+    }
+    let field_names: Vec<_> = headers.iter().collect();
+    let values = rows[0]
+        .iter()
+        .map(|value| {
+            if value == "-" {
+                String::new()
+            } else {
+                value.to_owned()
+            }
+        })
+        .collect();
+    let row = map_row(&field_names, values);
+    if row
+        .get("voucher_description")
+        .is_some_and(|description| description.chars().count() > 30)
+    {
+        return Err("voucher_description must contain at most 30 characters".into());
+    }
+    Ok((row, has_voucher_description))
 }
 
 fn read_cash_purchase_documents(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {

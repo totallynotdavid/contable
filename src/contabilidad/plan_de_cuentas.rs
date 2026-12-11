@@ -8,6 +8,7 @@ use std::{
     path::Path,
 };
 
+#[derive(PartialEq, Eq)]
 pub(crate) struct AccountSettings {
     pub(crate) kind: String,
     pub(crate) requires_cost_center: bool,

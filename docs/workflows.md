@@ -907,9 +907,12 @@ has these ICBPER inputs, but the manual does not describe its amount formula or
 account-selection rule, so the portable workflow uses the values supplied in
 CSV and remains partial. It validates account dimensions and stores sales
 document data in the `sales_*` journal columns created by `preparar-journal`.
-A per-line `memo` overrides the header's
-`detail_memo`, which overrides `memo`; otherwise the generator uses the
-customer and referenced document as the default glosa. Common voucher
+The header `memo` is the manual's 30-character general voucher glosa; the
+generator stores it as `voucher_description`, using its customer/document
+default when blank.
+`detail_memo` supplies the movement-glosa default. A per-line `memo` overrides
+`detail_memo`; otherwise the generator uses the customer and referenced
+document as the default movement glosa. Common voucher
 registration and numbering finalize the generated rows. A conversion selected
 in the header runs before the generator writes them.
 
@@ -955,8 +958,8 @@ contable comprobantes registrar-auto periods.csv states.csv \
 The header CSV has one row with these columns:
 
 ```csv
-date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,net_amount,igv_amount,igv_rate,isc_amount,total_amount,igv_annex,isc_annex,deduction_number,deduction_date,deduction_amount,tax_rate_type,tax_rate,tax_base,payment_method,memo
-2025-01-15,AUTO,421001,08,P001,-,-,01,F001-000123,2025-01-10,2025-02-10,-,-,-,-,-,-,100.00,18.00,18.00,0.00,118.00,-,-,-,-,0.00,-,-,-,-,Factura F001-000123
+date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,net_amount,igv_amount,igv_rate,isc_amount,total_amount,igv_annex,isc_annex,deduction_number,deduction_date,deduction_amount,tax_rate_type,tax_rate,tax_base,payment_method,memo,detail_memo
+2025-01-15,AUTO,421001,08,P001,-,-,01,F001-000123,2025-01-10,2025-02-10,-,-,-,-,-,-,100.00,18.00,18.00,0.00,118.00,-,-,-,-,0.00,-,-,-,-,Factura F001-000123,Compra enero
 ```
 
 The detail CSV can contain multiple expense or asset lines:
@@ -965,6 +968,17 @@ The detail CSV can contain multiple expense or asset lines:
 account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
 630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Suministros de oficina
 ```
+
+The 32-column header accepts an optional `detail_memo` column after `memo`.
+The header `memo` is the manual's general voucher glosa. When it is empty, the
+generator builds the default from the supplier and document or reference
+identity. It writes that value as `voucher_description` on each generated row
+for standard registration. `detail_memo` supplies a shared movement glosa for
+the generated and detail rows. A detail row's `memo` overrides it. When both
+movement fields are empty, the generator uses the supplier and document or
+reference identity as the movement glosa, matching the manual's automatic
+format. Conversion fields may follow either header format, so 32-, 33-, 36-,
+and 37-column purchase headers remain valid.
 
 `voucher` may be `AUTO` for automatic numbering. The payable account selects
 MN or US currency from `purchase-accounts.csv`. The supplier must exist in the
@@ -1023,9 +1037,10 @@ header and detail contain no tax-rate codes.
 It checks cost-center and area codes against `centers.csv` and
 `areas.csv`. Voucher registration checks annexes, document references, and
 cost-center requirements again. For conversion, append
-`conversion_type,rate_date,rate_selection,custom_rate` to the 32 purchase-header
-columns. The shared converter maps M to daily buy and V to daily sell, C to
-`custom_rate`, and F to `rate_date` with `rate_selection=buy|sell`. Pass the
+`conversion_type,rate_date,rate_selection,custom_rate` after the 32 purchase
+header columns, or after the optional `detail_memo` column. The shared
+converter maps M to daily buy and V to daily sell, C to `custom_rate`, and F to
+`rate_date` with `rate_selection=buy|sell`. Pass the
 rate CSV immediately before the optional general-table catalog for M/V/F; use
 `-` when the rate file is not needed but the catalog is supplied. C and
 unconverted vouchers can omit the rate file or pass `-`. The output is
@@ -1044,7 +1059,8 @@ contable ctmovf09 generar purchase-accounts.csv purchase-documents.csv \
 ```
 
 Use a purchase subjournal configured for purchase-register column `4`. The
-header and details use the same CSV columns as §5.3. CTMOVF09 emits the payable
+header and details use the same CSV columns as §5.3, including optional
+`detail_memo`. CTMOVF09 emits the payable
 line for `total_amount` and does not emit an IGV account line. User-entered
 expense or asset details must sum to `net_amount + igv_amount`, so the
 non-creditable IGV remains in cost or expense. A positive ISC amount still
@@ -1081,10 +1097,11 @@ contable comprobantes registrar-auto periods.csv states.csv \
   centers.csv annexes.csv document-types.csv
 ```
 
-The purchase header accepts the same 32-column format as the §5.3 purchase
-workflow. To request currency conversion, append these four columns in this
-order: `conversion_type,rate_date,rate_selection,custom_rate`. Leave them empty
-for an unconverted voucher. `selected-parts.csv` has one `entry_part` column.
+The purchase header accepts the same 32-column format as §5.3, with optional
+`detail_memo` after `memo`. To request currency conversion, append these four
+columns after the core header and optional `detail_memo`:
+`conversion_type,rate_date,rate_selection,custom_rate`. Leave them empty for
+an unconverted voucher. `selected-parts.csv` has one `entry_part` column.
 The warehouse export has these columns; it contains one row per valued PE item:
 
 ```csv
@@ -1136,9 +1153,13 @@ contable ctmovi45 generar purchase-accounts.csv purchase-documents.csv \
 `header.csv` has one row:
 
 ```csv
-date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancellation_cost_center,cancellation_area,cancellation_due_date,cancellation_reference_annex,cancellation_document_type,cancellation_document_number,cancellation_document_date,cancellation_document_reference_2_type,cancellation_document_reference_2_number,cancellation_document_reference_2_date,cancellation_payment_method,cancellation_memo
-2025-01-15,000001,08,MN,101101,-,-,-,-,-,VR,000001,2025-01-15,-,-,-,-,Cancelación compra contado
+date,voucher,subjournal,currency,cancellation_account,cancellation_annex,cancellation_cost_center,cancellation_area,cancellation_due_date,cancellation_reference_annex,cancellation_document_type,cancellation_document_number,cancellation_document_date,cancellation_document_reference_2_type,cancellation_document_reference_2_number,cancellation_document_reference_2_date,cancellation_payment_method,cancellation_memo,voucher_description
+2025-01-15,000001,08,MN,101101,-,-,-,-,-,VR,000001,2025-01-15,-,-,-,-,Cancelación compra contado,Compras caja chica
 ```
+
+The header format remains valid without `voucher_description`. Append it after
+`cancellation_memo` to set the 30-character general voucher glosa. The
+generator repeats it across the generated rows for voucher registration.
 
 `purchases.csv` uses one row per register document. Append the four final
 columns to the original or conversion-enabled format to enter the recovered
@@ -1149,10 +1170,20 @@ account,unaffected_account,provider,ruc,provider_name,document_type,document_num
 632101,-,P001,20123456789,-,01,F001-000001,2025-01-10,-,MN,1,5400.00,0.00,972.00,0.00,6372.00,18.00,-,-,-,200,-,-,-,-,-,Suministros,,,,,-,0.00,-,0.00
 ```
 
+CTMOVI45 rejects document type `RH`. The manual directs honorarios receipts to
+the honorarios workflow (§5.4, p.114).
+
 The provider must exist in the P annex. A named provider uses the annex name
 and identifier; the generic provider requires `provider_name` and an
 11-character RUC or DNI. Enter a DNI as three leading spaces followed by eight
 digits, as specified in §5.4.
+
+Each purchase row's `memo` is its movement glosa. CTMOVI45 copies it unchanged
+to each generated line for that document. An empty `memo` uses the automatic
+supplier and document-reference glosa. The manual does not specify the
+cash-purchase default for an empty movement glosa, so this fallback is a native
+choice. Extra-detail rows use their own `memo`, and the cancellation row uses
+`cancellation_memo`.
 
 The original 27-column format remains valid. To enable per-document conversion,
 append `conversion_type,rate_date,rate_selection,custom_rate`. The voucher
@@ -2906,8 +2937,8 @@ unverified.
 Generate a bank voucher template from a receipt header and its concepts:
 
 ```csv
-date,subjournal,voucher,bank_account,movement_type,movement_code,conversion_type,rate_date,rate_selection,custom_rate,document_number,document_date,reference_annex,cost_center,area,payment_method,memo
-2025-01-31,90,AUTO,011,E,01,M,,,,001234,2025-01-31,,,,,INTERESES
+date,subjournal,voucher,bank_account,movement_type,movement_code,conversion_type,rate_date,rate_selection,custom_rate,document_number,document_date,reference_annex,cost_center,area,payment_method,memo,voucher_description
+2025-01-31,90,AUTO,011,E,01,M,,,,001234,2025-01-31,,,,,INTERESES,Intereses del banco
 ```
 
 ```csv
@@ -2927,12 +2958,17 @@ contable comprobantes registrar-auto \
   cost-centers.csv annexes.csv document-types.csv
 ```
 
-The receipt file has exactly one row and the shown columns. Use `AUTO` with
-`registrar-auto`, or supply a voucher number for manual registration. Each
-concept names a one-digit CBC/CBD detail sequence and a positive `amount_mn`.
-It may also include native journal columns for its document references, annex,
-cost center, area, or payment method. The selected bank subjournal must exist
-in Tables 02 and 42. The bank ledger account must be configured for Table 15.
+The receipt file has exactly one row and the shown columns. `voucher_description`
+is optional; when supplied, the generator repeats it across the voucher rows so
+registration stores it as the header glosa. `memo` remains the bank-line glosa.
+Use `AUTO` with `registrar-auto`, or supply a voucher number for manual
+registration. Each concept names a one-digit CBC/CBD detail sequence and a
+positive `amount_mn`. Bank-line and concept `memo` values are limited to 30
+printable characters, matching the detail glosa limit in manual §5.1 (p.103).
+A concept may also include native journal columns for document references,
+annex, cost center, area, or payment method. The selected bank subjournal must
+exist in Tables 02 and 42. The bank ledger account must be
+configured for Table 15.
 The generator writes the bank line first, then the concept lines. Entry
 movements debit the bank and credit their configured accounts; exit movements
 credit the bank and debit their configured accounts. It rejects detail line
@@ -4371,7 +4407,25 @@ Create the institution rate table:
 contable honorarios tarifas inicializar > pension-rates.csv
 ```
 
-Its columns are `system,institution,contribution_rate,mixed_commission_rate,flow_commission_rate,insurance_rate`.
+Import active rates from an exported legacy `CSISPEN.DBF` table:
+
+```sh
+contable export cp1252 /data/CSISPEN.DBF > CSISPEN.csv
+contable honorarios tarifas importar honorarios.csv annexes.csv CSISPEN.csv \
+  > pension-rates.csv
+```
+
+The importer maps `SP_CTPSIST` and `SP_CCODIGO` to system and institution,
+then maps the four `SP_N*` rate fields into the native rate columns. It omits
+deleted rows and requires each institution to exist in the configured pension
+annex type. Keep the exported source CSV: the current calculation does not use
+`SP_CDESCRI`, `SP_DFECVIG`, or `SP_CEDITAR`.
+
+Its columns are `system,institution,contribution_rate,mixed_commission_rate,
+flow_commission_rate,insurance_rate`.
+Each rate accepts up to four fractional digits to preserve the precision of
+the legacy `CSISPEN` numeric fields. Generated deduction amounts round to
+cents; comparison with populated legacy vouchers is still pending.
 The manual's examples include these historical values:
 
 ```csv
@@ -4394,15 +4448,18 @@ contable honorarios tarifas consultar pension-rates.csv 02 0005
 Run one mutation, review the output, then replace the source:
 
 ```sh
-contable honorarios tarifas agregar pension-rates.csv new-rate.csv > pension-rates.next.csv
+contable honorarios tarifas agregar honorarios.csv annexes.csv \
+  pension-rates.csv new-rate.csv > pension-rates.next.csv
 mv pension-rates.next.csv pension-rates.csv
 ```
 
-Use `modificar RATES.csv SYSTEM INSTITUTION ENTRY.csv` to edit an existing
-rate, or `eliminar RATES.csv SYSTEM INSTITUTION` to remove it. The manual
-describes creating, editing, and deleting rates by pension system and AFP/ONP
-annex. The CLI preserves file order and writes the updated CSV to stdout for
-review before replacement.
+Use `modificar SETTINGS.csv ANNEXES.csv RATES.csv SYSTEM INSTITUTION ENTRY.csv`
+to edit an existing rate, or `eliminar RATES.csv SYSTEM INSTITUTION` to remove
+it. The manual describes creating, editing, and deleting rates by pension
+system and AFP/ONP annex. The CLI preserves file order and writes the updated
+CSV to stdout for review before replacement. Adding or editing a rate requires
+the settings and annex catalogs; the institution must exist under the
+configured `anexo-pension` annex type.
 
 Prepare one receipt row with the base honorarios fields and calculation or
 conversion choices. The provider birth date, pension system, institution,
@@ -5191,10 +5248,10 @@ field and is required for accounts with `requires_payment_method=S`. It is
 limited to eight bytes, matching the legacy detail field. The PGP table's
 per-program method restrictions are not imported, so the code is not checked
 against those restrictions yet. Pass `-` for the optional cost-center catalog
-when supplying annex or document type catalogs.
-Fixed destinations are validated as chart references. Transfer-table entries
-can be maintained and validated, but automatic postings and voucher currency
-conversion are not implemented.
+when supplying annex or document type catalogs. Consolidation applies fixed
+destinations and can apply the optional transfer table. See
+[Run monthly consolidation](#run-monthly-consolidation) for its command and
+current parity limits.
 
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
@@ -5210,9 +5267,10 @@ contable import-accounts legacy-accounts.csv > accounts.csv
 
 The import maps code, name and type to native columns. It retains the other
 legacy fields as `legacy_` columns. Configure the native account-entry settings
-explicitly with `plan-cuentas configurar`. Fixed destinations are applied by
-`consolidacion ejecutar`; cost-center transfer postings remain unimplemented.
-Keep the original data and raw archive.
+explicitly with `plan-cuentas configurar`. See
+[Run monthly consolidation](#run-monthly-consolidation) for fixed destinations
+and optional cost-center transfer postings. Keep the original data and raw
+archive.
 
 Export one table using its character encoding:
 
@@ -7057,10 +7115,31 @@ to the November boundary, generate `017`, then consolidate December
 definitively again. For `017`, the command requires a recorded December
 reopening, verifies finalized vouchers and references through November, and
 separately verifies December vouchers and references without requiring December
-to remain consolidated. It cannot check that the opening voucher exists in the
-next year's journal because that file is not an input. Other sequences require
-December to be consolidated.
+to remain consolidated. It repeats the December balance check and rejects any
+nonzero balance from account `60` onward before generating the final close. It
+also requires the registered opening voucher
+identity from the next-year journal. Give one `--opening-entry` option for each
+registered opening voucher; this supports either one bimonetary voucher or the
+separately numbered MN and US vouchers. Each identity includes its exact date,
+subjournal, and voucher number. The date must fall in the next fiscal year, and
+the subjournal must be `00` in January or `92` in another month. The command
+confirms that each identity has an active journal row; it does not infer which
+voucher is the opening entry or compare its amounts with the prior-year
+balances. Other sequences require December to be consolidated.
 The command does not update journal, state, or consolidation files.
+
+For example, verify a January opening voucher before generating sequence 017:
+
+```sh
+contable asientos-cierre generar \
+  periods.csv states.csv journal-2024.csv accounts.csv rates.csv closing.csv \
+  2024-12 017 --opening-entry journal-2025.csv 2025-01-01 00 00001 \
+  > closing-017.csv
+```
+
+Repeat `--opening-entry journal-2025.csv DATE SUBJOURNAL VOUCHER` when the
+opening was registered as separate currency vouchers. Deleted rows do not
+satisfy the check.
 
 After definitive consolidation in December, check that the profit-and-loss
 accounts are zero in both currencies, as required by manual step 7:
@@ -7333,7 +7412,8 @@ well as a definitively consolidated prior December (§5.14.1, p.177). It repeats
 the consolidation checks for each month with active journal rows or voucher
 statuses through December, including finalized, balanced vouchers, matching details and hashes,
 and that month's first-day US rate. It requires the prior and current charts to
-have the same account codes and the requested month to be open. Add the prior
+have the same account codes and native posting settings, and the requested
+month to be open. Add the prior
 `centers.csv` when the prior journal contains cost centers. Append
 `--references prior-annexes.csv prior-document-types.csv` when
 chart settings enable those voucher fields. Use `-` for a missing center
@@ -7399,7 +7479,8 @@ nonzero balances in its selected currencies produces an error.
 The native inputs do not identify whether the legacy final closing voucher 17
 was processed, so the command cannot confirm that it remains unprocessed. The
 manual requires the same plan of accounts in both years; the command compares
-account codes, not names or settings. The recovered opening entry confirms the
+account codes and native posting settings, but not account names. The recovered
+opening entry confirms the
 configured balance-level branches, but ancillary-field resolution and exact
 generated line layout remain unverified against populated legacy output.
 
@@ -8158,3 +8239,71 @@ backup so its files describe one consistent accounting state.
 This is the CSV-native CTBACK01 workflow. It produces one ZIP archive per
 dataset directory; the legacy routine's multiple DBF archive groups and exact
 archive names are not reproduced.
+
+## Query SUNAT for an electronic invoice
+
+Set the SUNAT API credentials in the environment, then query one electronic
+invoice:
+
+```sh
+export CONTAB_SUNAT_CLIENT_ID=client-id
+read -rsp 'SUNAT client secret: ' CONTAB_SUNAT_CLIENT_SECRET
+export CONTAB_SUNAT_CLIENT_SECRET
+printf '\n'
+contable sunat cpe consultar 20100066603 01 F001 749 29/06/2018 236.00 \
+  > cpe-result.csv
+```
+
+The CSV repeats the queried CPE fields and contains SUNAT's result codes, their
+recovered Spanish descriptions, and any observations. `parity_status` is
+`partial`. A response with
+`success=false` is still written to CSV; HTTP and authentication failures exit
+with an error. The CSV writes one row per observation and one blank observation
+row when there are none. Unknown status codes keep their raw code and have a
+blank description.
+
+The command follows the REST request and OAuth client-credentials flow in
+[SUNAT's consultation manual](https://cpe.sunat.gob.pe/sites/default/files/inline-files/Manual-de-Consulta-Integrada-de-Comprobante-de-Pago-por-ServicioWEB_v2.pdf).
+The default API base is
+`https://api.sunat.gob.pe/v1/contribuyente/contribuyentes`; the default token
+base is `https://api-seguridad.sunat.gob.pe/v1/clientesextranet`. Set
+`CONTAB_SUNAT_API_BASE_URL` or `CONTAB_SUNAT_TOKEN_BASE_URL` to use another
+provider. Each base URL must use HTTPS. The token base must end before the
+client ID path segment.
+
+The command accepts RUC, document type, series, number, issue date, and amount.
+It requires an 11-digit RUC, a two-character document type, a valid
+`dd/MM/yyyy` date, and a nonnegative amount with up to eight integer and two
+decimal digits. The request timeout is five seconds.
+
+The older SOAP checker is available separately:
+
+```sh
+export CONTAB_SUNAT_SOAP_RUC=20100066603
+export CONTAB_SUNAT_SOAP_USERNAME=sol-user
+read -rsp 'SUNAT SOAP password: ' CONTAB_SUNAT_SOAP_PASSWORD
+export CONTAB_SUNAT_SOAP_PASSWORD
+printf '\n'
+contable sunat cpe consultar-soap 20100066603 01 F001 749 6 20100066603 \
+  29/06/2018 236.00 '' > cpe-soap-result.csv
+```
+
+The SOAP command sends the recovered `validaCDPcriterios` fields in their
+legacy order with a WS-Security username token over HTTPS. It writes the input
+fields and SUNAT status code/message as one CSV row. `CONTAB_SUNAT_SOAP_RUC`,
+`CONTAB_SUNAT_SOAP_USERNAME`, and `CONTAB_SUNAT_SOAP_PASSWORD` provide the
+Clave SOL RUC, secondary username, and password. The SOAP UsernameToken joins
+the RUC and secondary username in its `Username` field. `CONTAB_SUNAT_SOAP_URL`
+overrides the service URL. The default is
+`https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService`, listed
+in [SUNAT's web services catalog](https://orientacion.sunat.gob.pe/01-servicios-web-disponibles).
+This credential format follows the [SUNAT programmer manual](https://cpe.sunat.gob.pe/sites/default/files/inline-files/manual_programador%20%281%29.pdf).
+
+Both paths mark output `partial`: live legacy comparisons, service behavior
+under configured credentials, and exact user-visible parity have not been
+verified.
+
+`CONTAB_SUNAT_CLIENT_ID` and `CONTAB_SUNAT_CLIENT_SECRET` hold the SUNAT API
+credentials. The client secret is not accepted as a command-line argument.
+SOAP credentials are read from the environment and are not accepted as command
+arguments.

@@ -125,6 +125,13 @@ fn validar_requisitos(
     if prior_codes != current_codes {
         return Err("prior and current charts have different account codes".into());
     }
+    for code in prior_codes {
+        if prior.get(code) != current.get(code) {
+            return Err(
+                format!("prior and current chart settings differ for account {code}").into(),
+            );
+        }
+    }
     validar_saldos_de_cierre(prior_journal, &prior, &period.prior_month)?;
     Ok(prior)
 }

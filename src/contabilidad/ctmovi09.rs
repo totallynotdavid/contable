@@ -81,6 +81,7 @@ pub(crate) const CONVERSION_FIELDS: [&str; 4] = [
     "rate_selection",
     "custom_rate",
 ];
+const MOVEMENT_MEMO_HEADER: [&str; 1] = ["detail_memo"];
 pub(crate) const DETAIL_HEADERS: [&str; 17] = [
     "account",
     "side",
@@ -348,13 +349,28 @@ pub(crate) fn read_purchase_header(path: &Path) -> Result<Row, Box<dyn Error>> {
         .iter()
         .chain(CONVERSION_FIELDS.iter())
         .copied());
-    if !legacy && !extended {
-        let mut expected = PURCHASE_HEADERS.to_vec();
-        expected.extend(CONVERSION_FIELDS);
+    let with_movement_memo = headers.iter().eq(PURCHASE_HEADERS
+        .iter()
+        .chain(MOVEMENT_MEMO_HEADER.iter())
+        .copied());
+    let with_movement_memo_conversion = headers.iter().eq(PURCHASE_HEADERS
+        .iter()
+        .chain(MOVEMENT_MEMO_HEADER.iter())
+        .chain(CONVERSION_FIELDS.iter())
+        .copied());
+    if !legacy && !extended && !with_movement_memo && !with_movement_memo_conversion {
+        let mut with_movement = PURCHASE_HEADERS.to_vec();
+        with_movement.extend(MOVEMENT_MEMO_HEADER);
+        let mut with_conversion = PURCHASE_HEADERS.to_vec();
+        with_conversion.extend(CONVERSION_FIELDS);
+        let mut with_both = with_movement.clone();
+        with_both.extend(CONVERSION_FIELDS);
         return Err(format!(
-            "purchase header columns must be {} or {}",
+            "purchase header columns must be {}, {}, {}, or {}",
             PURCHASE_HEADERS.join(","),
-            expected.join(",")
+            with_movement.join(","),
+            with_conversion.join(","),
+            with_both.join(",")
         )
         .into());
     }
@@ -371,7 +387,7 @@ pub(crate) fn read_purchase_header(path: &Path) -> Result<Row, Box<dyn Error>> {
         .zip(record.iter())
         .map(|(field, value)| (field.to_owned(), clean(value)))
         .collect();
-    for field in CONVERSION_FIELDS {
+    for field in MOVEMENT_MEMO_HEADER.into_iter().chain(CONVERSION_FIELDS) {
         header.entry(field.to_owned()).or_default();
     }
     Ok(header)
@@ -729,15 +745,23 @@ fn generar_modo_con_entradas(
     if header["tax_rate_type"].is_empty() && !header["tax_rate"].is_empty() {
         return Err("tax_rate_type is required when tax_rate is supplied".into());
     }
-    if !header["memo"].is_empty()
-        && (header["memo"].chars().count() > 30 || header["memo"].chars().any(char::is_control))
-    {
-        return Err("memo must contain at most thirty printable characters".into());
+    for field in ["memo", "detail_memo"] {
+        if !header[field].is_empty()
+            && (header[field].chars().count() > 30 || header[field].chars().any(char::is_control))
+        {
+            return Err(format!("{field} must contain at most thirty printable characters").into());
+        }
     }
 
     let mut journal_reader = csv::Reader::from_path(journal_path)?;
     let journal_headers = journal_reader.headers()?.clone();
     unique_headers(&journal_headers, "journal")?;
+    if journal_headers
+        .iter()
+        .any(|header| header == "voucher_description")
+    {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
     for field in JOURNAL_PURCHASE_FIELDS {
         if !journal_headers.iter().any(|header| header == field) {
             return Err(format!(
@@ -763,8 +787,15 @@ fn generar_modo_con_entradas(
     }
     let header = header_with_values(header, provider_name, ruc, &settings)?;
     validate_header_tax_rate_code(&header, general_table_codes)?;
+    let voucher_description = if header["memo"].is_empty() {
+        automatic_voucher_description(&header)
+    } else {
+        header["memo"].clone()
+    };
+    let mut output_headers = journal_headers.clone();
+    output_headers.push_field("voucher_description");
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(&journal_headers)?;
+    writer.write_record(&output_headers)?;
     let mut generated = Vec::new();
     if igv_creditable && igv > 0 {
         generated.push((
@@ -822,7 +853,12 @@ fn generar_modo_con_entradas(
         fields.insert("side".to_owned(), side.to_owned());
         fields.insert("amount".to_owned(), money(amount));
         fields.insert("annex".to_owned(), annex.to_owned());
-        fields.insert("memo".to_owned(), automatic_memo(&header, label));
+        let movement_memo = if header["detail_memo"].is_empty() {
+            automatic_movement_memo(&header)
+        } else {
+            header["detail_memo"].clone()
+        };
+        fields.insert("memo".to_owned(), movement_memo);
         if label == "PROVISION" {
             for field in [
                 "document_type",
@@ -896,6 +932,7 @@ fn generar_modo_con_entradas(
                 fields.get("due_date").map(String::as_str).unwrap_or(""),
             )?;
         }
+        row.push(voucher_description.clone());
         writer.write_record(row)?;
         sequence += 1;
     }
@@ -926,7 +963,7 @@ fn generar_modo_con_entradas(
         {
             return Err("detail memo must contain at most thirty printable characters".into());
         }
-        let row = make_line(
+        let mut row = make_line(
             &columns,
             &journal_headers,
             &account_settings,
@@ -947,6 +984,7 @@ fn generar_modo_con_entradas(
             false,
             false,
         )?;
+        row.push(voucher_description.clone());
         writer.write_record(row)?;
         sequence += 1;
     }
@@ -1014,12 +1052,12 @@ pub(crate) fn make_line(
     }
 
     let payable_line = account_code.as_str() == header["payable_account"].as_str();
-    let memo = preferred_value(detail, header, "memo");
-    let memo = if memo.is_empty() {
-        automatic_memo(header, "COMPRA")
-    } else {
-        memo.to_owned()
-    };
+    let memo = detail
+        .get("memo")
+        .filter(|value| !value.is_empty())
+        .or_else(|| header.get("detail_memo").filter(|value| !value.is_empty()))
+        .cloned()
+        .unwrap_or_else(|| automatic_movement_memo(header));
     set_optional(columns, &mut row, "memo", &memo)?;
 
     for (field, enabled) in [
@@ -1317,16 +1355,29 @@ fn unique_keys(rows: &[Vec<String>], label: &str) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
-fn automatic_memo(header: &Row, label: &str) -> String {
-    let memo = if header["memo"].is_empty() {
-        format!(
-            "{} {} {label}",
-            header["provider_name"], header["document_number"]
-        )
+pub(crate) fn automatic_movement_memo(header: &HashMap<String, String>) -> String {
+    automatic_memo_identity(header).chars().take(30).collect()
+}
+
+fn automatic_voucher_description(header: &Row) -> String {
+    automatic_movement_memo(header)
+}
+
+fn automatic_memo_identity(header: &Row) -> String {
+    let document_type = if header["document_reference_2_type"].is_empty() {
+        &header["document_type"]
     } else {
-        format!("{} {label}", header["memo"])
+        &header["document_reference_2_type"]
     };
-    memo.chars().take(30).collect()
+    let document_number = if header["document_reference_2_number"].is_empty() {
+        &header["document_number"]
+    } else {
+        &header["document_reference_2_number"]
+    };
+    format!(
+        "{}, {} {}",
+        header["provider_name"], document_type, document_number
+    )
 }
 
 pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>> {

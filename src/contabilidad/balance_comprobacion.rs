@@ -105,7 +105,44 @@ pub fn emitir_monedas(
         &mut detail,
     )?;
 
-    let mut reader = csv::Reader::from_reader(detail.as_slice());
+    emitir_monedas_detalle(&detail, include_exchange_rate, out)
+}
+
+pub(crate) fn emitir_monedas_diario(
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    account_start: Option<&str>,
+    account_end: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let filters = normalize_filters(Filters {
+        account_start,
+        account_end,
+        currency: None,
+    })?;
+    let journal_data = fs::read(journal)?;
+    let account_data = fs::read(accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let account_names = account_names(&account_data)?;
+    let totals = acumular(&journal_data, month)?;
+    let mut detail = Vec::new();
+    escribir(
+        totals,
+        &account_names,
+        &account_settings,
+        filters,
+        &mut detail,
+    )?;
+    emitir_monedas_detalle(&detail, false, out)
+}
+
+fn emitir_monedas_detalle(
+    detail: &[u8],
+    include_exchange_rate: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(detail);
     let headers = reader.headers()?.clone();
     let account = column(&headers, "account")?;
     let name = column(&headers, "name")?;

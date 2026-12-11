@@ -157,8 +157,10 @@ per account and renders them through
 [balance-comprobacion-monedas.typ](../reports/balance-comprobacion-monedas.typ).
 The optional exchange-rate column is computed from MN and US ending balances in
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs). Fixed
-destination rows enter the journal through
-`consolidacion::ejecutar`; transfer-table postings remain unimplemented. The
+destination rows enter the journal through `consolidacion::ejecutar`.
+`consolidacion::ejecutar_con_transferencias` also applies the optional Table
+4.5 rows; its contract and parity limits are in
+[Run monthly consolidation](workflows.md#run-monthly-consolidation). The
 `nivel` inquiry groups cumulative totals by two, three, or four leading account
 digits, requires the matching `X` title account, and renders through
 [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
@@ -337,7 +339,9 @@ settings to the chart, annex, Table 06, Table 02, cost-center, area, and
 general-table catalogs.
 It prepares one purchase voucher with generated IGV, optional ISC, payable, and
 configured detraction rows, plus user-supplied asset or expense rows. It stores
-purchase-register metadata in purchase-prefixed journal columns. Both purchase
+purchase-register metadata in purchase-prefixed journal columns. Its header
+`memo` becomes the voucher description; optional `detail_memo` supplies the
+movement glosa, with a detail `memo` overriding it. Both purchase
 generators accept the manual's M/V/C/F conversion inputs and use the shared
 converter to emit a bimonetary voucher. The native mapping selects daily buy
 for M and daily sell for V. The purchase generators pass the general-table
@@ -1796,13 +1800,17 @@ withholding. Both voucher generators build the manual's default detail and
 header glosas from the H-annex name and `RH` receipt reference when their
 corresponding fields are empty. They pass the header glosa through the shared
 `voucher_description` metadata field for storage in voucher state.
-[honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) maintains
-the manual's pension rates in CSV by system and institution, then uses the
-selected H annex profile and rate data to calculate income-tax and AFP/ONP
-deductions, supports M/V/F/C exchange conversion, and emits balanced voucher
-lines. [anexos.rs](../src/contabilidad/anexos.rs) imports provider birth dates
-from CAO and affiliation, commission, and CUSPP from the companion pension
-table. The standard registrar performs period, balance, and catalog validation.
+[honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) imports
+active `CSISPEN` rates from exported CSV, maps the system, institution, and four
+rate fields, and maintains the native rate table by system and institution.
+It accepts four decimal places in rates, then uses the selected H annex profile
+and rate data to calculate income-tax and AFP/ONP deductions, supports M/V/F/C
+exchange conversion, and emits balanced voucher lines. The importer leaves the
+source export untouched for legacy description, effective-date, and editability
+fields whose runtime meaning remains unknown. [anexos.rs](../src/contabilidad/anexos.rs)
+imports provider birth dates from CAO and affiliation, commission, and CUSPP
+from the companion pension table. The standard registrar performs period,
+balance, and catalog validation.
 [ctmovi10.rs](../src/contabilidad/ctmovi10.rs) and
 [ctmovi57.rs](../src/contabilidad/ctmovi57.rs) expose those shared generators
 under the legacy module names from the menu; they keep the accounting rules in
@@ -1900,3 +1908,11 @@ byte-length and SHA-256 manifest. It rejects symbolic links, unsafe archive
 paths, case-colliding names, and files that change during creation. Its single
 archive per dataset is the CSV-native CTBACK01 workflow; legacy DBF group
 selection and archive naming remain unported.
+
+[sunat_consulta_cpe.rs](../src/sunat_consulta_cpe.rs) handles the e-CONCAR
+invoice viewer's OAuth-backed SUNAT REST query and the older SOAP
+`validaCDPcriterios` checker. It reads credentials and optional endpoint URLs
+from the environment, obtains a short-lived REST token or sends a WS-Security
+username token, and writes SUNAT responses as CSV. Both paths remain partial
+until their service behavior and output are compared with a configured legacy
+installation.
