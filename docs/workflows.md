@@ -738,36 +738,54 @@ company's raw `CTG.csv` export after validating its export columns, row widths,
 and deletion markers. The account-copy and migration commands reject a source
 route that resolves to the target company's own dataset.
 
-For a `pcge2020_csv` company profile, provide a native `accounts.csv` at
-`<template-root>/PCGE2020/accounts.csv`. `preparar-plan` validates the chart
-schema and account settings before writing it to standard output:
+For a `pcge2020_csv` company profile, provide the five normalized CSV files
+under `<template-root>/PCGE2020/`:
+
+```text
+accounts.csv
+annexes.csv
+closing.csv
+CTG.csv
+transferencias.csv
+```
+
+`preparar-plan` imports only the account chart. `preparar-pcge2020` validates
+the five files, creates a new company directory, and copies the package without
+overwriting existing data:
 
 ```sh
 contable ctcias agregar companies.csv AE "Empresa Demo" 2025 \
   "Empresa Demo S.A.C." - MN 2025-01 20123456789 01 pcge2020_csv - N \
   > companies-pcge2020.csv
-mkdir -p ./data/AE
+mkdir -p ./chart-only-data/AE
 contable ctcias preparar-plan companies-pcge2020.csv AE ./templates \
-  > ./data/AE/accounts.csv
+  > ./chart-only-data/AE/accounts.csv
+mkdir -p ./bundle-data
+contable ctcias preparar-pcge2020 companies-pcge2020.csv AE ./templates \
+  ./bundle-data > ./pcge2020-manifest.csv
 ```
 
 The PCGE 2020 manual describes the vendor template as a package containing the
 chart, annexes, closing table, general tables, and transfer table (§2.1.6,
-pp.20–22). This path imports only a normalized chart CSV; it does not generate
-the vendor's missing template values or migrate the companion tables.
+pp.20–22). The package command validates the account chart, annex catalog,
+closing rules, general-table export shape, and transfer rows. It does not
+generate official template values or infer missing rows. The destination must
+not already exist. The command prints a `file,bytes` manifest after all five
+files are written.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
-the account, annex, and general-table catalogs. Its workspace layout is
-`<data-root>/<owner-company>/accounts.csv`, `annexes.csv`, and `CTG.csv` for
-general tables. A `shared` profile resolves all three catalogs to its source
-company; `new`, `copy`, `pcge2011`, and `pcge2020_csv` resolve them to the
-selected company. The command follows chains of shared profiles to their
-owning company, rejects cycles, and does not create directories or filesystem
-aliases.
+the account, annex, general-table, closing-rule, and cost-center-transfer
+files. Their workspace layout is `<data-root>/<owner-company>/accounts.csv`,
+`annexes.csv`, `CTG.csv`, `closing.csv`, and `transferencias.csv`. A `shared`
+profile resolves all five paths to its source company; `new`, `copy`,
+`pcge2011`, and `pcge2020_csv` resolve them to the selected company. The
+command follows chains of shared profiles to their owning company, rejects
+cycles, and does not create directories or filesystem aliases.
 `nuevo-ejercicio` updates the company's current exercise in a new CSV; it does
-not create or copy that exercise's accounting data. `pcge2020_csv` only
-prepares the normalized account chart; migration of the template's annex,
-closing, general, and transfer tables remains open.
+not create or copy that exercise's accounting data. `preparar-plan` writes
+only the normalized account chart; `preparar-pcge2020` provisions the supplied
+five-file package. Neither command initializes the company's opening balances
+or journal.
 
 Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 
