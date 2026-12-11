@@ -2,16 +2,11 @@ use crate::{
     contabilidad::{
         comprobantes,
         cuentas_bancos::{self, BankAccountDetails},
+        plan_de_cuentas,
     },
     vouchers::{self, cents, column, money},
 };
-use std::{
-    collections::{BTreeMap, HashMap},
-    error::Error,
-    fs,
-    io::Write,
-    path::Path,
-};
+use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 const HEADERS: [&str; 22] = [
     "record_type",
@@ -116,7 +111,7 @@ pub fn emit(
         _ => return Err("show-zero must be S or N".into()),
     };
 
-    let account_names = load_account_names(&fs::read(accounts)?)?;
+    let account_names = plan_de_cuentas::load_active_account_names(&fs::read(accounts)?)?;
     let mut selected_banks = BTreeMap::new();
     for detail in cuentas_bancos::load_report_accounts(bank_accounts)? {
         if detail.code.as_str() < bank_start || detail.code.as_str() > bank_end {
@@ -276,27 +271,6 @@ impl Bank {
             account_name,
         }
     }
-}
-
-fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = HashMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        if row[code].is_empty() || row[name].is_empty() {
-            return Err(format!("account row {} has no code or name", index + 2).into());
-        }
-        if names
-            .insert(row[code].to_owned(), row[name].to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {}", &row[code]).into());
-        }
-    }
-    Ok(names)
 }
 
 fn optional_column(
