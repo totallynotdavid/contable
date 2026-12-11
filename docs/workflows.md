@@ -5639,6 +5639,24 @@ month and skips rows marked `_deleted=true`. It does not filter posting status o
 supply the legacy RUC and company-name header. Legacy period, sign, rounding,
 and presentation rules remain unverified.
 
+Emit the monthly cost-elements view for one calendar year:
+
+```sh
+contable ctlibr102 cost-rubrics.csv journal.csv accounts.csv 2025 MN \
+  > cost-elements-monthly.csv
+typst compile --root / --input data=/path/to/cost-elements-monthly.csv \
+  --input year=2025 --input currency=MN \
+  reports/ctlibr102.typ cost-elements-monthly.pdf
+```
+
+The report writes one row per configured rubric and one value for each month.
+`FIL` rows sum debit minus credit for matching subjournals and accounts; `FOR`
+rows use the same formula evaluator and fixed-point rounding as Format 10.1.
+The recovered CTLIB102 routine has twelve monthly accumulators and a currency
+selection. The supplied manual does not document Format 10.2, so this report
+reuses the Format 10.1 rubric CSV and leaves cost-center selection, exact
+calculation, and printed-layout parity unverified.
+
 Emit the account-register analysis with previous balance and selected-month
 movement:
 
