@@ -170,6 +170,7 @@ pub fn emitir(
         month,
         currency,
         false,
+        true,
     )?;
     let text = ple_text(&records)?;
     let review = review_csv(&records)?;
@@ -192,6 +193,7 @@ pub(crate) fn build_records(
     month: &str,
     currency: &str,
     require_separate_other_tax_fields: bool,
+    require_dua_year: bool,
 ) -> Result<Vec<PLERecord>, Box<dyn Error>> {
     validar_periodo(month)?;
     if !matches!(currency, "MN" | "US") {
@@ -240,6 +242,7 @@ pub(crate) fn build_records(
             currency,
             row_number,
             archive.has_separate_other_tax_fields,
+            require_dua_year,
         )?);
     }
 
@@ -256,6 +259,7 @@ pub(crate) fn build_records(
         &references,
         month,
         currency,
+        require_dua_year,
     )?);
 
     validar_claves_unicas(&records)?;
@@ -406,6 +410,7 @@ fn record_from_archive(
     currency: &str,
     row_number: usize,
     has_separate_other_tax_fields: bool,
+    require_dua_year: bool,
 ) -> Result<PLERecord, Box<dyn Error>> {
     let fail = |error: Box<dyn Error>| -> Box<dyn Error> {
         format!("purchase archive row {row_number}: {error}").into()
@@ -533,7 +538,7 @@ fn record_from_archive(
     record[34] = optional_field(&metadata.goods_service_type);
     record[40] = metadata.payment_method_indicator.clone();
     record[41] = metadata.state.clone();
-    validate_record(&record).map_err(fail)?;
+    validate_record_with_dua_year(&record, require_dua_year).map_err(fail)?;
     Ok(record)
 }
 
@@ -542,6 +547,7 @@ fn records_from_additions(
     references: &BTreeMap<(String, String), ctple::VoucherReference>,
     month: &str,
     currency: &str,
+    require_dua_year: bool,
 ) -> Result<Vec<PLERecord>, Box<dyn Error>> {
     let mut csv_bytes = Vec::new();
     ctcpl530::listar(path, None, &mut csv_bytes)?;
@@ -653,7 +659,7 @@ fn records_from_additions(
         record[41] = "9".into();
         validate_reference_requirements(&record)
             .map_err(|error| format!("purchase additions row {row_number}: {error}"))?;
-        validate_record(&record)
+        validate_record_with_dua_year(&record, require_dua_year)
             .map_err(|error| format!("purchase additions row {row_number}: {error}"))?;
         output.push(record);
     }
@@ -871,6 +877,13 @@ fn optional_field(value: &str) -> String {
 }
 
 fn validate_record(record: &[String]) -> Result<(), Box<dyn Error>> {
+    validate_record_with_dua_year(record, true)
+}
+
+fn validate_record_with_dua_year(
+    record: &[String],
+    require_dua_year: bool,
+) -> Result<(), Box<dyn Error>> {
     if record.len() != PLE_COLUMNS.len() {
         return Err("PLE 8.1 record must contain 42 fields".into());
     }
@@ -919,13 +932,15 @@ fn validate_record(record: &[String]) -> Result<(), Box<dyn Error>> {
         return Err("RUC supplier identity must contain 11 digits".into());
     }
     if matches!(record[5].as_str(), "50" | "52") {
-        if record[7].len() != 4 || !record[7].bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err("DUA and DSI documents require a four-digit issue year".into());
-        }
-        let issue_year = record[7].parse::<u32>()?;
-        let period_year = record[0][..4].parse::<u32>()?;
-        if issue_year <= 1981 || issue_year > period_year {
-            return Err("DUA and DSI issue year is outside the supported period".into());
+        if require_dua_year || !record[7].is_empty() {
+            if record[7].len() != 4 || !record[7].bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err("DUA and DSI documents require a four-digit issue year".into());
+            }
+            let issue_year = record[7].parse::<u32>()?;
+            let period_year = record[0][..4].parse::<u32>()?;
+            if issue_year <= 1981 || issue_year > period_year {
+                return Err("DUA and DSI issue year is outside the supported period".into());
+            }
         }
         if record[6].len() != 3 {
             return Err(
