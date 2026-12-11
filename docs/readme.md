@@ -8,6 +8,8 @@
 4. [SUNAT chart, balance preview, and export](plan-cuentas-sunat.md): maintain
    the chart, map company accounts, review and maintain the December workpaper,
    and generate the supported text import.
-5. [Architecture](architecture.md): the Rust modules and data flow.
-6. [Legacy binary analysis](legacy-binary-analysis.md): recovered modules and
+5. [Users and access](users-and-access.md): maintain users, program grants, and
+   company assignments.
+6. [Architecture](architecture.md): the Rust modules and data flow.
+7. [Legacy binary analysis](legacy-binary-analysis.md): recovered modules and
    limits of the supplied executable analysis.

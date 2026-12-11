@@ -313,6 +313,11 @@ company's directory. PCGE 2011 preset data and general-table migration are not
 supplied. The CSV uses full-year dates and does not initialize exercise data.
 The legacy data file is named CTCIAS, but the menu module identifier was not
 recovered.
+[usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
+Argon2id password hashes, operator grants by program code, and company
+assignments. Its authorization command checks a user's password, program grant,
+and company assignment. Accounting commands do not yet load these grants during
+dispatch.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
 parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,

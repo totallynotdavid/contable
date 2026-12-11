@@ -230,4 +230,5 @@ pub mod tipos_documento;
 pub mod tipos_pago_programa;
 pub mod transferencia_configuracion;
 pub mod transferencias;
+pub mod usuarios;
 pub mod ventas_por_cliente;
