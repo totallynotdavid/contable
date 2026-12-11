@@ -1902,7 +1902,9 @@ archive per dataset is the CSV-native CTBACK01 workflow; legacy DBF group
 selection and archive naming remain unported.
 
 [sunat_consulta_cpe.rs](../src/sunat_consulta_cpe.rs) handles the e-CONCAR
-invoice viewer's OAuth-backed SUNAT REST query. It reads credentials and
-optional provider base URLs from the environment, obtains a short-lived token,
-posts the CPE fields, and writes the result and observations as CSV. Its parity
-status stays partial while the separate SOAP checker remains unported.
+invoice viewer's OAuth-backed SUNAT REST query and the older SOAP
+`validaCDPcriterios` checker. It reads credentials and optional endpoint URLs
+from the environment, obtains a short-lived REST token or sends a WS-Security
+username token, and writes SUNAT responses as CSV. Both paths remain partial
+until their service behavior and output are compared with a configured legacy
+installation.

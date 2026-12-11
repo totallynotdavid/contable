@@ -8193,9 +8193,33 @@ client ID path segment.
 The command accepts RUC, document type, series, number, issue date, and amount.
 It requires an 11-digit RUC, a two-character document type, a valid
 `dd/MM/yyyy` date, and a nonnegative amount with up to eight integer and two
-decimal digits. The request timeout is five seconds. The query covers the
-OAuth-backed REST path used by the e-CONCAR invoice viewer. The separate legacy
-SOAP checker remains unported, so e-CONCAR parity is incomplete.
+decimal digits. The request timeout is five seconds.
+
+The older SOAP checker is available separately:
+
+```sh
+export CONTAB_SUNAT_SOAP_RUC=20100066603
+export CONTAB_SUNAT_SOAP_USERNAME=sol-user
+read -rsp 'SUNAT SOAP password: ' CONTAB_SUNAT_SOAP_PASSWORD
+export CONTAB_SUNAT_SOAP_PASSWORD
+printf '\n'
+contable sunat cpe consultar-soap 20100066603 01 F001 749 6 20100066603 \
+  29/06/2018 236.00 '' > cpe-soap-result.csv
+```
+
+The SOAP command sends the recovered `validaCDPcriterios` fields in their
+legacy order with a WS-Security username token over HTTPS. It writes the input
+fields and SUNAT status code/message as one CSV row. `CONTAB_SUNAT_SOAP_RUC`,
+`CONTAB_SUNAT_SOAP_USERNAME`, and `CONTAB_SUNAT_SOAP_PASSWORD` reproduce the
+legacy nonempty-credential check; only the username and password go to the SOAP
+service. `CONTAB_SUNAT_SOAP_URL` overrides the service URL. The default is
+`https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService`.
+
+Both paths mark output `partial`: live legacy comparisons, service behavior
+under configured credentials, and exact user-visible parity have not been
+verified.
 
 `CONTAB_SUNAT_CLIENT_ID` and `CONTAB_SUNAT_CLIENT_SECRET` hold the SUNAT API
 credentials. The client secret is not accepted as a command-line argument.
+SOAP credentials are read from the environment and are not accepted as command
+arguments.
