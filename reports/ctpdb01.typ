@@ -26,14 +26,17 @@
 #let details = data-rows.filter(row => row.at(0) in (
   "detail", "excluded_detail", "unclassified_detail",
 ))
-#let consistency = data-rows.filter(row => row.at(0) != "criteria" and (
-  row.at(28) == "S" or row.at(29) == "S" or row.at(30) == "S" or
-  row.at(31) != "available" or row.at(32) == "review"
+#let consistency = data-rows.filter(row => row.at(0) == "consistency" or (
+  row.at(0) != "criteria" and (
+    row.at(28) == "S" or row.at(29) == "S" or row.at(30) == "S" or
+    row.at(31) != "available" or row.at(32) == "review"
+  )
 ))
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
 #for row in data-rows {
   if row.len() != headings.len() or row.at(1) != "partial" or row.at(0) not in (
     "criteria", "supplier_summary", "detail", "excluded_detail", "unclassified_detail",
+    "consistency",
   ) {
     panic("CTPDB01 row is malformed or missing its partial marker")
   }
@@ -55,26 +58,32 @@
 ]
 #v(5pt)
 #block(fill: rgb("#fff1c2"), inset: 7pt)[
-  *Reporte parcial de revisión.* El archivo de texto PDB no se genera. Los importes se conservan por moneda; no se convierten a soles. La estructura del archivo, el mapeo de campos por destino y la paridad de impresión siguen pendientes.
+  #if criteria.at(32) == "annex-consistency-only" {
+    *Reporte parcial de consistencia de anexos.* Lista proveedores con datos faltantes en los registros disponibles. La selección y presentación exactas de CONCAR no están verificadas.
+  } else {
+    *Reporte parcial de revisión.* El archivo de texto PDB no se genera. Los importes se conservan por moneda; no se convierten a soles. La estructura del archivo, el mapeo de campos por destino y la paridad de impresión siguen pendientes.
+  }
 ]
-#v(6pt)
-#align(left)[*Totales por proveedor, moneda y destino PDB*]
-#if summaries.len() == 0 {
-  align(center)[No hay documentos incluidos para el período seleccionado.]
-} else {
-  table(
-    columns: (1.7fr, 0.9fr, 0.55fr, 0.7fr, 0.55fr, 0.55fr, 0.8fr, 0.8fr, 0.65fr, 0.65fr, 0.8fr, 0.8fr, 0.8fr),
-    align: (left, left, center, center, center, right, right, right, right, right, right, right, right),
-    stroke: none,
-    table.header(repeat: true,
-      [*Proveedor*], [*RUC*], [*Moneda*], [*Destino*], [*Externa*], [*Docs.*],
-      [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Percepción*], [*Otros imp.*], [*Total*],
-    ),
-    ..summaries.map(row => (
-      row.at(6), row.at(7), row.at(11), row.at(12), row.at(13), row.at(27),
-      row.at(21), row.at(22), row.at(23), row.at(24), row.at(25), row.at(33), row.at(26),
-    )).flatten(),
-  )
+#if criteria.at(32) != "annex-consistency-only" {
+  #v(6pt)
+  #align(left)[*Totales por proveedor, moneda y destino PDB*]
+  #if summaries.len() == 0 {
+    align(center)[No hay documentos incluidos para el período seleccionado.]
+  } else {
+    table(
+      columns: (1.7fr, 0.9fr, 0.55fr, 0.7fr, 0.55fr, 0.55fr, 0.8fr, 0.8fr, 0.65fr, 0.65fr, 0.8fr, 0.8fr, 0.8fr),
+      align: (left, left, center, center, center, right, right, right, right, right, right, right, right),
+      stroke: none,
+      table.header(repeat: true,
+        [*Proveedor*], [*RUC*], [*Moneda*], [*Destino*], [*Externa*], [*Docs.*],
+        [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Percepción*], [*Otros imp.*], [*Total*],
+      ),
+      ..summaries.map(row => (
+        row.at(6), row.at(7), row.at(11), row.at(12), row.at(13), row.at(27),
+        row.at(21), row.at(22), row.at(23), row.at(24), row.at(25), row.at(33), row.at(26),
+      )).flatten(),
+    )
+  }
 }
 #v(6pt)
 #align(left)[*Consistencia y revisión*]
@@ -93,22 +102,24 @@
     )).flatten(),
   )
 }
-#v(6pt)
-#align(left)[*Detalle documental*]
-#if details.len() == 0 {
-  align(center)[No hay documentos para mostrar.]
-} else {
-  table(
-    columns: (0.65fr, 1.3fr, 0.65fr, 0.65fr, 0.85fr, 0.7fr, 0.75fr, 0.75fr, 0.65fr, 0.65fr, 0.75fr, 0.75fr, 0.75fr),
-    align: (left, left, center, left, left, left, right, right, right, right, right, right, right),
-    stroke: none,
-    table.header(repeat: true,
-      [*Estado*], [*Proveedor*], [*Fec. doc.*], [*Tipo SUNAT*], [*Nro. doc.*],
-      [*Destino*], [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Percepción*], [*Otros imp.*], [*Total*],
-    ),
-    ..details.map(row => (
-      row.at(0), row.at(6), row.at(17), row.at(15), row.at(16), row.at(12),
-      row.at(21), row.at(22), row.at(23), row.at(24), row.at(25), row.at(33), row.at(26),
-    )).flatten(),
-  )
+#if criteria.at(32) != "annex-consistency-only" {
+  #v(6pt)
+  #align(left)[*Detalle documental*]
+  #if details.len() == 0 {
+    align(center)[No hay documentos para mostrar.]
+  } else {
+    table(
+      columns: (0.65fr, 1.3fr, 0.65fr, 0.65fr, 0.85fr, 0.7fr, 0.75fr, 0.75fr, 0.65fr, 0.65fr, 0.75fr, 0.75fr, 0.75fr),
+      align: (left, left, center, left, left, left, right, right, right, right, right, right, right),
+      stroke: none,
+      table.header(repeat: true,
+        [*Estado*], [*Proveedor*], [*Fec. doc.*], [*Tipo SUNAT*], [*Nro. doc.*],
+        [*Destino*], [*Base gravada*], [*Inafecta*], [*IGV*], [*ISC*], [*Percepción*], [*Otros imp.*], [*Total*],
+      ),
+      ..details.map(row => (
+        row.at(0), row.at(6), row.at(17), row.at(15), row.at(16), row.at(12),
+        row.at(21), row.at(22), row.at(23), row.at(24), row.at(25), row.at(33), row.at(26),
+      )).flatten(),
+    )
+  }
 }
