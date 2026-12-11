@@ -174,6 +174,35 @@ fn validate_account_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn validate_general_table(data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("general-table CSV has empty or duplicate columns".into());
+    }
+    let deleted = crate::vouchers::column(&headers, "_deleted")?;
+    crate::vouchers::column(&headers, "TCOD")?;
+    crate::vouchers::column(&headers, "TCLAVE")?;
+    crate::vouchers::column(&headers, "TDESCRI")?;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "row {}: general-table row has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        crate::vouchers::deleted(&record[deleted])
+            .map_err(|error| format!("row {}: {error}", index + 2))?;
+    }
+    Ok(())
+}
+
 fn company_row<'a>(rows: &'a [Row], code: &str) -> Result<&'a Row, Box<dyn Error>> {
     rows.iter()
         .find(|row| row[0] == code)
@@ -344,6 +373,76 @@ pub fn preparar_plan(
     Ok(())
 }
 
+pub fn preparar_pcge2020(
+    path: &Path,
+    code: &str,
+    template_root: &Path,
+    data_root: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let rows = read(path)?;
+    let company = company_row(&rows, code)?;
+    if company[9] != "pcge2020_csv" {
+        return Err("PCGE 2020 bundle setup requires pcge2020_csv mode".into());
+    }
+
+    let template_dir = template_root.join("PCGE2020");
+    let mut files = Vec::new();
+    for filename in [
+        "accounts.csv",
+        "annexes.csv",
+        "closing.csv",
+        "CTG.csv",
+        "transferencias.csv",
+    ] {
+        files.push((filename, fs::read(template_dir.join(filename))?));
+    }
+    let accounts = &files[0].1;
+    validate_account_csv(accounts)?;
+    if crate::contabilidad::plan_de_cuentas::load_active_account_names(accounts)?.is_empty() {
+        return Err("PCGE 2020 chart template contains no active accounts".into());
+    }
+    crate::contabilidad::anexos::load_keys(&files[1].1)?;
+    crate::contabilidad::asientos_cierre::validate_template(&files[2].1, accounts)?;
+    validate_general_table(&files[3].1)?;
+    crate::contabilidad::transferencias::validate_template(&files[4].1)?;
+
+    fs::create_dir_all(data_root)?;
+    let destination = data_root.join(code);
+    if destination.exists() {
+        return Err(format!(
+            "PCGE 2020 destination {} already exists",
+            destination.display()
+        )
+        .into());
+    }
+    fs::create_dir(&destination)?;
+    let write_result: Result<(), Box<dyn Error>> = (|| {
+        for (filename, data) in &files {
+            fs::write(destination.join(filename), data)?;
+        }
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        if fs::remove_dir_all(&destination).is_err() {
+            return Err(format!(
+                "failed to write PCGE 2020 dataset ({error}); incomplete directory could not be removed"
+            )
+            .into());
+        }
+        return Err(error);
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["file", "bytes"])?;
+    for (filename, data) in files {
+        let bytes = data.len().to_string();
+        writer.write_record([filename, bytes.as_str()])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 pub fn migrar_anexos(
     path: &Path,
     code: &str,
@@ -384,31 +483,7 @@ pub fn migrar_tabla_general(
         return Err("general-table source resolves to the target dataset".into());
     }
     let data = fs::read(source_path)?;
-    let mut reader = csv::Reader::from_reader(data.as_slice());
-    let headers = reader.headers()?.clone();
-    let mut seen_headers = HashSet::new();
-    if headers
-        .iter()
-        .any(|header| header.is_empty() || !seen_headers.insert(header))
-    {
-        return Err("general-table CSV has empty or duplicate columns".into());
-    }
-    let deleted = crate::vouchers::column(&headers, "_deleted")?;
-    crate::vouchers::column(&headers, "TCOD")?;
-    crate::vouchers::column(&headers, "TCLAVE")?;
-    crate::vouchers::column(&headers, "TDESCRI")?;
-    for (index, record) in reader.records().enumerate() {
-        let record = record?;
-        if record.len() != headers.len() {
-            return Err(format!(
-                "row {}: general-table row has the wrong number of columns",
-                index + 2
-            )
-            .into());
-        }
-        crate::vouchers::deleted(&record[deleted])
-            .map_err(|error| format!("row {}: {error}", index + 2))?;
-    }
+    validate_general_table(&data)?;
     out.write_all(&data)?;
     Ok(())
 }
@@ -426,6 +501,8 @@ fn dataset_location(
         "accounts" => "accounts.csv",
         "annexes" => "annexes.csv",
         "general-tables" => "CTG.csv",
+        "closing-rules" => "closing.csv",
+        "cost-center-transfers" => "transferencias.csv",
         _ => return Err(format!("unsupported company dataset {dataset}").into()),
     };
     let company = company_row(rows, code)?;
@@ -446,7 +523,13 @@ pub fn rutas(
 ) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
     let mut routes = Vec::new();
-    for dataset in ["accounts", "annexes", "general-tables"] {
+    for dataset in [
+        "accounts",
+        "annexes",
+        "general-tables",
+        "closing-rules",
+        "cost-center-transfers",
+    ] {
         let (owner, path) = dataset_location(&rows, code, dataset, data_root)?;
         let path = path
             .into_os_string()
