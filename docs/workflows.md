@@ -6276,11 +6276,43 @@ require those catalogs. Pass `-` when no centers apply.
 The CSV keeps debit and credit activity separate. The Typst report uses
 `company` by default. Set `use_extended_company=S` with `company_extended` to
 print the full legal name; pass `N` to use the short name. These values are
-Typst inputs because the workpaper does not carry company settings. The manual
-and recovered code do not establish the net rubric arithmetic or unspecified
-report parameters; exact legacy header placement and layout remain unverified.
-Table 3.20 output is not implemented. Typst replaces print and spreadsheet
-output without claiming legacy arithmetic or presentation parity.
+Typst inputs because the workpaper does not carry company settings. The
+rubric summary command below calculates net rubrics from this activity.
+Table 3.20 output is not implemented. Exact legacy header placement and layout
+remain unverified.
+
+## Emit profit and loss by rubric
+
+```sh
+contable ganancias-perdidas rubros periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-03 MN 11 ambos \
+  > /tmp/ganancias-perdidas-rubros.csv
+typst compile --root / \
+  --input data=/tmp/ganancias-perdidas-rubros.csv \
+  --input month=2024-03 --input currency=MN --input table=11 \
+  --input columns=ambos --input language=es \
+  reports/ganancias-perdidas-rubros.typ \
+  /tmp/ganancias-perdidas-rubros.pdf
+```
+
+The selected month must be consolidated. Choose currency `MN` or `US`, format
+table `11`, `13`, `21`, or `23`, and `mes`, `acumulado`, or `ambos`. Function
+tables use type `G` accounts. Nature tables use account codes beginning `6`
+through `9`. January subjournal `00` is excluded from P&L activity. Append a
+cost-center CSV after the column choice when the journal uses centers; append
+`--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
+require those catalogs. Pass `-` when no centers apply.
+
+The command emits net debit-minus-credit amounts for assigned rubrics. It
+calculates `xx99` rows from non-title, non-subtotal rows with the same first two
+code digits, then calculates `F` rows from up to eight comma-separated rubric
+references.
+The manual documents the `00` title rows, `xx99` subtotal rows, formula rows,
+the `1999F` exception, and formulas such as `1301F = 1199,1299` (§7.2.1,
+pp.46–47). The same-prefix subtotal rule and debit-minus-credit display still
+need comparison with populated legacy output. Other account-selection details,
+row order, sign handling, report headers, and printed layout also remain
+unverified. CSV rows and the Typst report mark this work as partial.
 
 Emit the historical and adjusted profit and loss report:
 
