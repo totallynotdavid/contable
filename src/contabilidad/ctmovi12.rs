@@ -544,6 +544,12 @@ pub fn generar_con_conversion(
     let mut journal_reader = csv::Reader::from_path(journal_path)?;
     let journal_headers = journal_reader.headers()?.clone();
     unique_headers(&journal_headers, "journal")?;
+    if journal_headers
+        .iter()
+        .any(|header| header == "voucher_description")
+    {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
     for field in JOURNAL_SALES_FIELDS {
         if !journal_headers.iter().any(|header| header == field) {
             return Err(
@@ -586,6 +592,11 @@ pub fn generar_con_conversion(
         column(&journal_headers, required)?;
     }
     let header = header_with_values(header, customer_name, ruc, base, igv, igv_rate, isc_rate);
+    let voucher_description = if header["memo"].is_empty() {
+        automatic_memo(&header)
+    } else {
+        header["memo"].clone()
+    };
     let mut sequence = 1usize;
     let mut output_rows = Vec::with_capacity(details.len() + 5);
 
@@ -728,8 +739,13 @@ pub fn generar_con_conversion(
         )?;
         output_rows.push(row);
     }
+    let mut output_headers = journal_headers.clone();
+    output_headers.push_field("voucher_description");
+    for row in &mut output_rows {
+        row.push(voucher_description.clone());
+    }
     let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(&journal_headers)?;
+    writer.write_record(&output_headers)?;
     for row in output_rows {
         writer.write_record(row)?;
     }
@@ -795,7 +811,6 @@ fn make_line(
         .get("memo")
         .filter(|value| !value.is_empty())
         .or_else(|| header.get("detail_memo").filter(|value| !value.is_empty()))
-        .or_else(|| header.get("memo").filter(|value| !value.is_empty()))
         .cloned()
         .unwrap_or_else(|| automatic_memo(header));
     set_required(columns, &mut row, "memo", &memo)?;
