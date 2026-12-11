@@ -3,7 +3,7 @@ use crate::{
         comprobantes::{conversion, valid_date},
         ctpres12, ctpres30, plan_de_cuentas, tipo_cambio,
     },
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    vouchers::{cents, column, deleted, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -238,6 +238,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let deleted_column = headers.iter().position(|field| field == "_deleted");
     let cost_center = headers
         .iter()
         .position(|field| field == "requires_cost_center");
@@ -248,6 +249,11 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
             return Err(
                 format!("account row {} has the wrong number of columns", index + 2).into(),
             );
+        }
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])?
+        {
+            continue;
         }
         let account_code = row[code].trim().to_owned();
         let account_name = row[name].trim().to_owned();
