@@ -6088,7 +6088,7 @@ Emit cumulative balances grouped by two, three, or four leading account digits:
 contable ctbala02 periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 2 MN > balance-2.csv
 typst compile --root . --input data=balance-2.csv --input month=2024-03 \
-  --input digits=2 --input currency=MN \
+  --input digits=2 --input currency=MN --input spacing=1 \
   reports/balance-comprobacion-nivel.typ balance-2.pdf
 ```
 
@@ -6112,9 +6112,11 @@ account,name,level,currency,debit,credit,debit_balance,credit_balance
 20,Pasivo,2,MN,0.00,80.00,0.00,80.00
 ```
 
-The Typst template renders the selected level and currency. The manual defines
-the levels and currency selection but not subtotal rules, layout, or exact
-legacy output parity; prefix grouping and report layout are native behavior.
+The Typst template accepts `spacing=1` or `spacing=2`; it defaults to `1`, as
+the recovered form does. The two-line option doubles vertical cell padding.
+The manual defines the level, currency, and spacing choices but not subtotal
+rules or exact print layout. Prefix grouping and report layout remain native
+behavior, with legacy parity unverified.
 
 Emit the CTBALA08 trial-balance query with its subtotal choices:
 
