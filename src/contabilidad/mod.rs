@@ -165,6 +165,7 @@ pub mod ctple12;
 pub mod ctple51;
 pub mod ctple52;
 pub mod ctple531;
+pub mod ctple61;
 pub mod ctplec22;
 pub(crate) mod ctplecaja;
 pub mod ctpres12;

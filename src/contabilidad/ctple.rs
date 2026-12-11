@@ -14,6 +14,7 @@ use std::{
 pub(crate) enum FormatoDiario {
     Formato51,
     Formato52,
+    Formato61 { include_order_accounts: bool },
 }
 
 impl FormatoDiario {
@@ -21,6 +22,16 @@ impl FormatoDiario {
         match self {
             Self::Formato51 => "050100",
             Self::Formato52 => "050200",
+            Self::Formato61 { .. } => "060100",
+        }
+    }
+
+    fn include_order_accounts(self) -> Option<bool> {
+        match self {
+            Self::Formato61 {
+                include_order_accounts,
+            } => Some(include_order_accounts),
+            Self::Formato51 | Self::Formato52 => None,
         }
     }
 }
@@ -77,6 +88,16 @@ pub(crate) fn emitir_formato(
     validate_finalized_month(states, journal, month)?;
 
     let account_codes = load_account_codes(&fs::read(accounts)?)?;
+    let account_types = if formato.include_order_accounts().is_some() {
+        Some(
+            crate::contabilidad::plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?
+                .into_iter()
+                .map(|(code, settings)| (code, settings.kind))
+                .collect::<HashMap<_, _>>(),
+        )
+    } else {
+        None
+    };
     let voucher_references = load_voucher_references(&fs::read(voucher_map)?)?;
     let state_descriptions = load_state_descriptions(&fs::read(states)?)?;
     let mut movements = select_movements(
@@ -85,6 +106,8 @@ pub(crate) fn emitir_formato(
         currency,
         glosa,
         &account_codes,
+        account_types.as_ref(),
+        formato.include_order_accounts(),
         &voucher_references,
         &state_descriptions,
     )?;
@@ -104,7 +127,11 @@ pub(crate) fn emitir_formato(
                 right.source_row,
             ))
     });
-    let movements = aggregate_account_movements(movements)?;
+    let movements = if matches!(formato, FormatoDiario::Formato61 { .. }) {
+        movements
+    } else {
+        aggregate_account_movements(movements)?
+    };
     if movements.is_empty() {
         return Err("no finalized journal lines match the selected month and currency".into());
     }
@@ -330,6 +357,8 @@ fn select_movements(
     currency: &str,
     glosa: &str,
     accounts: &HashSet<String>,
+    account_types: Option<&HashMap<String, String>>,
+    include_order_accounts: Option<bool>,
     references: &BTreeMap<(String, String), VoucherReference>,
     descriptions: &HashMap<(String, String, String), String>,
 ) -> Result<Vec<Movement>, Box<dyn Error>> {
@@ -370,12 +399,19 @@ fn select_movements(
         {
             return Err(format!("row {row_number}: voucher has different dates").into());
         }
-        if !references.contains_key(&key) {
-            return Err(format!("row {row_number}: missing PLE voucher mapping").into());
-        }
         let account_code = row[account].trim();
         if !accounts.contains(account_code) {
             return Err(format!("row {row_number}: unknown PLE account {account_code}").into());
+        }
+        if include_order_accounts == Some(false)
+            && account_types
+                .and_then(|types| types.get(account_code))
+                .is_some_and(|kind| kind == "O")
+        {
+            continue;
+        }
+        if !references.contains_key(&key) {
+            return Err(format!("row {row_number}: missing PLE voucher mapping").into());
         }
         let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
         if value < 0 {

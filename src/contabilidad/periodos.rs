@@ -98,6 +98,13 @@ pub fn ultimo_procesado(path: &Path) -> Result<String, Box<dyn Error>> {
         .ok_or_else(|| "no accounting month has been consolidated".into())
 }
 
+pub fn ultimo_definitivo(path: &Path) -> Result<String, Box<dyn Error>> {
+    let periods = leer(path)?;
+    ultimo_cierre(&periods)
+        .map(str::to_owned)
+        .ok_or_else(|| "no accounting month has been definitively consolidated".into())
+}
+
 pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
     let periods = leer(path)?;
