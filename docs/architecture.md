@@ -1774,10 +1774,12 @@ header glosas from the H-annex name and `RH` receipt reference when their
 corresponding fields are empty. They pass the header glosa through the shared
 `voucher_description` metadata field for storage in voucher state.
 [honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) maintains
-the manual's pension rates in CSV by system and institution, then uses rate and
-profile data to calculate income-tax and AFP/ONP deductions, supports M/V/F/C
-exchange conversion, and emits balanced voucher lines. The standard registrar
-performs period, balance, and catalog validation.
+the manual's pension rates in CSV by system and institution, then uses the
+selected H annex profile and rate data to calculate income-tax and AFP/ONP
+deductions, supports M/V/F/C exchange conversion, and emits balanced voucher
+lines. [anexos.rs](../src/contabilidad/anexos.rs) imports provider birth dates
+from CAO and affiliation, commission, and CUSPP from the companion pension
+table. The standard registrar performs period, balance, and catalog validation.
 [ctmovi10.rs](../src/contabilidad/ctmovi10.rs) and
 [ctmovi57.rs](../src/contabilidad/ctmovi57.rs) expose those shared generators
 under the legacy module names from the menu; they keep the accounting rules in
