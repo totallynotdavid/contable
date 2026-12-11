@@ -1361,8 +1361,10 @@ debit/credit activity. Function tables select type `G`; Nature tables select
 account codes starting with `6` through `9`; Tables 71 and 72 select accounts
 with assigned income/expense and alternate-cost rubrics. The shared account map
 excludes deleted chart rows.
-[ctlist10.rs](../src/contabilidad/ctlist10.rs) groups one month's Table 71
-activity by rubric while preserving debit and credit totals. The
+[ctlist10.rs](../src/contabilidad/ctlist10.rs) groups Table 71 monthly and
+year-to-date debit and credit activity by rubric. The year-to-date columns
+preserve the recovered work table's `ACUMULADO` field as separate gross sides;
+they do not infer its legacy net formula. The
 [CTLIST10 Typst report](../reports/ctlist10.typ) marks the work partial because
 the legacy net formula and January-opening treatment have not been compared.
 [ctlist11.rs](../src/contabilidad/ctlist11.rs) emits the journal rows behind

@@ -6407,10 +6407,11 @@ typst compile --root / --input data=/path/to/income-expenses.csv \
 
 The month must be consolidated. Select `MN` or `US`; Table 71 account
 assignments group the month's debits and credits by income-and-expense rubric.
-The report keeps both sides separate because the manual does not document the
-legacy net formula. The shared P&L loader excludes January subjournal `00`; its
-use in CTLIST10 has not been compared with legacy output. The CSV and Typst
-report mark this work partial.
+The CSV and Typst report also show gross year-to-date debit and credit through
+the selected month, matching the recovered CTLIST10 work table's `ACUMULADO`
+field without inferring its net formula. The shared P&L loader excludes January
+subjournal `00`; whether CTLIST10 uses that exclusion remains unverified. The
+CSV and Typst report mark this work partial.
 
 List the monthly journal movements assigned to Table 71:
 
