@@ -8291,11 +8291,13 @@ contable sunat cpe consultar-soap 20100066603 01 F001 749 6 20100066603 \
 The SOAP command sends the recovered `validaCDPcriterios` fields in their
 legacy order with a WS-Security username token over HTTPS. It writes the input
 fields and SUNAT status code/message as one CSV row. `CONTAB_SUNAT_SOAP_RUC`,
-`CONTAB_SUNAT_SOAP_USERNAME`, and `CONTAB_SUNAT_SOAP_PASSWORD` reproduce the
-legacy nonempty-credential check; only the username and password go to the SOAP
-service. `CONTAB_SUNAT_SOAP_URL` overrides the service URL. The default is
+`CONTAB_SUNAT_SOAP_USERNAME`, and `CONTAB_SUNAT_SOAP_PASSWORD` provide the
+Clave SOL RUC, secondary username, and password. The SOAP UsernameToken joins
+the RUC and secondary username in its `Username` field. `CONTAB_SUNAT_SOAP_URL`
+overrides the service URL. The default is
 `https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService`, listed
-in [SUNAT's web services catalog](https://orientacion.sunat.gob.pe/guias-manuales-y-servicios-web).
+in [SUNAT's web services catalog](https://orientacion.sunat.gob.pe/01-servicios-web-disponibles).
+This credential format follows the [SUNAT programmer manual](https://cpe.sunat.gob.pe/sites/default/files/inline-files/manual_programador%20%281%29.pdf).
 
 Both paths mark output `partial`: live legacy comparisons, service behavior
 under configured credentials, and exact user-visible parity have not been
