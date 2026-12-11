@@ -336,6 +336,12 @@ pub fn generar(
     for (index, purchase) in purchases.iter().enumerate() {
         let row_number = index + 2;
         let document_type = &purchase["document_type"];
+        if document_type == "RH" {
+            return Err(format!(
+                "row {row_number}: honorarios receipts must use the honorarios workflow"
+            )
+            .into());
+        }
         let document = purchase_documents
             .iter()
             .find(|row| row[0] == *document_type)
