@@ -8213,7 +8213,8 @@ fields and SUNAT status code/message as one CSV row. `CONTAB_SUNAT_SOAP_RUC`,
 `CONTAB_SUNAT_SOAP_USERNAME`, and `CONTAB_SUNAT_SOAP_PASSWORD` reproduce the
 legacy nonempty-credential check; only the username and password go to the SOAP
 service. `CONTAB_SUNAT_SOAP_URL` overrides the service URL. The default is
-`https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService`.
+`https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService`, listed
+in [SUNAT's web services catalog](https://orientacion.sunat.gob.pe/guias-manuales-y-servicios-web).
 
 Both paths mark output `partial`: live legacy comparisons, service behavior
 under configured credentials, and exact user-visible parity have not been
