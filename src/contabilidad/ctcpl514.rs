@@ -543,9 +543,10 @@ fn make_record(
         format!("sales archive row {row_number}: {message}").into()
     };
 
-    if get("VT_TIPDOC")? != "01" {
+    let document_type = get("VT_TIPDOC")?;
+    if !matches!(document_type, "01" | "03") {
         return Err(fail(
-            "only taxable invoice document type 01 is supported".into(),
+            "only invoice and sales-receipt document types 01 and 03 are supported".into(),
         ));
     }
     let document_date = get("VT_FECDOC")?;
@@ -660,7 +661,7 @@ fn make_record(
     record[2] = reference.entry_number.clone();
     record[3] = ddmmyyyy(document_date)?;
     record[4] = optional_ddmmyyyy(get("VT_FECVEN")?)?;
-    record[5] = "01".into();
+    record[5] = document_type.to_owned();
     record[6] = get("VT_SERDOC")?.to_owned();
     record[7] = get("VT_NUMDOC")?.to_owned();
     record[9] = customer_identity_type.into();
