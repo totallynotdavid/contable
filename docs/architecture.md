@@ -157,8 +157,10 @@ per account and renders them through
 [balance-comprobacion-monedas.typ](../reports/balance-comprobacion-monedas.typ).
 The optional exchange-rate column is computed from MN and US ending balances in
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs). Fixed
-destination rows enter the journal through
-`consolidacion::ejecutar`; transfer-table postings remain unimplemented. The
+destination rows enter the journal through `consolidacion::ejecutar`.
+`consolidacion::ejecutar_con_transferencias` also applies the optional Table
+4.5 rows; its contract and parity limits are in
+[Run monthly consolidation](workflows.md#run-monthly-consolidation). The
 `nivel` inquiry groups cumulative totals by two, three, or four leading account
 digits, requires the matching `X` title account, and renders through
 [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).

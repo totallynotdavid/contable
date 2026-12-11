@@ -5191,10 +5191,10 @@ field and is required for accounts with `requires_payment_method=S`. It is
 limited to eight bytes, matching the legacy detail field. The PGP table's
 per-program method restrictions are not imported, so the code is not checked
 against those restrictions yet. Pass `-` for the optional cost-center catalog
-when supplying annex or document type catalogs.
-Fixed destinations are validated as chart references. Transfer-table entries
-can be maintained and validated, but automatic postings and voucher currency
-conversion are not implemented.
+when supplying annex or document type catalogs. Consolidation applies fixed
+destinations and can apply the optional transfer table. See
+[Run monthly consolidation](#run-monthly-consolidation) for its command and
+current parity limits.
 
 The check validates dates, account existence and debit and credit totals by
 voucher and currency. A check exits 1 for unbalanced vouchers and 2 for invalid
@@ -5210,9 +5210,10 @@ contable import-accounts legacy-accounts.csv > accounts.csv
 
 The import maps code, name and type to native columns. It retains the other
 legacy fields as `legacy_` columns. Configure the native account-entry settings
-explicitly with `plan-cuentas configurar`. Fixed destinations are applied by
-`consolidacion ejecutar`; cost-center transfer postings remain unimplemented.
-Keep the original data and raw archive.
+explicitly with `plan-cuentas configurar`. See
+[Run monthly consolidation](#run-monthly-consolidation) for fixed destinations
+and optional cost-center transfer postings. Keep the original data and raw
+archive.
 
 Export one table using its character encoding:
 
