@@ -2566,6 +2566,10 @@ cannot distinguish or separately map those source categories. It emits
 writes currency `PEN` and exchange rate `1.000` for these national-currency
 archive rows. PLE 14.1 field 27 requires a positive rate in `#.###` format when
 field 26 contains a currency ([SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf)).
+Base archive rows accept an eight-digit DNI or an eleven-digit RUC in `VT_RUC`.
+For a DNI, the exporter trims the three leading spaces used in the sales
+archive and writes identity type `1`; for an RUC, it writes identity type `6`
+([SUNAT identity catalog](https://www.sunat.gob.pe/legislacion/superin/2021/anexo-026-2021.pdf)).
 The stored total must equal the three bases minus that discount plus the mapped
 taxes. The base tie-out follows CTREGV11 generation, which classifies voucher
 detail as `AFEC`, `EXPO`, and `INAF` and checks those amounts against the stored
