@@ -5711,6 +5711,7 @@ const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes car
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
+const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE | resolver M|V RATES.csv DATE CURRENCY | resolver F RATES.csv DATE CURRENCY RATE_DATE buy|sell | resolver C DATE CURRENCY RATE";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
@@ -7078,6 +7079,8 @@ fn main() {
             },
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "tipo-cambio" && args[2] == "crear" {
+        contabilidad::tipo_cambio::crear(io::stdout().lock())
     } else if args.len() == 7
         && args[1] == "tipo-cambio"
         && args[2] == "resolver"
@@ -10229,6 +10232,7 @@ fn main() {
             "       contable ctarea03 JOURNAL ACCOUNTS AREAS YYYY-MM MN|US [--groups AREA_GROUPS]"
         );
         eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
+        eprintln!("       {TIPO_CAMBIO_USAGE}");
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!("       {PARAMETROS_GENERALES_USAGE}");
