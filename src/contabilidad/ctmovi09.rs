@@ -738,6 +738,12 @@ fn generar_modo_con_entradas(
     let mut journal_reader = csv::Reader::from_path(journal_path)?;
     let journal_headers = journal_reader.headers()?.clone();
     unique_headers(&journal_headers, "journal")?;
+    if journal_headers
+        .iter()
+        .any(|header| header == "voucher_description")
+    {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
     for field in JOURNAL_PURCHASE_FIELDS {
         if !journal_headers.iter().any(|header| header == field) {
             return Err(format!(
@@ -763,8 +769,15 @@ fn generar_modo_con_entradas(
     }
     let header = header_with_values(header, provider_name, ruc, &settings)?;
     validate_header_tax_rate_code(&header, general_table_codes)?;
+    let voucher_description = if header["memo"].is_empty() {
+        automatic_voucher_description(&header)
+    } else {
+        header["memo"].clone()
+    };
+    let mut output_headers = journal_headers.clone();
+    output_headers.push_field("voucher_description");
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(&journal_headers)?;
+    writer.write_record(&output_headers)?;
     let mut generated = Vec::new();
     if igv_creditable && igv > 0 {
         generated.push((
@@ -896,6 +909,7 @@ fn generar_modo_con_entradas(
                 fields.get("due_date").map(String::as_str).unwrap_or(""),
             )?;
         }
+        row.push(voucher_description.clone());
         writer.write_record(row)?;
         sequence += 1;
     }
@@ -926,7 +940,7 @@ fn generar_modo_con_entradas(
         {
             return Err("detail memo must contain at most thirty printable characters".into());
         }
-        let row = make_line(
+        let mut row = make_line(
             &columns,
             &journal_headers,
             &account_settings,
@@ -947,6 +961,7 @@ fn generar_modo_con_entradas(
             false,
             false,
         )?;
+        row.push(voucher_description.clone());
         writer.write_record(row)?;
         sequence += 1;
     }
@@ -1327,6 +1342,26 @@ fn automatic_memo(header: &Row, label: &str) -> String {
         format!("{} {label}", header["memo"])
     };
     memo.chars().take(30).collect()
+}
+
+fn automatic_voucher_description(header: &Row) -> String {
+    let document_type = if header["document_reference_2_type"].is_empty() {
+        &header["document_type"]
+    } else {
+        &header["document_reference_2_type"]
+    };
+    let document_number = if header["document_reference_2_number"].is_empty() {
+        &header["document_number"]
+    } else {
+        &header["document_reference_2_number"]
+    };
+    format!(
+        "{}, {} {}",
+        header["provider_name"], document_type, document_number
+    )
+    .chars()
+    .take(30)
+    .collect()
 }
 
 pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>> {
