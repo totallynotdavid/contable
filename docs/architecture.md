@@ -3,6 +3,10 @@
 The executable in [main.rs](../src/main.rs) routes commands to accounting,
 legacy import, and reporting code.
 
+[historial_reportes.rs](../src/contabilidad/historial_reportes.rs) lists saved
+CSV, PDF, and Typst report files from a selected directory as a sorted CSV
+index. It does not open or print the listed files.
+
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account

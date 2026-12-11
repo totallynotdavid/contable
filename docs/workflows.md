@@ -221,6 +221,19 @@ The report keeps debit and credit separate. Net-cash signs, the recovered
 Typst output marks these limits and does not claim full legacy calculation or
 layout parity.
 
+## List saved reports
+
+List supported report files in one directory:
+
+```sh
+contable reportes historial ./reports > report-history.csv
+```
+
+The CSV contains each direct `.csv`, `.pdf`, and `.typ` file's name, path,
+format, and size. The command sorts by filename and does not recurse into
+subdirectories. Open the PDF or compile the Typst source with Typst. The legacy
+file dialog and print action are not reproduced.
+
 ## Maintain equity statement items
 
 Create the CSV table or import the converted CTPATN01 fields:

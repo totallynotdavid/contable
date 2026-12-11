@@ -219,6 +219,7 @@ pub mod ganancias_perdidas_analisis;
 pub mod ganancias_perdidas_historico_ajustado;
 pub mod ganancias_perdidas_mes_acumulado;
 pub mod ganancias_perdidas_rubros;
+pub mod historial_reportes;
 pub mod honorarios;
 pub mod honorarios_pensiones;
 pub mod honorarios_plame;
