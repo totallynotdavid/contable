@@ -2906,8 +2906,8 @@ unverified.
 Generate a bank voucher template from a receipt header and its concepts:
 
 ```csv
-date,subjournal,voucher,bank_account,movement_type,movement_code,conversion_type,rate_date,rate_selection,custom_rate,document_number,document_date,reference_annex,cost_center,area,payment_method,memo
-2025-01-31,90,AUTO,011,E,01,M,,,,001234,2025-01-31,,,,,INTERESES
+date,subjournal,voucher,bank_account,movement_type,movement_code,conversion_type,rate_date,rate_selection,custom_rate,document_number,document_date,reference_annex,cost_center,area,payment_method,memo,voucher_description
+2025-01-31,90,AUTO,011,E,01,M,,,,001234,2025-01-31,,,,,INTERESES,Intereses del banco
 ```
 
 ```csv
@@ -2927,12 +2927,15 @@ contable comprobantes registrar-auto \
   cost-centers.csv annexes.csv document-types.csv
 ```
 
-The receipt file has exactly one row and the shown columns. Use `AUTO` with
-`registrar-auto`, or supply a voucher number for manual registration. Each
-concept names a one-digit CBC/CBD detail sequence and a positive `amount_mn`.
-It may also include native journal columns for its document references, annex,
-cost center, area, or payment method. The selected bank subjournal must exist
-in Tables 02 and 42. The bank ledger account must be configured for Table 15.
+The receipt file has exactly one row and the shown columns. `voucher_description`
+is optional; when supplied, the generator repeats it across the voucher rows so
+registration stores it as the header glosa. `memo` remains the bank-line glosa.
+Use `AUTO` with `registrar-auto`, or supply a voucher number for manual
+registration. Each concept names a one-digit CBC/CBD detail sequence and a
+positive `amount_mn`. It may also include native journal columns for its
+document references, annex, cost center, area, or payment method. The selected
+bank subjournal must exist in Tables 02 and 42. The bank ledger account must be
+configured for Table 15.
 The generator writes the bank line first, then the concept lines. Entry
 movements debit the bank and credit their configured accounts; exit movements
 credit the bank and debit their configured accounts. It rejects detail line
