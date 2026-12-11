@@ -406,6 +406,13 @@ voucher converter and emits its standard bimonetary voucher shape. It reads the
 same Table 93 `PUDETRA` setting for detraction postings. The external
 SISALM/MODCOM DBF layout, item valuation, and exact legacy output remain
 unverified.
+[ctmovi36.rs](../src/contabilidad/ctmovi36.rs) exposes the recovered import
+purchase form as CSV input and delegates purchase lines, account settings,
+taxes, and conversion to CTMOVI09. It retains customs declaration, liquidation,
+order, and shipment references on generated journal rows. The 2015 manual marks
+§5.10.4 out of use; current menu and form strings identify CTMOVI36 as
+Comprobante de Importación. Direct ALMOVC/ALIMPCI/ALIMPDI import and exact
+legacy posting behavior remain unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
 purchase-register workpaper from the provision and cash-purchase metadata in
 the journal and omits rows marked `_deleted=true`. It keeps journal currency

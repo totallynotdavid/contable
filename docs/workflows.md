@@ -1235,6 +1235,44 @@ carries the shared conversion metadata. The PE item amounts must already be
 valued; this command does not infer warehouse costing or the legacy purchase
 calculation.
 
+## Generate an import purchase voucher
+
+The recovered 2027 menu exposes CTMOVI36 as “Comprobante de Importación.” The
+2015 manual marks §5.10.4 out of use and gives no current field contract. The
+CSV path accepts the common purchase header and detail format, plus one row of
+import references:
+
+```csv
+customs_declaration,liquidation_type,liquidation_destination,purchase_order,shipment,liquidation_memo
+DUA-0001,01,ALMACEN,OC-0001,EMB-0001,Importación de repuestos
+```
+
+Prepare the journal with columns for those source references, then generate the
+voucher through the shared purchase accounting rules:
+
+```sh
+contable ctmovi36 preparar-journal journal.csv > journal-import.csv
+contable ctmovi36 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv journal-import.csv \
+  purchase-header.csv purchase-details.csv import.csv rates.csv \
+  general-tables.csv --system-settings CTG.csv > voucher.csv
+```
+
+`purchase-header.csv` and `purchase-details.csv` use the §5.3 formats. The
+import file has exactly the six columns shown above and one row. Liquidation
+type, purchase order, and shipment are required. Customs declaration,
+destination, and liquidation memo are preserved when supplied. Generated rows
+also retain the invoice fields from the common purchase header. The shared
+generator validates account, provider, document, currency, tax, conversion,
+and voucher balance rules.
+
+This is partial coverage. The command consumes normalized CSV and does not
+read ALMOVC, ALIMPCI, or ALIMPDI DBFs. The recovered form does not establish
+how every import tax or liquidation amount maps to accounts, so users provide
+the purchase detail rows and amounts. Matching populated legacy vouchers and
+reproducing the legacy screen flow remain open.
+
 Generate a cash-purchase voucher (§5.4) with CTMOVI45:
 
 ```sh

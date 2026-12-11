@@ -1,0 +1,213 @@
+use super::ctmovi09::{self, Row};
+use crate::contabilidad::comprobantes;
+use csv::{Reader, Writer};
+use std::{error::Error, io::Write, path::Path};
+
+const IMPORT_FIELDS: [&str; 6] = [
+    "customs_declaration",
+    "liquidation_type",
+    "liquidation_destination",
+    "purchase_order",
+    "shipment",
+    "liquidation_memo",
+];
+const JOURNAL_FIELDS: [&str; 6] = [
+    "source_import_customs_declaration",
+    "source_import_liquidation_type",
+    "source_import_liquidation_destination",
+    "source_import_purchase_order",
+    "source_import_shipment",
+    "source_import_liquidation_memo",
+];
+
+pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut prepared = Vec::new();
+    ctmovi09::preparar_journal(path, &mut prepared)?;
+    let mut reader = Reader::from_reader(prepared.as_slice());
+    let mut headers = reader.headers()?.clone();
+    if JOURNAL_FIELDS
+        .iter()
+        .any(|field| headers.iter().any(|header| header == *field))
+    {
+        return Err("journal already has CTMOVI36 import-reference columns".into());
+    }
+    let original_len = headers.len();
+    for field in JOURNAL_FIELDS {
+        headers.push_field(field);
+    }
+
+    let mut writer = Writer::from_writer(&mut out);
+    writer.write_record(&headers)?;
+    for record in reader.records() {
+        let record = record?;
+        if record.len() != original_len {
+            return Err("journal row has a different number of columns than its header".into());
+        }
+        let mut row: Vec<_> = record.iter().map(str::to_owned).collect();
+        row.resize(headers.len(), String::new());
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    details_path: &Path,
+    import_path: &Path,
+    rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let header = ctmovi09::read_purchase_header(header_path)?;
+    let import = read_import(import_path)?;
+    validate_import(&import)?;
+    let details = read_details(details_path)?;
+    let conversion = comprobantes::conversion::seleccionar(
+        &header["conversion_type"],
+        &header["rate_date"],
+        &header["rate_selection"],
+        &header["custom_rate"],
+        rates_path,
+    )?;
+    let conversion_rate = conversion
+        .as_ref()
+        .map(|kind| comprobantes::conversion::resolved_rate_units(&header["date"], kind))
+        .transpose()?;
+    let mut generated = Vec::new();
+    ctmovi09::generar_desde_datos(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header.clone(),
+        details,
+        "ctmovi36",
+        general_tables_path,
+        general_settings_path,
+        conversion_rate,
+        &mut generated,
+    )?;
+    if let Some(conversion) = conversion {
+        generated = comprobantes::conversion::convertir_journal_bytes(&generated, conversion)?;
+    }
+    write_with_import_references(&generated, &import, &mut out)
+}
+
+fn read_import(path: &Path) -> Result<Row, Box<dyn Error>> {
+    let mut reader = Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(IMPORT_FIELDS) {
+        return Err(format!("import record columns must be {}", IMPORT_FIELDS.join(",")).into());
+    }
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    if rows.len() != 1 {
+        return Err("import record must contain exactly one row".into());
+    }
+    let row = &rows[0];
+    if row.len() != headers.len() {
+        return Err("import record row has a different number of columns than its header".into());
+    }
+    Ok(headers
+        .iter()
+        .zip(row.iter())
+        .map(|(field, value)| (field.to_owned(), value.trim().to_owned()))
+        .collect())
+}
+
+fn validate_import(import: &Row) -> Result<(), Box<dyn Error>> {
+    for field in ["liquidation_type", "purchase_order", "shipment"] {
+        if import[field].is_empty() {
+            return Err(format!("import record requires {field}").into());
+        }
+    }
+    Ok(())
+}
+
+fn read_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
+    let mut reader = Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(ctmovi09::DETAIL_HEADERS) {
+        return Err(format!(
+            "purchase detail columns must be {}",
+            ctmovi09::DETAIL_HEADERS.join(",")
+        )
+        .into());
+    }
+    reader
+        .records()
+        .enumerate()
+        .map(|(index, result)| {
+            let row = result?;
+            if row.len() != headers.len() {
+                return Err(format!(
+                    "purchase detail row {} has a different number of columns than its header",
+                    index + 2
+                )
+                .into());
+            }
+            Ok(headers
+                .iter()
+                .zip(row.iter())
+                .map(|(field, value)| (field.to_owned(), value.trim().to_owned()))
+                .collect())
+        })
+        .collect()
+}
+
+fn write_with_import_references(
+    generated: &[u8],
+    import: &Row,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = Reader::from_reader(generated);
+    let headers = reader.headers()?.clone();
+    let positions: Vec<_> = JOURNAL_FIELDS
+        .iter()
+        .map(|field| {
+            headers
+                .iter()
+                .position(|header| header == *field)
+                .ok_or_else(|| format!("journal must be prepared with CTMOVI36 column {field}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "generated journal row {} has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        let mut row: Vec<_> = record.iter().map(str::to_owned).collect();
+        for (field, position) in IMPORT_FIELDS.iter().zip(&positions) {
+            row[*position] = import[*field].clone();
+        }
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}

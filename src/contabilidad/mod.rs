@@ -150,6 +150,7 @@ pub mod ctmovi12;
 pub mod ctmovi25;
 pub mod ctmovi28;
 pub mod ctmovi31;
+pub mod ctmovi36;
 pub mod ctmovi38;
 pub mod ctmovi45;
 pub mod ctmovi57;
