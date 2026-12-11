@@ -1177,8 +1177,10 @@ digits, as specified in §5.4.
 
 Each purchase row's `memo` is its movement glosa. CTMOVI45 copies it unchanged
 to each generated line for that document. An empty `memo` uses the automatic
-supplier and document-reference glosa. Extra-detail rows use their own
-`memo`, and the cancellation row uses `cancellation_memo`.
+supplier and document-reference glosa. The manual does not specify the
+cash-purchase default for an empty movement glosa, so this fallback is a native
+choice. Extra-detail rows use their own `memo`, and the cancellation row uses
+`cancellation_memo`.
 
 The original 27-column format remains valid. To enable per-document conversion,
 append `conversion_type,rate_date,rate_selection,custom_rate`. The voucher
