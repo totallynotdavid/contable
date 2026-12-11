@@ -908,6 +908,14 @@ constraints, then groups prior balances by the mapped account's controls before
 writing the normal opening template. It reuses CTMOVI25's consolidation,
 closing-order, and voucher-balance checks. The legacy equivalence DBF is not
 imported, and exact grouping and output parity remain unverified.
+
+[ctutil50.rs](../src/contabilidad/ctutil50.rs) audits normalized account
+references from the thirteen parameter groups named by the recovered CTUTIL50
+form against the shared CTUTIL22 equivalence map. It emits only references
+without mappings for [ctutil50.typ](../reports/ctutil50.typ). The supplied
+materials do not recover all thirteen table schemas or prove their account
+field mappings; direct DBF extraction and the legacy automatic parameter-table
+rewrite remain unimplemented.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.
