@@ -5791,7 +5791,7 @@ const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
-const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
+const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
     "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
@@ -8707,6 +8707,16 @@ fn main() {
             search
                 .as_ref()
                 .map(|(subjournal, voucher)| (subjournal.as_str(), voucher.as_str())),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9 && args[1] == "ctmovi02" && args[2] == "detalle" {
+        contabilidad::ctmovi02::detalle(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if (args.len() == 6 || args.len() == 8) && args[1] == "ctmovi02" {

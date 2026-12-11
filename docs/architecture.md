@@ -25,8 +25,12 @@ output.
 
 [ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
 voucher-status entry and delegates to the shared status and balance validation
-in `comprobantes.rs`. Both `ctmovi02` and `comprobantes situacion` use the same
-CSV result.
+in `comprobantes.rs`. Its `detalle` command selects one voucher, validates its
+status, balance, and finalized hash through that shared path, then emits the
+stored journal rows with voucher metadata. Per-line conversion fields pass
+through when present. The CSV keeps journal order; legacy detail-grid ordering
+and field presentation remain unverified. The workflow is in
+[Voucher status and detail](workflows.md#list-voucher-status-and-details).
 
 [ctcopi07.rs](../src/contabilidad/ctcopi07.rs) selects one voucher from the
 journal and emits an editable copy with a new date and automatic number. Its
