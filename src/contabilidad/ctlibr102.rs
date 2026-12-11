@@ -71,14 +71,24 @@ pub fn emitir(
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(year, currency)?;
     let rubrics = ctlibr101::load(rubric_path)?;
-    let accounts = load_account_codes(accounts_path)?;
-    validate_rubrics(&rubrics, &accounts)?;
-    let activity = load_activity(&fs::read(journal_path)?, year, currency, &accounts)?;
-    let values = evaluate_rubrics(&rubrics, &activity)?;
+    let values = calcular_valores_mensuales(&rubrics, journal_path, accounts_path, year, currency)?;
     write_workpaper(&rubrics, &values, year, currency, out)
 }
 
-fn validate_selection(year: &str, currency: &str) -> Result<(), Box<dyn Error>> {
+pub(crate) fn calcular_valores_mensuales(
+    rubrics: &[ctlibr101::Rubric],
+    journal_path: &Path,
+    accounts_path: &Path,
+    year: &str,
+    currency: &str,
+) -> Result<HashMap<String, [i128; 12]>, Box<dyn Error>> {
+    let accounts = load_account_codes(accounts_path)?;
+    validate_rubrics(rubrics, &accounts)?;
+    let activity = load_activity(&fs::read(journal_path)?, year, currency, &accounts)?;
+    evaluate_rubrics(rubrics, &activity)
+}
+
+pub(crate) fn validate_selection(year: &str, currency: &str) -> Result<(), Box<dyn Error>> {
     if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("year must be YYYY".into());
     }

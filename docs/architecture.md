@@ -280,6 +280,13 @@ code exposes twelve monthly accumulators and a currency selection, but the
 supplied manual does not document Format 10.2. Cost-center filtering and exact
 legacy calculation and presentation remain unverified; the Typst report marks
 the implementation partial.
+[ctlibr103.rs](../src/contabilidad/ctlibr103.rs) adds the recovered annual
+production-cost formula rows and uses the same monthly journal accumulator for
+the six FIL categories. Opening and closing work-in-progress amounts come from a
+year-and-currency CSV. The recovered setup gives formulas for indirect costs,
+total consumption, and production cost. It reuses the Format 10.1 rubric CSV;
+direct CTLIBR103 configuration import, cost-center filters, the source of WIP
+amounts, and exact legacy presentation remain unverified.
 [subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 and
 Table 42 rows to separate `code,name` catalogs. It owns the Table 02 catalog
 and protects the six manual-listed
