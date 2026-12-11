@@ -8037,6 +8037,43 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctutil30" && args[2] == "plantilla" {
+        contabilidad::ctutil30::plantilla(io::stdout().lock())
+    } else if args.len() == 16 && args[1] == "ctutil30" && args[2] == "validar" {
+        contabilidad::ctutil30::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            &args[12].to_string_lossy(),
+            optional_path(&args, 13),
+            optional_path(&args, 14),
+            optional_path(&args, 15),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 17 && args[1] == "ctutil30" && args[2] == "generar" {
+        contabilidad::ctutil30::generar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            &args[12].to_string_lossy(),
+            &args[13].to_string_lossy(),
+            optional_path(&args, 14),
+            optional_path(&args, 15),
+            optional_path(&args, 16),
+            io::stdout().lock(),
+        )
     } else if matches!(args.len(), 12 | 13 | 16)
         && args[1] == "asientos-apertura"
         && args[2] == "validar"
@@ -10177,6 +10214,13 @@ fn main() {
         );
         eprintln!(
             "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!("       contable ctutil30 plantilla");
+        eprintln!(
+            "       contable ctutil30 validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv OPENING_DATE PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
+        );
+        eprintln!(
+            "       contable ctutil30 generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv OPENING_DATE MN|US|AMBAS PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
