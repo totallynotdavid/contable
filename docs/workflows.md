@@ -1239,9 +1239,10 @@ journal rows marked `_deleted=true`. It includes purchase provisions using the
 register column configured for their subjournal and cash purchase documents
 using the column saved by CTMOVI45. It reads stored purchase amounts and rates,
 separates provision bases using configured unaffected accounts, combines
-cash-purchase ICBPER and other-tax amounts as `other_taxes_amount`, and writes
-one row per document. An empty `unaffected-accounts.csv` contains only the
-`account` header. The output marks
+cash-purchase ICBPER and other-tax amounts as `other_taxes_amount`, and also
+preserves each amount in its own `icbper_amount` or `other_tax_amount` column.
+It writes one row per document. An empty `unaffected-accounts.csv` contains
+only the `account` header. The output marks
 every row `partial` and records the source as `provision` or `contado`. It
 includes an initially blank `external_service_document_number` field for the
 non-domiciled supplier payment document required by the purchase register. It
@@ -2284,8 +2285,9 @@ explicit. Its columns, in order, are `voucher_date`, `subjournal`, `voucher`,
 `provider`, `document_type`, `document_number`, `currency`, `entry_number`,
 `base_field`, `state`, `exchange_rate`, `payment_method_indicator`, `dua_year`,
 `reference_date`, `reference_type`, `reference_series`,
-`reference_customs_office`, and `reference_number`. Each selected archive row
-needs one matching record. `base_field` is `14`,
+`reference_customs_office`, and `reference_number`. A 19-column form appends
+`goods_service_type` for PLE 8.3. Each selected archive row needs one matching
+record. `base_field` is `14`,
 `16`, or `18` from SUNAT's Format 8.1 schema. `state` is `0`, `1`, `6`, or `7`
 and must match the document date and registration period. `entry_number` is the
 document-specific field 3 value and must be unique with its period and CUO.
@@ -2296,8 +2298,8 @@ and 52, `dua_year` supplies the DUA/DSI issue year; the series in
 `dua_year` blank. For credit/debit notes, `reference_date`, `reference_type`,
 `reference_series`, and `reference_number` supply the referenced document;
 `reference_customs_office` applies when that reference type is 50 or 52. Leave
-unneeded values blank. The prior 12-column and 13-column metadata schemas
-remain valid for rows without note references.
+unneeded values blank. The prior 12-column, 13-column, and 18-column metadata
+schemas remain valid where their omitted values are not needed.
 
 The generator maps MN to PEN and US to USD, uses the stored purchase base, IGV,
 unaffected value, ISC, total, and detraction fields, and rejects records whose
@@ -2313,10 +2315,43 @@ emitted with state `9`.
 This is a partial generator based on the 42-field structure in [SUNAT RS
 108-2020, Anexo IV, Format 8.1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 The archive classification and state are explicit metadata rather than values
-derived from unavailable legacy settings. Format 8.3, the COA-Sunat output,
-remaining document categories, exchange-rate selection, and exact CONCAR
-selection/output parity remain open. Validate the text with SUNAT's PLE before
-filing.
+derived from unavailable legacy settings. CTCPL534 adds a partial Format 8.3
+path. The COA-Sunat output, remaining document categories, exchange-rate
+selection, and exact CONCAR selection/output parity remain open. Validate the
+text with SUNAT's PLE before filing.
+
+Generate PLE 8.3, or the supported CTCPL534 8.1 path with its RER option:
+
+```sh
+contable ctcpl534 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN 8.3 GENERAL \
+  20123456789 ./ple
+typst compile --root . \
+  --input data=./ple/LE20123456789202502000803000001111-review.csv \
+  --input month=2025-02 --input ruc=20123456789 \
+  --input format=8.3 --input regime=GENERAL \
+  reports/ctcpl534.typ purchase-ple-simplified-review.pdf
+```
+
+CTCPL534 accepts `8.1` or `8.3` and `GENERAL` or `RER`. It writes the SUNAT
+text file and a same-field CSV review. The Typst view labels the report as
+partial. For 8.3, the current CTREGC27 archive must have separate
+`icbper_amount` and `other_tax_amount` values. The 8.3 mapping is limited to
+taxable acquisitions: it rejects nonzero second/third base pairs, unaffected
+amounts, DUA/DSI, unsupported document types, and fields the 8.3 format cannot
+represent. ISC and other taxes are combined into the 8.3 other-tax field while
+ICBPER stays separate. RER mode derives its sequence from the metadata entry
+number; state-9 rows are rejected because their original monthly sequence is
+not available. These restrictions avoid guessing where the archive or
+decompilation does not establish a mapping. Exact selection, RER, and output
+parity remain open; validate generated text with SUNAT's PLE before filing.
+
+The current CTREGC27 purchase archive appends `icbper_amount` and
+`other_tax_amount` after `other_taxes_amount`. Readers retain compatibility
+with earlier combined-tax archives for PLE 8.1. PLE 8.3 rejects older selected
+rows only when their combined tax amount is nonzero, because the split cannot
+be recovered from that value. The 8.3 field layout is based on [SUNAT RS
+108-2020, Anexo IV, Format 8.3](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 
 Review the purchase register with its additional PLE documents using CTCPL535:
 
