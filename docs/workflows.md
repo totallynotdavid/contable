@@ -1139,16 +1139,18 @@ contable ctmovi31 generar purchase-accounts.csv purchase-documents.csv \
 ```
 
 The supplier file has one `provider` column with one SISPAG supplier code per
-row. The command requires active Table 93 key `SISPAG` to have value `S`. It
-checks the purchase header's provider against that file, then applies the same
-order, receipt, item, currency, and duplicate-posting checks as CTMOVI07. The
-purchase lines pass through the shared CTMOVI09 generator.
+row. The command's native input contract requires active Table 93 key `SISPAG`
+to have value `S`. This gate follows the recovered `93SISPAG` key and S-mode
+branch, but their exact configuration semantics are unverified. The command
+checks the purchase header's provider against the supplier file, then applies
+the same order, receipt, item, currency, and duplicate-posting checks as
+CTMOVI07. The purchase lines pass through the shared CTMOVI09 generator.
 
 Manual §5.10.2 is marked “En desuso” and gives no workflow. Recovered CTMOVI31
 strings include a missing-SISPAG-provider error and a Table 93 account prompt;
 the form branches on its SISPAG mode and reads the same C5/C6 warehouse fields
-as CTMOVI07. The normalized supplier key and the Table 93 account mapping are
-native choices because their source fields are unknown. SISPAG payment output,
+as CTMOVI07. The normalized supplier key is a native choice because its source
+field is unknown. The Table 93 account mapping, SISPAG payment output,
 warehouse update behavior, and populated legacy voucher parity remain
 unverified.
 

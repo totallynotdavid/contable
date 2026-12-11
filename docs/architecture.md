@@ -384,10 +384,11 @@ for traceability. The legacy manual marks §5.10.1 as out of use; warehouse
 DBF mapping, item-account selection, and populated voucher parity remain
 unverified.
 [ctmovi31.rs](../src/contabilidad/ctmovi31.rs) adds the SISPAG order-purchase
-path. It requires the Table 93 `SISPAG` switch and a normalized supplier-code
-CSV, then uses CTMOVI07's order, receipt, and purchase-line flow. The recovered
-form contains SISPAG-specific supplier and account checks, but the supplier
-source field and Table 93 account mapping are not recovered. The shared path
+path. Its native input contract requires the Table 93 `SISPAG` switch and a
+normalized supplier-code CSV, then uses CTMOVI07's order, receipt, and
+purchase-line flow. The recovered form contains a `93SISPAG` key and an S-mode
+branch, plus SISPAG-specific supplier and account checks. It does not establish
+the source supplier field or the Table 93 account mapping. The shared path
 therefore provides partial coverage; SISPAG payment output and legacy voucher
 parity remain open.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
