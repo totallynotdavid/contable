@@ -174,6 +174,12 @@ fn read(path: &Path) -> Result<Vec<ClosingRule>, Box<dyn Error>> {
     parse(&fs::read(path)?)
 }
 
+pub(crate) fn validate_template(data: &[u8], accounts: &[u8]) -> Result<(), Box<dyn Error>> {
+    let rules = parse(data)?;
+    let accounts = plan_de_cuentas::load_account_settings(accounts)?;
+    validate_accounts(&rules, &accounts)
+}
+
 pub(crate) fn apertura_vouchers(
     path: &Path,
 ) -> Result<(Vec<(String, String)>, String), Box<dyn Error>> {

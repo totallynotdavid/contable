@@ -4283,6 +4283,13 @@ fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
                 io::stdout().lock(),
             )
         }
+        (Some(command), 7) if command == "preparar-pcge2020" => ctcias::preparar_pcge2020(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        ),
         (Some(command), 6) if command == "migrar-anexos" => ctcias::migrar_anexos(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
@@ -4305,7 +4312,7 @@ fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
-const CTCIAS_USAGE: &str = "contable ctcias inicializar | listar COMPANIES.csv [QUERY] | consultar COMPANIES.csv CODE | agregar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv SOURCE_CODE|- S|N | modificar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv SOURCE_CODE|- S|N | nuevo-ejercicio COMPANIES.csv CODE YYYY | preparar-plan COMPANIES.csv CODE DATA_ROOT|- (DATA_ROOT required by copy, pcge2011, and pcge2020_csv) | migrar-anexos COMPANIES.csv CODE DATA_ROOT | migrar-tabla-general COMPANIES.csv CODE DATA_ROOT | rutas COMPANIES.csv CODE DATA_ROOT";
+const CTCIAS_USAGE: &str = "contable ctcias inicializar | listar COMPANIES.csv [QUERY] | consultar COMPANIES.csv CODE | agregar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv SOURCE_CODE|- S|N | modificar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv SOURCE_CODE|- S|N | nuevo-ejercicio COMPANIES.csv CODE YYYY | preparar-plan COMPANIES.csv CODE DATA_ROOT|- (DATA_ROOT required by copy, pcge2011, and pcge2020_csv) | preparar-pcge2020 COMPANIES.csv CODE TEMPLATE_ROOT DATA_ROOT | migrar-anexos COMPANIES.csv CODE DATA_ROOT | migrar-tabla-general COMPANIES.csv CODE DATA_ROOT | rutas COMPANIES.csv CODE DATA_ROOT";
 
 fn ejecutar_parametros_ventas(
     args: &[std::ffi::OsString],

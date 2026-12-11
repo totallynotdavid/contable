@@ -65,6 +65,10 @@ fn parse(data: &[u8]) -> Result<Vec<Transferencia>, Box<dyn Error>> {
     Ok(rows)
 }
 
+pub(crate) fn validate_template(data: &[u8]) -> Result<(), Box<dyn Error>> {
+    parse(data).map(|_| ())
+}
+
 pub fn importar(input: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(input)?;
     let headers = reader.headers()?.clone();
