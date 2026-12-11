@@ -33,6 +33,43 @@ pub(crate) struct ChartAccountLabel {
     pub(crate) reference_currency: String,
 }
 
+pub(crate) fn load_active_account_names(
+    data: &[u8],
+) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut names = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
+        let account = row[code].trim();
+        let account_name = row[name].trim();
+        if account.is_empty() || account_name.is_empty() {
+            return Err(format!("account row {row_number} has no code or name").into());
+        }
+        if names
+            .insert(account.to_owned(), account_name.to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+    Ok(names)
+}
+
 pub(crate) fn cost_center_enabled(value: &str, account: &str) -> Result<bool, Box<dyn Error>> {
     match value.trim() {
         "" | "false" | "N" => Ok(false),
