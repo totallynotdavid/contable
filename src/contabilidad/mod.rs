@@ -108,6 +108,7 @@ pub mod ctfluj03;
 pub mod ctgraf01;
 pub mod ctgyp03;
 pub mod ctgyp13;
+pub mod cthono01;
 pub mod ctlibr101;
 pub mod ctlibr1013;
 pub mod ctlibr102;

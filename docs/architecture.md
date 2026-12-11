@@ -1836,6 +1836,15 @@ balance, and catalog validation.
 [ctmovi57.rs](../src/contabilidad/ctmovi57.rs) expose those shared generators
 under the legacy module names from the menu; they keep the accounting rules in
 their single owning implementations.
+[cthono01.rs](../src/contabilidad/cthono01.rs) reads Table 54, active chart
+accounts, provider annexes, and the native journal. It selects configured
+subjournals for one month, maps CTP/CTR/CTS account roles to the 28-field
+`HO_*` CSV archive, and carries provider identity from the annex catalog. CTP
+amounts accumulate; voucher metadata comes from the last CTP row. CTR and CTS
+fields take the last matching row. It uses stored MN/US amounts when the
+journal supplies both; otherwise it places the native amount in its currency
+field. Series splitting, net and other amounts, percentage mapping, row order,
+and exact archive parity remain unverified.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
 monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
 and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
@@ -1852,8 +1861,7 @@ rows into general-table CSV, decoding Windows-1252 text and preserving the date
 field. It replaces active R2/R6 rows; the relation between those tables and
 PLAME calculation inputs remains unverified. PLAME text import acceptance and
 encoding, historical rounding, USD insurance-cap conversion, remaining header
-metadata, and full legacy parity remain open. The recovered CTHONO01 form's
-relation to manual section 5.7 is not established.
+metadata, and full legacy parity remain open.
 
 The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
 operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
