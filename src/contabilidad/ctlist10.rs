@@ -57,6 +57,16 @@ pub fn emitir(
             .month_credit
             .checked_add(totals.month_credit)
             .ok_or("income and expense credit total overflow")?;
+        rubric.1.accumulated_debit = rubric
+            .1
+            .accumulated_debit
+            .checked_add(totals.accumulated_debit)
+            .ok_or("income and expense accumulated debit total overflow")?;
+        rubric.1.accumulated_credit = rubric
+            .1
+            .accumulated_credit
+            .checked_add(totals.accumulated_credit)
+            .ok_or("income and expense accumulated credit total overflow")?;
     }
 
     let mut writer = csv::Writer::from_writer(out);
@@ -69,6 +79,8 @@ pub fn emitir(
         "currency",
         "month_debit",
         "month_credit",
+        "year_to_date_debit",
+        "year_to_date_credit",
     ])?;
     for (format_code, (format_name, totals)) in rubrics {
         writer.write_record([
@@ -80,6 +92,8 @@ pub fn emitir(
             currency.to_owned(),
             money(totals.month_debit),
             money(totals.month_credit),
+            money(totals.accumulated_debit),
+            money(totals.accumulated_credit),
         ])?;
     }
     writer.flush()?;
