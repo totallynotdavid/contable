@@ -274,6 +274,12 @@ subjournal and account code lists, or formula rubrics as supplied text. The
 [ctlibr1013.rs](../src/contabilidad/ctlibr1013.rs) applies monthly journal
 filters to `FIL` rubrics and evaluates `FOR` formulas in configuration order.
 The report marks its legacy calculation and presentation as partial.
+[ctlibr102.rs](../src/contabilidad/ctlibr102.rs) applies the same rubric
+configuration and formula engine to a twelve-month year view. Recovered CTLIB102
+code exposes twelve monthly accumulators and a currency selection, but the
+supplied manual does not document Format 10.2. Cost-center filtering and exact
+legacy calculation and presentation remain unverified; the Typst report marks
+the implementation partial.
 [subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 and
 Table 42 rows to separate `code,name` catalogs. It owns the Table 02 catalog
 and protects the six manual-listed

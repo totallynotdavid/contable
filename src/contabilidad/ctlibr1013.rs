@@ -195,8 +195,7 @@ fn evaluate_rubrics(
             }
             values.insert(rubric.code.clone(), totals.balance()?);
         } else {
-            let value = FormulaParser::new(&rubric.formula, &values)
-                .evaluate()
+            let value = evaluate_formula(&rubric.formula, &values)
                 .map_err(|error| format!("cost rubric {} formula: {error}", rubric.code))?;
             values.insert(rubric.code.clone(), value);
             formula_value = Some(value);
@@ -210,6 +209,13 @@ fn evaluate_rubrics(
         );
     }
     Ok(results)
+}
+
+pub(crate) fn evaluate_formula(
+    formula: &str,
+    values: &HashMap<String, i128>,
+) -> Result<i128, Box<dyn Error>> {
+    FormulaParser::new(formula, values).evaluate()
 }
 
 fn code_matches(filter: &str, code: &str) -> bool {
