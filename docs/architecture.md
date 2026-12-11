@@ -1549,8 +1549,9 @@ total. Converted vouchers also map the persisted MN/US journal rows using
 sales-settings accounts and copy the stored rate to `VT_TIPCAM`. It requires a
 status CSV and includes only finalized vouchers. Hash validation uses every
 raw voucher row; currency balance checks and archive generation omit
-`_deleted=true` rows. Base recalculation, populated legacy comparisons, and
-exact output parity remain open.
+`_deleted=true` rows. The optional capped inafecto-cent adjustment populates
+the recalculated base fields. Normal base recalculation, recalculated IGV,
+populated legacy comparisons, and exact output parity remain open.
 [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
 this CSV archive. The recovered `VT_*` field declarations and document key are
 type, series, and number; edit parity remains unverified.
