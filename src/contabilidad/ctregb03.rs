@@ -416,26 +416,12 @@ fn month_end(month: &str) -> Result<String, Box<dyn Error>> {
 }
 
 fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut accounts = HashMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        let account_code = row[code].trim().to_owned();
-        let account_name = row[name].trim().to_owned();
-        if account_code.is_empty() || account_name.is_empty() {
-            return Err(format!("account row {} has no code or name", index + 2).into());
-        }
-        if accounts
-            .insert(account_code.clone(), Account { name: account_name })
-            .is_some()
-        {
-            return Err(format!("duplicate account {account_code}").into());
-        }
-    }
-    Ok(accounts)
+    Ok(
+        crate::contabilidad::plan_de_cuentas::load_active_account_names(data)?
+            .into_iter()
+            .map(|(code, name)| (code, Account { name }))
+            .collect(),
+    )
 }
 
 fn load_principal_glosas(data: &[u8]) -> Result<HashMap<VoucherKey, String>, Box<dyn Error>> {
