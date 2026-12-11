@@ -179,14 +179,28 @@ pub fn generar(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let (receipt_headers, receipt_rows) = read_records(receipt_path, "bank receipt")?;
-    if receipt_headers.iter().ne(BANK_RECEIPT_HEADERS) || receipt_rows.len() != 1 {
+    let has_voucher_description = receipt_headers.len() == BANK_RECEIPT_HEADERS.len() + 1
+        && receipt_headers
+            .iter()
+            .take(BANK_RECEIPT_HEADERS.len())
+            .eq(BANK_RECEIPT_HEADERS)
+        && receipt_headers.iter().last() == Some("voucher_description");
+    if (receipt_headers.iter().ne(BANK_RECEIPT_HEADERS) && !has_voucher_description)
+        || receipt_rows.len() != 1
+    {
         return Err(format!(
-            "bank receipt must contain the columns {} and exactly one row",
+            "bank receipt must contain the columns {} with optional voucher_description last, and exactly one row",
             BANK_RECEIPT_HEADERS.join(",")
         )
         .into());
     }
     let receipt = record_values(&receipt_headers, &receipt_rows[0]);
+    if receipt
+        .get("voucher_description")
+        .is_some_and(|description| description.chars().count() > 40)
+    {
+        return Err("voucher_description must contain at most 40 characters".into());
+    }
     let date = receipt["date"].as_str();
     let voucher = receipt["voucher"].as_str();
     let bank_code = receipt["bank_account"].as_str();
@@ -316,10 +330,15 @@ pub fn generar(
     if journal_columns.contains("mn_amount") || journal_columns.contains("us_amount") {
         return Err("journal cannot use reserved bimonetary amount columns".into());
     }
+    if has_voucher_description && journal_columns.contains("voucher_description") {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
+    let mut receipt_native_columns = journal_columns.clone();
+    receipt_native_columns.insert("voucher_description".to_owned());
     check_input_headers(
         &receipt_headers,
         &BANK_RECEIPT_HEADERS,
-        &journal_columns,
+        &receipt_native_columns,
         "bank receipt",
     )?;
     check_input_headers(
@@ -335,6 +354,13 @@ pub fn generar(
         if header != "currency" {
             input_headers.push_field(header);
         }
+    }
+    if has_voucher_description
+        && !input_headers
+            .iter()
+            .any(|header| header == "voucher_description")
+    {
+        input_headers.push_field("voucher_description");
     }
     let amount_column = column(&input_headers, "amount")?;
     let mut input_writer = csv::Writer::from_writer(Vec::new());
@@ -417,6 +443,10 @@ pub fn generar(
                 "date" => date.to_owned(),
                 "subjournal" => receipt["subjournal"].clone(),
                 "voucher" => voucher.to_owned(),
+                "voucher_description" => receipt
+                    .get("voucher_description")
+                    .cloned()
+                    .unwrap_or_default(),
                 "account" => line[4].clone(),
                 "side" => line[5].clone(),
                 "amount" => money(amount),
@@ -477,6 +507,7 @@ pub fn generar(
         if header != "mn_amount"
             && header != "us_amount"
             && header != "sequence"
+            && header != "voucher_description"
             && !bank_row[index].is_empty()
             && !journal_columns.contains(header)
         {
