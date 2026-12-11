@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{areas, comprobantes},
+    contabilidad::{areas, comprobantes, plan_de_cuentas},
     vouchers::{self, cents, column, money},
 };
 use std::{
@@ -101,21 +101,7 @@ fn validate_area_range(
 }
 
 fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = HashMap::new();
-    for (index, record) in reader.records().enumerate() {
-        let row = record?;
-        if names
-            .insert(row[code].to_owned(), row[name].to_owned())
-            .is_some()
-        {
-            return Err(format!("row {}: duplicate account {}", index + 2, &row[code]).into());
-        }
-    }
-    Ok(names)
+    plan_de_cuentas::load_active_account_names(data)
 }
 
 fn accumulate(
