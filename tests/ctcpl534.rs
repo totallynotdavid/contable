@@ -75,7 +75,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    fn new(document_type: &str) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "contable-ctcpl534-{}-{}",
             std::process::id(),
@@ -93,7 +93,12 @@ impl Fixture {
             output: directory.join("ple"),
             directory,
         };
-        fixture.write_purchase();
+        let document_number = if document_type == "87" {
+            "NC01-1"
+        } else {
+            "F001-1"
+        };
+        fixture.write_purchase(document_type, document_number);
         fixture.write_empty_additions();
         fs::write(
             &fixture.voucher_map,
@@ -103,6 +108,11 @@ impl Fixture {
             ),
         )
         .unwrap();
+        let reference = if document_type == "87" {
+            ["2025-02-10", "01", "F001", "", "9"]
+        } else {
+            ["", "", "", "", ""]
+        };
         let mut metadata = csv::Writer::from_path(&fixture.metadata).unwrap();
         metadata.write_record(METADATA_HEADERS).unwrap();
         metadata
@@ -111,8 +121,8 @@ impl Fixture {
                 "03",
                 "000145",
                 "P0001",
-                "01",
-                "F001-1",
+                document_type,
+                document_number,
                 "MN",
                 "M001",
                 "14",
@@ -120,11 +130,11 @@ impl Fixture {
                 "",
                 "",
                 "",
-                "",
-                "",
-                "",
-                "",
-                "",
+                reference[0],
+                reference[1],
+                reference[2],
+                reference[3],
+                reference[4],
                 "1",
             ])
             .unwrap();
@@ -133,8 +143,13 @@ impl Fixture {
         fixture
     }
 
-    fn write_purchase(&self) {
+    fn write_purchase(&self, document_type: &str, document_number: &str) {
         let mut row = vec![String::new(); PURCHASE_HEADERS.len()];
+        let (base, igv, total, other_taxes, icbper, other_tax) = if document_type == "87" {
+            ("-100.00", "-18.00", "-121.00", "-3.00", "-1.00", "-2.00")
+        } else {
+            ("100.00", "18.00", "121.00", "3.00", "1.00", "2.00")
+        };
         for (field, value) in [
             ("record_type", "purchase"),
             ("parity", "partial"),
@@ -149,18 +164,18 @@ impl Fixture {
             ("provider", "P0001"),
             ("ruc", "20123456789"),
             ("provider_name", "Proveedor Demo"),
-            ("document_type", "01"),
-            ("document_number", "F001-1"),
+            ("document_type", document_type),
+            ("document_number", document_number),
             ("document_date", "2025-02-15"),
-            ("taxable_base", "100.00"),
+            ("taxable_base", base),
             ("igv_rate", "18"),
-            ("igv_amount", "18.00"),
+            ("igv_amount", igv),
             ("isc_amount", "0.00"),
             ("perception_amount", "0.00"),
-            ("total_amount", "121.00"),
-            ("other_taxes_amount", "3.00"),
-            ("icbper_amount", "1.00"),
-            ("other_tax_amount", "2.00"),
+            ("total_amount", total),
+            ("other_taxes_amount", other_taxes),
+            ("icbper_amount", icbper),
+            ("other_tax_amount", other_tax),
         ] {
             let index = PURCHASE_HEADERS
                 .iter()
@@ -213,7 +228,7 @@ fn assert_success(result: &Output) {
 
 #[test]
 fn emits_ple_83_with_separate_icbper_and_other_tax_fields() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new("01");
     let result = fixture.emit("8.3", "GENERAL");
     assert_success(&result);
 
@@ -229,4 +244,29 @@ fn emits_ple_83_with_separate_icbper_and_other_tax_fields() {
     assert_eq!(fields[14], "1.00");
     assert_eq!(fields[15], "2.00");
     assert_eq!(fields[16], "121.00");
+}
+
+#[test]
+fn emits_supported_ple_83_credit_note_with_reference_fields() {
+    let fixture = Fixture::new("87");
+    let result = fixture.emit("8.3", "GENERAL");
+    assert_success(&result);
+
+    let path = String::from_utf8_lossy(&result.stdout)
+        .lines()
+        .next()
+        .expect("CTCPL534 prints the PLE path")
+        .to_owned();
+    let text = fs::read_to_string(path).unwrap();
+    let record = text.trim_end().strip_suffix('|').unwrap();
+    let fields = record.split('|').collect::<Vec<_>>();
+    assert_eq!(fields.len(), 32);
+    assert_eq!(fields[5], "87");
+    assert_eq!(fields[14], "-1.00");
+    assert_eq!(fields[15], "-2.00");
+    assert_eq!(fields[16], "-121.00");
+    assert_eq!(fields[19], "10/02/2025");
+    assert_eq!(fields[20], "01");
+    assert_eq!(fields[21], "F001");
+    assert_eq!(fields[22], "9");
 }
