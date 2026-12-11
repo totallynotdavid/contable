@@ -2963,8 +2963,10 @@ is optional; when supplied, the generator repeats it across the voucher rows so
 registration stores it as the header glosa. `memo` remains the bank-line glosa.
 Use `AUTO` with `registrar-auto`, or supply a voucher number for manual
 registration. Each concept names a one-digit CBC/CBD detail sequence and a
-positive `amount_mn`. It may also include native journal columns for its
-document references, annex, cost center, area, or payment method. The selected
+positive `amount_mn`. Bank-line and concept `memo` values are limited to 30
+characters, matching the detail glosa limit in manual §5.1 (p.103). A concept
+may also include native journal columns for its document references, annex,
+cost center, area, or payment method. The selected
 bank subjournal must exist in Tables 02 and 42. The bank ledger account must be
 configured for Table 15.
 The generator writes the bank line first, then the concept lines. Entry

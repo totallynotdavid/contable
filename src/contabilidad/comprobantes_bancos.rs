@@ -201,6 +201,7 @@ pub fn generar(
     {
         return Err("voucher_description must contain at most 40 characters".into());
     }
+    validate_detail_glosa(&receipt["memo"], "bank movement glosa")?;
     let date = receipt["date"].as_str();
     let voucher = receipt["voucher"].as_str();
     let bank_code = receipt["bank_account"].as_str();
@@ -375,6 +376,9 @@ pub fn generar(
             .into());
         }
         let concept = record_values(&concept_headers, concept_row);
+        if let Some(memo) = concept.get("memo") {
+            validate_detail_glosa(memo, "bank concept glosa")?;
+        }
         let line = selected_lines
             .get(&concept["movement_sequence"])
             .ok_or_else(|| {
@@ -522,6 +526,13 @@ pub fn generar(
         writer.write_record(&row)?;
     }
     out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
+fn validate_detail_glosa(value: &str, label: &str) -> Result<(), Box<dyn Error>> {
+    if value.chars().count() > 30 {
+        return Err(format!("{label} must contain at most 30 characters").into());
+    }
     Ok(())
 }
 
