@@ -154,6 +154,7 @@ pub fn generar(
         journal_path,
         header.clone(),
         details,
+        "ctmovi38",
         general_tables_path,
         general_settings_path,
         conversion_rate,

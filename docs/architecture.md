@@ -374,6 +374,15 @@ other-tax amounts post to selected accounts and CTREGC27 reports their sum as
 `other_taxes_amount`. The recovered form has no cash-purchase
 detraction fields. Mixed document sides, exact tax and conversion parity, and
 legacy output remain unverified.
+[ctmovi07.rs](../src/contabilidad/ctmovi07.rs) accepts a selected purchase
+order, its warehouse receipts, and valued item lines as CSV. It checks the
+order status, provider, and currency, rejects receipts from other orders, and
+passes detail rows through the purchase generator in
+[ctmovi09.rs](../src/contabilidad/ctmovi09.rs). The journal records order,
+receipt, and item keys to prevent reposting and stores the source item values
+for traceability. The legacy manual marks §5.10.1 as out of use; warehouse
+DBF mapping, item-account selection, and populated voucher parity remain
+unverified.
 [ctmovi38.rs](../src/contabilidad/ctmovi38.rs) ports the active §5.10.3
 warehouse-entry accounting path. It filters selected warehouse PE item rows by
 supplier and inclusive PE-date range, then delegates purchase, tax, account,

@@ -1077,6 +1077,53 @@ purchase header supports the same optional M/V/C/F conversion fields, rate
 CSV, and Table 28/29 catalog as CTMOVI09. The catalog is optional when no
 tax-rate codes are supplied.
 
+## Account for purchases linked to orders
+
+Prepare the journal with source-order columns, then select receipts and items
+for one purchase order:
+
+```sh
+contable ctmovi07 preparar-journal journal.csv > journal-orders.csv
+contable ctmovi07 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv journal-orders.csv \
+  purchase-header.csv orders.csv warehouse-receipts.csv order-lines.csv \
+  selected-receipts.csv 001 000014 rates.csv general-tables.csv \
+  --system-settings CTG.csv > voucher.csv
+contable comprobantes registrar-auto periods.csv states.csv \
+  journal-orders.csv voucher.csv accounts.csv numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv subjournals.csv \
+  centers.csv annexes.csv document-types.csv
+```
+
+The order catalog uses `company,number,type,status,currency,provider`. The
+`status` value maps `OC_CSITORD`; status `7` is rejected as annulled. The
+receipt catalog uses `warehouse,receipt_type,receipt_number,order_company,
+order_number,receipt_date,currency`, mapped from the recovered C5 fields. The
+selected-receipts file uses `warehouse,receipt_type,receipt_number`.
+
+The order-line file starts with `warehouse`, `receipt_type`,
+`receipt_number`, `item`, `inventory_code`, `description`, `quantity`,
+`unit_price`, and `currency`. It then uses the purchase-detail columns in
+[`DETAIL_HEADERS`](../src/contabilidad/ctmovi09.rs:85), including `account`,
+`side`, and `amount`.
+
+`amount` maps C6VALTOT. The `account` and `side` columns carry the resolved
+purchase-account mapping. The generator requires the order provider and
+currency to match the purchase header. Each selected receipt must belong to
+that order and use its currency. Each selected receipt item is recorded in
+`source_order_company`, `source_order_number`, `source_receipt_warehouse`,
+`source_receipt_type`, `source_receipt_number`, and `source_receipt_item`.
+Matched voucher lines also keep the source inventory code, description,
+quantity, unit price, amount, and currency. A source item already in the
+journal cannot be posted again.
+
+The manual labels §5.10.1 “En desuso.” It does not document the warehouse CSV
+layout or item-account mapping. The recovered form rejects order status `7`
+and checks order currency. The Rust command also requires the provider to match
+the purchase header. Populated legacy posting results and exact voucher parity
+remain unverified.
+
 ## Account for warehouse entry parts
 
 CTMOVI38 accounts for selected warehouse purchase-entry parts (§5.10.3). Export
