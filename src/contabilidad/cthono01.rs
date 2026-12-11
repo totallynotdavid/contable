@@ -37,7 +37,7 @@ const OUTPUT_HEADERS: [&str; 28] = [
     "HO_FORMSUS",
 ];
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 enum Role {
     Principal,
     FourthCategory,
@@ -181,8 +181,14 @@ fn read_table54(path: &Path, accounts: &HashSet<String>) -> Result<Table54, Box<
             )
             .into());
         }
-        if table54.accounts.insert(value.to_owned(), role).is_some() {
-            return Err(format!("Table 54 has duplicate honorarios account {value}").into());
+        if let Some(existing) = table54.accounts.get(value) {
+            if *existing != role {
+                return Err(
+                    format!("Table 54 assigns account {value} to conflicting roles").into(),
+                );
+            }
+        } else {
+            table54.accounts.insert(value.to_owned(), role);
         }
     }
 
