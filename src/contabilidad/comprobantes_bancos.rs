@@ -330,7 +330,7 @@ pub fn generar(
     if journal_columns.contains("mn_amount") || journal_columns.contains("us_amount") {
         return Err("journal cannot use reserved bimonetary amount columns".into());
     }
-    if has_voucher_description && journal_columns.contains("voucher_description") {
+    if journal_columns.contains("voucher_description") {
         return Err("voucher_description is reserved for voucher header metadata".into());
     }
     let mut receipt_native_columns = journal_columns.clone();
