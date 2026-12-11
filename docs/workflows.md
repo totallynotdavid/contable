@@ -933,8 +933,11 @@ account,side,amount,annex,cost_center,area,due_date,reference_annex,document_typ
 `voucher` may be `AUTO` for automatic numbering. The payable account selects
 MN or US currency from `purchase-accounts.csv`. The supplier must exist in the
 P annex. A named supplier takes its name and RUC from that annex; the generic
-supplier needs `provider_name` and an eleven-digit `ruc`. The document type and
-subjournal must appear in their purchase catalogs and in Tables 06 and 02.
+supplier needs `provider_name` and an eleven-character `ruc` value. Enter an
+RUC as eleven digits or a DNI as three leading spaces followed by eight
+digits; the `000`-prefixed DNI form shown in §5.3 is also accepted. The
+document type and subjournal must appear in their purchase catalogs and in
+Tables 06 and 02.
 The §5.3 purchase-provision workflow emits the IGV line on the configured
 document side, an ISC line when its amount is positive, the payable line on the
 opposite side, and the supplied detail lines. The detail amounts must sum to

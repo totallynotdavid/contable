@@ -573,9 +573,11 @@ fn generar_modo_con_entradas(
     }
     let (provider_name, ruc) = if provider.as_str() == generic_supplier.as_str() {
         let name = header["provider_name"].trim();
-        let ruc = header["ruc"].trim();
-        if name.is_empty() || !valid_ruc(ruc) {
-            return Err("generic supplier requires a name and an eleven-digit RUC".into());
+        let ruc = header["ruc"].trim_end();
+        if name.is_empty() || !valid_provider_document(ruc) {
+            return Err(
+                "generic supplier requires a name and an eleven-character RUC or DNI".into(),
+            );
         }
         (name.to_owned(), ruc.to_owned())
     } else {
@@ -593,8 +595,8 @@ fn generar_modo_con_entradas(
         }
         (annex_name.clone(), annex_ruc)
     };
-    if !valid_ruc(&ruc) {
-        return Err("provider RUC must contain eleven digits".into());
+    if !valid_provider_document(&ruc) {
+        return Err("provider RUC or DNI must contain eleven characters".into());
     }
 
     let payable = account_settings
@@ -1488,8 +1490,12 @@ fn load_annex_field(data: &[u8], field: &str) -> Result<HashMap<String, String>,
     Ok(fields)
 }
 
-fn valid_ruc(value: &str) -> bool {
-    value.len() == 11 && value.bytes().all(|byte| byte.is_ascii_digit())
+fn valid_provider_document(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    (bytes.len() == 11 && bytes.iter().all(u8::is_ascii_digit))
+        || (bytes.len() == 11
+            && bytes[..3] == [b' '; 3]
+            && bytes[3..].iter().all(u8::is_ascii_digit))
 }
 
 fn positive_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
