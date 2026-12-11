@@ -50,31 +50,46 @@
 ]
 #v(5pt)
 #block(fill: rgb("#fff1c2"), inset: 7pt)[
-  *Revisión parcial.* Incluye las bases gravadas y los tributos con campo
-  equivalente en PLE 14.2. Rechaza descuentos, exportaciones, operaciones
-  exoneradas o inafectas, ISC y bases de arroz. Las filas del archivo mensual
-  salen con estado 1; el origen no tiene un indicador de anulación verificado,
-  así que compruebe que no haya comprobantes anulados antes de usar el TXT.
-  No incluye la opción de régimen RER. El indicador de pago con medios de pago
-  queda vacío porque el archivo fuente no aporta ese dato. La paridad de
-  cálculo o presentación con CONCAR no está verificada.
+  *Revisión parcial.* Incluye facturas 01 y recibos 03, además de notas de
+  crédito 07 del mismo periodo que ajustan base gravada e IGV y tienen una
+  referencia 01 o 03. Rechaza notas de crédito de periodos anteriores porque
+  PLE 14.2 no tiene campos de descuento. También rechaza exportaciones,
+  operaciones exoneradas o inafectas, descuentos, ISC y bases de arroz. Las
+  filas del archivo mensual salen con estado 1; el origen no tiene un indicador
+  de anulación verificado, así que compruebe que no haya comprobantes anulados
+  antes de usar el TXT. No incluye la opción de régimen RER. El indicador de
+  pago con medios de pago queda vacío porque el archivo fuente no aporta ese
+  dato. La paridad de cálculo o presentación con CONCAR no está verificada.
 ]
 #v(5pt)
 #if detail-rows.len() == 0 {
   align(center)[No hay comprobantes compatibles para el periodo seleccionado.]
 } else {
   table(
-    columns: (0.7fr, 0.8fr, 0.35fr, 0.55fr, 0.75fr, 0.45fr, 0.55fr, 0.35fr, 1.2fr, 0.8fr, 0.7fr, 0.7fr, 0.8fr, 0.35fr),
-    align: (left, left, center, left, left, center, right, left, left, right, right, right, right, center),
+    columns: (
+      0.7fr, 0.8fr, 0.35fr, 0.55fr, 0.75fr, 1.2fr, 0.45fr, 0.55fr,
+      0.35fr, 1.2fr, 0.8fr, 0.7fr, 0.7fr, 0.8fr, 0.35fr,
+    ),
+    align: (
+      left, left, center, left, left, left, center, right, left, left,
+      right, right, right, right, center,
+    ),
     stroke: none,
     table.header(repeat: true,
-      [*Periodo*], [*Emisión*], [*Tipo*], [*Serie*], [*Número*], [*Moneda*],
-      [*T/C*], [*Tipo ID*], [*Cliente*], [*Base gravada*], [*IGV*], [*ICBPER*],
+      [*Periodo*], [*Emisión*], [*Tipo*], [*Serie*], [*Número*],
+      [*Documento ref.*], [*Moneda*], [*T/C*], [*Tipo ID*], [*Cliente*],
+      [*Base gravada*], [*IGV*], [*ICBPER*],
       [*Otros tributos*], [*Estado*],
     ),
     ..detail-rows.map(row => (
-      row.at(0), row.at(3), row.at(5), row.at(6), row.at(7), row.at(17), row.at(18),
-      row.at(9) + " " + row.at(10), row.at(11), row.at(12), row.at(13), row.at(14),
+      row.at(0), row.at(3), row.at(5), row.at(6), row.at(7),
+      if row.at(19) == "" {
+        ""
+      } else {
+        row.at(19) + " " + row.at(20) + " " + row.at(21) + "-" + row.at(22)
+      },
+      row.at(17), row.at(18), row.at(9) + " " + row.at(10), row.at(11),
+      row.at(12), row.at(13), row.at(14),
       row.at(15), row.at(25),
     )).flatten(),
   )

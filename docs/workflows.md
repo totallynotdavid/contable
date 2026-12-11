@@ -2632,7 +2632,18 @@ existing output directory. It refuses to overwrite either file.
 
 This slice accepts MN and US invoice type `01` and sales-receipt type `03` rows
 when the archive has an eight-digit DNI or eleven-digit RUC and a customer
-name. It maps CTREGV11 taxable, export, and unaffected amounts to the
+name. It also accepts type `07` credit notes that reference type `01` or `03`
+documents and adjust only taxable base and IGV. The archive must store those
+amounts and the total as negative values. A credit note needs its reference
+date, type, series, and number. When the referenced document date is in the
+selected month, the exporter places the negative base and IGV in fields 14 and
+16. When the referenced date is earlier, it places them in discount fields 15
+and 17. The 14.2 simplified command supports same-period credit notes; it
+rejects earlier-period notes because that format has no discount fields.
+Credit-note export, exempt, unaffected, discount, ISC, ICBPER, and other-tax
+amounts are not supported by this slice.
+
+The exporter maps CTREGV11 taxable, export, and unaffected amounts to the
 corresponding PLE fields. Since CTREGV11 combines `EXONERADA` and `INAFECTA` in
 `VT_*INAF`, this generator cannot distinguish or separately map those source
 categories. It emits
@@ -2646,11 +2657,12 @@ Base archive rows accept an eight-digit DNI or an eleven-digit RUC in `VT_RUC`.
 For a DNI, the exporter trims the three leading spaces used in the sales
 archive and writes identity type `1`; for an RUC, it writes identity type `6`
 ([SUNAT identity catalog](https://www.sunat.gob.pe/legislacion/superin/2021/anexo-026-2021.pdf)).
-The stored total must equal the three bases minus that discount plus the mapped
-taxes. The base tie-out follows CTREGV11 generation, which classifies voucher
-detail as `AFEC`, `EXPO`, and `INAF` and checks those amounts against the stored
-sales base. Discount allocation and sign parity with legacy output remain
-unverified. It also emits selected-month CTCPL510 state-8 and state-9 records.
+For invoice and sales-receipt rows, the stored total must equal the three bases
+minus that discount plus the mapped taxes. The base tie-out follows CTREGV11
+generation: it classifies voucher detail as `AFEC`, `EXPO`, and `INAF`, then
+checks those amounts against the stored sales base. Discount allocation and
+sign parity with legacy output remain unverified. It also emits selected-month
+CTCPL510 state-8 and state-9 records.
 MN additions use rate `1.000`; USD additions use the stored positive rate,
 normalized to the PLE `#.###` format. Rates that cannot be represented in that
 format are rejected.
@@ -2661,10 +2673,14 @@ match. State 8/9 records must use a period before the report month, as required
 by the PLE 14.1 schema. Other document and tax categories and exact legacy field
 mapping remain unverified. The field layout follows the current
 35-field schema from [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
+SUNAT requires credit-note amounts to be negative and the original document to
+be referenced. Its [SUNAT guidance](https://emprender.sunat.gob.pe/node/151)
+describes the same-period and prior-period field rules.
 The installed module is labelled PLE 5.2 in the recovered menu; exact version
 and legacy mapping remain unverified. The manual documents text output and
 requires the monthly sales archive first (§7.6.5.2, pp.288–289). The Typst
-report reviews the CSV copy; it does not alter the official PLE file.
+report reviews the CSV copy, including credit-note references and separate base
+and IGV discounts; it does not alter the official PLE file.
 
 Generate the supported subset of the simplified PLE 14.2 sales-book file with
 CTCPL514:
@@ -2684,9 +2700,12 @@ the 26 declared 14.2 fields to the PLE text file and a same-field CSV review
 copy. It supports MN and US records whose taxable base, IGV, ICBPER, other
 taxes, and total map directly to 14.2. It rejects records with export sales,
 discounts, exempt or unaffected sales, ISC, or rice tax values because 14.2
-has no corresponding fields. The base archive path still accepts invoice type
-`01`; selected-month CTCPL510 state-8 and state-9 additions are accepted only
-when their values fit the same field set. Base archive rows are written with
+has no corresponding fields. The base archive path accepts invoice type `01`,
+sales-receipt type `03` and same-period credit-note type `07` when it references
+type `01` or `03` and only adjusts taxable base and IGV. It rejects earlier
+credit-note references because that format has no discount fields.
+Selected-month CTCPL510 state-8 and state-9 additions are accepted only when
+their values fit the same field set. Base archive rows are written with
 state 1 because the source has no verified annulment flag; check that no
 annulled document is present before using the text file. The payment-method
 indicator stays blank because the source archive does not expose a verified
@@ -2694,8 +2713,9 @@ value for it. It uses CUO and entry number values from the supplied voucher map
 and does not generate RER-specific sequences.
 The field layout follows [SUNAT RS 108-2020, PLE 14.2]
 (https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf). Exact
-legacy mapping and output parity remain unverified. The Typst report labels
-this slice partial and does not alter the official PLE file.
+legacy mapping and output parity remain unverified. The Typst report shows the
+supported reference fields, labels this slice partial, and does not alter the
+official PLE file.
 
 Maintain voucher-number counters against the same catalog:
 
