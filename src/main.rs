@@ -7662,6 +7662,34 @@ fn main() {
             Path::new(&args[7]),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "cthono02" && args[2] == "listar" {
+        contabilidad::cthono02::listar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "cthono02" && args[2] == "consultar" {
+        contabilidad::cthono02::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11 && args[1] == "cthono02" && args[2] == "modificar" {
+        contabilidad::cthono02::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            Path::new(&args[10]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 10 && args[1] == "ctmovi10" && args[2] == "generar" {
         contabilidad::ctmovi10::generar(
             Path::new(&args[3]),
@@ -10047,6 +10075,9 @@ fn main() {
         );
         eprintln!(
             "       contable cthono01 generar YYYYMM TABLE_GENERAL.csv ACCOUNTS.csv ANNEXES.csv JOURNAL.csv"
+        );
+        eprintln!(
+            "       contable cthono02 listar ARCHIVE.csv YYYYMM MN|US | consultar ARCHIVE.csv DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER | modificar ARCHIVE.csv YYYYMM MN|US DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER ENTRY.csv"
         );
         eprintln!(
             "       contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"

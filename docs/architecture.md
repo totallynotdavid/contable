@@ -1845,6 +1845,11 @@ fields take the last matching row. It uses stored MN/US amounts when the
 journal supplies both; otherwise it places the native amount in its currency
 field. Series splitting, net and other amounts, percentage mapping, row order,
 and exact archive parity remain unverified.
+[cthono02.rs](../src/contabilidad/cthono02.rs) lists and looks up archive rows
+using the recovered document key and lets the user edit fields exposed by the
+CTHONO03 form. It preserves voucher metadata, the unselected currency, and
+unmodeled columns. Legacy validation and exact archive parity remain
+unverified.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
 monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
 and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
