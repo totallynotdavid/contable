@@ -1,4 +1,4 @@
-use crate::vouchers::{cents, column, journal_row_is_deleted, money};
+use crate::vouchers::{cents, column, deleted, journal_row_is_deleted, money};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,
@@ -338,9 +338,15 @@ fn load_accounts(path: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let annex_type = column(&headers, "annex_type")?;
     let reference_annex_type = column(&headers, "reference_annex_type")?;
     let requires_cost_center = column(&headers, "requires_cost_center")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
     for row in reader.records() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         let account_code = row[code].to_owned();
         let account = Account {
             name: row[name].to_owned(),

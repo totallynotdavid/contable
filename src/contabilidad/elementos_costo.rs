@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{centros_costo, plan_de_cuentas},
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    vouchers::{cents, column, deleted, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -118,6 +118,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let cost_center = column(&headers, "requires_cost_center")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let debit_destination = headers
         .iter()
         .position(|header| header == "debit_destination");
@@ -127,6 +128,11 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let mut accounts = HashMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         let account_code = row[code].to_owned();
         let account = Account {
             name: row[name].to_owned(),
