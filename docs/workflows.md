@@ -2277,9 +2277,12 @@ number because CTREGC27 does not preserve that field; CTCPL530 supplies it for
 correction rows.
 
 `purchase-ple-metadata.csv` makes archive fields that CTREGC27 does not store
-explicit. Its header is
-`voucher_date,subjournal,voucher,provider,document_type,document_number,currency,entry_number,base_field,state,exchange_rate,payment_method_indicator,dua_year`.
-Each selected archive row needs one matching record. `base_field` is `14`,
+explicit. Its columns, in order, are `voucher_date`, `subjournal`, `voucher`,
+`provider`, `document_type`, `document_number`, `currency`, `entry_number`,
+`base_field`, `state`, `exchange_rate`, `payment_method_indicator`, `dua_year`,
+`reference_date`, `reference_type`, `reference_series`,
+`reference_customs_office`, and `reference_number`. Each selected archive row
+needs one matching record. `base_field` is `14`,
 `16`, or `18` from SUNAT's Format 8.1 schema. `state` is `0`, `1`, `6`, or `7`
 and must match the document date and registration period. `entry_number` is the
 document-specific field 3 value and must be unique with its period and CUO.
@@ -2287,17 +2290,22 @@ document-specific field 3 value and must be unique with its period and CUO.
 stored rate. `payment_method_indicator` is blank or `1`. For document types 50
 and 52, `dua_year` supplies the DUA/DSI issue year; the series in
 `document_number` supplies the customs-office code. Other document types leave
-`dua_year` blank. The prior 12-column metadata schema remains valid for
-non-DUA/DSI rows.
+`dua_year` blank. For credit/debit notes, `reference_date`, `reference_type`,
+`reference_series`, and `reference_number` supply the referenced document;
+`reference_customs_office` applies when that reference type is 50 or 52. Leave
+unneeded values blank. The prior 12-column and 13-column metadata schemas
+remain valid for rows without note references.
 
 The generator maps MN to PEN and US to USD, uses the stored purchase base, IGV,
 unaffected value, ISC, total, and detraction fields, and rejects records whose
 stored total does not match those mapped fields. Ordinary archive rows must
 identify an RUC supplier and use a `SERIES-NUMBER` document number. DUA/DSI
 rows require the customs-office series and explicit issue year in the PLE
-metadata. Perceptions, credit/debit notes, and other values the monthly archive
-cannot map remain unsupported. CTCPL530 additions carry the three
-taxable-base/IGV pairs and reference details and are emitted with state `9`.
+metadata. Credit/debit note rows require the reference fields above. The archive
+amounts are copied as stored; this path does not derive note amounts. Perceptions
+and other values the monthly archive cannot map remain unsupported. CTCPL530
+additions carry the three taxable-base/IGV pairs and reference details and are
+emitted with state `9`.
 
 This is a partial generator based on the 42-field structure in [SUNAT RS
 108-2020, Anexo IV, Format 8.1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
