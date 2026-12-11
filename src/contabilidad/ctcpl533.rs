@@ -59,8 +59,29 @@ const METADATA_COLUMNS: [&str; 18] = [
     "reference_customs_office",
     "reference_number",
 ];
+const CLASSIFIED_METADATA_COLUMNS: [&str; 19] = [
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "provider",
+    "document_type",
+    "document_number",
+    "currency",
+    "entry_number",
+    "base_field",
+    "state",
+    "exchange_rate",
+    "payment_method_indicator",
+    "dua_year",
+    "reference_date",
+    "reference_type",
+    "reference_series",
+    "reference_customs_office",
+    "reference_number",
+    "goods_service_type",
+];
 
-const PLE_COLUMNS: [&str; 42] = [
+pub(crate) const PLE_COLUMNS: [&str; 42] = [
     "period",
     "cuo",
     "entry_number",
@@ -106,7 +127,7 @@ const PLE_COLUMNS: [&str; 42] = [
 ];
 
 type PurchaseKey = (String, String, String, String, String, String, String);
-type PLERecord = Vec<String>;
+pub(crate) type PLERecord = Vec<String>;
 
 struct Metadata {
     entry_number: String,
@@ -120,6 +141,7 @@ struct Metadata {
     reference_series: String,
     reference_customs_office: String,
     reference_number: String,
+    goods_service_type: String,
 }
 
 pub fn emitir(
@@ -133,10 +155,6 @@ pub fn emitir(
     output_dir: &Path,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    validar_periodo(month)?;
-    if !matches!(currency, "MN" | "US") {
-        return Err("currency must be MN or US".into());
-    }
     if company_ruc.len() != 11 || !company_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("company RUC must contain 11 digits".into());
     }
@@ -144,6 +162,41 @@ pub fn emitir(
         return Err("output directory does not exist".into());
     }
 
+    let records = build_records(
+        purchase_register,
+        additions,
+        voucher_map,
+        metadata_path,
+        month,
+        currency,
+        false,
+    )?;
+    let text = ple_text(&records)?;
+    let review = review_csv(&records)?;
+    let period = month.replace('-', "");
+    let information = if records.is_empty() { "0" } else { "1" };
+    let stem = format!("LE{company_ruc}{period}00080100001{information}11");
+    let text_path = output_dir.join(format!("{stem}.TXT"));
+    let review_path = output_dir.join(format!("{stem}-review.csv"));
+    write_output_pair(&text_path, &text, &review_path, &review)?;
+    writeln!(out, "{}", text_path.display())?;
+    writeln!(out, "{}", review_path.display())?;
+    Ok(())
+}
+
+pub(crate) fn build_records(
+    purchase_register: &Path,
+    additions: &Path,
+    voucher_map: &Path,
+    metadata_path: &Path,
+    month: &str,
+    currency: &str,
+    require_separate_other_tax_fields: bool,
+) -> Result<Vec<PLERecord>, Box<dyn Error>> {
+    validar_periodo(month)?;
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
     let references = ctple::load_voucher_references(&fs::read(voucher_map)?)?;
     let mut metadata = leer_metadata(metadata_path, month, currency)?;
     let archive = ctregc22::leer(purchase_register)?;
@@ -154,6 +207,15 @@ pub fn emitir(
             continue;
         }
         let row_number = index + 2;
+        if require_separate_other_tax_fields && !archive.has_separate_other_tax_fields {
+            let combined = parse_amount(&row[ctregc22::OTHER_TAXES_AMOUNT], "other taxes")?;
+            if combined != 0 {
+                return Err(format!(
+                    "purchase archive row {row_number} has combined ICBPER/other-tax amounts; regenerate it with the current CTREGC27 schema before PLE 8.3"
+                )
+                .into());
+            }
+        }
         let key = purchase_key(row);
         let detail = metadata.remove(&key).ok_or_else(|| {
             format!("purchase archive row {row_number} has no matching PLE metadata row")
@@ -171,7 +233,13 @@ pub fn emitir(
                 )
             })?;
         records.push(record_from_archive(
-            row, &detail, reference, month, currency, row_number,
+            row,
+            &detail,
+            reference,
+            month,
+            currency,
+            row_number,
+            archive.has_separate_other_tax_fields,
         )?);
     }
 
@@ -191,17 +259,7 @@ pub fn emitir(
     )?);
 
     validar_claves_unicas(&records)?;
-    let text = ple_text(&records)?;
-    let review = review_csv(&records)?;
-    let period = month.replace('-', "");
-    let information = if records.is_empty() { "0" } else { "1" };
-    let stem = format!("LE{company_ruc}{period}00080100001{information}11");
-    let text_path = output_dir.join(format!("{stem}.TXT"));
-    let review_path = output_dir.join(format!("{stem}-review.csv"));
-    write_output_pair(&text_path, &text, &review_path, &review)?;
-    writeln!(out, "{}", text_path.display())?;
-    writeln!(out, "{}", review_path.display())?;
-    Ok(())
+    Ok(records)
 }
 
 fn leer_metadata(
@@ -211,9 +269,9 @@ fn leer_metadata(
 ) -> Result<HashMap<PurchaseKey, Metadata>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    let has_dua_year =
-        headers.iter().eq(DUA_METADATA_COLUMNS) || headers.iter().eq(METADATA_COLUMNS);
-    let has_references = headers.iter().eq(METADATA_COLUMNS);
+    let has_classification = headers.iter().eq(CLASSIFIED_METADATA_COLUMNS);
+    let has_references = headers.iter().eq(METADATA_COLUMNS) || has_classification;
+    let has_dua_year = headers.iter().eq(DUA_METADATA_COLUMNS) || has_references;
     if !has_dua_year && !headers.iter().eq(LEGACY_METADATA_COLUMNS) {
         return Err(format!(
             "PLE metadata columns must be {}",
@@ -317,7 +375,22 @@ fn leer_metadata(
             } else {
                 String::new()
             },
+            goods_service_type: if has_classification {
+                record[18].to_owned()
+            } else {
+                String::new()
+            },
         };
+        if !matches!(
+            value.goods_service_type.as_str(),
+            "" | "-" | "1" | "2" | "3" | "4" | "5"
+        ) {
+            return Err(format!(
+                "PLE metadata row {} goods_service_type must be blank or 1 through 5",
+                index + 2
+            )
+            .into());
+        }
         if rows.insert(key, value).is_some() {
             return Err(format!("PLE metadata row {} duplicates a purchase key", index + 2).into());
         }
@@ -332,6 +405,7 @@ fn record_from_archive(
     month: &str,
     currency: &str,
     row_number: usize,
+    has_separate_other_tax_fields: bool,
 ) -> Result<PLERecord, Box<dyn Error>> {
     let fail = |error: Box<dyn Error>| -> Box<dyn Error> {
         format!("purchase archive row {row_number}: {error}").into()
@@ -376,16 +450,37 @@ fn record_from_archive(
         parse_amount(&row[ctregc22::UNAFFECTED_BASE], "unaffected base").map_err(fail)?;
     let isc = parse_amount(&row[ctregc22::ISC_AMOUNT], "ISC").map_err(fail)?;
     let perception = parse_amount(&row[ctregc22::PERCEPTION_AMOUNT], "perception").map_err(fail)?;
+    let other_taxes =
+        parse_amount(&row[ctregc22::OTHER_TAXES_AMOUNT], "other taxes").map_err(fail)?;
+    let (icbper, other_tax) = if has_separate_other_tax_fields {
+        (
+            parse_amount(&row[ctregc22::ICBPER_AMOUNT], "ICBPER").map_err(fail)?,
+            parse_amount(&row[ctregc22::OTHER_TAX_AMOUNT], "other tax").map_err(fail)?,
+        )
+    } else {
+        (0, other_taxes)
+    };
     let total = parse_amount(&row[ctregc22::TOTAL_AMOUNT], "total").map_err(fail)?;
     if perception != 0 {
         return Err(fail(
             "perception has no verified PLE 8.1 field mapping".into(),
         ));
     }
+    if other_taxes
+        != icbper
+            .checked_add(other_tax)
+            .ok_or_else(|| fail("other tax overflow".into()))?
+    {
+        return Err(fail(
+            "purchase archive other-tax total does not match its separate ICBPER and other-tax amounts".into(),
+        ));
+    }
     let expected = taxable
         .checked_add(igv)
         .and_then(|value| value.checked_add(unaffected))
         .and_then(|value| value.checked_add(isc))
+        .and_then(|value| value.checked_add(icbper))
+        .and_then(|value| value.checked_add(other_tax))
         .ok_or_else(|| fail("purchase total overflow".into()))?;
     if total != expected {
         return Err(fail(
@@ -423,6 +518,8 @@ fn record_from_archive(
     record[metadata.base_field + 1] = money(igv);
     record[19] = money(unaffected);
     record[20] = money(isc);
+    record[21] = money(icbper);
+    record[22] = money(other_tax);
     record[23] = money(total);
     record[24] = currency_code(currency).into();
     record[25] = exchange_rate;
@@ -433,6 +530,7 @@ fn record_from_archive(
     record[30] = optional_field(&metadata.reference_number);
     record[31] = optional_ddmmyyyy(&row[ctregc22::DEDUCTION_DATE]).map_err(fail)?;
     record[32] = optional_field(&row[ctregc22::DEDUCTION_NUMBER]);
+    record[34] = optional_field(&metadata.goods_service_type);
     record[40] = metadata.payment_method_indicator.clone();
     record[41] = metadata.state.clone();
     validate_record(&record).map_err(fail)?;

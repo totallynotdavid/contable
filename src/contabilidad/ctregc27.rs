@@ -49,7 +49,7 @@ const JOURNAL_COLUMNS: [&str; 32] = [
     "cash_purchase_perception",
     "cash_purchase_total_paid",
 ];
-pub(crate) const REGISTER_COLUMNS: [&str; 33] = [
+pub(crate) const REGISTER_COLUMNS: [&str; 35] = [
     "record_type",
     "parity",
     "month",
@@ -83,6 +83,8 @@ pub(crate) const REGISTER_COLUMNS: [&str; 33] = [
     "external_service_document_number",
     "pdb_destination",
     "other_taxes_amount",
+    "icbper_amount",
+    "other_tax_amount",
 ];
 const OPTIONAL_JOURNAL_COLUMNS: [&str; 3] = [
     "cash_purchase_icbper_amount",
@@ -182,6 +184,8 @@ struct Compra {
     isc_amount: i128,
     perception_amount: i128,
     other_taxes_amount: i128,
+    icbper_amount: i128,
+    other_tax_amount: i128,
     total_amount: i128,
     reference_annex: String,
     deduction_number: String,
@@ -244,6 +248,8 @@ impl Compra {
             "",
             self.pdb_destination.as_str(),
             money(self.other_taxes_amount).as_str(),
+            money(self.icbper_amount).as_str(),
+            money(self.other_tax_amount).as_str(),
         ])?;
         Ok(())
     }
@@ -262,6 +268,8 @@ struct MontosCompra {
     igv: i128,
     perception: i128,
     other_taxes: i128,
+    icbper: i128,
+    other_tax: i128,
     total: i128,
 }
 
@@ -565,6 +573,8 @@ impl Compra {
             isc_amount: amount_at(row, indexes["purchase_isc_amount"], row_number)?,
             perception_amount: amounts.perception,
             other_taxes_amount: amounts.other_taxes,
+            icbper_amount: amounts.icbper,
+            other_tax_amount: amounts.other_tax,
             total_amount: amounts.total,
             reference_annex: row[indexes["reference_annex"]].to_owned(),
             deduction_number: row[indexes["purchase_deduction_number"]].to_owned(),
@@ -616,6 +626,8 @@ impl MontosCompra {
             igv,
             perception,
             other_taxes,
+            icbper,
+            other_tax,
             total,
         })
     }
@@ -652,6 +664,8 @@ impl MontosCompra {
             igv,
             perception: 0,
             other_taxes: 0,
+            icbper: 0,
+            other_tax: 0,
             total,
         })
     }

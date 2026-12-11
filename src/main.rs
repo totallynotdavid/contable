@@ -3338,6 +3338,25 @@ fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcpl534(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 12 {
+        return Err("usage: contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR".into());
+    }
+    contabilidad::ctcpl534::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        Path::new(&args[11]),
+        io::stdout().lock(),
+    )
+}
+
 fn ejecutar_ctdetr01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 8 || args[2] != "migrar" {
         return Err("usage: contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR".into());
@@ -9338,6 +9357,8 @@ fn main() {
         emitir_ctcpl514_simplificado(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
         emitir_ctcpl533(&args)
+    } else if args.len() >= 3 && args[1] == "ctcpl534" {
+        emitir_ctcpl534(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl535" {
         emitir_ctcpl535(&args)
     } else if args.len() >= 3 && args[1] == "ctplec22" {
@@ -10177,6 +10198,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)"

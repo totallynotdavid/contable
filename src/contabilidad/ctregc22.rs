@@ -34,11 +34,14 @@ pub(crate) const PAYMENT_METHOD: usize = 28;
 pub(crate) const EXTERNAL_PURCHASE: usize = 29;
 pub(crate) const EXTERNAL_SERVICE_DOCUMENT_NUMBER: usize = 30;
 pub(crate) const OTHER_TAXES_AMOUNT: usize = 32;
+pub(crate) const ICBPER_AMOUNT: usize = 33;
+pub(crate) const OTHER_TAX_AMOUNT: usize = 34;
 
 pub(crate) type Row = Vec<String>;
 
 pub(crate) struct Archive {
     pub(crate) rows: Vec<Row>,
+    pub(crate) has_separate_other_tax_fields: bool,
 }
 
 pub fn listar(
@@ -171,6 +174,9 @@ pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
     let current_schema = headers
         .iter()
         .eq(ctregc27::REGISTER_COLUMNS.iter().copied());
+    let previous_schema = headers
+        .iter()
+        .eq(ctregc27::REGISTER_COLUMNS[..33].iter().copied());
     let prior_schema = headers
         .iter()
         .eq(ctregc27::REGISTER_COLUMNS[..32].iter().copied());
@@ -181,7 +187,7 @@ pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
         [..EXTERNAL_SERVICE_DOCUMENT_NUMBER]
         .iter()
         .copied());
-    if !current_schema && !prior_schema && !older_schema && !oldest_schema {
+    if !current_schema && !previous_schema && !prior_schema && !older_schema && !oldest_schema {
         return Err(format!(
             "purchase archive columns must be {}",
             ctregc27::REGISTER_COLUMNS.join(",")
@@ -193,13 +199,7 @@ pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let mut row = record.iter().map(str::to_owned).collect::<Row>();
-        if oldest_schema {
-            row.push(String::new());
-        }
-        if oldest_schema || older_schema {
-            row.push(String::new());
-        }
-        if !current_schema {
+        while row.len() < ctregc27::REGISTER_COLUMNS.len() {
             row.push(String::new());
         }
         if row.len() != ctregc27::REGISTER_COLUMNS.len() {
@@ -218,7 +218,10 @@ pub(crate) fn leer(path: &Path) -> Result<Archive, Box<dyn Error>> {
         }
         rows.push(row);
     }
-    Ok(Archive { rows })
+    Ok(Archive {
+        rows,
+        has_separate_other_tax_fields: current_schema,
+    })
 }
 
 fn seleccionar(
