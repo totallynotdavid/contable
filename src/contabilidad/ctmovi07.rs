@@ -68,14 +68,22 @@ struct ReceiptLine {
     detail: Row,
 }
 
-pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    preparar_journal_para_modulo(path, "CTMOVI07", out)
+}
+
+pub(crate) fn preparar_journal_para_modulo(
+    path: &Path,
+    module_name: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let mut prepared = Vec::new();
     ctmovi09::preparar_journal(path, &mut prepared)?;
     let mut reader = Reader::from_reader(prepared.as_slice());
     let mut headers = reader.headers()?.clone();
     let existing: HashSet<_> = headers.iter().collect();
     if SOURCE_FIELDS.iter().any(|field| existing.contains(field)) {
-        return Err("journal already has CTMOVI07 source-order columns".into());
+        return Err(format!("journal already has {module_name} source-order columns").into());
     }
     let original_len = headers.len();
     for field in SOURCE_FIELDS {
@@ -119,6 +127,59 @@ pub fn generar(
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
     general_settings_path: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    generar_para_modulo(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header_path,
+        orders_path,
+        receipts_path,
+        receipt_lines_path,
+        selected_receipts_path,
+        company,
+        order_number,
+        rates_path,
+        general_tables_path,
+        general_settings_path,
+        "ctmovi07",
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn generar_para_modulo(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    orders_path: &Path,
+    receipts_path: &Path,
+    receipt_lines_path: &Path,
+    selected_receipts_path: &Path,
+    company: &str,
+    order_number: &str,
+    rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
+    module_name: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let company = company.trim();
@@ -149,7 +210,7 @@ pub fn generar(
         &order["currency"],
     )?;
     let lines = read_receipt_lines(receipt_lines_path, &selected, &order["currency"])?;
-    reject_posted_lines(journal_path, company, order_number, &lines)?;
+    reject_posted_lines(journal_path, company, order_number, &lines, module_name)?;
 
     let conversion = comprobantes::conversion::seleccionar(
         &header["conversion_type"],
@@ -178,7 +239,7 @@ pub fn generar(
         journal_path,
         header.clone(),
         details,
-        "ctmovi07",
+        module_name,
         general_tables_path,
         general_settings_path,
         conversion_rate,
@@ -396,6 +457,7 @@ fn reject_posted_lines(
     company: &str,
     order_number: &str,
     lines: &[ReceiptLine],
+    module_name: &str,
 ) -> Result<(), Box<dyn Error>> {
     let mut reader = Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
@@ -406,7 +468,7 @@ fn reject_posted_lines(
                 .iter()
                 .position(|header| header == *field)
                 .ok_or_else(|| {
-                    format!("journal is missing {field}; run ctmovi07 preparar-journal first")
+                    format!("journal is missing {field}; run {module_name} preparar-journal first")
                 })
         })
         .collect::<Result<_, _>>()?;
