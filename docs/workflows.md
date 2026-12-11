@@ -4443,10 +4443,11 @@ contable cthono01 generar 202501 table-54.csv accounts.csv annexes.csv journal.c
 
 Table 54 `SUB` rows select subjournals. `CTP`, `CTR`, and `CTS` rows select
 principal, fourth-category, and solidarity accounts. The output keeps the 28
-legacy `HO_*` columns. `CTP` amounts are accumulated by currency; `CTR` and
-`CTS` fields take the last matching detail row in journal order. Document and
-annex metadata comes from the last CTP row. The archive includes provider
-identity from the selected annex when the journal line contains an annex key.
+legacy `HO_*` columns. `HO_USIMPO` and `HO_MNIMPO` accumulate amounts from all
+three configured account roles by currency. The fourth-category and solidarity
+fields take the last matching detail row in journal order. Document and annex
+metadata comes from the last CTP row. The archive includes provider identity
+from the selected annex when the journal line contains an annex key.
 
 The journal may provide `us_amount` and `mn_amount` to preserve both stored
 currencies. Otherwise, the command places `amount` in the selected `currency`
