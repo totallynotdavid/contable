@@ -1,0 +1,255 @@
+use std::{
+    fs,
+    path::PathBuf,
+    process::{Command, Output},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const PURCHASE_HEADERS: [&str; 33] = [
+    "record_type",
+    "parity",
+    "month",
+    "recalculation",
+    "source",
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "purchase_column",
+    "currency",
+    "provider",
+    "ruc",
+    "provider_name",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "taxable_base",
+    "unaffected_base",
+    "igv_rate",
+    "igv_amount",
+    "isc_amount",
+    "perception_amount",
+    "total_amount",
+    "reference_annex",
+    "deduction_number",
+    "deduction_date",
+    "deduction_amount",
+    "payment_method",
+    "external_purchase",
+    "external_service_document_number",
+    "pdb_destination",
+    "other_taxes_amount",
+];
+
+const LEGACY_METADATA_HEADERS: [&str; 12] = [
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "provider",
+    "document_type",
+    "document_number",
+    "currency",
+    "entry_number",
+    "base_field",
+    "state",
+    "exchange_rate",
+    "payment_method_indicator",
+];
+
+struct Fixture {
+    directory: PathBuf,
+    purchase_register: PathBuf,
+    additions: PathBuf,
+    voucher_map: PathBuf,
+    metadata: PathBuf,
+    output: PathBuf,
+}
+
+impl Fixture {
+    fn new(document_type: &str, document_number: &str) -> Self {
+        let directory = std::env::temp_dir().join(format!(
+            "contable-ctcpl533-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&directory).unwrap();
+        let fixture = Self {
+            purchase_register: directory.join("purchases.csv"),
+            additions: directory.join("additions.csv"),
+            voucher_map: directory.join("voucher-map.csv"),
+            metadata: directory.join("metadata.csv"),
+            output: directory.join("ple"),
+            directory,
+        };
+        fixture.write_purchase(document_type, document_number);
+        fixture.write_empty_additions();
+        fs::write(
+            &fixture.voucher_map,
+            concat!(
+                "subjournal,voucher,cuo,entry_number,sales_reference,purchase_reference,consignment_reference\n",
+                "03,000145,202502-PE1,M001,,,\n",
+            ),
+        )
+        .unwrap();
+        fs::create_dir(&fixture.output).unwrap();
+        fixture
+    }
+
+    fn write_purchase(&self, document_type: &str, document_number: &str) {
+        let mut row = vec![String::new(); PURCHASE_HEADERS.len()];
+        for (field, value) in [
+            ("record_type", "purchase"),
+            ("parity", "partial"),
+            ("month", "2025-02"),
+            ("recalculation", "sin-recalculo"),
+            ("source", "native"),
+            ("voucher_date", "2025-02-20"),
+            ("subjournal", "03"),
+            ("voucher", "000145"),
+            ("purchase_column", "01"),
+            ("currency", "MN"),
+            ("provider", "P0001"),
+            ("ruc", "20123456789"),
+            ("provider_name", "Proveedor Demo"),
+            ("document_type", document_type),
+            ("document_number", document_number),
+            ("document_date", "2025-02-15"),
+            ("taxable_base", "100.00"),
+            ("igv_rate", "18"),
+            ("igv_amount", "18.00"),
+            ("isc_amount", "0.00"),
+            ("perception_amount", "0.00"),
+            ("total_amount", "118.00"),
+            ("other_taxes_amount", "0.00"),
+        ] {
+            let index = PURCHASE_HEADERS
+                .iter()
+                .position(|header| *header == field)
+                .unwrap();
+            row[index] = value.to_owned();
+        }
+        let mut writer = csv::Writer::from_path(&self.purchase_register).unwrap();
+        writer.write_record(PURCHASE_HEADERS).unwrap();
+        writer.write_record(row).unwrap();
+        writer.flush().unwrap();
+    }
+
+    fn write_empty_additions(&self) {
+        let result = Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["ctcpl530", "crear"])
+            .output()
+            .unwrap();
+        assert_success(&result);
+        fs::write(&self.additions, result.stdout).unwrap();
+    }
+
+    fn write_metadata(&self, headers: &[&str], values: &[String]) {
+        let mut writer = csv::Writer::from_path(&self.metadata).unwrap();
+        writer.write_record(headers).unwrap();
+        writer.write_record(values).unwrap();
+        writer.flush().unwrap();
+    }
+
+    fn emit(&self) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["ctcpl533"])
+            .arg(&self.purchase_register)
+            .arg(&self.additions)
+            .arg(&self.voucher_map)
+            .arg(&self.metadata)
+            .args(["2025-02", "MN", "20123456789"])
+            .arg(&self.output)
+            .output()
+            .unwrap()
+    }
+
+    fn ple_text(&self, result: &Output) -> String {
+        let stdout = String::from_utf8_lossy(&result.stdout);
+        let path = stdout.lines().next().expect("CTCPL533 prints the PLE path");
+        fs::read_to_string(path).unwrap()
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+fn assert_success(result: &Output) {
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+fn metadata_values(document_type: &str, document_number: &str) -> Vec<String> {
+    [
+        "2025-02-20",
+        "03",
+        "000145",
+        "P0001",
+        document_type,
+        document_number,
+        "MN",
+        "M001",
+        "14",
+        "1",
+        "",
+        "",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
+}
+
+#[test]
+fn emits_dua_with_explicit_issue_year_from_metadata() {
+    let fixture = Fixture::new("50", "118-123456");
+    let legacy_values = metadata_values("50", "118-123456");
+    fixture.write_metadata(&LEGACY_METADATA_HEADERS, &legacy_values);
+    let missing_year = fixture.emit();
+    assert!(!missing_year.status.success());
+    assert!(String::from_utf8_lossy(&missing_year.stderr).contains("four-digit issue year"));
+
+    let mut headers = LEGACY_METADATA_HEADERS.to_vec();
+    headers.push("dua_year");
+    let mut values = legacy_values.to_vec();
+    values.push("2024".to_owned());
+    fixture.write_metadata(&headers, &values);
+    let result = fixture.emit();
+    assert_success(&result);
+
+    let line = fixture.ple_text(&result);
+    let fields = line
+        .trim_end_matches("|\r\n")
+        .split('|')
+        .collect::<Vec<_>>();
+    assert_eq!(fields.len(), 42);
+    assert_eq!(fields[5], "50");
+    assert_eq!(fields[6], "118");
+    assert_eq!(fields[7], "2024");
+    assert_eq!(fields[8], "123456");
+}
+
+#[test]
+fn accepts_legacy_metadata_for_regular_purchase_documents() {
+    let fixture = Fixture::new("01", "F001-987");
+    let values = metadata_values("01", "F001-987");
+    fixture.write_metadata(&LEGACY_METADATA_HEADERS, &values);
+    let result = fixture.emit();
+    assert_success(&result);
+    let fields = fixture
+        .ple_text(&result)
+        .trim_end_matches("|\r\n")
+        .split('|')
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    assert_eq!(fields[5], "01");
+    assert_eq!(fields[6], "F001");
+    assert_eq!(fields[8], "987");
+}
