@@ -137,6 +137,28 @@ The recovered legacy area-assignment record contains the rubric and area
 codes, so import initializes descriptions from Table 26; edits made only in the
 legacy screen cannot be recovered from those fields.
 
+## Emit CTAREA04 cash-flow movements
+
+Generate the monthly movement workpaper for chart account 104, then render it
+with Typst:
+
+```sh
+contable ctarea04 JOURNAL.csv ACCOUNTS.csv 2025-01 2025-12 MN > ctarea04.csv
+typst compile --root . --input data=../ctarea04.csv \
+  reports/ctarea04.typ ctarea04.pdf
+```
+
+The month range is inclusive. The report filters on the journal's
+`document_date` and selected `MN` or `US` currency. It writes debit, credit,
+monthly net movement, and a running net that starts at the first selected
+month. The Typst report marks the result partial. The recovered report also
+shows a projected quota and classifies ordinary and extraordinary income and
+expense; those formulas and source mappings are not recovered.
+
+The 2023 sample menu assigns CTAREA04 to the area-account summary now exposed
+as CTAREA08. The recovered 2027 menu assigns CTAREA04 to this cash-flow report.
+Use the code mapping from the matching menu version.
+
 ## Emit the cash-flow report
 
 Emit the CTFLUJ03 report as a CSV workpaper, then render it with Typst:

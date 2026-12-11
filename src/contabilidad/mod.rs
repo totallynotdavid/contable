@@ -28,6 +28,7 @@ pub mod ctanre03;
 pub mod ctarea01;
 pub mod ctarea02;
 pub mod ctarea03;
+pub mod ctarea04;
 pub mod ctarea05;
 pub mod ctarea06;
 pub mod ctarea07;
