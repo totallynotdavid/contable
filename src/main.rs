@@ -2750,6 +2750,75 @@ fn emitir_ctpatn01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
+fn ejecutar_tipos_documento(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::tipos_documento;
+
+    let operation = args
+        .get(2)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    match (operation, args.len()) {
+        ("crear", 3) => tipos_documento::crear(io::stdout().lock()),
+        ("importar", 4) => tipos_documento::importar(Path::new(&args[3]), io::stdout().lock()),
+        ("agregar", 9) => {
+            let table = args[5].to_string_lossy();
+            let code = args[6].to_string_lossy();
+            let name = args[7].to_string_lossy();
+            let side = args[8].to_string_lossy();
+            tipos_documento::agregar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                &table,
+                &code,
+                &name,
+                &side,
+                io::stdout().lock(),
+            )
+        }
+        ("modificar", 10) => {
+            let table = args[5].to_string_lossy();
+            let old_code = args[6].to_string_lossy();
+            let new_code = args[7].to_string_lossy();
+            let name = args[8].to_string_lossy();
+            let side = args[9].to_string_lossy();
+            tipos_documento::modificar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                &table,
+                &old_code,
+                &new_code,
+                &name,
+                &side,
+                io::stdout().lock(),
+            )
+        }
+        ("eliminar", 6) => tipos_documento::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        ("consultar", 6) => tipos_documento::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        ("listar", 4..=6) => {
+            let table = args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_else(|| "-".into());
+            let query = args
+                .get(5)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default();
+            tipos_documento::listar(Path::new(&args[3]), &table, &query, io::stdout().lock())
+        }
+        _ => Err(TIPOS_DOCUMENTO_USAGE.into()),
+    }
+}
+
 fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctpatn03::{self, Selection};
 
@@ -5642,6 +5711,7 @@ const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes car
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
+const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";
@@ -9594,6 +9664,8 @@ fn main() {
         .is_some_and(|value| value == "parametros-generales")
     {
         ejecutar_parametros_generales(&args)
+    } else if args.get(1).is_some_and(|value| value == "tipos-documento") {
+        ejecutar_tipos_documento(&args)
     } else if args.len() == 9 && args[1] == "ctarea05" && args[7] == "--accounts" {
         emitir_ctarea05(&args)
     } else if args.len() == 5
@@ -10156,6 +10228,7 @@ fn main() {
         eprintln!(
             "       contable ctarea03 JOURNAL ACCOUNTS AREAS YYYY-MM MN|US [--groups AREA_GROUPS]"
         );
+        eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
         eprintln!("       {PARAMETROS_GENERALES_USAGE}");
