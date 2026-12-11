@@ -352,6 +352,53 @@ pub fn migrar_anexos(
     Ok(())
 }
 
+pub fn migrar_tabla_general(
+    path: &Path,
+    code: &str,
+    data_root: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let rows = read(path)?;
+    let row = company_row(&rows, code)?;
+    if row[9] != "copy" {
+        return Err("general-table migration requires copy mode".into());
+    }
+    let (source_owner, source_path) =
+        dataset_location(&rows, &row[10], "general-tables", data_root)?;
+    let (target_owner, _) = dataset_location(&rows, code, "general-tables", data_root)?;
+    if source_owner == target_owner {
+        return Err("general-table source resolves to the target dataset".into());
+    }
+    let data = fs::read(source_path)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("general-table CSV has empty or duplicate columns".into());
+    }
+    let deleted = crate::vouchers::column(&headers, "_deleted")?;
+    crate::vouchers::column(&headers, "TCOD")?;
+    crate::vouchers::column(&headers, "TCLAVE")?;
+    crate::vouchers::column(&headers, "TDESCRI")?;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "row {}: general-table row has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        crate::vouchers::deleted(&record[deleted])
+            .map_err(|error| format!("row {}: {error}", index + 2))?;
+    }
+    out.write_all(&data)?;
+    Ok(())
+}
+
 fn dataset_location(
     rows: &[Row],
     code: &str,

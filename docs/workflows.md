@@ -708,6 +708,7 @@ mkdir -p ./data/AB ./data/AC
 contable ctcias preparar-plan companies.csv AB - > ./data/AB/accounts.csv
 contable ctcias preparar-plan companies.csv AC ./data > ./data/AC/accounts.csv
 contable ctcias migrar-anexos companies.csv AC ./data > ./data/AC/annexes.csv
+contable ctcias migrar-tabla-general companies.csv AC ./data > ./data/AC/CTG.csv
 contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 ```
 
@@ -732,8 +733,10 @@ The PCGE 2011 command assumes company `AD` uses `pcge2011` mode and imports
 annex-copy command resolves the configured source and reads its `annexes.csv`.
 It additionally assumes `migrate_annexes=S`, validates the native annex
 catalog, and copies it to standard output. When `migrate_annexes=N`, do not run
-it. Both copy commands reject a source route that resolves to the target
-company's own dataset.
+it. The general-table command requires `copy` mode and copies the source
+company's raw `CTG.csv` export after validating its export columns, row widths,
+and deletion markers. The account-copy and migration commands reject a source
+route that resolves to the target company's own dataset.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
 the account, annex, and general-table catalogs. Its workspace layout is
@@ -743,8 +746,8 @@ company; `new`, `copy`, and `pcge2011` resolve them to the selected company. The
 command follows chains of shared profiles to their owning company, rejects
 cycles, and does not create directories or filesystem aliases.
 `nuevo-ejercicio` updates the company's current exercise in a new CSV; it does
-not create or copy that exercise's accounting data. PCGE 2020 and general-table
-migration remain open.
+not create or copy that exercise's accounting data. PCGE 2020 template migration
+remains open.
 
 Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 

@@ -314,7 +314,8 @@ passes the exported `CPL01.csv` through
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs). The
 resolver maps shared accounts, annexes, and general tables to the source
 company's directory, while new and copied datasets use the target company's
-directory. PCGE 2020 and general-table migration are not implemented. The CSV
+directory. `migrar-tabla-general` copies the configured source's raw CTG export
+to the target dataset. PCGE 2020 template migration is not implemented. The CSV
 uses full-year dates and does not initialize exercise data. The legacy data
 file is named CTCIAS, but the menu module identifier was not recovered.
 [usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
