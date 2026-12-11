@@ -1046,6 +1046,7 @@ workpaper. Rubric `2001` combines gross P/V/F activity totals. The
 [workflow page](workflows.md#emit-the-cash-flow-report) describes the Table 10
 opening-cash and Table 11 inflation mappings. Net cash signs, the recovered
 `2201G` alias, and printed layouts remain unverified.
+The account settings map uses only active chart rows.
 [ctpatn01.rs](../src/contabilidad/ctpatn01.rs) maintains equity statement
 rubrics keyed by rubric and chart account, imports the recovered CTPATN01
 fields, and writes the native CSV configuration. Its audit fields are preserved
@@ -1119,7 +1120,8 @@ subjournal and accepts company-name inputs. Legacy layout parity is unverified.
 emits each selected voucher line with MN and US debit and credit columns and
 optional voucher totals. It omits rows marked `_deleted=true`.
 [ctdiar01.typ](../reports/ctdiar01.typ) renders that
-workpaper; legacy order and layout remain unverified.
+workpaper; legacy order and layout remain unverified. Its account labels come
+from active chart rows.
 [ctdiar03.rs](../src/contabilidad/ctdiar03.rs) groups journal debit and credit
 amounts by the selected account-code prefix and currency, omitting rows marked
 `_deleted=true`. Its
@@ -1315,7 +1317,8 @@ shared workpaper loader. It validates consolidation state, maps account
 assignments to the selected standard or alternate format, and accumulates
 debit/credit activity. Function tables select type `G`; Nature tables select
 account codes starting with `6` through `9`; Tables 71 and 72 select accounts
-with assigned income/expense and alternate-cost rubrics.
+with assigned income/expense and alternate-cost rubrics. The shared account map
+excludes deleted chart rows.
 [ctlist10.rs](../src/contabilidad/ctlist10.rs) groups one month's Table 71
 activity by rubric while preserving debit and credit totals. The
 [CTLIST10 Typst report](../reports/ctlist10.typ) marks the work partial because
@@ -1352,7 +1355,8 @@ workflow and CSV contract are in
 month, selects the CTGYP03 Function or Nature account assignments, and emits
 monthly debit/credit columns for the inclusive month range. Its
 [Typst report](../reports/ctgyp03.typ) groups months for the 80-column form and
-shows the selected range together for 132 columns.
+shows the selected range together for 132 columns. Its account assignments
+come from active chart rows.
 The
 [month/acumulado](../reports/ganancias-perdidas-mes-acumulado.typ) and
 [analysis](../reports/ganancias-perdidas-analisis.typ) entrypoints use the
@@ -1435,7 +1439,8 @@ the selected closing month, then emits cumulative signed Balance General values
 or signed period movements for P&L function/nature. The Typst report renders a
 2D sparkline or relative bars; pie charts, 3D charts, interactive simulation,
 account-sign formulas, opening rules, and legacy presentation remain
-unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
+unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ). Its
+account format map excludes deleted chart rows.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu01.rs](../src/contabilidad/ctdocu01.rs) validates finalized vouchers
@@ -1529,7 +1534,7 @@ selects MN or US movements and emits a CSV workpaper for selected Diario,
 Diario Simplificado, and Mayor formats, plus the 5.3/5.4 chart-file choices.
 [ctcpl557.typ](../reports/ctcpl557.typ) renders that workpaper. The CSV is not
 an official SUNAT PLE file; electronic field mapping and legacy parity remain
-unverified.
+unverified. The account map excludes deleted chart rows.
 [ctcpl510.rs](../src/contabilidad/ctcpl510.rs) maintains PLE 5.0 sales
 omissions and corrections in CSV. It derives the rectified period, calculates
 the total, and keeps status 8/9, voucher sequence, currency, and reference

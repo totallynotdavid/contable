@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{comprobantes, periodos, subdiarios},
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    vouchers::{cents, column, deleted, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -223,10 +223,16 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         if row[code].is_empty() || row[name].is_empty() {
             return Err(format!("account row {row_number} has no code or name").into());
         }
