@@ -154,8 +154,9 @@ store a separate balance table. Account range and currency filters narrow the
 emitted rows. `emitir_monedas` pivots cumulative balances into MN and US columns
 per account and renders them through
 [balance-comprobacion-monedas.typ](../reports/balance-comprobacion-monedas.typ).
-The report omits the manual's optional exchange-rate column because its date
-and rate side are unspecified. Fixed destination rows enter the journal through
+The optional exchange-rate column is computed from MN and US ending balances in
+[balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs). Fixed
+destination rows enter the journal through
 `consolidacion::ejecutar`; transfer-table postings remain unimplemented. The
 `nivel` inquiry groups cumulative totals by two, three, or four leading account
 digits, requires the matching `X` title account, and renders through
