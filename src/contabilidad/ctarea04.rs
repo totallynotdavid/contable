@@ -97,9 +97,15 @@ fn load_cash_account_name(data: &[u8]) -> Result<String, Box<dyn Error>> {
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut cash_name = None;
     for record in reader.records() {
         let row = record?;
+        if let Some(deleted_column) = deleted_column
+            && vouchers::deleted(&row[deleted_column])?
+        {
+            continue;
+        }
         if row.get(code) == Some("104") {
             if row[name].is_empty() {
                 return Err("account 104 must have a name".into());

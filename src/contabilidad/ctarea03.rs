@@ -117,6 +117,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let requires_area = column(&headers, "requires_area")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut names = HashMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
@@ -125,6 +126,11 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
             return Err(
                 format!("row {row_number}: account row has the wrong number of columns").into(),
             );
+        }
+        if let Some(deleted_column) = deleted_column
+            && vouchers::deleted(&row[deleted_column])?
+        {
+            continue;
         }
         if row[code].is_empty() || row[name].trim().is_empty() {
             return Err(format!("row {row_number}: account code and name are required").into());
