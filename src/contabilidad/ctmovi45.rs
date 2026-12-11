@@ -419,10 +419,10 @@ pub fn generar(
         }
         let (provider_name, ruc) = if provider == settings["generic_supplier"] {
             let name = purchase["provider_name"].trim();
-            let ruc = purchase["ruc"].trim();
-            if name.is_empty() || !valid_ruc(ruc) {
+            let ruc = purchase["ruc"].trim_end();
+            if name.is_empty() || !anexos::valid_ruc_or_dni(ruc) {
                 return Err(format!(
-                    "row {row_number}: generic supplier requires a name and an eleven-digit RUC"
+                    "row {row_number}: generic supplier requires a name and an eleven-character RUC or DNI"
                 )
                 .into());
             }
@@ -445,10 +445,11 @@ pub fn generar(
             }
             (name.clone(), annex_ruc.to_owned())
         };
-        if !valid_ruc(&ruc) {
-            return Err(
-                format!("row {row_number}: provider RUC must contain eleven digits").into(),
-            );
+        if !anexos::valid_ruc_or_dni(&ruc) {
+            return Err(format!(
+                "row {row_number}: provider RUC or DNI must contain eleven characters"
+            )
+            .into());
         }
         if provider_name.chars().count() > 40 || provider_name.chars().any(char::is_control) {
             return Err(format!(
@@ -1394,10 +1395,6 @@ fn load_annex_field(data: &[u8], field: &str) -> Result<HashMap<String, String>,
         }
     }
     Ok(values)
-}
-
-fn valid_ruc(value: &str) -> bool {
-    value.len() == 11 && value.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 fn positive_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {
