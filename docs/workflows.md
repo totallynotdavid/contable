@@ -4455,6 +4455,34 @@ column and writes zero for the other currency. It leaves the recovered
 Rows sort by subjournal and voucher. Legacy series splitting, these derived
 fields, row order, and exact monthly archive parity remain unverified.
 
+## Maintain the honorarios archive
+
+Browse one honorarios period in soles or dollars, or look up a document by its
+document date, type, series, and number:
+
+```sh
+contable cthono02 listar honorarios-preview.csv 202501 MN > honorarios-month.csv
+contable cthono02 consultar honorarios-preview.csv 2025-01-10 RH 001 000123 \
+  > honorarios-edit.csv
+```
+
+The list follows the legacy document-date/type/series/number order and shows
+the selected currency's principal amount. The lookup writes the complete
+archive row, so it can be edited in a CSV editor. Save the modified row as
+`honorarios-edit.csv`, then create a new archive file:
+
+```sh
+contable cthono02 modificar honorarios-preview.csv 202501 MN \
+  2025-01-10 RH 001 000123 honorarios-edit.csv > honorarios-updated.csv
+```
+
+Modification accepts the document fields, provider identity, SUNAT suspension
+form, percentage, and amounts for the selected currency. It preserves the
+voucher identity, voucher date, currency, exchange rate, other-currency amounts,
+and unmodeled archive columns. The selected honorarios period must remain
+unchanged. Legacy field limits and validation messages are not fully recovered;
+exact screen behavior and archive parity remain unverified.
+
 Prepare a one-currency honorarios voucher draft from the configured accounts:
 
 ```csv
