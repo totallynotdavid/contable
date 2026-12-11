@@ -48,6 +48,35 @@ const HEADERS: [&str; 35] = [
     "state",
 ];
 
+const SIMPLIFIED_HEADERS: [&str; 26] = [
+    "period",
+    "cuo",
+    "entry_number",
+    "document_date",
+    "due_date",
+    "document_type",
+    "series",
+    "document_number",
+    "document_number_end",
+    "customer_identity_type",
+    "customer_identity_number",
+    "customer_name",
+    "taxable_base",
+    "igv",
+    "icbper",
+    "other_taxes",
+    "total",
+    "currency",
+    "exchange_rate",
+    "reference_date",
+    "reference_type",
+    "reference_series",
+    "reference_number",
+    "exchange_rate_error",
+    "payment_method_indicator",
+    "state",
+];
+
 pub fn emitir(
     sales_register: &Path,
     voucher_map: &Path,
@@ -55,12 +84,53 @@ pub fn emitir(
     month: &str,
     company_ruc: &str,
     output_dir: &Path,
-    mut out: impl Write,
+    out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(month, company_ruc)?;
-    if !output_dir.is_dir() {
-        return Err("output directory does not exist".into());
-    }
+    let rows = period_records(sales_register, voucher_map, additions, month)?;
+    write_outputs(
+        output_dir,
+        month,
+        company_ruc,
+        "00140100001",
+        &HEADERS,
+        &rows,
+        out,
+    )
+}
+
+pub fn emitir_simplificado(
+    sales_register: &Path,
+    voucher_map: &Path,
+    additions: &Path,
+    month: &str,
+    company_ruc: &str,
+    output_dir: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_selection(month, company_ruc)?;
+    let source_rows = period_records(sales_register, voucher_map, additions, month)?;
+    let rows = source_rows
+        .iter()
+        .map(|row| simplified_record(row))
+        .collect::<Result<Vec<_>, _>>()?;
+    write_outputs(
+        output_dir,
+        month,
+        company_ruc,
+        "00140200001",
+        &SIMPLIFIED_HEADERS,
+        &rows,
+        out,
+    )
+}
+
+fn period_records(
+    sales_register: &Path,
+    voucher_map: &Path,
+    additions: &Path,
+    month: &str,
+) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
     let references = ctple::load_voucher_references(&fs::read(voucher_map)?)?;
     let archive = ctregv12::leer(sales_register)?;
     let index = |name: &str| -> Result<usize, Box<dyn Error>> {
@@ -128,16 +198,109 @@ pub fn emitir(
         rows.push(row);
     }
 
-    let review = review_csv(&rows)?;
-    let text = ple_text(&rows)?;
+    Ok(rows)
+}
+
+fn write_outputs(
+    output_dir: &Path,
+    month: &str,
+    company_ruc: &str,
+    format_code: &str,
+    headers: &[&str],
+    rows: &[Vec<String>],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !output_dir.is_dir() {
+        return Err("output directory does not exist".into());
+    }
+    let review = review_csv(rows, headers)?;
+    let text = ple_text(rows)?;
     let period = month.replace('-', "");
     let has_information = if rows.is_empty() { "0" } else { "1" };
-    let filename = format!("LE{company_ruc}{period}00140100001{has_information}11.TXT");
+    let filename = format!("LE{company_ruc}{period}{format_code}{has_information}11.TXT");
     let text_path = output_dir.join(&filename);
     let review_path = output_dir.join(filename.replace(".TXT", "-review.csv"));
     write_output_pair(&text_path, &text, &review_path, &review)?;
     writeln!(out, "{}", text_path.display())?;
     writeln!(out, "{}", review_path.display())?;
+    Ok(())
+}
+
+fn simplified_record(source: &[String]) -> Result<Vec<String>, Box<dyn Error>> {
+    if source.len() != HEADERS.len() {
+        return Err("CTCPL514 source record has an invalid field count".into());
+    }
+    for (index, field) in [
+        (12, "export value"),
+        (14, "base discount"),
+        (16, "IGV discount"),
+        (17, "exempt sales"),
+        (18, "unaffected sales"),
+        (19, "ISC"),
+        (20, "rice base"),
+        (21, "rice IGV"),
+    ] {
+        if source[index] != "0.00" {
+            return Err(format!(
+                "PLE 14.2 has no {field} field for CUO {} entry {}",
+                source[1], source[2]
+            )
+            .into());
+        }
+    }
+
+    let indexes = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33,
+        34,
+    ];
+    let row = indexes
+        .into_iter()
+        .map(|index| source[index].clone())
+        .collect::<Vec<_>>();
+    validate_simplified_record(&row)
+        .map_err(|error| format!("PLE 14.2 CUO {} entry {}: {error}", row[1], row[2]))?;
+    Ok(row)
+}
+
+fn validate_simplified_record(row: &[String]) -> Result<(), String> {
+    if row.len() != SIMPLIFIED_HEADERS.len() {
+        return Err(format!(
+            "PLE 14.2 record must have {} fields",
+            SIMPLIFIED_HEADERS.len()
+        ));
+    }
+    for (index, value) in row.iter().enumerate() {
+        if value
+            .chars()
+            .any(|character| matches!(character, '|' | '\r' | '\n'))
+        {
+            return Err(format!(
+                "PLE 14.2 field {} contains a forbidden character",
+                index + 1
+            ));
+        }
+    }
+    if row[1].is_empty() || row[1].chars().count() > 40 || row[2].len() > 10 {
+        return Err("PLE CUO or entry number has an invalid length".into());
+    }
+    if !matches!(row[17].as_str(), "PEN" | "USD") {
+        return Err("PLE 14.2 currency must be PEN or USD".into());
+    }
+    let exchange_rate = ple_exchange_rate(&row[18]).map_err(|error| error.to_string())?;
+    if row[18] != exchange_rate {
+        return Err("PLE exchange rate must use one integer and exactly three decimals".into());
+    }
+    if row[6].is_empty()
+        || row[6].chars().count() > 20
+        || row[7].is_empty()
+        || row[7].chars().count() > 20
+        || row[8].chars().count() > 20
+    {
+        return Err("invoice series or number has an invalid length".into());
+    }
+    if row[10].chars().count() > 15 || row[11].chars().count() > 100 {
+        return Err("customer identity or name exceeds the PLE field length".into());
+    }
     Ok(())
 }
 
@@ -596,10 +759,10 @@ fn ple_text(rows: &[Vec<String>]) -> Result<Vec<u8>, Box<dyn Error>> {
     Ok(output)
 }
 
-fn review_csv(rows: &[Vec<String>]) -> Result<Vec<u8>, Box<dyn Error>> {
+fn review_csv(rows: &[Vec<String>], headers: &[&str]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut output = Vec::new();
     let mut writer = csv::Writer::from_writer(&mut output);
-    writer.write_record(HEADERS)?;
+    writer.write_record(headers)?;
     for row in rows {
         writer.write_record(row)?;
     }

@@ -3235,6 +3235,23 @@ fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcpl514_simplificado(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 8 {
+        return Err("usage: contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR".into());
+    }
+    contabilidad::ctcpl514::emitir_simplificado(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        Path::new(&args[7]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 10 {
         return Err("usage: contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR".into());
@@ -9193,6 +9210,8 @@ fn main() {
         emitir_ventas_por_cliente(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
         emitir_ctcpl514(&args)
+    } else if args.len() >= 3 && args[1] == "ctcpl514-simplificado" {
+        emitir_ctcpl514_simplificado(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
         emitir_ctcpl533(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl535" {
@@ -10018,6 +10037,9 @@ fn main() {
         eprintln!("       {CTPDB04_USAGE}");
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
