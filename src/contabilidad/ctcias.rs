@@ -56,10 +56,14 @@ fn validate(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
         return Err(format!("row {line}: extended_report_name must be a single line").into());
     }
     let source_required = matches!(row[9].as_str(), "shared" | "copy");
-    if !matches!(row[9].as_str(), "shared" | "new" | "copy" | "pcge2011") {
-        return Err(
-            format!("row {line}: chart_plan_mode must be shared, new, copy, or pcge2011").into(),
-        );
+    if !matches!(
+        row[9].as_str(),
+        "shared" | "new" | "copy" | "pcge2011" | "pcge2020_csv"
+    ) {
+        return Err(format!(
+            "row {line}: chart_plan_mode must be shared, new, copy, pcge2011, or pcge2020_csv"
+        )
+        .into());
     }
     if source_required {
         if row[10].len() != 2
@@ -324,6 +328,16 @@ pub fn preparar_plan(
             crate::contabilidad::plan_de_cuentas::import_accounts(&source, &mut accounts)?;
             validate_account_csv(&accounts)?;
             out.write_all(&accounts)?;
+        }
+        "pcge2020_csv" => {
+            let data_root = data_root.ok_or("PCGE 2020 CSV chart setup requires TEMPLATE_ROOT")?;
+            let source = data_root.join("PCGE2020").join("accounts.csv");
+            let data = fs::read(source)?;
+            validate_account_csv(&data)?;
+            if crate::contabilidad::plan_de_cuentas::load_active_account_names(&data)?.is_empty() {
+                return Err("PCGE 2020 chart template contains no active accounts".into());
+            }
+            out.write_all(&data)?;
         }
         _ => return Err("company has an invalid chart-plan mode".into()),
     }

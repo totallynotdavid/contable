@@ -311,17 +311,20 @@ two-character alphanumeric codes.
 [ctcias.rs](../src/contabilidad/ctcias.rs) maintains native company profiles
 from the fields and chart-plan choices in manual §12.5. It supports create,
 modify, search, lookup, current-exercise updates, empty-chart setup, chart
-copy, PCGE 2011 chart import, optional annex migration, and workspace path
-resolution. Copy resolves the configured source company through the profile
-catalog and reads the source dataset under the workspace root. PCGE 2011 setup
-passes the exported `CPL01.csv` through
-[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs). The
-resolver maps shared accounts, annexes, and general tables to the source
+copy, PCGE 2011 chart import, native PCGE 2020 chart CSV import, optional annex
+migration, and workspace path resolution. Copy resolves the configured source
+company through the profile catalog and reads the source dataset under the
+workspace root. PCGE 2011 setup imports active account rows from the exported
+`CPL01.csv` through [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs).
+The resolver maps shared accounts, annexes, and general tables to the source
 company's directory, while new and copied datasets use the target company's
 directory. `migrar-tabla-general` copies the configured source's raw CTG export
-to the target dataset. PCGE 2020 template migration is not implemented. The CSV
-uses full-year dates and does not initialize exercise data. The legacy data
-file is named CTCIAS, but the menu module identifier was not recovered.
+to the target dataset. The `pcge2020_csv` mode validates and copies a
+user-supplied native `PCGE2020/accounts.csv` chart. It does not generate the
+vendor's standard template or migrate its annex, closing, general, or transfer
+tables. The CSV uses full-year dates and does not initialize exercise data.
+The legacy data file is named CTCIAS, but the menu module identifier was not
+recovered.
 [usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
 Argon2id password hashes, operator grants by program code, and company
 assignments. Its authorization command checks a user's password, program grant,
