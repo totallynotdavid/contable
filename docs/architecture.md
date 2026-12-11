@@ -1749,21 +1749,25 @@ indicator remain unsupported or unmapped. Base archive rows are written with
 state 1, so users must confirm that their source contains no annulled documents
 before using the PLE file.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
-Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
-[ctple51.rs](../src/contabilidad/ctple51.rs) and
-[ctple52.rs](../src/contabilidad/ctple52.rs) expose the format-specific routes.
+Diario 5.1, Diario Simplificado 5.2, and Libro Mayor 6.1 records.
+[ctple51.rs](../src/contabilidad/ctple51.rs),
+[ctple52.rs](../src/contabilidad/ctple52.rs), and
+[ctple61.rs](../src/contabilidad/ctple61.rs) expose the format-specific routes.
 The shared writer checks finalized voucher hashes and balances and requires a
 separate voucher map for CUO, entry-number, and cross-book references. It
-aggregates repeated account lines within each voucher and nets the debit and
-credit sides. The generator uses the 2014 SUNAT schemas; current-schema parity,
-legacy mapping, and official 6.1 generation remain open.
+aggregates repeated account lines within each 5.1/5.2 voucher and nets the
+debit and credit sides; 6.1 preserves journal detail rows and supports the
+manual's optional order-account selection. The 2014 SUNAT schemas are used;
+current-schema acceptance, legacy identifier mapping, prior-period 6.1 states,
+and exact output parity remain open.
 
 [ctlibr61.rs](../src/contabilidad/ctlibr61.rs) emits cumulative monthly ledger
 movements through the latest processed month for a currency and inclusive
 account range. It applies the glosa choice, running balances, and account
 totals. [ctlibr61.typ](../reports/ctlibr61.typ) renders the CSV with company
-name and print-date inputs. The official 6.1 PLE layout and legacy presentation
-remain unverified.
+name and print-date inputs. The official 6.1 PLE route is
+[ctple61.rs](../src/contabilidad/ctple61.rs); legacy movement ordering and
+printed parity remain unverified.
 
 [ctlibr11.rs](../src/contabilidad/ctlibr11.rs) validates the selected
 consolidated month, accumulates prior class-10 journal lines as each account's

@@ -7759,8 +7759,8 @@ memos on repeated account rows cause an error.
 The output has thirteen fields separated by `|` and follows the 2014 SUNAT
 format 5.1 structure named by the supplied manual for PLE 4.0 and 5.0. It uses
 the selected `MN` or `US` amount and corresponding filename currency flag.
-The 6.1 PLE file, current-schema parity, character encoding, and legacy
-identifier mapping remain unverified. The file uses UTF-8 without a BOM; PLE
+Current-schema parity, character encoding, and legacy identifier mapping remain
+unverified. The file uses UTF-8 without a BOM; PLE
 encoding acceptance is unverified. The [SUNAT format specification]
 [sunat-ple-2014] defines the record separators, fields, and filename structure.
 
@@ -7788,6 +7788,33 @@ currency, chart code, glosa, voucher references, and validation rules as
 format 5.1. Its file name identifies book 050200. The 5.2 implementation uses
 the 2014 SUNAT schema; current-schema acceptance and legacy identifier mapping
 remain unverified.
+
+## Generate the PLE format 6.1 Libro Mayor file
+
+Use the latest definitively consolidated month, select MN or US, and optionally
+include chart accounts whose type is `O` (cuentas de orden):
+
+```sh
+mkdir -p ./ple
+contable ctple61 journal.csv accounts.csv periods.csv states.csv \
+  ple-vouchers.csv MN 03 principal N 20123456789 ./ple
+```
+
+The command writes `LE2012345678920250300060100001111.TXT` for a latest closed
+month of March 2025 and prints its path. It emits the 13 fields from the 2014
+SUNAT 6.1 structure, including the account-plan code, account, operation date,
+selected glosa, selected-currency amount, optional sales/purchase/consignment
+references, and status `1`. It verifies the month is definitive, the selected
+month's vouchers are finalized and balanced, and every emitted voucher has a
+CUO and entry number in the mapping CSV. Repeated account rows remain separate.
+
+`include_order_accounts` is `S` or `N`; `N` omits accounts with type `O`.
+`principal` reads the voucher description and `movimientos` reads the journal
+memo. The output uses the 2014 SUNAT schema and UTF-8 without a BOM. Current
+SUNAT schema acceptance, cross-book-reference mapping, legacy row ordering,
+states 8/9 for prior-period adjustments, and exact legacy output parity remain
+unverified. The CONCAR manual describes this generator in §7.5.7.2 (pp.265–267);
+the 13-field structure comes from page 17 of the linked 2014 SUNAT specification.
 
 ## Emit the cash movement workpaper
 

@@ -55,6 +55,8 @@ contable journal-check journal.csv accounts.csv
 - Emit the standard sales and income register with CTREGV33 and Typst.
 - Review monthly sales with CTCPL510 additions through CTPLEC22 and Typst.
 - Generate a partial PLE 14.1 sales file and CSV/Typst review with CTCPL514.
+- Generate PLE 5.1, 5.2, and 6.1 text files from a consolidated journal and
+  voucher map.
 - Generate a partial monthly purchase-register workpaper with CTREGC27.
 - Review monthly PDB exchange rates with CTPDB04 and Typst.
 - Consult, search, and modify generated purchase archives with CTREGC22.
