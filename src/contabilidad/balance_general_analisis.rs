@@ -244,9 +244,16 @@ fn load_accounts(
             "alternate_balance_sheet_format"
         },
     )?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
+        }
         let account = row[code].to_owned();
         let format_code = row[format].trim().to_owned();
         let item = Account {
