@@ -1581,6 +1581,11 @@ contable ctpdb01 ordenar purchases-2025-01.csv annexes.csv CTG.csv 2025-01 \
   20100017491 > pdb-compras-ordenado.csv
 contable ctpdb01 buscar purchases-2025-01.csv annexes.csv CTG.csv 2025-01 \
   20100017491 20100000001 > pdb-compras-proveedor.csv
+
+contable ctpdb01 consistencia purchases-2025-01.csv annexes.csv CTG.csv \
+  2025-01 20100017491 > pdb-compras-consistencia.csv
+typst compile --root . --input data=pdb-compras-consistencia.csv \
+  reports/ctpdb01.typ pdb-compras-consistencia.pdf
 ```
 
 The command reads purchase document types from active Table 06 rows in
@@ -1603,8 +1608,11 @@ Type-specific field mapping, conversion, PDB text layout, exact legacy ordering,
 and printed parity remain open. `ordenar` sorts supplier names using Spanish
 letter order, then provider code; the exact legacy collation remains unverified.
 `buscar` matches the exact supplier RUC or identity-document number and returns
-that supplier's summary and document rows. Both commands write the same partial
-CSV workpaper schema.
+that supplier's summary and document rows. `ordenar` and `buscar` write the
+partial CSV workpaper schema. `consistencia` emits one row for each summarized
+supplier with a missing identity field or PJSR/PNSN/PNSDOC flag; its Typst
+output hides the totals and document tables. It remains a partial review
+report, not an official PDB file.
 
 Prepare the PDB Ventas customer and document review for a period:
 
@@ -1619,6 +1627,12 @@ contable ctpdb02 ordenar sales-register.csv annexes.csv CTG.csv \
 contable ctpdb02 buscar sales-register.csv annexes.csv CTG.csv \
   sales-subjournals.csv 2025-01 20100017491 20100000001 \
   > pdb-ventas-cliente.csv
+
+contable ctpdb02 consistencia sales-register.csv annexes.csv CTG.csv \
+  sales-subjournals.csv 2025-01 20100017491 \
+  > pdb-ventas-consistencia.csv
+typst compile --root . --input data=pdb-ventas-consistencia.csv \
+  reports/ctpdb02.typ pdb-ventas-consistencia.pdf
 ```
 
 The command reads a CTREGV12 sales archive, current customer annexes, active
@@ -1637,7 +1651,10 @@ soles. Document serialization, legacy ordering, and printed parity remain open.
 `ordenar` sorts customers by Spanish letter order, then customer code; the exact
 legacy collation remains unverified. `buscar` matches the exact customer RUC or
 identity-document number and returns that customer's summary and document rows.
-Both commands write the same partial CSV workpaper schema.
+`ordenar` and `buscar` write the partial CSV workpaper schema.
+`consistencia` emits one row for each summarized customer with a missing
+identity field or PJSR/PNSN/PNSDOC flag; its Typst output hides the totals and
+document tables. It remains a partial review report, not an official PDB file.
 
 Prepare the monthly PDB exchange-rate review for CTPDB04:
 

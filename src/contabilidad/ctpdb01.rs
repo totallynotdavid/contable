@@ -102,6 +102,7 @@ enum View<'a> {
     All,
     Alphabetical,
     Search(&'a str),
+    Consistency,
 }
 
 #[derive(Default)]
@@ -196,6 +197,25 @@ pub fn ordenar(
         period,
         company_ruc,
         View::Alphabetical,
+        out,
+    )
+}
+
+pub fn consistencia(
+    purchases_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_vista(
+        purchases_path,
+        annexes_path,
+        table_general_path,
+        period,
+        company_ruc,
+        View::Consistency,
         out,
     )
 }
@@ -417,7 +437,12 @@ fn emitir_vista(
     criteria[PERIOD] = period.into();
     criteria[COMPANY_RUC] = company_ruc.into();
     criteria[FILENAME] = filename.clone();
-    criteria[REVIEW_STATUS] = "PDB text layout and soles conversion are not emitted".into();
+    criteria[REVIEW_STATUS] = if matches!(view, View::Consistency) {
+        "annex-consistency-only"
+    } else {
+        "PDB text layout and soles conversion are not emitted"
+    }
+    .into();
     writer.write_record(criteria)?;
 
     let mut summaries = Vec::new();
@@ -458,7 +483,19 @@ fn emitir_vista(
         summaries.push(row);
     }
 
-    if let View::Search(query) = view {
+    if matches!(view, View::Consistency) {
+        let mut records = BTreeMap::new();
+        for summary in summaries {
+            if !has_annex_gap(&summary) {
+                continue;
+            }
+            records
+                .entry(summary[OUT_PROVIDER].clone())
+                .or_insert_with(|| consistency_row(&summary));
+        }
+        summaries = records.into_values().collect();
+        details.clear();
+    } else if let View::Search(query) = view {
         let providers = details
             .iter()
             .filter(|row| row[OUT_RUC].trim() == query || row[ID_NUMBER].trim() == query)
@@ -508,6 +545,38 @@ fn ordenar_por_nombre(rows: &mut [Vec<String>]) {
             row[OUT_DOCUMENT_NUMBER].clone(),
         )
     });
+}
+
+fn has_annex_gap(row: &[String]) -> bool {
+    row[PJSR] == "S"
+        || row[PNSN] == "S"
+        || row[PNSDOC] == "S"
+        || row[IDENTITY_STATUS] != "available"
+}
+
+fn consistency_row(source: &[String]) -> Vec<String> {
+    let mut row = blank_row();
+    row[0] = "consistency".into();
+    row[1] = "partial".into();
+    for index in [
+        PERIOD,
+        COMPANY_RUC,
+        FILENAME,
+        OUT_PROVIDER,
+        OUT_PROVIDER_NAME,
+        OUT_RUC,
+        PERSON_TYPE,
+        ID_TYPE,
+        ID_NUMBER,
+        PJSR,
+        PNSN,
+        PNSDOC,
+        IDENTITY_STATUS,
+        REVIEW_STATUS,
+    ] {
+        row[index] = source[index].clone();
+    }
+    row
 }
 
 fn set_common(
