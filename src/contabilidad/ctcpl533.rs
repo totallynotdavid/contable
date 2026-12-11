@@ -544,6 +544,7 @@ fn records_from_additions(
         record[26] = optional_ddmmyyyy(get("reference_date")?)?;
         record[27] = optional_field(get("reference_type")?);
         record[28] = optional_field(get("reference_series")?);
+        record[29] = optional_field(get("reference_customs_office")?);
         record[30] = optional_field(get("reference_number")?);
         record[31] = optional_ddmmyyyy(get("detraction_date")?)?;
         record[32] = optional_field(get("detraction_certificate_number")?);

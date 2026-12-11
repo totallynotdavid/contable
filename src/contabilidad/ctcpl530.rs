@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-const HEADERS: [&str; 42] = [
+const LEGACY_HEADERS: [&str; 42] = [
     "declaration_period",
     "rectified_period",
     "original_subjournal",
@@ -47,6 +47,51 @@ const HEADERS: [&str; 42] = [
     "payment_method",
     "contract_project",
     "parity",
+];
+const HEADERS: [&str; 43] = [
+    "declaration_period",
+    "rectified_period",
+    "original_subjournal",
+    "original_voucher",
+    "sequence_type",
+    "sequence",
+    "document_type",
+    "series",
+    "document_number",
+    "dua_year",
+    "document_date",
+    "due_date",
+    "identity_type",
+    "identity_number",
+    "supplier_name",
+    "purchase_column",
+    "currency",
+    "taxable_base_1",
+    "igv_1",
+    "taxable_base_2",
+    "igv_2",
+    "taxable_base_3",
+    "igv_3",
+    "unaffected_amount",
+    "isc",
+    "other_taxes",
+    "icbper",
+    "total_amount",
+    "exchange_rate",
+    "reference_date",
+    "reference_type",
+    "reference_series",
+    "reference_number",
+    "non_domiciled_payment_document",
+    "detraction_date",
+    "detraction_certificate_number",
+    "retention",
+    "state",
+    "goods_service_type",
+    "payment_method",
+    "contract_project",
+    "parity",
+    "reference_customs_office",
 ];
 
 const DECLARATION_PERIOD: usize = 0;
@@ -91,6 +136,7 @@ const GOODS_SERVICE_TYPE: usize = 38;
 const PAYMENT_METHOD: usize = 39;
 const CONTRACT_PROJECT: usize = 40;
 const PARITY: usize = 41;
+const REFERENCE_CUSTOMS_OFFICE: usize = 42;
 
 type Key = (String, String, String, String, String);
 type Records = BTreeMap<Key, Vec<String>>;
@@ -204,10 +250,12 @@ fn read_entry(path: &Path) -> Result<Vec<String>, Box<dyn Error>> {
 fn read_records(data: &[u8]) -> Result<Records, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(HEADERS) {
+    let has_reference_customs_office = headers.iter().eq(HEADERS);
+    if !has_reference_customs_office && headers.iter().ne(LEGACY_HEADERS) {
         return Err(format!(
-            "additional purchase CSV columns must be {}",
-            HEADERS.join(",")
+            "additional purchase CSV columns must be {} or {}",
+            LEGACY_HEADERS.join(","),
+            HEADERS.join(","),
         )
         .into());
     }
@@ -216,6 +264,9 @@ fn read_records(data: &[u8]) -> Result<Records, Box<dyn Error>> {
         let record = record?;
         let row_number = index + 2;
         let mut row: Vec<_> = record.iter().map(|field| field.trim().to_owned()).collect();
+        if !has_reference_customs_office {
+            row.push(String::new());
+        }
         validate_row(&mut row).map_err(|error| format!("row {row_number}: {error}"))?;
         let key = key(&row);
         if records.insert(key, row).is_some() {
@@ -283,6 +334,7 @@ fn validate_row(row: &mut [String]) -> Result<(), Box<dyn Error>> {
         (REFERENCE_TYPE, 2),
         (REFERENCE_SERIES, 20),
         (REFERENCE_NUMBER, 20),
+        (REFERENCE_CUSTOMS_OFFICE, 3),
         (NON_DOMICILED_PAYMENT_DOCUMENT, 20),
         (DETRACTION_CERTIFICATE_NUMBER, 20),
         (GOODS_SERVICE_TYPE, 40),
@@ -350,6 +402,7 @@ fn validate_row(row: &mut [String]) -> Result<(), Box<dyn Error>> {
         REFERENCE_TYPE,
         REFERENCE_SERIES,
         REFERENCE_NUMBER,
+        REFERENCE_CUSTOMS_OFFICE,
     ]
     .iter()
     .any(|index| !row[*index].is_empty());
@@ -376,6 +429,11 @@ fn validate_row(row: &mut [String]) -> Result<(), Box<dyn Error>> {
         .any(|index| row[*index].is_empty())
     {
         return Err("reference fields must be provided together".into());
+    }
+    if matches!(row[REFERENCE_TYPE].as_str(), "50" | "52")
+        && row[REFERENCE_CUSTOMS_OFFICE].is_empty()
+    {
+        return Err("DUA and DSI references require a customs office code".into());
     }
     if row[PARITY] != "" && row[PARITY] != "partial" {
         return Err("parity must be blank or partial".into());
