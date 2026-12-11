@@ -93,10 +93,10 @@ impl Fixture {
             output: directory.join("ple"),
             directory,
         };
-        let document_number = if document_type == "87" {
-            "NC01-1"
-        } else {
-            "F001-1"
+        let document_number = match document_type {
+            "87" => "NC01-1",
+            "50" | "52" => "118-123456",
+            _ => "F001-1",
         };
         fixture.write_purchase(document_type, document_number);
         fixture.write_empty_additions();
@@ -269,4 +269,26 @@ fn emits_supported_ple_83_credit_note_with_reference_fields() {
     assert_eq!(fields[20], "01");
     assert_eq!(fields[21], "F001");
     assert_eq!(fields[22], "9");
+}
+
+#[test]
+fn emits_ple_83_dua_and_dsi_with_customs_office_and_number() {
+    for document_type in ["50", "52"] {
+        let fixture = Fixture::new(document_type);
+        let result = fixture.emit("8.3", "GENERAL");
+        assert_success(&result);
+
+        let path = String::from_utf8_lossy(&result.stdout)
+            .lines()
+            .next()
+            .expect("CTCPL534 prints the PLE path")
+            .to_owned();
+        let text = fs::read_to_string(path).unwrap();
+        let record = text.trim_end().strip_suffix('|').unwrap();
+        let fields = record.split('|').collect::<Vec<_>>();
+        assert_eq!(fields.len(), 32);
+        assert_eq!(fields[5], document_type);
+        assert_eq!(fields[6], "118");
+        assert_eq!(fields[7], "123456");
+    }
 }
