@@ -1675,6 +1675,14 @@ those bases and mapped taxes. Base archive rows carry `PEN` and exchange rate
 text file and a CSV review copy. The base archive path still accepts only MN
 invoice type 01; unsupported base rows and exact legacy field mapping remain
 partial.
+The same module's `ctcpl514-simplificado` path projects supported rows to the
+26-field PLE 14.2 schema and rejects amounts that have no corresponding field.
+It supports MN/US values for taxable base, IGV, ICBPER, other taxes, and total;
+export sales, discounts, exempt or unaffected sales, ISC, rice taxes, and
+RER-specific sequence generation, annulment detection, and the payment-method
+indicator remain unsupported or unmapped. Base archive rows are written with
+state 1, so users must confirm that their source contains no annulled documents
+before using the PLE file.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1 and Diario Simplificado 5.2 records for a selected, closed month.
 [ctple51.rs](../src/contabilidad/ctple51.rs) and
