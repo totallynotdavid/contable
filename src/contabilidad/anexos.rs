@@ -33,6 +33,26 @@ const CONTACT_HEADERS: [&str; 6] = [
     "country",
     "postal_code",
 ];
+const PENSION_PROFILE_HEADERS: [&str; 5] = [
+    "provider_birth_date",
+    "pension_system",
+    "pension_institution",
+    "commission_type",
+    "cuspp",
+];
+const AFFILIATION_PROFILE_HEADERS: [&str; 4] = [
+    "pension_system",
+    "pension_institution",
+    "commission_type",
+    "cuspp",
+];
+const AFP_SOURCE_FIELDS: [&str; 3] = ["ACODAFP", "ATCOMAFP", "ACUSPP"];
+const LEGACY_CAO_PENSION_FIELDS: [(&str, &str); 4] = [
+    ("provider_birth_date", "AFNACI"),
+    ("pension_institution", "ACODAFP"),
+    ("commission_type", "ATCOMAFP"),
+    ("cuspp", "ACUSPP"),
+];
 const CAO_PERSON_FIELDS: [(&str, &str); 6] = [
     ("person_type", "ATIPTRA"),
     ("paternal_surname", "APATERNO"),
@@ -290,6 +310,71 @@ pub(crate) fn load_pdb_identities(
         .collect())
 }
 
+pub(crate) fn load_honorario_pension_profile(
+    data: &[u8],
+    provider: &str,
+) -> Result<Option<HonorarioPensionProfile>, Box<dyn Error>> {
+    let table = parse(data)?;
+    let Some(annex) = table.records.get(&("H".to_owned(), provider.to_owned())) else {
+        return Ok(None);
+    };
+    let birth_date = profile_field(&table, annex, "provider_birth_date");
+    let birth_date =
+        if birth_date.len() == 8 && birth_date.bytes().all(|byte| byte.is_ascii_digit()) {
+            normalize_dbf_date(birth_date)?
+        } else {
+            birth_date.to_owned()
+        };
+    let institution = profile_field(&table, annex, "pension_institution").to_owned();
+    let mut commission_type = profile_field(&table, annex, "commission_type").to_owned();
+    commission_type = match commission_type.as_str() {
+        "01" => "MIXTA".to_owned(),
+        "02" => "FLUJO".to_owned(),
+        _ => commission_type,
+    };
+    let system = profile_field(&table, annex, "pension_system");
+    let system = if !system.is_empty() {
+        system.to_owned()
+    } else if institution.is_empty() {
+        String::new()
+    } else if commission_type.is_empty() && profile_field(&table, annex, "cuspp").is_empty() {
+        "01".to_owned()
+    } else if commission_type.is_empty() {
+        return Err(
+            format!("provider {provider} has a CUSPP without an AFP commission type").into(),
+        );
+    } else {
+        "02".to_owned()
+    };
+    let cuspp = profile_field(&table, annex, "cuspp");
+    if !matches!(system.as_str(), "" | "01" | "02") {
+        return Err(format!("provider {provider} has an invalid pension system").into());
+    }
+    if institution.is_empty()
+        && (!commission_type.is_empty() || !system.is_empty() || !cuspp.is_empty())
+    {
+        return Err(
+            format!("provider {provider} has pension details without an institution").into(),
+        );
+    }
+    if system == "01" && (!commission_type.is_empty() || !cuspp.is_empty()) {
+        return Err(format!("provider {provider} has AFP details on an ONP profile").into());
+    }
+    if system == "02" && !matches!(commission_type.as_str(), "MIXTA" | "FLUJO") {
+        return Err(format!("provider {provider} has an invalid AFP commission type").into());
+    }
+    if !birth_date.is_empty() && !super::comprobantes::valid_date(&birth_date) {
+        return Err(format!("provider {provider} has an invalid birth date").into());
+    }
+    Ok(Some(HonorarioPensionProfile {
+        birth_date,
+        system,
+        institution,
+        commission_type,
+        cuspp: cuspp.to_owned(),
+    }))
+}
+
 pub(crate) fn load_report_identities(
     data: &[u8],
 ) -> Result<BTreeMap<(String, String), ReportIdentity>, Box<dyn Error>> {
@@ -434,6 +519,7 @@ fn parse(data: &[u8]) -> Result<AnnexTable, Box<dyn Error>> {
         !header.starts_with("legacy_")
             && !PERSON_HEADERS.contains(&header.as_str())
             && !CONTACT_HEADERS.contains(&header.as_str())
+            && !PENSION_PROFILE_HEADERS.contains(&header.as_str())
     }) {
         return Err("extra annex columns must use legacy_ or a recognized profile field".into());
     }
@@ -522,10 +608,44 @@ fn legacy_values(
         .collect()
 }
 
+fn normalize_dbf_date(value: &str) -> Result<String, Box<dyn Error>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    let value = if value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_digit()) {
+        format!("{}-{}-{}", &value[..4], &value[4..6], &value[6..8])
+    } else {
+        value.to_owned()
+    };
+    if !super::comprobantes::valid_date(&value) {
+        return Err("CAO.AFNACI must be a valid DBF date".into());
+    }
+    Ok(value)
+}
+
 struct ComplementaryTable {
     headers: Vec<String>,
     records: BTreeMap<(String, String), Vec<String>>,
     profile_data: BTreeMap<(String, String), Vec<String>>,
+}
+
+struct PensionProfileTable {
+    legacy_headers: Vec<String>,
+    records: BTreeMap<(String, String), PensionProfileRow>,
+}
+
+struct PensionProfileRow {
+    profile: Vec<String>,
+    legacy: Vec<String>,
+}
+
+pub(crate) struct HonorarioPensionProfile {
+    pub(crate) birth_date: String,
+    pub(crate) system: String,
+    pub(crate) institution: String,
+    pub(crate) commission_type: String,
+    pub(crate) cuspp: String,
 }
 
 fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>> {
@@ -570,6 +690,19 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
                     .trim_end()
                     .to_owned()
             })
+            .chain(std::iter::once(
+                headers
+                    .iter()
+                    .position(|header| header == "AFNACI")
+                    .and_then(|index| row.get(index))
+                    .map(normalize_dbf_date)
+                    .transpose()?
+                    .unwrap_or_default(),
+            ))
+            .chain(std::iter::repeat_n(
+                String::new(),
+                AFFILIATION_PROFILE_HEADERS.len(),
+            ))
             .collect();
         if records.insert(key.clone(), values).is_some() {
             return Err(format!(
@@ -587,10 +720,95 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
     })
 }
 
+fn leer_perfil_pension(path: &Path) -> Result<PensionProfileTable, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("empty or duplicate pension profile column".into());
+    }
+    let is_deleted = column(&headers, "_deleted")?;
+    let kind = column(&headers, "AVANEXO")?;
+    let code = column(&headers, "ACODANE")?;
+    let institution = column(&headers, AFP_SOURCE_FIELDS[0])?;
+    let commission = column(&headers, AFP_SOURCE_FIELDS[1])?;
+    let cuspp = column(&headers, AFP_SOURCE_FIELDS[2])?;
+    let mapped = [is_deleted, kind, code];
+    let legacy_headers = headers
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !mapped.contains(index))
+        .map(|(_, header)| format!("legacy_pension_{}", header.to_ascii_lowercase()))
+        .collect();
+    let mut records = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if deleted(&row[is_deleted])? {
+            continue;
+        }
+        let row_number = index + 2;
+        let institution = row[institution].trim_end().to_owned();
+        let commission_code = row[commission].trim_end();
+        let cuspp = row[cuspp].trim_end().to_owned();
+        validate_text(&institution, "pension institution", 18, false)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_text(&cuspp, "CUSPP", 20, false)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        let (system, commission_type) = if institution.is_empty() {
+            if !commission_code.is_empty() || !cuspp.is_empty() {
+                return Err(
+                    format!("row {row_number}: pension details require an institution").into(),
+                );
+            }
+            (String::new(), String::new())
+        } else {
+            match commission_code {
+                "" if cuspp.is_empty() => ("01".to_owned(), String::new()),
+                "" => {
+                    return Err(
+                        format!("row {row_number}: CUSPP requires an AFP commission type").into(),
+                    );
+                }
+                "01" => ("02".to_owned(), "MIXTA".to_owned()),
+                "02" => ("02".to_owned(), "FLUJO".to_owned()),
+                _ => {
+                    return Err(format!(
+                        "row {row_number}: ATCOMAFP must be blank, 01 (MIXTA), or 02 (FLUJO)"
+                    )
+                    .into());
+                }
+            }
+        };
+        let key = (row[kind].to_owned(), row[code].to_owned());
+        validate_type_code(&key.0, false).map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_text(&key.1, "annex code", 18, true)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        let entry = PensionProfileRow {
+            profile: vec![system, institution, commission_type, cuspp],
+            legacy: legacy_values(&headers, &row, &mapped),
+        };
+        if records.insert(key.clone(), entry).is_some() {
+            return Err(format!(
+                "pension profile row {row_number}: duplicate annex {}/{}",
+                key.0, key.1
+            )
+            .into());
+        }
+    }
+    Ok(PensionProfileTable {
+        legacy_headers,
+        records,
+    })
+}
+
 pub fn importar(
     path: &Path,
     types_path: &Path,
     complementary_path: Option<&Path>,
+    pension_profile_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let types = read_types(types_path)?;
@@ -621,6 +839,7 @@ pub fn importar(
         .map(|(_, header)| format!("legacy_{}", header.to_ascii_lowercase()))
         .collect();
     let complementary = complementary_path.map(leer_complementaria).transpose()?;
+    let pension_profiles = pension_profile_path.map(leer_perfil_pension).transpose()?;
     if let Some(complementary) = &complementary {
         if complementary
             .headers
@@ -631,8 +850,26 @@ pub fn importar(
         }
         legacy_headers.extend(complementary.headers.iter().cloned());
     }
+    if let Some(pension_profiles) = &pension_profiles {
+        if pension_profiles
+            .legacy_headers
+            .iter()
+            .any(|header| legacy_headers.contains(header))
+        {
+            return Err("pension profile columns collide with preserved annex fields".into());
+        }
+        legacy_headers.extend(pension_profiles.legacy_headers.iter().cloned());
+    }
     legacy_headers.extend(PERSON_HEADERS.iter().map(|header| (*header).to_owned()));
     legacy_headers.extend(CONTACT_HEADERS.iter().map(|header| (*header).to_owned()));
+    let include_pension_profile = complementary.is_some() || pension_profiles.is_some();
+    if include_pension_profile {
+        legacy_headers.extend(
+            PENSION_PROFILE_HEADERS
+                .iter()
+                .map(|header| (*header).to_owned()),
+        );
+    }
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -643,29 +880,47 @@ pub fn importar(
         let kind_value = row[kind].to_owned();
         let code_value = row[code].to_owned();
         let mut legacy = legacy_values(&headers, &row, &mapped);
+        let key = (kind_value.clone(), code_value.clone());
         if let Some(complementary) = &complementary {
             legacy.extend(
                 complementary
                     .records
-                    .get(&(kind_value.clone(), code_value.clone()))
+                    .get(&key)
                     .cloned()
                     .unwrap_or_else(|| vec![String::new(); complementary.headers.len()]),
             );
-            legacy.extend(
-                complementary
-                    .profile_data
-                    .get(&(kind_value.clone(), code_value.clone()))
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()]
-                    }),
-            );
-        } else {
-            legacy.extend(vec![
-                String::new();
-                PERSON_HEADERS.len() + CONTACT_HEADERS.len()
-            ]);
         }
+        if let Some(pension_profiles) = &pension_profiles {
+            legacy.extend(
+                pension_profiles
+                    .records
+                    .get(&key)
+                    .map(|profile| profile.legacy.clone())
+                    .unwrap_or_else(|| vec![String::new(); pension_profiles.legacy_headers.len()]),
+            );
+        }
+        let mut profile = if include_pension_profile {
+            complementary
+                .as_ref()
+                .and_then(|complementary| complementary.profile_data.get(&key))
+                .cloned()
+                .unwrap_or_else(|| {
+                    vec![
+                        String::new();
+                        PERSON_HEADERS.len() + CONTACT_HEADERS.len() + PENSION_PROFILE_HEADERS.len()
+                    ]
+                })
+        } else {
+            vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()]
+        };
+        if let Some(pension_profiles) = &pension_profiles
+            && let Some(profile_row) = pension_profiles.records.get(&key)
+        {
+            let start = PERSON_HEADERS.len() + CONTACT_HEADERS.len() + 1;
+            profile[start..start + AFFILIATION_PROFILE_HEADERS.len()]
+                .clone_from_slice(&profile_row.profile);
+        }
+        legacy.extend(profile);
         let annex = Annex {
             kind: kind_value,
             code: code_value,
@@ -684,6 +939,14 @@ pub fn importar(
         if records.insert(key.clone(), annex).is_some() {
             return Err(format!("duplicate annex {}/{}", key.0, key.1).into());
         }
+    }
+    if let Some(pension_profiles) = &pension_profiles
+        && let Some((kind, code)) = pension_profiles
+            .records
+            .keys()
+            .find(|key| !records.contains_key(*key))
+    {
+        return Err(format!("pension profile refers to missing annex {kind}/{code}").into());
     }
     write(
         AnnexTable {
@@ -878,6 +1141,7 @@ fn profile_field<'a>(table: &'a AnnexTable, annex: &'a Annex, field: &str) -> &'
     let legacy = CAO_PERSON_FIELDS
         .iter()
         .chain(CAO_CONTACT_FIELDS.iter())
+        .chain(LEGACY_CAO_PENSION_FIELDS.iter())
         .find(|(native, _)| *native == field)
         .map(|(_, source)| format!("legacy_cao_{}", source.to_ascii_lowercase()))
         .and_then(|name| {
@@ -893,7 +1157,10 @@ fn profile_field<'a>(table: &'a AnnexTable, annex: &'a Annex, field: &str) -> &'
         .unwrap_or_default()
 }
 
-fn ensure_profile_columns(table: &mut AnnexTable, fields: &[(&str, &str)]) {
+fn ensure_profile_columns(
+    table: &mut AnnexTable,
+    fields: &[(&str, &str)],
+) -> Result<(), Box<dyn Error>> {
     for (native, source) in fields {
         if table.legacy_headers.iter().any(|header| header == native) {
             continue;
@@ -909,9 +1176,14 @@ fn ensure_profile_columns(table: &mut AnnexTable, fields: &[(&str, &str)]) {
                 .and_then(|index| annex.legacy.get(index))
                 .cloned()
                 .unwrap_or_default();
-            annex.legacy.push(value);
+            annex.legacy.push(if *native == "provider_birth_date" {
+                normalize_dbf_date(&value)?
+            } else {
+                value
+            });
         }
     }
+    Ok(())
 }
 
 pub fn listar_personas(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -987,7 +1259,7 @@ pub fn modificar_persona(
     if !table.records.contains_key(&key) {
         return Err(format!("unknown annex {kind}/{code}").into());
     }
-    ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS);
+    ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
     let positions: Vec<_> = PERSON_HEADERS
         .iter()
         .map(|header| {
@@ -1059,7 +1331,7 @@ pub fn modificar_contacto(
     if !table.records.contains_key(&key) {
         return Err(format!("unknown annex {kind}/{code}").into());
     }
-    ensure_profile_columns(&mut table, &CAO_CONTACT_FIELDS);
+    ensure_profile_columns(&mut table, &CAO_CONTACT_FIELDS)?;
     let positions: Vec<_> = CONTACT_HEADERS
         .iter()
         .map(|header| {
@@ -1070,6 +1342,123 @@ pub fn modificar_contacto(
                 .ok_or_else(|| format!("missing native contact field {header}"))
         })
         .collect::<Result<_, _>>()?;
+    let annex = table.records.get_mut(&key).ok_or("annex not found")?;
+    for (position, value) in positions.into_iter().zip(values) {
+        annex.legacy[position] = value;
+    }
+    write(table, out)
+}
+
+pub fn listar_pensiones(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let table = read(path)?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["type", "code"].into_iter().chain(PENSION_PROFILE_HEADERS))?;
+    for annex in table.records.values() {
+        let birth_date = normalize_dbf_date(profile_field(&table, annex, "provider_birth_date"))?;
+        let institution = profile_field(&table, annex, "pension_institution");
+        let raw_commission = profile_field(&table, annex, "commission_type");
+        let commission_type = match raw_commission {
+            "01" => "MIXTA",
+            "02" => "FLUJO",
+            value => value,
+        };
+        let cuspp = profile_field(&table, annex, "cuspp");
+        let stored_system = profile_field(&table, annex, "pension_system");
+        let system = if !stored_system.is_empty() {
+            stored_system
+        } else if institution.is_empty() {
+            ""
+        } else if commission_type.is_empty() && cuspp.is_empty() {
+            "01"
+        } else if commission_type.is_empty() {
+            return Err(format!(
+                "annex {}/{} has CUSPP without AFP commission type",
+                annex.kind, annex.code
+            )
+            .into());
+        } else {
+            "02"
+        };
+        writer.write_record([
+            annex.kind.as_str(),
+            annex.code.as_str(),
+            birth_date.as_str(),
+            system,
+            institution,
+            commission_type,
+            cuspp,
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn modificar_pension(
+    path: &Path,
+    kind: &str,
+    code: &str,
+    birth_date: &str,
+    system: &str,
+    institution: &str,
+    commission_type: &str,
+    cuspp: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let birth_date = optional(birth_date);
+    let system = optional(system);
+    let institution = optional(institution);
+    let commission_type = optional(commission_type);
+    let cuspp = optional(cuspp);
+    if !birth_date.is_empty() && !super::comprobantes::valid_date(&birth_date) {
+        return Err("provider birth date must be a valid YYYY-MM-DD date".into());
+    }
+    if !matches!(system.as_str(), "" | "01" | "02") {
+        return Err("pension system must be empty, 01 (ONP), or 02 (AFP)".into());
+    }
+    validate_text(&institution, "pension institution", 18, false)?;
+    validate_text(&cuspp, "CUSPP", 20, false)?;
+    match system.as_str() {
+        "" if !institution.is_empty() || !commission_type.is_empty() || !cuspp.is_empty() => {
+            return Err("pension details require a pension system".into());
+        }
+        "01" if institution.is_empty() || !commission_type.is_empty() || !cuspp.is_empty() => {
+            return Err("ONP requires an institution and no AFP commission or CUSPP".into());
+        }
+        "02" if institution.is_empty()
+            || !matches!(commission_type.as_str(), "MIXTA" | "FLUJO") =>
+        {
+            return Err("AFP requires an institution and MIXTA or FLUJO commission type".into());
+        }
+        _ => {}
+    }
+
+    let mut table = read(path)?;
+    let key = (kind.to_owned(), code.to_owned());
+    if !table.records.contains_key(&key) {
+        return Err(format!("unknown annex {kind}/{code}").into());
+    }
+    ensure_profile_columns(&mut table, &LEGACY_CAO_PENSION_FIELDS)?;
+    if !table
+        .legacy_headers
+        .iter()
+        .any(|header| header == "pension_system")
+    {
+        table.legacy_headers.push("pension_system".to_owned());
+        for annex in table.records.values_mut() {
+            annex.legacy.push(String::new());
+        }
+    }
+    let positions: Vec<_> = PENSION_PROFILE_HEADERS
+        .iter()
+        .map(|header| {
+            table
+                .legacy_headers
+                .iter()
+                .position(|candidate| candidate == header)
+                .ok_or_else(|| format!("missing pension profile field {header}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let values = [birth_date, system, institution, commission_type, cuspp];
     let annex = table.records.get_mut(&key).ok_or("annex not found")?;
     for (position, value) in positions.into_iter().zip(values) {
         annex.legacy[position] = value;

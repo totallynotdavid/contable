@@ -7083,6 +7083,28 @@ fn main() {
     } else if args.len() == 5 && args[1] == "anexos" && args[2] == "contacto" && args[3] == "listar"
     {
         contabilidad::anexos::listar_contacto(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 5
+        && args[1] == "anexos"
+        && args[2] == "pensiones"
+        && args[3] == "listar"
+    {
+        contabilidad::anexos::listar_pensiones(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 12
+        && args[1] == "anexos"
+        && args[2] == "pensiones"
+        && args[3] == "modificar"
+    {
+        contabilidad::anexos::modificar_pension(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 13
         && args[1] == "anexos"
         && args[2] == "contacto"
@@ -7599,14 +7621,33 @@ fn main() {
             Path::new(&args[5]),
             io::stdout().lock(),
         )
-    } else if (args.len() == 5 || (args.len() == 7 && args[5] == "--complementary"))
+    } else if (args.len() == 5
+        || (args.len() == 7
+            && matches!(
+                args[5].to_string_lossy().as_ref(),
+                "--complementary" | "--pension-profile"
+            ))
+        || (args.len() == 9 && args[5] == "--complementary" && args[7] == "--pension-profile"))
         && args[1] == "anexos"
         && args[2] == "importar"
     {
+        let complementary = if args.len() >= 7 && args[5] == "--complementary" {
+            Some(Path::new(&args[6]))
+        } else {
+            None
+        };
+        let pension_profile = if args.len() == 7 && args[5] == "--pension-profile" {
+            Some(Path::new(&args[6]))
+        } else if args.len() == 9 {
+            Some(Path::new(&args[8]))
+        } else {
+            None
+        };
         contabilidad::anexos::importar(
             Path::new(&args[3]),
             Path::new(&args[4]),
-            (args.len() == 7).then(|| Path::new(&args[6])),
+            complementary,
+            pension_profile,
             io::stdout().lock(),
         )
     } else if (args.len() == 5 || args.len() == 6) && args[1] == "anexos" && args[2] == "listar" {

@@ -45,8 +45,19 @@ contable export cp1252 /data/CTG01.DBF > CTG.csv
 contable anexos tipos importar CTG.csv > annex-types.csv
 contable export cp1252 /data/CAN01.DBF > CAN.csv
 contable export cp1252 /data/CAO01.DBF > CAO.csv
-contable anexos importar CAN.csv annex-types.csv --complementary CAO.csv > annexes.csv
+contable export cp1252 /data/PENSION-PROFILE.DBF > pension-profiles.csv
+contable anexos importar CAN.csv annex-types.csv --complementary CAO.csv \
+  --pension-profile pension-profiles.csv > annexes.csv
 ```
+
+The pension-profile export is optional. If present, it contains the active
+`AVANEXO`, `ACODANE`, `ACODAFP`, `ATCOMAFP`, and `ACUSPP` fields from the
+legacy annex-keyed pension table. Replace `PENSION-PROFILE.DBF` with that
+company's actual DBF filename. The importer maps commission codes `01` and
+`02` to `MIXTA` and `FLUJO`; a blank commission with an institution maps to
+ONP. CAO's `AFNACI` date is normalized to `YYYY-MM-DD`. A profile row without
+a matching active CAN annex is an error. When the legacy pension table is
+absent, maintain those fields with `anexos pensiones modificar`.
 
 Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
 `SIN ANEXO` and cannot be assigned to an annex record. Add a new type with
@@ -3943,10 +3954,23 @@ The contact columns map `ATELEFO` to `phone`, `ADIRECC` to `address`,
 `APROVIN` to `province`, `ADEPART` to `department`, `APAIS` to `country`, and
 `AZONPOS` to `postal_code`. Maximum text lengths follow the CAO field capacities
 (30, 50, 30, 30, 30, and 10 characters). Pass `-` to clear a field. The
-manual's provider fields for sex, birth date, nationality, email, EsSalud Vida,
-residence status, route/zone details, Ubigeo, situation, and double-tax treaty
-are not present in the supplied CAO schema, so this workflow does not claim to
-maintain them.
+manual's provider fields for sex, nationality, email, EsSalud Vida, residence
+status, route/zone details, Ubigeo, situation, and double-tax treaty are not
+mapped to typed columns; imported CAO values remain under `legacy_cao_*`.
+`AFNACI` is mapped separately for honorarios pension calculations.
+
+List or maintain the honorarios pension profile stored with each annex:
+
+```sh
+contable anexos pensiones listar annexes.csv
+contable anexos pensiones modificar annexes.csv H H001 1980-09-01 02 0005 \
+  FLUJO 12345678901 > annexes-pension-updated.csv
+```
+
+The profile columns are `provider_birth_date,pension_system,pension_institution,
+commission_type,cuspp`. Use system `01` for ONP and `02` for AFP. AFP requires
+`MIXTA` or `FLUJO`; ONP has no commission type or CUSPP. Use `-` to clear a
+value. The importer retains the raw CAO and pension-table fields for review.
 
 Emit the menu-mapped CTANEX06 report for one type or all types:
 
@@ -4243,13 +4267,14 @@ describes creating, editing, and deleting rates by pension system and AFP/ONP
 annex. The CLI preserves file order and writes the updated CSV to stdout for
 review before replacement.
 
-Prepare one receipt row with the base honorarios fields plus the pension profile
-and conversion columns. An optional `voucher_description` column can be placed
-after `memo` and before `provider_birth_date`:
+Prepare one receipt row with the base honorarios fields and calculation or
+conversion choices. The provider birth date, pension system, institution,
+commission type, and CUSPP come from the selected H annex. An optional
+`voucher_description` column can be placed after `memo`:
 
 ```csv
-date,voucher,currency,payable_account,provider,document_number,document_date,expense_account,gross,withholding,cost_center,area,due_date,payment_method,annex,reference_annex,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo,voucher_description,provider_birth_date,pension_system,pension_institution,commission_type,conversion_type,rate_date,rate_selection,custom_rate,calculate_pension,pension_contribution,pension_commission,pension_insurance
-2025-03-10,AUTO,MN,460101,H001,RH01-000123,2025-03-10,630101,1550.00,,-,-,-,-,-,-,-,-,-,Honorarios detalle,-,1980-09-01,02,0005,FLUJO,M,-,-,-,AUTO,,,
+date,voucher,currency,payable_account,provider,document_number,document_date,expense_account,gross,withholding,cost_center,area,due_date,payment_method,annex,reference_annex,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo,voucher_description,conversion_type,rate_date,rate_selection,custom_rate,calculate_pension,pension_contribution,pension_commission,pension_insurance
+2025-03-10,AUTO,MN,460101,H001,RH01-000123,2025-03-10,630101,1550.00,,-,-,-,-,-,-,-,-,-,Honorarios detalle,-,M,-,-,AUTO,,,
 ```
 
 Use pension system `01` for ONP and `02` for AFP. AFP commission type is
@@ -4261,6 +4286,10 @@ RMV. Use `S` to calculate below the RMV; use `N` to disable calculations.
 Explicit withholding or pension amounts override calculated amounts. Providers
 born on or after the affiliation cutoff need a pension system. Providers without
 a pension system cannot have pension deductions.
+
+Older receipt CSVs that repeat the four profile values remain accepted during
+migration. Any value supplied there must match the selected provider's annex
+profile when both are populated.
 
 For MN receipts, pass `-` as the exchange-rate file. For US, `M` and `V` use
 the daily buy or sell rate on the receipt date; `F` uses `rate_date` and
