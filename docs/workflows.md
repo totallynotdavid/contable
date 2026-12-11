@@ -7693,6 +7693,46 @@ opening entry confirms the
 configured balance-level branches, but ancillary-field resolution and exact
 generated line layout remain unverified against populated legacy output.
 
+For an exercise opened under a new PCGE, CTUTIL30 can translate opening
+balances through an explicit account-equivalence CSV. Create and fill the map
+from reviewed PCGE equivalences:
+
+```sh
+contable ctutil30 plantilla > pcge-equivalences.csv
+```
+
+The file contains `source_account,target_account`. Each source and target must
+exist in the prior and current chart. The target cannot be a title account; its
+type, annex type, and reference currency must match the source, and its balance
+level must be at least the source level. Every prior balance-account movement
+through December needs an equivalence, and target-required balance dimensions
+must exist in the journal rows.
+
+Validate and generate a mapped opening voucher with the same period, closing,
+finalization, and non-balance-account checks as `asientos-apertura`:
+
+```sh
+contable ctutil30 validar \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  pcge-equivalences.csv 2027-01-01 - prior-annexes.csv prior-document-types.csv \
+  > opening-plan.csv
+contable ctutil30 generar \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  pcge-equivalences.csv 2027-01-01 AMBAS - prior-annexes.csv prior-document-types.csv \
+  > opening-pcge.csv
+```
+
+The generator groups balances using the target account's balance level and
+posting controls, then writes the equivalent account code. It accepts `MN`,
+`US`, or `AMBAS`. The native CSV map replaces the legacy equivalence screen;
+importing the legacy equivalence DBF and reproducing its account-maintenance
+screen remain unimplemented. The recovered CTUTIL30 handler requires matching
+account type, annex, and currency, and a target balance level no lower than the
+source. Exact legacy grouping, conversion of every chart setting, and output
+parity remain unverified.
+
 ## Prepare electronic book workpapers
 
 Select the electronic books and chart details for the latest processed month:

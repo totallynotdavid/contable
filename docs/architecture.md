@@ -886,6 +886,13 @@ plus annex and document identity. Required posting controls remain grouping
 dimensions. Conflicting optional journal fields are blanked within a group.
 Separate MN or US vouchers and one combined bimonetary voucher are supported;
 the currencies balance independently.
+[ctutil30.rs](../src/contabilidad/ctutil30.rs) exposes the recovered 2027
+opening-entry path for a new chart. It accepts an explicit CSV equivalence map,
+checks the recovered account-type, annex, currency, and balance-level
+constraints, then groups prior balances by the mapped account's controls before
+writing the normal opening template. It reuses CTMOVI25's consolidation,
+closing-order, and voucher-balance checks. The legacy equivalence DBF is not
+imported, and exact grouping and output parity remain unverified.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.

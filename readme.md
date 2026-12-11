@@ -13,6 +13,8 @@ contable journal-check journal.csv accounts.csv
 ```
 
 - Enter vouchers, check each currency independently, and summarize movements.
+- Create opening voucher templates with CTMOVI25 or map prior balances to a new
+  PCGE with CTUTIL30.
 - Emit cumulative account balances through a consolidated month.
 - Identify monthly vouchers with a zero other-account credit through CTVARI06.
 - Report monthly general balances and movements with Typst.
