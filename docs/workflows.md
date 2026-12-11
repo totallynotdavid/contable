@@ -1,8 +1,10 @@
 # Workflows
 
 Create a chart of accounts as CSV with columns `code,name,type`. Account type is
-`A`, `P`, `G`, `V`, `O`, or `X`; `X` is a title account and cannot receive
-journal entries. Optional columns configure `requires_cost_center`
+`A`, `P`, `G`, `V`, `O`, `M`, or `X`; `X` is a title account and cannot receive
+journal entries. Type `M` is accepted in generic chart and voucher workflows.
+Its classification in type-specific reports remains unresolved. Optional
+columns configure `requires_cost_center`
 (`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`,
 `credit_destination`, `balance_level`, `annex_type`, `reference_annex_type`,
 `requires_document_reference`, `requires_due_date`,

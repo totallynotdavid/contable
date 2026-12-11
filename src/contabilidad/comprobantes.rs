@@ -176,7 +176,7 @@ fn validate_account_entries(
         let code = &row[account];
         let settings = accounts_by_code.get(code);
         match settings.map(|account| account.kind.as_str()) {
-            Some("A" | "P" | "G" | "V" | "O") => (),
+            Some("A" | "P" | "G" | "V" | "O" | "M") => (),
             Some("X") => {
                 return Err(
                     format!("row {}: title account {code} cannot receive entries", i + 2).into(),
