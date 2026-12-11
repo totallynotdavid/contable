@@ -530,8 +530,8 @@ pub fn generar(
 }
 
 fn validate_detail_glosa(value: &str, label: &str) -> Result<(), Box<dyn Error>> {
-    if value.chars().count() > 30 {
-        return Err(format!("{label} must contain at most 30 characters").into());
+    if value.chars().count() > 30 || value.chars().any(char::is_control) {
+        return Err(format!("{label} must contain at most 30 printable characters").into());
     }
     Ok(())
 }
