@@ -1491,6 +1491,7 @@ The workpaper groups by annex type, annex, and account; its MN and US running
 balances start at zero within the selected range. The manual does not specify
 opening balances, balance formulas, or printed layout. The
 [Typst report](../reports/ctanac06.typ) marks those parts partial.
+The CTANAC02/03/06 account maps exclude deleted chart rows.
 [ctanre01.rs](../src/contabilidad/ctanre01.rs) builds the §8.4.11
 statement by reference annex. It filters finalized, hash-verified rows by the
 chart's reference-annex type and the selected annex, voucher-date, and account
@@ -1517,7 +1518,8 @@ prints MN and US debit/credit columns without a net balance, omitting
 finalized, hash-verified vouchers.
 Subtotals and row ordering are native choices. The
 [Typst report](../reports/ctanre03.typ) marks parity partial until its totals
-and printed layout can be compared with populated legacy output.
+and printed layout can be compared with populated legacy output. The CTANRE01,
+CTANRE02, and CTANRE03 account maps exclude deleted chart rows.
 [conciliacion.typ](../reports/conciliacion.typ) renders a bank reconciliation
 comparison CSV. All report templates use Typst to produce PDFs.
 
