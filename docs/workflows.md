@@ -5657,6 +5657,30 @@ selection. The supplied manual does not document Format 10.2, so this report
 reuses the Format 10.1 rubric CSV and leaves cost-center selection, exact
 calculation, and printed-layout parity unverified.
 
+Emit the annual Format 10.3 production-cost statement:
+
+```sh
+cat > work-in-process.csv <<'CSV'
+year,currency,initial_wip,final_wip
+2025,MN,1250.00,980.00
+CSV
+contable ctlibr103 cost-rubrics.csv journal.csv accounts.csv \
+  work-in-process.csv 2025 MN > production-cost.csv
+typst compile --root / --input data=/path/to/production-cost.csv \
+  --input year=2025 --input currency=MN \
+  reports/ctlibr103.typ production-cost.pdf
+```
+
+The rubric CSV must contain `FIL` rows for `01`, `02`, `03`, `041`, `042`, and
+`043`, using the same `code,name,calculation_type,formula,subjournals,accounts`
+columns as Format 10.1. The report sums each category's twelve monthly net
+movements, then applies the recovered formulas `04 = 041 + 042 + 043`,
+`05 = 01 + 02 + 03 + 041 + 042 + 043`, and `08 = 05 + 06 - 07`. The supplied
+manual does not document Format 10.3. Reusing the 10.1 rubric CSV is a temporary
+input contract; direct CTLIBR103 configuration import is not implemented. The
+WIP CSV is also a portable input contract. Legacy inventory sourcing,
+cost-center filtering, and exact report parity remain unverified.
+
 Emit the account-register analysis with previous balance and selected-month
 movement:
 

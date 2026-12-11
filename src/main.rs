@@ -4837,6 +4837,18 @@ fn emitir_ctlibr102(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::erro
     )
 }
 
+fn emitir_ctlibr103(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr103::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_elementos_costo(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::elementos_costo::emitir(
         Path::new(&args[2]),
@@ -9362,6 +9374,8 @@ fn main() {
         emitir_ctlibr1013(&args)
     } else if args.len() == 7 && args[1] == "ctlibr102" {
         emitir_ctlibr102(&args)
+    } else if args.len() == 8 && args[1] == "ctlibr103" {
+        emitir_ctlibr103(&args)
     } else if args.len() == 9 && args[1] == "elementos-costo" {
         emitir_elementos_costo(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
@@ -10102,6 +10116,7 @@ fn main() {
         );
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         eprintln!("       contable ctlibr102 RUBRICS JOURNAL ACCOUNTS YYYY MN|US");
+        eprintln!("       contable ctlibr103 RUBRICS JOURNAL ACCOUNTS WIP.csv YYYY MN|US");
         eprintln!(
             "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
         );
