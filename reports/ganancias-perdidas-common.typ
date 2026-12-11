@@ -28,6 +28,20 @@
 }
 #let language = sys.inputs.at("language", default: "es")
 #if language != "es" and language != "en" { panic("language must be es or en") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" {
+  company-extended
+} else {
+  company
+}
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -70,6 +84,11 @@
 #let month-credit-label = if language == "es" { "Mes haber" } else { "Month credit" }
 #let accumulated-label = if language == "es" { "Acumulado debe" } else { "YTD debit" }
 #let accumulated-credit-label = if language == "es" { "Acumulado haber" } else { "YTD credit" }
+#let parity-note = if language == "es" {
+  "Paridad parcial: no están verificados la selección exacta de cuentas, los subtotales ni el diseño de impresión heredados."
+} else {
+  "Partial parity: the exact legacy account selection, subtotals, and print layout are unverified."
+}
 #let rubric-label = if language == "es" { "Rubro" } else { "Rubric" }
 #let rubric-name-label = if language == "es" { "Descripción rubro" } else { "Rubric name" }
 #let account-label = if language == "es" { "Cuenta" } else { "Account" }
@@ -102,9 +121,14 @@
 #set document(title: title)
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 0.65cm, y: 1cm))
 #set text(size: 8pt)
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 15pt, weight: "bold")[#title]]
 #align(center)[#period-label: #month · #currency-label: #currency · #kind-label · #table-label #format-table (#format-label) #if report-mode == "analisis" { [· #acm-label: #acm-value] }]
 #v(8pt)
+#text(size: 7pt, fill: gray)[#parity-note]
+#v(6pt)
 #if entries.len() == 0 {
   align(center)[#if language == "es" { "No hay cuentas registrales asignadas al formato seleccionado." } else { "No register accounts are assigned to the selected format." }]
 } else {
