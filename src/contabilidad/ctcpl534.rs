@@ -161,9 +161,12 @@ fn simplified_record(
     if source.len() != ctcpl533::PLE_COLUMNS.len() {
         return Err("CTCPL533 source record has an invalid field count".into());
     }
+    if source[5].len() != 2 || !source[5].bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("PLE 8.3 document type must be a two-digit SUNAT code".into());
+    }
     if matches!(
         source[5].as_str(),
-        "02" | "04" | "07" | "08" | "87" | "88" | "91" | "97" | "98"
+        "02" | "04" | "07" | "08" | "91" | "97" | "98"
     ) {
         return Err(format!(
             "document type {} is not supported by PLE Format 8.3",
