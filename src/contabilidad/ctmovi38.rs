@@ -1,5 +1,6 @@
 use super::ctmovi09::{self, Row};
 use crate::contabilidad::comprobantes;
+use crate::vouchers;
 use csv::{Reader, Writer};
 use std::{
     collections::{HashMap, HashSet},
@@ -285,6 +286,7 @@ fn reject_posted_parts(path: &Path, selected: &[String]) -> Result<(), Box<dyn E
         .iter()
         .position(|field| field == SOURCE_FIELDS[0])
         .ok_or("journal is missing source_entry_part; run ctmovi38 preparar-journal first")?;
+    let deleted_column = headers.iter().position(|field| field == "_deleted");
     for field in SOURCE_FIELDS.iter().skip(1) {
         if !headers.iter().any(|header| header == *field) {
             return Err(
@@ -293,8 +295,11 @@ fn reject_posted_parts(path: &Path, selected: &[String]) -> Result<(), Box<dyn E
         }
     }
     let selected: HashSet<_> = selected.iter().map(String::as_str).collect();
-    for record in reader.records() {
-        let record = record?;
+    for (index, row) in reader.records().enumerate() {
+        let record = row?;
+        if vouchers::journal_row_is_deleted(&record, deleted_column, index + 2)? {
+            continue;
+        }
         if let Some(part) = record.get(part_column)
             && selected.contains(part)
         {
