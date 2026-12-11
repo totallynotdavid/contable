@@ -26,6 +26,7 @@ contable journal-check journal.csv accounts.csv
 - Maintain yearly Format 3.16 capital and shareholder settings in CSV and emit
   its Typst report.
 - Maintain and emit user-defined financial ratios from account and rubric operands.
+- Emit the partial CTAREA04 monthly cash-movement workpaper with Typst.
 - Summarize monthly cost-center activity by Table 12 rubric with Typst.
 - Compare cost-center activity by Table 12 rubric through a selected month.
 - Emit account-annex balance reports in one or both currencies with Typst.
