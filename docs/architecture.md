@@ -448,9 +448,10 @@ Recovered `FRefresca` builds the purchase grid from RUC, subjournal, voucher,
 voucher date, document, document date, currency, taxable base, and unaffected
 base fields (`decompiled.vb:544045–544090`). `FREPPDT01` checks the person
 classes and stored consistency flags (`decompiled.vb:541050–541252`); the manual
-also defines PNSDOC. The CLI supports exact RUC or identity-document lookup and
-alphabetic supplier ordering over the review rows. The text writer's field
-mapping was not recovered.
+also defines PNSDOC. The CLI supports exact RUC or identity-document lookup,
+alphabetical ordering, and a consistency-only view with one row per summarized
+supplier that has missing identity data. The text writer's field mapping was
+not recovered.
 The PDB text layout, destination-specific field mapping, soles conversion,
 selection details, and exact printed parity remain open;
 [ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.
@@ -463,7 +464,8 @@ the same customer consistency checks as CTPDB01. The recovered CTPDB02
 generator reads `VT_MNIMPOR`, customer RUC, stored consistency flags, and the
 sales currency/subjournal fields (`decompiled.vb:546339–546916`), but its text
 serialization remains unclear. Its CLI supports exact customer RUC or
-identity-document lookup and alphabetic ordering over the review rows. The
+identity-document lookup, alphabetical ordering, and a consistency-only view
+with one row per summarized customer that has missing identity data. The
 official PDB text file, soles conversion, exact grouping/order, external-sale
 archive generation, and legacy print parity remain open;
 [ctpdb02.typ](../reports/ctpdb02.typ) marks that boundary.
