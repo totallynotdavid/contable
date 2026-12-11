@@ -610,7 +610,6 @@ pub fn generar(
                 taxable,
                 &provider,
                 &purchase_header,
-                "COMPRA",
             );
             generated.push((
                 purchase_header.clone(),
@@ -628,7 +627,6 @@ pub fn generar(
                 unaffected,
                 &provider,
                 &purchase_header,
-                "GASTO INAFECTO",
             );
             generated.push((
                 purchase_header.clone(),
@@ -648,14 +646,8 @@ pub fn generar(
             } else {
                 purchase["igv_annex"].as_str()
             };
-            let mut fields = make_generated_detail(
-                igv_account,
-                &document[1],
-                igv,
-                igv_annex,
-                &purchase_header,
-                "IGV",
-            );
+            let mut fields =
+                make_generated_detail(igv_account, &document[1], igv, igv_annex, &purchase_header);
             fields.insert("annex".to_owned(), igv_annex.to_owned());
             generated.push((
                 purchase_header.clone(),
@@ -678,7 +670,6 @@ pub fn generar(
                 perception,
                 &provider,
                 &purchase_header,
-                "PERCEPCION",
             );
             generated.push((
                 purchase_header.clone(),
@@ -689,25 +680,15 @@ pub fn generar(
                 Some(cash_fields.clone()),
             ));
         }
-        for (label, account, amount) in [
-            ("ICBPER", purchase["icbper_account"].as_str(), icbper),
-            (
-                "OTROS TRIBUTOS",
-                purchase["other_tax_account"].as_str(),
-                other_tax,
-            ),
+        for (account, amount) in [
+            (purchase["icbper_account"].as_str(), icbper),
+            (purchase["other_tax_account"].as_str(), other_tax),
         ] {
             if amount == 0 {
                 continue;
             }
-            let fields = make_generated_detail(
-                account,
-                &document[1],
-                amount,
-                &provider,
-                &purchase_header,
-                label,
-            );
+            let fields =
+                make_generated_detail(account, &document[1], amount, &provider, &purchase_header);
             generated.push((
                 purchase_header.clone(),
                 fields,
@@ -994,15 +975,11 @@ fn make_generated_detail(
     amount: i128,
     annex: &str,
     header: &Row,
-    label: &str,
 ) -> Row {
     let memo = if header["memo"].is_empty() {
-        format!(
-            "{} {} {label}",
-            header["provider_name"], header["document_number"]
-        )
+        ctmovi09::automatic_movement_memo(header)
     } else {
-        format!("{} {label}", header["memo"])
+        header["memo"].clone()
     };
     let mut row = Row::new();
     for (name, value) in [
@@ -1290,9 +1267,9 @@ fn read_cash_purchase_header(path: &Path) -> Result<(Row, bool), Box<dyn Error>>
     let row = map_row(&field_names, values);
     if row
         .get("voucher_description")
-        .is_some_and(|description| description.chars().count() > 40)
+        .is_some_and(|description| description.chars().count() > 30)
     {
-        return Err("voucher_description must contain at most 40 characters".into());
+        return Err("voucher_description must contain at most 30 characters".into());
     }
     Ok((row, has_voucher_description))
 }

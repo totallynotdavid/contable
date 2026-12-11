@@ -854,7 +854,7 @@ fn generar_modo_con_entradas(
         fields.insert("amount".to_owned(), money(amount));
         fields.insert("annex".to_owned(), annex.to_owned());
         let movement_memo = if header["detail_memo"].is_empty() {
-            automatic_memo(&header)
+            automatic_movement_memo(&header)
         } else {
             header["detail_memo"].clone()
         };
@@ -1057,7 +1057,7 @@ pub(crate) fn make_line(
         .filter(|value| !value.is_empty())
         .or_else(|| header.get("detail_memo").filter(|value| !value.is_empty()))
         .cloned()
-        .unwrap_or_else(|| automatic_memo(header));
+        .unwrap_or_else(|| automatic_movement_memo(header));
     set_optional(columns, &mut row, "memo", &memo)?;
 
     for (field, enabled) in [
@@ -1355,7 +1355,7 @@ fn unique_keys(rows: &[Vec<String>], label: &str) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
-fn automatic_memo(header: &Row) -> String {
+pub(crate) fn automatic_movement_memo(header: &HashMap<String, String>) -> String {
     automatic_memo_identity(header).chars().take(30).collect()
 }
 
