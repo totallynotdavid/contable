@@ -258,6 +258,16 @@ pub fn consultar(path: &Path, table_code: &str, out: impl Write) -> Result<(), B
     )
 }
 
+pub(crate) fn key_length(path: &Path, table_code: &str) -> Result<usize, Box<dyn Error>> {
+    let catalog = read_native(path)?;
+    let row = catalog
+        .rows
+        .iter()
+        .find(|row| row.table_code == table_code)
+        .ok_or_else(|| format!("unknown general-table code {table_code}"))?;
+    usize::try_from(row.key_length).map_err(|_| "key length is out of range".into())
+}
+
 pub fn modificar_descripcion(
     path: &Path,
     table_code: &str,

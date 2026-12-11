@@ -628,8 +628,10 @@ must supply it for every mutation.
 Table 06 and Table 15 rows from the exported `CTG` table. It separates Table
 15's debit/credit side from its fixed-width description. Chart loading checks
 fixed destination references. `PVCONBAN` selects Table 15 for document type
-validation; other accounts use Table 06. Reference currency is stored in the
-chart. The
+validation; other accounts use Table 06. The same module creates and maintains
+the native catalog, checking Table 06/15 code widths against
+[cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs).
+Reference currency is stored in the chart. The
 [conversion.rs](../src/contabilidad/comprobantes/conversion.rs) child converts
 a single-currency template into a bimonetary registration template with one
 voucher rate, and converts 5.2 detail rows with per-line Table 17 M/V/C/F

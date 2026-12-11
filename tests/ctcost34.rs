@@ -11,6 +11,7 @@ mod movements;
 mod contabilidad {
     pub mod anexos;
     pub mod areas;
+    pub mod cabeceras_tablas_generales;
     pub mod centros_costo;
     pub mod comprobantes;
     pub mod consolidacion;
