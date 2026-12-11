@@ -157,11 +157,15 @@ pub fn consultar_soap(
 
     let username = required_env("CONTAB_SUNAT_SOAP_USERNAME")?;
     let password = required_env("CONTAB_SUNAT_SOAP_PASSWORD")?;
-    required_env("CONTAB_SUNAT_SOAP_RUC")?;
+    let soap_ruc = required_env("CONTAB_SUNAT_SOAP_RUC")?;
+    if soap_ruc.len() != 11 || !soap_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("CONTAB_SUNAT_SOAP_RUC must contain 11 digits".into());
+    }
+    let soap_username = format!("{soap_ruc}{username}");
     let service = env::var("CONTAB_SUNAT_SOAP_URL").unwrap_or_else(|_| DEFAULT_SOAP_URL.to_owned());
     let service_url = endpoint(&service, &[])?;
     let envelope = soap_envelope(
-        &username,
+        &soap_username,
         &password,
         &SoapCpeRequest {
             issuer_ruc,
