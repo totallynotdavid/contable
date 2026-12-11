@@ -544,9 +544,10 @@ fn make_record(
     };
 
     let document_type = get("VT_TIPDOC")?;
-    if !matches!(document_type, "01" | "03") {
+    let credit_note = document_type == "07";
+    if !matches!(document_type, "01" | "03" | "07") {
         return Err(fail(
-            "only invoice and sales-receipt document types 01 and 03 are supported".into(),
+            "only invoice, sales-receipt, and credit-note document types 01, 03, and 07 are supported".into(),
         ));
     }
     let document_date = get("VT_FECDOC")?;
@@ -628,7 +629,7 @@ fn make_record(
     let export = parse_amount(get(export_field)?, "export value")?;
     let unaffected = parse_amount(get(unaffected_field)?, "unaffected sales")?;
     let discount = parse_amount(get(discount_field)?, "base discount")?;
-    if discount < 0 || discount > base {
+    if !credit_note && (discount < 0 || discount > base) {
         return Err(fail(
             "base discount must be nonnegative and cannot exceed the taxable base".into(),
         ));
@@ -638,22 +639,75 @@ fn make_record(
     let other = parse_amount(get(other_field)?, "other taxes")?;
     let icbper = parse_amount(get(icbper_field)?, "ICBPER")?;
     let total = parse_amount(get(total_field)?, "total")?;
-    let gross_base = base
-        .checked_add(export)
-        .and_then(|value| value.checked_add(unaffected))
-        .ok_or("sales base overflow")?;
-    let expected = gross_base
-        .checked_sub(discount)
-        .and_then(|value| value.checked_add(igv))
-        .and_then(|value| value.checked_add(isc))
-        .and_then(|value| value.checked_add(other))
-        .and_then(|value| value.checked_add(icbper))
-        .ok_or("sales total overflow")?;
-    if base < 0 || export < 0 || unaffected < 0 || gross_base <= 0 || total != expected {
-        return Err(fail(
-            "stored invoice total does not match the supported base and tax amounts".into(),
-        ));
-    }
+    let credit_note_reference = if credit_note {
+        if base >= 0 || igv > 0 || total >= 0 {
+            return Err(fail(
+                "credit-note taxable base and total must be negative, and IGV cannot be positive"
+                    .into(),
+            ));
+        }
+        if export != 0 || unaffected != 0 || discount != 0 || isc != 0 || other != 0 || icbper != 0
+        {
+            return Err(fail(
+                "credit notes are supported only for taxable-base and IGV adjustments".into(),
+            ));
+        }
+        let expected = base.checked_add(igv).ok_or("credit-note total overflow")?;
+        if total != expected {
+            return Err(fail(
+                "stored credit-note total does not match its taxable base and IGV".into(),
+            ));
+        }
+
+        let reference_date = get("VT_REFFEC")?;
+        if !comprobantes::valid_date(reference_date)
+            || reference_date.get(..7).is_none_or(|period| period > month)
+        {
+            return Err(fail(
+                "credit-note reference date must be valid and no later than the selected period"
+                    .into(),
+            ));
+        }
+        let reference_type = get("VT_REFTD")?;
+        if !matches!(reference_type, "01" | "03") {
+            return Err(fail(
+                "credit-note references must use supported invoice or sales-receipt types 01 or 03"
+                    .into(),
+            ));
+        }
+        let reference_series = get("VT_REFSER")?.trim();
+        let reference_number = get("VT_REFERE")?.trim();
+        if reference_series.is_empty() || reference_number.is_empty() {
+            return Err(fail(
+                "credit-note reference series and number are required".into(),
+            ));
+        }
+        Some((
+            ddmmyyyy(reference_date)?,
+            reference_type.to_owned(),
+            reference_series.to_owned(),
+            reference_number.to_owned(),
+            reference_date.starts_with(month),
+        ))
+    } else {
+        let gross_base = base
+            .checked_add(export)
+            .and_then(|value| value.checked_add(unaffected))
+            .ok_or("sales base overflow")?;
+        let expected = gross_base
+            .checked_sub(discount)
+            .and_then(|value| value.checked_add(igv))
+            .and_then(|value| value.checked_add(isc))
+            .and_then(|value| value.checked_add(other))
+            .and_then(|value| value.checked_add(icbper))
+            .ok_or("sales total overflow")?;
+        if base < 0 || export < 0 || unaffected < 0 || gross_base <= 0 || total != expected {
+            return Err(fail(
+                "stored invoice total does not match the supported base and tax amounts".into(),
+            ));
+        }
+        None
+    };
 
     let mut record = vec![String::new(); HEADERS.len()];
     record[0] = format!("{}00", month.replace('-', ""));
@@ -667,18 +721,31 @@ fn make_record(
     record[9] = customer_identity_type.into();
     record[10] = customer_identity.to_owned();
     record[11] = get("VT_NOMBRE")?.to_owned();
-    record[12] = money(export);
-    record[13] = money(base);
-    record[14] = money(-discount);
-    record[15] = money(igv);
-    record[16] = "0.00".into();
-    record[17] = "0.00".into();
-    record[18] = money(unaffected);
-    record[19] = money(isc);
-    record[20] = "0.00".into();
-    record[21] = "0.00".into();
-    record[22] = money(icbper);
-    record[23] = money(other);
+    record[12..24].fill("0.00".into());
+    if let Some((reference_date, reference_type, reference_series, reference_number, same_period)) =
+        credit_note_reference
+    {
+        if same_period {
+            record[13] = money(base);
+            record[15] = money(igv);
+        } else {
+            record[14] = money(base);
+            record[16] = money(igv);
+        }
+        record[27] = reference_date;
+        record[28] = reference_type;
+        record[29] = reference_series;
+        record[30] = reference_number;
+    } else {
+        record[12] = money(export);
+        record[13] = money(base);
+        record[14] = money(-discount);
+        record[15] = money(igv);
+        record[18] = money(unaffected);
+        record[19] = money(isc);
+        record[22] = money(icbper);
+        record[23] = money(other);
+    }
     record[24] = money(total);
     record[25] = currency_code(currency)?.to_owned();
     record[26] = exchange_rate;
