@@ -2338,13 +2338,14 @@ text file and a same-field CSV review. The Typst view labels the report as
 partial. For 8.3, the current CTREGC27 archive must have separate
 `icbper_amount` and `other_tax_amount` values. The 8.3 mapping is limited to
 taxable acquisitions: it rejects nonzero second/third base pairs, unaffected
-amounts, DUA/DSI, unsupported document types, and fields the 8.3 format cannot
-represent. ISC and other taxes are combined into the 8.3 other-tax field while
-ICBPER stays separate. RER mode derives its sequence from the metadata entry
-number; state-9 rows are rejected because their original monthly sequence is
-not available. These restrictions avoid guessing where the archive or
-decompilation does not establish a mapping. Exact selection, RER, and output
-parity remain open; validate generated text with SUNAT's PLE before filing.
+amounts, DUA/DSI, document types 02, 04, 07, 08, 91, 97, and 98, and fields the
+8.3 format cannot represent. Types 87 and 88 use the supported reference fields.
+ISC and other taxes are combined into the 8.3 other-tax field while ICBPER stays
+separate. RER mode derives its sequence from the metadata entry number; state-9
+rows are rejected because their original monthly sequence is not available.
+These restrictions avoid guessing where the archive or decompilation does not
+establish a mapping. Exact selection, RER, and output parity remain open;
+validate generated text with SUNAT's PLE before filing.
 
 The current CTREGC27 purchase archive appends `icbper_amount` and
 `other_tax_amount` after `other_taxes_amount`. Readers retain compatibility
