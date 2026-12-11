@@ -448,7 +448,9 @@ Recovered `FRefresca` builds the purchase grid from RUC, subjournal, voucher,
 voucher date, document, document date, currency, taxable base, and unaffected
 base fields (`decompiled.vb:544045–544090`). `FREPPDT01` checks the person
 classes and stored consistency flags (`decompiled.vb:541050–541252`); the manual
-also defines PNSDOC. The text writer's field mapping was not recovered.
+also defines PNSDOC. The CLI supports exact RUC or identity-document lookup and
+alphabetic supplier ordering over the review rows. The text writer's field
+mapping was not recovered.
 The PDB text layout, destination-specific field mapping, soles conversion,
 selection details, and exact printed parity remain open;
 [ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.

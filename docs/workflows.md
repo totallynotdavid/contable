@@ -1576,6 +1576,11 @@ contable ctpdb01 purchases-2025-01.csv annexes.csv CTG.csv 2025-01 \
   20100017491 > pdb-compras-review.csv
 typst compile --root . --input data=pdb-compras-review.csv \
   reports/ctpdb01.typ pdb-compras-review.pdf
+
+contable ctpdb01 ordenar purchases-2025-01.csv annexes.csv CTG.csv 2025-01 \
+  20100017491 > pdb-compras-ordenado.csv
+contable ctpdb01 buscar purchases-2025-01.csv annexes.csv CTG.csv 2025-01 \
+  20100017491 20100000001 > pdb-compras-proveedor.csv
 ```
 
 The command reads purchase document types from active Table 06 rows in
@@ -1586,16 +1591,20 @@ details plus the `PJSR`, `PNSN`, and `PNSDOC` checks. The native flags mark a
 juridical supplier without RUC, a natural supplier missing a paternal surname,
 maternal surname, or given names, and a natural supplier without RUC and a
 complete identity document. CAO identity checks require the optional
-complementary annex import above. Totals remain separated by stored currency; the command does not convert
-US amounts to soles or write the legacy PDB text file. Grouping by currency,
-destination, and the external-purchase flag preserves those values; exact
-legacy grouping remains unverified.
+complementary annex import above. Totals remain separated by stored currency;
+the command does not convert US amounts to soles or write the legacy PDB text
+file. Grouping by currency, destination, and the external-purchase flag
+preserves those values; exact legacy grouping remains unverified.
 The review preserves taxable base, unaffected base, IGV, ISC, perception, and
 other taxes as separate amounts; older purchase archives without an
 `other_taxes_amount` field report zero. Its CSV and Typst output are review
 workpapers, not PDB submission files.
-Type-specific field mapping, conversion, PDB text layout, ordering, and printed
-parity remain open.
+Type-specific field mapping, conversion, PDB text layout, exact legacy ordering,
+and printed parity remain open. `ordenar` sorts supplier names using Spanish
+letter order, then provider code; the exact legacy collation remains unverified.
+`buscar` matches the exact supplier RUC or identity-document number and returns
+that supplier's summary and document rows. Both commands write the same partial
+CSV workpaper schema.
 
 Prepare the PDB Ventas customer and document review for a period:
 
