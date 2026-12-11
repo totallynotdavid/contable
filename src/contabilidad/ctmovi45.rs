@@ -208,7 +208,7 @@ pub fn generar(
     unique_key(&unaffected_accounts, "unaffected expense accounts")?;
     unique_key(&other_tax_accounts, "other-tax accounts")?;
     let settings = ctmovi09::read_purchase_settings(settings_path)?;
-    let header = read_one(header_path, &HEADER_FIELDS, "cash-purchase header")?;
+    let (header, has_voucher_description) = read_cash_purchase_header(header_path)?;
     let purchases = read_cash_purchase_documents(purchases_path)?;
     let details = read_cash_purchase_details(details_path)?;
     if purchases.is_empty() {
@@ -316,6 +316,17 @@ pub fn generar(
     ] {
         column(&journal_headers, field)?;
     }
+    if journal_columns.contains_key("voucher_description") {
+        return Err("voucher_description is reserved for voucher header metadata".into());
+    }
+    let voucher_description_column = if has_voucher_description {
+        let index = journal_headers.len();
+        journal_headers.push_field("voucher_description");
+        journal_columns.insert("voucher_description".to_owned(), index);
+        Some(index)
+    } else {
+        None
+    };
 
     let mut generated = Vec::new();
     let mut common_side: Option<String> = None;
@@ -853,6 +864,9 @@ pub fn generar(
             *generated_line,
             *allow_bank,
         )?;
+        if let Some(column) = voucher_description_column {
+            row[column] = header["voucher_description"].clone();
+        }
         if let Some(values) = cash_fields {
             for (name, value) in CASH_PURCHASE_FIELDS.iter().zip(values) {
                 row[journal_columns[*name]] = value.clone();
@@ -1242,17 +1256,45 @@ fn read_catalog(path: &Path, expected: &[&str]) -> Result<Vec<Vec<String>>, Box<
     Ok(rows)
 }
 
-fn read_one(path: &Path, expected: &[&str], label: &str) -> Result<Row, Box<dyn Error>> {
-    let mut rows = read_many(path, expected, label)?;
-    if rows.len() != 1 {
-        return Err(format!("{label} must contain exactly one row").into());
+fn read_cash_purchase_header(path: &Path) -> Result<(Row, bool), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let has_voucher_description = headers.len() == HEADER_FIELDS.len() + 1
+        && headers.iter().take(HEADER_FIELDS.len()).eq(HEADER_FIELDS)
+        && headers.iter().last() == Some("voucher_description");
+    if headers.iter().ne(HEADER_FIELDS) && !has_voucher_description {
+        return Err(format!(
+            "cash-purchase header columns must be {} with optional voucher_description last",
+            HEADER_FIELDS.join(",")
+        )
+        .into());
     }
-    Ok(rows.remove(0))
-}
-
-fn read_many(path: &Path, expected: &[&str], label: &str) -> Result<Vec<Row>, Box<dyn Error>> {
-    let rows = read_catalog(path, expected).map_err(|error| format!("{label}: {error}"))?;
-    Ok(rows.into_iter().map(|row| map_row(expected, row)).collect())
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    if rows.len() != 1 {
+        return Err("cash-purchase header must contain exactly one row".into());
+    }
+    if rows[0].len() != headers.len() {
+        return Err("cash-purchase header row has the wrong number of fields".into());
+    }
+    let field_names: Vec<_> = headers.iter().collect();
+    let values = rows[0]
+        .iter()
+        .map(|value| {
+            if value == "-" {
+                String::new()
+            } else {
+                value.to_owned()
+            }
+        })
+        .collect();
+    let row = map_row(&field_names, values);
+    if row
+        .get("voucher_description")
+        .is_some_and(|description| description.chars().count() > 40)
+    {
+        return Err("voucher_description must contain at most 40 characters".into());
+    }
+    Ok((row, has_voucher_description))
 }
 
 fn read_cash_purchase_documents(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
