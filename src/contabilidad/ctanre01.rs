@@ -227,11 +227,17 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let settings = plan_de_cuentas::load_account_settings(data)?;
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if let Some(deleted_column) = deleted_column
+            && vouchers::deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         let account_code = row[code].trim();
         let account_name = row[name].trim();
         let account_kind = row[kind].trim();
