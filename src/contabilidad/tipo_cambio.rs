@@ -211,6 +211,10 @@ fn write_rates(out: impl Write, values: Vec<Rate>) -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
+pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_rates(out, Vec::new())
+}
+
 pub fn consultar(
     path: &Path,
     date: &str,
