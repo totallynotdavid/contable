@@ -160,7 +160,8 @@ and rate side are unspecified. Fixed destination rows enter the journal through
 `nivel` inquiry groups cumulative totals by two, three, or four leading account
 digits, requires the matching `X` title account, and renders through
 [balance-comprobacion-nivel.typ](../reports/balance-comprobacion-nivel.typ).
-Its grouping and layout have no verified legacy output comparison.
+The template accepts the manual's one- or two-line spacing setting. Its
+grouping and exact layout have no verified legacy output comparison.
 [ctbala02.rs](../src/contabilidad/ctbala02.rs) owns the menu-mapped CTBALA02
 entry for the 2/3/4-digit title-account report. Both `ctbala02` and
 `balance-comprobacion nivel` route through it to the shared balance calculation.

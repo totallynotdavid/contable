@@ -14,6 +14,9 @@
 #if currency == none or not (currency in ("MN", "US")) {
   panic("Provide --input currency=MN|US")
 }
+#let spacing = sys.inputs.at("spacing", default: "1")
+#if spacing != "1" and spacing != "2" { panic("Provide --input spacing=1|2") }
+#let vertical-inset = if spacing == "1" { 3pt } else { 6pt }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -48,8 +51,12 @@
 #set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.2cm, y: 1.5cm))
 #set text(size: 8pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de comprobación por nivel]]
-#align(center)[Período consolidado: #month · #digits dígitos · #currency]
+#align(center)[Período consolidado: #month · #digits dígitos · #currency · Espaciado: #spacing]
 #v(8pt)
+#text(size: 7pt, fill: gray)[
+  Paridad parcial: no están verificados la agrupación heredada ni el diseño de impresión.
+]
+#v(6pt)
 #if entries.len() == 0 {
   align(center)[No hay movimientos para el período y la moneda indicados.]
 } else {
@@ -57,7 +64,7 @@
     columns: (0.8in, 2fr, 0.5in, 1.3in, 1.3in, 1.3in, 1.3in),
     align: (left, left, center, right, right, right, right),
     stroke: none,
-    inset: (x: 4pt, y: 3pt),
+    inset: (x: 4pt, y: vertical-inset),
     table.header(
       repeat: true,
       [*Cuenta*], [*Descripción*], [*Moneda*], [*Debe*], [*Haber*], [*Saldo debe*], [*Saldo haber*],
