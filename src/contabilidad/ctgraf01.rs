@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::{balance_comprobacion, comprobantes},
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    vouchers::{cents, column, deleted, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -210,6 +210,7 @@ fn load_accounts(
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let format = headers
         .iter()
         .position(|header| header == statement.format_column());
@@ -218,6 +219,11 @@ fn load_accounts(
         let row = row?;
         if row.len() != headers.len() {
             return Err(format!("chart row {} has the wrong number of columns", index + 2).into());
+        }
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])?
+        {
+            continue;
         }
         let code = row[code].trim().to_owned();
         if code.is_empty() {

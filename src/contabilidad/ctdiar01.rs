@@ -107,9 +107,15 @@ fn load_accounts(path: &[u8]) -> Result<HashMap<String, String>, Box<dyn Error>>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
     for row in reader.records() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && vouchers::deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         if row[code].is_empty()
             || accounts
                 .insert(row[code].to_owned(), row[name].to_owned())

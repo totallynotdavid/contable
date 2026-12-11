@@ -173,6 +173,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let balance_sheet_format = headers
         .iter()
         .position(|header| header == "balance_sheet_format");
@@ -183,6 +184,11 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         let account_code = row[code].trim();
         let account_name = row[name].trim();
         if account_code.is_empty() || account_name.is_empty() {

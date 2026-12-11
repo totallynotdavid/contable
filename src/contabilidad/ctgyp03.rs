@@ -172,9 +172,15 @@ fn load_accounts(
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
     let format = column(&headers, format_column)?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
     for row in reader.records() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())?
+        {
+            continue;
+        }
         let account_code = row[code].trim().to_owned();
         let account = Account {
             name: row[name].trim().to_owned(),
