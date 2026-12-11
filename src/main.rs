@@ -7124,6 +7124,8 @@ fn main() {
             },
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "reportes" && args[2] == "historial" {
+        contabilidad::historial_reportes::listar(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() >= 3 && args[1] == "usuarios" {
         contabilidad::usuarios::run(&args[2..])
     } else if args.len() == 4
@@ -10742,6 +10744,7 @@ fn main() {
         eprintln!("       {CTPDB01_USAGE}");
         eprintln!("       {CTPDB02_USAGE}");
         eprintln!("       {CTPDB04_USAGE}");
+        eprintln!("       contable reportes historial DIRECTORY");
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
         );
