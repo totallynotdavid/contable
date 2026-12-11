@@ -862,11 +862,14 @@ pub fn importar(
     }
     legacy_headers.extend(PERSON_HEADERS.iter().map(|header| (*header).to_owned()));
     legacy_headers.extend(CONTACT_HEADERS.iter().map(|header| (*header).to_owned()));
-    legacy_headers.extend(
-        PENSION_PROFILE_HEADERS
-            .iter()
-            .map(|header| (*header).to_owned()),
-    );
+    let include_pension_profile = complementary.is_some() || pension_profiles.is_some();
+    if include_pension_profile {
+        legacy_headers.extend(
+            PENSION_PROFILE_HEADERS
+                .iter()
+                .map(|header| (*header).to_owned()),
+        );
+    }
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -896,16 +899,20 @@ pub fn importar(
                     .unwrap_or_else(|| vec![String::new(); pension_profiles.legacy_headers.len()]),
             );
         }
-        let mut profile = complementary
-            .as_ref()
-            .and_then(|complementary| complementary.profile_data.get(&key))
-            .cloned()
-            .unwrap_or_else(|| {
-                vec![
-                    String::new();
-                    PERSON_HEADERS.len() + CONTACT_HEADERS.len() + PENSION_PROFILE_HEADERS.len()
-                ]
-            });
+        let mut profile = if include_pension_profile {
+            complementary
+                .as_ref()
+                .and_then(|complementary| complementary.profile_data.get(&key))
+                .cloned()
+                .unwrap_or_else(|| {
+                    vec![
+                        String::new();
+                        PERSON_HEADERS.len() + CONTACT_HEADERS.len() + PENSION_PROFILE_HEADERS.len()
+                    ]
+                })
+        } else {
+            vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()]
+        };
         if let Some(pension_profiles) = &pension_profiles
             && let Some(profile_row) = pension_profiles.records.get(&key)
         {
