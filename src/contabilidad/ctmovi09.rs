@@ -1360,7 +1360,7 @@ pub(crate) fn automatic_movement_memo(header: &HashMap<String, String>) -> Strin
 }
 
 fn automatic_voucher_description(header: &Row) -> String {
-    automatic_memo_identity(header).chars().take(30).collect()
+    automatic_movement_memo(header)
 }
 
 fn automatic_memo_identity(header: &Row) -> String {
