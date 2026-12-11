@@ -1413,8 +1413,15 @@ The
 [month/acumulado](../reports/ganancias-perdidas-mes-acumulado.typ) and
 [analysis](../reports/ganancias-perdidas-analisis.typ) entrypoints use the
 [shared Typst template](../reports/ganancias-perdidas-common.typ). Neither
-calculates net rubric totals or the legacy's unspecified report parameters;
-exact legacy arithmetic and layout parity remain unverified.
+renders the net rubric summary; both preserve account-level debit and credit.
+[ganancias_perdidas_rubros.rs](../src/contabilidad/ganancias_perdidas_rubros.rs)
+calculates net amounts by rubric from the shared P&L workpaper, applies the
+`xx99` subtotal and `F` formula rows, and marks the CSV partial. The manual
+defines `F` references, but subtotal grouping, sign handling, account
+selection, and printed layout still need comparison with legacy output. Its
+[Typst report](../reports/ganancias-perdidas-rubros.typ) renders the partial
+rubric workpaper; its workflow and CSV contract are in
+[workflows](workflows.md#emit-profit-and-loss-by-rubric).
 The
 [ctgyp13.rs](../src/contabilidad/ctgyp13.rs) report validates the selected
 Table 04 line, maps its two-digit prefix to Table 05 cost centers, and asks the
