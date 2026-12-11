@@ -248,11 +248,13 @@ typst compile --root / --input data=/path/to/area-summary.csv \
 The report selects journal rows by `document_date`, matching the recovered
 `DFECCOM2` filter, and requires `--accounts` so it can restrict rows to chart
 accounts with `requires_area=S`, the CSV form of legacy `PVAREA=S`. It skips
-unassigned-area rows and presents gross debit and credit totals for every
-configured area plus a grand total. The report does not convert currencies or
-filter on consolidation status. The manual describes income and expense totals
-but does not specify their sign formula, so this workpaper keeps debit and
-credit separate and marks that gap in the output.
+unassigned-area rows and reports totals for every configured area plus a grand
+total. It classifies debit as income and credit as expense, then calculates
+net as income minus expense, following the recovered CTAREA05 area-report
+mapping. The CSV retains debit and credit columns and adds income, expense, and
+net columns. It does not convert currencies or filter on consolidation status.
+Exact CTAREA01 totals and printed layout remain unverified without a populated
+legacy comparison.
 
 Summarize account movements by area for a date range and area range:
 
