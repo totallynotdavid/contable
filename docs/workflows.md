@@ -4407,8 +4407,25 @@ Create the institution rate table:
 contable honorarios tarifas inicializar > pension-rates.csv
 ```
 
+Import active rates from an exported legacy `CSISPEN.DBF` table:
+
+```sh
+contable export cp1252 /data/CSISPEN.DBF > CSISPEN.csv
+contable honorarios tarifas importar honorarios.csv annexes.csv CSISPEN.csv \
+  > pension-rates.csv
+```
+
+The importer maps `SP_CTPSIST` and `SP_CCODIGO` to system and institution,
+then maps the four `SP_N*` rate fields into the native rate columns. It omits
+deleted rows and requires each institution to exist in the configured pension
+annex type. Keep the exported source CSV: the current calculation does not use
+`SP_CDESCRI`, `SP_DFECVIG`, or `SP_CEDITAR`.
+
 Its columns are `system,institution,contribution_rate,mixed_commission_rate,
 flow_commission_rate,insurance_rate`.
+Each rate accepts up to four fractional digits to preserve the precision of
+the legacy `CSISPEN` numeric fields. Generated deduction amounts round to
+cents; comparison with populated legacy vouchers is still pending.
 The manual's examples include these historical values:
 
 ```csv
