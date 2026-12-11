@@ -237,7 +237,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
             return Err(format!("account row {row_number} has no code or name").into());
         }
         let kind_value = row[kind].to_owned();
-        if !matches!(kind_value.as_str(), "A" | "P" | "G" | "V" | "O" | "X") {
+        if !matches!(kind_value.as_str(), "A" | "P" | "G" | "V" | "O" | "M" | "X") {
             return Err(format!("account row {row_number} has an invalid type").into());
         }
         if accounts

@@ -66,7 +66,7 @@ pub fn automaticas(
             && (start.is_empty() || account.as_str() >= start)
             && (end.is_empty() || account.as_str() <= end)
         {
-            if !matches!(row[kind].as_ref(), "A" | "P" | "G" | "V" | "O") {
+            if !matches!(row[kind].as_ref(), "A" | "P" | "G" | "V" | "O" | "M") {
                 return Err(format!(
                     "row {row_number}: invalid type for automatic account {account}"
                 )

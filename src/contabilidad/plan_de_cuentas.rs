@@ -199,7 +199,10 @@ pub(crate) fn load_account_settings(
             return Err("account code and name are required".into());
         }
         let account_type = row[kind].to_owned();
-        if !matches!(account_type.as_str(), "A" | "P" | "G" | "V" | "O" | "X") {
+        if !matches!(
+            account_type.as_str(),
+            "A" | "P" | "G" | "V" | "O" | "M" | "X"
+        ) {
             return Err(format!("invalid account type for {account}").into());
         }
         let balance_level = balance_level
@@ -611,7 +614,7 @@ pub fn agregar(
     if description.trim().is_empty() {
         return Err("account name is required".into());
     }
-    if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "X") {
+    if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "M" | "X") {
         return Err("invalid account type".into());
     }
     let mut reader = csv::Reader::from_path(path)?;
@@ -659,7 +662,7 @@ pub fn modificar(
     if description.trim().is_empty() {
         return Err("account name is required".into());
     }
-    if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "X") {
+    if !matches!(kind, "A" | "P" | "G" | "V" | "O" | "M" | "X") {
         return Err("invalid account type".into());
     }
     if kind == "X" {
