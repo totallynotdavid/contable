@@ -1007,7 +1007,9 @@ inclusive `document_date` range (recovered `DFECCOM2`) and currency, then groups
 them by assigned area. Its CSV and Typst report retain voucher and document
 dates separately. It supports the manual's principal, movement, and combined
 glosa options and writes debit/credit totals. Legacy ordering and sign
-presentation remain unverified.
+presentation remain unverified. CTAREA02, CTAREA06, CTAREA07, and CTAREA08 share
+active chart-account name loading; rows marked `_deleted=true` do not enter
+their account lookups.
 [ctarea03.rs](../src/contabilidad/ctarea03.rs) accumulates by `document_date`
 (recovered `DFECCOM2`) from January through the selected month and currency,
 requires the chart's `requires_area=S` filter, groups assigned-area journal
