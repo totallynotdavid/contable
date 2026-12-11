@@ -7057,7 +7057,9 @@ to the November boundary, generate `017`, then consolidate December
 definitively again. For `017`, the command requires a recorded December
 reopening, verifies finalized vouchers and references through November, and
 separately verifies December vouchers and references without requiring December
-to remain consolidated. It also requires the registered opening voucher
+to remain consolidated. It repeats the December balance check and rejects any
+nonzero balance from account `60` onward before generating the final close. It
+also requires the registered opening voucher
 identity from the next-year journal. Give one `--opening-entry` option for each
 registered opening voucher; this supports either one bimonetary voucher or the
 separately numbered MN and US vouchers. Each identity includes its exact date,
