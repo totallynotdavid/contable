@@ -5663,7 +5663,7 @@ Show balances in moneda nacional and US dollars in one row per account:
 
 ```sh
 contable balance-comprobacion monedas periods.csv states.csv journal.csv \
-  accounts.csv rates.csv 2024-03 > balance-monedas.csv
+  accounts.csv rates.csv 2024-03 --exchange-rate > balance-monedas.csv
 contable balance-comprobacion monedas periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 101000 101999 > balance-rango.csv
 typst compile --root / --input data=/tmp/balance-monedas.csv \
@@ -5677,9 +5677,13 @@ after the month or account bounds when the journal has centers. Append
 --references annexes.csv document-types.csv when chart settings enable those
 fields; put the center CSV before that option, or pass - when it is not needed.
 The report shows each currency's debit and credit balance without converting
-one currency to the other. The manual offers an optional exchange-rate column
-but does not identify the rate date or side, so this workflow leaves that
-column out. Layout and result parity with the legacy report remain unverified.
+one currency to the other. `--exchange-rate` adds the manual's optional final
+column. The recovered CTBALA09 handler divides the MN ending balance by the US
+ending balance and formats four decimal places (manual §7.1.1.3 p.200;
+`decompiled.vb:112978–113420`). The [implementation](../src/contabilidad/balance_comprobacion.rs)
+uses signed balances, rounds midpoint-to-even, and leaves the rate blank when
+the US ending balance is zero. Sign and rounding have not been compared with a
+populated legacy report; layout parity remains unverified.
 
 Emit the register-level Sumas y saldos workpaper for one currency:
 

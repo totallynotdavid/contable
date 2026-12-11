@@ -80,6 +80,7 @@ pub fn emitir_monedas(
     month: &str,
     account_start: Option<&str>,
     account_end: Option<&str>,
+    include_exchange_rate: bool,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -142,7 +143,7 @@ pub fn emitir_monedas(
     }
 
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record([
+    let mut output_headers = vec![
         "account",
         "name",
         "type",
@@ -154,7 +155,11 @@ pub fn emitir_monedas(
         "us_credit",
         "us_debit_balance",
         "us_credit_balance",
-    ])?;
+    ];
+    if include_exchange_rate {
+        output_headers.push("exchange_rate");
+    }
+    writer.write_record(output_headers)?;
     for (account, totals) in totals {
         let mn_net = totals
             .mn
@@ -178,22 +183,79 @@ pub fn emitir_monedas(
         } else {
             0
         };
-        writer.write_record([
-            account.as_str(),
-            totals.name.as_str(),
-            totals.kind.as_str(),
-            &money(totals.mn.debit),
-            &money(totals.mn.credit),
-            &money(mn_debit_balance),
-            &money(mn_credit_balance),
-            &money(totals.us.debit),
-            &money(totals.us.credit),
-            &money(us_debit_balance),
-            &money(us_credit_balance),
-        ])?;
+        let mut output = vec![
+            account,
+            totals.name,
+            totals.kind,
+            money(totals.mn.debit),
+            money(totals.mn.credit),
+            money(mn_debit_balance),
+            money(mn_credit_balance),
+            money(totals.us.debit),
+            money(totals.us.credit),
+            money(us_debit_balance),
+            money(us_credit_balance),
+        ];
+        if include_exchange_rate {
+            output.push(exchange_rate_from_balances(mn_net, us_net)?);
+        }
+        writer.write_record(output)?;
     }
     writer.flush()?;
     Ok(())
+}
+
+fn exchange_rate_from_balances(
+    mn_balance: i128,
+    us_balance: i128,
+) -> Result<String, Box<dyn Error>> {
+    if us_balance == 0 {
+        return Ok(String::new());
+    }
+    let scaled_mn = mn_balance
+        .checked_mul(10_000)
+        .ok_or("exchange-rate calculation overflow")?;
+    let rounded = round_ratio_to_even(scaled_mn, us_balance)?;
+    let absolute = rounded
+        .checked_abs()
+        .ok_or("exchange-rate formatting overflow")?;
+    let sign = if rounded < 0 { "-" } else { "" };
+    Ok(format!(
+        "{sign}{}.{:04}",
+        absolute / 10_000,
+        absolute % 10_000
+    ))
+}
+
+fn round_ratio_to_even(numerator: i128, denominator: i128) -> Result<i128, Box<dyn Error>> {
+    if denominator == 0 {
+        return Err("exchange-rate denominator cannot be zero".into());
+    }
+    let negative = (numerator < 0) != (denominator < 0);
+    let absolute_numerator = numerator
+        .checked_abs()
+        .ok_or("exchange-rate calculation overflow")?;
+    let absolute_denominator = denominator
+        .checked_abs()
+        .ok_or("exchange-rate calculation overflow")?;
+    let quotient = absolute_numerator / absolute_denominator;
+    let remainder = absolute_numerator % absolute_denominator;
+    let round_up = remainder > absolute_denominator - remainder
+        || (remainder == absolute_denominator - remainder && quotient % 2 == 1);
+    let rounded = if round_up {
+        quotient
+            .checked_add(1)
+            .ok_or("exchange-rate calculation overflow")?
+    } else {
+        quotient
+    };
+    if negative {
+        rounded
+            .checked_neg()
+            .ok_or_else(|| "exchange-rate calculation overflow".into())
+    } else {
+        Ok(rounded)
+    }
 }
 
 pub fn emitir_por_nivel(

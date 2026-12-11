@@ -117,6 +117,21 @@ fn emitir_balance_comprobacion(
 fn emitir_balance_comprobacion_monedas(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let exchange_rate_flag = std::ffi::OsStr::new("--exchange-rate");
+    let exchange_rate_count = args
+        .iter()
+        .filter(|argument| argument.as_os_str() == exchange_rate_flag)
+        .count();
+    if exchange_rate_count > 1 {
+        return Err("--exchange-rate may be supplied only once".into());
+    }
+    let include_exchange_rate = exchange_rate_count == 1;
+    let normalized_args = args
+        .iter()
+        .filter(|argument| argument.as_os_str() != exchange_rate_flag)
+        .cloned()
+        .collect::<Vec<_>>();
+    let args = normalized_args.as_slice();
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && args.len() > 12 {
         return Err("balance reference catalogs require --references".into());
@@ -145,6 +160,7 @@ fn emitir_balance_comprobacion_monedas(
         &args[8].to_string_lossy(),
         account_start.as_deref(),
         account_end.as_deref(),
+        include_exchange_rate,
         cost_centers,
         annexes,
         document_types,
@@ -9580,7 +9596,7 @@ fn main() {
         && args[2] == "ocho"
     {
         emitir_balance_comprobacion_ocho(&args)
-    } else if matches!(args.len(), 9 | 10 | 11 | 12 | 13 | 14 | 15)
+    } else if (9..=16).contains(&args.len())
         && args[1] == "balance-comprobacion"
         && args[2] == "monedas"
     {
@@ -9877,7 +9893,7 @@ fn main() {
             "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US"
         );
         eprintln!(
-            "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--exchange-rate] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTBALA02_USAGE}");
         eprintln!(

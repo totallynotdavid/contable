@@ -19,8 +19,13 @@
 #let mn-credit-balance = index("mn_credit_balance")
 #let us-debit-balance = index("us_debit_balance")
 #let us-credit-balance = index("us_credit_balance")
+#let exchange-rate-columns = headings.enumerate().filter(((i, value)) => value == "exchange_rate")
+#if exchange-rate-columns.len() > 1 { panic("CSV has more than one exchange_rate column") }
+#let show-exchange-rate = exchange-rate-columns.len() == 1
+#let exchange-rate = if show-exchange-rate { exchange-rate-columns.first().first() } else { 0 }
 #let account-pattern = regex("^[0-9]{1,8}$")
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
+#let rate-pattern = regex("^-?[0-9]+[.][0-9]{4}$")
 #let entries = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   if row.at(account).match(account-pattern) == none { panic("Invalid account code") }
@@ -30,8 +35,15 @@
   for amount in (mn-debit-balance, mn-credit-balance, us-debit-balance, us-credit-balance) {
     if row.at(amount).match(amount-pattern) == none { panic("Invalid balance amount") }
   }
+  if show-exchange-rate and row.at(exchange-rate) != "" and row.at(exchange-rate).match(rate-pattern) == none {
+    panic("Invalid exchange rate")
+  }
   row
 })
+#let extra-column = if show-exchange-rate { (0.72in,) } else { () }
+#let extra-alignment = if show-exchange-rate { (right,) } else { () }
+#let extra-heading = if show-exchange-rate { ([*Tipo de cambio*],) } else { () }
+#let extra-cell(row) = if show-exchange-rate { (row.at(exchange-rate),) } else { () }
 #set document(title: "Saldos en dólares y moneda nacional")
 #set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.2cm, y: 1.5cm))
 #set text(size: 8pt)
@@ -43,8 +55,8 @@
   align(center)[No hay movimientos para el período y los filtros indicados.]
 } else {
   table(
-    columns: (0.9in, 2.3fr, 0.5in, 1fr, 1fr, 1fr, 1fr),
-    align: (left, left, center, right, right, right, right),
+    columns: (0.9in, 2.3fr, 0.5in, 1fr, 1fr, 1fr, 1fr, ..extra-column),
+    align: (left, left, center, right, right, right, right, ..extra-alignment),
     stroke: none,
     inset: (x: 4pt, y: 3pt),
     table.header(
@@ -56,6 +68,7 @@
       [*Saldo MN haber*],
       [*Saldo US debe*],
       [*Saldo US haber*],
+      ..extra-heading,
     ),
     ..entries.map(row => (
       row.at(account),
@@ -65,6 +78,7 @@
       row.at(mn-credit-balance),
       row.at(us-debit-balance),
       row.at(us-credit-balance),
+      ..extra-cell(row),
     )).flatten(),
   )
 }

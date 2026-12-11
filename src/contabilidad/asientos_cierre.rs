@@ -555,6 +555,7 @@ pub fn verificar_saldos(
         month,
         Some("60"),
         Some("99999999"),
+        false,
         cost_centers,
         annexes,
         document_types,

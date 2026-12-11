@@ -60,6 +60,7 @@ fn balance_monedas_report(
     accounts: &Path,
     rates: &Path,
     month: &str,
+    include_exchange_rate: bool,
     account_range: Option<(&str, &str)>,
     centers: Option<&Path>,
 ) -> Output {
@@ -72,6 +73,9 @@ fn balance_monedas_report(
         .arg(accounts)
         .arg(rates)
         .arg(month);
+    if include_exchange_rate {
+        command.arg("--exchange-rate");
+    }
     if let Some((start, end)) = account_range {
         command.args([start, end]);
     }
@@ -672,7 +676,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
             .contains("level must be registral, 2, 3, or 4")
     );
     let currencies = balance_monedas_report(
-        &periods, &states, &journal, &accounts, &rates, "2024-02", None, None,
+        &periods, &states, &journal, &accounts, &rates, "2024-02", false, None, None,
     );
     assert!(
         currencies.status.success(),
@@ -689,6 +693,25 @@ fn emits_cumulative_balances_only_after_consolidation() {
             "301,Sales,G,0.00,40.00,0.00,40.00,0.00,0.00,0.00,0.00\n",
         )
     );
+    let currencies_with_exchange_rate = balance_monedas_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", true, None, None,
+    );
+    assert!(
+        currencies_with_exchange_rate.status.success(),
+        "{}",
+        String::from_utf8_lossy(&currencies_with_exchange_rate.stderr)
+    );
+    let currencies_with_exchange_rate_csv =
+        String::from_utf8(currencies_with_exchange_rate.stdout).unwrap();
+    assert_eq!(
+        currencies_with_exchange_rate_csv,
+        concat!(
+            "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance,exchange_rate\n",
+            "101,Cash,A,140.00,0.00,140.00,0.00,10.00,0.00,10.00,0.00,14.0000\n",
+            "201,Liability,P,0.00,100.00,0.00,100.00,0.00,10.00,0.00,10.00,10.0000\n",
+            "301,Sales,G,0.00,40.00,0.00,40.00,0.00,0.00,0.00,0.00,\n",
+        )
+    );
     let currencies_with_centers = balance_monedas_report(
         &periods,
         &states,
@@ -696,6 +719,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
         &accounts,
         &rates,
         "2024-02",
+        false,
         None,
         Some(&centers),
     );
@@ -711,6 +735,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
         &accounts,
         &rates,
         "2024-02",
+        false,
         Some(("101", "101")),
         None,
     );
@@ -729,6 +754,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
         &accounts,
         &rates,
         "2024-02",
+        false,
         Some(("999", "999")),
         None,
     );
@@ -789,6 +815,23 @@ fn emits_cumulative_balances_only_after_consolidation() {
                 String::from_utf8_lossy(&empty_render.stderr)
             );
             assert!(pdf_text(&empty_pdf).contains("No hay movimientos"));
+        }
+        let rate_data = dir.join("balance-monedas-rate.csv");
+        let rate_pdf = dir.join("balance-monedas-rate.pdf");
+        fs::write(&rate_data, currencies_with_exchange_rate_csv.as_bytes()).unwrap();
+        let rate_render = compile_monedas_report(&rate_data, "2024-02", &rate_pdf);
+        assert!(
+            rate_render.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rate_render.stderr)
+        );
+        if available("pdftotext", &["-v"]) {
+            let text = pdf_text(&rate_pdf)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(text.contains("Tipo de cambio"));
+            assert!(text.contains("14.0000"));
         }
         let eight_data = dir.join("balance-ocho.csv");
         fs::write(&eight_data, eight_csv.as_bytes()).unwrap();
