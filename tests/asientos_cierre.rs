@@ -249,7 +249,7 @@ fn imports_active_legacy_closing_rules() {
             (false, &["001", "01", "T", "70X", "801101"]),
             (false, &["001", "02", "T", "702X", "801101"]),
             (false, &["002", "01", "S", "101101", ""]),
-            (false, &["003", "01", "X", "702X", ""]),
+            (false, &["003", "01", "X", "999X", ""]),
             (true, &["004", "01", "T", "70X", "801101"]),
         ],
     );
@@ -275,7 +275,7 @@ fn imports_active_legacy_closing_rules() {
     );
     assert_eq!(
         String::from_utf8(imported.stdout).unwrap(),
-        "sequence,rule,description,voucher,operation,account,target_account\n001,01,PROVISION DISTRIBUCION DE LA RENTA NETA,001,T,70X,801101\n001,02,PROVISION DISTRIBUCION DE LA RENTA NETA,001,T,702X,801101\n002,01,Clear assets,002,S,101101,\n003,01,Omit income,003,X,702X,\n"
+        "sequence,rule,description,voucher,operation,account,target_account\n001,01,PROVISION DISTRIBUCION DE LA RENTA NETA,001,T,70X,801101\n001,02,PROVISION DISTRIBUCION DE LA RENTA NETA,001,T,702X,801101\n002,01,Clear assets,002,S,101101,\n003,01,Omit income,003,X,999X,\n"
     );
     assert_eq!(fs::read(&headers).unwrap(), original_headers);
     assert_eq!(fs::read(&details).unwrap(), original_details);

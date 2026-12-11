@@ -197,6 +197,9 @@ fn validate_accounts(
     accounts: &HashMap<String, AccountSettings>,
 ) -> Result<(), Box<dyn Error>> {
     for rule in rules {
+        if rule.operation == "X" {
+            continue;
+        }
         let prefix = rule.account.strip_suffix('X');
         let found_source = accounts.iter().any(|(code, account)| {
             account.kind != "X"
