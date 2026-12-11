@@ -2250,6 +2250,9 @@ derived from the document date, which must precede the declaration month. The
 manual limits this screen to corrections (state 9); omitted, undeclared
 documents are entered as ordinary purchase vouchers. Sequence defaults to
 movement (`M`). Credit and debit notes require the referenced document fields.
+For reference type 50 or 52, set `reference_customs_office` to the referenced
+customs office code. `crear` adds this field at the end of the CSV; commands
+also accept the previous 42-column schema and emit the current header.
 The current total sums the three base/IGV pairs, unaffected value, ISC, other
 taxes, and ICBPER; exact legacy total and rate-selection formulas remain open.
 Supply the exchange rate in the entry CSV until its legacy date and rate-side

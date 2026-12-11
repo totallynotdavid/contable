@@ -1562,8 +1562,11 @@ validation remain open.
 [ctcpl530.rs](../src/contabilidad/ctcpl530.rs) maintains purchase PLE
 corrections with CSV CRUD operations. It derives the rectified period from the
 document date, accepts the reporting month explicitly, limits records to state
-9, and calculates a total from the stored purchase components. Legacy rate
-selection and amount formula remain open. [ctcpl533.rs](../src/contabilidad/ctcpl533.rs)
+9, calculates a total from the stored purchase components, and carries the
+customs-office code for a DUA/DSI reference into CTCPL533. It reads the previous
+42-column CSV schema and writes the current schema with the added field.
+Legacy rate selection and amount formula remain open.
+[ctcpl533.rs](../src/contabilidad/ctcpl533.rs)
 emits a partial PLE 8.1 text file and same-field CSV review from the CTREGC22
 archive plus CTCPL530 corrections. Archive rows require explicit PLE base
 classification and state metadata. DUA/DSI rows require an issue year in the
