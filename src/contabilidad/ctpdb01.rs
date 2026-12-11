@@ -2,7 +2,13 @@ use crate::{
     contabilidad::{anexos, ctregc22, pdb},
     vouchers::{cents, money},
 };
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 34] = [
     "record_type",
@@ -91,6 +97,13 @@ const OUT_OTHER_TAXES: usize = 33;
 
 type GroupKey = (String, String, String, String);
 
+#[derive(Clone, Copy)]
+enum View<'a> {
+    All,
+    Alphabetical,
+    Search(&'a str),
+}
+
 #[derive(Default)]
 struct Totals {
     documents: u64,
@@ -155,6 +168,69 @@ pub fn emitir(
     table_general_path: &Path,
     period: &str,
     company_ruc: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_vista(
+        purchases_path,
+        annexes_path,
+        table_general_path,
+        period,
+        company_ruc,
+        View::All,
+        out,
+    )
+}
+
+pub fn ordenar(
+    purchases_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_vista(
+        purchases_path,
+        annexes_path,
+        table_general_path,
+        period,
+        company_ruc,
+        View::Alphabetical,
+        out,
+    )
+}
+
+pub fn buscar(
+    purchases_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    query: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Err("supplier RUC or identity document must not be empty".into());
+    }
+    emitir_vista(
+        purchases_path,
+        annexes_path,
+        table_general_path,
+        period,
+        company_ruc,
+        View::Search(query),
+        out,
+    )
+}
+
+fn emitir_vista(
+    purchases_path: &Path,
+    annexes_path: &Path,
+    table_general_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    view: View<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     pdb::validar_seleccion(period, company_ruc)?;
@@ -344,6 +420,7 @@ pub fn emitir(
     criteria[REVIEW_STATUS] = "PDB text layout and soles conversion are not emitted".into();
     writer.write_record(criteria)?;
 
+    let mut summaries = Vec::new();
     for group in groups.into_values() {
         let mut row = blank_row();
         row[0] = "supplier_summary".into();
@@ -378,27 +455,97 @@ pub fn emitir(
         row[OUT_TOTAL] = money(group.totals.total);
         row[OUT_OTHER_TAXES] = money(group.totals.other_taxes);
         row[DOCUMENT_COUNT] = group.totals.documents.to_string();
-        writer.write_record(row)?;
+        summaries.push(row);
     }
-    details.sort_by(|left, right| {
-        (
-            &left[OUT_PROVIDER],
-            &left[OUT_VOUCHER_DATE],
-            &left[OUT_DOCUMENT_TYPE],
-            &left[OUT_DOCUMENT_NUMBER],
-        )
-            .cmp(&(
-                &right[OUT_PROVIDER],
-                &right[OUT_VOUCHER_DATE],
-                &right[OUT_DOCUMENT_TYPE],
-                &right[OUT_DOCUMENT_NUMBER],
-            ))
-    });
+
+    if let View::Search(query) = view {
+        let providers = details
+            .iter()
+            .filter(|row| row[OUT_RUC].trim() == query || row[ID_NUMBER].trim() == query)
+            .map(|row| row[OUT_PROVIDER].clone())
+            .collect::<BTreeSet<_>>();
+        summaries.retain(|row| providers.contains(&row[OUT_PROVIDER]));
+        details.retain(|row| providers.contains(&row[OUT_PROVIDER]));
+    }
+
+    if matches!(view, View::Alphabetical) {
+        ordenar_por_nombre(&mut summaries);
+        ordenar_por_nombre(&mut details);
+    } else {
+        summaries.sort_by(|left, right| left[OUT_PROVIDER].cmp(&right[OUT_PROVIDER]));
+        details.sort_by(|left, right| {
+            (
+                &left[OUT_PROVIDER],
+                &left[OUT_VOUCHER_DATE],
+                &left[OUT_DOCUMENT_TYPE],
+                &left[OUT_DOCUMENT_NUMBER],
+            )
+                .cmp(&(
+                    &right[OUT_PROVIDER],
+                    &right[OUT_VOUCHER_DATE],
+                    &right[OUT_DOCUMENT_TYPE],
+                    &right[OUT_DOCUMENT_NUMBER],
+                ))
+        });
+    }
+    for summary in summaries {
+        writer.write_record(summary)?;
+    }
     for detail in details {
         writer.write_record(detail)?;
     }
     writer.flush()?;
     Ok(())
+}
+
+fn ordenar_por_nombre(rows: &mut [Vec<String>]) {
+    rows.sort_by_cached_key(|row| {
+        (
+            clave_alfabetica(&row[OUT_PROVIDER_NAME]),
+            row[OUT_PROVIDER].clone(),
+            row[OUT_VOUCHER_DATE].clone(),
+            row[OUT_DOCUMENT_TYPE].clone(),
+            row[OUT_DOCUMENT_NUMBER].clone(),
+        )
+    });
+}
+
+fn clave_alfabetica(value: &str) -> Vec<u32> {
+    value
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|character| match character {
+            'a' | 'á' | 'à' | 'ä' | 'â' => 100,
+            'b' => 101,
+            'c' | 'ç' => 102,
+            'd' => 103,
+            'e' | 'é' | 'è' | 'ë' | 'ê' => 104,
+            'f' => 105,
+            'g' => 106,
+            'h' => 107,
+            'i' | 'í' | 'ì' | 'ï' | 'î' => 108,
+            'j' => 109,
+            'k' => 110,
+            'l' => 111,
+            'm' => 112,
+            'n' => 113,
+            'ñ' => 114,
+            'o' | 'ó' | 'ò' | 'ö' | 'ô' => 115,
+            'p' => 116,
+            'q' => 117,
+            'r' => 118,
+            's' => 119,
+            't' => 120,
+            'u' | 'ú' | 'ù' | 'ü' | 'û' => 121,
+            'v' => 122,
+            'w' => 123,
+            'x' => 124,
+            'y' => 125,
+            'z' => 126,
+            other => other as u32,
+        })
+        .collect()
 }
 
 fn set_common(
