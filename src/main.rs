@@ -7509,6 +7509,17 @@ fn main() {
         && args[3] == "inicializar"
     {
         contabilidad::honorarios_pensiones::inicializar_tarifas(io::stdout().lock())
+    } else if args.len() == 7
+        && args[1] == "honorarios"
+        && args[2] == "tarifas"
+        && args[3] == "importar"
+    {
+        contabilidad::honorarios_pensiones::importar_tarifas(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5
         && args[1] == "honorarios"
         && args[2] == "tarifas"
@@ -9919,6 +9930,9 @@ fn main() {
             "       contable honorarios listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY]"
         );
         eprintln!("       contable honorarios tarifas inicializar");
+        eprintln!(
+            "       contable honorarios tarifas importar SETTINGS.csv ANNEXES.csv CSISPEN.csv"
+        );
         eprintln!("       contable honorarios tarifas listar RATES.csv");
         eprintln!("       contable honorarios tarifas consultar RATES.csv 01|02 INSTITUTION");
         eprintln!(
