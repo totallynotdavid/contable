@@ -5575,6 +5575,8 @@ vouchers must still match their stored hash and balance by currency. The command
 does not change its inputs; both output paths must be new files distinct from
 each other and from every input.
 
+## List voucher status and details
+
 List voucher status for one month or a full year, or search by exact subjournal
 and voucher:
 
@@ -5582,20 +5584,31 @@ and voucher:
 contable comprobantes situacion states.csv journal.csv 2025 01
 contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
 contable ctmovi02 states.csv journal.csv 2025 01
+contable ctmovi02 detalle states.csv journal.csv 2025 01 01 000001 \
+  > voucher-detail.csv
 ```
 
-`00` selects all months in the year. The CSV contains one row per voucher
-currency with `debit_total` and `credit_total`; pending vouchers can have
-different totals. A pending status with no detail has blank currency and totals.
+`00` selects all months in the year. The status-listing CSV contains one row
+per voucher currency with `debit_total` and `credit_total`; pending vouchers
+can have different totals. A pending status with no detail has blank currency
+and totals.
 The `description` and `conversion` columns come from matching state fields when
 present. Registration stores `voucher_description` as `description` and the
 conversion commands' `voucher_conversion` flag as `conversion`. Missing or
-blank conversion state displays `N`. Registration does not capture the rate or
-per-line conversion parameters. Finalized vouchers must match their stored
-detail hash and balance by currency. This checks native CSV integrity and does
-not establish screen-level parity with Concar. The `ctmovi02` command maps to
+blank conversion state displays `N`. The status listing omits rate and per-line
+conversion fields; the detail command below preserves those journal columns
+when present. Finalized vouchers must match their stored detail hash and
+balance by currency. This checks native CSV integrity and does not establish
+screen-level parity with Concar. The `ctmovi02` command maps to
 the named CTMOVI02 voucher-status screen in manual §5.11; the generic command
 remains available for the same workflow.
+
+The `ctmovi02 detalle` command selects one voucher and emits its status,
+description, conversion flag, and complete journal detail rows. It preserves
+stored per-line conversion fields when the journal contains them. The command
+uses the same month, date, finalized-hash, and balance checks as the status
+listing. It keeps journal row order; the legacy detail-grid ordering and exact
+field presentation remain unverified.
 
 Count vouchers and journal lines by subjournal:
 
