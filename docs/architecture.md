@@ -1735,7 +1735,8 @@ MN/US/both currency output, three glosa choices, line spacing, and optional
 system date. It carries earlier journal rows into opening balances and emits
 selected-month movements. Optional reference-voucher and exchange-rate journal
 columns are preserved when supplied; their mapping to legacy data remains
-unverified.
+unverified. CTREGB01/02/03/04 use active chart rows for account labels and
+settings; `_deleted=true` tombstones do not enter their account maps.
 
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
 account settings and emits a same-currency draft from manually entered
