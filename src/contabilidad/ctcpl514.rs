@@ -392,12 +392,16 @@ fn make_record(
             "document date must be valid and belong to the selected period".into(),
         ));
     }
-    let customer_ruc = get("VT_RUC")?;
-    if customer_ruc.len() != 11 || !customer_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(fail(
-            "only customers with an 11-digit RUC are supported".into(),
-        ));
-    }
+    let customer_identity = get("VT_RUC")?.trim();
+    let customer_identity_type = match customer_identity.len() {
+        8 if customer_identity.bytes().all(|byte| byte.is_ascii_digit()) => "1",
+        11 if customer_identity.bytes().all(|byte| byte.is_ascii_digit()) => "6",
+        _ => {
+            return Err(fail(
+                "customer identity must be an 8-digit DNI or an 11-digit RUC".into(),
+            ));
+        }
+    };
     if get("VT_NOMBRE")?.trim().is_empty() {
         return Err(fail("customer name is required".into()));
     }
@@ -457,8 +461,8 @@ fn make_record(
     record[5] = "01".into();
     record[6] = get("VT_SERDOC")?.to_owned();
     record[7] = get("VT_NUMDOC")?.to_owned();
-    record[9] = "6".into();
-    record[10] = customer_ruc.to_owned();
+    record[9] = customer_identity_type.into();
+    record[10] = customer_identity.to_owned();
     record[11] = get("VT_NOMBRE")?.to_owned();
     record[12] = money(export);
     record[13] = money(base);
