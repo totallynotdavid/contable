@@ -10,11 +10,13 @@ use std::{
     path::Path,
 };
 
-const PENSION_FIELDS: [&str; 12] = [
+const LEGACY_PROFILE_FIELDS: [&str; 4] = [
     "provider_birth_date",
     "pension_system",
     "pension_institution",
     "commission_type",
+];
+const PENSION_FIELDS: [&str; 8] = [
     "conversion_type",
     "rate_date",
     "rate_selection",
@@ -274,24 +276,35 @@ pub fn eliminar_tarifa(
     write_rate_rows(&rows, out)
 }
 
-fn receipt_headers(include_description: bool) -> Vec<&'static str> {
+fn receipt_headers(include_description: bool, legacy_profile: bool) -> Vec<&'static str> {
     let mut headers = honorarios::RECEIPT_HEADERS.to_vec();
     if include_description {
         headers.push(honorarios::VOUCHER_DESCRIPTION);
+    }
+    if legacy_profile {
+        headers.extend(LEGACY_PROFILE_FIELDS);
     }
     headers.extend(PENSION_FIELDS);
     headers
 }
 
 fn load_receipt(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let headers_expected = receipt_headers(false);
-    let headers_with_description = receipt_headers(true);
+    let headers_expected = receipt_headers(false, false);
+    let headers_with_description = receipt_headers(true, false);
+    let legacy_headers_expected = receipt_headers(false, true);
+    let legacy_headers_with_description = receipt_headers(true, true);
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    let includes_description = headers.iter().eq(headers_with_description.iter().copied());
-    if !includes_description && headers.iter().ne(headers_expected.iter().copied()) {
+    let legacy_profile = headers.iter().eq(legacy_headers_expected.iter().copied())
+        || headers
+            .iter()
+            .eq(legacy_headers_with_description.iter().copied());
+    let valid_headers = headers.iter().eq(headers_expected.iter().copied())
+        || headers.iter().eq(headers_with_description.iter().copied())
+        || legacy_profile;
+    if !valid_headers {
         return Err(format!(
-            "pension receipt columns must be {} or {}",
+            "pension receipt columns must be {} or {} (or the legacy profile form)",
             headers_expected.join(","),
             headers_with_description.join(",")
         )
@@ -321,7 +334,50 @@ fn load_receipt(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> 
     receipt
         .entry(honorarios::VOUCHER_DESCRIPTION.to_owned())
         .or_default();
+    receipt.insert(
+        "__legacy_provider_profile".to_owned(),
+        legacy_profile.to_string(),
+    );
+    for field in LEGACY_PROFILE_FIELDS {
+        receipt.entry(field.to_owned()).or_default();
+    }
     Ok(receipt)
+}
+
+fn apply_provider_profile(
+    receipt: &mut HashMap<String, String>,
+    profile: Option<anexos::HonorarioPensionProfile>,
+) -> Result<(), Box<dyn Error>> {
+    let legacy_input = receipt["__legacy_provider_profile"] == "true";
+    let profile_values = profile
+        .map(|profile| {
+            let _cuspp = profile.cuspp;
+            [
+                profile.birth_date,
+                profile.system,
+                profile.institution,
+                profile.commission_type,
+            ]
+        })
+        .unwrap_or_default();
+    for (field, configured) in LEGACY_PROFILE_FIELDS.into_iter().zip(profile_values) {
+        let supplied = receipt.get(field).cloned().unwrap_or_default();
+        if legacy_input && !supplied.is_empty() && !configured.is_empty() && supplied != configured
+        {
+            return Err(
+                format!("receipt {field} does not match the selected provider profile").into(),
+            );
+        }
+        receipt.insert(
+            field.to_owned(),
+            if configured.is_empty() {
+                supplied
+            } else {
+                configured
+            },
+        );
+    }
+    Ok(())
 }
 
 fn required_setting<'a>(
@@ -684,6 +740,8 @@ pub fn generar(
     if !annex_keys.contains(&("H".to_owned(), provider.clone())) {
         return Err("provider must exist in the H annex type".into());
     }
+    let pension_profile = anexos::load_honorario_pension_profile(&annex_data, &provider)?;
+    apply_provider_profile(&mut receipt, pension_profile)?;
     honorarios::resolve_memos(&mut receipt, &provider_names)?;
 
     let subjournal = settings
