@@ -2609,6 +2609,37 @@ and legacy mapping remain unverified. The manual documents text output and
 requires the monthly sales archive first (§7.6.5.2, pp.288–289). The Typst
 report reviews the CSV copy; it does not alter the official PLE file.
 
+Generate the supported subset of the simplified PLE 14.2 sales-book file with
+CTCPL514:
+
+```sh
+mkdir -p ./ple
+contable ctcpl514-simplificado sales-register.csv ple-vouchers.csv \
+  sales-additions.csv 2025-03 20123456789 ./ple
+typst compile --root / \
+  --input data=./ple/LE2012345678920250300140200001111-review.csv \
+  --input month=2025-03 --input ruc=20123456789 \
+  reports/ctcpl514-simplificado.typ sales-ple-simplificado-review.pdf
+```
+
+The inputs and voucher map match the 14.1 command above. The command writes
+the 26 declared 14.2 fields to the PLE text file and a same-field CSV review
+copy. It supports MN and US records whose taxable base, IGV, ICBPER, other
+taxes, and total map directly to 14.2. It rejects records with export sales,
+discounts, exempt or unaffected sales, ISC, or rice tax values because 14.2
+has no corresponding fields. The base archive path still accepts invoice type
+`01`; selected-month CTCPL510 state-8 and state-9 additions are accepted only
+when their values fit the same field set. Base archive rows are written with
+state 1 because the source has no verified annulment flag; check that no
+annulled document is present before using the text file. The payment-method
+indicator stays blank because the source archive does not expose a verified
+value for it. It uses CUO and entry number values from the supplied voucher map
+and does not generate RER-specific sequences.
+The field layout follows [SUNAT RS 108-2020, PLE 14.2]
+(https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf). Exact
+legacy mapping and output parity remain unverified. The Typst report labels
+this slice partial and does not alter the official PLE file.
+
 Maintain voucher-number counters against the same catalog:
 
 ```sh
