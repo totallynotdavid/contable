@@ -329,6 +329,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let settings = plan_de_cuentas::load_account_settings(data)?;
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
@@ -338,6 +339,11 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
             return Err(
                 format!("row {row_number}: account row has the wrong number of columns").into(),
             );
+        }
+        if let Some(deleted_column) = deleted_column
+            && vouchers::deleted(&row[deleted_column])?
+        {
+            continue;
         }
         let account_code = row[code].trim();
         let account_name = row[name].trim();
