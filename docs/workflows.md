@@ -1613,6 +1613,12 @@ contable ctpdb02 sales-register.csv annexes.csv CTG.csv sales-subjournals.csv \
   2025-01 20100017491 > pdb-ventas-review.csv
 typst compile --root . --input data=pdb-ventas-review.csv \
   reports/ctpdb02.typ pdb-ventas-review.pdf
+
+contable ctpdb02 ordenar sales-register.csv annexes.csv CTG.csv \
+  sales-subjournals.csv 2025-01 20100017491 > pdb-ventas-ordenado.csv
+contable ctpdb02 buscar sales-register.csv annexes.csv CTG.csv \
+  sales-subjournals.csv 2025-01 20100017491 20100000001 \
+  > pdb-ventas-cliente.csv
 ```
 
 The command reads a CTREGV12 sales archive, current customer annexes, active
@@ -1628,6 +1634,10 @@ infer external status from voucher rows. It places external sales bases in the
 export field and `INAFECTA` sales-account amounts in the unaffected field.
 CTPDB02 does not generate the official PDB text file or convert US amounts to
 soles. Document serialization, legacy ordering, and printed parity remain open.
+`ordenar` sorts customers by Spanish letter order, then customer code; the exact
+legacy collation remains unverified. `buscar` matches the exact customer RUC or
+identity-document number and returns that customer's summary and document rows.
+Both commands write the same partial CSV workpaper schema.
 
 Prepare the monthly PDB exchange-rate review for CTPDB04:
 
