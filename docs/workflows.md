@@ -4430,6 +4430,31 @@ marks imported rows active. It decodes DBF text as Windows-1252 and keeps
 `PLANILLA.DBF`; imported rows are ordered by `TCOD` and `TCLAVE`. The relation
 between these tables and PLAME calculation inputs is not established.
 
+## Build the monthly honorarios preview
+
+Export Table 54 and build the selected month's honorarios archive from the
+registered journal:
+
+```sh
+contable tablas-generales emitir general-tables.csv 54 > table-54.csv
+contable cthono01 generar 202501 table-54.csv accounts.csv annexes.csv journal.csv \
+  > honorarios-preview.csv
+```
+
+Table 54 `SUB` rows select subjournals. `CTP`, `CTR`, and `CTS` rows select
+principal, fourth-category, and solidarity accounts. The output keeps the 28
+legacy `HO_*` columns. `CTP` amounts are accumulated by currency; `CTR` and
+`CTS` fields take the last matching detail row in journal order. Document and
+annex metadata comes from the last CTP row. The archive includes provider
+identity from the selected annex when the journal line contains an annex key.
+
+The journal may provide `us_amount` and `mn_amount` to preserve both stored
+currencies. Otherwise, the command places `amount` in the selected `currency`
+column and writes zero for the other currency. It leaves the recovered
+`HO_USOTR`, `HO_MNOTR`, `HO_USNETO`, `HO_MNNETO`, and `HO_PORCTA` fields empty.
+Rows sort by subjournal and voucher. Legacy series splitting, these derived
+fields, row order, and exact monthly archive parity remain unverified.
+
 Prepare a one-currency honorarios voucher draft from the configured accounts:
 
 ```csv
