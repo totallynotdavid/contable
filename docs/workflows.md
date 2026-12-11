@@ -7057,10 +7057,29 @@ to the November boundary, generate `017`, then consolidate December
 definitively again. For `017`, the command requires a recorded December
 reopening, verifies finalized vouchers and references through November, and
 separately verifies December vouchers and references without requiring December
-to remain consolidated. It cannot check that the opening voucher exists in the
-next year's journal because that file is not an input. Other sequences require
-December to be consolidated.
+to remain consolidated. It also requires the registered opening voucher
+identity from the next-year journal. Give one `--opening-entry` option for each
+registered opening voucher; this supports either one bimonetary voucher or the
+separately numbered MN and US vouchers. Each identity includes its exact date,
+subjournal, and voucher number. The date must fall in the next fiscal year, and
+the subjournal must be `00` in January or `92` in another month. The command
+confirms that each identity has an active journal row; it does not infer which
+voucher is the opening entry or compare its amounts with the prior-year
+balances. Other sequences require December to be consolidated.
 The command does not update journal, state, or consolidation files.
+
+For example, verify a January opening voucher before generating sequence 017:
+
+```sh
+contable asientos-cierre generar \
+  periods.csv states.csv journal-2024.csv accounts.csv rates.csv closing.csv \
+  2024-12 017 --opening-entry journal-2025.csv 2025-01-01 00 00001 \
+  > closing-017.csv
+```
+
+Repeat `--opening-entry journal-2025.csv DATE SUBJOURNAL VOUCHER` when the
+opening was registered as separate currency vouchers. Deleted rows do not
+satisfy the check.
 
 After definitive consolidation in December, check that the profit-and-loss
 accounts are zero in both currencies, as required by manual step 7:
