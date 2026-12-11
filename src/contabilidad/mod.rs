@@ -78,6 +78,7 @@ pub mod ctcpl510;
 pub mod ctcpl514;
 pub mod ctcpl530;
 pub mod ctcpl533;
+pub mod ctcpl534;
 pub mod ctcpl535;
 pub mod ctcpl557;
 pub mod ctcuafp01;
