@@ -2,8 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 const BANKS: &str = concat!(
     "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
@@ -34,8 +37,9 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
+    let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
     let directory = std::env::temp_dir().join(format!(
-        "contable-ctbanc01-{}-{}",
+        "contable-ctbanc01-{}-{}-{sequence}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
