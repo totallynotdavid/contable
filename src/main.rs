@@ -4740,8 +4740,11 @@ const DAOT_VENTAS_USAGE: &str =
     "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
 const CTPD3550_USAGE: &str =
     "contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)";
-const CTPDB01_USAGE: &str =
-    "contable ctpdb01 PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC";
+const CTPDB01_USAGE: &str = concat!(
+    "contable ctpdb01 PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC\n",
+    "       contable ctpdb01 ordenar PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC\n",
+    "       contable ctpdb01 buscar PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC RUC_OR_ID",
+);
 const CTPDB02_USAGE: &str =
     "contable ctpdb02 SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC";
 const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n       contable ctpdb04 exportar RATES.csv YYYY-MM COMPANY_RUC OUTPUT_DIR";
@@ -9906,6 +9909,25 @@ fn main() {
         emitir_daot_ventas(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpd3550") {
         emitir_ctpd3550(&args)
+    } else if args.len() == 8 && args[1] == "ctpdb01" && args[2] == "ordenar" {
+        contabilidad::ctpdb01::ordenar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9 && args[1] == "ctpdb01" && args[2] == "buscar" {
+        contabilidad::ctpdb01::buscar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 7 && args[1] == "ctpdb01" {
         contabilidad::ctpdb01::emitir(
             Path::new(&args[2]),
