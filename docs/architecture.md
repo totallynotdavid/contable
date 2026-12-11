@@ -195,7 +195,8 @@ then groups each selected voucher's currency totals into chart types A/P/G and
 the remaining chart types. It marks rows whose other-account credit is zero for
 review, following the manual's stated diagnostic. The
 [CTVARI06 Typst report](../reports/ctvari06.typ) renders that CSV; legacy order
-and exact layout remain unverified.
+and exact layout remain unverified. Its account-type map excludes deleted chart
+rows.
 [documentos_pendientes.rs](../src/contabilidad/documentos_pendientes.rs)
 derives document and annex balances from finalized journal CSV through a cutoff
 date. It verifies voucher hashes and reference catalogs without requiring a
@@ -216,8 +217,8 @@ against raw finalized rows, then filters by document, account, annex, and
 voucher-date ranges. It omits `_deleted=true` rows from report details and
 totals and keeps debit and credit amounts separate by currency. The glosa comes
 from voucher descriptions or movement memos. It can emit per-document totals
-and does not convert currencies. The date field and report layout remain
-unverified against legacy output.
+and does not convert currencies. Its account map uses active chart rows. The
+date field and report layout remain unverified against legacy output.
 [ctanac03.rs](../src/contabilidad/ctanac03.rs) builds the §8.4.5 bimonetary
 account statement by annex. It filters finalized voucher rows by annex type,
 annex-code range, and voucher-date range, then groups movements and native
@@ -952,7 +953,8 @@ cost center for accounts marked as requiring a center. It orders rows by the
 configured debit destination, credit destination, and account code. The
 [Typst report](../reports/elementos-costo.typ) supports page breaks by account
 and marks the output partial; period scope, legacy ordering, and balance
-presentation remain unverified.
+presentation remain unverified. Its account settings map excludes deleted chart
+rows.
 [ctpvc01.rs](../src/contabilidad/ctpvc01.rs) emits cost-center activity by
 account, annex, and Table 12 rubric for an inclusive document-date range. It
 supports the manual's account, annex, and center ranges, summarized output,
@@ -960,7 +962,7 @@ reference-annex display, and account-annex-center or center-account-annex
 ordering. Recovered code filters on `DFECCOM2`, which the legacy report labels
 as document date. The [Typst report](../reports/ctpvc01.typ) marks the
 workpaper partial; legacy summary grouping, amount presentation, and layout
-parity remain unverified.
+parity remain unverified. Its account map excludes deleted chart rows.
 [areas.rs](../src/contabilidad/areas.rs) imports the Table 91 area-group catalog
 and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
 the native area catalog. Cost-area reports load area names through the same
@@ -1799,7 +1801,7 @@ break selects center budgets; otherwise it selects income-format budgets. It
 uses the shared conversion routine for budget amounts and emits a workpaper for
 [ctpres12.typ](../reports/ctpres12.typ). Journal-date selection, normal-side
 signs, opening treatment, voucher status selection, and legacy layout remain
-unverified.
+unverified. Its account map uses active chart rows.
 [ctpres17.rs](../src/contabilidad/ctpres17.rs) shares that selection and
 aggregation for §9.5, then reports execution minus budget as the signed
 remaining balance. Its [Typst report](../reports/ctpres17.typ) marks parity
@@ -1821,7 +1823,8 @@ balance. Its [Typst report](../reports/ctpres16.typ) marks parity partial
 because account signs, voucher selection, budget and conversion rules, and
 legacy layout remain unverified. The native workpaper sums all income-budget
 statement formats by account because the recovered form has no format
-selector; the legacy behavior is unknown.
+selector; the legacy behavior is unknown. Its account map uses active chart
+rows.
 [cpproa01.rs](../src/contabilidad/cpproa01.rs) owns the §9.8 project-budget
 CSV keyed by project and partida annex types, codes, year, and month. It
 preserves both currency amounts and enforces the manual's 0000/00 total against
