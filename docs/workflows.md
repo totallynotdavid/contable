@@ -1435,7 +1435,17 @@ The archive uses `X61NROREG`, `X61NRORUC`, `X61CINTER`, `X61NOMBRE`, and
 `X61ESTADO`. `X61NROREG` is assigned when adding a row. Add or modify with a
 one-row CSV using those headers; the RUC field must be unique when adding.
 Import removes rows marked `_deleted=true`. The manual marks §11.7 as out of
-use. CTCOA05 supplier generation and legacy screen parity remain open.
+use. Generate a partial supplier archive from the monthly purchase-register
+CSV with CTCOA05:
+
+```sh
+contable ctcoa05 purchases-2025-01.csv 2025-01 > x61-suppliers.csv
+```
+
+CTCOA05 groups the selected month's purchase rows by RUC and preserves the
+supplier name. It leaves `X61CINTER` and `X61ESTADO` blank because the recovered
+handler does not establish their values. Review those fields with CTCOA06 before
+using the archive. Conflicting names for one RUC fail with an error.
 
 Consult, search, and modify the generated purchase archive with CTREGC22:
 

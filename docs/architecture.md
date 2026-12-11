@@ -489,7 +489,11 @@ rows and marks the report partial. The monthly generator, SUNAT text output,
 legacy report grouping, and validation parity remain open.
 [ctcoa06.rs](../src/contabilidad/ctcoa06.rs) maintains the five-field X61
 supplier archive through the shared CSV archive operations. The monthly
-supplier generator and legacy validation parity remain open.
+supplier generator [ctcoa05.rs](../src/contabilidad/ctcoa05.rs) groups the
+selected month of CTREGC27 purchase rows by RUC and writes X61 supplier CSV.
+It preserves the provider name and leaves `X61CINTER` and `X61ESTADO` blank;
+their recovered values are unknown. Review the generated archive with CTCOA06.
+Legacy selection and validation parity remain unverified.
 [ctlist14.rs](../src/contabilidad/ctlist14.rs) groups stored purchase totals by
 provider and archive month for the [ctlist14.typ](../reports/ctlist14.typ)
 comparison report.
