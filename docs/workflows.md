@@ -6425,9 +6425,11 @@ typst compile --root / --input data=/path/to/income-expense-movements.csv \
 
 CTLIST11 uses the same consolidated month, currency, Table 71 account
 assignments, and January-opening exclusion as CTLIST10. It lists matching
-journal rows in source order with separate debit and credit amounts. The
-manual does not specify sort order or the treatment of the January opening;
-both reports remain partial until compared with legacy output.
+journal rows with separate debit and credit amounts. Recovered CTLIST11 builds
+its temporary account list in `PFOR01+PCUENTA` order, so this report groups by
+rubric and account while preserving source order inside each account. The
+manual does not specify movement order or the treatment of the January
+opening; both reports remain partial until compared with legacy output.
 
 Emit the CTLIST12 annual comparison for an inclusive range within one year:
 

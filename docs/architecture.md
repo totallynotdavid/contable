@@ -1368,7 +1368,9 @@ they do not infer its legacy net formula. The
 [CTLIST10 Typst report](../reports/ctlist10.typ) marks the work partial because
 the legacy net formula and January-opening treatment have not been compared.
 [ctlist11.rs](../src/contabilidad/ctlist11.rs) emits the journal rows behind
-the selected month's Table 71 report. The
+the selected month's Table 71 report grouped by rubric and account, matching
+the recovered `PFOR01+PCUENTA` account index. The movement order within each
+account remains in source order until its legacy index is recovered. The
 [CTLIST11 Typst report](../reports/ctlist11.typ) keeps debit and credit
 separate and marks the output partial because legacy row selection, order, and
 opening treatment remain unverified.
