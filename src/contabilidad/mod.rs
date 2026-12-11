@@ -55,6 +55,7 @@ pub mod ctcias;
 pub mod ctcoa02;
 pub mod ctcoa03;
 pub mod ctcoa04;
+pub mod ctcoa05;
 pub mod ctcoa06;
 mod ctcoa_archive;
 pub mod ctcobr80;

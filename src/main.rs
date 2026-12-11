@@ -9704,6 +9704,8 @@ fn main() {
         contabilidad::ctcoa03::ejecutar(&args)
     } else if args.len() >= 2 && args[1] == "ctcoa04" {
         contabilidad::ctcoa04::ejecutar(&args)
+    } else if args.len() >= 2 && args[1] == "ctcoa05" {
+        contabilidad::ctcoa05::ejecutar(&args)
     } else if args.len() >= 3 && args[1] == "ctcoa06" {
         contabilidad::ctcoa06::ejecutar(&args)
     } else if args.len() == 6 && args[1] == "ctregc34" {
@@ -9981,6 +9983,7 @@ fn main() {
             "       contable ctcoa03 inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
         );
         eprintln!("       contable ctcoa04 X58CPCOA.csv");
+        eprintln!("       contable ctcoa05 PURCHASES.csv YYYY-MM");
         eprintln!(
             "       contable ctcoa06 inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
         );
