@@ -1347,15 +1347,18 @@ account names, movement references, MN/US amounts, and voucher totals. It omits
 [Typst report](../reports/ctdocu13.typ) applies the selected line spacing and
 marks the unverified currency and presentation choices as partial.
 [ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
-emits the CTGYP01 selected-month and year-to-date report.
+emits the CTGYP01 selected-month and year-to-date report. Its shared Typst
+template accepts the short or extended company name.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
-emits the CTGYP05 account analysis for one month and applies the ACM filter.
+emits the CTGYP05 account analysis for one month and applies the ACM filter;
+its shared Typst template accepts the short or extended company name.
 [ganancias_perdidas_historico_ajustado.rs](../src/contabilidad/ganancias_perdidas_historico_ajustado.rs)
 groups historical activity and supplied ACM adjustment rows by the selected
 Function or Nature rubric. Its
 [Typst report](../reports/ganancias-perdidas-historico-ajustado.typ) renders
-monthly and year-to-date sections. The adjustment calculation, net rubric
-formula, exact account selection, and legacy layout remain unverified; the
+monthly and year-to-date sections and accepts the short or extended company
+name. The adjustment calculation, net rubric formula, exact account selection,
+and legacy layout remain unverified; the
 workflow and CSV contract are in
 [workflows](workflows.md#emit-the-historical-and-adjusted-profit-and-loss-report).
 [ctgyp03.rs](../src/contabilidad/ctgyp03.rs) validates the selected final
@@ -1363,7 +1366,8 @@ month, selects the CTGYP03 Function or Nature account assignments, and emits
 monthly debit/credit columns for the inclusive month range. Its
 [Typst report](../reports/ctgyp03.typ) groups months for the 80-column form and
 shows the selected range together for 132 columns. Its account assignments
-come from active chart rows.
+come from active chart rows. The report accepts the short or extended company
+name.
 The
 [month/acumulado](../reports/ganancias-perdidas-mes-acumulado.typ) and
 [analysis](../reports/ganancias-perdidas-analisis.typ) entrypoints use the

@@ -9,6 +9,20 @@
 #if from > to { panic("Initial month must be on or before final month") }
 #let currency = sys.inputs.at("currency", default: none)
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" {
+  company-extended
+} else {
+  company
+}
 #let statement = sys.inputs.at("statement", default: none)
 #if statement != "funcion" and statement != "naturaleza" { panic("statement must be funcion or naturaleza") }
 #let form = sys.inputs.at("form", default: none)
@@ -70,6 +84,9 @@
 #set document(title: "Comparativo de ganancias y pérdidas")
 #set page(paper: "a3", flipped: true, numbering: "1", margin: (x: 0.8cm, y: 1cm))
 #set text(size: if form == "80" { 7pt } else { 5.5pt })
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 15pt, weight: "bold")[Comparativo mensual de ganancias y pérdidas · CTGYP03]]
 #align(center)[#from–#to · Moneda: #currency · #format-label · Tabla #expected-table · Formato #form]
 #v(5pt)

@@ -18,6 +18,20 @@
 #if include-zero != "S" and include-zero != "N" { panic("include-zero must be S or N") }
 #let language = sys.inputs.at("language", default: none)
 #if language != "es" and language != "en" { panic("Language must be es or en") }
+#let company = sys.inputs.at("company", default: "")
+#let company-extended = sys.inputs.at("company_extended", default: "")
+#let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
+#if use-extended-company != "S" and use-extended-company != "N" {
+  panic("Invalid company-name option")
+}
+#if use-extended-company == "S" and company-extended == "" {
+  panic("Provide --input company_extended when use_extended_company is S")
+}
+#let report-company = if use-extended-company == "S" {
+  company-extended
+} else {
+  company
+}
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -89,13 +103,16 @@
 #set document(title: title)
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1cm))
 #set text(size: 9pt)
+#if report-company != "" {
+  align(center)[#text(size: 11pt, weight: "bold")[#report-company]]
+}
 #align(center)[#text(size: 16pt, weight: "bold")[#title]]
 #align(center)[#month · #statement-label · #if language == "en" { "Table" } else { "Tabla" } #format-table (#table-label) · #if language == "en" { "Currency" } else { "Moneda" } #currency]
 #for scope in scopes { render-section(scope) }
 #v(8pt)
 #let parity-note = if language == "en" {
-  "Partial workpaper: historical activity comes from finalized journal rows, and adjustment amounts come from the supplied CSV. Debit and credit remain separate because the manual does not establish the net rubric formula. CTFACT adjustment calculations, exact account selection, extended company header, and legacy print layout have not been verified."
+  "Partial workpaper: historical activity comes from finalized journal rows, and adjustment amounts come from the supplied CSV. Debit and credit remain separate because the manual does not establish the net rubric formula. CTFACT adjustment calculations, exact account selection, and legacy print layout have not been verified."
 } else {
-  "Trabajo parcial: la actividad histórica proviene de asientos finalizados y los importes de ajuste del CSV proporcionado. Debe y haber se mantienen separados porque el manual no establece la fórmula neta por rubro. No están verificados el cálculo de ajustes CTFACT, la selección exacta de cuentas, el encabezado extendido ni el diseño de impresión heredado."
+  "Trabajo parcial: la actividad histórica proviene de asientos finalizados y los importes de ajuste del CSV proporcionado. Debe y haber se mantienen separados porque el manual no establece la fórmula neta por rubro. No están verificados el cálculo de ajustes CTFACT, la selección exacta de cuentas ni el diseño de impresión heredado."
 }
 #text(size: 7pt)[#parity-note]

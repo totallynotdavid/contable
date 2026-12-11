@@ -5831,6 +5831,9 @@ contable ganancias-perdidas mes-acumulado periods.csv states.csv journal.csv \
 typst compile --root / --input data=/tmp/ganancias-perdidas.csv \
   --input month=2024-03 --input currency=MN --input table=11 \
   --input columns=ambos --input language=es \
+  --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/ganancias-perdidas-mes-acumulado.typ /tmp/ganancias-perdidas.pdf
 ```
 
@@ -5846,11 +5849,14 @@ cost-center CSV after the column choice when the journal uses centers; append
 `--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
 require those catalogs. Pass `-` when no centers apply.
 
-The CSV keeps debit and credit activity separate. The manual and recovered
-code do not establish the net rubric arithmetic, unspecified report
-parameters, or extended company header. Table 3.20 output is not implemented;
-the Typst report replaces print and spreadsheet output without claiming legacy
-layout or arithmetic parity.
+The CSV keeps debit and credit activity separate. The Typst report uses
+`company` by default. Set `use_extended_company=S` with `company_extended` to
+print the full legal name; pass `N` to use the short name. These values are
+Typst inputs because the workpaper does not carry company settings. The manual
+and recovered code do not establish the net rubric arithmetic or unspecified
+report parameters; exact legacy header placement and layout remain unverified.
+Table 3.20 output is not implemented. Typst replaces print and spreadsheet
+output without claiming legacy arithmetic or presentation parity.
 
 Emit the historical and adjusted profit and loss report:
 
@@ -5862,6 +5868,9 @@ typst compile --root / \
   --input data=/tmp/ganancias-perdidas-ajustado.csv \
   --input month=2024-03 --input currency=MN --input table=11 \
   --input columns=ambos --input include-zero=N --input language=es \
+  --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/ganancias-perdidas-historico-ajustado.typ \
   /tmp/ganancias-perdidas-ajustado.pdf
 ```
@@ -5879,9 +5888,11 @@ centers apply.
 
 The CSV keeps historical, adjustment, and adjusted debit and credit values
 separate. It uses the historical/adjusted account selection from the selected
-Function or Nature table and the supplied adjustment rows. CTFACT calculations,
-the net rubric formula, exact account selection, extended company header, and
-legacy print layout remain unverified.
+Function or Nature table and the supplied adjustment rows. The Typst report
+uses `company` by default and accepts the `company_extended` name when
+`use_extended_company=S`. These values are Typst inputs because the workpaper
+does not carry company settings. CTFACT calculations, the net rubric formula,
+exact account selection, and legacy print layout remain unverified.
 
 Emit account-level profit and loss analysis for the selected month:
 
@@ -5892,6 +5903,9 @@ contable ganancias-perdidas analisis periods.csv states.csv journal.csv \
 typst compile --root / --input data=/tmp/ganancias-perdidas-analisis.csv \
   --input month=2024-03 --input currency=MN --input table=11 \
   --input columns=mes --input include-acm=N --input language=es \
+  --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/ganancias-perdidas-analisis.typ \
   /tmp/ganancias-perdidas-analisis.pdf
 ```
@@ -5908,9 +5922,11 @@ append `--references ANNEXES DOCUMENT_TYPES` after the center when chart
 settings require those catalogs. Pass `-` when no centers apply.
 
 The manual and recovered CTGYP05 code establish the ACM filter and account
-format join, but not net rubric totals, the extended company header, or print
-layout. The report keeps debit and credit amounts separate and does not claim
-legacy arithmetic or presentation parity.
+format join, but not net rubric totals or print layout. The Typst report uses
+`company` by default and accepts the extended legal name when
+`use_extended_company=S`. These values are Typst inputs because the workpaper
+does not carry company settings. The report keeps debit and credit amounts
+separate and does not claim legacy arithmetic or presentation parity.
 
 ## Compare profit and loss by month
 
@@ -5920,6 +5936,9 @@ contable ctgyp03 periods.csv states.csv journal.csv accounts.csv rates.csv \
 typst compile --root / --input data=/path/to/ctgyp03.csv \
   --input from=2024-01 --input to=2024-12 --input currency=MN \
   --input statement=funcion --input form=80 \
+  --input company="Contable S.A.C." \
+  --input company_extended="Contable Sociedad Anónima Cerrada" \
+  --input use_extended_company=S \
   reports/ctgyp03.typ ctgyp03.pdf
 ```
 
@@ -5941,7 +5960,9 @@ require those catalogs. Pass `-` when no centers apply.
 The CSV marks its scope `partial` and keeps each account's monthly debit and
 credit values separate. The Typst report splits an 80-column selection into
 groups of six months; the 132-column form shows the selected months together.
-Rubric totals, zero-line parameters, extended company name, signs, and legacy
+It uses `company` by default and accepts the extended legal name when
+`use_extended_company=S`; both are Typst inputs because the workpaper does not
+carry company settings. Rubric totals, zero-line parameters, signs, and legacy
 layout remain unverified.
 
 ## Emit profit and loss by cost-center line
