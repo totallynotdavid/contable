@@ -224,26 +224,49 @@ pub fn consultar_tarifa(
     write_rate_rows(&matches, out)
 }
 
+fn validate_tariff_institution(
+    settings_path: &Path,
+    annexes_path: &Path,
+    institution: &str,
+) -> Result<(), Box<dyn Error>> {
+    let settings = honorarios::parse(&fs::read(settings_path)?)?;
+    let annex_type = required_setting(&settings, "anexo-pension")?;
+    let annex_keys = anexos::load_keys(&fs::read(annexes_path)?)?;
+    if !annex_keys.contains(&(annex_type.to_owned(), institution.to_owned())) {
+        return Err(format!(
+            "pension institution {institution} must exist in annex type {annex_type}"
+        )
+        .into());
+    }
+    Ok(())
+}
+
 pub fn agregar_tarifa(
-    path: &Path,
+    settings_path: &Path,
+    annexes_path: &Path,
+    rates_path: &Path,
     entry_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let mut rows = read_rate_rows(path)?;
-    rows.push(read_rate_entry(entry_path)?);
+    let mut rows = read_rate_rows(rates_path)?;
+    let entry = read_rate_entry(entry_path)?;
+    validate_tariff_institution(settings_path, annexes_path, &entry[1])?;
+    rows.push(entry);
     parse_rates(&rows)?;
     write_rate_rows(&rows, out)
 }
 
 pub fn modificar_tarifa(
-    path: &Path,
+    settings_path: &Path,
+    annexes_path: &Path,
+    rates_path: &Path,
     system: &str,
     institution: &str,
     entry_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let key = pension_rate_key(system, institution)?;
-    let mut rows = read_rate_rows(path)?;
+    let mut rows = read_rate_rows(rates_path)?;
     let replacement = read_rate_entry(entry_path)?;
     if replacement[0] != key.0 || replacement[1] != key.1 {
         return Err(
@@ -251,6 +274,7 @@ pub fn modificar_tarifa(
                 .into(),
         );
     }
+    validate_tariff_institution(settings_path, annexes_path, institution)?;
     let index = rows
         .iter()
         .position(|row| row[0] == key.0 && row[1] == key.1)

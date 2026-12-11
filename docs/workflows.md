@@ -4407,7 +4407,8 @@ Create the institution rate table:
 contable honorarios tarifas inicializar > pension-rates.csv
 ```
 
-Its columns are `system,institution,contribution_rate,mixed_commission_rate,flow_commission_rate,insurance_rate`.
+Its columns are `system,institution,contribution_rate,mixed_commission_rate,
+flow_commission_rate,insurance_rate`.
 The manual's examples include these historical values:
 
 ```csv
@@ -4430,15 +4431,18 @@ contable honorarios tarifas consultar pension-rates.csv 02 0005
 Run one mutation, review the output, then replace the source:
 
 ```sh
-contable honorarios tarifas agregar pension-rates.csv new-rate.csv > pension-rates.next.csv
+contable honorarios tarifas agregar honorarios.csv annexes.csv \
+  pension-rates.csv new-rate.csv > pension-rates.next.csv
 mv pension-rates.next.csv pension-rates.csv
 ```
 
-Use `modificar RATES.csv SYSTEM INSTITUTION ENTRY.csv` to edit an existing
-rate, or `eliminar RATES.csv SYSTEM INSTITUTION` to remove it. The manual
-describes creating, editing, and deleting rates by pension system and AFP/ONP
-annex. The CLI preserves file order and writes the updated CSV to stdout for
-review before replacement.
+Use `modificar SETTINGS.csv ANNEXES.csv RATES.csv SYSTEM INSTITUTION ENTRY.csv`
+to edit an existing rate, or `eliminar RATES.csv SYSTEM INSTITUTION` to remove
+it. The manual describes creating, editing, and deleting rates by pension
+system and AFP/ONP annex. The CLI preserves file order and writes the updated
+CSV to stdout for review before replacement. Adding or editing a rate requires
+the settings and annex catalogs; the institution must exist under the
+configured `anexo-pension` annex type.
 
 Prepare one receipt row with the base honorarios fields and calculation or
 conversion choices. The provider birth date, pension system, institution,

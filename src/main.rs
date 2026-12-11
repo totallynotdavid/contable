@@ -7526,7 +7526,7 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 6
+    } else if args.len() == 8
         && args[1] == "honorarios"
         && args[2] == "tarifas"
         && args[3] == "agregar"
@@ -7534,18 +7534,22 @@ fn main() {
         contabilidad::honorarios_pensiones::agregar_tarifa(
             Path::new(&args[4]),
             Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
             io::stdout().lock(),
         )
-    } else if args.len() == 8
+    } else if args.len() == 10
         && args[1] == "honorarios"
         && args[2] == "tarifas"
         && args[3] == "modificar"
     {
         contabilidad::honorarios_pensiones::modificar_tarifa(
             Path::new(&args[4]),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            Path::new(&args[7]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
             io::stdout().lock(),
         )
     } else if args.len() == 7
@@ -9917,9 +9921,11 @@ fn main() {
         eprintln!("       contable honorarios tarifas inicializar");
         eprintln!("       contable honorarios tarifas listar RATES.csv");
         eprintln!("       contable honorarios tarifas consultar RATES.csv 01|02 INSTITUTION");
-        eprintln!("       contable honorarios tarifas agregar RATES.csv ENTRY.csv");
         eprintln!(
-            "       contable honorarios tarifas modificar RATES.csv 01|02 INSTITUTION ENTRY.csv"
+            "       contable honorarios tarifas agregar SETTINGS.csv ANNEXES.csv RATES.csv ENTRY.csv"
+        );
+        eprintln!(
+            "       contable honorarios tarifas modificar SETTINGS.csv ANNEXES.csv RATES.csv 01|02 INSTITUTION ENTRY.csv"
         );
         eprintln!("       contable honorarios tarifas eliminar RATES.csv 01|02 INSTITUTION");
         eprintln!(
