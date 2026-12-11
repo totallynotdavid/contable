@@ -7811,6 +7811,38 @@ confirms the title-account restriction and mapping fields. The CSV workflow
 does not import the legacy equivalence DBF, update companion tables, or
 reproduce the legacy screen and report layout.
 
+## Review parameter equivalences with CTUTIL50
+
+CTUTIL50 checks account references in thirteen parameter groups before a new
+PCGE is used. Start with the normalized reference template:
+
+```sh
+contable ctutil50 plantilla > parameter-references.csv
+```
+
+Each data row identifies a `parameter_group`, the source record key, the
+account field, and its source-chart account. Use these group names:
+`purchases_53`, `sales_56`, `honorarios_54`, `fasb52_58`,
+`exchange_regularization_55`, `bank_accounts`, `transfers`, `retentions_57`,
+`cash_purchases_59`, `automatic_cheques_60`, `bank_movements`, `perceptions`,
+and `non_domiciled_purchases_n3`. Record keys and field names preserve the
+source reference but are otherwise opaque to this audit.
+
+Review missing account equivalences against the source and target charts:
+
+```sh
+contable ctutil50 revisar parameter-references.csv pcge-equivalences.csv \
+  prior-accounts.csv current-accounts.csv > ctutil50.csv
+typst compile --input data=ctutil50.csv reports/ctutil50.typ ctutil50.pdf
+```
+
+The report lists only source accounts with no CTUTIL22 mapping. It contains no
+detail rows when every supplied reference has an equivalence. This is a partial
+CSV-native audit: it does not extract the thirteen legacy DBF tables, verify
+their field mappings, or rewrite parameter tables on entry to the new exercise.
+The manual says CONCAR updates those tables automatically after equivalences
+are complete (§2.3.3, pp.46–48); that migration remains unimplemented.
+
 ## Prepare electronic book workpapers
 
 Select the electronic books and chart details for the latest processed month:
