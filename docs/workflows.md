@@ -958,8 +958,8 @@ contable comprobantes registrar-auto periods.csv states.csv \
 The header CSV has one row with these columns:
 
 ```csv
-date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,net_amount,igv_amount,igv_rate,isc_amount,total_amount,igv_annex,isc_annex,deduction_number,deduction_date,deduction_amount,tax_rate_type,tax_rate,tax_base,payment_method,memo
-2025-01-15,AUTO,421001,08,P001,-,-,01,F001-000123,2025-01-10,2025-02-10,-,-,-,-,-,-,100.00,18.00,18.00,0.00,118.00,-,-,-,-,0.00,-,-,-,-,Factura F001-000123
+date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type,document_number,document_date,due_date,reference_annex,cost_center,area,document_reference_2_type,document_reference_2_number,document_reference_2_date,net_amount,igv_amount,igv_rate,isc_amount,total_amount,igv_annex,isc_annex,deduction_number,deduction_date,deduction_amount,tax_rate_type,tax_rate,tax_base,payment_method,memo,detail_memo
+2025-01-15,AUTO,421001,08,P001,-,-,01,F001-000123,2025-01-10,2025-02-10,-,-,-,-,-,-,100.00,18.00,18.00,0.00,118.00,-,-,-,-,0.00,-,-,-,-,Factura F001-000123,Compra enero
 ```
 
 The detail CSV can contain multiple expense or asset lines:
@@ -969,10 +969,16 @@ account,side,amount,annex,cost_center,area,due_date,reference_annex,document_typ
 630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Suministros de oficina
 ```
 
+The 32-column header accepts an optional `detail_memo` column after `memo`.
 The header `memo` is the manual's general voucher glosa. When it is empty, the
 generator builds the default from the supplier and document or reference
-identity. It writes the glosa as `voucher_description` on each generated row
-for standard registration. Each detail row's `memo` remains its movement glosa.
+identity. It writes that value as `voucher_description` on each generated row
+for standard registration. `detail_memo` supplies a shared movement glosa for
+the generated and detail rows. A detail row's `memo` overrides it. When both
+movement fields are empty, the generator uses the supplier and document or
+reference identity as the movement glosa, matching the manual's automatic
+format. Conversion fields may follow either header format, so 32-, 33-, 36-,
+and 37-column purchase headers remain valid.
 
 `voucher` may be `AUTO` for automatic numbering. The payable account selects
 MN or US currency from `purchase-accounts.csv`. The supplier must exist in the
@@ -1031,9 +1037,10 @@ header and detail contain no tax-rate codes.
 It checks cost-center and area codes against `centers.csv` and
 `areas.csv`. Voucher registration checks annexes, document references, and
 cost-center requirements again. For conversion, append
-`conversion_type,rate_date,rate_selection,custom_rate` to the 32 purchase-header
-columns. The shared converter maps M to daily buy and V to daily sell, C to
-`custom_rate`, and F to `rate_date` with `rate_selection=buy|sell`. Pass the
+`conversion_type,rate_date,rate_selection,custom_rate` after the 32 purchase
+header columns, or after the optional `detail_memo` column. The shared
+converter maps M to daily buy and V to daily sell, C to `custom_rate`, and F to
+`rate_date` with `rate_selection=buy|sell`. Pass the
 rate CSV immediately before the optional general-table catalog for M/V/F; use
 `-` when the rate file is not needed but the catalog is supplied. C and
 unconverted vouchers can omit the rate file or pass `-`. The output is
@@ -1052,7 +1059,8 @@ contable ctmovf09 generar purchase-accounts.csv purchase-documents.csv \
 ```
 
 Use a purchase subjournal configured for purchase-register column `4`. The
-header and details use the same CSV columns as §5.3. CTMOVF09 emits the payable
+header and details use the same CSV columns as §5.3, including optional
+`detail_memo`. CTMOVF09 emits the payable
 line for `total_amount` and does not emit an IGV account line. User-entered
 expense or asset details must sum to `net_amount + igv_amount`, so the
 non-creditable IGV remains in cost or expense. A positive ISC amount still
@@ -1089,10 +1097,11 @@ contable comprobantes registrar-auto periods.csv states.csv \
   centers.csv annexes.csv document-types.csv
 ```
 
-The purchase header accepts the same 32-column format as the §5.3 purchase
-workflow. To request currency conversion, append these four columns in this
-order: `conversion_type,rate_date,rate_selection,custom_rate`. Leave them empty
-for an unconverted voucher. `selected-parts.csv` has one `entry_part` column.
+The purchase header accepts the same 32-column format as §5.3, with optional
+`detail_memo` after `memo`. To request currency conversion, append these four
+columns after the core header and optional `detail_memo`:
+`conversion_type,rate_date,rate_selection,custom_rate`. Leave them empty for
+an unconverted voucher. `selected-parts.csv` has one `entry_part` column.
 The warehouse export has these columns; it contains one row per valued PE item:
 
 ```csv
