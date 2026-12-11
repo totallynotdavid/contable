@@ -952,9 +952,12 @@ journal rows marked `_deleted=true`.
 [ctarea01.rs](../src/contabilidad/ctarea01.rs) aggregates selected journal
 rows by `document_date`, area, and currency. It requires the chart and selects
 accounts with `requires_area=S`, matching the recovered handler's `PVAREA=S`
-filter. It keeps debit and credit totals separate and writes the CSV consumed
-by [ctarea01.typ](../reports/ctarea01.typ). The income/expense sign formula and
-legacy presentation remain unverified.
+filter. It classifies debit as income and credit as expense, then calculates
+net as income minus expense, following the recovered CTAREA05 area-report
+mapping. The CSV retains debit and credit totals and adds the income, expense,
+and net columns consumed by
+[ctarea01.typ](../reports/ctarea01.typ). Exact CTAREA01 totals and legacy
+presentation remain unverified without a populated comparison.
 [ctarea08.rs](../src/contabilidad/ctarea08.rs) selects account movements by
 inclusive `document_date` range (recovered `DFECCOM2`), area range, and
 currency, then emits account/area, area, and grand totals for

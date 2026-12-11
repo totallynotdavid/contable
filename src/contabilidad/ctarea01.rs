@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 9] = [
+const HEADERS: [&str; 12] = [
     "record_type",
     "date_start",
     "date_end",
@@ -19,6 +19,9 @@ const HEADERS: [&str; 9] = [
     "area_name",
     "debit_total",
     "credit_total",
+    "income_total",
+    "expense_total",
+    "net_total",
     "scope",
 ];
 
@@ -30,21 +33,27 @@ pub struct Selection<'a> {
 
 #[derive(Default)]
 struct Totals {
-    debit: i128,
-    credit: i128,
+    income: i128,
+    expense: i128,
 }
 
 impl Totals {
-    fn add(&mut self, debit: i128, credit: i128) -> Result<(), Box<dyn Error>> {
-        self.debit = self
-            .debit
-            .checked_add(debit)
-            .ok_or("area summary debit total overflow")?;
-        self.credit = self
-            .credit
-            .checked_add(credit)
-            .ok_or("area summary credit total overflow")?;
+    fn add(&mut self, income: i128, expense: i128) -> Result<(), Box<dyn Error>> {
+        self.income = self
+            .income
+            .checked_add(income)
+            .ok_or("area summary income total overflow")?;
+        self.expense = self
+            .expense
+            .checked_add(expense)
+            .ok_or("area summary expense total overflow")?;
         Ok(())
+    }
+
+    fn net(&self) -> Result<i128, Box<dyn Error>> {
+        self.income
+            .checked_sub(self.expense)
+            .ok_or_else(|| "area summary net total overflow".into())
     }
 }
 
@@ -136,12 +145,12 @@ fn accumulate(
         if value < 0 {
             return Err(format!("row {row_number}: amount must not be negative").into());
         }
-        let (debit, credit) = match &row[side] {
+        let (income, expense) = match &row[side] {
             "D" | "+" => (value, 0),
             "H" | "-" => (0, value),
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        area_total.add(debit, credit)?;
+        area_total.add(income, expense)?;
     }
     Ok(totals)
 }
@@ -163,6 +172,9 @@ fn write_report(
         "",
         "",
         "",
+        "",
+        "",
+        "",
         "partial",
     ])?;
 
@@ -171,7 +183,7 @@ fn write_report(
         let area_total = totals
             .get(area_code)
             .ok_or_else(|| format!("area {area_code} is missing from its totals"))?;
-        grand_total.add(area_total.debit, area_total.credit)?;
+        grand_total.add(area_total.income, area_total.expense)?;
         writer.write_record([
             "area_total",
             selection.date_start,
@@ -179,8 +191,11 @@ fn write_report(
             selection.currency,
             area_code,
             area_name,
-            &money(area_total.debit),
-            &money(area_total.credit),
+            &money(area_total.income),
+            &money(area_total.expense),
+            &money(area_total.income),
+            &money(area_total.expense),
+            &money(area_total.net()?),
             "partial",
         ])?;
     }
@@ -191,8 +206,11 @@ fn write_report(
         selection.currency,
         "",
         "",
-        &money(grand_total.debit),
-        &money(grand_total.credit),
+        &money(grand_total.income),
+        &money(grand_total.expense),
+        &money(grand_total.income),
+        &money(grand_total.expense),
+        &money(grand_total.net()?),
         "partial",
     ])?;
     writer.flush()?;
