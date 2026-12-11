@@ -2280,6 +2280,15 @@ contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
   sales-settings.csv > sales-register.csv
 ```
 
+Set recalculation to `S` to apply a capped inafecto-cent adjustment to the
+recalculated base field:
+
+```sh
+contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
+  sales-subjournals.csv sales-accounts.csv 2025-03 S 0.20 states.csv \
+  sales-settings.csv > sales-register.csv
+```
+
 This interim generator uses the persisted sales metadata, configured register
 column, and subjournal's external-sale flag. It supports D-side and H-side
 document configurations, taxable vouchers from ordinary subjournals,
@@ -2296,8 +2305,14 @@ Converted vouchers require both persisted currency buckets and the optional
 `sales-settings.csv` argument; the generator classifies the converted journal
 lines with its configured sales, tax, discount, and ICBPER accounts. It copies
 the stored exchange rate to `VT_TIPCAM`. Converted lines that do not map to
-those roles are rejected. `N` disables base recalculation; the manual's
-recalculation formula and centavos adjustment are not implemented.
+those roles are rejected. `N` leaves recalculated base fields blank. With `S`,
+the generator adds the lesser of the configured cap and the fractional cents on
+explicitly configured `INAFECTA` lines to the taxable base, then writes that
+amount to the selected currency's `VT_*BAIMR` field. The default cap is `0.20`;
+the accepted range is `0.00`–`0.99`. The recorded `VT_*AFEC` and `VT_*INAF`
+values stay unchanged. This does not implement the separate normal
+recalculation rule or recalculate IGV. Those formulas and their exact legacy
+behavior remain open.
 The register column must fit the recovered one-character `VT_COLUM` field.
 The sales document number is split at `-`; without one, the first three
 characters are treated as its series. This series rule is provisional for
@@ -2333,8 +2348,10 @@ H-side sales lines and a D-side receivable line. H-side documents require
 D-side sales lines and an H-side receivable line. CTREGV11 writes H-side
 document amounts as negative values, following the recovered accumulator's
 debit/credit treatment. Populated archive output has not been compared. The
-command consumes persisted currency-conversion rows but does not implement
-base recalculation. It maps
+command consumes persisted currency-conversion rows and supports the capped
+inafecto-cent adjustment for recalculated base fields. Normal base
+recalculation, recalculated IGV, and their exact legacy behavior remain open.
+It maps
 `EXONERADA` and `INAFECTA` lines from ordinary subjournals to `VT_*INAF`; the
 recovered archive field and report column combine these categories, so their
 source distinction is lost. The manual identifies external-sale subjournals
