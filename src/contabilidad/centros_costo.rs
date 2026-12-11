@@ -121,3 +121,7 @@ fn write_centers(centers: BTreeMap<String, String>, out: impl Write) -> Result<(
     writer.flush()?;
     Ok(())
 }
+
+pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_centers(BTreeMap::new(), out)
+}

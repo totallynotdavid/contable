@@ -32,6 +32,10 @@ pub fn importar_grupos(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
     write_groups(read_groups(path)?, out)
 }
 
+pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write_areas(BTreeMap::new(), out)
+}
+
 fn read_groups(path: &Path) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
     let mut groups = BTreeMap::new();
     for (code, name, row_number) in load_table(path, "91")? {

@@ -70,6 +70,10 @@ fn write(subjournals: Subjournals, out: impl Write) -> Result<(), Box<dyn Error>
     Ok(())
 }
 
+pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
+    write(Subjournals::new(), out)
+}
+
 fn reserved(code: &str) -> Result<(), Box<dyn Error>> {
     if RESERVED.contains(&code) {
         return Err(format!("subjournal {code} is reserved by the system").into());

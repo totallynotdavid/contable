@@ -62,8 +62,11 @@ absent, maintain those fields with `anexos pensiones modificar`.
 Table 07 import keeps active rows where `TCOD=07`. Its blank code represents
 `SIN ANEXO` and cannot be assigned to an annex record. Add a new type with
 `contable anexos tipos agregar annex-types.csv CODE NAME > annex-types-new.csv`.
-The manual says not to modify existing types; native type editing and deletion
-are not implemented.
+For a new native dataset without a legacy Table 07 export, initialize an empty
+`code,name` catalog with `contable anexos tipos crear > annex-types.csv`. This
+is a native setup convenience; the manual does not document an empty-catalog
+operation. The manual says not to modify existing types; native type editing
+and deletion are not implemented.
 
 Import area and area-group catalogs from Table General:
 
@@ -71,6 +74,11 @@ Import area and area-group catalogs from Table General:
 contable areas importar CTG.csv > areas.csv
 contable areas grupos importar CTG.csv > area-groups.csv
 ```
+
+For a native dataset without a `CTG` export, create header-only catalogs with
+`contable areas crear > areas.csv`. This setup convenience does not import or
+infer legacy Table 26 values. Group assignment still requires an imported
+Table 91 catalog.
 
 The Table 26 importer separates the final three-character Table 91 key from
 the fixed-width area description when it matches an imported group. Maintain an
@@ -659,7 +667,9 @@ from the source but cannot be added, changed, or deleted. Voucher validation
 recognizes those manual-listed codes as built-ins even when the exported table
 omits one; the supplied export omits `92`. Import does not synthesize that row.
 Deleting another subjournal is blocked while its code appears in the journal or
-numbering CSV.
+numbering CSV. To start without a legacy Table 02 export, run
+`contable subdiarios crear > subjournals.csv` for an empty `code,name` catalog.
+This native setup command does not add the system-reserved subjournals.
 Bank vouchers also require their selected code in Table 42. The
 `importar-bancos` command writes those active rows to the same `code,name`
 shape; it does not merge or infer missing Table 02 codes.
@@ -2752,7 +2762,9 @@ entity, report account type, and a posting account in the supplied chart.
 Report order is optional; use `-` when it is unset. The current journal has no
 bank account code field, so deletion cannot check cheque voucher references.
 Commands write a new CSV and leave inputs unchanged. Imported historical rows
-remain readable even when their native number or report order is blank.
+remain readable even when their native number or report order is blank. For a
+new dataset, `contable cuentas-bancos crear > bank-accounts.csv` emits only the
+native header row; this setup operation is not documented as a legacy workflow.
 
 Import the bank voucher movement setup from CodeBase tables CBC and CBD:
 
@@ -4412,7 +4424,11 @@ Create and maintain the cost-center CSV from Table 05:
 code,name
 ```
 
+`contable centros-costo crear` emits this empty native catalog as a setup
+convenience; it does not import or infer Table 05 records.
+
 ```sh
+contable centros-costo crear > centers.csv
 contable centros-costo agregar centers.csv 010 "Administración" > centers-new.csv
 contable centros-costo listar centers-new.csv
 contable centros-costo modificar centers-new.csv 010 "Operaciones" > centers-updated.csv
