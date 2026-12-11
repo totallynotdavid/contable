@@ -290,25 +290,11 @@ fn normalize_bound(value: &str) -> Option<&str> {
 }
 
 fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut accounts = BTreeMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        let account = row[code].trim();
-        if account.is_empty() || row[name].trim().is_empty() {
-            return Err(format!("account row {} has no code or name", index + 2).into());
-        }
-        if accounts
-            .insert(account.to_owned(), row[name].trim().to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {account}").into());
-        }
-    }
-    Ok(accounts)
+    Ok(
+        crate::contabilidad::plan_de_cuentas::load_active_account_names(data)?
+            .into_iter()
+            .collect(),
+    )
 }
 
 fn load_principal_descriptions(

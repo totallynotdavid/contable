@@ -216,24 +216,7 @@ fn validate_month(month: &str) -> Result<(), Box<dyn Error>> {
 }
 
 fn load_account_names(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
-    let headers = reader.headers()?.clone();
-    let account = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = HashMap::new();
-    for row in reader.records() {
-        let row = row?;
-        if row[account].is_empty() || row[name].is_empty() {
-            return Err("account code and name are required".into());
-        }
-        if names
-            .insert(row[account].to_owned(), row[name].to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {}", &row[account]).into());
-        }
-    }
-    Ok(names)
+    crate::contabilidad::plan_de_cuentas::load_active_account_names(&std::fs::read(path)?)
 }
 
 fn load_movements(

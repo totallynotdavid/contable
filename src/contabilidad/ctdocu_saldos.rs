@@ -227,26 +227,11 @@ fn load_rows(
 }
 
 fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_reader(data);
-    let headers = reader.headers()?.clone();
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
-    let mut names = BTreeMap::new();
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        let account = row[code].trim();
-        let account_name = row[name].trim();
-        if account.is_empty() || account_name.is_empty() {
-            return Err(format!("account row {} has no code or name", index + 2).into());
-        }
-        if names
-            .insert(account.to_owned(), account_name.to_owned())
-            .is_some()
-        {
-            return Err(format!("duplicate account {account}").into());
-        }
-    }
-    Ok(names)
+    Ok(
+        crate::contabilidad::plan_de_cuentas::load_active_account_names(data)?
+            .into_iter()
+            .collect(),
+    )
 }
 
 fn amount(value: &str, row: usize, field: &str) -> Result<i128, Box<dyn Error>> {
