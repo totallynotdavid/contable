@@ -1839,9 +1839,10 @@ their single owning implementations.
 [cthono01.rs](../src/contabilidad/cthono01.rs) reads Table 54, active chart
 accounts, provider annexes, and the native journal. It selects configured
 subjournals for one month, maps CTP/CTR/CTS account roles to the 28-field
-`HO_*` CSV archive, and carries provider identity from the annex catalog. CTP
-amounts accumulate; voucher metadata comes from the last CTP row. CTR and CTS
-fields take the last matching row. It uses stored MN/US amounts when the
+`HO_*` CSV archive, and carries provider identity from the annex catalog.
+`HO_USIMPO` and `HO_MNIMPO` accumulate all selected CTP/CTR/CTS amounts. The
+fourth-category and solidarity fields take their last matching row. Voucher
+metadata comes from the last CTP row. It uses stored MN/US amounts when the
 journal supplies both; otherwise it places the native amount in its currency
 field. Series splitting, net and other amounts, percentage mapping, row order,
 and exact archive parity remain unverified.

@@ -65,8 +65,8 @@ struct ArchiveRow {
     document_number: String,
     currency: String,
     exchange_rate: String,
-    principal_us: i128,
-    principal_mn: i128,
+    amount_us: i128,
+    amount_mn: i128,
     fourth_category_us: i128,
     fourth_category_mn: i128,
     solidarity_us: i128,
@@ -390,11 +390,12 @@ fn read_journal(
             return Err(format!("voucher {}/{} has conflicting dates", key.0, key.1).into());
         }
 
+        add(&mut archive.amount_us, us, "honorarios archive US")?;
+        add(&mut archive.amount_mn, mn, "honorarios archive MN")?;
+
         match role {
             Role::Principal => {
                 archive.has_principal = true;
-                add(&mut archive.principal_us, us, "principal US")?;
-                add(&mut archive.principal_mn, mn, "principal MN")?;
                 archive.document_date = field(&record, document_date);
                 archive.document_type = field(&record, document_type);
                 archive.document_series = field(&record, document_series);
@@ -456,8 +457,8 @@ fn write_archive(
             row.document_number.as_str(),
             row.currency.as_str(),
             row.exchange_rate.as_str(),
-            &money(row.principal_us),
-            &money(row.principal_mn),
+            &money(row.amount_us),
+            &money(row.amount_mn),
             &money(row.fourth_category_us),
             &money(row.fourth_category_mn),
             &money(row.solidarity_us),
