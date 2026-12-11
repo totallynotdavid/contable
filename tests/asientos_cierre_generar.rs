@@ -84,7 +84,7 @@ fn generates_balanced_closing_templates_and_registers_them() {
             "001,01,Clear adjustments,001,S,7031,\n",
             "001,02,Clear adjustments,001,S,7032,\n",
             "002,01,Transfer income,002,T,70X,801\n",
-            "003,01,Omit accounts,003,X,70X,\n",
+            "003,01,Omit accounts,003,X,999X,\n",
             "004,01,Unbalanced clear,004,S,701,\n",
         ),
     )
