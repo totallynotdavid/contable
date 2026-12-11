@@ -1305,6 +1305,8 @@ builds an annual opening balance and monthly CSV workpaper. Its Typst template
 [balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
 renders the workpaper. The invocation and CSV behavior are in
 [workflows](workflows.md#emit-the-general-balance-through-each-month-of-the-fiscal-year-up-to-the-selected-month).
+CTBALA03, CTBALA04, and the general-balance account loaders skip `_deleted=true`
+chart rows before reading format or adjustment settings.
 [ganancias_perdidas.rs](../src/contabilidad/ganancias_perdidas.rs) owns the
 shared workpaper loader. It validates consolidation state, maps account
 assignments to the selected standard or alternate format, and accumulates
