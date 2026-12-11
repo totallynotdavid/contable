@@ -189,6 +189,7 @@ calculations and the legacy worksheet formulas remain open. The Typst report
 supports an 80-column layout that separates movement and balance fields from
 format assignments and a 132-column layout that shows all fields horizontally.
 The manual does not specify its 80-column split, so report parity is unverified.
+Deleted chart rows do not participate in account labels or format assignments.
 [ctvari06.rs](../src/contabilidad/ctvari06.rs) verifies a consolidated month,
 then groups each selected voucher's currency totals into chart types A/P/G and
 the remaining chart types. It marks rows whose other-account credit is zero for
@@ -1091,7 +1092,8 @@ output's place; sign, subtotal, and layout parity remain unverified.
 [cuentas_origen_destino.rs](../src/contabilidad/cuentas_origen_destino.rs)
 lists each class-6 account's configured debit and credit destination from the
 chart, and [cuentas-origen-destino.typ](../reports/cuentas-origen-destino.typ)
-renders the mapping. Transfer-table destinations and monetary results remain
+renders the mapping. Deleted chart rows are excluded from source and destination
+account validation. Transfer-table destinations and monetary results remain
 partial.
 [transferencias.rs](../src/contabilidad/transferencias.rs) imports exported
 `CTRUTR` rows, preserves the optional `TT_COSDIS` value in native CSV, owns
@@ -1775,14 +1777,15 @@ relation to manual section 5.7 is not established.
 The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
 operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
 §9.1 monthly budget rows keyed by period, currency, basis, center, statement
-format, and account. It checks account eligibility against the imported chart
-and center catalog. CSV import supports overwrite and add-new-only modes. The
-new period representation and six-character `PR_MES2` mapping remain
+format, and account. It checks account eligibility against active chart rows
+and the center catalog. CSV import supports overwrite and add-new-only modes.
+The new period representation and six-character `PR_MES2` mapping remain
 unverified. [ctpres13.rs](../src/contabilidad/ctpres13.rs) reads those rows for
 the §9.3 budget report, groups them by account or center/account, applies the
 selected daily sale rate through the shared conversion routine, and emits a
-CSV workpaper for [ctpres13.typ](../reports/ctpres13.typ). Conversion rounding,
-period mapping, account ordering, and legacy report layout remain unverified.
+CSV workpaper for [ctpres13.typ](../reports/ctpres13.typ). It also omits
+deleted chart rows from account labels. Conversion rounding, period mapping,
+account ordering, and legacy report layout remain unverified.
 [ctpres12.rs](../src/contabilidad/ctpres12.rs) compares the selected month's
 budget and journal execution with the year-to-date accumulation. A cost-center
 break selects center budgets; otherwise it selects income-format budgets. It

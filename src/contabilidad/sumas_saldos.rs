@@ -1,5 +1,5 @@
 use super::balance_comprobacion::{self, Filters};
-use crate::vouchers::{cents, column, money};
+use crate::vouchers::{cents, column, deleted, money};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,
@@ -167,6 +167,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, AccountInfo>, Box<dyn Er
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let formats = [
         headers
             .iter()
@@ -180,8 +181,14 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, AccountInfo>, Box<dyn Er
         headers.iter().position(|header| header == "cost_format"),
     ];
     let mut accounts = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
+        }
         let account = row.get(code).ok_or("account row is missing its code")?;
         if account.is_empty() {
             return Err("account code is required for sumas y saldos".into());

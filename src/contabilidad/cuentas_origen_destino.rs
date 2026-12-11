@@ -1,4 +1,4 @@
-use crate::vouchers::column;
+use crate::vouchers::{column, deleted};
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 const HEADERS: [&str; 11] = [
@@ -52,6 +52,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let debit_destination = headers
         .iter()
         .position(|header| header == "debit_destination");
@@ -61,6 +62,12 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let mut accounts = BTreeMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
+        }
         let account_code = row[code].trim().to_owned();
         let account = Account {
             name: row[name].trim().to_owned(),

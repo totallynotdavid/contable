@@ -4,7 +4,7 @@ use crate::{
         comprobantes::{conversion, valid_date},
         ctpres30, tipo_cambio,
     },
-    vouchers::{column, money},
+    vouchers::{column, deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -178,6 +178,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -185,6 +186,12 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
             return Err(
                 format!("account row {} has the wrong number of columns", index + 2).into(),
             );
+        }
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
         }
         let account_code = row[code].trim().to_owned();
         if account_code.is_empty() {
