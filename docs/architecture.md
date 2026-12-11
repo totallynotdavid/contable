@@ -1578,7 +1578,9 @@ while exact CONCAR parity remains open.
 voucher, and metadata readers for PLE 8.1 and 8.3 output. CTREGC27 now stores
 ICBPER and other-tax amounts separately so the 8.3 fields do not infer their
 split. Format 8.3 rejects older purchase rows with nonzero combined tax amounts.
-Its document coverage and RER sequence mapping remain partial.
+It maps DUA/DSI customs-office codes and document numbers without requiring an
+issue year because the format has no issue-year field. Unsupported document
+categories and RER sequence mapping remain partial.
 [ctcpl535.rs](../src/contabilidad/ctcpl535.rs) combines monthly CTREGC22 rows
 with CTCPL530 additions in a sortable CSV and Typst report. It keeps archive
 and addition counts and totals separate. Additions retain their own amount and

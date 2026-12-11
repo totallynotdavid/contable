@@ -112,6 +112,7 @@ pub fn emitir(
         month,
         currency,
         matches!(format, Format::Simplified),
+        matches!(format, Format::Complete),
     )?;
 
     if matches!(format, Format::Complete) {
@@ -173,9 +174,6 @@ fn simplified_record(
             source[5]
         )
         .into());
-    }
-    if matches!(source[5].as_str(), "50" | "52") {
-        return Err("PLE 8.3 DUA/DSI issue-year mapping is not verified".into());
     }
     if !source[29].is_empty() {
         return Err("PLE 8.3 has no separate reference customs-office field".into());

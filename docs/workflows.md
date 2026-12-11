@@ -2292,9 +2292,10 @@ record. `base_field` is `14`,
 and must match the document date and registration period. `entry_number` is the
 document-specific field 3 value and must be unique with its period and CUO.
 `exchange_rate` is required for US archive rows; CTCPL530 corrections use their
-stored rate. `payment_method_indicator` is blank or `1`. For document types 50
-and 52, `dua_year` supplies the DUA/DSI issue year; the series in
-`document_number` supplies the customs-office code. Other document types leave
+stored rate. `payment_method_indicator` is blank or `1`. For Format 8.1
+document types 50 and 52, `dua_year` supplies the DUA/DSI issue year; the
+series in `document_number` supplies the customs-office code. Format 8.3 has no
+issue-year field and does not require `dua_year`. Other document types leave
 `dua_year` blank. For credit/debit notes, `reference_date`, `reference_type`,
 `reference_series`, and `reference_number` supply the referenced document;
 `reference_customs_office` applies when that reference type is 50 or 52. Leave
@@ -2304,13 +2305,13 @@ schemas remain valid where their omitted values are not needed.
 The generator maps MN to PEN and US to USD, uses the stored purchase base, IGV,
 unaffected value, ISC, total, and detraction fields, and rejects records whose
 stored total does not match those mapped fields. Ordinary archive rows must
-identify an RUC supplier and use a `SERIES-NUMBER` document number. DUA/DSI
-rows require the customs-office series and explicit issue year in the PLE
-metadata. Credit/debit note rows require the reference fields above. The archive
-amounts are copied as stored; this path does not derive note amounts. Perceptions
-and other values the monthly archive cannot map remain unsupported. CTCPL530
-additions carry the three taxable-base/IGV pairs and reference details and are
-emitted with state `9`.
+identify an RUC supplier and use a `SERIES-NUMBER` document number. Format 8.1
+DUA/DSI rows require the customs-office series and explicit issue year in the
+PLE metadata. Credit/debit note rows require the reference fields
+above. The archive amounts are copied as stored; this path does not derive note
+amounts. Perceptions and other values the monthly archive cannot map remain
+unsupported. CTCPL530 additions carry the three taxable-base/IGV pairs and
+reference details and are emitted with state `9`.
 
 This is a partial generator based on the 42-field structure in [SUNAT RS
 108-2020, Anexo IV, Format 8.1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
@@ -2338,9 +2339,11 @@ text file and a same-field CSV review. The Typst view labels the report as
 partial. For 8.3, the current CTREGC27 archive must have separate
 `icbper_amount` and `other_tax_amount` values. The 8.3 mapping is limited to
 taxable acquisitions: it rejects nonzero second/third base pairs, unaffected
-amounts, DUA/DSI, document types 02, 04, 07, 08, 91, 97, and 98, and fields the
-8.3 format cannot represent. Types 87 and 88 use the supported reference fields.
-ISC and other taxes are combined into the 8.3 other-tax field while ICBPER stays
+amounts, document types 02, 04, 07, 08, 91, 97, and 98, and fields the 8.3
+format cannot represent. Types 87 and 88 use the supported reference fields.
+DUA/DSI records use the customs-office code as the series and their document
+number as the number; Format 8.3 has no separate issue-year field. ISC and
+other taxes are combined into the 8.3 other-tax field while ICBPER stays
 separate. RER mode derives its sequence from the metadata entry number; state-9
 rows are rejected because their original monthly sequence is not available.
 These restrictions avoid guessing where the archive or decompilation does not
