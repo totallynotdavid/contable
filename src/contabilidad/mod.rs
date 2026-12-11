@@ -204,6 +204,7 @@ pub mod ctregv33;
 pub mod cttabl03;
 pub mod ctutil22;
 pub mod ctutil30;
+pub mod ctutil50;
 pub mod ctvari06;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;

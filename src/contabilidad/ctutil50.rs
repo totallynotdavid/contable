@@ -1,0 +1,135 @@
+use super::{ctutil22, plan_de_cuentas};
+use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
+
+const REFERENCE_HEADERS: [&str; 4] = [
+    "parameter_group",
+    "record_key",
+    "parameter_field",
+    "source_account",
+];
+const REPORT_HEADERS: [&str; 7] = [
+    "record_type",
+    "parity",
+    "parameter_group",
+    "record_key",
+    "parameter_field",
+    "source_account",
+    "source_name",
+];
+const PARAMETER_GROUPS: [&str; 13] = [
+    "purchases_53",
+    "sales_56",
+    "honorarios_54",
+    "fasb52_58",
+    "exchange_regularization_55",
+    "bank_accounts",
+    "transfers",
+    "retentions_57",
+    "cash_purchases_59",
+    "automatic_cheques_60",
+    "bank_movements",
+    "perceptions",
+    "non_domiciled_purchases_n3",
+];
+
+struct Reference {
+    group: String,
+    record_key: String,
+    field: String,
+    account: String,
+}
+
+pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(REFERENCE_HEADERS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn revisar(
+    references_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let source_data = fs::read(source_accounts_path)?;
+    let target_data = fs::read(target_accounts_path)?;
+    let source_accounts = plan_de_cuentas::load_account_settings(&source_data)?;
+    let target_accounts = plan_de_cuentas::load_account_settings(&target_data)?;
+    let source_names = plan_de_cuentas::load_active_account_names(&source_data)?;
+    let equivalences =
+        ctutil22::load_equivalences(equivalences_path, &source_accounts, &target_accounts)?;
+    let references = read_references(references_path)?;
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(REPORT_HEADERS)?;
+    writer.write_record(["criteria", "partial", "", "", "", "", ""])?;
+    for (index, reference) in references.iter().enumerate() {
+        let source_name = source_names.get(&reference.account).ok_or_else(|| {
+            format!(
+                "reference row {}: source account {} is not active in the source chart",
+                index + 2,
+                reference.account
+            )
+        })?;
+        if equivalences.contains_key(&reference.account) {
+            continue;
+        }
+        writer.write_record([
+            "detail",
+            "partial",
+            reference.group.as_str(),
+            reference.record_key.as_str(),
+            reference.field.as_str(),
+            reference.account.as_str(),
+            source_name.as_str(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn read_references(path: &Path) -> Result<Vec<Reference>, Box<dyn Error>> {
+    let mut reader = csv::ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .from_path(path)?;
+    if reader.headers()?.iter().ne(REFERENCE_HEADERS) {
+        return Err(format!(
+            "CTUTIL50 reference columns must be {}",
+            REFERENCE_HEADERS.join(",")
+        )
+        .into());
+    }
+
+    let mut references = Vec::new();
+    let mut keys = HashSet::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let line = index + 2;
+        if row.len() != REFERENCE_HEADERS.len() || row.iter().any(str::is_empty) {
+            return Err(format!("row {line}: all CTUTIL50 reference fields are required").into());
+        }
+        if !PARAMETER_GROUPS.contains(&&row[0]) {
+            return Err(format!(
+                "row {line}: unknown parameter group {}; expected one of {}",
+                &row[0],
+                PARAMETER_GROUPS.join(", ")
+            )
+            .into());
+        }
+        let key = (row[0].to_owned(), row[1].to_owned(), row[2].to_owned());
+        if !keys.insert(key) {
+            return Err(
+                format!("row {line}: duplicate parameter group, record key, and field").into(),
+            );
+        }
+        references.push(Reference {
+            group: row[0].to_owned(),
+            record_key: row[1].to_owned(),
+            field: row[2].to_owned(),
+            account: row[3].to_owned(),
+        });
+    }
+    Ok(references)
+}
