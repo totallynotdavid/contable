@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::centros_costo,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
@@ -377,6 +377,7 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
+    let deleted_column = headers.iter().position(|field| field == "_deleted");
     let kind = headers.iter().position(|field| field == "type");
     let cost_center = headers
         .iter()
@@ -396,6 +397,12 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(deleted_column) = deleted_column
+            && deleted(row.get(deleted_column).unwrap_or_default())
+                .map_err(|error| format!("account row {}: {error}", index + 2))?
+        {
+            continue;
+        }
         let row_number = index + 2;
         let account_code = row[code].trim();
         if account_code.is_empty() {
