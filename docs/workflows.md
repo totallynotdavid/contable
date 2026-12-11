@@ -969,6 +969,11 @@ account,side,amount,annex,cost_center,area,due_date,reference_annex,document_typ
 630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Suministros de oficina
 ```
 
+The header `memo` is the manual's general voucher glosa. When it is empty, the
+generator builds the default from the supplier and document or reference
+identity. It writes the glosa as `voucher_description` on each generated row
+for standard registration. Each detail row's `memo` remains its movement glosa.
+
 `voucher` may be `AUTO` for automatic numbering. The payable account selects
 MN or US currency from `purchase-accounts.csv`. The supplier must exist in the
 P annex. A named supplier takes its name and RUC from that annex; the generic
