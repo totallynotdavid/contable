@@ -7355,7 +7355,8 @@ well as a definitively consolidated prior December (§5.14.1, p.177). It repeats
 the consolidation checks for each month with active journal rows or voucher
 statuses through December, including finalized, balanced vouchers, matching details and hashes,
 and that month's first-day US rate. It requires the prior and current charts to
-have the same account codes and the requested month to be open. Add the prior
+have the same account codes and native posting settings, and the requested
+month to be open. Add the prior
 `centers.csv` when the prior journal contains cost centers. Append
 `--references prior-annexes.csv prior-document-types.csv` when
 chart settings enable those voucher fields. Use `-` for a missing center
@@ -7421,7 +7422,8 @@ nonzero balances in its selected currencies produces an error.
 The native inputs do not identify whether the legacy final closing voucher 17
 was processed, so the command cannot confirm that it remains unprocessed. The
 manual requires the same plan of accounts in both years; the command compares
-account codes, not names or settings. The recovered opening entry confirms the
+account codes and native posting settings, but not account names. The recovered
+opening entry confirms the
 configured balance-level branches, but ancillary-field resolution and exact
 generated line layout remain unverified against populated legacy output.
 
