@@ -1,0 +1,79 @@
+use super::ctmovi25;
+use std::{error::Error, io::Write, path::Path};
+
+pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    writeln!(out, "source_account,target_account")?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn validar(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    opening_date: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    ctmovi25::validar_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        opening_date,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    opening_date: &str,
+    currency: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    ctmovi25::generar_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        opening_date,
+        currency,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+        out,
+    )
+}

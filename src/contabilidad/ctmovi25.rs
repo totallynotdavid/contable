@@ -103,20 +103,19 @@ fn validar_requisitos(
     prior_annexes: Option<&Path>,
     prior_document_types: Option<&Path>,
 ) -> Result<HashMap<String, plan_de_cuentas::AccountSettings>, Box<dyn Error>> {
-    validar_cierre_orden(prior_journal, closing_rules, &period.prior_month)?;
-    periodos::validar_definitivo(prior_periods, &period.prior_month)?;
-    consolidacion::verificar_meses_hasta(
+    validar_precondiciones(
         prior_periods,
         prior_states,
         prior_journal,
         prior_accounts,
         prior_rates,
-        &period.prior_month,
+        current_periods,
+        closing_rules,
+        period,
         prior_cost_centers,
         prior_annexes,
         prior_document_types,
     )?;
-    periodos::validar_abierto(current_periods, &period.current_month)?;
 
     let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
     let current = plan_de_cuentas::load_account_settings(&fs::read(current_accounts)?)?;
@@ -134,6 +133,37 @@ fn validar_requisitos(
     }
     validar_saldos_de_cierre(prior_journal, &prior, &period.prior_month)?;
     Ok(prior)
+}
+
+fn validar_precondiciones(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    closing_rules: &Path,
+    period: &PeriodoApertura,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
+    validar_cierre_orden(prior_journal, closing_rules, &period.prior_month)?;
+    periodos::validar_definitivo(prior_periods, &period.prior_month)?;
+    consolidacion::verificar_meses_hasta(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        &period.prior_month,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    periodos::validar_abierto(current_periods, &period.current_month)?;
+    let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
+    validar_saldos_de_cierre(prior_journal, &prior, &period.prior_month)
 }
 
 fn validar_cierre_orden(
@@ -216,9 +246,304 @@ pub fn generar(
     escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
 }
 
+pub fn validar_con_equivalencias(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    opening_date: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let period = periodo_apertura(opening_date)?;
+    let (prior, current, mappings) = validar_requisitos_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    validar_mapeos_con_diario(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        &period.prior_month,
+    )?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["opening_date", "prior_month", "current_month", "subjournal"])?;
+    writer.write_record([
+        opening_date,
+        &period.prior_month,
+        &period.current_month,
+        &period.subjournal,
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar_con_equivalencias(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    opening_date: &str,
+    currency: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(currency, "MN" | "US" | "AMBAS") {
+        return Err("opening currency must be MN, US, or AMBAS".into());
+    }
+    let period = periodo_apertura(opening_date)?;
+    let (prior, current, mappings) = validar_requisitos_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    validar_mapeos_con_diario(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        &period.prior_month,
+    )?;
+    let balances = calcular_saldos_de_apertura_mapeado(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        &period.prior_month,
+        currency,
+    )?;
+    escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
+}
+
+fn validar_requisitos_con_equivalencias(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    period: &PeriodoApertura,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+) -> Result<
+    (
+        HashMap<String, plan_de_cuentas::AccountSettings>,
+        HashMap<String, plan_de_cuentas::AccountSettings>,
+        HashMap<String, String>,
+    ),
+    Box<dyn Error>,
+> {
+    validar_precondiciones(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        closing_rules,
+        period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
+    let current = plan_de_cuentas::load_account_settings(&fs::read(current_accounts)?)?;
+    let mappings = read_equivalences(equivalences, &prior, &current)?;
+    Ok((prior, current, mappings))
+}
+
+fn read_equivalences(
+    path: &Path,
+    prior: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    current: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .from_path(path)?;
+    if reader
+        .headers()?
+        .iter()
+        .ne(["source_account", "target_account"])
+    {
+        return Err("account equivalence columns must be source_account,target_account".into());
+    }
+    let mut mappings = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let line = index + 2;
+        if row.len() != 2 || row[0].is_empty() || row[1].is_empty() {
+            return Err(format!("row {line}: both account codes are required").into());
+        }
+        let source = prior
+            .get(&row[0])
+            .ok_or_else(|| format!("row {line}: source account {} was not found", &row[0]))?;
+        let target = current
+            .get(&row[1])
+            .ok_or_else(|| format!("row {line}: target account {} was not found", &row[1]))?;
+        if source.kind == "X" || target.kind == "X" {
+            return Err(format!("row {line}: title accounts cannot be assigned").into());
+        }
+        if source.kind != target.kind {
+            return Err(format!("row {line}: account types must match").into());
+        }
+        let source_level = balance_level(&source.balance_level, &row[0])?;
+        let target_level = balance_level(&target.balance_level, &row[1])?;
+        if target_level < source_level {
+            return Err(format!(
+                "row {line}: target balance level must be at least the source level"
+            )
+            .into());
+        }
+        if source.annex_type != target.annex_type {
+            return Err(format!("row {line}: annex types must match").into());
+        }
+        if source.reference_currency != target.reference_currency {
+            return Err(format!("row {line}: reference currencies must match").into());
+        }
+        if mappings
+            .insert(row[0].to_owned(), row[1].to_owned())
+            .is_some()
+        {
+            return Err(format!("row {line}: duplicate source account {}", &row[0]).into());
+        }
+    }
+    Ok(mappings)
+}
+
+fn balance_level(value: &str, account: &str) -> Result<u8, Box<dyn Error>> {
+    match value {
+        "" | "1" => Ok(1),
+        "2" => Ok(2),
+        "3" => Ok(3),
+        _ => Err(format!("account {account} has unsupported balance level {value}").into()),
+    }
+}
+
+fn validar_mapeos_con_diario(
+    journal: &Path,
+    prior: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    current: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    mappings: &HashMap<String, String>,
+    prior_month: &str,
+) -> Result<(), Box<dyn Error>> {
+    let data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let account = column(&headers, "account")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("row {line}: journal row has the wrong number of columns").into());
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, line)?
+            || row[date].get(..7).is_none_or(|month| month > prior_month)
+        {
+            continue;
+        }
+        let code = &row[account];
+        let settings = prior
+            .get(code)
+            .ok_or_else(|| format!("row {line}: unknown prior account {code}"))?;
+        if !matches!(settings.kind.as_str(), "A" | "P") {
+            continue;
+        }
+        let target_code = mappings
+            .get(code)
+            .ok_or_else(|| format!("account {code} has no PCGE account equivalence"))?;
+        let target = current
+            .get(target_code)
+            .ok_or_else(|| format!("mapped account {target_code} was not found"))?;
+        validar_campos_requeridos_mapeados(&headers, &row, target, target_code, line)?;
+    }
+    Ok(())
+}
+
+fn validar_campos_requeridos_mapeados(
+    headers: &csv::StringRecord,
+    row: &csv::StringRecord,
+    account: &plan_de_cuentas::AccountSettings,
+    code: &str,
+    line: usize,
+) -> Result<(), Box<dyn Error>> {
+    let fields = campos_de_saldo(headers, account, code)?;
+    for index in fields {
+        if row[index].trim().is_empty() && headers.get(index) != Some("account") {
+            let name = &headers[index];
+            return Err(format!("row {line}: account {code} requires journal field {name}").into());
+        }
+    }
+    Ok(())
+}
+
 fn calcular_saldos_de_apertura(
     prior_journal: &Path,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    prior_month: &str,
+    currency: &str,
+) -> Result<SaldosApertura, Box<dyn Error>> {
+    let mappings: HashMap<_, _> = accounts
+        .keys()
+        .map(|code| (code.clone(), code.clone()))
+        .collect();
+    calcular_saldos_de_apertura_mapeado(
+        prior_journal,
+        accounts,
+        accounts,
+        &mappings,
+        prior_month,
+        currency,
+    )
+}
+
+fn calcular_saldos_de_apertura_mapeado(
+    prior_journal: &Path,
+    prior_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    mappings: &HashMap<String, String>,
     prior_month: &str,
     currency: &str,
 ) -> Result<SaldosApertura, Box<dyn Error>> {
@@ -260,13 +585,20 @@ fn calcular_saldos_de_apertura(
             value => return Err(format!("unsupported opening currency {value}").into()),
         };
         let account_code = &row[account];
-        let settings = accounts
+        let source_settings = prior_accounts
             .get(account_code)
             .ok_or_else(|| format!("unknown account {account_code}"))?;
-        if !matches!(settings.kind.as_str(), "A" | "P") {
+        if !matches!(source_settings.kind.as_str(), "A" | "P") {
             continue;
         }
-        let group_fields = campos_de_saldo(&headers, settings, account_code)?;
+        let target_code = mappings
+            .get(account_code)
+            .ok_or_else(|| format!("account {account_code} has no PCGE account equivalence"))?;
+        let target_settings = current_accounts
+            .get(target_code)
+            .ok_or_else(|| format!("mapped account {target_code} was not found"))?;
+        let account_column = column(&headers, "account")?;
+        let group_fields = campos_de_saldo(&headers, target_settings, target_code)?;
         let amount = cents(&row[amount])?;
         let signed = match &row[side] {
             "D" | "+" => amount,
@@ -275,17 +607,34 @@ fn calcular_saldos_de_apertura(
         };
         let key: Vec<_> = group_fields
             .iter()
-            .map(|index| row[*index].to_owned())
+            .map(|index| {
+                if *index == account_column {
+                    target_code.clone()
+                } else {
+                    row[*index].to_owned()
+                }
+            })
             .collect();
         let balance = balances.entry(key).or_insert_with(|| SaldoApertura {
             currencies: [0; 2],
             details: detail_fields
                 .iter()
-                .map(|(_, index)| Some(row[*index].to_owned()))
+                .map(|(_, index)| {
+                    Some(if *index == account_column {
+                        target_code.clone()
+                    } else {
+                        row[*index].to_owned()
+                    })
+                })
                 .collect(),
         });
         for (value, (_, index)) in balance.details.iter_mut().zip(&detail_fields) {
-            if value.as_deref() != Some(&row[*index]) {
+            let current_value = if *index == account_column {
+                target_code.as_str()
+            } else {
+                &row[*index]
+            };
+            if value.as_deref() != Some(current_value) {
                 *value = None;
             }
         }
