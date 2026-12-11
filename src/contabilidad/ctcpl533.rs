@@ -24,7 +24,7 @@ const LEGACY_METADATA_COLUMNS: [&str; 12] = [
     "exchange_rate",
     "payment_method_indicator",
 ];
-const METADATA_COLUMNS: [&str; 13] = [
+const DUA_METADATA_COLUMNS: [&str; 13] = [
     "voucher_date",
     "subjournal",
     "voucher",
@@ -38,6 +38,26 @@ const METADATA_COLUMNS: [&str; 13] = [
     "exchange_rate",
     "payment_method_indicator",
     "dua_year",
+];
+const METADATA_COLUMNS: [&str; 18] = [
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "provider",
+    "document_type",
+    "document_number",
+    "currency",
+    "entry_number",
+    "base_field",
+    "state",
+    "exchange_rate",
+    "payment_method_indicator",
+    "dua_year",
+    "reference_date",
+    "reference_type",
+    "reference_series",
+    "reference_customs_office",
+    "reference_number",
 ];
 
 const PLE_COLUMNS: [&str; 42] = [
@@ -95,6 +115,11 @@ struct Metadata {
     exchange_rate: String,
     payment_method_indicator: String,
     dua_year: String,
+    reference_date: String,
+    reference_type: String,
+    reference_series: String,
+    reference_customs_office: String,
+    reference_number: String,
 }
 
 pub fn emitir(
@@ -186,11 +211,10 @@ fn leer_metadata(
 ) -> Result<HashMap<PurchaseKey, Metadata>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    let has_dua_year = if headers.iter().eq(METADATA_COLUMNS) {
-        true
-    } else if headers.iter().eq(LEGACY_METADATA_COLUMNS) {
-        false
-    } else {
+    let has_dua_year =
+        headers.iter().eq(DUA_METADATA_COLUMNS) || headers.iter().eq(METADATA_COLUMNS);
+    let has_references = headers.iter().eq(METADATA_COLUMNS);
+    if !has_dua_year && !headers.iter().eq(LEGACY_METADATA_COLUMNS) {
         return Err(format!(
             "PLE metadata columns must be {}",
             METADATA_COLUMNS.join(",")
@@ -265,6 +289,31 @@ fn leer_metadata(
             },
             dua_year: if has_dua_year {
                 record[12].to_owned()
+            } else {
+                String::new()
+            },
+            reference_date: if has_references {
+                record[13].to_owned()
+            } else {
+                String::new()
+            },
+            reference_type: if has_references {
+                record[14].to_owned()
+            } else {
+                String::new()
+            },
+            reference_series: if has_references {
+                record[15].to_owned()
+            } else {
+                String::new()
+            },
+            reference_customs_office: if has_references {
+                record[16].to_owned()
+            } else {
+                String::new()
+            },
+            reference_number: if has_references {
+                record[17].to_owned()
             } else {
                 String::new()
             },
@@ -377,6 +426,11 @@ fn record_from_archive(
     record[23] = money(total);
     record[24] = currency_code(currency).into();
     record[25] = exchange_rate;
+    record[26] = optional_ddmmyyyy(&metadata.reference_date).map_err(fail)?;
+    record[27] = optional_field(&metadata.reference_type);
+    record[28] = optional_field(&metadata.reference_series);
+    record[29] = optional_field(&metadata.reference_customs_office);
+    record[30] = optional_field(&metadata.reference_number);
     record[31] = optional_ddmmyyyy(&row[ctregc22::DEDUCTION_DATE]).map_err(fail)?;
     record[32] = optional_field(&row[ctregc22::DEDUCTION_NUMBER]);
     record[40] = metadata.payment_method_indicator.clone();
