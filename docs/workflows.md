@@ -5541,10 +5541,12 @@ contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   states-new.csv numbering-new.csv subjournals.csv
 ```
 
-The same voucher-entry commands are available under the legacy CTMOVI01 name.
-Use the same arguments as `comprobantes` for `agregar`, `agregar-auto`,
-`consultar`, `eliminar`, `finalizar`, `modificar`, `registrar`,
-`registrar-auto`, and `reabrir`:
+The same voucher-entry commands are available under the legacy CTMOVI01 and
+CTMOVI03 names. Use the same arguments as `comprobantes` for `agregar`,
+`agregar-auto`, `consultar`, `eliminar`, `finalizar`, `modificar`, `registrar`,
+`registrar-auto`, and `reabrir`. CTMOVI01 maps its whole-voucher conversion to
+`comprobantes convertir`; CTMOVI03 maps per-detail conversion to
+`comprobantes convertir-detalle`:
 
 ```sh
 contable ctmovi01 registrar periods.csv states.csv journal.csv voucher.csv \
@@ -5553,6 +5555,8 @@ contable ctmovi01 registrar periods.csv states.csv journal.csv voucher.csv \
 contable ctmovi01 registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
   states-new.csv numbering-new.csv subjournals.csv
+contable ctmovi03 registrar periods.csv states.csv journal.csv voucher.csv \
+  accounts.csv journal-new.csv states-new.csv subjournals.csv
 ```
 
 CTMOVI01 and `comprobantes` share the same CSV schemas, validations, and
@@ -5771,12 +5775,12 @@ native choices because §12.13.4 does not specify them; exact legacy import
 parity remains unverified.
 
 For the standard-with-conversion workflow, start with one amount per line and
-convert the whole voucher with one rate:
+convert the whole voucher with one rate through CTMOVI01:
 
 ```sh
-contable comprobantes convertir rates.csv MN M voucher-single-currency.csv \
+contable ctmovi01 convertir rates.csv MN M voucher-single-currency.csv \
   > voucher-bimonetary.csv
-contable comprobantes registrar periods.csv states.csv journal.csv \
+contable ctmovi01 registrar periods.csv states.csv journal.csv \
   voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv \
   subjournals.csv
 ```
@@ -5813,14 +5817,15 @@ date,subjournal,voucher,account,side,mn_amount,us_amount,conversion_type,rate_da
 2025-01-15,01,000004,201,H,100.00,,M,,,
 ```
 
-Convert the template, then register it with the normal voucher command:
+Convert the template through CTMOVI03, then register it with the normal voucher
+command:
 
 ```sh
-contable comprobantes convertir-detalle MN rates.csv voucher-detail.csv \
+contable ctmovi03 convertir-detalle MN rates.csv voucher-detail.csv \
   > voucher-bimonetary.csv
-contable comprobantes convertir-detalle US rates.csv voucher-us-detail.csv \
+contable ctmovi03 convertir-detalle US rates.csv voucher-us-detail.csv \
   > voucher-us-bimonetary.csv
-contable comprobantes registrar periods.csv states.csv journal.csv \
+contable ctmovi03 registrar periods.csv states.csv journal.csv \
   voucher-bimonetary.csv accounts.csv journal-new.csv states-new.csv \
   subjournals.csv
 ```
