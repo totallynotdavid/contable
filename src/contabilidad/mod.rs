@@ -107,6 +107,7 @@ pub mod ctdocu21;
 pub mod ctdocu26;
 pub(crate) mod ctdocu_saldos;
 pub mod ctfact;
+pub mod ctfact01;
 pub mod ctfluj01;
 pub mod ctfluj02;
 pub mod ctfluj03;
