@@ -25,28 +25,32 @@
 #let reference-2-type = index("document_reference_2_type")
 #let reference-2-number = index("document_reference_2_number")
 #let reference-2-date = index("document_reference_2_date")
-#let currency = index("currency")
-#let debit = index("debit")
-#let credit = index("credit")
-#let balance = index("balance")
+#let mn-debit = index("mn_debit")
+#let mn-credit = index("mn_credit")
+#let mn-balance = index("mn_balance")
+#let us-debit = index("us_debit")
+#let us-credit = index("us_credit")
+#let us-balance = index("us_balance")
 #let status = index("status")
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
 #let entries = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
-  for value in (row.at(account), row.at(name), row.at(currency)) {
-    if value == "" { panic("CSV row has an empty account, name or currency") }
+  for value in (row.at(account), row.at(name)) {
+    if value == "" { panic("CSV row has an empty account or name") }
   }
   if row.at(status) != "pending" and row.at(status) != "cancelled" {
     panic("Invalid document status " + row.at(status))
   }
-  for value in (row.at(debit), row.at(credit), row.at(balance)) {
-    if value.match(amount-pattern) == none { panic("Invalid amount " + value) }
+  for column in (mn-debit, mn-credit, mn-balance, us-debit, us-credit, us-balance) {
+    if row.at(column).match(amount-pattern) == none {
+      panic("Invalid amount " + row.at(column))
+    }
   }
   row
 })
 #set document(title: "Documentos pendientes")
 #set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.1cm, y: 1.4cm))
-#set text(size: 6.5pt)
+#set text(size: 6pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Documentos pendientes]]
 #align(center)[Fecha de saldo: #cutoff]
 #v(6pt)
@@ -54,16 +58,17 @@
   align(center)[No hay documentos para los filtros indicados.]
 } else {
   table(
-    columns: (1.35in, 0.65in, 0.7in, 1.1in, 0.68in, 0.68in, 1.1in, 0.7in, 0.4in, 0.75in, 0.75in, 0.75in, 0.65in),
-    align: (left, left, left, left, center, center, left, center, center, right, right, right, center),
+    columns: (1.05in, 0.55in, 0.6in, 0.95in, 0.6in, 0.6in, 0.95in, 0.6in, 0.55in, 0.55in, 0.55in, 0.55in, 0.55in, 0.55in, 0.65in),
+    align: (left, left, left, left, center, center, left, center, right, right, right, right, right, right, center),
     stroke: none,
     inset: (x: 2pt, y: 3pt),
     table.header(
       repeat: true,
-      [*Cuenta*], [*Anexo*], [*Anexo ref.*], [*Documento*], [*Fecha*], [*Vence*], [*Ref. 2*], [*Fecha ref. 2*], [*Moneda*], [*Debe*], [*Haber*], [*Saldo*], [*Estado*],
+      [*Cuenta*], [*Anexo*], [*Anexo ref.*], [*Documento*], [*Fecha*], [*Vence*], [*Ref. 2*], [*Fecha ref. 2*],
+      [*MN Debe*], [*MN Haber*], [*MN Saldo*], [*US Debe*], [*US Haber*], [*US Saldo*], [*Estado*],
     ),
     ..entries.map(row => (
-      [#text(weight: "bold")[#row.at(account)]\ #text(size: 5.5pt)[#row.at(name)]],
+      [#text(weight: "bold")[#row.at(account)]\ #text(size: 5pt)[#row.at(name)]],
       [#row.at(annex-type)/#row.at(annex)],
       row.at(reference-annex),
       [#row.at(document-type) #row.at(document-number)],
@@ -71,10 +76,8 @@
       row.at(due-date),
       [#row.at(reference-2-type) #row.at(reference-2-number)],
       row.at(reference-2-date),
-      row.at(currency),
-      row.at(debit),
-      row.at(credit),
-      row.at(balance),
+      row.at(mn-debit), row.at(mn-credit), row.at(mn-balance),
+      row.at(us-debit), row.at(us-credit), row.at(us-balance),
       if row.at(status) == "pending" { "Pendiente" } else { "Cancelado" },
     )).flatten(),
   )
