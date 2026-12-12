@@ -324,8 +324,6 @@ pub fn generar_asiento(
             || settings.requires_payment_method == "S"
             || !settings.tax_rate_type.is_empty()
             || settings.registration_mode == "A"
-            || !settings.debit_destination.is_empty()
-            || !settings.credit_destination.is_empty()
             || !matches!(settings.balance_level.as_str(), "" | "1")
         {
             return Err(format!(
