@@ -1857,9 +1857,10 @@ document CTREGV19's source columns or layout; its matching behavior remains
 partial.
 [ctregv20.rs](../src/contabilidad/ctregv20.rs) projects CTREGV13's monthly
 sales workpaper into a compact §7.6.6.7 export-register view, with the five
-sort keys and optional document-date totals. It preserves stored export and
-document totals, but keeps all source rows because the manual does not define
-CTREGV20's export filter or exact columns. The CSV and
+sort keys and optional document-date totals. The Typst report includes the
+subjournal column only for order 5, as the recovered handler does. It preserves
+stored export and document totals, but keeps all source rows because the manual
+does not define CTREGV20's export filter or exact columns. The CSV and
 [Typst template](../reports/ctregv20.typ) mark this layout and selection as
 partial; legacy print, screen, text, and spreadsheet outputs are not reproduced.
 [ctregv33.rs](../src/contabilidad/ctregv33.rs) exposes the standard sales and

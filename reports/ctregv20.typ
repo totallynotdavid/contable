@@ -18,6 +18,7 @@
 #if criteria.len() != headings.len() or criteria.at(1) != "partial" {
   panic("CTREGV20 criteria row is malformed or missing its partial marker")
 }
+#let show-subjournal = criteria.at(4) == "5"
 #let report-rows = data-rows.filter(row => row.at(0) != "criteria")
 #let detail-rows = report-rows.filter(row => row.at(0) == "detail")
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
@@ -42,13 +43,20 @@
   let parts = (row.at(11), row.at(12), row.at(13)).filter(value => value != "")
   parts.join("-")
 }
+#let subjournal-heading = if show-subjournal { ([*Subd.*],) } else { () }
 #let display-row(row) = if row.at(0) == "detail" {
   (
-    row.at(8), row.at(9), row.at(10), document-number(row), row.at(14),
+    row.at(8), row.at(9),
+    ..(if show-subjournal { (row.at(10),) } else { () }),
+    document-number(row), row.at(14),
     row.at(15), row.at(16),
   )
 } else {
-  (first-cell(row), "", "", "", "", row.at(15), row.at(16))
+  (
+    first-cell(row), "",
+    ..(if show-subjournal { ("",) } else { () }),
+    "", "", row.at(15), row.at(16),
+  )
 }
 #set document(title: "Registro de Ventas Exportación Formato Chico · CTREGV20")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1cm))
@@ -64,11 +72,20 @@
   align(center)[No hay comprobantes en el archivo mensual seleccionado.]
 }
 table(
-  columns: (0.8fr, 0.8fr, 0.5fr, 1fr, 2fr, 0.8fr, 0.8fr),
-  align: (left, left, left, left, left, right, right),
+  columns: if show-subjournal {
+    (0.8fr, 0.8fr, 0.5fr, 1fr, 2fr, 0.8fr, 0.8fr)
+  } else {
+    (0.8fr, 0.8fr, 1fr, 2fr, 0.8fr, 0.8fr)
+  },
+  align: if show-subjournal {
+    (left, left, left, left, left, right, right)
+  } else {
+    (left, left, left, left, right, right)
+  },
   stroke: none,
   table.header(repeat: true,
-    [*Fecha doc.*], [*Fecha compr.*], [*Subd.*], [*Documento*], [*Cliente*],
+    [*Fecha doc.*], [*Fecha compr.*], ..subjournal-heading,
+    [*Documento*], [*Cliente*],
     [*Exportaciones*], [*Total*],
   ),
   ..report-rows.map(display-row).flatten(),
