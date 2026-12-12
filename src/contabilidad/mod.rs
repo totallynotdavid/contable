@@ -153,6 +153,7 @@ pub mod ctmayo05;
 pub mod ctmovf09;
 pub mod ctmovi01;
 pub mod ctmovi02;
+pub mod ctmovi03;
 pub mod ctmovi07;
 pub mod ctmovi08;
 pub mod ctmovi09;
