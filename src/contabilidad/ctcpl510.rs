@@ -4,7 +4,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-const HEADERS: [&str; 30] = [
+const HEADERS: [&str; 31] = [
     "declaration_period",
     "voucher_subjournal",
     "voucher",
@@ -35,6 +35,7 @@ const HEADERS: [&str; 30] = [
     "reference_number",
     "state",
     "parity",
+    "customer_identity_number",
 ];
 
 const DECLARATION_PERIOD: usize = 0;
@@ -67,6 +68,7 @@ const REFERENCE_SERIES: usize = 26;
 const REFERENCE_NUMBER: usize = 27;
 const STATE: usize = 28;
 const PARITY: usize = 29;
+const CUSTOMER_IDENTITY_NUMBER: usize = 30;
 
 type Key = (String, String, String, String, String);
 type Records = BTreeMap<Key, Vec<String>>;
@@ -180,7 +182,10 @@ fn read_entry(path: &Path) -> Result<Vec<String>, Box<dyn Error>> {
 fn read_records(data: &[u8]) -> Result<Records, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(HEADERS) {
+    let legacy_headers = headers
+        .iter()
+        .eq(HEADERS.iter().take(CUSTOMER_IDENTITY_NUMBER).copied());
+    if !legacy_headers && headers.iter().ne(HEADERS) {
         return Err(format!("additional sales CSV columns must be {}", HEADERS.join(",")).into());
     }
     let mut records = Records::new();
@@ -188,6 +193,9 @@ fn read_records(data: &[u8]) -> Result<Records, Box<dyn Error>> {
         let record = record?;
         let row_number = index + 2;
         let mut row: Vec<_> = record.iter().map(|field| field.trim().to_owned()).collect();
+        if legacy_headers {
+            row.push(String::new());
+        }
         validate_row(&mut row).map_err(|error| format!("row {row_number}: {error}"))?;
         let key = key(&row);
         if records.insert(key.clone(), row).is_some() {
@@ -234,11 +242,16 @@ fn validate_row(row: &mut [String]) -> Result<(), Box<dyn Error>> {
         SEQUENCE,
         IDENTITY_TYPE,
         CUSTOMER_NAME,
+        CUSTOMER_IDENTITY_NUMBER,
         REFERENCE_TYPE,
         REFERENCE_SERIES,
         REFERENCE_NUMBER,
     ] {
         validate_text(&row[index], HEADERS[index])?;
+    }
+    if !row[CUSTOMER_IDENTITY_NUMBER].is_empty() {
+        validate_customer_identity(&row[IDENTITY_TYPE], &row[CUSTOMER_IDENTITY_NUMBER])
+            .map_err(|error| format!("row customer identity: {error}"))?;
     }
 
     validate_period_date(
@@ -322,6 +335,25 @@ fn validate_row(row: &mut [String]) -> Result<(), Box<dyn Error>> {
         return Err("parity must be blank or partial".into());
     }
     row[PARITY] = "partial".to_owned();
+    Ok(())
+}
+
+pub(crate) fn validate_customer_identity(
+    identity_type: &str,
+    identity_number: &str,
+) -> Result<(), String> {
+    let expected_length = match identity_type {
+        "1" => 8,
+        "6" => 11,
+        _ => return Err("customer identity type must be 1 (DNI) or 6 (RUC)".into()),
+    };
+    if identity_number.len() != expected_length
+        || !identity_number.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err(format!(
+            "customer identity type {identity_type} requires {expected_length} digits"
+        ));
+    }
     Ok(())
 }
 

@@ -346,6 +346,10 @@ fn additional_records(
     let document_type = addition_column("document_type")?;
     let series = addition_column("series")?;
     let document_number = addition_column("document_number")?;
+    let identity_type_column = addition_column("identity_type")?;
+    let identity_number_column = headers
+        .iter()
+        .position(|header| header == "customer_identity_number");
     let archive_column = |name: &str| -> Result<usize, Box<dyn Error>> {
         ctregv12::indice(name).ok_or_else(|| format!("sales archive is missing {name}").into())
     };
@@ -384,41 +388,57 @@ fn additional_records(
         let row_document_number = record
             .get(document_number)
             .ok_or("short CTCPL510 row: document_number")?;
-        let matches: Vec<_> = archive
-            .iter()
-            .filter(|source| {
-                let source_sequence_type = source[archive_sequence_type].trim();
-                let source_sequence_type = if source_sequence_type.is_empty() {
-                    "M"
-                } else {
-                    source_sequence_type
-                };
-                source[archive_subjournal].trim() == key.0
-                    && source[archive_voucher].trim() == key.1
-                    && source_sequence_type == row_sequence_type
-                    && source[archive_sequence].trim() == row_sequence
-                    && source[archive_document_type].trim() == row_document_type
-                    && source[archive_series].trim() == row_series
-                    && source[archive_document_number].trim() == row_document_number
-            })
-            .collect();
-        let [source] = matches.as_slice() else {
-            return Err(format!(
-                "CTCPL510 row {row_number} must identify exactly one matching CTREGV11 document and sequence"
-            )
-            .into());
+        let explicit_identity = identity_number_column
+            .and_then(|index| record.get(index))
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let identity_number = if let Some(identity_number) = explicit_identity {
+            identity_number.to_owned()
+        } else {
+            let matches: Vec<_> = archive
+                .iter()
+                .filter(|source| {
+                    let source_sequence_type = source[archive_sequence_type].trim();
+                    let source_sequence_type = if source_sequence_type.is_empty() {
+                        "M"
+                    } else {
+                        source_sequence_type
+                    };
+                    source[archive_subjournal].trim() == key.0
+                        && source[archive_voucher].trim() == key.1
+                        && source_sequence_type == row_sequence_type
+                        && source[archive_sequence].trim() == row_sequence
+                        && source[archive_document_type].trim() == row_document_type
+                        && source[archive_series].trim() == row_series
+                        && source[archive_document_number].trim() == row_document_number
+                })
+                .collect();
+            let [source] = matches.as_slice() else {
+                return Err(format!(
+                    "CTCPL510 row {row_number} must identify exactly one matching CTREGV11 document and sequence or provide customer_identity_number"
+                )
+                .into());
+            };
+            let identity_number = source[archive_identity_number].trim();
+            if identity_number.is_empty() {
+                return Err(format!(
+                    "CTCPL510 row {row_number} matching CTREGV11 document has no customer identity number"
+                )
+                .into());
+            }
+            identity_number.to_owned()
         };
-        let identity_number = source[archive_identity_number].trim();
-        if identity_number.is_empty() {
-            return Err(format!(
-                "CTCPL510 row {row_number} matching CTREGV11 document has no customer identity number"
-            )
-            .into());
-        }
+        ctcpl510::validate_customer_identity(
+            record
+                .get(identity_type_column)
+                .ok_or("short CTCPL510 row: identity_type")?,
+            &identity_number,
+        )
+        .map_err(|error| format!("CTCPL510 row {row_number}: {error}"))?;
         let row = make_addition_record(
             &record,
             &headers,
-            identity_number,
+            &identity_number,
             reference,
             month,
             row_number,
