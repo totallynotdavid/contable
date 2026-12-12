@@ -17,15 +17,22 @@ const MAX_NAME_CHARS: usize = 60;
 
 type Subjournals = BTreeMap<String, String>;
 
-fn validate_code(code: &str) -> Result<(), Box<dyn Error>> {
-    if code.is_empty() || code.len() > 2 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
-        return Err("subjournal code must contain one or two letters or digits".into());
+pub(crate) fn validar_codigo(code: &str) -> Result<(), Box<dyn Error>> {
+    if code.is_empty() || code.len() > 4 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return Err("subjournal code must contain one to four letters or digits".into());
     }
     Ok(())
 }
 
+pub(crate) fn validar_codigo_importacion(code: &str) -> Result<(), Box<dyn Error>> {
+    if !(2..=4).contains(&code.len()) {
+        return Err("subjournal code must contain two to four letters or digits".into());
+    }
+    validar_codigo(code)
+}
+
 fn validate(code: &str, name: &str) -> Result<(), Box<dyn Error>> {
-    validate_code(code)?;
+    validar_codigo(code)?;
     if name.trim().is_empty() {
         return Err("subjournal name is required".into());
     }
@@ -181,7 +188,7 @@ pub fn eliminar(
     code: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    validate_code(code)?;
+    validar_codigo(code)?;
     reserved(code)?;
     let mut subjournals = load(&fs::read(path)?)?;
     if !subjournals.contains_key(code) {

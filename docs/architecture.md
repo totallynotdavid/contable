@@ -311,12 +311,11 @@ direct CTLIBR103 configuration import, cost-center filters, the source of WIP
 amounts, and exact legacy presentation remain unverified.
 [subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 and
 Table 42 rows to separate `code,name` catalogs. It owns the Table 02 catalog
-and protects the six manual-listed
-system codes from maintenance, checks journal and numbering references before
-deletion, and validates new voucher subjournals. The validator recognizes the
-manual-listed codes as built-ins if an export omits one; it does not add a
-synthetic row to the catalog. Automatic numbering accepts the same one- or
-two-character alphanumeric codes.
+and protects the six manual-listed system codes from maintenance, checks
+journal and numbering references before deletion, and validates voucher
+subjournals. If an export omits a manual-listed code, voucher validation still
+accepts it without adding a synthetic catalog row. Automatic numbering reuses
+the catalog's code validator.
 [ctcias.rs](../src/contabilidad/ctcias.rs) maintains native company profiles
 from the fields and chart-plan choices in manual §12.5. It supports create,
 modify, search, lookup, current-exercise updates, empty-chart setup, chart

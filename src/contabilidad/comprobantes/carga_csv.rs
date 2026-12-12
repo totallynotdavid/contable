@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     contabilidad::{
-        areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas,
+        areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas, subdiarios,
         tablas_generales, tipo_cambio,
     },
     vouchers::{cents, column, journal_row_is_deleted},
@@ -680,6 +680,8 @@ fn normalize_optional_date(
 
 fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Error>> {
     let row = &group.first;
+    subdiarios::validar_codigo_importacion(&group.source_subjournal)
+        .map_err(|error| format!("row {}: {error}", group.first_line))?;
     if numbering == Numbering::Preserve && group.source_voucher == "AUTO" {
         return Err(format!(
             "row {}: AUTO requires automatic numbering mode",
