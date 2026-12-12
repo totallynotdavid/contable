@@ -52,6 +52,7 @@ pub mod ctcheq08;
 pub mod ctcheq09;
 pub mod ctcheq10;
 pub mod ctcias;
+pub mod ctcoa01;
 pub mod ctcoa02;
 pub mod ctcoa03;
 pub mod ctcoa04;

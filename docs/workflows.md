@@ -1485,6 +1485,20 @@ official printed or electronic purchase book.
 
 ## Maintain the legacy COA purchase archives
 
+Review the selected month's purchase rows for the legacy CTCOA01 process:
+
+```sh
+contable ctcoa01 purchases.csv CTG.csv 2025-02 > coa-purchase-preview.csv
+```
+
+The CSV keeps voucher, supplier, document, currency, and stored purchase
+amounts. Table 06 maps the internal document type to its SUNAT code, which
+labels codes 07 and 08 as credit/debit notes. Rows without a mapped code remain
+unclassified. The manual marks the COA-SUNAT process as out of use (§11.7,
+p.519). This preview does not create X58CPCOA/X68CPCOA or the legacy ASC file:
+the recovered handler's other selection rules and several archive-field
+mappings remain unverified. It preserves MN and US amounts separately.
+
 The legacy COA invoice and credit-note archives can be brought into CSV and
 maintained without CodeBase:
 
@@ -1511,10 +1525,10 @@ writes a replacement CSV to standard output and leaves its input unchanged.
 `importar` removes records marked `_deleted=true` by `contable export`.
 
 The X58 and X68 field layouts come from the recovered CTCOA01 table definitions
-and CTCOA02/03 forms. The monthly COA generator, SUNAT text output, field-level
-legacy validation rules, and comparison with populated legacy archives remain
-unimplemented or unverified. This CSV maintenance workflow does not claim
-current SUNAT format compliance.
+and CTCOA02/03 forms. The CTCOA01 CSV preview above is not an X58/X68 archive.
+Legacy ASC output, field-level validation rules, and comparison with populated
+legacy archives remain unimplemented or unverified. This CSV maintenance
+workflow does not claim current SUNAT format compliance.
 
 ## Print the X58 invoice archive with CTCOA04
 
