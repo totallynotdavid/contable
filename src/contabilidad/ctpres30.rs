@@ -80,6 +80,22 @@ pub fn exportar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     write_budget(&load(&fs::read(path)?)?, out)
 }
 
+pub(crate) fn validar_moneda(data: &[u8], expected: &str) -> Result<(), Box<dyn Error>> {
+    if !matches!(expected, "MN" | "US") {
+        return Err("expected budget currency must be MN or US".into());
+    }
+    for budget in load(data)?.values() {
+        if budget.key.currency != expected {
+            return Err(format!(
+                "budget currency {} does not match Table 93 MONPRE {expected}",
+                budget.key.currency
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
 pub fn listar(
     path: &Path,
     period: Option<&str>,

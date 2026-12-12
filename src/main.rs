@@ -521,11 +521,26 @@ fn emitir_ctgraf01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 
 fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctpres30::{self, KeyInput};
+    use std::io::Write;
 
+    let settings_index = args
+        .iter()
+        .position(|value| value == std::ffi::OsStr::new("--general-tables"));
+    let (args, general_tables) = match settings_index {
+        Some(index) if index + 2 == args.len() => {
+            (&args[..index], Some(Path::new(&args[index + 1])))
+        }
+        Some(_) => return Err(CTPRES30_USAGE.into()),
+        None => (args, None),
+    };
+    if args.len() < 3 {
+        return Err(CTPRES30_USAGE.into());
+    }
     let verb = args[2].to_string_lossy();
+    let mut output = Vec::new();
     match (verb.as_ref(), args.len()) {
-        ("inicializar", 3) => ctpres30::inicializar(io::stdout().lock()),
-        ("exportar", 4) => ctpres30::exportar(Path::new(&args[3]), io::stdout().lock()),
+        ("inicializar", 3) => ctpres30::inicializar(&mut output)?,
+        ("exportar", 4) => ctpres30::exportar(Path::new(&args[3]), &mut output)?,
         ("listar", 4..=8) => {
             let filter = |index: usize| {
                 args.get(index)
@@ -542,8 +557,8 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
                 basis.as_deref(),
                 center.as_deref(),
                 account.as_deref(),
-                io::stdout().lock(),
-            )
+                &mut output,
+            )?
         }
         ("agregar" | "modificar", 13) => {
             let values = (6..=12)
@@ -564,8 +579,8 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
                     Path::new(&args[5]),
                     key,
                     &values[6],
-                    io::stdout().lock(),
-                )
+                    &mut output,
+                )?
             } else {
                 ctpres30::modificar(
                     Path::new(&args[3]),
@@ -573,8 +588,8 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
                     Path::new(&args[5]),
                     key,
                     &values[6],
-                    io::stdout().lock(),
-                )
+                    &mut output,
+                )?
             }
         }
         ("eliminar", 10) => {
@@ -591,8 +606,8 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
                     statement: &values[4],
                     account: &args[9].to_string_lossy(),
                 },
-                io::stdout().lock(),
-            )
+                &mut output,
+            )?
         }
         ("importar", 8) => ctpres30::importar(
             Path::new(&args[3]),
@@ -600,10 +615,21 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
             Path::new(&args[5]),
             Path::new(&args[6]),
             &args[7].to_string_lossy(),
-            io::stdout().lock(),
-        ),
-        _ => Err(CTPRES30_USAGE.into()),
+            &mut output,
+        )?,
+        _ => return Err(CTPRES30_USAGE.into()),
     }
+    if let Some(general_tables) = general_tables {
+        let currency = contabilidad::parametros_generales::moneda_presupuesto(general_tables)?;
+        if verb != "inicializar" {
+            if verb == "listar" {
+                ctpres30::validar_moneda(&std::fs::read(Path::new(&args[3]))?, &currency)?;
+            }
+            ctpres30::validar_moneda(&output, &currency)?;
+        }
+    }
+    io::stdout().lock().write_all(&output)?;
+    Ok(())
 }
 
 fn emitir_ctpres13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -6164,7 +6190,7 @@ const CTBALA02_USAGE: &str = "contable ctbala02 PERIODS STATES JOURNAL ACCOUNTS 
 const CTCOBR80_USAGE: &str = "contable ctcobr80 CTANAR.csv ACCOUNTS.csv ANNEXES.csv YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2";
 const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ANNEX_LIMIT INCLUDE_DOCUMENTS(S|N) OPENING_AMOUNTS(S|N) PRINT_DATE(S|N) COMPANY EXTENDED_COMPANY|- EXTENDED(S|N) COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
-const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
+const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only [--general-tables CTG.csv]";
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
 const CTPRES15_USAGE: &str = "contable ctpres15 PERIODS STATES BUDGET.csv JOURNAL.csv ACCOUNTS.csv FORMATS.csv RATES.csv COST_CENTERS.csv|- ANNEXES.csv|- DOCUMENT_TYPES.csv|- MN|US YYYY-MM RATE_DATE|- funcion|naturaleza standard|alternate S|N";
 const CTPRES16_USAGE: &str = "contable ctpres16 BUDGET.csv JOURNAL.csv ACCOUNTS.csv RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- auto|income|cost-center summary|summary-detail|detail SUMMARY_DIGITS DETAIL_DIGITS BREAK_DIGITS ACCOUNT_START|- ACCOUNT_END|- S|N TITLE1 TITLE2";
