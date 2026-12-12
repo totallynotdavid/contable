@@ -6926,19 +6926,19 @@ Only movements in the supplied journal are included; a separate opening
 balance is not added.
 
 `pendientes` reports accounts with balance level `3` and groups by account,
-annex, document references, and currency. It omits zero-balance documents by
-default; `--cancelados` includes them and labels them `cancelled`.
-That label means the grouped journal balance is zero; it does not reproduce a
-separate legacy cancellation state. `saldo-anexo` groups by account, annex, and
-the journal currency for accounts with balance level `2` or `3`. Level `2`
-balances aggregate journal movements directly by annex. Level `3` balances
-aggregate document rows by annex. Each CSV row includes debit, credit, and the
-signed net balance. The output headers are:
+annex, and document references across MN and US. It omits zero-balance
+documents by default; `--cancelados` includes them and labels them `cancelled`.
+That label means the document has zero balances in both currencies; it does not
+reproduce a separate legacy cancellation state. `saldo-anexo` groups by
+account, annex, and the journal currency for accounts with balance level `2` or
+`3`. Level `2` balances aggregate journal movements directly by annex. Level
+`3` balances aggregate document rows by annex. Each CSV row includes debit,
+credit, and the signed net balance. The output headers are:
 
 `pendientes`:
 
 ```csv
-account,name,annex_type,annex,reference_annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,currency,debit,credit,balance,status
+account,name,annex_type,annex,reference_annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,mn_debit,mn_credit,mn_balance,us_debit,us_credit,us_balance,status
 ```
 
 `saldo-anexo`:
@@ -6947,15 +6947,13 @@ account,name,annex_type,annex,reference_annex,document_type,document_number,docu
 account,name,annex_type,annex,currency,debit,credit,balance
 ```
 
-Amounts stay in the currency recorded on journal lines. These generic queries
-keep currencies on separate rows and do not derive one currency from the other.
-Voucher conversion can store MN and US journal amounts; the CTDOCU02 report
-below sums those stored amounts separately. The manual does not identify which
-date controls the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector
-differently. This generic command includes documents with nonzero
-journal-currency balances. Its native grouping uses stored document dates and
-reference fields; legacy output parity is unverified. The menu-mapped CTDOCU16
-workflow is documented below.
+The pending reports sum stored MN and US amounts separately without converting
+between currencies. The manual does not identify which date controls the
+cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
+The generic command includes documents with a nonzero balance in either
+currency. Its native grouping uses stored document dates and reference fields;
+legacy output parity is unverified. The menu-mapped CTDOCU16 workflow is
+documented below.
 
 Emit the CTDOCU02 analytical document report from §8.3.1:
 
