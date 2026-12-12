@@ -5559,9 +5559,9 @@ contable ctmovi03 registrar periods.csv states.csv journal.csv voucher.csv \
   accounts.csv journal-new.csv states-new.csv subjournals.csv
 ```
 
-CTMOVI01 and `comprobantes` share the same CSV schemas, validations, and
-voucher-state updates. Use `comprobantes` for generic journal commands such as
-totals or batch import.
+CTMOVI01, CTMOVI03, and `comprobantes` share the same CSV schemas, validations,
+and voucher-state updates. Use `comprobantes` for generic journal commands
+such as totals or batch import.
 
 The voucher CSV usually has the same columns, in the same order, as the
 journal. It must contain one voucher. It may contain rows in multiple
