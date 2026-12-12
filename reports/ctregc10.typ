@@ -88,7 +88,7 @@
     (
       row.at(index("project_type")) + ": " + row.at(index("project")) + " · " + row.at(index("project_name")),
       row.at(index("cost_center")) + " · " + row.at(index("cost_center_name")),
-      row.at(index("annex")) + " · " + row.at(index("annex_name")),
+      row.at(index("annex_type")) + "/" + row.at(index("annex")) + " · " + row.at(index("annex_name")),
       row.at(index("account")) + " · " + row.at(index("account_name")),
       row.at(index("date")),
       row.at(index("subjournal")) + "-" + row.at(index("voucher")),
@@ -102,7 +102,7 @@
     (
       if grand-total { "TOTAL GENERAL" } else { row.at(index("project_type")) + ": " + row.at(index("project")) + " · " + row.at(index("project_name")) },
       if grand-total { "" } else { row.at(index("cost_center")) + " · " + row.at(index("cost_center_name")) },
-      if grand-total { "" } else { row.at(index("annex")) + " · " + row.at(index("annex_name")) },
+      if grand-total { "" } else { row.at(index("annex_type")) + "/" + row.at(index("annex")) + " · " + row.at(index("annex_name")) },
       if grand-total { "" } else { row.at(index("account")) + " · " + row.at(index("account_name")) },
       "", "", "", if grand-total { "" } else { "TOTAL" }, "", "", "",
       row.at(index("mn_debit")), row.at(index("mn_credit")),

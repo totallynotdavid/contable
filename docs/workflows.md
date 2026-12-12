@@ -1780,7 +1780,7 @@ journal rows:
 
 ```sh
 contable ctregc10 states.csv journal.csv accounts.csv annexes.csv centers.csv \
-  PROJECT_START|- PROJECT_END|- CENTER_START|- CENTER_END|- \
+  PROJECT_START PROJECT_END CENTER_START CENTER_END \
   2025-01 2025-12 ES > project-purchases.csv
 typst compile --root . --input data=project-purchases.csv \
   reports/ctregc10.typ project-purchases.pdf
