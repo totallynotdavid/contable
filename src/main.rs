@@ -7523,6 +7523,10 @@ fn main() {
     let ctmovi35 = args[1] == "ctmovi35";
     contabilidad::ctmovi01::route(&mut args);
     contabilidad::ctmovi03::route(&mut args);
+    contabilidad::ctplan01::route(&mut args);
+    contabilidad::ctplan02::route(&mut args);
+    contabilidad::ctplan05::route(&mut args);
+    contabilidad::ctplan07::route(&mut args);
     contabilidad::ctcons01::route(&mut args);
     contabilidad::ctcons02::route(&mut args);
     contabilidad::ctmovi35::route(&mut args);
@@ -11502,6 +11506,12 @@ fn main() {
         eprintln!(
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
         );
+        eprintln!(
+            "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|formatos ..."
+        );
+        eprintln!("       contable ctplan05 ACCOUNTS [QUERY]");
+        eprintln!("       contable ctplan02 ACCOUNTS ACCOUNT_START ACCOUNT_END");
+        eprintln!("       contable ctplan07 ACCOUNTS FORMATS TABLE resumidos|completos");
         eprintln!("       {PLAN_CUENTAS_SUNAT_USAGE}");
         eprintln!("       {SUNAT_CPE_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE}");
