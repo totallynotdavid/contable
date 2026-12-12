@@ -514,10 +514,15 @@ purchase-register workpaper from a monthly archive and keyed annotations. The
 and X68 credit/debit note archives as CSV. Their shared schema and CRUD operations
 live in [ctcoa_archive.rs](../src/contabilidad/ctcoa_archive.rs). The import
 path accepts `_deleted` markers from DBF export and emits only active records.
+[ctcoa01.rs](../src/contabilidad/ctcoa01.rs) selects CTREGC22 purchases by month,
+maps Table 06 document codes, and emits a partial CSV preview for invoice and
+credit/debit-note rows. It preserves the source purchase amounts and identifiers;
+it does not generate legacy X58/X68 archives or ASC files because several
+legacy field mappings and selection rules remain unresolved.
 [ctcoa04.rs](../src/contabilidad/ctcoa04.rs) reads the X58 archive and writes a
 CSV workpaper for [ctcoa04.typ](../reports/ctcoa04.typ). It preserves source
-rows and marks the report partial. The monthly generator, SUNAT text output,
-legacy report grouping, and validation parity remain open.
+rows and marks the report partial. The X58/X68 archive generator, SUNAT text
+output, legacy report grouping, and validation parity remain open.
 [ctcoa06.rs](../src/contabilidad/ctcoa06.rs) maintains the five-field X61
 supplier archive through the shared CSV archive operations. The monthly
 supplier generator [ctcoa05.rs](../src/contabilidad/ctcoa05.rs) groups the
