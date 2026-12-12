@@ -628,6 +628,8 @@ tax-rate fields against the account's Tasa 1 or Tasa 2 setting and Table 28 or
 Secondary document references are limited to NA/ND documents, and cash-register
 references require TK and MQ. The native ledger currently supports MN and US.
 Exact import parity remains partial. The
+[ctmovi35.rs](../src/contabilidad/ctmovi35.rs) module exposes that CSV batch
+workflow under the recovered CTMOVI35 name and routes it to the shared loader.
 [ctmovi32.rs](../src/contabilidad/ctmovi32.rs) adapts the manual's normalized
 15-field CC and 17-field CD interface CSVs into the voucher batch importer. It
 validates voucher keys and detail sequence, normalizes AAMMDD dates with an

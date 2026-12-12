@@ -5338,13 +5338,13 @@ paths must be distinct from each other and from every input path.
 Replace the legacy Excel voucher loader with the CSV template and batch import:
 
 ```sh
-contable comprobantes carga-csv plantilla > voucher-import.csv
+contable ctmovi35 carga-csv plantilla > voucher-import.csv
 contable tablas-generales emitir CTG.csv > general-tables.csv
-contable comprobantes carga-csv validar periods.csv states.csv journal.csv \
+contable ctmovi35 carga-csv validar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
   centers.csv annexes.csv document-types.csv areas.csv general-tables.csv \
   bank-accounts.csv bank-subjournals.csv
-contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
+contable ctmovi35 carga-csv importar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
   journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv bank-accounts.csv \
