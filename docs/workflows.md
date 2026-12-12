@@ -3071,11 +3071,13 @@ typst compile --root / --input data=sales-export-small.csv \
 ```
 
 Choose currency `MN` or `US` and one of the five recovered sort keys. Date
-totals require order `2`. The compact workpaper preserves the archive's stored
-export amount and total, but the manual does not define CTREGV20's exact columns
-or which rows qualify as exports. It therefore retains the monthly source rows
-without claiming export-only selection. CSV and Typst are the supported outputs;
-the legacy print, screen, text, and spreadsheet formats remain unimplemented.
+totals require order `2`. The Typst report shows the subjournal column only for
+order `5`, matching the recovered handler. The compact workpaper preserves the
+archive's stored export amount and total, but the manual does not define
+CTREGV20's exact columns or which rows qualify as exports. It therefore retains
+the monthly source rows without claiming export-only selection. CSV and Typst
+are the supported outputs; the legacy print, screen, text, and spreadsheet
+formats remain unimplemented.
 
 Emit the standard sales and income register through CTREGV33:
 
