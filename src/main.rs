@@ -7514,6 +7514,46 @@ fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
     }
 }
 
+fn ejecutar_ctplex01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    let usage = "usage: contable ctplex01 crear | importar LEGACY_EXPORT.csv | listar ACCOUNTS.csv [QUERY] | consultar ACCOUNTS.csv CODE | agregar ACCOUNTS.csv CODE DESCRIPTION TYPE | modificar ACCOUNTS.csv CODE DESCRIPTION TYPE | eliminar ACCOUNTS.csv CODE";
+    match (args.get(2).and_then(|verb| verb.to_str()), args.len()) {
+        (Some("crear"), 3) => contabilidad::ctplex01::crear(io::stdout().lock()),
+        (Some("importar"), 4) => {
+            contabilidad::ctplex01::importar(Path::new(&args[3]), io::stdout().lock())
+        }
+        (Some("listar"), 4 | 5) => contabilidad::ctplex01::listar(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        ),
+        (Some("consultar"), 5) => {
+            contabilidad::ctplex01::consultar(Path::new(&args[3]), &text(4), io::stdout().lock())
+        }
+        (Some("agregar"), 7) => contabilidad::ctplex01::agregar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        (Some("modificar"), 7) => contabilidad::ctplex01::modificar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        (Some("eliminar"), 5) => {
+            contabilidad::ctplex01::eliminar(Path::new(&args[3]), &text(4), io::stdout().lock())
+        }
+        _ => Err(usage.into()),
+    }
+}
+
 fn main() {
     let mut args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -7583,11 +7623,9 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 10
-        && args[1] == "sunat"
-        && args[2] == "cpe"
-        && args[3] == "consultar"
-    {
+    let result = if args[1] == "ctplex01" {
+        ejecutar_ctplex01(&args)
+    } else if args.len() == 10 && args[1] == "sunat" && args[2] == "cpe" && args[3] == "consultar" {
         sunat_consulta_cpe::consultar(
             &args[4].to_string_lossy(),
             &args[5].to_string_lossy(),
@@ -11512,6 +11550,9 @@ fn main() {
         eprintln!("       contable ctplan05 ACCOUNTS [QUERY]");
         eprintln!("       contable ctplan02 ACCOUNTS ACCOUNT_START ACCOUNT_END");
         eprintln!("       contable ctplan07 ACCOUNTS FORMATS TABLE resumidos|completos");
+        eprintln!(
+            "       contable ctplex01 crear|importar|listar|consultar|agregar|modificar|eliminar ..."
+        );
         eprintln!("       {PLAN_CUENTAS_SUNAT_USAGE}");
         eprintln!("       {SUNAT_CPE_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE}");
