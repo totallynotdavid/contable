@@ -2,7 +2,13 @@ use crate::{
     contabilidad::centros_costo,
     vouchers::{cents, column, deleted, money},
 };
-use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const HEADERS: [&str; 7] = [
     "period",
@@ -112,6 +118,7 @@ pub fn agregar(
     }
     ensure_currency(&budgets, &entry.key.currency)?;
     budgets.insert(entry.key.clone(), entry);
+    validate_income_scope(&budgets)?;
     write_budget(&budgets, out)
 }
 
@@ -132,6 +139,7 @@ pub fn modificar(
     }
     ensure_currency(&budgets, &entry.key.currency)?;
     budgets.insert(entry.key.clone(), entry);
+    validate_income_scope(&budgets)?;
     write_budget(&budgets, out)
 }
 
@@ -171,6 +179,7 @@ pub fn importar(
         }
         budgets.insert(key, entry);
     }
+    validate_income_scope(&budgets)?;
     write_budget(&budgets, out)
 }
 
@@ -204,8 +213,8 @@ fn parse_key(input: KeyInput<'_>) -> Result<Key, Box<dyn Error>> {
             if !input.cost_center.is_empty() && input.cost_center != "-" {
                 return Err("income basis must not have a cost center".into());
             }
-            if !matches!(input.statement, "11" | "13" | "21" | "23") {
-                return Err("income statement format must be Table 11, 13, 21, or 23".into());
+            if !matches!(input.statement, "" | "-" | "11" | "13" | "21" | "23") {
+                return Err("income statement format must be -, 11, 13, 21, or 23".into());
             }
         }
         _ => return Err("budget basis must be cost-center or income".into()),
@@ -257,19 +266,31 @@ fn build_entry(
             }
         }
         "income" => {
-            let format = match key.statement.as_str() {
-                "11" => &account.function,
-                "13" => &account.nature,
-                "21" => &account.alternate_function,
-                "23" => &account.alternate_nature,
-                _ => unreachable!("parse_key validates income statements"),
-            };
-            if format.trim().is_empty() {
-                return Err(format!(
-                    "account {} has no Table {} budget format",
-                    key.account, key.statement
-                )
-                .into());
+            let formats = [
+                ("11", account.function.as_str()),
+                ("13", account.nature.as_str()),
+                ("21", account.alternate_function.as_str()),
+                ("23", account.alternate_nature.as_str()),
+            ];
+            if key.statement.is_empty() {
+                if !formats.iter().any(|(_, code)| !code.trim().is_empty()) {
+                    return Err(
+                        format!("account {} has no income-statement format", key.account).into(),
+                    );
+                }
+            } else {
+                let format = formats
+                    .iter()
+                    .find(|(table, _)| *table == key.statement)
+                    .map(|(_, code)| *code)
+                    .expect("parse_key validates income statements");
+                if format.trim().is_empty() {
+                    return Err(format!(
+                        "account {} has no Table {} budget format",
+                        key.account, key.statement
+                    )
+                    .into());
+                }
             }
         }
         _ => unreachable!("parse_key validates budget basis"),
@@ -315,7 +336,35 @@ fn read_budget(
     {
         ensure_currency(&budgets, currency)?;
     }
+    validate_income_scope(&budgets)?;
     Ok(budgets)
+}
+
+fn validate_income_scope(budgets: &BTreeMap<Key, Budget>) -> Result<(), Box<dyn Error>> {
+    let mut format_neutral = HashSet::new();
+    let mut format_scoped = HashSet::new();
+    for key in budgets.keys().filter(|key| key.basis == "income") {
+        let identity = (
+            key.period.as_str(),
+            key.currency.as_str(),
+            key.account.as_str(),
+        );
+        if key.statement.is_empty() {
+            format_neutral.insert(identity);
+        } else {
+            format_scoped.insert(identity);
+        }
+    }
+    if format_neutral
+        .iter()
+        .any(|identity| format_scoped.contains(identity))
+    {
+        return Err(
+            "an income budget cannot mix format-neutral and format-scoped rows for one account and month"
+                .into(),
+        );
+    }
+    Ok(())
 }
 
 fn load(data: &[u8]) -> Result<BTreeMap<Key, Budget>, Box<dyn Error>> {
@@ -355,6 +404,7 @@ fn load(data: &[u8]) -> Result<BTreeMap<Key, Budget>, Box<dyn Error>> {
             return Err(format!("row {row_number}: duplicate budget entry").into());
         }
     }
+    validate_income_scope(&budgets)?;
     Ok(budgets)
 }
 

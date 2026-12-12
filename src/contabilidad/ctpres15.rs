@@ -107,7 +107,7 @@ pub fn emitir(
         if row.period != selection.month || row.basis != "income" {
             continue;
         }
-        if row.statement != format_table {
+        if !row.statement.is_empty() && row.statement != format_table {
             continue;
         }
         let account = workpaper
@@ -115,6 +115,9 @@ pub fn emitir(
             .get(&row.account)
             .ok_or_else(|| format!("budget account {} is missing from the chart", row.account))?;
         if !ganancias_perdidas::belongs_to_format(&row.account, account, format_table) {
+            if row.statement.is_empty() {
+                continue;
+            }
             return Err(format!(
                 "budget account {} is not eligible for Table {format_table}",
                 row.account
@@ -122,6 +125,9 @@ pub fn emitir(
             .into());
         }
         if account.format_code.is_empty() {
+            if row.statement.is_empty() {
+                continue;
+            }
             return Err(format!(
                 "budget account {} has no Table {format_table} assignment",
                 row.account
