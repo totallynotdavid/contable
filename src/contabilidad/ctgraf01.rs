@@ -189,8 +189,8 @@ fn validate_selection(
     if !matches!(selection.selection_mode, "account" | "rubric") {
         return Err("selection mode must be account or rubric".into());
     }
-    if !matches!(selection.chart_type, "line" | "bar") {
-        return Err("chart type must be line or bar".into());
+    if !matches!(selection.chart_type, "line" | "bar" | "pie") {
+        return Err("chart type must be line, bar, or pie".into());
     }
     if !matches!(selection.scale, "none" | "thousands") {
         return Err("scale must be none or thousands".into());
