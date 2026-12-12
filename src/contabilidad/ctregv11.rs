@@ -55,6 +55,13 @@ pub struct Selection<'a> {
     pub cents_adjustment: &'a str,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BaseRecalculation {
+    None,
+    Normal,
+    Adjusted { cents: i128 },
+}
+
 struct Columns {
     date: usize,
     subjournal: usize,
@@ -106,7 +113,7 @@ pub fn generar(
     selection: Selection<'_>,
     out: impl std::io::Write,
 ) -> Result<(), Box<dyn Error>> {
-    let recalculate_cap = validate_selection(&selection)?;
+    let recalculation = validate_selection(&selection)?;
     let states = read_states(states_path)?;
     let receivable_accounts = read_catalog(receivable_accounts_path, &RECEIVABLE_HEADERS)?;
     let sales_documents = read_catalog(sales_documents_path, &DOCUMENT_HEADERS)?;
@@ -208,7 +215,7 @@ pub fn generar(
                 &sales_accounts,
                 settings,
                 state,
-                recalculate_cap,
+                recalculation,
             )?
         } else {
             make_register_row(
@@ -221,7 +228,7 @@ pub fn generar(
                 &sales_documents,
                 &sales_subjournals,
                 &sales_accounts,
-                recalculate_cap,
+                recalculation,
             )?
         };
         let key = (
@@ -300,7 +307,7 @@ fn read_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, B
     Ok(states)
 }
 
-fn validate_selection(selection: &Selection<'_>) -> Result<Option<i128>, Box<dyn Error>> {
+fn validate_selection(selection: &Selection<'_>) -> Result<BaseRecalculation, Box<dyn Error>> {
     let bytes = selection.month.as_bytes();
     if bytes.len() != 7
         || bytes[4] != b'-'
@@ -310,10 +317,12 @@ fn validate_selection(selection: &Selection<'_>) -> Result<Option<i128>, Box<dyn
     {
         return Err("month must use YYYY-MM format".into());
     }
-    match selection.recalculate_base {
-        "N" if selection.cents_adjustment.trim().is_empty() => Ok(None),
-        "N" => Err("centavos adjustment requires RECALCULATE_BASE=S".into()),
-        "S" => {
+    match selection.recalculate_base.to_ascii_lowercase().as_str() {
+        "n" | "none" if selection.cents_adjustment.trim().is_empty() => Ok(BaseRecalculation::None),
+        "n" | "none" => Err("CENTS_ADJUSTMENT requires adjusted recalculation".into()),
+        "normal" if selection.cents_adjustment.trim().is_empty() => Ok(BaseRecalculation::Normal),
+        "normal" => Err("CENTS_ADJUSTMENT is only valid for adjusted recalculation".into()),
+        "s" | "adjusted" => {
             let cap = if selection.cents_adjustment.trim().is_empty() {
                 20
             } else {
@@ -322,9 +331,9 @@ fn validate_selection(selection: &Selection<'_>) -> Result<Option<i128>, Box<dyn
             if cap > 99 {
                 return Err("centavos adjustment must be between 0.00 and 0.99".into());
             }
-            Ok(Some(cap))
+            Ok(BaseRecalculation::Adjusted { cents: cap })
         }
-        _ => Err("RECALCULATE_BASE must be S or N".into()),
+        _ => Err("RECALCULATE_BASE must be normal, adjusted, or none".into()),
     }
 }
 
@@ -382,7 +391,7 @@ fn make_register_row(
     sales_documents: &[Vec<String>],
     sales_subjournals: &[Vec<String>],
     sales_accounts: &[Vec<String>],
-    recalculate_cap: Option<i128>,
+    recalculation: BaseRecalculation,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let first = rows.first().ok_or("sales voucher has no journal rows")?;
     let metadata = |field: &str| {
@@ -534,7 +543,12 @@ fn make_register_row(
         .checked_add(unaffected_base)
         .and_then(|value| value.checked_add(export_base))
         .ok_or("sales detail total overflow")?;
-    if base <= 0 || detail_base != base {
+    let unclassified_base = base
+        .checked_sub(detail_base)
+        .ok_or("sales detail total exceeds the stored sales base")?;
+    let normal_adjustment_allowed =
+        recalculation == BaseRecalculation::Normal && inaffected_base > 0;
+    if base <= 0 || unclassified_base < 0 || (unclassified_base > 0 && !normal_adjustment_allowed) {
         return Err(format!(
             "sales voucher {subjournal}/{voucher} detail lines do not equal the stored sales base"
         )
@@ -593,8 +607,12 @@ fn make_register_row(
             &money(signed_amount(value, credit_side_document)?),
         )?;
     }
-    if let Some(cap) = recalculate_cap {
-        let base = capped_recalculated_base(taxable_base, inaffected_base, cap)?;
+    if let Some(base) = recalculated_base(
+        recalculation,
+        taxable_base,
+        inaffected_base,
+        unclassified_base,
+    )? {
         let field = if currency == "MN" {
             "VT_MNBAIMR"
         } else {
@@ -679,7 +697,7 @@ fn make_converted_register_row(
     sales_accounts: &[Vec<String>],
     sales_settings: &[String],
     state: &VoucherState,
-    recalculate_cap: Option<i128>,
+    recalculation: BaseRecalculation,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     if !matches!(state.conversion.as_str(), "" | "S") {
         return Err(format!(
@@ -758,7 +776,7 @@ fn make_converted_register_row(
         sales_documents,
         sales_subjournals,
         sales_accounts,
-        recalculate_cap,
+        recalculation,
     )?;
 
     let metadata = |field: &str| {
@@ -962,7 +980,7 @@ fn make_converted_register_row(
         total,
         &amounts,
         credit_side_document,
-        recalculate_cap,
+        recalculation,
     )?;
     set(&mut result, "VT_TIPCAM", &state.exchange_rate)?;
     ctregv12::validar_fila(&result)?;
@@ -982,7 +1000,7 @@ fn write_currency_amounts(
     total: i128,
     amounts: &RegisterAmounts,
     credit_side_document: bool,
-    recalculate_cap: Option<i128>,
+    recalculation: BaseRecalculation,
 ) -> Result<(), Box<dyn Error>> {
     let prefix = if currency == "MN" { "VT_MN" } else { "VT_US" };
     for (suffix, value) in [
@@ -1002,8 +1020,7 @@ fn write_currency_amounts(
             &money(signed_amount(value, credit_side_document)?),
         )?;
     }
-    if let Some(cap) = recalculate_cap {
-        let base = capped_recalculated_base(amounts.taxable, amounts.inaffected, cap)?;
+    if let Some(base) = recalculated_base(recalculation, amounts.taxable, amounts.inaffected, 0)? {
         let field = if currency == "MN" {
             "VT_MNBAIMR"
         } else {
@@ -1028,14 +1045,21 @@ fn write_currency_amounts(
     Ok(())
 }
 
-fn capped_recalculated_base(
+fn recalculated_base(
+    recalculation: BaseRecalculation,
     taxable_base: i128,
     inaffected_base: i128,
-    cap: i128,
-) -> Result<i128, Box<dyn Error>> {
-    let adjustment = (inaffected_base % 100).min(cap);
+    unclassified_base: i128,
+) -> Result<Option<i128>, Box<dyn Error>> {
+    let adjustment = match recalculation {
+        BaseRecalculation::None => return Ok(None),
+        BaseRecalculation::Normal if inaffected_base > 0 => unclassified_base.min(1_000),
+        BaseRecalculation::Normal => 0,
+        BaseRecalculation::Adjusted { cents } => (inaffected_base % 100).min(cents),
+    };
     taxable_base
         .checked_add(adjustment)
+        .map(Some)
         .ok_or_else(|| Box::<dyn Error>::from("recalculated sales base overflow"))
 }
 
