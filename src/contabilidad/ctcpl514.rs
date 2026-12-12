@@ -827,7 +827,10 @@ fn make_record(
         if !matches!(reference_type, "01" | "03" | "12") {
             return Err(fail("note reference type must be 01, 03, or 12".into()));
         }
-        let reference_series = get("VT_REFSER")?.trim();
+        let reference_series = match (regimen, reference_type) {
+            (Regimen::Rer, "12") => get("VT_REFMAQ")?.trim(),
+            _ => get("VT_REFSER")?.trim(),
+        };
         let reference_number = get("VT_REFERE")?.trim();
         if reference_series.is_empty() || reference_number.is_empty() {
             return Err(fail("note reference series and number are required".into()));
