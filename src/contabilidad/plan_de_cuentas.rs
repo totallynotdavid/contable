@@ -341,14 +341,6 @@ pub(crate) fn load_account_settings(
         {
             return Err(format!("title account {account} cannot have posting settings").into());
         }
-        if settings.requires_cost_center
-            && (!settings.debit_destination.is_empty() || !settings.credit_destination.is_empty())
-        {
-            return Err(format!(
-                "account {account} cannot require a cost center and use fixed destinations"
-            )
-            .into());
-        }
         for destination in [&settings.debit_destination, &settings.credit_destination] {
             if destination.is_empty() {
                 continue;
