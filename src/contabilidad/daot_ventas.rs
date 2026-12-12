@@ -141,6 +141,15 @@ struct CustomerSummary {
     details: Vec<SalesDetail>,
 }
 
+#[derive(Default)]
+pub(crate) struct CustomerIdentitySummary {
+    pub(crate) code: String,
+    pub(crate) ruc: String,
+    pub(crate) name: String,
+    pub(crate) identity_conflict: bool,
+    pub(crate) document_count: u64,
+}
+
 struct Columns {
     accounting_date: usize,
     document_date: usize,
@@ -170,6 +179,79 @@ pub fn emitir(
     archives: &[PathBuf],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let customers = customer_summaries(year, mode, archives)?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(HEADERS)?;
+    writer.write_record(criteria_row(year, mode))?;
+    for summary in customers {
+        writer.write_record(summary_row(year, mode, &summary))?;
+        if mode == "D" {
+            let mut details = summary.details.clone();
+            details.sort_by_key(|detail| {
+                (
+                    detail.month.clone(),
+                    detail.date.clone(),
+                    detail.document_type.clone(),
+                    detail.series.clone(),
+                    detail.number.clone(),
+                )
+            });
+            for detail in details {
+                writer.write_record(detail_row(year, mode, &summary, detail))?;
+            }
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub(crate) fn customer_identity_summaries(
+    year: &str,
+    archives: &[PathBuf],
+) -> Result<Vec<CustomerIdentitySummary>, Box<dyn Error>> {
+    let summaries = customer_summaries(year, "R", archives)?;
+    let mut customers = BTreeMap::<(String, String, String), CustomerIdentitySummary>::new();
+    for summary in summaries {
+        let key = (
+            summary.annex_type.clone(),
+            summary.grouping.clone(),
+            summary.key.clone(),
+        );
+        let customer = customers.entry(key).or_default();
+        merge_field(
+            &mut customer.code,
+            &summary.code,
+            &mut customer.identity_conflict,
+        );
+        merge_field(
+            &mut customer.ruc,
+            &summary.ruc,
+            &mut customer.identity_conflict,
+        );
+        merge_field(
+            &mut customer.name,
+            &summary.name,
+            &mut customer.identity_conflict,
+        );
+        customer.identity_conflict |= summary.identity_conflict;
+        customer.document_count = customer
+            .document_count
+            .checked_add(summary.document_count)
+            .ok_or("customer document count overflows")?;
+    }
+    let mut customers = customers.into_iter().collect::<Vec<_>>();
+    customers.sort_by_key(|(key, customer)| (customer.name.to_lowercase(), key.clone()));
+    Ok(customers
+        .into_iter()
+        .map(|(_, customer)| customer)
+        .collect())
+}
+
+fn customer_summaries(
+    year: &str,
+    mode: &str,
+    archives: &[PathBuf],
+) -> Result<Vec<CustomerSummary>, Box<dyn Error>> {
     validate_selection(year, mode, archives.len())?;
     let columns = columns()?;
     let mut customers = BTreeMap::<(String, String, String, String), CustomerSummary>::new();
@@ -272,29 +354,7 @@ pub fn emitir(
             summary.currency.clone(),
         )
     });
-    let mut writer = csv::Writer::from_writer(&mut out);
-    writer.write_record(HEADERS)?;
-    writer.write_record(criteria_row(year, mode))?;
-    for summary in customers {
-        writer.write_record(summary_row(year, mode, &summary))?;
-        if mode == "D" {
-            let mut details = summary.details.clone();
-            details.sort_by_key(|detail| {
-                (
-                    detail.month.clone(),
-                    detail.date.clone(),
-                    detail.document_type.clone(),
-                    detail.series.clone(),
-                    detail.number.clone(),
-                )
-            });
-            for detail in details {
-                writer.write_record(detail_row(year, mode, &summary, detail))?;
-            }
-        }
-    }
-    writer.flush()?;
-    Ok(())
+    Ok(customers)
 }
 
 fn validate_selection(year: &str, mode: &str, archive_count: usize) -> Result<(), Box<dyn Error>> {
