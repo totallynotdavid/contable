@@ -5286,11 +5286,13 @@ contable comprobantes carga-csv plantilla > voucher-import.csv
 contable tablas-generales emitir CTG.csv > general-tables.csv
 contable comprobantes carga-csv validar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
-  centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+  centers.csv annexes.csv document-types.csv areas.csv general-tables.csv \
+  bank-accounts.csv bank-subjournals.csv
 contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
   journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
-  document-types.csv areas.csv general-tables.csv
+  document-types.csv areas.csv general-tables.csv bank-accounts.csv \
+  bank-subjournals.csv
 ```
 
 The exported header follows the manual's columns B–AK and includes fields in
@@ -5298,6 +5300,13 @@ the recovered CTMOVI35 template: `conversion_rate_selection`,
 `cash_register_machine_number`, `igv_without_credit`, and `igv_rate`. The
 recovered fields are from `frmCTMOVI49` (`decompiled.vb:926741–926745,
 926760–926792`).
+Pass both `bank-accounts.csv` and `bank-subjournals.csv` to reproduce recovered
+CTMOVI35 error 118: when the voucher's subjournal is in Table 42 and a detail
+account is configured as a bank ledger account, its primary document type
+must be `NA` or `ND` (`decompiled.vb:924136–924140, 926744, 929404–929420`).
+The importer still validates that type against Table 15. Omit both paths when
+these catalogs are not available; the bank-specific `NA`/`ND` check then cannot
+run. Exact parity against populated legacy data remains unverified.
 Repeat the voucher header values on each detail row. Keep each voucher's rows
 contiguous; `subjournal,voucher` identifies a voucher, and `voucher` acts as a
 control key when numbering is `auto`. With `keep`, voucher numbers must have
