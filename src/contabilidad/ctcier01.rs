@@ -177,7 +177,11 @@ fn validate_unique(rules: &[ClosingRule]) -> Result<(), Box<dyn Error>> {
             .insert(rule.sequence.clone(), rule.operation.clone())
             .is_some_and(|operation| operation != rule.operation)
         {
-            return Err(format!("inconsistent operation for sequence {}", rule.sequence).into());
+            return Err(format!(
+                "inconsistent description, voucher, or operation for sequence {}",
+                rule.sequence
+            )
+            .into());
         }
     }
     if let Some(sequence) = header_only_sequences.intersection(&detail_sequences).next() {
