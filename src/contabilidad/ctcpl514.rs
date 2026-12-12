@@ -728,10 +728,8 @@ fn make_record(
             ));
         }
         let reference_type = get("VT_REFTD")?;
-        if !matches!(reference_type, "01" | "03") {
-            return Err(fail(
-                "note references must use supported invoice or sales-receipt types 01 or 03".into(),
-            ));
+        if !matches!(reference_type, "01" | "03" | "12") {
+            return Err(fail("note reference type must be 01, 03, or 12".into()));
         }
         let reference_series = get("VT_REFSER")?.trim();
         let reference_number = get("VT_REFERE")?.trim();
