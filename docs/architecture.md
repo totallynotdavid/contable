@@ -27,6 +27,12 @@ ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
 
+[ctmovi01.rs](../src/contabilidad/ctmovi01.rs) exposes the manual voucher-entry
+and maintenance operations under the legacy CTMOVI01 command name. It routes
+those operations to the shared journal and voucher-state implementation in
+`comprobantes.rs`, so the legacy module name does not create a second set of
+accounting rules.
+
 [ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
 voucher-status entry and delegates to the shared status and balance validation
 in `comprobantes.rs`. Its `detalle` command selects one voucher, validates its
