@@ -705,6 +705,7 @@ fn total_row(kind: &str, first: &Movement, totals: Totals) -> Vec<String> {
     row[11] = first.project_name.clone();
     row[12] = first.cost_center.clone();
     row[13] = first.cost_center_name.clone();
+    row[14] = first.annex_type.clone();
     row[15] = first.annex.clone();
     row[16] = first.annex_name.clone();
     row[17] = first.account.clone();
