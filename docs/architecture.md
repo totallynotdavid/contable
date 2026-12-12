@@ -1196,11 +1196,12 @@ details and totals by area and center. It reads an optional `area` journal
 column and renders through [ctcost41.typ](../reports/ctcost41.typ). The shared
 `PVAREA` chart flag enables the area check for cash-flow accounts and for result
 accounts used in the special area-cost reports.
-[tablas_generales.rs](../src/contabilidad/tablas_generales.rs) emits one
-selected Table General or all active rows from a CTG export as CSV, preserving
-source order. [tablas-generales.typ](../reports/tablas-generales.typ) renders
-the selected catalog as a readable PDF; print, screen, and text layout parity
-remain unverified. The sample menu names this workflow `CTTABL03`;
+[tablas_generales.rs](../src/contabilidad/tablas_generales.rs) emits a selected
+catalog and lists, looks up, adds, modifies, or removes raw CTG rows while
+preserving source order and unknown fields. The raw-row commands do not apply
+table-specific defaults or validation. [tablas-generales.typ](../reports/tablas-generales.typ)
+renders the selected catalog as a readable PDF; print, screen, and text layout
+parity remain unverified. The sample menu names this workflow `CTTABL03`;
 [cttabl03.rs](../src/contabilidad/cttabl03.rs) and its CLI alias use that name.
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves

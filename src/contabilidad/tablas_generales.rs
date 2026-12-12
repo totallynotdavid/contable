@@ -87,3 +87,227 @@ pub fn emitir(path: &Path, selected_table: &str, out: impl Write) -> Result<(), 
     output.flush()?;
     Ok(())
 }
+
+pub fn listar(path: &Path, selected_table: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let selected_table = normalize_table_filter(selected_table);
+    let selected_table = selected_table.as_deref();
+    let (headers, rows, columns) = read_general_table(path)?;
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in &rows {
+        if row_is_deleted(row, columns.deleted)?
+            || selected_table.is_some_and(|table| row[columns.table].trim() != table)
+        {
+            continue;
+        }
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn consultar(
+    path: &Path,
+    table: &str,
+    code: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (headers, rows, columns) = read_general_table(path)?;
+    let table = table.trim();
+    let code = code.trim_end();
+    let index = find_active_row(&rows, columns, table, code)?;
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    writer.write_record(&rows[index])?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn agregar(path: &Path, entry_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let (headers, mut rows, columns) = read_general_table(path)?;
+    let entry = read_entry(entry_path, &headers)?;
+    let (table, code) = row_key(&entry, columns)?;
+    if row_is_deleted(&entry, columns.deleted)? {
+        return Err("new general-table entry cannot be deleted".into());
+    }
+    if find_optional_active_row(&rows, columns, &table, &code)?.is_some() {
+        return Err(format!("Table {table} code {code} already exists").into());
+    }
+    rows.push(entry);
+    write_general_table(&headers, &rows, out)
+}
+
+pub fn modificar(
+    path: &Path,
+    table: &str,
+    code: &str,
+    entry_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (headers, mut rows, columns) = read_general_table(path)?;
+    let table = table.trim();
+    let code = code.trim_end();
+    let index = find_active_row(&rows, columns, table, code)?;
+    let replacement = read_entry(entry_path, &headers)?;
+    let (replacement_table, replacement_code) = row_key(&replacement, columns)?;
+    if replacement_table != table || replacement_code != code {
+        return Err("replacement Table General row must keep its table and code".into());
+    }
+    if row_is_deleted(&replacement, columns.deleted)? {
+        return Err("replacement Table General row cannot be deleted".into());
+    }
+    rows[index] = replacement;
+    write_general_table(&headers, &rows, out)
+}
+
+pub fn eliminar(
+    path: &Path,
+    table: &str,
+    code: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (headers, mut rows, columns) = read_general_table(path)?;
+    let index = find_active_row(&rows, columns, table.trim(), code.trim_end())?;
+    rows.remove(index);
+    write_general_table(&headers, &rows, out)
+}
+
+#[derive(Clone, Copy)]
+struct GeneralTableColumns {
+    table: usize,
+    code: usize,
+    deleted: Option<usize>,
+}
+
+fn normalize_table_filter(table: &str) -> Option<String> {
+    let table = table.trim();
+    (!table.is_empty() && table != "-").then(|| table.to_owned())
+}
+
+fn read_general_table(
+    path: &Path,
+) -> Result<
+    (
+        csv::StringRecord,
+        Vec<csv::StringRecord>,
+        GeneralTableColumns,
+    ),
+    Box<dyn Error>,
+> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err("general-table CSV has empty or duplicate columns".into());
+    }
+    let columns = GeneralTableColumns {
+        table: column(&headers, "TCOD")?,
+        code: column(&headers, "TCLAVE")?,
+        deleted: headers.iter().position(|header| header == "_deleted"),
+    };
+    column(&headers, "TDESCRI")?;
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    for (index, row) in rows.iter().enumerate() {
+        if row.len() != headers.len() {
+            return Err(format!(
+                "row {}: general-table row has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        if !row_is_deleted(row, columns.deleted)? {
+            row_key(row, columns).map_err(|error| format!("row {}: {error}", index + 2))?;
+        }
+    }
+    Ok((headers, rows, columns))
+}
+
+fn row_key(
+    row: &csv::StringRecord,
+    columns: GeneralTableColumns,
+) -> Result<(String, String), Box<dyn Error>> {
+    let table = row[columns.table].trim();
+    let code = row[columns.code].trim_end();
+    if table.is_empty() || code.is_empty() {
+        return Err("Table General row requires TCOD and TCLAVE".into());
+    }
+    Ok((table.to_owned(), code.to_owned()))
+}
+
+fn row_is_deleted(
+    row: &csv::StringRecord,
+    deleted_column: Option<usize>,
+) -> Result<bool, Box<dyn Error>> {
+    deleted_column.map_or(Ok(false), |index| deleted(&row[index]))
+}
+
+fn find_optional_active_row(
+    rows: &[csv::StringRecord],
+    columns: GeneralTableColumns,
+    table: &str,
+    code: &str,
+) -> Result<Option<usize>, Box<dyn Error>> {
+    let mut found = None;
+    for (index, row) in rows.iter().enumerate() {
+        if row_is_deleted(row, columns.deleted)? {
+            continue;
+        }
+        let (row_table, row_code) = row_key(row, columns)?;
+        if row_table == table && row_code == code {
+            if found.is_some() {
+                return Err(format!("multiple active rows match Table {table} code {code}").into());
+            }
+            found = Some(index);
+        }
+    }
+    Ok(found)
+}
+
+fn find_active_row(
+    rows: &[csv::StringRecord],
+    columns: GeneralTableColumns,
+    table: &str,
+    code: &str,
+) -> Result<usize, Box<dyn Error>> {
+    find_optional_active_row(rows, columns, table, code)?
+        .ok_or_else(|| format!("Table {table} code {code} not found").into())
+}
+
+fn read_entry(
+    path: &Path,
+    expected_headers: &csv::StringRecord,
+) -> Result<csv::StringRecord, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(expected_headers.iter()) {
+        return Err("entry columns must match the CTG export header and order".into());
+    }
+    let mut records = reader.records();
+    let entry = records
+        .next()
+        .ok_or("entry CSV must contain exactly one row")??;
+    if let Some(extra) = records.next() {
+        extra?;
+        return Err("entry CSV must contain exactly one row".into());
+    }
+    if entry.len() != expected_headers.len() {
+        return Err("entry row has the wrong number of columns".into());
+    }
+    Ok(entry)
+}
+
+fn write_general_table(
+    headers: &csv::StringRecord,
+    rows: &[csv::StringRecord],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(headers)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
