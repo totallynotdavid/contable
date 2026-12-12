@@ -1771,6 +1771,40 @@ fields and stored amount totals. Manual §12.14 says this report group is not fo
 use in Peru and §12.14.1 does not document CTREGC35's columns or calculations;
 those rules and the printed layout remain partial.
 
+Prepare the CTREGC36 PRA purchase workpaper from normalized purchase and
+cost-center rows:
+
+~~~
+contable ctregc36 PRA_PURCHASES.csv 2025-01 1 0042 > pra-purchases.csv
+typst compile --root . --input data=pra-purchases.csv \
+  reports/ctregc36.typ pra-purchases.pdf
+~~~
+
+The input CSV must contain these columns:
+
+~~~
+register_month,subdia,compro,serdoc,numdoc,fecdoc,ruc,nombre,usafec,tipcam,mnigv,dimport,rubro,cuenta,cencos,dxglosa,tipdoc
+~~~
+
+Use YYYY-MM for register_month and YYYY-MM-DD for fecdoc. The remaining
+values are kept as strings. register_month identifies the month used by the
+legacy form; it is required in this normalized input because the recovered
+temporary report row does not retain that selection key.
+
+The form accepts an order number and a constancia number; the command carries
+those values into the report header. The workpaper includes every input row
+for the selected month and sorts by rubro, fecdoc, subdia, and compro, matching
+the recovered temporary-table index. The output preserves the source field
+names for the purchase amounts and exchange rate instead of converting or
+adding them.
+
+Manual §12.14 says Reportes Varios is not for use in Peru. Section §12.14.2
+names the PRA report but gives no calculation rules. Recovered code prints
+group headings and subtotal lines; its account filters, allocation mapping,
+and amount behavior are not fully established. This workpaper therefore does
+not reproduce those filters or totals. Legacy selection and printed parity
+remain unverified.
+
 Emit the purchase-register report with deduction details (§7.7.6.3) with
 CTREGC44:
 
