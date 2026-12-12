@@ -4672,10 +4672,15 @@ one date within a subjournal. Side is `D` or `+` for debit, and `H` or `-` for
 credit. Amounts have at most two decimal places. Keep each company and
 accounting year in separate files.
 
+Use the recovered menu names for these chart workflows: `ctplan01` for
+maintenance, `ctplan05` for account lookup, `ctplan02` for automatic-only
+accounts, `ctplan06` as the Typst chart-report entry, and `ctplan07` for
+format-assigned lists. The shared `plan-cuentas` commands remain available.
+
 Create an account by writing a new chart file:
 
 ```sh
-contable plan-cuentas agregar accounts.csv 101103 "Caja chica" A > accounts-new.csv
+contable ctplan01 agregar accounts.csv 101103 "Caja chica" A > accounts-new.csv
 ```
 
 The command accepts a one-to-eight-digit code and rejects duplicate codes. It
@@ -4685,8 +4690,8 @@ redirection to the input file would erase it before the command reads it.
 Change or delete an account by writing a new chart file:
 
 ```sh
-contable plan-cuentas modificar accounts.csv journal.csv 101103 "Caja principal" A > accounts-new.csv
-contable plan-cuentas eliminar accounts.csv journal.csv 101103 > accounts-new.csv
+contable ctplan01 modificar accounts.csv journal.csv 101103 "Caja principal" A > accounts-new.csv
+contable ctplan01 eliminar accounts.csv journal.csv 101103 > accounts-new.csv
 ```
 
 The supplied journal is checked for account references. A referenced account
@@ -4699,8 +4704,8 @@ Configure fixed destinations, cost-center requirements, and manual registration
 mode:
 
 ```sh
-contable plan-cuentas configurar accounts.csv 601101 true M - - > accounts-new.csv
-contable plan-cuentas configurar accounts.csv 601101 false M 921101 791101 > accounts-new.csv
+contable ctplan01 configurar accounts.csv 601101 true M - - > accounts-new.csv
+contable ctplan01 configurar accounts.csv 601101 false M 921101 791101 > accounts-new.csv
 ```
 
 The command adds missing settings columns and preserves existing chart fields.
@@ -4719,7 +4724,7 @@ reference currency, bank reconciliation, area, inflation adjustment, payment
 method, and tax-rate settings against the chart and imported Table 07 catalog:
 
 ```sh
-contable plan-cuentas configurar-control \
+contable ctplan01 configurar-control \
   accounts.csv annex-types.csv 10101 2 C - S N N MN N S N N - \
   > accounts-new.csv
 ```
@@ -5090,15 +5095,15 @@ Import account-format catalogs from Table General 10–13 and 20, 21, 23, 71,
 and 72. Maintain the primary report formats:
 
 ```sh
-contable plan-cuentas formatos importar CTG.csv > account-formats.csv
-contable plan-cuentas formatos configurar accounts.csv account-formats.csv \
+contable ctplan01 formatos importar CTG.csv > account-formats.csv
+contable ctplan01 formatos configurar accounts.csv account-formats.csv \
   10101 1101 - - - > accounts-formatted.csv
-contable plan-cuentas formatos configurar accounts-formatted.csv account-formats.csv \
+contable ctplan01 formatos configurar accounts-formatted.csv account-formats.csv \
   60101 - - 1201 0010 > accounts-cost-formatted.csv
 
-contable plan-cuentas formatos configurar-alternos accounts.csv account-formats.csv \
+contable ctplan01 formatos configurar-alternos accounts.csv account-formats.csv \
   65901 B023 - - - - > accounts-alternate-income-expenses.csv
-contable plan-cuentas formatos configurar-alternos accounts-alternate-income-expenses.csv account-formats.csv \
+contable ctplan01 formatos configurar-alternos accounts-alternate-income-expenses.csv account-formats.csv \
   10101 - - 2001 - - > accounts-alternate-balance.csv
 ```
 
@@ -5479,7 +5484,7 @@ Fixed destinations configured on each account are applied by
 Look up accounts by code or name. Omit the search term to list all accounts:
 
 ```sh
-contable plan-cuentas consultar accounts.csv caja
+contable ctplan05 accounts.csv caja
 ```
 
 ```sh
@@ -5970,7 +5975,7 @@ contable import-accounts legacy-accounts.csv > accounts.csv
 
 The import maps code, name and type to native columns. It retains the other
 legacy fields as `legacy_` columns. Configure the native account-entry settings
-explicitly with `plan-cuentas configurar`. See
+explicitly with `ctplan01 configurar`. See
 [Run monthly consolidation](#run-monthly-consolidation) for fixed destinations
 and optional cost-center transfer postings. Keep the original data and raw
 archive.
@@ -6004,7 +6009,7 @@ Generate a chart of accounts from a native accounts CSV or an exported `CPL` tab
 ```sh
 typst compile --root / --input data=/tmp/accounts.csv \
   --input start=101 --input end=101102 --input help=S --input spacing=2 \
-  reports/plan-de-cuentas.typ /tmp/plan.pdf
+  reports/ctplan06.typ /tmp/plan.pdf
 ```
 
 The report excludes deleted rows and sorts account codes as text. The range is
@@ -6021,7 +6026,7 @@ Emit the accounts that only accept automatic postings, as described in manual
 section 4.1.5:
 
 ```sh
-contable plan-cuentas automaticas accounts.csv 10000 99999 \
+contable ctplan02 accounts.csv 10000 99999 \
   > automatic-accounts.csv
 typst compile --root / --input data=/path/to/automatic-accounts.csv \
   reports/plan-cuentas-automaticas.typ automatic-accounts.pdf
@@ -6036,7 +6041,7 @@ Emit the chart by one configured account-format table, using the summarized or
 complete fields from manual section 4.1.4:
 
 ```sh
-contable plan-cuentas por-formato accounts.csv account-formats.csv 10 completos \
+contable ctplan07 accounts.csv account-formats.csv 10 completos \
   > accounts-by-format.csv
 typst compile --root / --input data=/path/to/accounts-by-format.csv \
   --input table=10 --input detail=completos \
