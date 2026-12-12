@@ -23,7 +23,7 @@
 #if not ("balance", "function", "nature").contains(criteria.at(5)) { panic("Invalid statement") }
 #if not ("account", "rubric").contains(criteria.at(6)) { panic("Invalid selection mode") }
 #if not ("annual", "monthly", "daily").contains(criteria.at(7)) { panic("Invalid period mode") }
-#if not ("line", "bar").contains(criteria.at(8)) { panic("Invalid chart type") }
+#if not ("line", "bar", "pie").contains(criteria.at(8)) { panic("Invalid chart type") }
 #if not ("none", "thousands").contains(criteria.at(9)) { panic("Invalid scale") }
 #let series-rows = records.filter(row => row.at(0) == "series")
 #let point-rows = records.filter(row => row.at(0) == "point")
@@ -51,30 +51,81 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. La fórmula, el tratamiento de apertura y los formatos de gráfico deben compararse con CONCAR. No se implementan gráficos circulares, 3D ni simulación interactiva.]
+#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. La fórmula, el tratamiento de apertura, el tratamiento legacy de importes negativos y la presentación deben compararse con CONCAR. No se implementan gráficos 3D ni simulación interactiva.]
 #v(6pt)
-#for item in series-rows {
-  text(size: 11pt, weight: "bold")[#item.at(14) · #item.at(15)]
-  if criteria.at(8) == "line" { text(size: 17pt, weight: "bold")[#item.at(19)] }
-  let selected = point-rows.filter(row => row.at(14) == item.at(14))
-  if criteria.at(8) == "bar" {
-    table(
-      columns: (1.1fr, 0.9fr, 4fr),
-      align: (left, right, left),
-      stroke: none,
-      inset: (x: 3pt, y: 2.5pt),
-      table.header([#criteria.at(11)], [#criteria.at(12)], [*Importe relativo*]),
-      ..selected.map(row => (row.at(13), row.at(17), text(fill: if row.at(17).starts-with("-") { blue } else { red })[#row.at(18)])).flatten(),
-    )
-  } else {
-    table(
-      columns: (1.1fr, 0.9fr),
-      align: (left, right),
-      stroke: none,
-      inset: (x: 3pt, y: 2.5pt),
-      table.header([#criteria.at(11)], [#criteria.at(12)]),
-      ..selected.map(row => (row.at(13), row.at(17))).flatten(),
-    )
+#let pie-colors = (
+  rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
+  rgb("#ee9b00"), rgb("#ca6702"), rgb("#ae2012"),
+)
+#let pie-slice(values, index, total) = {
+  let start = values.slice(0, index).map(calc.abs).sum(default: 0.0) / total * 360deg
+  let end = start + calc.abs(values.at(index)) / total * 360deg
+  let steps = calc.max(2, calc.ceil((end - start) / 6deg))
+  let arc = range(steps + 1).map(step => {
+    let angle = start + (end - start) * step / steps
+    (50% + calc.cos(angle) * 45%, 50% + calc.sin(angle) * 45%)
+  })
+  polygon(fill: pie-colors.at(index), stroke: white, (50%, 50%), ..arc)
+}
+#if criteria.at(8) == "pie" {
+  let periods = point-rows.map(row => row.at(13)).dedup()
+  for period in periods {
+    let selected = point-rows.filter(row => row.at(13) == period)
+    let values = selected.map(row => calc.abs(float(row.at(17))))
+    let total = values.sum(default: 0.0)
+    text(size: 11pt, weight: "bold")[#period]
+    if total == 0 {
+      text[Sin valores en este periodo.]
+    } else {
+      grid(
+        columns: (7cm, 1fr),
+        gutter: 8pt,
+        box(width: 7cm, height: 7cm)[
+          #for (index, value) in values.enumerate() {
+            if value > 0 { pie-slice(values, index, total) }
+          }
+        ],
+        table(
+          columns: (0.35fr, 1.8fr, 1fr, 0.7fr),
+          align: (center, left, right, right),
+          stroke: none,
+          inset: (x: 3pt, y: 2.5pt),
+          table.header([* *], [*Serie*], [*Importe*], [*% absoluto*]),
+          ..selected.enumerate().map(((index, row)) => (
+            text(fill: pie-colors.at(index))[■],
+            row.at(15),
+            row.at(17),
+            str(calc.round(calc.abs(float(row.at(17))) / total * 100, digits: 1)) + "%",
+          )).flatten(),
+        ),
+      )
+    }
+    v(8pt)
   }
-  v(8pt)
+} else {
+  for item in series-rows {
+    text(size: 11pt, weight: "bold")[#item.at(14) · #item.at(15)]
+    if criteria.at(8) == "line" { text(size: 17pt, weight: "bold")[#item.at(19)] }
+    let selected = point-rows.filter(row => row.at(14) == item.at(14))
+    if criteria.at(8) == "bar" {
+      table(
+        columns: (1.1fr, 0.9fr, 4fr),
+        align: (left, right, left),
+        stroke: none,
+        inset: (x: 3pt, y: 2.5pt),
+        table.header([#criteria.at(11)], [#criteria.at(12)], [*Importe relativo*]),
+        ..selected.map(row => (row.at(13), row.at(17), text(fill: if row.at(17).starts-with("-") { blue } else { red })[#row.at(18)])).flatten(),
+      )
+    } else {
+      table(
+        columns: (1.1fr, 0.9fr),
+        align: (left, right),
+        stroke: none,
+        inset: (x: 3pt, y: 2.5pt),
+        table.header([#criteria.at(11)], [#criteria.at(12)]),
+        ..selected.map(row => (row.at(13), row.at(17))).flatten(),
+      )
+    }
+    v(8pt)
+  }
 }

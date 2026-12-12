@@ -1574,10 +1574,12 @@ remain partial in [ctcuen04.typ](../reports/ctcuen04.typ).
 graph workpaper from selected accounts or primary format rubrics. It validates
 the selected closing month, then emits cumulative signed Balance General values
 or signed period movements for P&L function/nature. The Typst report renders a
-2D sparkline or relative bars; pie charts, 3D charts, interactive simulation,
-account-sign formulas, opening rules, and legacy presentation remain
-unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ). Its
-account format map excludes deleted chart rows.
+2D sparkline, relative bars, or per-period pie charts. Pie slices use absolute
+amounts and retain the signed values in the legend; negative-value parity,
+3D charts, interactive simulation, account-sign formulas, opening rules, and
+legacy presentation remain unimplemented or unverified in
+[ctgraf01.typ](../reports/ctgraf01.typ). Its account format map excludes
+deleted chart rows.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
 `CTANAR` rows and joins account and annex identities.
 [ctdocu01.rs](../src/contabilidad/ctdocu01.rs) validates finalized vouchers
