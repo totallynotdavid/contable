@@ -200,6 +200,7 @@ pub mod ctregc27;
 pub mod ctregc28;
 pub mod ctregc34;
 pub mod ctregc35;
+pub mod ctregc36;
 pub mod ctregc38;
 pub mod ctregc44;
 pub mod ctregc45;

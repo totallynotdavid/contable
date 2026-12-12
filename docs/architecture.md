@@ -498,6 +498,12 @@ Compras IVA route. It reuses CTREGC23's stored purchase fields and totals, and
 restricts ordering to the five choices shown by the recovered form. Manual
 §12.14 says the Reportes Varios module is not for use in Peru; CTREGC35-specific
 columns, calculations, and printed layout remain unverified.
+[ctregc36.rs](../src/contabilidad/ctregc36.rs) filters normalized PRA purchase
+rows by register month and sorts them by rubric, document date, subjournal,
+and voucher. It preserves the recovered purchase and cost-center fields for
+[ctregc36.typ](../reports/ctregc36.typ). The source prints grouped subtotals,
+but its account filters and amount allocation are not fully recovered, so this
+workpaper does not calculate them.
 [ctregc38.rs](../src/contabilidad/ctregc38.rs) selects purchase journal details
 with area-enabled asset or expense accounts by voucher month, currency, and
 area range. It preserves debit and credit separately and reports the document
