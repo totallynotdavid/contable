@@ -634,6 +634,38 @@ fn emitir_ctpres11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     contabilidad::ctpres11::run(&args[2..], io::stdout().lock())
 }
 
+fn emitir_ctfact(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctfact01;
+
+    match (args[2].to_str(), args.len()) {
+        (Some("crear"), 3) => ctfact01::crear(io::stdout().lock()),
+        (Some("importar"), 4) => ctfact01::importar(Path::new(&args[3]), io::stdout().lock()),
+        (Some("listar"), 4) => ctfact01::listar(Path::new(&args[3]), io::stdout().lock()),
+        (Some("consultar"), 5) => ctfact01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("agregar"), 5) => ctfact01::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        (Some("modificar"), 6) => ctfact01::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        ),
+        (Some("eliminar"), 5) => ctfact01::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTFACT_USAGE.into()),
+    }
+}
+
 fn emitir_ctpres13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let rate_path = if args[5] == "-" {
         None
@@ -6210,6 +6242,7 @@ const CTCOBR80_USAGE: &str = "contable ctcobr80 CTANAR.csv ACCOUNTS.csv ANNEXES.
 const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ANNEX_LIMIT INCLUDE_DOCUMENTS(S|N) OPENING_AMOUNTS(S|N) PRINT_DATE(S|N) COMPANY EXTENDED_COMPANY|- EXTENDED(S|N) COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily line|bar TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
 const CTPRES11_USAGE: &str = "contable ctpres11 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [CENTER|XXXXXX|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM CENTER|XXXXXX ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM CENTER|XXXXXX ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
+const CTFACT_USAGE: &str = "contable ctfact|ctfact01 crear | importar CTFACT.csv | listar INDEXES.csv | consultar INDEXES.csv YEAR | agregar INDEXES.csv ENTRY.csv | modificar INDEXES.csv YEAR ENTRY.csv | eliminar INDEXES.csv YEAR";
 const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only [--general-tables CTG.csv]";
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
 const CTPRES15_USAGE: &str = "contable ctpres15 PERIODS STATES BUDGET.csv JOURNAL.csv ACCOUNTS.csv FORMATS.csv RATES.csv COST_CENTERS.csv|- ANNEXES.csv|- DOCUMENT_TYPES.csv|- MN|US YYYY-MM RATE_DATE|- funcion|naturaleza standard|alternate S|N";
@@ -8717,37 +8750,8 @@ fn main() {
             document_types,
             io::stdout().lock(),
         )
-    } else if args.len() == 3 && args[1] == "ctfact" && args[2] == "crear" {
-        contabilidad::ctfact::crear(io::stdout().lock())
-    } else if args.len() == 4 && args[1] == "ctfact" && args[2] == "importar" {
-        contabilidad::ctfact::importar(Path::new(&args[3]), io::stdout().lock())
-    } else if args.len() == 4 && args[1] == "ctfact" && args[2] == "listar" {
-        contabilidad::ctfact::listar(Path::new(&args[3]), io::stdout().lock())
-    } else if args.len() == 5 && args[1] == "ctfact" && args[2] == "consultar" {
-        contabilidad::ctfact::consultar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 5 && args[1] == "ctfact" && args[2] == "agregar" {
-        contabilidad::ctfact::agregar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 6 && args[1] == "ctfact" && args[2] == "modificar" {
-        contabilidad::ctfact::modificar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            Path::new(&args[5]),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 5 && args[1] == "ctfact" && args[2] == "eliminar" {
-        contabilidad::ctfact::eliminar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
-        )
+    } else if args.len() >= 3 && matches!(args[1].to_str(), Some("ctfact" | "ctfact01")) {
+        emitir_ctfact(&args)
     } else if args.len() == 3 && args[1] == "asientos-fasb52" && args[2] == "crear" {
         contabilidad::asientos_fasb52::crear(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "listar" {
@@ -10984,9 +10988,7 @@ fn main() {
         eprintln!(
             "       contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
         );
-        eprintln!(
-            "       contable ctfact crear | importar CTFACT.csv | listar INDEXES.csv | consultar INDEXES.csv YEAR | agregar INDEXES.csv ENTRY.csv | modificar INDEXES.csv YEAR ENTRY.csv | eliminar INDEXES.csv YEAR"
-        );
+        eprintln!("       {CTFACT_USAGE}");
         eprintln!(
             "       contable asientos-diferencia-cambio crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
         );
