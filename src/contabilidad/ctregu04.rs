@@ -190,12 +190,6 @@ pub fn generar_asiento(
             )
             .into());
         }
-        if !source.debit_destination.is_empty() || !source.credit_destination.is_empty() {
-            return Err(format!(
-                "candidate account {account_code} has automatic destinations that this template does not generate"
-            )
-            .into());
-        }
         if !source.annex_type.is_empty() && row[annex].is_empty() {
             return Err(format!(
                 "candidate row {} has no annex for account {account_code}",

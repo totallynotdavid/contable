@@ -964,10 +964,12 @@ emits CSV work files. The [ctregu04.rs](../src/contabilidad/ctregu04.rs)
 entry creates one registration file per candidate currency or a template for
 one explicitly selected currency. The batch command omits currencies with no
 candidates. Each file reverses its candidate balances and offsets the total to
-the configured XGA or XGP account. Those signs and counterline aggregation are
-native rules; exact legacy account selection and line details remain
-unverified. Using the chart reference currency as the original currency also
-needs comparison with a populated legacy result.
+the configured XGA or XGP account. Source accounts may use fixed destinations;
+monthly consolidation adds those postings after registration. Gain and loss
+accounts with fixed destinations remain unsupported. Those signs and
+counterline aggregation are native rules; exact legacy account selection and
+line details remain unverified. Using the chart reference currency as the
+original currency also needs comparison with a populated legacy result.
 [asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
 renders those candidates as a review report; it does not print a generated
 voucher or claim parity with the legacy print action.

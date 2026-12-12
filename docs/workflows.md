@@ -7744,10 +7744,12 @@ side. These posting signs and aggregation are native rules because the manual
 does not specify generated-line details. Legacy account selection, line order,
 and exact output parity remain unverified. The candidate format does not retain
 cost center, area, payment, or tax fields, so the command rejects source
-accounts that require them. It also rejects automatic-registration accounts
-and accounts with automatic destinations because the template does not create
-those postings. Gain and loss accounts must not require detail dimensions or
-automatic posting.
+accounts that require them. It also rejects automatic-registration accounts.
+Source accounts may use fixed destinations: register the generated voucher
+normally, then run `consolidacion ejecutar` to add those destination postings
+to the consolidated journal. Gain and loss accounts must not require detail
+dimensions or automatic posting; fixed destinations on those counter accounts
+remain unsupported.
 
 The manual says a company with activity in only one currency may generate only
 the opposite-currency voucher (§5.14.2, p.180). `generar-asientos` writes only
