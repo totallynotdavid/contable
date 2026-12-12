@@ -34,8 +34,9 @@ contable tablas-generales agregar CTG.csv ENTRY.csv > CTG-next.csv
 ```
 
 The entry file must keep the full CTG header and column order. `TCOD` and
-`TCLAVE` identify a row; active codes must be unique within their table.
-`modificar` keeps that identity. `eliminar` removes the selected active row.
+`TCLAVE` identify a row. `agregar` rejects an existing active key, and lookup
+or edit fails when a key matches multiple active rows. `modificar` keeps the
+selected identity. `eliminar` removes the selected active row.
 Mutation commands write a complete replacement CSV to standard output and
 keep the source row order. They preserve existing deleted rows and unknown
 table-specific columns; the selected row is removed by `eliminar`. `listar` and
