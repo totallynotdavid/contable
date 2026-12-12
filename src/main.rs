@@ -8118,6 +8118,14 @@ fn main() {
             Path::new(&args[10]),
             io::stdout().lock(),
         )
+    } else if args.len() == 7 && args[1] == "cthono04" && args[2] == "generar" {
+        contabilidad::cthono04::generar(
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 10 && args[1] == "ctmovi10" && args[2] == "generar" {
         contabilidad::ctmovi10::generar(
             Path::new(&args[3]),
@@ -10729,6 +10737,7 @@ fn main() {
         eprintln!(
             "       contable cthono03 consultar ARCHIVE.csv DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER | modificar ARCHIVE.csv YYYYMM MN|US DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER ENTRY.csv"
         );
+        eprintln!("       contable cthono04 generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR");
         eprintln!(
             "       contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
         );
