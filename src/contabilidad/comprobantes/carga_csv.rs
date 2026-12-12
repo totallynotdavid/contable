@@ -591,6 +591,12 @@ fn validate_tax_rate_fields(
         if code.is_empty() {
             continue;
         }
+        let max_code_length = if table == "28" { 5 } else { 2 };
+        if code.chars().count() > max_code_length {
+            return Err(
+                format!("row {line}: tax_rate_type exceeds {max_code_length} characters").into(),
+            );
+        }
         let codes = tables.get(table).ok_or_else(|| {
             format!("tax rate codes require a general-tables CSV containing Table {table}")
         })?;
@@ -953,16 +959,21 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
         if detail[9].is_empty() || !matches!(detail[12].as_str(), "D" | "H") {
             return Err(format!("row {line}: account and D/H side are required",).into());
         }
-        if detail[21].chars().count() > 30 {
-            return Err(format!("row {line}: memo exceeds 30 characters").into());
-        }
-        if detail[17].chars().count() > 20 {
-            return Err(format!("row {line}: document_number exceeds 20 characters").into());
-        }
-        if detail[25].chars().count() > 20 {
-            return Err(
-                format!("row {line}: document_reference_2_number exceeds 20 characters").into(),
-            );
+        for (field, column, max) in [
+            ("annex", 10, 18),
+            ("cost_center", 11, 6),
+            ("document_type", 16, 2),
+            ("document_number", 17, 20),
+            ("area", 20, 3),
+            ("memo", 21, 30),
+            ("reference_annex", 22, 18),
+            ("payment_method", 23, 3),
+            ("document_reference_2_type", 24, 2),
+            ("document_reference_2_number", 25, 20),
+        ] {
+            if detail[column].chars().count() > max {
+                return Err(format!("row {line}: {field} exceeds {max} characters").into());
+            }
         }
         parse_nonnegative_amount(&detail[13], "original_amount", line, false)?;
         parse_nonnegative_amount(&detail[14], "us_amount", line, false)?;
