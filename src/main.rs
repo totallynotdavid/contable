@@ -8556,7 +8556,7 @@ fn main() {
                                     .into(),
                             );
                         }
-                        opening_entries.push(contabilidad::asientos_cierre::OpeningEntryRequest {
+                        opening_entries.push(contabilidad::ctmovi99::OpeningEntryRequest {
                             journal: PathBuf::from(&args[option_index + 1]),
                             date: args[option_index + 2].to_string_lossy().into_owned(),
                             subjournal: args[option_index + 3].to_string_lossy().into_owned(),
@@ -8567,7 +8567,7 @@ fn main() {
                     _ => return Err("invalid asientos-cierre generar options".into()),
                 }
             }
-            contabilidad::asientos_cierre::generar(
+            contabilidad::ctmovi99::generar(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
                 Path::new(&args[5]),
@@ -8593,7 +8593,7 @@ fn main() {
         let cost_centers = matches!(args.len(), 10 | 13)
             .then(|| optional_path(&args, 9))
             .flatten();
-        contabilidad::asientos_cierre::verificar_saldos(
+        contabilidad::ctmovi99::verificar_saldos(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
