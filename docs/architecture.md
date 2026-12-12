@@ -1523,19 +1523,23 @@ total row; screen layout and comparison with a populated legacy result remain
 open.
 [ctdocu02.rs](../src/contabilidad/documentos_pendientes/ctdocu02.rs) implements
 the CTDOCU02 analytical document selections, reference-annex toggle, and
-document/annex/account totals. Its regularization date and per-currency rows are
-native choices; [ctdocu02.typ](../reports/ctdocu02.typ) marks their parity as
-partial.
+document/annex/account totals. It sums stored MN and US amounts separately,
+with separate provision and cancellation dates in the CSV. Its regularization
+dates, cutoff semantics, and displayed layout remain unverified;
+[ctdocu02.typ](../reports/ctdocu02.typ) marks parity as partial.
 [ctdocu03.rs](../src/contabilidad/documentos_pendientes/ctdocu03.rs) applies
 CTDOCU03 annex-type and inclusive annex-range filters through the shared
 document report engine. [ctdocu03.typ](../reports/ctdocu03.typ) uses the shared
 CSV contract and reports the selected scope.
 [ctdocu16.rs](../src/contabilidad/documentos_pendientes/ctdocu16.rs) exposes
 the recovered CTDOCU16 “Por Anexo - Documento” workflow over the shared
-document report engine. Its pending selector includes only nonzero original
-currency balances, and the report includes the reference annex. The
-[ctdocu16.typ](../reports/ctdocu16.typ) entrypoint uses the shared Typst
-contract and marks parity partial.
+document report engine. Its pending selector includes a document when either
+stored MN or US balance is nonzero. The report includes the reference annex
+and shows both balances side by side. It does not use the voucher's
+source-currency marker for converted documents, so original-currency selection,
+cutoff semantics, and layout remain unverified.
+[ctdocu16.typ](../reports/ctdocu16.typ) uses the shared Typst contract and
+marks parity partial.
 [ctdocu04.rs](../src/contabilidad/ctdocu04.rs) emits CTDOCU04 account and
 account-annex statements from journal movements, with opening and running
 balances by currency, date and annex filters, and the recovered glosa modes.

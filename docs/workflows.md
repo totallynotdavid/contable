@@ -6947,14 +6947,15 @@ account,name,annex_type,annex,reference_annex,document_type,document_number,docu
 account,name,annex_type,annex,currency,debit,credit,balance
 ```
 
-Amounts stay in the currency recorded on journal lines. These reports do not
-convert currencies or produce the manual's bimonetary totals because voucher
-conversion is not implemented. The manual does not identify which date controls
-the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
-This generic command includes documents with nonzero journal-currency balances.
-Its native grouping uses stored document dates and reference fields; legacy
-output parity is unverified. The menu-mapped CTDOCU16 workflow is documented
-below.
+Amounts stay in the currency recorded on journal lines. These generic queries
+keep currencies on separate rows and do not derive one currency from the other.
+Voucher conversion can store MN and US journal amounts; the CTDOCU02 report
+below sums those stored amounts separately. The manual does not identify which
+date controls the cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector
+differently. This generic command includes documents with nonzero
+journal-currency balances. Its native grouping uses stored document dates and
+reference fields; legacy output parity is unverified. The menu-mapped CTDOCU16
+workflow is documented below.
 
 Emit the CTDOCU02 analytical document report from §8.3.1:
 
@@ -6971,14 +6972,18 @@ The inclusive account range selects balance-level-3 documents. Choose
 documents whose balance returns to zero on a later voucher date, `pendientes`
 for both groups, or `pendientes-y-cancelados` to include all documents with
 activity. `S` includes the reference-annex code; `N` omits it. The report emits
-document rows, annex and account subtotals, and currency totals.
+document rows with MN and US debit, credit, and balance columns, plus annex,
+account, and grand totals in the same currencies. It sums stored journal
+amounts independently and does not convert between currencies. The CSV keeps
+provision and cancellation dates separately for MN and US.
 
 The manual defines a regularized document as one cancelled on a date different
 from its provision date. This implementation treats the first voucher date
 that opens a nonzero document balance as its provision date and the voucher
-date that returns it to zero as its cancellation date. It prints MN and US
-balances in separate rows without conversion. Those interpretations, exact
-legacy bimonetary arithmetic, and printed layout remain unverified.
+date that returns it to zero as its cancellation date, separately for MN and
+US. It prints both currencies side by side without conversion. Those
+interpretations, the legacy selection and arithmetic, cutoff-date semantics,
+and printed layout remain unverified.
 
 Emit the CTDOCU16 “Por Anexo - Documento” report from §8.3.2:
 
@@ -6992,11 +6997,11 @@ typst compile --root / --input data=ctdocu16.csv \
 
 The command supports the four document selections and an inclusive account
 range. It always includes the reference annex. For CTDOCU16, `pendientes`
-selects documents with a nonzero balance in their original journal currency;
-the regularization selector remains separate. The report emits per-currency
-balances and subtotals as CSV. The manual describes MN and US balances, but
-does not establish bimonetary conversion, the cutoff date field, or exact
-printed layout. These behaviors remain partial.
+includes a document when either stored MN or US balance is nonzero; the
+regularization selector remains separate. The report presents stored MN and US
+balances and subtotals in separate columns. It does not use the voucher's
+source-currency marker when selecting converted documents, so original-currency
+selection, cutoff-date semantics, and exact printed layout remain unverified.
 
 Filter the CTDOCU03 report by annex type and range for §8.3.3:
 
@@ -7010,10 +7015,10 @@ typst compile --root / --input data=ctdocu03.csv \
 
 The command takes the same four document selections as CTDOCU02, plus one
 annex type and an inclusive annex range. It emits the matching document rows
-and totals by annex, account, and currency. The cutoff remains voucher date;
-MN and US values remain separate without conversion. The manual gives the
-filters but does not specify cutoff semantics, bimonetary arithmetic, or exact
-layout. These choices remain partial.
+and totals by annex, account, and currency. MN and US values appear in separate
+columns without conversion. The manual gives the filters but does not specify
+cutoff semantics, bimonetary arithmetic, or exact layout. These choices remain
+partial.
 
 Emit the CTDOCU04 account statement from §8.4.1:
 

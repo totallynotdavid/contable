@@ -58,14 +58,35 @@ fn selects_pending_regularized_and_cancelled_documents_and_reports_bimonetary_to
     let kind = headers.column("record_type");
     let number = headers.column("document_number");
     let details: Vec<_> = rows.iter().filter(|row| &row[kind] == "detail").collect();
-    assert_eq!(details.len(), 2);
-    assert_eq!(&details[0][number], "INV-3");
-    assert_eq!(&details[1][number], "INV-4");
+    assert_eq!(details.len(), 3);
+    assert_eq!(&details[0][number], "INV-1");
+    assert_eq!(&details[1][number], "INV-3");
+    assert_eq!(&details[2][number], "INV-4");
     assert!(
         details
             .iter()
             .all(|row| row[headers.column("reference_annex")].is_empty())
     );
+    let multi_currency = details[0];
+    assert_eq!(&multi_currency[headers.column("mn_debit")], "100.00");
+    assert_eq!(&multi_currency[headers.column("mn_credit")], "100.00");
+    assert_eq!(&multi_currency[headers.column("mn_balance")], "0.00");
+    assert_eq!(&multi_currency[headers.column("us_debit")], "25.00");
+    assert_eq!(&multi_currency[headers.column("us_balance")], "25.00");
+    assert_eq!(&multi_currency[headers.column("status")], "pending");
+    assert_eq!(
+        &multi_currency[headers.column("mn_provision_date")],
+        "2024-01-10"
+    );
+    assert_eq!(
+        &multi_currency[headers.column("mn_cancellation_date")],
+        "2024-01-20"
+    );
+    assert_eq!(
+        &multi_currency[headers.column("us_provision_date")],
+        "2024-01-21"
+    );
+    assert_eq!(&multi_currency[headers.column("us_cancellation_date")], "");
 
     let output = run(&fixture, "pendientes-regularizar", "S");
     let (headers, rows) = records(&output);
@@ -75,9 +96,12 @@ fn selects_pending_regularized_and_cancelled_documents_and_reports_bimonetary_to
     assert_eq!(details.len(), 1);
     assert_eq!(&details[0][number], "INV-1");
     assert_eq!(&details[0][headers.column("reference_annex")], "A2");
-    assert_eq!(&details[0][headers.column("provision_date")], "2024-01-10");
     assert_eq!(
-        &details[0][headers.column("cancellation_date")],
+        &details[0][headers.column("mn_provision_date")],
+        "2024-01-10"
+    );
+    assert_eq!(
+        &details[0][headers.column("mn_cancellation_date")],
         "2024-01-20"
     );
 
@@ -107,33 +131,24 @@ fn selects_pending_regularized_and_cancelled_documents_and_reports_bimonetary_to
         .iter()
         .filter(|row| &row[kind] == "grand_total")
         .collect();
-    assert_eq!(totals.len(), 2);
-    assert!(
-        totals
-            .iter()
-            .any(|row| &row[headers.column("currency")] == "MN"
-                && &row[headers.column("debit")] == "180.00"
-                && &row[headers.column("credit")] == "150.00"
-                && &row[headers.column("balance")] == "30.00")
-    );
-    assert!(
-        totals
-            .iter()
-            .any(|row| &row[headers.column("currency")] == "US"
-                && &row[headers.column("debit")] == "10.00"
-                && &row[headers.column("balance")] == "10.00")
-    );
+    assert_eq!(totals.len(), 1);
+    assert_eq!(&totals[0][headers.column("mn_debit")], "180.00");
+    assert_eq!(&totals[0][headers.column("mn_credit")], "150.00");
+    assert_eq!(&totals[0][headers.column("mn_balance")], "30.00");
+    assert_eq!(&totals[0][headers.column("us_debit")], "35.00");
+    assert_eq!(&totals[0][headers.column("us_credit")], "0.00");
+    assert_eq!(&totals[0][headers.column("us_balance")], "35.00");
     assert_eq!(
         rows.iter()
             .filter(|row| &row[kind] == "annex_total")
             .count(),
-        2
+        1
     );
     assert_eq!(
         rows.iter()
             .filter(|row| &row[kind] == "account_total")
             .count(),
-        2
+        1
     );
     fs::remove_dir_all(fixture.directory).unwrap();
 }
@@ -175,6 +190,8 @@ fn compiles_analytical_documents_typst_report() {
         "Pendientes y cancelados",
         "INV-1",
         "A2",
+        "MN Debe",
+        "US Debe",
         "Paridad parcial",
     ] {
         assert!(text.contains(expected), "missing {expected:?}: {text}");
