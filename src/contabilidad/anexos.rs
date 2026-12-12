@@ -157,6 +157,12 @@ fn read_types(path: &Path) -> Result<Types, Box<dyn Error>> {
     parse_types(&fs::read(path)?)
 }
 
+pub(crate) fn load_report_type_names(
+    path: &Path,
+) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    read_types(path)
+}
+
 pub(crate) fn contains_type(path: &Path, code: &str) -> Result<bool, Box<dyn Error>> {
     Ok(read_types(path)?.contains_key(code))
 }
