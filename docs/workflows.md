@@ -2791,6 +2791,23 @@ matching the recovered CTREGV12 index. Keep the generated source until the new
 CSV is reviewed. The manual says that generating the month again replaces its
 manual edits (§7.6.3, pp.279–280).
 
+The recovered CTREGV14 form exposes consultation and modification modes for
+the monthly register archive. Use its legacy name for those operations:
+
+```sh
+contable ctregv14 consultar sales-register.csv 01 B001 000123 \
+  > sales-register-entry.csv
+contable ctregv14 modificar sales-register.csv 01 B001 000123 \
+  sales-register-entry.csv > sales-register-next.csv
+```
+
+CTREGV14 currently uses CTREGV12's 57-column CSV archive and whole-row
+replacement interface. The recovered form enables field editing in
+modification mode, but its persisted field mapping and validation rules are
+not recovered, so this interface does not claim screen parity. The 2015 manual
+marks §7.6.6.1's standard emission format as no longer used; its relationship
+to the recovered CTREGV14 form remains unresolved.
+
 CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata and omits
 journal rows marked `_deleted=true`. Hash validation uses every raw voucher
 row, including tombstones; currency balance checks use active rows. The
