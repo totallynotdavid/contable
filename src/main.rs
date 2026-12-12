@@ -7207,11 +7207,12 @@ fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
 }
 
 fn main() {
-    let args: Vec<_> = env::args_os().collect();
+    let mut args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
         eprintln!("contable: command required");
         std::process::exit(2);
     }
+    contabilidad::ctmovi01::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
