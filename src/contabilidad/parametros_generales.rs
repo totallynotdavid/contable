@@ -85,6 +85,20 @@ pub fn exigir_valor(path: &Path, key: &str, expected: &str) -> Result<(), Box<dy
     Ok(())
 }
 
+pub fn moneda_presupuesto(path: &Path) -> Result<String, Box<dyn Error>> {
+    let table = read(path)?;
+    let setting =
+        active_setting(&table, "MONPRE")?.ok_or("active Table 93 setting MONPRE is required")?;
+    let value = setting[table.value].trim();
+    let currency = value
+        .get(..2)
+        .ok_or("Table 93 setting MONPRE must start with MN or US")?;
+    if !matches!(currency, "MN" | "US") {
+        return Err("Table 93 setting MONPRE must start with MN or US".into());
+    }
+    Ok(currency.to_owned())
+}
+
 pub fn listar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let table = read(path)?;
     let mut writer = Writer::from_writer(out);
@@ -108,7 +122,11 @@ pub fn configurar(
     if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) || key.len() > 8 {
         return Err("Table 93 key must fit its 8-byte field without padding".into());
     }
-    if !matches!(value, "S" | "N") {
+    if key == "MONPRE" {
+        if !matches!(value, "MN" | "US") {
+            return Err("MONPRE value must be MN or US".into());
+        }
+    } else if !matches!(value, "S" | "N") {
         return Err("setting value must be S or N".into());
     }
 
