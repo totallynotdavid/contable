@@ -8098,6 +8098,20 @@ fn main() {
             Path::new(&args[7]),
             io::stdout().lock(),
         )
+    } else if args.len() == 10
+        && args[1] == "honorarios"
+        && args[2] == "plame"
+        && args[3] == "candidatos"
+    {
+        contabilidad::cthono04::candidatos(
+            &args[4].to_string_lossy(),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5
         && args[1] == "honorarios"
         && args[2] == "plame"
@@ -8312,6 +8326,16 @@ fn main() {
             &args[4].to_string_lossy(),
             Path::new(&args[5]),
             Path::new(&args[6]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9 && args[1] == "cthono04" && args[2] == "candidatos" {
+        contabilidad::cthono04::candidatos(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
             io::stdout().lock(),
         )
     } else if args.len() == 10 && args[1] == "ctmovi10" && args[2] == "generar" {
@@ -10932,13 +10956,16 @@ fn main() {
         );
         eprintln!("       contable cthono04 generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR");
         eprintln!(
+            "       contable cthono04 candidatos YYYYMM STATES.csv JOURNAL.csv ACCOUNTS.csv HONORARIOS.csv ARCHIVE.csv"
+        );
+        eprintln!(
             "       contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
         );
         eprintln!(
             "       contable ctmovi57 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
         );
         eprintln!(
-            "       contable honorarios plame inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
+            "       contable honorarios plame inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR | candidatos YYYYMM STATES.csv JOURNAL.csv ACCOUNTS.csv HONORARIOS.csv ARCHIVE.csv"
         );
         eprintln!(
             "       contable honorarios afpnet inicializar | listar RECORDS.csv [YYYYMM] | consultar RECORDS.csv YYYYMM EMPLOYEE_CODE | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv YYYYMM EMPLOYEE_CODE ENTRY.csv | eliminar RECORDS.csv YYYYMM EMPLOYEE_CODE | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
