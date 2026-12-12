@@ -7747,9 +7747,9 @@ cost center, area, payment, or tax fields, so the command rejects source
 accounts that require them. It also rejects automatic-registration accounts.
 Source accounts may use fixed destinations: register the generated voucher
 normally, then run `consolidacion ejecutar` to add those destination postings
-to the consolidated journal. Gain and loss accounts must not require detail
-dimensions or automatic posting; fixed destinations on those counter accounts
-remain unsupported.
+to the consolidated journal. Fixed destinations on the XGA/XGP counter
+accounts are applied by that same consolidation path. Gain and loss accounts
+must not require detail dimensions or automatic registration.
 
 The manual says a company with activity in only one currency may generate only
 the opposite-currency voucher (§5.14.2, p.180). `generar-asientos` writes only
