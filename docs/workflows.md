@@ -5651,7 +5651,11 @@ For C, `custom_rate` must not exceed `9999.999999`, matching CTMOVI35's
 recovered validation limit.
 The importer also rejects a document type and number pair already used by a
 different voucher; repeating the pair on multiple lines of the same voucher is
-allowed.
+allowed. It requires an `annex` or `reference_annex` value when the account has
+the corresponding annex type configured, matching recovered CTMOVI35 errors 41
+and 60 (`decompiled.vb:926667, 926686`). This check is specific to new
+CTMOVI35 imports; existing journal rows with blank annexes remain readable by
+`journal-check`.
 
 `validar` processes every voucher in memory and prints the proposed numbering.
 `importar` repeats validation and writes new journal and state files only after
