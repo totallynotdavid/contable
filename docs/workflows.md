@@ -7204,8 +7204,10 @@ The command uses Table 94 `COB01`–`COB04` receivable accounts, selects `MN` or
 `US`, and applies inclusive annex bounds. `detalle` lists documents;
 `resumen` groups by `cliente`, `cuenta`, or `cuenta-cliente`. `DAYS` is `-` for
 period defaults or four comma-separated increasing thresholds. Monthly defaults
-to 30/60/90/120 days; quarterly defaults to 90/180/270/360. Annual mode requires
-`DAYS` to be `-` and uses 365/730/1095/1460-day bands as a native choice.
+to 30/60/90/120 days; quarterly defaults to 90/180/270/360. Annual mode disables
+day thresholds and groups documents by due-date month and overdue/upcoming
+status, matching the recovered form's 12-period annual path. The year anchor
+remains unknown.
 
 The optional tail is `COST_CENTERS|- [vencidos|por-vencer|ambos UPCOMING_DAYS|-]`.
 The example uses `- ambos -`: no cost-center catalog, both due-date scopes, and
@@ -7220,9 +7222,12 @@ in a `sin vencimiento` band. `por-vencer` includes documents due on or after the
 undated band. The manual offers overdue and upcoming modes, but its exact date
 boundary and missing-date behavior have not been compared with a populated
 legacy report. The manual fixes the portfolio to receivables and allows direct
-day thresholds, but does not define the cutoff date or annual bands. These
-choices and the printed values remain partial until compared with populated
-legacy output. `-` in the optional cost-center position means no catalog.
+day thresholds, but does not define the cutoff date or annual year anchor. The
+recovered form sets annual day thresholds to zero and the report path iterates
+twelve periods using the due-date field; the month and status grouping follows
+that evidence, while its year anchor and printed values remain partial until
+compared with populated legacy output. `-` in the optional cost-center
+position means no catalog.
 
 Build a pending-documents-by-due-date report from §8.3.6:
 
