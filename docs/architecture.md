@@ -493,6 +493,11 @@ purchase-register orders to the same archive and emits a partial workpaper for
 [ctregc34.typ](../reports/ctregc34.typ). The archive does not store the
 exchange-rate field shown by the recovered form, so the workpaper leaves it
 blank. Report calculations and layout remain unverified.
+[ctregc35.rs](../src/contabilidad/ctregc35.rs) exposes the non-Peru Libro de
+Compras IVA route. It reuses CTREGC23's stored purchase fields and totals, and
+restricts ordering to the five choices shown by the recovered form. Manual
+§12.14 says the Reportes Varios module is not for use in Peru; CTREGC35-specific
+columns, calculations, and printed layout remain unverified.
 [ctregc38.rs](../src/contabilidad/ctregc38.rs) selects purchase journal details
 with area-enabled asset or expense accounts by voucher month, currency, and
 area range. It preserves debit and credit separately and reports the document
