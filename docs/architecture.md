@@ -1274,7 +1274,10 @@ remain unverified.
 [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
 applies fixed destinations configured on chart accounts and can apply transfer
 table postings when supplied. It reads Table 93 when transfer distribution is
-requested. [export.rs](../src/export.rs) exports legacy tables and
+requested. [ctcons01.rs](../src/contabilidad/ctcons01.rs) maps the
+CTCONS01 operations to this workflow.
+[ctcons02.rs](../src/contabilidad/ctcons02.rs) maps CTCONS02 reopening.
+[export.rs](../src/export.rs) exports legacy tables and
 [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
