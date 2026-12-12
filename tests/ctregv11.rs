@@ -293,6 +293,6 @@ fn defaults_the_cap_to_the_legacy_field_value_and_rejects_invalid_caps() {
     assert!(!disabled_adjustment.status.success());
     assert!(
         String::from_utf8_lossy(&disabled_adjustment.stderr)
-            .contains("requires RECALCULATE_BASE=S")
+            .contains("CENTS_ADJUSTMENT requires adjusted recalculation")
     );
 }
