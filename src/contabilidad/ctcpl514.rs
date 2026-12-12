@@ -301,6 +301,9 @@ fn validate_simplified_record(row: &[String]) -> Result<(), String> {
     if row[10].chars().count() > 15 || row[11].chars().count() > 100 {
         return Err("customer identity or name exceeds the PLE field length".into());
     }
+    if matches!(row[5].as_str(), "07" | "08") && row[19..23].iter().any(|field| field.is_empty()) {
+        return Err("PLE 14.2 notes require all referenced document fields".into());
+    }
     Ok(())
 }
 
@@ -545,9 +548,10 @@ fn make_record(
 
     let document_type = get("VT_TIPDOC")?;
     let credit_note = document_type == "07";
-    if !matches!(document_type, "01" | "03" | "07") {
+    let debit_note = document_type == "08";
+    if !matches!(document_type, "01" | "03" | "07" | "08") {
         return Err(fail(
-            "only invoice, sales-receipt, and credit-note document types 01, 03, and 07 are supported".into(),
+            "only invoice, sales-receipt, credit-note, and debit-note document types 01, 03, 07, and 08 are supported".into(),
         ));
     }
     let document_date = get("VT_FECDOC")?;
@@ -639,24 +643,60 @@ fn make_record(
     let other = parse_amount(get(other_field)?, "other taxes")?;
     let icbper = parse_amount(get(icbper_field)?, "ICBPER")?;
     let total = parse_amount(get(total_field)?, "total")?;
-    let credit_note_reference = if credit_note {
-        if base >= 0 || igv > 0 || total >= 0 {
-            return Err(fail(
-                "credit-note taxable base and total must be negative, and IGV cannot be positive"
-                    .into(),
-            ));
-        }
-        if export != 0 || unaffected != 0 || discount != 0 || isc != 0 || other != 0 || icbper != 0
-        {
-            return Err(fail(
-                "credit notes are supported only for taxable-base and IGV adjustments".into(),
-            ));
-        }
-        let expected = base.checked_add(igv).ok_or("credit-note total overflow")?;
-        if total != expected {
-            return Err(fail(
-                "stored credit-note total does not match its taxable base and IGV".into(),
-            ));
+    let note_reference = if credit_note || debit_note {
+        if credit_note {
+            if base >= 0 || igv > 0 || total >= 0 {
+                return Err(fail(
+                    "credit-note taxable base and total must be negative, and IGV cannot be positive"
+                        .into(),
+                ));
+            }
+            if export != 0
+                || unaffected != 0
+                || discount != 0
+                || isc != 0
+                || other != 0
+                || icbper != 0
+            {
+                return Err(fail(
+                    "credit notes are supported only for taxable-base and IGV adjustments".into(),
+                ));
+            }
+            let expected = base.checked_add(igv).ok_or("credit-note total overflow")?;
+            if total != expected {
+                return Err(fail(
+                    "stored credit-note total does not match its taxable base and IGV".into(),
+                ));
+            }
+        } else {
+            let gross_base = base
+                .checked_add(export)
+                .and_then(|value| value.checked_add(unaffected))
+                .ok_or("debit-note base overflow")?;
+            let expected = gross_base
+                .checked_sub(discount)
+                .and_then(|value| value.checked_add(igv))
+                .and_then(|value| value.checked_add(isc))
+                .and_then(|value| value.checked_add(other))
+                .and_then(|value| value.checked_add(icbper))
+                .ok_or("debit-note total overflow")?;
+            if base < 0
+                || export < 0
+                || unaffected < 0
+                || discount < 0
+                || discount > base
+                || igv < 0
+                || isc < 0
+                || other < 0
+                || icbper < 0
+                || gross_base <= 0
+                || total != expected
+            {
+                return Err(fail(
+                    "stored debit-note total does not match its supported base and tax amounts"
+                        .into(),
+                ));
+            }
         }
 
         let reference_date = get("VT_REFFEC")?;
@@ -664,26 +704,22 @@ fn make_record(
             || reference_date.get(..7).is_none_or(|period| period > month)
         {
             return Err(fail(
-                "credit-note reference date must be valid and no later than the selected period"
-                    .into(),
+                "note reference date must be valid and no later than the selected period".into(),
             ));
         }
         let reference_type = get("VT_REFTD")?;
         if !matches!(reference_type, "01" | "03") {
             return Err(fail(
-                "credit-note references must use supported invoice or sales-receipt types 01 or 03"
-                    .into(),
+                "note references must use supported invoice or sales-receipt types 01 or 03".into(),
             ));
         }
         let reference_series = get("VT_REFSER")?.trim();
         let reference_number = get("VT_REFERE")?.trim();
         if reference_series.is_empty() || reference_number.is_empty() {
-            return Err(fail(
-                "credit-note reference series and number are required".into(),
-            ));
+            return Err(fail("note reference series and number are required".into()));
         }
         Some((
-            ddmmyyyy(reference_date)?,
+            reference_date.to_owned(),
             reference_type.to_owned(),
             reference_series.to_owned(),
             reference_number.to_owned(),
@@ -722,9 +758,8 @@ fn make_record(
     record[10] = customer_identity.to_owned();
     record[11] = get("VT_NOMBRE")?.to_owned();
     record[12..24].fill("0.00".into());
-    if let Some((reference_date, reference_type, reference_series, reference_number, same_period)) =
-        credit_note_reference
-    {
+    if credit_note {
+        let same_period = note_reference.as_ref().is_some_and(|reference| reference.4);
         if same_period {
             record[13] = money(base);
             record[15] = money(igv);
@@ -732,10 +767,6 @@ fn make_record(
             record[14] = money(base);
             record[16] = money(igv);
         }
-        record[27] = reference_date;
-        record[28] = reference_type;
-        record[29] = reference_series;
-        record[30] = reference_number;
     } else {
         record[12] = money(export);
         record[13] = money(base);
@@ -745,6 +776,14 @@ fn make_record(
         record[19] = money(isc);
         record[22] = money(icbper);
         record[23] = money(other);
+    }
+    if let Some((reference_date, reference_type, reference_series, reference_number, _)) =
+        note_reference
+    {
+        record[27] = ddmmyyyy(&reference_date)?;
+        record[28] = reference_type;
+        record[29] = reference_series;
+        record[30] = reference_number;
     }
     record[24] = money(total);
     record[25] = currency_code(currency)?.to_owned();
@@ -814,6 +853,9 @@ fn validate_record(row: &[String]) -> Result<(), String> {
     }
     if row[10].chars().count() > 15 || row[11].chars().count() > 100 {
         return Err("customer identity or name exceeds the PLE field length".into());
+    }
+    if matches!(row[5].as_str(), "07" | "08") && row[27..31].iter().any(|field| field.is_empty()) {
+        return Err("PLE notes require all referenced document fields".into());
     }
     Ok(())
 }
