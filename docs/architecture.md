@@ -283,6 +283,10 @@ format-assigned listings from
 [plan_de_cuentas_reportes.rs](../src/contabilidad/plan_de_cuentas_reportes.rs).
 The [CTPLAN06 Typst entry](../reports/ctplan06.typ) includes the shared
 [chart report](../reports/plan-de-cuentas.typ).
+[ctplex01.rs](../src/contabilidad/ctplex01.rs) imports and maintains the
+external-account catalog in `code,description,account_type` CSV files. The
+external-account reference on each company chart account remains a separate
+field and is not edited by this catalog workflow.
 [plan_cuentas_sunat.rs](../src/contabilidad/plan_cuentas_sunat.rs) maintains
 the independent SUNAT chart used by PDT Renta Anual §11.5.1. It validates the
 native code, description, and indicator fields and provides CSV import,

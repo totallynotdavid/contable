@@ -6056,6 +6056,29 @@ for those fields plus balance level, reference annex, document and due-date
 flags, area, currency, adjustment, payment, tax, registration, and destinations.
 Unknown format names remain blank while the assigned code is retained.
 
+Maintain the separate external-account catalog used by external-plan workflows:
+
+```sh
+contable ctplex01 crear > external-accounts.csv
+contable ctplex01 importar external-chart-export.csv > external-accounts.csv
+contable ctplex01 listar external-accounts.csv [QUERY]
+contable ctplex01 consultar external-accounts.csv CODE
+contable ctplex01 agregar external-accounts.csv CODE DESCRIPTION TYPE \
+  > external-accounts-new.csv
+contable ctplex01 modificar external-accounts.csv CODE DESCRIPTION TYPE \
+  > external-accounts-new.csv
+contable ctplex01 eliminar external-accounts.csv CODE \
+  > external-accounts-new.csv
+```
+
+The importer reads exported `EX_CUENTA`, `EX_DESCRI`, and `EX_VTIPCTA` fields
+and skips rows marked `_deleted=true`. The catalog stores `code`, `description`,
+and `account_type`; codes are unique and limited to 12 characters, descriptions
+to 50, and types to one character. Keep the raw export with the original DBF.
+This workflow does not edit the `PCTAEXT` reference on company chart accounts.
+Allowed type values, legacy audit fields, and exact screen behavior remain
+unverified.
+
 Check exported voucher details against an exported chart of accounts:
 
 ```sh
