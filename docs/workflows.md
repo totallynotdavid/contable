@@ -5658,6 +5658,9 @@ CTMOVI35 imports; existing journal rows with blank annexes remain readable by
 `journal-check`.
 Detail `memo` values are limited to 30 characters, matching recovered CTMOVI35
 error 59 (`decompiled.vb:926685`).
+Primary and secondary document numbers are limited to 20 characters, matching
+recovered CTMOVI35 errors 51, 68, and 103 (`decompiled.vb:926677,
+926694, 926729`).
 
 `validar` processes every voucher in memory and prints the proposed numbering.
 `importar` repeats validation and writes new journal and state files only after

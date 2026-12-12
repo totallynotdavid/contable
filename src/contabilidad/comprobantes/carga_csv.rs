@@ -956,6 +956,14 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
         if detail[21].chars().count() > 30 {
             return Err(format!("row {line}: memo exceeds 30 characters").into());
         }
+        if detail[17].chars().count() > 20 {
+            return Err(format!("row {line}: document_number exceeds 20 characters").into());
+        }
+        if detail[25].chars().count() > 20 {
+            return Err(
+                format!("row {line}: document_reference_2_number exceeds 20 characters").into(),
+            );
+        }
         parse_nonnegative_amount(&detail[13], "original_amount", line, false)?;
         parse_nonnegative_amount(&detail[14], "us_amount", line, false)?;
         parse_nonnegative_amount(&detail[15], "mn_amount", line, false)?;
