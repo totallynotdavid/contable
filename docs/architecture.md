@@ -274,6 +274,15 @@ renders the section 4.1.3 range, field-name legend, and spacing options. The
 [format report](../reports/plan-cuentas-por-formato.typ)
 and [automatic-account report](../reports/plan-cuentas-automaticas.typ) render
 each workflow separately.
+[ctplan01.rs](../src/contabilidad/ctplan01.rs) and
+[ctplan05.rs](../src/contabilidad/ctplan05.rs) route chart maintenance and
+account lookup to [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs).
+[ctplan02.rs](../src/contabilidad/ctplan02.rs) and
+[ctplan07.rs](../src/contabilidad/ctplan07.rs) select automatic and
+format-assigned listings from
+[plan_de_cuentas_reportes.rs](../src/contabilidad/plan_de_cuentas_reportes.rs).
+The [CTPLAN06 Typst entry](../reports/ctplan06.typ) includes the shared
+[chart report](../reports/plan-de-cuentas.typ).
 [plan_cuentas_sunat.rs](../src/contabilidad/plan_cuentas_sunat.rs) maintains
 the independent SUNAT chart used by PDT Renta Anual §11.5.1. It validates the
 native code, description, and indicator fields and provides CSV import,
