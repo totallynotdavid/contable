@@ -6952,8 +6952,9 @@ between currencies. The manual does not identify which date controls the
 cutoff, and §8.3.1 and §8.3.2 define the `Pendientes` selector differently.
 The generic command includes documents with a nonzero balance in either
 currency. Its native grouping uses stored document dates and reference fields;
-legacy output parity is unverified. The menu-mapped CTDOCU16 workflow is
-documented below.
+legacy output parity is unverified. The generic Typst report labels its
+date-cutoff, exact grouping, and layout parity as partial. The menu-mapped
+CTDOCU16 workflow is documented below.
 
 Emit the CTDOCU02 analytical document report from §8.3.1:
 
