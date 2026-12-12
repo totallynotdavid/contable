@@ -5274,6 +5274,24 @@ contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   states-new.csv numbering-new.csv subjournals.csv
 ```
 
+The same voucher-entry commands are available under the legacy CTMOVI01 name.
+Use the same arguments as `comprobantes` for `agregar`, `agregar-auto`,
+`consultar`, `eliminar`, `finalizar`, `modificar`, `registrar`,
+`registrar-auto`, and `reabrir`:
+
+```sh
+contable ctmovi01 registrar periods.csv states.csv journal.csv voucher.csv \
+  accounts.csv journal-new.csv states-new.csv subjournals.csv \
+  - annexes.csv document-types.csv
+contable ctmovi01 registrar-auto periods.csv states.csv journal.csv \
+  voucher-template.csv accounts.csv numbering.csv journal-new.csv \
+  states-new.csv numbering-new.csv subjournals.csv
+```
+
+CTMOVI01 and `comprobantes` share the same CSV schemas, validations, and
+voucher-state updates. Use `comprobantes` for generic journal commands such as
+totals or batch import.
+
 The voucher CSV usually has the same columns, in the same order, as the
 journal. It must contain one voucher. It may contain rows in multiple
 currencies; each currency group must balance independently.
