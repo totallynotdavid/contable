@@ -2964,8 +2964,9 @@ optional CTCPL510 field appear on addition rows; older rows without that value
 stay blank. The workpaper and Typst report mark parity partial; exact option
 labels, date rules, tax-field mapping, and printed parity remain unverified.
 
-Generate the first supported subset of the PLE 14.1 sales-book file with
-CTCPL514:
+## Generate PLE 14.1 and 14.2 sales files
+
+### Generate the PLE 14.1 sales file
 
 ```sh
 mkdir -p ./ple
@@ -2976,13 +2977,31 @@ typst compile --root / --input data=./ple/LE2012345678920250300140100001111-revi
   reports/ctcpl514.typ sales-ple-review.pdf
 ```
 
-`sales-register.csv` is the CTREGV11 archive for the selected month. The
-voucher map uses the columns documented under `ctple51` and supplies each
-sales voucher's CUO and entry number. `sales-additions.csv` is the CTCPL510
-catalog; create an empty one with `contable ctcpl510 crear > sales-additions.csv`
-when that month has no correction or omission rows. The command writes the
-official 35-field PLE text file and a same-field CSV review copy into the
-existing output directory. It refuses to overwrite either file.
+To generate RER output, append `RER` and pass `-` for the voucher map when
+there are no state 8/9 additions:
+
+```sh
+contable ctcpl514 sales-register.csv - sales-additions.csv \
+  2025-03 20123456789 ./ple RER
+```
+
+`sales-register.csv` is the CTREGV11 archive for the selected month. General
+mode uses the voucher-map columns documented under `ctple51`. The optional
+final argument selects `GENERAL` or `RER`; `GENERAL` is the default. RER output
+uses the monthly number in field 2 and `M-RER` in field 3, as required by
+SUNAT's PLE schema. Ordinary rows use `VT_CSECUE` for field 2; empty or zero
+values become `1`. RER maps need `subjournal`, `voucher`, and `cuo`; state 8/9
+additions require a row keyed by subjournal and voucher. Its `cuo` must hold
+the nonzero numeric omitted-period monthly number. The `entry_number` column
+is optional and ignored for RER. Pass `-` as
+the map path when the selected month has no additions. The RER field mapping follows
+[SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
+Sequence ordering and legacy normalization remain unverified.
+`sales-additions.csv` is the CTCPL510 catalog; create an empty one with
+`contable ctcpl510 crear > sales-additions.csv` when that month has no
+correction or omission rows. The command writes the official 35-field PLE
+text file and a same-field CSV review copy into the existing output directory.
+It refuses to overwrite either file.
 
 This slice accepts MN and US invoice type `01` and sales-receipt type `03` rows
 when the archive has an eight-digit DNI or eleven-digit RUC and a customer
@@ -3003,8 +3022,9 @@ discount as a negative PLE value. The stored total must equal those components.
 The 14.2 command accepts debit notes only when their amounts fit its smaller
 field set.
 Both formats keep the note's reference date, type, series, and number in the
-official reference fields. SUNAT lists invoice, sales-receipt, and machine
-ticket types `01`, `03`, and `12` as valid documents for notes to modify
+official reference fields.
+SUNAT lists invoice, sales-receipt, and machine-ticket types `01`, `03`, and
+`12` as valid documents for notes to modify
 ([SUNAT FAQ](https://emprender.sunat.gob.pe/node/151)). See also
 [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 The credit-note path handles taxable base and IGV only. Credit notes with
@@ -3034,8 +3054,9 @@ selected-month CTCPL510 state-8 and state-9 records.
 MN additions use rate `1.000`; USD additions use the stored positive rate,
 normalized to the PLE `#.###` format. Rates that cannot be represented in that
 format are rejected.
-Those records use the rectified document period and the CUO and entry number
-from the voucher map. The customer's identity number comes from
+Those records use the rectified document period. General mode takes the CUO
+and entry number from the voucher map; RER mode uses the monthly number from
+that map as described above. The customer's identity number comes from
 `customer_identity_number` when supplied; otherwise it must come from exactly
 one matching CTREGV11 voucher, sequence, and document. State 8/9 records must
 use a period before the report month, as required by the PLE 14.1 schema. Other
@@ -3051,6 +3072,8 @@ requires the monthly sales archive first (§7.6.5.2, pp.288–289). The Typst
 report reviews the CSV copy, including credit-note references and separate base
 and IGV discounts; it does not alter the official PLE file.
 
+### Generate the PLE 14.2 simplified sales file
+
 Generate the supported subset of the simplified PLE 14.2 sales-book file with
 CTCPL514:
 
@@ -3064,12 +3087,14 @@ typst compile --root / \
   reports/ctcpl514-simplificado.typ sales-ple-simplificado-review.pdf
 ```
 
-The inputs and voucher map match the 14.1 command above. The command writes
-the 26 declared 14.2 fields to the PLE text file and a same-field CSV review
-copy. It supports MN and US records whose taxable base, IGV, ICBPER, other
-taxes, and total map directly to 14.2. It rejects records with export sales,
-discounts, exempt or unaffected sales, ISC, or rice tax values because 14.2
-has no corresponding fields. The base archive path accepts invoice type `01`,
+The inputs and optional `GENERAL|RER` mode match the 14.1 command above. The
+RER field mapping described above also applies. The command writes the 26
+declared 14.2 fields to the PLE text file and a
+same-field CSV review copy. It supports MN and US records whose taxable base,
+IGV, ICBPER, other taxes, and total map directly to 14.2. It rejects records
+with export sales, discounts, exempt or unaffected sales, ISC, or rice tax
+values because 14.2 has no corresponding fields. The base archive path accepts
+invoice type `01`,
 sales-receipt type `03`, and type `08` debit notes when they reference type
 `01`, `03`, or `12` and fit the available fields. It also accepts same-period
 credit-note type `07` when it references type `01`, `03`, or `12` and only
@@ -3080,8 +3105,8 @@ their values fit the same field set. Base archive rows are written with
 state 1 because the source has no verified annulment flag; check that no
 annulled document is present before using the text file. The payment-method
 indicator stays blank because the source archive does not expose a verified
-value for it. It uses CUO and entry number values from the supplied voucher map
-and does not generate RER-specific sequences.
+value for it. General-regime rows use CUO and entry number values from the
+supplied voucher map.
 The field layout follows [SUNAT RS 108-2020, PLE 14.2]
 (https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf). Exact
 legacy mapping and output parity remain unverified. The Typst report shows the
