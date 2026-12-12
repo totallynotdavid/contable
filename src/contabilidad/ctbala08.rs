@@ -30,6 +30,24 @@ const HEADERS: [&str; 17] = [
     "extended_company_name",
 ];
 
+const DRILLDOWN_HEADERS: [&str; 15] = [
+    "record_type",
+    "parity",
+    "month",
+    "currency",
+    "root_account",
+    "max_levels",
+    "account",
+    "parent_account",
+    "name",
+    "account_type",
+    "level",
+    "debit",
+    "credit",
+    "debit_balance",
+    "credit_balance",
+];
+
 #[derive(Clone, Copy)]
 pub struct Selection<'a> {
     pub month: &'a str,
@@ -120,6 +138,174 @@ pub fn emitir(
     let names = load_account_names(&account_data)?;
     let settings = plan_de_cuentas::load_account_settings(&account_data)?;
     write_report(&mut out, selection, &details, &names, &settings)
+}
+
+pub fn explorar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    month: &str,
+    currency: &str,
+    root_account: &str,
+    max_levels: usize,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    if !(1..=6).contains(&max_levels) {
+        return Err("max levels must be from 1 to 6".into());
+    }
+    if root_account != "-"
+        && (root_account.is_empty()
+            || root_account.len() > 8
+            || !root_account.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return Err("root account must be - or one to eight digits".into());
+    }
+
+    let mut source = Vec::new();
+    balance_comprobacion::emitir(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        balance_comprobacion::Filters {
+            currency: Some(currency),
+            ..balance_comprobacion::Filters::default()
+        },
+        cost_centers,
+        annexes,
+        document_types,
+        &mut source,
+    )?;
+    let details = load_details(&source)?;
+    let account_data = fs::read(accounts)?;
+    let names = load_account_names(&account_data)?;
+    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let nodes = build_drilldown_nodes(&details, &names, &settings, root_account, max_levels)?;
+    write_drilldown(&mut out, month, currency, root_account, max_levels, &nodes)
+}
+
+fn build_drilldown_nodes(
+    details: &[Detail],
+    names: &HashMap<String, String>,
+    settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    root_account: &str,
+    max_levels: usize,
+) -> Result<Vec<DrilldownNode>, Box<dyn Error>> {
+    if root_account != "-" && !names.contains_key(root_account) {
+        return Err(format!("unknown root account {root_account}").into());
+    }
+    let mut nodes = BTreeMap::<String, DrilldownNode>::new();
+    for detail in details {
+        let mut path: Vec<String> = names
+            .keys()
+            .filter(|code| {
+                code.as_str() != detail.account
+                    && detail.account.starts_with(code.as_str())
+                    && settings
+                        .get(*code)
+                        .is_some_and(|account| account.kind == "X")
+            })
+            .cloned()
+            .collect();
+        path.sort_by_key(String::len);
+        path.push(detail.account.clone());
+
+        let start = if root_account == "-" {
+            0
+        } else if let Some(index) = path.iter().position(|account| account == root_account) {
+            index
+        } else {
+            continue;
+        };
+        for (index, account) in path.iter().skip(start).take(max_levels).enumerate() {
+            let setting = settings
+                .get(account)
+                .ok_or_else(|| format!("missing settings for account {account}"))?;
+            let name = names
+                .get(account)
+                .ok_or_else(|| format!("missing name for account {account}"))?;
+            let level = index + 1;
+            let parent = if index == 0 {
+                String::new()
+            } else {
+                path[start + index - 1].clone()
+            };
+            let node = nodes
+                .entry(account.clone())
+                .or_insert_with(|| DrilldownNode {
+                    account: account.clone(),
+                    parent: parent.clone(),
+                    name: name.clone(),
+                    account_type: setting.kind.clone(),
+                    level,
+                    totals: Totals::default(),
+                });
+            if node.parent != parent || node.level != level {
+                return Err(format!("account {account} has conflicting chart parents").into());
+            }
+            node.totals.add(detail.totals.debit, detail.totals.credit)?;
+        }
+    }
+    let mut nodes: Vec<_> = nodes.into_values().collect();
+    nodes.sort_by(|left, right| {
+        left.level
+            .cmp(&right.level)
+            .then_with(|| left.account.cmp(&right.account))
+    });
+    Ok(nodes)
+}
+
+fn write_drilldown(
+    out: &mut impl Write,
+    month: &str,
+    currency: &str,
+    root_account: &str,
+    max_levels: usize,
+    nodes: &[DrilldownNode],
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(DRILLDOWN_HEADERS)?;
+    for node in nodes {
+        let (debit_balance, credit_balance) = node.totals.balances()?;
+        writer.write_record([
+            "account",
+            "partial",
+            month,
+            currency,
+            root_account,
+            &max_levels.to_string(),
+            &node.account,
+            &node.parent,
+            &node.name,
+            &node.account_type,
+            &node.level.to_string(),
+            &money(node.totals.debit),
+            &money(node.totals.credit),
+            &money(debit_balance),
+            &money(credit_balance),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+struct DrilldownNode {
+    account: String,
+    parent: String,
+    name: String,
+    account_type: String,
+    level: usize,
+    totals: Totals,
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {

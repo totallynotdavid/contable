@@ -186,8 +186,10 @@ exact grouping layout remains unverified.
 balances for the manual's `none`, two-digit, three-digit, combined two/three,
 and four-digit subtotal choices. Its CSV and
 [Typst report](../reports/ctbala08.typ) carry the currency, account range, and
-line spacing, and can include an extended company name. Interactive six-level
-drill-down and legacy calculation and layout parity remain open.
+line spacing, and can include an extended company name. Its `explorar` query
+emits a hierarchy through up to six account levels, deriving parents from the
+nearest shorter title-account code prefix. The legacy query tree and
+exact calculation and layout parity remain open.
 [ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads CTANAR current account and
 annex balances for the recovered account range and currency selection, then
 emits a CSV workpaper and dedicated Typst report. The selected month labels the

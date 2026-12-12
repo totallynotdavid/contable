@@ -6732,8 +6732,19 @@ the selected title-account subtotals in CSV. The report marks parity partial.
 Append `--company-name NAME` to print the configured extended company name.
 If reference catalogs are supplied without cost centers, pass `-` for the
 cost-center path before `--references`.
-Interactive six-level drill-down, exact subtotal calculations, and printed
+The separate `explorar` command emits the finalized balance as an account tree
+through up to six account levels. It derives each parent from the nearest
+shorter title-account code prefix, so the hierarchy and exact legacy query
 layout remain unverified.
+
+```sh
+contable ctbala08 explorar periods.csv states.csv journal.csv accounts.csv \
+  rates.csv 2024-03 MN 10 6 > ctbala08-tree.csv
+```
+
+Pass `-` as the root account to include the full tree, or pass a chart account
+code to restrict the output to that account and its descendants. The command
+uses the same consolidated-month and finalized-voucher checks as the report.
 
 Export CTANAR and the account/annex catalogs before producing the CTCOBR80
 balance workpaper:
