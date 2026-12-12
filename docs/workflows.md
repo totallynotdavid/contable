@@ -5301,6 +5301,9 @@ conversion. F uses the extra `conversion_rate_selection` field because the
 legacy sheet documents a rate date but does not identify the buy/sell side.
 For C, `custom_rate` must not exceed `9999.999999`, matching CTMOVI35's
 recovered validation limit.
+The importer also rejects a document type and number pair already used by a
+different voucher; repeating the pair on multiple lines of the same voucher is
+allowed.
 
 `validar` processes every voucher in memory and prints the proposed numbering.
 `importar` repeats validation and writes new journal and state files only after
