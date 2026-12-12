@@ -1790,7 +1790,8 @@ Project bounds use the configured reference-annex codes in the selected
 accounts. Center bounds are inclusive, and the selected months are inclusive.
 `ES` or `EN` selects report-language labels. The workpaper verifies finalized
 voucher hashes, preserves each matching journal movement, and groups MN and US
-debits and credits by project, center, regular annex, and account. It currently
+debits and credits by reference-annex type and code, center, regular annex type
+and code, and account. It currently
 includes all matching movements: the recovered Table 93 `TANEP` purchase rule
 is not implemented, and the link between the project selector and reference
 annex codes is a native interpretation. Legacy purchase criteria, amount

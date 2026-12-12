@@ -11,7 +11,7 @@
   "account_name", "date", "month", "subjournal", "voucher", "sequence",
   "document_type", "document_number", "document_date", "due_date", "glosa",
   "currency", "side", "amount", "mn_debit", "mn_credit", "us_debit",
-  "us_credit",
+  "us_credit", "project_type",
 )
 #if headings != expected { panic("CSV columns do not match the CTREGC10 contract") }
 #let index(name) = {
@@ -86,7 +86,7 @@
   let kind = row.at(index("record_type"))
   if kind == "detail" {
     (
-      row.at(index("project")) + " · " + row.at(index("project_name")),
+      row.at(index("project_type")) + ": " + row.at(index("project")) + " · " + row.at(index("project_name")),
       row.at(index("cost_center")) + " · " + row.at(index("cost_center_name")),
       row.at(index("annex")) + " · " + row.at(index("annex_name")),
       row.at(index("account")) + " · " + row.at(index("account_name")),
@@ -100,7 +100,7 @@
   } else {
     let grand-total = kind == "grand_total"
     (
-      if grand-total { "TOTAL GENERAL" } else { row.at(index("project")) + " · " + row.at(index("project_name")) },
+      if grand-total { "TOTAL GENERAL" } else { row.at(index("project_type")) + ": " + row.at(index("project")) + " · " + row.at(index("project_name")) },
       if grand-total { "" } else { row.at(index("cost_center")) + " · " + row.at(index("cost_center_name")) },
       if grand-total { "" } else { row.at(index("annex")) + " · " + row.at(index("annex_name")) },
       if grand-total { "" } else { row.at(index("account")) + " · " + row.at(index("account_name")) },
