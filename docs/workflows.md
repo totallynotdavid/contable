@@ -8911,12 +8911,13 @@ unverified, so the report marks itself partial.
 ## Maintain budgets with CTPRES30
 
 Section 9.1 maintains a monthly budget by cost center/account or by profit-and-
-loss account format. A CSV row represents one account and month:
+loss account. A CSV row represents one account and month:
 
 ```csv
 period,currency,basis,cost_center,statement,account,amount
 2025-01,MN,cost-center,001,,601001,1200.00
 2025-01,MN,income,,13,601001,1200.00
+2025-01,MN,income,,,601002,900.00
 ```
 
 Create an empty budget file and add or edit rows by writing a new file:
@@ -8930,9 +8931,13 @@ contable ctpres30 modificar budget-next.csv accounts.csv cost-centers.csv \
 ```
 
 Use `income` with statement `11` (function), `13` (nature), `21` (alternate
-function), or `23` (alternate nature). Set cost center to `-` for income
-budgets; set statement to `-` for cost-center budgets. Account eligibility
-comes from the chart's cost-center flag or selected income-statement format.
+function), or `23` (alternate nature) to scope a budget row to one format. Use
+statement `-` for one account-month amount that applies to each P&L format
+assigned to that account. Do not mix a format-neutral row with format-scoped
+rows for the same account, currency, and month. Set cost center to `-` for
+income budgets; set statement to `-` for cost-center budgets. Account
+eligibility comes from the chart's cost-center flag or income-statement format
+assignments.
 Cost-center codes come from `cost-centers.csv`. `listar` accepts optional
 period, basis, center, and account filters. `exportar` writes the complete
 file. `eliminar` takes the same key fields as `agregar` without the amount.
@@ -8948,10 +8953,12 @@ contable ctpres30 importar budget.csv budget-input.csv accounts.csv \
 The budget file holds one currency, matching the legacy General Table 93MONPRE
 setting. The native `period` field uses `YYYY-MM`; the exact legacy encoding
 of six-character `PR_MES2` is not recovered. Amounts are nonnegative and have
-at most two decimals. The manual's Shift+arrow bulk-entry gesture is replaced
-by explicit CSV rows for each account and month. This command maintains
-budgets; it does not emit the execution report in section 9.4. The period
-mapping remains partial.
+at most two decimals. A format-neutral income row follows the manual's old
+maintenance model, which records one amount per account and month. How legacy
+reports apply that amount when an account has multiple P&L formats remains
+unverified. The manual's Shift+arrow bulk-entry gesture is replaced by explicit
+CSV rows for each account and month. This command maintains budgets; it does not
+emit the execution report in section 9.4. The period mapping remains partial.
 
 ## Report budgets with CTPRES13
 

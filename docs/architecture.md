@@ -2052,8 +2052,10 @@ metadata, and full legacy parity remain open.
 The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
 operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
 §9.1 monthly budget rows keyed by period, currency, basis, center, statement
-format, and account. It checks account eligibility against active chart rows
-and the center catalog. CSV import supports overwrite and add-new-only modes.
+format, and account. Income rows may omit the format to represent one account
+amount across its assigned P&L formats. It checks account eligibility against
+active chart rows and the center catalog. CSV import supports overwrite and
+add-new-only modes.
 The new period representation and six-character `PR_MES2` mapping remain
 unverified. [ctpres13.rs](../src/contabilidad/ctpres13.rs) reads those rows for
 the §9.3 budget report, groups them by account or center/account, applies the
@@ -2076,6 +2078,7 @@ display signs.
 
 [ctpres15.rs](../src/contabilidad/ctpres15.rs) joins account-based budgets to
 the selected month's profit and loss workpaper by function or nature format.
+Format-neutral income rows apply in each selected table assigned to the account.
 It supports standard and alternate Tables 11, 13, 21, and 23, optional account
 detail, and budget currency conversion. Its
 [Typst report](../reports/ctpres15.typ) marks parity partial because account
