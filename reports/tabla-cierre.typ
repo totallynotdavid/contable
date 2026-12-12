@@ -23,7 +23,20 @@
 #let voucher-pattern = regex("^[0-9]{3}$")
 #let source-account-pattern = regex("^([0-9]{1,8}|[0-9]{1,7}X)$")
 #let target-account-pattern = regex("^[0-9]{1,8}$")
-#let entries = rows.slice(1).map(row => {
+#let records = rows.slice(1)
+#let header-only-rows = records.filter(row => row.len() == headings.len() and row.at(rule) == "00")
+#let header-only = header-only-rows.len() == 1 and records.len() == 1
+#if header-only-rows.len() > 0 and not header-only { panic("Header-only sequence rows cannot include posting rules") }
+#if header-only {
+  let row = records.at(0)
+  if row.at(sequence).match(sequence-pattern) == none { panic("Invalid closing sequence") }
+  if row.at(voucher).match(voucher-pattern) == none { panic("Invalid closing voucher") }
+  if row.at(description) == "" { panic("Closing description is required") }
+  if row.at(operation) != "" or row.at(account) != "" or row.at(target) != "" {
+    panic("Header-only sequence rows cannot contain posting details")
+  }
+}
+#let entries = if header-only { [] } else { records.map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   if row.at(sequence).match(sequence-pattern) == none { panic("Invalid closing sequence") }
   if row.at(rule).match(rule-pattern) == none { panic("Invalid closing rule") }
@@ -40,7 +53,7 @@
     panic("Only a transfer can have a target account")
   }
   row
-})
+}) }
 #let operation-name(code) = if code == "T" {
   "Transferir"
 } else if code == "S" {
@@ -54,7 +67,10 @@
 #align(center)[#text(size: 16pt, weight: "bold")[Tabla de Cierre]]
 #align(center)[Secuencias, operaciones y cuentas configuradas]
 #v(8pt)
-#if entries.len() == 0 {
+#if header-only {
+  let row = records.at(0)
+  align(center)[*Comprobante Nro.: #row.at(voucher)* — #row.at(description)]
+} else if entries.len() == 0 {
   align(center)[No hay reglas de cierre configuradas.]
 } else {
   table(

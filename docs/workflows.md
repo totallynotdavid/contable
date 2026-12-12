@@ -7513,17 +7513,28 @@ target must be a posting account. The supplied table uses a final `X` as a
 prefix pattern, such as `70X`; the native table keeps this pattern.
 
 `importar` reads active rows from the legacy `CCI` header and `CID` detail
-tables, ignores logically deleted rows, and writes native rules from active
-detail rows. It omits header sequences with no active details, including the
-manual closing entries. Choose `cp1252` or `cp850` for legacy text. Add an
-accounts CSV to validate source and target references. Without one, the importer
-preserves source rules even when the current chart does not contain those
-accounts.
+tables and ignores logically deleted rows. It preserves a header without active
+details as a sequence-only row with rule `00` and blank operation/account
+fields. Rule `00` is reserved for this row and cannot contain posting details.
+CTMOVI25 treats it as a configured sequence when checking that its voucher was
+posted; CTMOVI99 does not generate a posting from it. Choose `cp1252` or `cp850`
+for legacy text. Add an accounts CSV to validate source and target references.
+Without one, the importer preserves source rules even when the current chart
+does not contain those accounts.
 `listar` adds a one-based `row` column. Use that row for modify and delete.
+Use rule `00` with `-` for operation, account, and target to add or modify a
+sequence that has no detail rules:
+
+```sh
+contable asientos-cierre agregar closing.csv accounts.csv \
+  013 00 "Asiento manual" 013 - - - > closing-new.csv
+```
+
 `emitir` writes the rule rows for one selected sequence without the maintenance
-row number. It fails when the sequence has no rule rows, including header-only
-manual sequences omitted during import. Render the selected sequence as a
-Typst PDF. The `spacing` input accepts the manual's values `1` and `2`:
+row number. It fails when the sequence does not exist. For a header-only
+sequence, it emits its voucher and description without detail rows. Render the
+selected sequence as a Typst PDF. The `spacing` input accepts the manual's
+values `1` and `2`:
 
 ```sh
 contable asientos-cierre emitir closing-new.csv 001 > closing-001.csv

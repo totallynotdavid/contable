@@ -29,6 +29,12 @@ pub(crate) struct ClosingRule {
     pub(crate) target_account: String,
 }
 
+impl ClosingRule {
+    pub(crate) fn is_header_only(&self) -> bool {
+        self.rule == "00"
+    }
+}
+
 pub(crate) fn number(value: &str, width: usize, label: &str) -> Result<String, Box<dyn Error>> {
     if value.is_empty() || value.len() > width || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(format!("{label} must contain up to {width} digits").into());
@@ -55,12 +61,6 @@ fn validate_rule(rule: &ClosingRule) -> Result<(), Box<dyn Error>> {
     {
         return Err("sequence must be a three-digit number from 001 to 999".into());
     }
-    if rule.rule.len() != 2
-        || !rule.rule.bytes().all(|byte| byte.is_ascii_digit())
-        || rule.rule == "00"
-    {
-        return Err("rule must be a two-digit number from 01 to 99".into());
-    }
     if rule.description.is_empty()
         || rule.description.chars().count() > 50
         || rule.description.contains(['\n', '\r'])
@@ -72,6 +72,19 @@ fn validate_rule(rule: &ClosingRule) -> Result<(), Box<dyn Error>> {
         || rule.voucher == "000"
     {
         return Err("voucher must be a three-digit number from 001 to 999".into());
+    }
+    if rule.rule == "00" {
+        if !rule.operation.is_empty() || !rule.account.is_empty() || !rule.target_account.is_empty()
+        {
+            return Err("header-only sequence rows cannot contain posting details".into());
+        }
+        return Ok(());
+    }
+    if rule.rule.len() != 2
+        || !rule.rule.bytes().all(|byte| byte.is_ascii_digit())
+        || rule.rule == "00"
+    {
+        return Err("rule must be a two-digit number from 01 to 99".into());
     }
     if !matches!(rule.operation.as_str(), "T" | "S" | "X") {
         return Err("operation must be T, S, or X".into());
@@ -106,7 +119,11 @@ fn parse(data: &[u8]) -> Result<Vec<ClosingRule>, Box<dyn Error>> {
         let row = row?;
         let rule = ClosingRule {
             sequence: number(&row[0], 3, "sequence")?,
-            rule: number(&row[1], 2, "rule")?,
+            rule: if row.get(1) == Some("00") {
+                "00".to_owned()
+            } else {
+                number(&row[1], 2, "rule")?
+            },
             description: row[2].to_owned(),
             voucher: number(&row[3], 3, "voucher")?,
             operation: row[4].to_owned(),
@@ -124,22 +141,21 @@ fn parse(data: &[u8]) -> Result<Vec<ClosingRule>, Box<dyn Error>> {
 fn validate_unique(rules: &[ClosingRule]) -> Result<(), Box<dyn Error>> {
     let mut rule_ids = HashSet::new();
     let mut metadata = HashMap::new();
+    let mut operations = HashMap::new();
     let mut vouchers = HashMap::new();
+    let mut header_only_sequences = HashSet::new();
+    let mut detail_sequences = HashSet::new();
     for rule in rules {
         if !rule_ids.insert((rule.sequence.clone(), rule.rule.clone())) {
             return Err(format!("duplicate closing rule {}/{}", rule.sequence, rule.rule).into());
         }
-        let values = (
-            rule.description.clone(),
-            rule.voucher.clone(),
-            rule.operation.clone(),
-        );
+        let values = (rule.description.clone(), rule.voucher.clone());
         if metadata
             .insert(rule.sequence.clone(), values.clone())
             .is_some_and(|previous| previous != values)
         {
             return Err(format!(
-                "inconsistent description, voucher, or operation for sequence {}",
+                "inconsistent description or voucher for sequence {}",
                 rule.sequence
             )
             .into());
@@ -152,6 +168,22 @@ fn validate_unique(rules: &[ClosingRule]) -> Result<(), Box<dyn Error>> {
                 format!("voucher {} is used by more than one sequence", rule.voucher).into(),
             );
         }
+        if rule.is_header_only() {
+            header_only_sequences.insert(rule.sequence.clone());
+            continue;
+        }
+        detail_sequences.insert(rule.sequence.clone());
+        if operations
+            .insert(rule.sequence.clone(), rule.operation.clone())
+            .is_some_and(|operation| operation != rule.operation)
+        {
+            return Err(format!("inconsistent operation for sequence {}", rule.sequence).into());
+        }
+    }
+    if let Some(sequence) = header_only_sequences.intersection(&detail_sequences).next() {
+        return Err(
+            format!("header-only sequence {sequence} cannot also contain posting rules").into(),
+        );
     }
     Ok(())
 }
@@ -176,7 +208,7 @@ pub(crate) fn apertura_vouchers(
     let rules = read(path)?;
     let opening_closing_voucher = rules
         .iter()
-        .find(|rule| rule.sequence == "017")
+        .find(|rule| rule.sequence == "017" && !rule.is_header_only())
         .filter(|rule| rule.operation != "X")
         .ok_or("closing table must configure a non-omitted sequence 017")?
         .voucher
@@ -202,7 +234,7 @@ pub(crate) fn validate_accounts(
     accounts: &HashMap<String, AccountSettings>,
 ) -> Result<(), Box<dyn Error>> {
     for rule in rules {
-        if rule.operation == "X" {
+        if rule.is_header_only() || rule.operation == "X" {
             continue;
         }
         let prefix = rule.account.strip_suffix('X');
@@ -291,6 +323,7 @@ pub fn importar(
     let account = crate::vouchers::column(&detail_fields, "CI_CUENTA")?;
     let target = crate::vouchers::column(&detail_fields, "CI_CTATRA")?;
     let mut rules = Vec::new();
+    let mut detail_sequences = HashSet::new();
     for (index, row) in details.iter().enumerate() {
         if !active_record(row, detail_deleted)
             .map_err(|error| format!("detail row {}: {error}", index + 2))?
@@ -298,6 +331,14 @@ pub fn importar(
             continue;
         }
         let sequence = number(&row[detail_sequence], 3, "sequence")?;
+        if row.get(rule_id) == Some("00") {
+            return Err(format!(
+                "detail row {}: reserved rule 00 cannot contain a legacy posting detail",
+                index + 2
+            )
+            .into());
+        }
+        detail_sequences.insert(sequence.clone());
         let (description, voucher) = metadata.get(&sequence).ok_or_else(|| {
             format!("active closing detail references unknown sequence {sequence}")
         })?;
@@ -312,6 +353,19 @@ pub fn importar(
         )
         .map_err(|error| format!("detail row {}: {error}", index + 2))?;
         rules.push(rule);
+    }
+    for (sequence, (description, voucher)) in &metadata {
+        if !detail_sequences.contains(sequence) {
+            rules.push(normalize_rule(
+                sequence,
+                "00",
+                description,
+                voucher,
+                "",
+                "",
+                "",
+            )?);
+        }
     }
     validate_unique(&rules)?;
     sort_rules(&mut rules);
@@ -330,6 +384,25 @@ fn normalize_rule(
     account: &str,
     target_account: &str,
 ) -> Result<ClosingRule, Box<dyn Error>> {
+    if rule == "00" {
+        if ![operation, account, target_account]
+            .iter()
+            .all(|value| value.is_empty() || *value == "-")
+        {
+            return Err("rule 00 represents a sequence with no posting details".into());
+        }
+        let rule = ClosingRule {
+            sequence: number(sequence, 3, "sequence")?,
+            rule: "00".to_owned(),
+            description: description.to_owned(),
+            voucher: number(voucher, 3, "voucher")?,
+            operation: String::new(),
+            account: String::new(),
+            target_account: String::new(),
+        };
+        validate_rule(&rule)?;
+        return Ok(rule);
+    }
     let rule = ClosingRule {
         sequence: number(sequence, 3, "sequence")?,
         rule: number(rule, 2, "rule")?,

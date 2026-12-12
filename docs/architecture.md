@@ -889,8 +889,9 @@ destination rows win; only missing keys are appended to a new output directory.
 Both files must have the same columns.
 [ctcier01.rs](../src/contabilidad/ctcier01.rs) imports legacy CCI/CID closing
 tables and owns the native year-end closing-rule CSV, checking its account
-references against the chart. It also exposes configured sequence and voucher
-mappings used by CTMOVI25 when it creates next-year opening entries.
+references against the chart. It preserves CCI headers without active CID
+details as rule `00`. CTMOVI25 treats these rows as configured sequences when
+checking that their manual vouchers exist.
 [ctcier02.rs](../src/contabilidad/ctcier02.rs) emits the selected closing
 sequence for the report. [tabla-cierre.typ](../reports/tabla-cierre.typ) renders
 the sequence and maps the manual's 1/2 spacing choice to compact or expanded
