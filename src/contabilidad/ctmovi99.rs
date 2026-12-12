@@ -48,7 +48,7 @@ pub fn generar(
     let configured_rules = read(rules_path)?;
     let rules: Vec<_> = configured_rules
         .iter()
-        .filter(|rule| rule.sequence == sequence)
+        .filter(|rule| rule.sequence == sequence && !rule.is_header_only())
         .cloned()
         .collect();
     let first = rules.first().ok_or("closing sequence has no rules")?;
