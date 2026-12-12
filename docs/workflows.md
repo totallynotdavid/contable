@@ -5294,7 +5294,9 @@ contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
 The exported header follows the manual's columns B–AK with CSV field names.
 Repeat the voucher header values on each detail row. Keep each voucher's rows
 contiguous; `subjournal,voucher` identifies a voucher, and `voucher` acts as a
-control key when numbering is `auto`. Dates accept `DD/MM/YYYY` or `YYYY-MM-DD`.
+control key when numbering is `auto`. With `keep`, voucher numbers must have
+six uppercase alphanumeric characters and begin with the voucher date's month.
+Dates accept `DD/MM/YYYY` or `YYYY-MM-DD`.
 `conversion_flag=N` imports the supplied `mn_amount` and `us_amount` values.
 With `S`, `original_amount`, `currency`, and `conversion_kind` drive M/V/C/F
 conversion. F uses the extra `conversion_rate_selection` field because the

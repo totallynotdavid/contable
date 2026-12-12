@@ -643,6 +643,9 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
     if row[2].is_empty() || !super::valid_date(&row[2]) {
         return Err(format!("row {}: voucher date is required", group.first_line).into());
     }
+    if numbering == Numbering::Preserve {
+        validate_preserved_voucher_number(group)?;
+    }
     if !matches!(row[3].as_str(), "MN" | "US") {
         return Err(format!("row {}: currency must be MN or US", group.first_line).into());
     }
@@ -729,6 +732,35 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
         if !(0..=99_999).contains(&rate) {
             return Err(format!("row {line}: tax_rate exceeds 999.99").into());
         }
+    }
+    Ok(())
+}
+
+fn validate_preserved_voucher_number(group: &Group) -> Result<(), Box<dyn Error>> {
+    let number = group.source_voucher.as_str();
+    if number.len() != 6 {
+        return Err(format!(
+            "row {}: preserved voucher number must have six characters",
+            group.first_line
+        )
+        .into());
+    }
+    if !number
+        .bytes()
+        .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+    {
+        return Err(format!(
+            "row {}: preserved voucher number must use uppercase letters or digits",
+            group.first_line
+        )
+        .into());
+    }
+    if &number[..2] != &group.first[2][5..7] {
+        return Err(format!(
+            "row {}: voucher number month must match the voucher date month",
+            group.first_line
+        )
+        .into());
     }
     Ok(())
 }
