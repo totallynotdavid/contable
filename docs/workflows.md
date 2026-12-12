@@ -1272,6 +1272,10 @@ entry_part,entry_date,entry_item,provider,account,side,amount,annex,cost_center,
 PE-000014,2025-01-12,001,P001,630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Insumos
 ```
 
+Append `account_tax_rate,account_tax_base` after `memo` when an account uses
+Tasa 1 or Tasa 2. The purchase generator applies the same Table 28/29 rate
+rules described in [Generate a purchase voucher](#generate-a-purchase-voucher).
+
 Use ISO dates. The command includes selected PE rows whose supplier matches the
 purchase header and whose entry date falls within the inclusive range. Each PE
 and item pair must be unique. The selected lines pass through the §5.3 purchase

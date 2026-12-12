@@ -382,8 +382,8 @@ configured detraction rows, plus user-supplied asset or expense rows. It stores
 purchase-register metadata in purchase-prefixed journal columns. It carries
 per-line Tasa codes, rates, and bases into the journal; the input fields and
 Table 29 rate source are documented in [workflows.md](workflows.md). Its
-header `memo` becomes the voucher description; optional `detail_memo` supplies the
-movement glosa, with a detail `memo` overriding it. Both purchase
+header `memo` becomes the voucher description. Optional `detail_memo` supplies
+the movement glosa, with a detail `memo` overriding it. Both purchase
 generators accept the manual's M/V/C/F conversion inputs and use the shared
 converter to emit a bimonetary voucher. The native mapping selects daily buy
 for M and daily sell for V. The purchase generators pass the general-table
