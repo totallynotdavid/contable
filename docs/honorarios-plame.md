@@ -47,6 +47,35 @@ commands validate the complete input and keep one payment month per file. They
 write the replacement CSV to standard output. Write it to a different file and
 replace the source only after the command succeeds.
 
+Build a review list of receipts whose payable balance reaches zero in a month:
+
+```sh
+contable honorarios plame candidatos 202503 states.csv journal.csv accounts.csv \
+  honorarios.csv honorarios-archive-all-months.csv > paid-candidates.csv
+```
+
+Pass a combined CTHONO01 archive containing receipt rows from all issue months.
+The command matches an archive row to finalized journal movements by provider
+annex, currency, document type, series, number, and issue date. It lists a row
+when the configured payable account's balance reaches zero in the selected
+month. The output includes the settlement voucher key so the payment can be
+reviewed before its details are entered in the PLAME file. The recovered module
+name accepts the same arguments:
+
+```sh
+contable cthono04 candidatos 202503 states.csv journal.csv accounts.csv \
+  honorarios.csv honorarios-archive-all-months.csv > paid-candidates.csv
+```
+
+This report does not generate PLAME input rows. Review the matching voucher:
+the source data does not distinguish a payment from another posting that clears
+the payable balance. The report requires an exact primary document reference
+in journal rows, so references stored only in document-reference-2 are not
+matched. It includes finalized vouchers only and stops when one receipt appears
+in multiple configured payable accounts because their combined balance rule is
+not established. Fill provider tax status, withholding, pension data, and total
+service amount in the reviewed PLAME CSV.
+
 Generate the two import files in an existing output directory:
 
 ```sh
@@ -97,9 +126,9 @@ non-negative, with at most 12 integer digits and two decimal places. Pension
 amounts allow at most seven integer digits and two decimal places. Pension
 regime `1` or `2` requires an amount. Regime `3` requires an empty amount.
 
-The command validates the supplied monthly rows but does not derive payment
-dates, provider identities, withholding, or pension amounts from the honorarios
-journal or `PLANILLA.DBF`. It preserves the supplied amount and does not convert
-currencies. The Anexo 3 structure does not specify a text encoding; the command
-writes UTF-8, and acceptance by the PDT PLAME importer remains unverified.
-Existing output files are not replaced.
+The PLAME generator validates the supplied monthly rows but does not derive
+provider tax status, withholding, pension amounts, or total service amounts from
+the honorarios journal or `PLANILLA.DBF`. It preserves the supplied amount and
+does not convert currencies. The Anexo 3 structure does not specify a text
+encoding; the command writes UTF-8, and acceptance by the PDT PLAME importer
+remains unverified. Existing output files are not replaced.
