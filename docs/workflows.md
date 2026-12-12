@@ -7719,20 +7719,23 @@ header-only CSV renders an empty result. This is a review report for the
 candidate file. It does not replace the manual's optional print action for a
 generated voucher.
 
-Generate one currency's registration template from the reviewed candidates:
+Generate one registration file for each candidate currency:
 
 ```sh
-contable ctregu04 generar-asiento \
+contable ctregu04 generar-asientos \
   exchange-difference-candidates.csv journal.csv accounts.csv \
-  exchange-difference-parameters.csv 2024-03-31 US \
-  > exchange-difference-voucher-us.csv
+  exchange-difference-parameters.csv 2024-03-31 \
+  exchange-difference-vouchers > exchange-difference-vouchers.csv
 ```
 
-The selected date supplies the voucher date. The USD template uses voucher
-`MM0001`; the MN template uses `MM0002`. Run the command once for each currency
-that has candidates, then register each template through the standard
-`contable comprobantes registrar` workflow. Register the second template using
-the journal and state files produced by the first registration.
+The output directory must not exist. The command writes `MM0001-us.csv` for US
+residuals and `MM0002-mn.csv` for MN residuals, omitting a currency with no
+candidates. Its manifest lists the currency, voucher number, and file path. The
+selected date supplies the voucher date. Register each file separately through
+the standard `contable comprobantes registrar` workflow. Register the second
+voucher using the journal and state files produced by the first registration.
+The `generar-asiento` command remains available when a single currency is
+selected explicitly.
 
 The template reverses each candidate's nonzero balance in the selected
 currency. A debit residual is offset through Table 55 `XGP`; a credit residual
@@ -7747,9 +7750,10 @@ those postings. Gain and loss accounts must not require detail dimensions or
 automatic posting.
 
 The manual says a company with activity in only one currency may generate only
-the opposite-currency voucher (§5.14.2, p.180). This command selects the
-candidate residual currency and does not infer that company-level case. The
-legacy condition and exact generated line details remain unverified.
+the opposite-currency voucher (§5.14.2, p.180). `generar-asientos` writes only
+the currencies present in the candidate file. It does not infer a company's
+transaction currency from its full journal. The legacy condition and exact
+generated line details remain unverified.
 
 The manual describes the CTFACT inflation-index table as monthly wholesale
 price indices and says inflation adjustment is out of use (§4.9, p.78; §5.14.5,

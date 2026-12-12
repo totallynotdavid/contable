@@ -961,12 +961,13 @@ exchange-regularization candidates from finalized, consolidated journal rows.
 It groups balances by the account's configured balance level and selects rows
 where the reference currency is zero and the other currency is nonzero. It
 emits CSV work files. The [ctregu04.rs](../src/contabilidad/ctregu04.rs)
-entry creates a one-currency registration template from those candidates. It
-reverses each candidate balance and offsets the total to the configured XGA or
-XGP account. Those signs and counterline aggregation are native rules; exact
-legacy account selection and line details remain unverified. Using the chart
-reference currency as the original currency also needs comparison with a
-populated legacy result.
+entry creates one registration file per candidate currency or a template for
+one explicitly selected currency. The batch command omits currencies with no
+candidates. Each file reverses its candidate balances and offsets the total to
+the configured XGA or XGP account. Those signs and counterline aggregation are
+native rules; exact legacy account selection and line details remain
+unverified. Using the chart reference currency as the original currency also
+needs comparison with a populated legacy result.
 [asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
 renders those candidates as a review report; it does not print a generated
 voucher or claim parity with the legacy print action.
