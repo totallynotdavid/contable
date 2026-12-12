@@ -504,6 +504,10 @@ and voucher. It preserves the recovered purchase and cost-center fields for
 [ctregc36.typ](../reports/ctregc36.typ). The source prints grouped subtotals,
 but its account filters and amount allocation are not fully recovered, so this
 workpaper does not calculate them.
+[ctregc37.rs](../src/contabilidad/ctregc37.rs) selects normalized journal rows
+by DFECCOM2 month and account, then preserves their annex, document, cheque,
+currency, and account fields for [ctregc37.typ](../reports/ctregc37.typ).
+Subjournal selection, conversion, grouping, and report totals remain partial.
 [ctregc38.rs](../src/contabilidad/ctregc38.rs) selects purchase journal details
 with area-enabled asset or expense accounts by voucher month, currency, and
 area range. It preserves debit and credit separately and reports the document

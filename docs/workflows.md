@@ -1805,6 +1805,34 @@ and amount behavior are not fully established. This workpaper therefore does
 not reproduce those filters or totals. Legacy selection and printed parity
 remain unverified.
 
+Prepare the CTREGC37 financial-control workpaper from normalized journal,
+account, annex, exchange-rate, and cheque rows:
+
+~~~
+contable ctregc37 PRA_CONTROL.csv 2025-01 42101 > pra-control.csv
+typst compile --root . --input data=pra-control.csv \
+  reports/ctregc37.typ pra-control.pdf
+~~~
+
+The input CSV must contain these columns:
+
+~~~
+dfeccom2,dsubdia,dcompro,dcuenta,dcodane,dcodane2,dnumdoc,dtipdoc,dcodmon,dimport,ctipcam,dmnimport,ddh,dxglosa,ch_cnomche,ct_cnumcta,ct_cdescta,ct_cdescor,ct_ccodmon
+~~~
+
+Normalize dfeccom2 as YYYY-MM-DD. The command selects rows whose DFECCOM2
+month matches YYYY-MM and whose DCUENTA matches the account. It retains the
+input order and carries all source fields into the CSV. Amounts, exchange
+rates, debit/credit marks, and annex references remain raw strings.
+
+The recovered form asks for year-month and account number. Recovered code
+also opens journal, account, annex, currency, exchange-rate, and cheque data.
+It includes special handling for selected subjournals and foreign-currency
+amounts, but the complete selection and conversion rules are not established.
+This report does not reproduce those rules or totals. Manual §12.14 says
+Reportes Varios is not for use in Peru; §12.14.2 gives no report calculations
+or printed layout. Parity remains partial.
+
 Emit the purchase-register report with deduction details (§7.7.6.3) with
 CTREGC44:
 

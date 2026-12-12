@@ -4876,6 +4876,7 @@ const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n   
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC35_USAGE: &str = "contable ctregc35 ARCHIVE.csv YYYY-MM MN|US ORDER(1-5)";
 const CTREGC36_USAGE: &str = "contable ctregc36 PRA_PURCHASES.csv YYYY-MM FORM_ORDER CONSTANCIA";
+const CTREGC37_USAGE: &str = "contable ctregc37 PRA_CONTROL.csv YYYY-MM ACCOUNT";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
     "contable ctregc38 JOURNAL.csv ACCOUNTS.csv AREAS.csv YYYY-MM MN|US AREA_FROM AREA_TO";
@@ -10470,6 +10471,13 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 5 && args[1] == "ctregc37" {
+        contabilidad::ctregc37::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5 && args[1] == "ctcoa01" {
         contabilidad::ctcoa01::ejecutar(&args)
     } else if args.len() >= 3 && args[1] == "ctcoa02" {
@@ -10777,6 +10785,7 @@ fn main() {
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC35_USAGE}");
         eprintln!("       {CTREGC36_USAGE}");
+        eprintln!("       {CTREGC37_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC38_USAGE}");
         eprintln!("       {CTLIST14_USAGE}");
