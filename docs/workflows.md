@@ -7600,6 +7600,34 @@ and movement balances, which keep MN and US separate. Voucher-date selection,
 balance calculations, paper size, and exact printed layout remain unverified
 against legacy output.
 
+Emit a native §12.14.3 balance-by-project workpaper with CTDOCU26:
+
+```sh
+contable ctdocu26 journal.csv accounts.csv annexes.csv cost-centers.csv \
+  referencia 2025-01-01 2025-12-31 MN > ctdocu26.csv
+typst compile --root / --input data=ctdocu26.csv \
+  reports/ctdocu26.typ ctdocu26.pdf
+```
+
+Choose `anexo` or `referencia` to identify the project from the account's
+configured primary or reference annex; the chosen column must exist in the
+journal. Choose an inclusive voucher-date range and `MN` or `US`. Use `-` for
+an unavailable annex name or cost-center catalog. The report groups by
+project, account, and cost center. It shows opening debit/credit balances,
+period debit/credit activity, and ending debit/credit balances. Opening
+includes active journal rows before the selected start date. The period
+includes both selected dates. The calculation uses debit minus credit and
+checks voucher balance; `_deleted=true` rows are omitted. An optional annex
+catalog adds project names.
+
+The manual gives only the report title. Recovered CTDOCU26 code shows a
+currency selector, a month or date range, the `DFECCOM2` date field, and
+beginning/ending columns, but it does not establish which annex field is the
+project, status selection, sign calculation, or grouping formula. This native
+workpaper therefore requires the project field explicitly and uses voucher
+date with debit-minus-credit balances. The CSV and Typst report mark parity
+partial; those choices and the legacy layout remain unverified.
+
 Emit the §8.4.9 columnar annex/account balance report:
 
 ```sh

@@ -5912,6 +5912,22 @@ fn emitir_ctdocu21(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctdocu26(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdocu26::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        optional_path(args, 4),
+        optional_path(args, 5),
+        contabilidad::ctdocu26::Selection {
+            project_dimension: &args[6].to_string_lossy(),
+            date_start: &args[7].to_string_lossy(),
+            date_end: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcuen01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctcuen01::emitir(
         Path::new(&args[2]),
@@ -6175,6 +6191,7 @@ const CTANRE01_USAGE: &str = "contable ctanre01 STATES JOURNAL ACCOUNTS ANNEXES 
 const CTANRE03_USAGE: &str = "contable ctanre03 STATES JOURNAL ACCOUNTS ANNEXES REFERENCE_ANNEX_TYPE ANNEX_START ANNEX_END DATE_START DATE_END ACCOUNT_START ACCOUNT_END principal|movimiento";
 const CTDOCU18_USAGE: &str = "contable ctdocu18 STATES|- JOURNAL ACCOUNTS COST_CENTERS|- 2|3 ACCOUNT_START ACCOUNT_END DATE_START DATE_END principal|movimiento chico|grande S|N S|N";
 const CTDOCU21_USAGE: &str = "contable ctdocu21 STATES JOURNAL ACCOUNTS ANNEXES ACCOUNT S|N ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento|ambas S|N";
+const CTDOCU26_USAGE: &str = "contable ctdocu26 JOURNAL ACCOUNTS ANNEXES|- COST_CENTERS|- anexo|referencia DATE_START DATE_END MN|US";
 const CTCUEN01_USAGE: &str =
     "contable ctcuen01 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTCUEN04_USAGE: &str =
@@ -10668,6 +10685,8 @@ fn main() {
         emitir_ctdocu18(&args)
     } else if args.len() == 14 && args[1] == "ctdocu21" {
         emitir_ctdocu21(&args)
+    } else if args.len() == 10 && args[1] == "ctdocu26" {
+        emitir_ctdocu26(&args)
     } else if args.len() == 10 && args[1] == "ctcuen01" {
         emitir_ctcuen01(&args)
     } else if args.len() == 9 && args[1] == "ctcuen02" {
@@ -11083,6 +11102,7 @@ fn main() {
         eprintln!("       {CTANRE03_USAGE}");
         eprintln!("       {CTDOCU18_USAGE}");
         eprintln!("       {CTDOCU21_USAGE}");
+        eprintln!("       {CTDOCU26_USAGE}");
         eprintln!("       contable ctdiar03 JOURNAL ACCOUNTS MN|US 2|3|8");
         eprintln!(
             "       contable ctdiar04 JOURNAL ACCOUNTS SUBJOURNALS MN|US START END 2|3|8 S|N YYYY-MM-DD|-"

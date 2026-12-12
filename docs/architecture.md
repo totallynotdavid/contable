@@ -1603,6 +1603,13 @@ and an optional UTC print timestamp. It omits `_deleted=true` rows from report
 balances and movements. Voucher date, balance calculations, form size, and
 exact layout remain unverified in the
 [Typst report](../reports/ctdocu18.typ).
+[ctdocu26.rs](../src/contabilidad/ctdocu26.rs) emits a native project-balance
+workpaper grouped by the explicitly selected primary or reference annex,
+account, and cost center. It reports opening, period, and ending debit/credit
+amounts for one currency and date range. Recovered CTDOCU26 code uses a
+secondary date field and does not establish the project key, status selection,
+balance formula, or grouping; its
+[Typst report](../reports/ctdocu26.typ) marks these choices partial.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
