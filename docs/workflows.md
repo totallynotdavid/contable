@@ -5615,10 +5615,12 @@ contable ctmovi35 carga-csv importar periods.csv states.csv journal.csv \
 ```
 
 The recovered CTMOVI35 validator rejects voucher dates outside the selected
-accounting exercise (`decompiled.vb:926635, 926724`). Pass
-`--exercise-year YYYY` to apply that check to every voucher in the batch. The
-CSV command does not read the company session's selected exercise, so this
-native selector must be supplied explicitly when matching that workflow.
+accounting exercise (`decompiled.vb:926635, 926724`). The legacy `ctmovi35`
+command requires `--exercise-year YYYY` and checks every voucher in the batch.
+The generic `comprobantes carga-csv` command accepts the same option when a
+single exercise is intended, but may still import across years. The CSV command
+does not read the company session's selected exercise, so the year must be
+supplied explicitly when matching CTMOVI35.
 
 The exported header follows the manual's columns B–AK and includes fields in
 the recovered CTMOVI35 template: `conversion_rate_selection`,
