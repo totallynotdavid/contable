@@ -8,7 +8,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-const HEADERS: [&str; 29] = [
+const HEADERS: [&str; 33] = [
     "record_type",
     "parity",
     "cutoff_date",
@@ -27,13 +27,17 @@ const HEADERS: [&str; 29] = [
     "reference_2_type",
     "reference_2_number",
     "reference_2_date",
-    "currency",
-    "debit",
-    "credit",
-    "balance",
+    "mn_debit",
+    "mn_credit",
+    "mn_balance",
+    "us_debit",
+    "us_credit",
+    "us_balance",
     "status",
-    "provision_date",
-    "cancellation_date",
+    "mn_provision_date",
+    "mn_cancellation_date",
+    "us_provision_date",
+    "us_cancellation_date",
     "report_code",
     "annex_type_filter",
     "annex_start",
@@ -79,10 +83,69 @@ struct History {
     balance: i128,
 }
 
+#[derive(Clone, Default)]
+struct CurrencyTotals {
+    mn: Totals,
+    us: Totals,
+}
+
+impl CurrencyTotals {
+    fn for_currency_mut(&mut self, currency: &str) -> Result<&mut Totals, Box<dyn Error>> {
+        match currency {
+            "MN" => Ok(&mut self.mn),
+            "US" => Ok(&mut self.us),
+            _ => Err(format!("unsupported document currency {currency:?}").into()),
+        }
+    }
+
+    fn accumulate_currency_totals(
+        &mut self,
+        currency: &str,
+        totals: &Totals,
+    ) -> Result<(), Box<dyn Error>> {
+        add_totals(self.for_currency_mut(currency)?, totals)
+    }
+
+    fn has_nonzero_balance(&self) -> Result<bool, Box<dyn Error>> {
+        Ok(document_balance(&self.mn)? != 0 || document_balance(&self.us)? != 0)
+    }
+}
+
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+struct DocumentIdentity {
+    account: String,
+    annex_type: String,
+    annex: String,
+    reference_annex: String,
+    document_type: String,
+    document_number: String,
+    document_date: String,
+    due_date: String,
+    reference_2_type: String,
+    reference_2_number: String,
+    reference_2_date: String,
+}
+
+fn identity_without_currency(key: &DocumentKey) -> DocumentIdentity {
+    DocumentIdentity {
+        account: key.account.clone(),
+        annex_type: key.annex_type.clone(),
+        annex: key.annex.clone(),
+        reference_annex: key.reference_annex.clone(),
+        document_type: key.document_type.clone(),
+        document_number: key.document_number.clone(),
+        document_date: key.document_date.clone(),
+        due_date: key.due_date.clone(),
+        reference_2_type: key.reference_2_type.clone(),
+        reference_2_number: key.reference_2_number.clone(),
+        reference_2_date: key.reference_2_date.clone(),
+    }
+}
+
 struct Detail {
-    key: DocumentKey,
-    totals: Totals,
-    history: History,
+    key: DocumentIdentity,
+    totals: CurrencyTotals,
+    history: BTreeMap<String, History>,
     account_name: String,
     annex_name: String,
 }
@@ -119,9 +182,8 @@ pub fn emitir(
     } else {
         None
     };
-    let mut details = Vec::new();
+    let mut details_by_key = BTreeMap::<DocumentIdentity, Detail>::new();
     for (key, totals) in documents {
-        let balance = document_balance(&totals)?;
         if totals.debit == 0 && totals.credit == 0 {
             continue;
         }
@@ -134,26 +196,13 @@ pub fn emitir(
             continue;
         }
         let document_history = history.get(&key).cloned().unwrap_or_default();
+        let balance = document_balance(&totals)?;
         if document_history.balance != balance {
             return Err(format!(
                 "document history balance mismatch for {}",
                 key.document_number
             )
             .into());
-        }
-        let regularized = balance == 0
-            && document_history
-                .provision_date
-                .as_ref()
-                .zip(document_history.cancellation_date.as_ref())
-                .is_some_and(|(provision, cancellation)| provision != cancellation);
-        if !selected(
-            selection.report_code,
-            selection.document_selection,
-            balance,
-            regularized,
-        ) {
-            continue;
         }
         let account_name = names
             .get(&key.account)
@@ -164,15 +213,42 @@ pub fn emitir(
             .and_then(|identities| identities.get(&(key.annex_type.clone(), key.annex.clone())))
             .map(|identity| identity.name.clone())
             .unwrap_or_default();
-        details.push(Detail {
-            key,
-            totals,
-            history: document_history,
-            account_name,
-            annex_name,
-        });
+        let currency = key.currency.clone();
+        let identity = identity_without_currency(&key);
+        let detail = details_by_key
+            .entry(identity.clone())
+            .or_insert_with(|| Detail {
+                key: identity,
+                totals: CurrencyTotals::default(),
+                history: BTreeMap::new(),
+                account_name,
+                annex_name,
+            });
+        detail
+            .totals
+            .accumulate_currency_totals(&currency, &totals)?;
+        detail.history.insert(currency, document_history);
     }
-    details.sort_by(|left, right| left.key.cmp(&right.key));
+    let mut details = Vec::new();
+    for detail in details_by_key.into_values() {
+        let has_balance = detail.totals.has_nonzero_balance()?;
+        let regularized = detail.history.values().any(|history| {
+            history.balance == 0
+                && history
+                    .provision_date
+                    .as_ref()
+                    .zip(history.cancellation_date.as_ref())
+                    .is_some_and(|(provision, cancellation)| provision != cancellation)
+        });
+        if selected(
+            selection.report_code,
+            selection.document_selection,
+            has_balance,
+            regularized,
+        ) {
+            details.push(detail);
+        }
+    }
     write_report(out, &details, selection)
 }
 
@@ -208,14 +284,14 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
 fn selected(
     report_code: &str,
     selection: DocumentSelection,
-    balance: i128,
+    has_balance: bool,
     regularized: bool,
 ) -> bool {
     match selection {
-        DocumentSelection::PendingAccounting => balance != 0,
+        DocumentSelection::PendingAccounting => has_balance,
         DocumentSelection::PendingForRegularization => regularized,
         DocumentSelection::Pending => {
-            balance != 0 || matches!(report_code, "CTDOCU02" | "CTDOCU03") && regularized
+            has_balance || matches!(report_code, "CTDOCU02" | "CTDOCU03") && regularized
         }
         DocumentSelection::PendingAndCancelled => true,
     }
@@ -355,48 +431,40 @@ fn write_report(
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
     writer.write_record(criteria_record(selection))?;
-    let mut annex_totals = BTreeMap::<(String, String, String, String), Totals>::new();
-    let mut account_totals = BTreeMap::<(String, String), Totals>::new();
-    let mut currency_totals = BTreeMap::<String, Totals>::from([
-        ("MN".to_owned(), Totals::default()),
-        ("US".to_owned(), Totals::default()),
-    ]);
+    let mut annex_totals = BTreeMap::<(String, String, String), CurrencyTotals>::new();
+    let mut account_totals = BTreeMap::<String, CurrencyTotals>::new();
+    let mut grand_total = CurrencyTotals::default();
     for detail in details {
-        let balance = document_balance(&detail.totals)?;
-        let status = if balance == 0 { "cancelled" } else { "pending" };
+        let status = if detail.totals.has_nonzero_balance()? {
+            "pending"
+        } else {
+            "cancelled"
+        };
         writer.write_record(detail_record(detail, selection, status)?)?;
-        add_totals(
-            annex_totals
-                .entry((
-                    detail.key.account.clone(),
-                    detail.key.annex_type.clone(),
-                    detail.key.annex.clone(),
-                    detail.key.currency.clone(),
-                ))
-                .or_default(),
-            &detail.totals,
-        )?;
-        add_totals(
-            account_totals
-                .entry((detail.key.account.clone(), detail.key.currency.clone()))
-                .or_default(),
-            &detail.totals,
-        )?;
-        add_totals(
-            currency_totals
-                .entry(detail.key.currency.clone())
-                .or_default(),
-            &detail.totals,
-        )?;
+        let annex_total = annex_totals
+            .entry((
+                detail.key.account.clone(),
+                detail.key.annex_type.clone(),
+                detail.key.annex.clone(),
+            ))
+            .or_default();
+        annex_total.accumulate_currency_totals("MN", &detail.totals.mn)?;
+        annex_total.accumulate_currency_totals("US", &detail.totals.us)?;
+        let account_total = account_totals
+            .entry(detail.key.account.clone())
+            .or_default();
+        account_total.accumulate_currency_totals("MN", &detail.totals.mn)?;
+        account_total.accumulate_currency_totals("US", &detail.totals.us)?;
+        add_totals(&mut grand_total.mn, &detail.totals.mn)?;
+        add_totals(&mut grand_total.us, &detail.totals.us)?;
     }
-    for ((account, annex_type, annex, currency), totals) in annex_totals {
+    for ((account, annex_type, annex), totals) in annex_totals {
         let key = details
             .iter()
             .find(|detail| {
                 detail.key.account == account
                     && detail.key.annex_type == annex_type
                     && detail.key.annex == annex
-                    && detail.key.currency == currency
             })
             .ok_or("missing annex subtotal detail")?;
         writer.write_record(subtotal_record(
@@ -407,11 +475,10 @@ fn write_report(
             &annex_type,
             &annex,
             &key.annex_name,
-            &currency,
             &totals,
         )?)?;
     }
-    for ((account, currency), totals) in account_totals {
+    for (account, totals) in account_totals {
         let name = details
             .iter()
             .find(|detail| detail.key.account == account)
@@ -425,23 +492,19 @@ fn write_report(
             "",
             "",
             "",
-            &currency,
             &totals,
         )?)?;
     }
-    for (currency, totals) in currency_totals {
-        writer.write_record(subtotal_record(
-            "grand_total",
-            selection,
-            "",
-            "",
-            "",
-            "",
-            "",
-            &currency,
-            &totals,
-        )?)?;
-    }
+    writer.write_record(subtotal_record(
+        "grand_total",
+        selection,
+        "",
+        "",
+        "",
+        "",
+        "",
+        &grand_total,
+    )?)?;
     writer.flush()?;
     Ok(())
 }
@@ -459,14 +522,14 @@ fn criteria_record(selection: Selection<'_>) -> Vec<String> {
         },
     ];
     row.resize(HEADERS.len(), String::new());
-    row[25] = selection.report_code.to_owned();
-    row[26] = selection.annex_type_filter.unwrap_or("").to_owned();
-    row[27] = if selection.annex_start == "-" {
+    row[29] = selection.report_code.to_owned();
+    row[30] = selection.annex_type_filter.unwrap_or("").to_owned();
+    row[31] = if selection.annex_start == "-" {
         String::new()
     } else {
         selection.annex_start.to_owned()
     };
-    row[28] = if selection.annex_end == "-" {
+    row[32] = if selection.annex_end == "-" {
         String::new()
     } else {
         selection.annex_end.to_owned()
@@ -496,13 +559,21 @@ fn detail_record(
     row[15] = detail.key.reference_2_type.clone();
     row[16] = detail.key.reference_2_number.clone();
     row[17] = detail.key.reference_2_date.clone();
-    row[18] = detail.key.currency.clone();
-    row[19] = money(detail.totals.debit);
-    row[20] = money(detail.totals.credit);
-    row[21] = money(document_balance(&detail.totals)?);
-    row[22] = status.to_owned();
-    row[23] = detail.history.provision_date.clone().unwrap_or_default();
-    row[24] = detail.history.cancellation_date.clone().unwrap_or_default();
+    row[18] = money(detail.totals.mn.debit);
+    row[19] = money(detail.totals.mn.credit);
+    row[20] = money(document_balance(&detail.totals.mn)?);
+    row[21] = money(detail.totals.us.debit);
+    row[22] = money(detail.totals.us.credit);
+    row[23] = money(document_balance(&detail.totals.us)?);
+    row[24] = status.to_owned();
+    if let Some(history) = detail.history.get("MN") {
+        row[25] = history.provision_date.clone().unwrap_or_default();
+        row[26] = history.cancellation_date.clone().unwrap_or_default();
+    }
+    if let Some(history) = detail.history.get("US") {
+        row[27] = history.provision_date.clone().unwrap_or_default();
+        row[28] = history.cancellation_date.clone().unwrap_or_default();
+    }
     Ok(row)
 }
 
@@ -515,8 +586,7 @@ fn subtotal_record(
     annex_type: &str,
     annex: &str,
     annex_name: &str,
-    currency: &str,
-    totals: &Totals,
+    totals: &CurrencyTotals,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let mut row = criteria_record(selection);
     row[0] = record_type.to_owned();
@@ -525,10 +595,12 @@ fn subtotal_record(
     row[7] = annex_type.to_owned();
     row[8] = annex.to_owned();
     row[9] = annex_name.to_owned();
-    row[18] = currency.to_owned();
-    row[19] = money(totals.debit);
-    row[20] = money(totals.credit);
-    row[21] = money(document_balance(totals)?);
+    row[18] = money(totals.mn.debit);
+    row[19] = money(totals.mn.credit);
+    row[20] = money(document_balance(&totals.mn)?);
+    row[21] = money(totals.us.debit);
+    row[22] = money(totals.us.credit);
+    row[23] = money(document_balance(&totals.us)?);
     Ok(row)
 }
 
