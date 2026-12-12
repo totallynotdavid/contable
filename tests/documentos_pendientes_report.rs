@@ -70,9 +70,12 @@ fn renders_document_and_annex_csv_reports() {
         concat!(
             "account,name,annex_type,annex,reference_annex,document_type,document_number,",
             "document_date,due_date,document_reference_2_type,document_reference_2_number,",
-            "document_reference_2_date,currency,debit,credit,balance,status\n",
-            "120101,Receivables,C,A2,,FA,INV-2,2024-01-20,2024-03-20,,,,US,10.50,0.00,10.50,pending\n",
-            "120101,Receivables,C,A1,,FA,INV-1,2024-01-10,2024-02-10,,,,MN,100.00,100.00,0.00,cancelled\n",
+            "document_reference_2_date,mn_debit,mn_credit,mn_balance,us_debit,us_credit,",
+            "us_balance,status\n",
+            "120101,Receivables,C,A2,,FA,INV-2,2024-01-20,2024-03-20,,,,50.00,0.00,50.00,",
+            "10.50,0.00,10.50,pending\n",
+            "120101,Receivables,C,A1,,FA,INV-1,2024-01-10,2024-02-10,,,,100.00,100.00,",
+            "0.00,0.00,0.00,0.00,cancelled\n",
         ),
     )
     .unwrap();
@@ -96,6 +99,8 @@ fn renders_document_and_annex_csv_reports() {
         "INV-2",
         "Pendiente",
         "Cancelado",
+        "MN Debe",
+        "US Debe",
         "10.50",
         "100.00",
     ] {
@@ -145,7 +150,7 @@ fn renders_an_empty_report_and_rejects_a_malformed_cutoff() {
     let pending_pdf = dir.join("pending.pdf");
     fs::write(
         &pending,
-        "account,name,annex_type,annex,reference_annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,currency,debit,credit,balance,status\n",
+        "account,name,annex_type,annex,reference_annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,mn_debit,mn_credit,mn_balance,us_debit,us_credit,us_balance,status\n",
     )
     .unwrap();
     let result = compile(
