@@ -1675,8 +1675,9 @@ unverified. The account map excludes deleted chart rows.
 [ctcpl510.rs](../src/contabilidad/ctcpl510.rs) maintains PLE 5.0 sales
 omissions and corrections in CSV. It derives the rectified period, calculates
 the total, and keeps status 8/9, voucher sequence, currency, and reference
-fields for the separate 14.1 text generator. The generator and exact legacy
-validation remain open.
+fields for the separate 14.1 text generator. An optional customer identity
+number supports additions without a matching monthly archive row; prior CSV
+files remain readable. Exact legacy validation remains open.
 [ctcpl530.rs](../src/contabilidad/ctcpl530.rs) maintains purchase PLE
 corrections with CSV CRUD operations. It derives the rectified period from the
 document date, accepts the reporting month explicitly, limits records to state
@@ -1798,17 +1799,17 @@ sales archive with CTCPL510 records for the declaration month. It preserves
 source rows, recovered document sort keys, combined date/subjournal/grand totals,
 and writes a CSV workpaper. Amount fields unavailable in either source stay
 blank in combined totals. [ctplec22.typ](../reports/ctplec22.typ) renders a
-readable review. The additions CSV does not carry customer identity numbers,
-so those report cells stay blank. Exact option labels, tax-field mapping, and
-printed parity remain unverified.
+readable review. Addition rows carry customer identity numbers when present in
+the CTCPL510 input. Exact option labels, tax-field mapping, and printed parity
+remain unverified.
 [ctcpl514.rs](../src/contabilidad/ctcpl514.rs) maps supported CTREGV11 monthly
 sales rows and CTCPL510 state-8/9 additions to the 35-field PLE 14.1 schema. It
-joins CUO and entry numbers from the shared voucher map; additions also require
-an exact CTREGV11 sequence and document match to supply the customer identity
-number. It maps taxable, export, and unaffected bases plus a taxable-base
-discount bounded by the taxable amount, and checks the stored total against
-those bases and mapped taxes. Base archive rows retain `PEN`/`USD`, use rate
-`1.000` for MN and the stored rate for US. CTCPL510 additions retain their
+joins CUO and entry numbers from the shared voucher map; additions use their
+explicit customer identity number or fall back to an exact CTREGV11 sequence
+and document match. It maps taxable, export, and unaffected bases plus a
+taxable-base discount bounded by the taxable amount, and checks the stored
+total against those bases and mapped taxes. Base archive rows retain `PEN`/`USD`,
+use rate `1.000` for MN and the stored rate for US. CTCPL510 additions retain their
 currency, with MN rates set to `1.000` and USD rates normalized from the stored
 value. It emits the official text file and a CSV review copy. Base archive rows
 support invoice type 01 and sales-receipt type 03 in MN or US when a DNI or RUC

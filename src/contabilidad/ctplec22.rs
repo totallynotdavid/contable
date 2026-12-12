@@ -454,6 +454,7 @@ fn read_additions(path: &Path, selection: &Selection<'_>) -> Result<Vec<Detail>,
         document_date: index("document_date")?,
         rectified_period: index("rectified_period")?,
         identity_type: index("identity_type")?,
+        identity_number: index("customer_identity_number")?,
         customer_name: index("customer_name")?,
         currency: index("currency")?,
         isc: index("isc")?,
@@ -502,7 +503,10 @@ fn read_additions(path: &Path, selection: &Selection<'_>) -> Result<Vec<Detail>,
                 .unwrap_or_default()
                 .to_owned(),
             identity_type: record.get(col.identity_type).unwrap_or_default().to_owned(),
-            identity_number: String::new(),
+            identity_number: record
+                .get(col.identity_number)
+                .unwrap_or_default()
+                .to_owned(),
             customer_name: record.get(col.customer_name).unwrap_or_default().to_owned(),
             transaction_currency: selection.currency.to_owned(),
             rectified_period: record
@@ -556,6 +560,7 @@ struct AdditionsColumns {
     document_date: usize,
     rectified_period: usize,
     identity_type: usize,
+    identity_number: usize,
     customer_name: usize,
     currency: usize,
     isc: usize,

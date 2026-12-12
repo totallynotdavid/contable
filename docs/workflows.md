@@ -2520,11 +2520,14 @@ period is derived from the document date. Credit and debit notes require all
 four reference-document fields. `total_amount` is calculated from ISC, exports,
 IGV, taxable base, other taxes, exempt sales, and unaffected sales; leave it
 blank in a new entry. `modificar` takes an entry CSV with the existing key;
-`eliminar` accepts the same key fields as `consultar`.
+`eliminar` accepts the same key fields as `consultar`. The optional
+`customer_identity_number` stores the customer's DNI or RUC for PLE export; use
+eight digits with identity type `1` or eleven digits with type `6`. Older
+30-column addition files remain readable, and new output adds this column.
 
-The native register marks each row partial. It keeps the legacy fields in CSV
-for the later PLE 14.1 generator, which is not implemented yet. Legacy field
-mapping and validation parity remain open.
+The native register marks each row partial and keeps the legacy fields in CSV
+for PLE 14.1 generation. Legacy field mapping and validation parity remain
+open.
 
 Maintain purchase corrections for the PLE 8.1 register with CTCPL530:
 
@@ -2954,10 +2957,10 @@ then document identity, identity type/number then document, and subjournal
 prefix/date/document. Date totals require order `2` and follow each date group.
 The report keeps source rows and combines date, subjournal, and grand totals
 across both sources. It does not convert amounts. Amount fields unavailable in
-either source stay blank in combined totals. The additions CSV has no customer
-identity-number field, so that report value is blank. The workpaper and Typst
-report mark parity partial; exact option labels, date rules, tax-field mapping,
-and printed parity remain unverified.
+either source stay blank in combined totals. Customer identity numbers from the
+optional CTCPL510 field appear on addition rows; older rows without that value
+stay blank. The workpaper and Typst report mark parity partial; exact option
+labels, date rules, tax-field mapping, and printed parity remain unverified.
 
 Generate the first supported subset of the PLE 14.1 sales-book file with
 CTCPL514:
@@ -3025,12 +3028,13 @@ selected-month CTCPL510 state-8 and state-9 records.
 MN additions use rate `1.000`; USD additions use the stored positive rate,
 normalized to the PLE `#.###` format. Rates that cannot be represented in that
 format are rejected.
-Those records use the rectified document period, the CUO and entry number from
-the voucher map, and the customer identity number from exactly one matching
-CTREGV11 voucher, sequence, and document. It rejects additions without that
-match. State 8/9 records must use a period before the report month, as required
-by the PLE 14.1 schema. Other document and tax categories and exact legacy field
-mapping remain unverified. The field layout follows the current
+Those records use the rectified document period and the CUO and entry number
+from the voucher map. The customer's identity number comes from
+`customer_identity_number` when supplied; otherwise it must come from exactly
+one matching CTREGV11 voucher, sequence, and document. State 8/9 records must
+use a period before the report month, as required by the PLE 14.1 schema. Other
+document and tax categories and exact legacy field mapping remain unverified.
+The field layout follows the current
 35-field schema from [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 SUNAT requires credit-note amounts to be negative and the original document to
 be referenced. Its [SUNAT guidance](https://emprender.sunat.gob.pe/node/151)
