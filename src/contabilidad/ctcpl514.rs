@@ -77,17 +77,29 @@ const SIMPLIFIED_HEADERS: [&str; 26] = [
     "state",
 ];
 
-pub fn emitir(
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Regimen {
+    General,
+    Rer,
+}
+
+struct VoucherReference {
+    operation_number: String,
+    entry_number: String,
+}
+
+pub(crate) fn emitir_con_regimen(
     sales_register: &Path,
     voucher_map: &Path,
     additions: &Path,
     month: &str,
     company_ruc: &str,
     output_dir: &Path,
+    regimen: Regimen,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(month, company_ruc)?;
-    let rows = period_records(sales_register, voucher_map, additions, month)?;
+    let rows = period_records(sales_register, voucher_map, additions, month, regimen)?;
     write_outputs(
         output_dir,
         month,
@@ -99,17 +111,18 @@ pub fn emitir(
     )
 }
 
-pub fn emitir_simplificado(
+pub(crate) fn emitir_simplificado_con_regimen(
     sales_register: &Path,
     voucher_map: &Path,
     additions: &Path,
     month: &str,
     company_ruc: &str,
     output_dir: &Path,
+    regimen: Regimen,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(month, company_ruc)?;
-    let source_rows = period_records(sales_register, voucher_map, additions, month)?;
+    let source_rows = period_records(sales_register, voucher_map, additions, month, regimen)?;
     let rows = source_rows
         .iter()
         .map(|row| simplified_record(row))
@@ -130,8 +143,9 @@ fn period_records(
     voucher_map: &Path,
     additions: &Path,
     month: &str,
+    regimen: Regimen,
 ) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
-    let references = ctple::load_voucher_references(&fs::read(voucher_map)?)?;
+    let references = load_voucher_references(voucher_map, regimen)?;
     let archive = ctregv12::leer(sales_register)?;
     let index = |name: &str| -> Result<usize, Box<dyn Error>> {
         ctregv12::indice(name).ok_or_else(|| format!("sales archive is missing {name}").into())
@@ -140,6 +154,7 @@ fn period_records(
     let archive_subjournal = index("VT_SUBDIA")?;
     let archive_voucher = index("VT_COMPRO")?;
     let archive_currency = index("VT_CODMON")?;
+    let archive_sequence = index("VT_CSECUE")?;
     let mut rows = Vec::<Vec<String>>::new();
     let mut unique_entries = HashSet::new();
 
@@ -167,15 +182,24 @@ fn period_records(
             row[archive_subjournal].clone(),
             row[archive_voucher].clone(),
         );
-        let reference = references.get(&key).ok_or_else(|| {
-            format!(
-                "sales archive row {} has no CUO and entry number mapping for {}/{}",
+        let reference = references.get(&key);
+        if regimen == Regimen::General && reference.is_none() {
+            return Err(format!(
+                "sales archive row {} has no voucher mapping for {}/{}",
                 row_number + 2,
                 key.0,
                 key.1
             )
-        })?;
-        let output = make_record(row, reference, month, row_number + 2)?;
+            .into());
+        }
+        let output = make_record(
+            row,
+            reference,
+            &row[archive_sequence],
+            month,
+            row_number + 2,
+            regimen,
+        )?;
         let record_key = (output[0].clone(), output[1].clone(), output[2].clone());
         if !unique_entries.insert(record_key) {
             return Err(format!(
@@ -187,7 +211,7 @@ fn period_records(
         rows.push(output);
     }
 
-    for (row, row_number) in additional_records(additions, month, &references, &archive)? {
+    for (row, row_number) in additional_records(additions, month, &references, &archive, regimen)? {
         let record_key = (row[0].clone(), row[1].clone(), row[2].clone());
         if !unique_entries.insert(record_key) {
             return Err(format!(
@@ -199,6 +223,84 @@ fn period_records(
     }
 
     Ok(rows)
+}
+
+fn load_voucher_references(
+    path: &Path,
+    regimen: Regimen,
+) -> Result<BTreeMap<(String, String), VoucherReference>, Box<dyn Error>> {
+    if regimen == Regimen::Rer && path == Path::new("-") {
+        return Ok(BTreeMap::new());
+    }
+    let data = fs::read(path)?;
+    if regimen == Regimen::General {
+        return Ok(ctple::load_voucher_references(&data)?
+            .into_iter()
+            .map(|(key, reference)| {
+                (
+                    key,
+                    VoucherReference {
+                        operation_number: reference.cuo,
+                        entry_number: reference.entry_number,
+                    },
+                )
+            })
+            .collect());
+    }
+
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let cuo = column(&headers, "cuo")?;
+    let entry_number = headers.iter().position(|header| header == "entry_number");
+    let mut references = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        let get = |index: usize, name: &str| {
+            row.get(index)
+                .ok_or_else(|| format!("voucher mapping row {row_number} is missing {name}"))
+        };
+        let key = (
+            get(subjournal, "subjournal")?.to_owned(),
+            get(voucher, "voucher")?.to_owned(),
+        );
+        if key.0.trim().is_empty() || key.1.trim().is_empty() {
+            return Err(format!("voucher mapping row {row_number} has no key").into());
+        }
+        let cuo_value = get(cuo, "cuo")?.to_owned();
+        if cuo_value.chars().count() > 40 || cuo_value.contains('&') {
+            return Err(format!(
+                "voucher mapping row {row_number} has an invalid CUO or monthly number"
+            )
+            .into());
+        }
+        let entry_value = entry_number
+            .and_then(|index| row.get(index))
+            .unwrap_or_default()
+            .to_owned();
+        if references
+            .insert(
+                key,
+                VoucherReference {
+                    operation_number: cuo_value,
+                    entry_number: entry_value,
+                },
+            )
+            .is_some()
+        {
+            return Err(format!("voucher mapping row {row_number} duplicates a key").into());
+        }
+    }
+    Ok(references)
+}
+
+fn is_ple_correction_entry_number(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    (2..=10).contains(&bytes.len())
+        && matches!(bytes.first(), Some(b'A' | b'M' | b'C'))
+        && bytes[1..].iter().all(u8::is_ascii_alphanumeric)
 }
 
 fn write_outputs(
@@ -326,8 +428,9 @@ fn validate_selection(month: &str, company_ruc: &str) -> Result<(), Box<dyn Erro
 fn additional_records(
     path: &Path,
     month: &str,
-    references: &BTreeMap<(String, String), ctple::VoucherReference>,
+    references: &BTreeMap<(String, String), VoucherReference>,
     archive: &[Vec<String>],
+    regimen: Regimen,
 ) -> Result<Vec<(Vec<String>, usize)>, Box<dyn Error>> {
     if path == Path::new("-") {
         return Err("provide SALES_ADDITIONS.csv so the selected period can be checked".into());
@@ -375,7 +478,7 @@ fn additional_records(
         );
         let reference = references.get(&key).ok_or_else(|| {
             format!(
-                "CTCPL510 row {row_number} has no CUO and entry number mapping for {}/{}",
+                "CTCPL510 row {row_number} has no voucher mapping for {}/{}",
                 key.0, key.1
             )
         })?;
@@ -442,6 +545,7 @@ fn additional_records(
             reference,
             month,
             row_number,
+            regimen,
         )?;
         output.push((row, row_number));
     }
@@ -452,9 +556,10 @@ fn make_addition_record(
     source: &csv::StringRecord,
     headers: &csv::StringRecord,
     identity_number: &str,
-    reference: &ctple::VoucherReference,
+    reference: &VoucherReference,
     month: &str,
     row_number: usize,
+    regimen: Regimen,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let index = |name: &str| -> Result<usize, Box<dyn Error>> { Ok(column(headers, name)?) };
     let get = |name: &str| -> Result<&str, Box<dyn Error>> {
@@ -471,8 +576,7 @@ fn make_addition_record(
 
     let mut record = vec![String::new(); HEADERS.len()];
     record[0] = format!("{}00", rectified_period.replace('-', ""));
-    record[1] = reference.cuo.clone();
-    record[2] = reference.entry_number.clone();
+    record[34] = get("state")?.to_owned();
     record[3] = ddmmyyyy(get("document_date")?)?;
     record[4] = optional_ddmmyyyy(get("due_date")?)?;
     record[5] = get("document_type")?.to_owned();
@@ -510,7 +614,8 @@ fn make_addition_record(
     record[28] = get("reference_type")?.to_owned();
     record[29] = get("reference_series")?.to_owned();
     record[30] = get("reference_number")?.to_owned();
-    record[34] = get("state")?.to_owned();
+    assign_voucher_reference(&mut record, reference, regimen)
+        .map_err(|error| format!("CTCPL510 row {row_number}: {error}"))?;
     validate_record(&record).map_err(|error| format!("CTCPL510 row {row_number}: {error}"))?;
     Ok(record)
 }
@@ -553,9 +658,11 @@ fn ple_exchange_rate(value: &str) -> Result<String, Box<dyn Error>> {
 
 fn make_record(
     source: &[String],
-    reference: &ctple::VoucherReference,
+    reference: Option<&VoucherReference>,
+    archive_sequence: &str,
     month: &str,
     row_number: usize,
+    regimen: Regimen,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let get = |name: &str| -> Result<&str, Box<dyn Error>> {
         let index =
@@ -632,17 +739,6 @@ fn make_record(
     };
     if get("VT_NOMBRE")?.trim().is_empty() {
         return Err(fail("customer name is required".into()));
-    }
-    if !reference.cuo.is_empty() && reference.cuo.contains('&') {
-        return Err(fail("CUO cannot contain '&'".into()));
-    }
-    if !matches!(
-        reference.entry_number.as_bytes().first(),
-        Some(b'A' | b'M' | b'C')
-    ) {
-        return Err(fail(
-            "mapped entry number must begin with A, M, or C".into(),
-        ));
     }
     for field in ["VT_MNIGVR", "VT_MNBAIMR"] {
         if parse_amount(get(field)?, field)? != 0 {
@@ -765,8 +861,18 @@ fn make_record(
 
     let mut record = vec![String::new(); HEADERS.len()];
     record[0] = format!("{}00", month.replace('-', ""));
-    record[1] = reference.cuo.clone();
-    record[2] = reference.entry_number.clone();
+    record[34] = "1".into();
+    match regimen {
+        Regimen::General => {
+            let reference =
+                reference.ok_or_else(|| fail("voucher reference mapping is missing".into()))?;
+            assign_voucher_reference(&mut record, reference, regimen).map_err(fail)?;
+        }
+        Regimen::Rer => {
+            record[1] = archive_rer_monthly_number(archive_sequence).map_err(fail)?;
+            record[2] = "M-RER".into();
+        }
+    }
     record[3] = ddmmyyyy(document_date)?;
     record[4] = optional_ddmmyyyy(get("VT_FECVEN")?)?;
     record[5] = document_type.to_owned();
@@ -806,9 +912,60 @@ fn make_record(
     record[24] = money(total);
     record[25] = currency_code(currency)?.to_owned();
     record[26] = exchange_rate;
-    record[34] = "1".into();
     validate_record(&record).map_err(fail)?;
     Ok(record)
+}
+
+fn assign_voucher_reference(
+    record: &mut [String],
+    reference: &VoucherReference,
+    regimen: Regimen,
+) -> Result<(), String> {
+    match regimen {
+        Regimen::General => {
+            if reference.operation_number.contains('&') {
+                return Err("CUO cannot contain '&'".into());
+            }
+            if !is_ple_correction_entry_number(&reference.entry_number) {
+                return Err("mapped entry number must begin with A, M, or C".into());
+            }
+            record[1] = reference.operation_number.clone();
+            record[2] = reference.entry_number.clone();
+        }
+        Regimen::Rer => match record[34].as_str() {
+            "8" | "9" => {
+                record[1] = mapped_rer_monthly_number(&reference.operation_number)?;
+                record[2] = "M-RER".into();
+            }
+            _ => return Err("RER output supports only state 1, 8, or 9 rows".into()),
+        },
+    }
+    Ok(())
+}
+
+fn archive_rer_monthly_number(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() || value.bytes().all(|byte| byte == b'0') {
+        return Ok("1".into());
+    }
+    validate_rer_monthly_number(value, "VT_CSECUE")
+}
+
+fn mapped_rer_monthly_number(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() || value.bytes().all(|byte| byte == b'0') {
+        return Err("RER state 8/9 rows require the omitted-period monthly number in cuo".into());
+    }
+    validate_rer_monthly_number(value, "RER monthly number")
+}
+
+fn validate_rer_monthly_number(value: &str, label: &str) -> Result<String, String> {
+    if value.len() > 40 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!(
+            "{label} must be a numeric monthly number of at most 40 digits"
+        ));
+    }
+    Ok(value.to_owned())
 }
 
 fn parse_amount(value: &str, label: &str) -> Result<i128, Box<dyn Error>> {

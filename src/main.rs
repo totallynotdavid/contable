@@ -3345,16 +3345,17 @@ fn emitir_registro_ventas(
 }
 
 fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 8 {
-        return Err("usage: contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR".into());
+    if !matches!(args.len(), 8 | 9) {
+        return Err("usage: contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]".into());
     }
-    contabilidad::ctcpl514::emitir(
+    contabilidad::ctcpl514::emitir_con_regimen(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
         &args[5].to_string_lossy(),
         &args[6].to_string_lossy(),
         Path::new(&args[7]),
+        parse_ctcpl514_regimen(args)?,
         io::stdout().lock(),
     )
 }
@@ -3362,18 +3363,33 @@ fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 fn emitir_ctcpl514_simplificado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 8 {
-        return Err("usage: contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR".into());
+    if !matches!(args.len(), 8 | 9) {
+        return Err("usage: contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]".into());
     }
-    contabilidad::ctcpl514::emitir_simplificado(
+    contabilidad::ctcpl514::emitir_simplificado_con_regimen(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
         &args[5].to_string_lossy(),
         &args[6].to_string_lossy(),
         Path::new(&args[7]),
+        parse_ctcpl514_regimen(args)?,
         io::stdout().lock(),
     )
+}
+
+fn parse_ctcpl514_regimen(
+    args: &[std::ffi::OsString],
+) -> Result<contabilidad::ctcpl514::Regimen, Box<dyn std::error::Error>> {
+    match args
+        .get(8)
+        .map(|value| value.to_string_lossy().into_owned())
+        .as_deref()
+    {
+        None | Some("GENERAL") => Ok(contabilidad::ctcpl514::Regimen::General),
+        Some("RER") => Ok(contabilidad::ctcpl514::Regimen::Rer),
+        Some(_) => Err("regime must be GENERAL or RER".into()),
+    }
 }
 
 fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -10980,10 +10996,10 @@ fn main() {
         eprintln!("       {CTPDB04_USAGE}");
         eprintln!("       contable reportes historial DIRECTORY");
         eprintln!(
-            "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
+            "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
-            "       contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR"
+            "       contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
