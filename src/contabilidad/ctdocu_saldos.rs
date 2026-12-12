@@ -74,8 +74,30 @@ pub(crate) fn load_for_ctcobr80(
         annexes_path,
         None,
         None,
+        None,
         account_start,
         account_end,
+        false,
+    )
+}
+
+pub(crate) fn load_for_ctdocu19(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    annex_type: &str,
+    annex: &str,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
+    load_rows(
+        balances_path,
+        accounts_path,
+        annexes_path,
+        Some("3"),
+        Some(annex_type),
+        Some((annex_type, annex)),
+        None,
+        None,
+        true,
     )
 }
 
@@ -95,8 +117,10 @@ fn load_filtered(
         annexes_path,
         level,
         selected_annex_type,
+        None,
         Some(account_start),
         Some(account_end),
+        false,
     )
 }
 
@@ -123,8 +147,10 @@ fn load_rows(
     annexes_path: &Path,
     level: Option<&str>,
     selected_annex_type: Option<&str>,
+    selected_annex: Option<(&str, &str)>,
     account_start: Option<&str>,
     account_end: Option<&str>,
+    include_zero: bool,
 ) -> Result<Vec<Balance>, Box<dyn Error>> {
     let account_data = fs::read(accounts_path)?;
     let account_names = load_account_names(&account_data)?;
@@ -191,6 +217,11 @@ fn load_rows(
         if selected_annex_type.is_some_and(|selected| annex_type != selected) {
             continue;
         }
+        if selected_annex.is_some_and(|(selected_type, selected_code)| {
+            annex_type != selected_type || annex_code != selected_code
+        }) {
+            continue;
+        }
         let annex_name = annex_identities
             .get(&(annex_type.to_owned(), annex_code.to_owned()))
             .map(|identity| identity.name.as_str())
@@ -208,7 +239,8 @@ fn load_rows(
             mn_prior: amount(&row[mn_prior], source_row, "MN prior")?,
             mn_current: amount(&row[mn_current], source_row, "MN current")?,
         };
-        if balance.usd_prior != 0
+        if include_zero
+            || balance.usd_prior != 0
             || balance.usd_current != 0
             || balance.mn_prior != 0
             || balance.mn_current != 0
