@@ -60,7 +60,9 @@ fn regularization_voucher_keeps_fixed_destinations_for_monthly_consolidation() {
             "120101,Receivable,A,1,MN,120201,120202\n",
             "120201,Debit destination,A,1,MN,,\n",
             "120202,Credit destination,A,1,MN,,\n",
-            "676101,Exchange loss,G,1,MN,,\n",
+            "676101,Exchange loss,G,1,MN,676201,676202\n",
+            "676201,Loss debit destination,G,1,MN,,\n",
+            "676202,Loss credit destination,G,1,MN,,\n",
             "776101,Exchange gain,G,1,MN,,\n",
         ),
     )
@@ -166,7 +168,7 @@ fn regularization_voucher_keeps_fixed_destinations_for_monthly_consolidation() {
         .iter()
         .filter(|row| row.get(field("automatic_origin")) == Some("fixed_destination"))
         .collect::<Vec<_>>();
-    assert_eq!(generated_rows.len(), 2);
+    assert_eq!(generated_rows.len(), 4);
     assert!(generated_rows.iter().any(|row| {
         row.get(field("sequence")) == Some("8000")
             && row.get(field("account")) == Some("120201")
@@ -178,6 +180,20 @@ fn regularization_voucher_keeps_fixed_destinations_for_monthly_consolidation() {
         row.get(field("sequence")) == Some("8001")
             && row.get(field("account")) == Some("120202")
             && row.get(field("side")) == Some("D")
+            && row.get(field("currency")) == Some("US")
+            && row.get(field("amount")) == Some("10.00")
+    }));
+    assert!(generated_rows.iter().any(|row| {
+        row.get(field("sequence")) == Some("8002")
+            && row.get(field("account")) == Some("676201")
+            && row.get(field("side")) == Some("D")
+            && row.get(field("currency")) == Some("US")
+            && row.get(field("amount")) == Some("10.00")
+    }));
+    assert!(generated_rows.iter().any(|row| {
+        row.get(field("sequence")) == Some("8003")
+            && row.get(field("account")) == Some("676202")
+            && row.get(field("side")) == Some("H")
             && row.get(field("currency")) == Some("US")
             && row.get(field("amount")) == Some("10.00")
     }));
