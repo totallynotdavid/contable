@@ -6271,6 +6271,10 @@ layout and output parity with CONCAR remain unverified.
 
 ## Run monthly consolidation
 
+The legacy `ctcons01` command exposes `previo`, `definitivo`, and `ejecutar`.
+The legacy `ctcons02 reabrir` command reopens a month. Both route to the same
+CSV workflow shown here.
+
 Check the prerequisites for monthly consolidation:
 
 ```sh
