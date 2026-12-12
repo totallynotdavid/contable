@@ -16,6 +16,13 @@ const REPORT_HEADERS: [&str; 7] = [
     "source_account",
     "source_name",
 ];
+const UPDATE_HEADERS: [&str; 5] = [
+    "parameter_group",
+    "record_key",
+    "parameter_field",
+    "source_account",
+    "target_account",
+];
 const PARAMETER_GROUPS: [&str; 13] = [
     "purchases_53",
     "sales_56",
@@ -87,6 +94,53 @@ pub fn revisar(
         ])?;
     }
     writer.flush()?;
+    Ok(())
+}
+
+pub fn actualizar(
+    references_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let source_data = fs::read(source_accounts_path)?;
+    let target_data = fs::read(target_accounts_path)?;
+    let source_accounts = plan_de_cuentas::load_account_settings(&source_data)?;
+    let target_accounts = plan_de_cuentas::load_account_settings(&target_data)?;
+    let source_names = plan_de_cuentas::load_active_account_names(&source_data)?;
+    let equivalences =
+        ctutil22::load_equivalences(equivalences_path, &source_accounts, &target_accounts)?;
+    let references = read_references(references_path)?;
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(UPDATE_HEADERS)?;
+    for (index, reference) in references.iter().enumerate() {
+        if !source_names.contains_key(&reference.account) {
+            return Err(format!(
+                "reference row {}: source account {} is not active in the source chart",
+                index + 2,
+                reference.account
+            )
+            .into());
+        }
+        let target = equivalences.get(&reference.account).ok_or_else(|| {
+            format!(
+                "reference row {}: source account {} has no equivalence",
+                index + 2,
+                reference.account
+            )
+        })?;
+        writer.write_record([
+            reference.group.as_str(),
+            reference.record_key.as_str(),
+            reference.field.as_str(),
+            reference.account.as_str(),
+            target.as_str(),
+        ])?;
+    }
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
     Ok(())
 }
 
