@@ -497,10 +497,12 @@ periods; function and nature results accept annual or monthly periods. Account
 mode reads account codes. Rubric mode reads primary Table 10, 11, or 13 codes.
 The report shows cumulative signed balances for Balance General and signed
 period movements for function or nature. `thousands` scales displayed values;
-`line` and `bar` choose a sparkline or relative bar view. The manual's pie and
-3D options and interactive simulations are not implemented. Account signs,
-opening treatment, period formulas, and visual parity remain unverified against
-populated CONCAR output.
+`line`, `bar`, and `pie` choose a sparkline, relative bar view, or one circular
+chart per period. Each pie uses absolute values for slice proportions and keeps
+the signed amount in its legend; this native treatment of negative amounts has
+not been compared with CONCAR. The manual's 3D options and interactive
+simulations are not implemented. Account signs, opening treatment, period
+formulas, and visual parity remain unverified against populated CONCAR output.
 
 Prepare the year-to-month area income-and-expense workpaper:
 
