@@ -49,9 +49,10 @@ pub fn emitir(
             .map(String::as_str)
             .unwrap_or_default();
         let record_type = match sunat_type {
-            "07" | "08" => "credit-debit-note",
+            "07" => "credit-note",
+            "08" => "debit-note",
             "" => "unclassified",
-            _ => "invoice",
+            _ => "purchase-document",
         };
         writer.write_record([
             record_type,
