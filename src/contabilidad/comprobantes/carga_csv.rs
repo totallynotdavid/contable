@@ -17,7 +17,7 @@ use std::{
     path::Path,
 };
 
-const INPUT_HEADERS: [&str; 40] = [
+pub(crate) const INPUT_HEADERS: [&str; 40] = [
     "subjournal",
     "voucher",
     "date",
@@ -192,7 +192,8 @@ pub fn validar(
     numbering: Numbering,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let batch = build(sources, numbering)?;
+    let input = fs::read(sources.input)?;
+    let batch = build(sources, numbering, &input, &[])?;
     write_summary(&batch.assignments, &mut out)
 }
 
@@ -200,9 +201,42 @@ pub fn importar(
     sources: Sources<'_>,
     numbering: Numbering,
     outputs: Outputs<'_>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let input = fs::read(sources.input)?;
+    let batch = build(sources, numbering, &input, &[])?;
+    write_import(batch, numbering, outputs, out)
+}
+
+pub(crate) fn validar_desde_entrada(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let batch = build(sources, numbering)?;
+    let batch = build(sources, numbering, input, additional_inputs)?;
+    write_summary(&batch.assignments, &mut out)
+}
+
+pub(crate) fn importar_desde_entrada(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    outputs: Outputs<'_>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let batch = build(sources, numbering, input, additional_inputs)?;
+    write_import(batch, numbering, outputs, out)
+}
+
+fn write_import(
+    batch: Batch,
+    numbering: Numbering,
+    outputs: Outputs<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     if outputs.journal.as_os_str() == "-" || outputs.states.as_os_str() == "-" {
         return Err("journal and state outputs must be file paths, not -".into());
     }
@@ -229,7 +263,12 @@ pub fn importar(
     write_summary(&batch.assignments, &mut out)
 }
 
-fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Error>> {
+fn build(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+) -> Result<Batch, Box<dyn Error>> {
     if numbering == Numbering::Preserve && sources.numbering.is_some() {
         return Err("preserved numbering uses - and does not read a numbering file".into());
     }
@@ -265,7 +304,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     } else {
         None
     };
-    let groups = read_groups(&fs::read(sources.input)?)?;
+    let groups = read_groups(input)?;
     let mut document_references = document_reference_index(&journal)?;
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
@@ -323,7 +362,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
             lines: group.rows.len(),
         });
     }
-    let inputs = [
+    let mut inputs: Vec<_> = [
         Some(sources.periods),
         Some(sources.states),
         Some(sources.journal),
@@ -342,6 +381,11 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     .flatten()
     .map(|path| path.to_string_lossy().into_owned())
     .collect();
+    inputs.extend(
+        additional_inputs
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned()),
+    );
     Ok(Batch {
         journal,
         states,

@@ -5375,6 +5375,42 @@ The native ledger currently supports only MN and US even if Table 03 defines
 additional currencies. Legacy import ordering and exact legacy validation
 parity remain open.
 
+Import external voucher files with CTMOVI32 after exporting their DBF tables to
+CSV:
+
+```sh
+contable export cp1252 /data/CC000224.DBF > CC000224.csv
+contable export cp1252 /data/CD000224.DBF > CD000224.csv
+contable ctmovi32 validar 2024 CC000224.csv CD000224.csv periods.csv states.csv \
+  journal.csv accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv buy
+contable ctmovi32 importar 2024 CC000224.csv CD000224.csv periods.csv states.csv \
+  journal.csv accounts.csv subjournals.csv rates.csv journal-new.csv \
+  states-new.csv centers.csv annexes.csv document-types.csv areas.csv \
+  general-tables.csv buy
+```
+
+The normalized CC CSV uses the external-interface header fields `CSUBDIA`,
+`CCOMPRO`, `CFECCOM`, `CCODMON`, `CSITUA`, `CTIPCAM`, `CGLOSA`, `CTOTAL`,
+`CTIPO`, `CFLAG`, `CFECCAM`, `CORIG`, `CFORM`, `CTIPCOM`, and `CEXTOR`. The CD
+CSV uses `DSUBDIA`, `DCOMPRO`, `DSECUE`, `DFECCOM`, `DCUENTA`, `DCODANE`,
+`DCENCOS`, `DCODMON`, `DDH`, `DIMPORT`, `DTIPDOC`, `DNUMDOC`, `DFECDOC`,
+`DFECVEN`, `DAREA`, `DFLAG`, and `DXGLOSA`. CC has one row per voucher and CD
+has one row per detail. The command joins `CSUBDIA`/`CCOMPRO` to
+`DSUBDIA`/`DCOMPRO`, orders details by `DSECUE`, and converts legacy `AAMMDD`
+dates to ISO dates using the supplied four-digit exercise. Each nonempty date
+must match that exercise. It validates the complete import through the voucher
+batch path before writing new journal and state CSVs. Imported vouchers remain
+pending; source `CSITUA=F` is not supported yet.
+
+The importer rejects nonempty `CORIG`, `CFORM`, or `CTIPCOM` because the native
+voucher model has no corresponding fields, and it rejects extorned vouchers.
+`buy` or `sell` selects the rate side for every converted `CTIPO=F` voucher in
+the batch; split a batch when its vouchers need different sides. Other `CTIPO`
+values use the shared M/V/C conversion rules. `CTOTAL` must be numeric, but the
+importer does not compare it with detail totals. Exact legacy import behavior
+and parity with populated CC/CD files remain open.
+
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
 
