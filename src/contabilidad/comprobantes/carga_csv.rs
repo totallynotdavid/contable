@@ -815,6 +815,24 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
     Ok(groups)
 }
 
+pub(crate) fn validar_ejercicio(input: &Path, year: &str) -> Result<(), Box<dyn Error>> {
+    let groups = read_groups(&fs::read(input)?)?;
+    let year_prefix = format!("{year}-");
+    for group in groups {
+        if group.first[2].is_empty() {
+            return Err(format!("row {}: voucher date is required", group.first_line).into());
+        }
+        if !group.first[2].starts_with(&year_prefix) {
+            return Err(format!(
+                "row {}: voucher date {} does not match exercise year {year}",
+                group.first_line, group.first[2]
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
 fn normalize_optional_date(
     value: &str,
     row: usize,

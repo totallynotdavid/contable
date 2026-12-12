@@ -5606,13 +5606,19 @@ contable tablas-generales emitir CTG.csv > general-tables.csv
 contable ctmovi35 carga-csv validar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
   centers.csv annexes.csv document-types.csv areas.csv general-tables.csv \
-  bank-accounts.csv bank-subjournals.csv
+  bank-accounts.csv bank-subjournals.csv --exercise-year 2025
 contable ctmovi35 carga-csv importar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
   journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv bank-accounts.csv \
-  bank-subjournals.csv
+  bank-subjournals.csv --exercise-year 2025
 ```
+
+The recovered CTMOVI35 validator rejects voucher dates outside the selected
+accounting exercise (`decompiled.vb:926635, 926724`). Pass
+`--exercise-year YYYY` to apply that check to every voucher in the batch. The
+CSV command does not read the company session's selected exercise, so this
+native selector must be supplied explicitly when matching that workflow.
 
 The exported header follows the manual's columns B–AK and includes fields in
 the recovered CTMOVI35 template: `conversion_rate_selection`,
