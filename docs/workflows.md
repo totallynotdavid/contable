@@ -2961,6 +2961,23 @@ amounts without conversion; if a currency is absent from any row, its detail
 amounts and totals remain blank. The exact columns, totals, and printed layout
 remain partial.
 
+Emit the Libro de Ventas IVA workpaper with CTREGV19:
+
+```sh
+contable ctregv19 sales-register.csv 2025-03 MN 2 S S \
+  "Example Company" > libro-iva.csv
+typst compile --root / --input data=libro-iva.csv \
+  reports/ctregv19.typ libro-iva.pdf
+```
+
+Choose currency `MN` or `US`, one of the five recovered sort keys, and whether
+to total by document date. Date totals require order `2`; the UTC emission
+timestamp is optional. `sales-register.csv` is the 57-column CTREGV12 export
+for the selected month. The workpaper reuses CTREGV13's archive fields because
+manual §12.14.1 lists this report without describing its source columns or
+layout. The manual says the §12.14 reports are not for use in Peru. CTREGV19's
+selection, columns, calculations, and printed layout remain unverified.
+
 Emit the small-format export sales register with CTREGV20:
 
 ```sh
