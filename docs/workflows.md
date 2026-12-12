@@ -5661,6 +5661,11 @@ error 59 (`decompiled.vb:926685`).
 Primary and secondary document numbers are limited to 20 characters, matching
 recovered CTMOVI35 errors 51, 68, and 103 (`decompiled.vb:926677,
 926694, 926729`).
+The importer also enforces the recovered field widths for annex codes,
+cost-center codes, document types, area codes, payment methods, and tax-rate
+codes. Table 28 tax-rate codes allow up to 5 characters; Table 29 codes allow
+up to 2 (`decompiled.vb:926669, 926672, 926675, 926684, 926688, 926690,
+926692, 926707–926708`).
 
 `validar` processes every voucher in memory and prints the proposed numbering.
 `importar` repeats validation and writes new journal and state files only after
