@@ -1766,6 +1766,9 @@ populated legacy comparisons, and exact output parity remain open.
 [ctregv12.rs](../src/contabilidad/ctregv12.rs) consults, searches, and modifies
 this CSV archive. The recovered `VT_*` field declarations and document key are
 type, series, and number; edit parity remains unverified.
+[ctregv14.rs](../src/contabilidad/ctregv14.rs) maps the recovered consultation
+and modification modes to the CTREGV12 archive functions under the legacy
+module name.
 [ctregv13.rs](../src/contabilidad/ctregv13.rs) prepares the 14.1 sales-register
 workpaper from that monthly CSV and supports the recovered five sort keys,
 document-date totals, subjournal summary, and selected currency.
