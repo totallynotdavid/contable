@@ -147,10 +147,18 @@ fn validate_import(import: &Row) -> Result<(), Box<dyn Error>> {
 fn read_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
     let mut reader = Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(ctmovi09::DETAIL_HEADERS) {
+    let legacy = headers.iter().eq(ctmovi09::DETAIL_HEADERS.iter().copied());
+    let extended = headers.iter().eq(ctmovi09::DETAIL_HEADERS
+        .iter()
+        .chain(ctmovi09::DETAIL_TAX_FIELDS.iter())
+        .copied());
+    if !legacy && !extended {
+        let mut extended_headers = ctmovi09::DETAIL_HEADERS.to_vec();
+        extended_headers.extend(ctmovi09::DETAIL_TAX_FIELDS);
         return Err(format!(
-            "purchase detail columns must be {}",
-            ctmovi09::DETAIL_HEADERS.join(",")
+            "purchase detail columns must be {} or {}",
+            ctmovi09::DETAIL_HEADERS.join(","),
+            extended_headers.join(",")
         )
         .into());
     }
@@ -169,7 +177,16 @@ fn read_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
             Ok(headers
                 .iter()
                 .zip(row.iter())
-                .map(|(field, value)| (field.to_owned(), value.trim().to_owned()))
+                .map(|(field, value)| {
+                    (
+                        field.to_owned(),
+                        if value == "-" {
+                            String::new()
+                        } else {
+                            value.trim().to_owned()
+                        },
+                    )
+                })
                 .collect())
         })
         .collect()

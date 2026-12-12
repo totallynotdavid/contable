@@ -950,12 +950,16 @@ fn make_line(
             "2" => "29",
             _ => return Err(format!("invalid tax rate type for account {account_code}").into()),
         };
-        let codes = general_table_codes
-            .and_then(|tables| tables.get(table))
-            .ok_or_else(|| {
-                format!("tax rate codes require a general-tables CSV containing Table {table}")
-            })?;
-        if !codes.contains(value) {
+        let tables = general_table_codes.ok_or_else(|| {
+            format!("tax rate codes require a general-tables CSV containing Table {table}")
+        })?;
+        if !tables.has_table(table) {
+            return Err(format!(
+                "tax rate codes require a general-tables CSV containing Table {table}"
+            )
+            .into());
+        }
+        if !tables.contains(table, value) {
             return Err(format!("unknown Table {table} tax rate {value}").into());
         }
         set_required(columns, &mut row, "tax_rate_type", value)?;
@@ -1313,9 +1317,7 @@ fn validate_header_tax_rate_code(
     let tables = general_table_codes.ok_or(
         "sales tax-rate codes require a general-tables CSV containing Table 28 or Table 29",
     )?;
-    if !tables.get("28").is_some_and(|codes| codes.contains(code))
-        && !tables.get("29").is_some_and(|codes| codes.contains(code))
-    {
+    if !tables.contains("28", code) && !tables.contains("29", code) {
         return Err(format!("unknown Table 28 or Table 29 tax rate {code}").into());
     }
     Ok(())

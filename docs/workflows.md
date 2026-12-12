@@ -1044,8 +1044,8 @@ date,voucher,payable_account,subjournal,provider,ruc,provider_name,document_type
 The detail CSV can contain multiple expense or asset lines:
 
 ```csv
-account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
-630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Suministros de oficina
+account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo,account_tax_rate,account_tax_base
+630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Suministros de oficina,-,-
 ```
 
 The 32-column header accepts an optional `detail_memo` column after `memo`.
@@ -1105,14 +1105,20 @@ The generator stores RUC, supplier name, document dates, tax amounts, rate, and
 deduction fields in the `purchase_*` journal columns added by
 `preparar-journal`. It copies
 `account_tax_rate_type` to `tax_rate_type` for a detail account whose chart
-setting requires a rate selection. When a rate code is supplied, the generator
-checks it against the exported Table 28/29 catalog. A detail code must match
-the table selected by the chart account's `tax_rate_type`; the header code must
-appear in either table. The entered numeric rate is not compared with the
-table description. The generator does not calculate IGV or detraction from a
-rate. Pass the catalog after the optional conversion-rate file; use
-`-` when conversion rates are not needed. The catalog is optional when the
-header and detail contain no tax-rate codes.
+setting requires a rate selection. Append `account_tax_rate,account_tax_base`
+to the detail header to store the selected rate and base on that journal line.
+The selected rate code must exist in the Table 28 or 29 chosen by the chart
+account's setting. For Table 29, an omitted rate comes from characters 56–60
+of the catalog description, as specified by manual §4.3. For Table 28, the
+manual does not define the rate's storage format, so provide
+`account_tax_rate`. A selected rate code requires `account_tax_base`. The
+generator stores these values; it does not calculate IGV, detraction, or
+perception amounts from them. An explicit `account_tax_rate` is retained
+without comparison to the table value. Purchase-header `tax_rate` and
+`tax_base` supply the rate and base for generated lines whose accounts require
+them, and remain in purchase metadata. Pass the catalog after the optional
+conversion-rate file; use `-` when conversion rates are not needed. The catalog
+is optional when the header and detail contain no tax-rate codes.
 It checks cost-center and area codes against `centers.csv` and
 `areas.csv`. Voucher registration checks annexes, document references, and
 cost-center requirements again. For conversion, append
@@ -1185,7 +1191,8 @@ The order-line file starts with `warehouse`, `receipt_type`,
 `receipt_number`, `item`, `inventory_code`, `description`, `quantity`,
 `unit_price`, and `currency`. It then uses the purchase-detail columns in
 [`DETAIL_HEADERS`](../src/contabilidad/ctmovi09.rs:85), including `account`,
-`side`, and `amount`.
+`side`, and `amount`. Append `account_tax_rate,account_tax_base` when a selected
+line account uses Tasa 1 or Tasa 2.
 
 `amount` maps C6VALTOT. The `account` and `side` columns carry the resolved
 purchase-account mapping. The generator requires the order provider and
@@ -1264,6 +1271,10 @@ The warehouse export has these columns; it contains one row per valued PE item:
 entry_part,entry_date,entry_item,provider,account,side,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
 PE-000014,2025-01-12,001,P001,630101,D,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Insumos
 ```
+
+Append `account_tax_rate,account_tax_base` after `memo` when an account uses
+Tasa 1 or Tasa 2. The purchase generator applies the same Table 28/29 rate
+rules described in [Generate a purchase voucher](#generate-a-purchase-voucher).
 
 Use ISO dates. The command includes selected PE rows whose supplier matches the
 purchase header and whose entry date falls within the inclusive range. Each PE

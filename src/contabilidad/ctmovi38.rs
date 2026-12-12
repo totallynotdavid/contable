@@ -191,7 +191,35 @@ fn read_selection(path: &Path) -> Result<Vec<String>, Box<dyn Error>> {
 }
 
 fn read_parts(path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
-    read_records(path, &PART_HEADERS, "warehouse entry parts")
+    let mut extended_headers = PART_HEADERS.to_vec();
+    extended_headers.extend(ctmovi09::DETAIL_TAX_FIELDS);
+    let mut reader = Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy = headers.iter().eq(PART_HEADERS.iter().copied());
+    let extended = headers.iter().eq(extended_headers.iter().copied());
+    if !legacy && !extended {
+        return Err(format!(
+            "warehouse entry parts columns must be {} or {}",
+            PART_HEADERS.join(","),
+            extended_headers.join(",")
+        )
+        .into());
+    }
+    reader
+        .records()
+        .enumerate()
+        .map(|(index, result)| {
+            let record = result?;
+            if record.len() != headers.len() {
+                return Err(format!(
+                    "warehouse entry parts row {} has a different number of columns than its header",
+                    index + 2
+                )
+                .into());
+            }
+            Ok(record.iter().map(clean).collect())
+        })
+        .collect()
 }
 
 fn select_parts(
@@ -206,6 +234,17 @@ fn select_parts(
     let mut item_keys = HashSet::new();
     let mut parts_with_items = HashSet::new();
     let mut lines = Vec::new();
+    let detail_fields = if rows.first().is_some_and(|values| {
+        values.len() == PART_HEADERS.len() + ctmovi09::DETAIL_TAX_FIELDS.len()
+    }) {
+        ctmovi09::DETAIL_HEADERS
+            .iter()
+            .chain(ctmovi09::DETAIL_TAX_FIELDS.iter())
+            .copied()
+            .collect::<Vec<_>>()
+    } else {
+        ctmovi09::DETAIL_HEADERS.to_vec()
+    };
     for (index, values) in rows.iter().enumerate() {
         let row_number = index + 2;
         let part = clean(&values[0]);
@@ -247,7 +286,7 @@ fn select_parts(
         {
             continue;
         }
-        let detail = ctmovi09::DETAIL_HEADERS
+        let detail = detail_fields
             .iter()
             .zip(values[4..].iter())
             .map(|(field, value)| ((*field).to_owned(), clean(value)))

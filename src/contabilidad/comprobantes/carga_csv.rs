@@ -528,12 +528,14 @@ fn validate_currency_codes(
     group: &Group,
     tables: &tablas_generales::CodeCatalog,
 ) -> Result<(), Box<dyn Error>> {
-    let currencies = tables
-        .get("03")
-        .ok_or("general-tables CSV must contain Table 03 to validate voucher currencies")?;
+    if !tables.has_table("03") {
+        return Err(
+            "general-tables CSV must contain Table 03 to validate voucher currencies".into(),
+        );
+    }
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         let currency = &detail[3];
-        if !currencies.contains(currency) {
+        if !tables.contains("03", currency) {
             return Err(format!("row {line}: unknown Table 03 currency {currency}").into());
         }
     }
@@ -549,10 +551,12 @@ fn validate_payment_methods(
         if code.is_empty() {
             continue;
         }
-        let payment_methods = tables
-            .get("S1")
-            .ok_or("payment method codes require a general-tables CSV containing Table S1")?;
-        if !payment_methods.contains(code) {
+        if !tables.has_table("S1") {
+            return Err(
+                "payment method codes require a general-tables CSV containing Table S1".into(),
+            );
+        }
+        if !tables.contains("S1", code) {
             return Err(format!("row {line}: unknown Table S1 payment method {code}").into());
         }
     }
@@ -596,10 +600,13 @@ fn validate_tax_rate_fields(
                 format!("row {line}: tax_rate_type exceeds {max_code_length} characters").into(),
             );
         }
-        let codes = tables.get(table).ok_or_else(|| {
-            format!("tax rate codes require a general-tables CSV containing Table {table}")
-        })?;
-        if !codes.contains(code) {
+        if !tables.has_table(table) {
+            return Err(format!(
+                "tax rate codes require a general-tables CSV containing Table {table}"
+            )
+            .into());
+        }
+        if !tables.contains(table, code) {
             return Err(format!("row {line}: unknown Table {table} tax rate {code}").into());
         }
     }

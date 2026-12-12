@@ -8,14 +8,36 @@ use std::{
     path::Path,
 };
 
-pub(crate) type CodeCatalog = HashMap<String, HashSet<String>>;
+#[derive(Default)]
+pub(crate) struct CodeCatalog {
+    tables: HashMap<String, HashMap<String, String>>,
+}
+
+impl CodeCatalog {
+    pub(crate) fn contains(&self, table: &str, code: &str) -> bool {
+        self.tables
+            .get(table)
+            .is_some_and(|entries| entries.contains_key(code))
+    }
+
+    pub(crate) fn has_table(&self, table: &str) -> bool {
+        self.tables.contains_key(table)
+    }
+
+    pub(crate) fn description(&self, table: &str, code: &str) -> Option<&str> {
+        self.tables
+            .get(table)
+            .and_then(|entries| entries.get(code))
+            .map(String::as_str)
+    }
+}
 
 pub(crate) fn load_code_catalog(data: &[u8]) -> Result<CodeCatalog, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     if reader.headers()?.iter().ne(["table", "code", "name"]) {
         return Err("general-table catalog columns must be table,code,name".into());
     }
-    let mut tables = HashMap::<String, HashSet<String>>::new();
+    let mut tables = HashMap::<String, HashMap<String, String>>::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         if record.len() != 3 {
@@ -32,15 +54,16 @@ pub(crate) fn load_code_catalog(data: &[u8]) -> Result<CodeCatalog, Box<dyn Erro
         if code.len() > 8 || code.chars().any(char::is_control) {
             return Err(format!("row {}: invalid Table {table} code", index + 2).into());
         }
-        if !tables
+        if tables
             .entry(table.to_owned())
             .or_default()
-            .insert(code.to_owned())
+            .insert(code.to_owned(), record[2].trim_end().to_owned())
+            .is_some()
         {
             return Err(format!("row {}: duplicate Table {table} code {code}", index + 2).into());
         }
     }
-    Ok(tables)
+    Ok(CodeCatalog { tables })
 }
 
 pub fn emitir(path: &Path, selected_table: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
