@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 36] = [
+const HEADERS: [&str; 37] = [
     "record_type",
     "parity",
     "language",
@@ -47,6 +47,7 @@ const HEADERS: [&str; 36] = [
     "mn_credit",
     "us_debit",
     "us_credit",
+    "project_type",
 ];
 
 #[derive(Clone, Copy)]
@@ -73,6 +74,7 @@ struct Account {
 
 struct Movement {
     source_row: usize,
+    project_type: String,
     project: String,
     project_name: String,
     cost_center: String,
@@ -562,6 +564,7 @@ fn load_movements(
         };
         movements.push(Movement {
             source_row: row_number,
+            project_type: project_type.to_owned(),
             project: project_code.to_owned(),
             project_name: project_identity.name.clone(),
             cost_center: center_code.to_owned(),
@@ -608,12 +611,15 @@ fn write_report(
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(HEADERS)?;
     writer.write_record(criteria_row(selection))?;
-    let mut groups = BTreeMap::<(String, String, String, String), Vec<&Movement>>::new();
+    let mut groups =
+        BTreeMap::<(String, String, String, String, String, String), Vec<&Movement>>::new();
     for movement in movements {
         groups
             .entry((
+                movement.project_type.clone(),
                 movement.project.clone(),
                 movement.cost_center.clone(),
+                movement.annex_type.clone(),
                 movement.annex.clone(),
                 movement.account.clone(),
             ))
@@ -687,6 +693,7 @@ fn detail_row(movement: &Movement) -> Vec<String> {
     } else if movement.currency == "US" && movement.side == "H" {
         row[35] = money(movement.amount);
     }
+    row[36] = movement.project_type.clone();
     row
 }
 
@@ -706,6 +713,7 @@ fn total_row(kind: &str, first: &Movement, totals: Totals) -> Vec<String> {
     row[33] = money(totals.mn_credit);
     row[34] = money(totals.us_debit);
     row[35] = money(totals.us_credit);
+    row[36] = first.project_type.clone();
     row
 }
 
