@@ -444,23 +444,28 @@ fn renders_the_workpaper_as_pdf_when_typst_is_installed() {
         return;
     }
     let fixture = Fixture::new();
-    let output = fixture.emit(
-        "2024-01", "2024-02", "MN", "balance", "account", "monthly", "bar", "none",
-    );
-    assert_success(&output);
     let csv_path = fixture.directory.join("ctgraf01.csv");
     let pdf_path = fixture.directory.join("ctgraf01.pdf");
-    fs::write(&csv_path, output.stdout).unwrap();
-    let rendered = Command::new("typst")
-        .args(["compile", "--root", "/", "--input"])
-        .arg(format!("data={}", csv_path.display()))
-        .arg(format!(
-            "{}/reports/ctgraf01.typ",
-            env!("CARGO_MANIFEST_DIR")
-        ))
-        .arg(&pdf_path)
-        .output()
-        .unwrap();
-    assert_success(&rendered);
-    assert!(fs::read(pdf_path).unwrap().starts_with(b"%PDF-"));
+    for chart_type in ["bar", "pie"] {
+        if chart_type == "pie" {
+            fixture.write_selections("code,invert\n101,N\n201,N\n");
+        }
+        let output = fixture.emit(
+            "2024-01", "2024-02", "MN", "balance", "account", "monthly", chart_type, "none",
+        );
+        assert_success(&output);
+        fs::write(&csv_path, output.stdout).unwrap();
+        let rendered = Command::new("typst")
+            .args(["compile", "--root", "/", "--input"])
+            .arg(format!("data={}", csv_path.display()))
+            .arg(format!(
+                "{}/reports/ctgraf01.typ",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .arg(&pdf_path)
+            .output()
+            .unwrap();
+        assert_success(&rendered);
+        assert!(fs::read(&pdf_path).unwrap().starts_with(b"%PDF-"));
+    }
 }
