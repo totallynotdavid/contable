@@ -4471,9 +4471,14 @@ contable plan-cuentas configurar accounts.csv 601101 false M 921101 791101 > acc
 
 The command adds missing settings columns and preserves existing chart fields.
 Use `-` for an empty destination. Destination codes must exist and cannot be
-title accounts or the source account itself. An account cannot require a cost
-center and have fixed destinations at the same time. A destination account
-cannot be deleted or changed to a title account.
+title accounts or the source account itself. An account can require a cost
+center and configure fixed destinations at the same time. During monthly
+consolidation, a generated destination row carries the source cost center when
+the destination account requires one. If the destination does not require a
+cost center, its generated row leaves that field empty. A required destination
+center must be present on the source row. A destination account cannot be
+deleted or changed to a title account. The recovered chart form stores these
+settings separately; exact legacy cost-center propagation remains unverified.
 
 Configure balance levels, annex types, document references, due dates,
 reference currency, bank reconciliation, area, inflation adjustment, payment
