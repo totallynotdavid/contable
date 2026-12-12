@@ -56,7 +56,7 @@
 #set text(size: 7pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Antigüedad de deuda · CTVENC02]]
 #align(center)[Saldo al #as-of · #period · #currency · #display · #group-by · #scope]
-#align(center)[Anexos: #if criteria.at(8) == "" { "inicio" } else { criteria.at(8) }–#if criteria.at(9) == "" { "fin" } else { criteria.at(9) } · Tramos vencidos: #day-ranges · Tramos por vencer: #upcoming-day-ranges]
+#align(center)[Anexos: #if criteria.at(8) == "" { "inicio" } else { criteria.at(8) }–#if criteria.at(9) == "" { "fin" } else { criteria.at(9) } · #if period == "anual" { "Vencimiento por mes y estado" } else { "Tramos vencidos: " + day-ranges + " · Tramos por vencer: " + upcoming-day-ranges }]
 #v(5pt)
 #if entries.len() == 0 {
   align(center)[No hay documentos para los filtros indicados.]
@@ -66,7 +66,7 @@
     align: (left, left, left, center, center, right, left, right, right, right),
     stroke: none,
     inset: (x: 2pt, y: 2pt),
-    table.header(repeat: true, [*Cuenta*], [*Cliente*], [*Documento*], [*Fecha*], [*Vence*], [*Días*], [*Antigüedad*], [*Debe*], [*Haber*], [*Saldo*]),
+    table.header(repeat: true, [*Cuenta*], [*Cliente*], [*Documento*], [*Fecha*], [*Vence*], [*Días*], [*#if period == "anual" { "Mes / estado" } else { "Antigüedad" }*], [*Debe*], [*Haber*], [*Saldo*]),
     ..entries.map(row => (
       [#text(weight: "bold")[#row.at(11)] #text(size: 5.5pt)[#row.at(12)]],
       [#row.at(14) #text(size: 5.5pt)[#row.at(15)]],
@@ -86,7 +86,7 @@
     align: (left, left, left, right, right, right),
     stroke: none,
     inset: (x: 2pt, y: 2pt),
-    table.header(repeat: true, [*Cuenta*], [*Cliente*], [*Antigüedad*], [*Debe*], [*Haber*], [*Saldo*]),
+    table.header(repeat: true, [*Cuenta*], [*Cliente*], [*#if period == "anual" { "Mes / estado" } else { "Antigüedad" }*], [*Debe*], [*Haber*], [*Saldo*]),
     ..entries.map(row => (
       [#row.at(11) #text(size: 5.5pt)[#row.at(12)]],
       [#row.at(14) #text(size: 5.5pt)[#row.at(15)]],
@@ -100,4 +100,4 @@
 #v(5pt)
 #align(right)[*Total: #total.at(22) debe · #total.at(23) haber · #total.at(24) saldo*]
 #v(4pt)
-#text(size: 6pt)[Paridad parcial: el reporte usa la fecha de vencimiento frente al corte indicado y recibe tramos distintos para documentos vencidos y por vencer. Las llamadas antiguas conservan el modo vencidos. El modo anual usa tramos nativos de 365 días. La fecha de saldo, la selección exacta de documentos y los importes no se compararon con una salida CONCAR poblada.]
+#text(size: 6pt)[Paridad parcial: el reporte usa la fecha de vencimiento frente al corte indicado y recibe tramos distintos para documentos vencidos y por vencer. Las llamadas antiguas conservan el modo vencidos. El modo anual agrupa por mes de vencimiento y estado, según el selector de 12 períodos recuperado; el anclaje anual, la fecha de saldo, la selección exacta de documentos y los importes no se compararon con una salida CONCAR poblada.]

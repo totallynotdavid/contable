@@ -1621,9 +1621,12 @@ report](../reports/ctdocu10.typ) mark legacy calculation and layout parity
 partial.
 [ctvenc02.rs](../src/contabilidad/documentos_pendientes/ctvenc02.rs) reads
 finalized level-3 balances for Table 94 receivable accounts and supports overdue,
-upcoming, or combined due-date scopes with separate day bands.
+upcoming, or combined due-date scopes with separate day bands. Annual mode
+groups by due-date month and overdue/upcoming status, following the recovered
+twelve-period report path; its year anchor remains unverified.
 [ctvenc02.typ](../reports/ctvenc02.typ) renders the CSV with a visible
-partial-parity notice; its cutoff date and annual bands remain native choices.
+partial-parity notice; its cutoff date and annual year anchor remain native
+choices.
 [estado-cuenta-documento.typ](../reports/estado-cuenta-documento.typ) renders
 document movement details with optional annex columns and per-document totals.
 [ctanac03.rs](../src/contabilidad/ctanac03.rs) emits the §8.4.4
