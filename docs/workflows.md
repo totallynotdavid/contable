@@ -7071,7 +7071,7 @@ Build the CTVENC02 monthly, quarterly, or annual receivable aging report from
 ```sh
 contable ctvenc02 states.csv journal.csv accounts.csv table-94.csv \
   annexes.csv document-types.csv 2024-03-31 MN mensual detalle cliente \
-  - - - > ctvenc02.csv
+  - - - - ambos - > ctvenc02.csv
 typst compile --root / --input data=ctvenc02.csv \
   reports/ctvenc02.typ ctvenc02.pdf
 ```
@@ -7083,12 +7083,22 @@ period defaults or four comma-separated increasing thresholds. Monthly defaults
 to 30/60/90/120 days; quarterly defaults to 90/180/270/360. Annual mode requires
 `DAYS` to be `-` and uses 365/730/1095/1460-day bands as a native choice.
 
-The report includes overdue and undated receivable balances. It excludes
-documents due after the explicit `AS_OF` date. The manual fixes the portfolio
-to receivables and allows direct day thresholds, but does not define the cutoff
-date or annual bands. These choices and the printed values remain partial until
-compared with populated legacy output. `-` in the optional final position means
-no cost-center catalog.
+The optional tail is `COST_CENTERS|- [vencidos|por-vencer|ambos UPCOMING_DAYS|-]`.
+The example uses `- ambos -`: no cost-center catalog, both due-date scopes, and
+period-default upcoming bands. Omit the scope tail to retain the original CLI
+behavior, which selects `vencidos`. To select a scope, include the cost-center
+slot first and use `-` when there is no catalog. Upcoming bands accept the same
+four increasing thresholds as overdue bands and default by period.
+
+`vencidos` includes overdue receivable balances and retains undated documents
+in a `sin vencimiento` band. `por-vencer` includes documents due on or after the
+`AS_OF` date and omits undated documents. `ambos` includes both scopes and the
+undated band. The manual offers overdue and upcoming modes, but its exact date
+boundary and missing-date behavior have not been compared with a populated
+legacy report. The manual fixes the portfolio to receivables and allows direct
+day thresholds, but does not define the cutoff date or annual bands. These
+choices and the printed values remain partial until compared with populated
+legacy output. `-` in the optional cost-center position means no catalog.
 
 Build a pending-documents-by-due-date report from §8.3.6:
 
