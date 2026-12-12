@@ -1,4 +1,4 @@
-use crate::contabilidad::{anexos, ctregc22, ctregc23};
+use crate::contabilidad::{anexos, ctregc22, ctregc23, daot_identidad};
 use std::{
     collections::BTreeMap,
     error::Error,
@@ -127,59 +127,13 @@ pub fn consistencia(
 
     for (code, supplier) in suppliers {
         let identity = identities.get(&("P".to_owned(), code.clone()));
-        let person_type = identity
-            .map(|value| value.person_type.trim())
-            .unwrap_or_default();
-        let ruc = identity
-            .map(|value| value.ruc.trim())
-            .filter(|value| !value.is_empty())
-            .unwrap_or(&supplier.ruc);
-        let name = identity
-            .map(|value| value.name.trim())
-            .filter(|value| !value.is_empty())
-            .unwrap_or(&supplier.name);
-        let mut identity_conflict = supplier.identity_conflict;
-        if let Some(identity) = identity {
-            compare_snapshot(&supplier.ruc, identity.ruc.trim(), &mut identity_conflict);
-            compare_snapshot(&supplier.name, identity.name.trim(), &mut identity_conflict);
-        }
-        let pjsr = if person_type == "J" && ruc.is_empty() {
-            "S"
-        } else {
-            ""
-        };
-        let pnsn = if person_type == "N"
-            && identity.is_some_and(|value| {
-                value.paternal_surname.trim().is_empty()
-                    || value.maternal_surname.trim().is_empty()
-                    || value.given_names.trim().is_empty()
-            }) {
-            "S"
-        } else {
-            ""
-        };
-        let pnsdoc = if person_type == "N"
-            && ruc.is_empty()
-            && identity.is_some_and(|value| {
-                value.identity_document_type.trim().is_empty()
-                    || value.identity_document_number.trim().is_empty()
-            }) {
-            "S"
-        } else {
-            ""
-        };
-        let identity_status = if identity.is_none() || person_type.is_empty() {
-            "missing-person-data"
-        } else if !matches!(person_type, "J" | "N") {
-            "unsupported-person-type"
-        } else if pjsr == "S" || pnsn == "S" || pnsdoc == "S" {
-            "needs-correction"
-        } else if identity_conflict {
-            "identity-conflict"
-        } else {
-            "complete"
-        };
-        if identity_status == "complete" {
+        let review = daot_identidad::revisar_identidad(
+            identity,
+            &supplier.ruc,
+            &supplier.name,
+            supplier.identity_conflict,
+        );
+        if review.estado == "complete" {
             continue;
         }
         writer.write_record([
@@ -189,14 +143,14 @@ pub fn consistencia(
             ARCHIVE_MONTHS.to_string(),
             "not-interpreted-atippro".to_owned(),
             code,
-            ruc.to_owned(),
-            name.to_owned(),
-            person_type.to_owned(),
-            if identity_conflict { "S" } else { "N" }.to_owned(),
-            identity_status.to_owned(),
-            pjsr.to_owned(),
-            pnsn.to_owned(),
-            pnsdoc.to_owned(),
+            review.ruc,
+            review.nombre,
+            review.tipo_persona,
+            if review.conflicto { "S" } else { "N" }.to_owned(),
+            review.estado.to_owned(),
+            review.pjsr.to_owned(),
+            review.pnsn.to_owned(),
+            review.pnsdoc.to_owned(),
             supplier.purchase_count.to_string(),
         ])?;
     }
@@ -221,12 +175,6 @@ fn merge_field(current: &mut String, incoming: &str, conflict: &mut bool) {
     if current.is_empty() {
         current.push_str(incoming);
     } else if current != incoming {
-        *conflict = true;
-    }
-}
-
-fn compare_snapshot(snapshot: &str, current: &str, conflict: &mut bool) {
-    if !snapshot.trim().is_empty() && !current.is_empty() && snapshot.trim() != current {
         *conflict = true;
     }
 }

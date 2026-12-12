@@ -4802,6 +4802,8 @@ const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
 const CTPDT01_USAGE: &str =
     "contable ctpdt01 consistencia YYYY ANNEXES.csv PURCHASES_01.csv ... PURCHASES_12.csv";
+const CTPDT02_USAGE: &str =
+    "contable ctpdt02 consistencia YYYY ANNEXES.csv SALES_01.csv ... SALES_12.csv";
 const DAOT_VENTAS_USAGE: &str =
     "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
 const CTPD3550_USAGE: &str =
@@ -4871,6 +4873,22 @@ fn ejecutar_ctpdt01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::erro
         .map(|path| Path::new(path).to_path_buf())
         .collect::<Vec<_>>();
     contabilidad::ctpdt01::consistencia(
+        &args[3].to_string_lossy(),
+        Path::new(&args[4]),
+        &archives,
+        io::stdout().lock(),
+    )
+}
+
+fn ejecutar_ctpdt02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 17 || args[2] != "consistencia" {
+        return Err(CTPDT02_USAGE.into());
+    }
+    let archives = args[5..]
+        .iter()
+        .map(|path| Path::new(path).to_path_buf())
+        .collect::<Vec<_>>();
+    contabilidad::ctpdt02::consistencia(
         &args[3].to_string_lossy(),
         Path::new(&args[4]),
         &archives,
@@ -10209,6 +10227,8 @@ fn main() {
         emitir_daot_compras(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpdt01") {
         ejecutar_ctpdt01(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctpdt02") {
+        ejecutar_ctpdt02(&args)
     } else if args.get(1).is_some_and(|command| command == "daot-ventas") {
         emitir_daot_ventas(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpd3550") {
@@ -10616,6 +10636,7 @@ fn main() {
         );
         eprintln!("       {DAOT_COMPRAS_USAGE}");
         eprintln!("       {CTPDT01_USAGE}");
+        eprintln!("       {CTPDT02_USAGE}");
         eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
