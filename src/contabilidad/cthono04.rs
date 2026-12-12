@@ -49,6 +49,21 @@ struct ReceiptReference {
     currency: String,
 }
 
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+struct ReceiptReferenceWithoutSeries {
+    annex_type: String,
+    annex: String,
+    document_type: String,
+    number: String,
+    issue_date: String,
+    currency: String,
+}
+
+struct ReceiptArchive {
+    exact: HashMap<ReceiptReference, ReceiptKey>,
+    without_series: HashMap<ReceiptReferenceWithoutSeries, Vec<ReceiptKey>>,
+}
+
 impl From<&ReceiptKey> for ReceiptReference {
     fn from(key: &ReceiptKey) -> Self {
         Self {
@@ -56,6 +71,19 @@ impl From<&ReceiptKey> for ReceiptReference {
             annex: key.annex.clone(),
             document_type: key.document_type.clone(),
             series: key.series.clone(),
+            number: key.number.clone(),
+            issue_date: key.issue_date.clone(),
+            currency: key.currency.clone(),
+        }
+    }
+}
+
+impl From<&ReceiptKey> for ReceiptReferenceWithoutSeries {
+    fn from(key: &ReceiptKey) -> Self {
+        Self {
+            annex_type: key.annex_type.clone(),
+            annex: key.annex.clone(),
+            document_type: key.document_type.clone(),
             number: key.number.clone(),
             issue_date: key.issue_date.clone(),
             currency: key.currency.clone(),
@@ -134,7 +162,7 @@ fn is_deleted(record: &csv::StringRecord, column: Option<usize>) -> Result<bool,
     }
 }
 
-fn read_receipts(path: &Path) -> Result<HashMap<ReceiptReference, ReceiptKey>, Box<dyn Error>> {
+fn read_receipts(path: &Path) -> Result<ReceiptArchive, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let indexes = [
@@ -151,7 +179,8 @@ fn read_receipts(path: &Path) -> Result<HashMap<ReceiptReference, ReceiptKey>, B
     .into_iter()
     .collect::<Result<Vec<_>, _>>()?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let mut receipts = HashMap::new();
+    let mut exact = HashMap::new();
+    let mut without_series = HashMap::<ReceiptReferenceWithoutSeries, Vec<ReceiptKey>>::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let row_number = index + 2;
@@ -188,14 +217,21 @@ fn read_receipts(path: &Path) -> Result<HashMap<ReceiptReference, ReceiptKey>, B
             .into());
         }
         let reference = ReceiptReference::from(&key);
-        if receipts.insert(reference, key).is_some() {
+        if exact.insert(reference, key.clone()).is_some() {
             return Err(format!(
                 "honorarios archive has duplicate receipt reference on row {row_number}"
             )
             .into());
         }
+        without_series
+            .entry(ReceiptReferenceWithoutSeries::from(&key))
+            .or_default()
+            .push(key);
     }
-    Ok(receipts)
+    Ok(ReceiptArchive {
+        exact,
+        without_series,
+    })
 }
 
 fn read_states(path: &Path) -> Result<HashMap<(String, String), FinalizedState>, Box<dyn Error>> {
@@ -245,7 +281,7 @@ fn read_states(path: &Path) -> Result<HashMap<(String, String), FinalizedState>,
 
 fn settlement_candidates(
     end_date: &str,
-    receipts: &HashMap<ReceiptReference, ReceiptKey>,
+    receipts: &ReceiptArchive,
     states: &HashMap<(String, String), FinalizedState>,
     journal_path: &Path,
     account_currencies: &HashMap<String, String>,
@@ -270,6 +306,15 @@ fn settlement_candidates(
         .position(|header| header == "document_series");
     let document_number = column(&headers, "document_number")?;
     let document_date = column(&headers, "document_date")?;
+    let reference_2_type = headers
+        .iter()
+        .position(|header| header == "document_reference_2_type");
+    let reference_2_number = headers
+        .iter()
+        .position(|header| header == "document_reference_2_number");
+    let reference_2_date = headers
+        .iter()
+        .position(|header| header == "document_reference_2_date");
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = BTreeMap::<SettlementKey, Vec<Movement>>::new();
 
@@ -331,12 +376,51 @@ fn settlement_candidates(
             currency: currency_value.to_owned(),
         };
         let mut matched_receipt = if settings.annex_type == "H" {
-            receipts.get(&reference(&annex_code))
+            receipts.exact.get(&reference(&annex_code))
         } else {
             None
         };
         if matched_receipt.is_none() && settings.reference_annex_type == "H" {
-            matched_receipt = receipts.get(&reference(&reference_annex_code));
+            matched_receipt = receipts.exact.get(&reference(&reference_annex_code));
+        }
+        if matched_receipt.is_none() {
+            let secondary_type = text(&row, reference_2_type);
+            let secondary_number = text(&row, reference_2_number);
+            let secondary_date = text(&row, reference_2_date);
+            if !secondary_type.is_empty()
+                && !secondary_number.is_empty()
+                && comprobantes::valid_date(&secondary_date)
+            {
+                let secondary_reference = |annex: &str| ReceiptReferenceWithoutSeries {
+                    annex_type: "H".to_owned(),
+                    annex: annex.to_owned(),
+                    document_type: secondary_type.clone(),
+                    number: secondary_number.clone(),
+                    issue_date: secondary_date.clone(),
+                    currency: currency_value.to_owned(),
+                };
+                let mut matches = if settings.annex_type == "H" {
+                    receipts
+                        .without_series
+                        .get(&secondary_reference(&annex_code))
+                } else {
+                    None
+                };
+                if matches.is_none() && settings.reference_annex_type == "H" {
+                    matches = receipts
+                        .without_series
+                        .get(&secondary_reference(&reference_annex_code));
+                }
+                if let Some(matches) = matches {
+                    if matches.len() > 1 {
+                        return Err(format!(
+                            "journal row {row_number} second document reference matches multiple honorarios receipts"
+                        )
+                        .into());
+                    }
+                    matched_receipt = matches.first();
+                }
+            }
         }
         let Some(receipt) = matched_receipt else {
             continue;
