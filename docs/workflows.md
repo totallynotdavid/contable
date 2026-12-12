@@ -2986,22 +2986,26 @@ existing output directory. It refuses to overwrite either file.
 
 This slice accepts MN and US invoice type `01` and sales-receipt type `03` rows
 when the archive has an eight-digit DNI or eleven-digit RUC and a customer
-name. It also accepts type `07` credit notes that reference type `01` or `03`
-documents and adjust only taxable base and IGV. The archive must store those
-amounts and the total as negative values. A credit note needs its reference
-date, type, series, and number. When the referenced document date is in the
-selected month, the exporter places the negative base and IGV in fields 14 and
-16. When the referenced date is earlier, it places them in discount fields 15
-and 17. The 14.2 simplified command supports same-period credit notes; it
-rejects earlier-period notes because that format has no discount fields.
+name. It also accepts type `07` credit notes that reference type `01`, `03`, or
+`12` documents and adjust only taxable base and IGV. The archive must store
+those amounts and the total as negative values. A credit note needs its
+reference date, type, series, and number. When the referenced document date is
+in the selected month, the exporter places the negative base and IGV in fields
+14 and 16. When the referenced date is earlier, it places them in discount
+fields 15 and 17. The 14.2 simplified command supports same-period credit
+notes; it rejects earlier-period notes because that format has no discount
+fields.
 
-Type `08` debit notes also require a reference to type `01` or `03`. Their
-supported base and tax amounts must be nonnegative, with a positive combined
-base. The exporter uses the invoice fields and writes a source base discount as
-a negative PLE value. The stored total must equal those components. The 14.2
-command accepts debit notes only when their amounts fit its smaller field set.
+Type `08` debit notes also require a reference to type `01`, `03`, or `12`.
+Their supported base and tax amounts must be nonnegative, with a positive
+combined base. The exporter uses the invoice fields and writes a source base
+discount as a negative PLE value. The stored total must equal those components.
+The 14.2 command accepts debit notes only when their amounts fit its smaller
+field set.
 Both formats keep the note's reference date, type, series, and number in the
-official reference fields. See
+official reference fields. SUNAT lists invoice, sales-receipt, and machine
+ticket types `01`, `03`, and `12` as valid documents for notes to modify
+([SUNAT FAQ](https://emprender.sunat.gob.pe/node/151)). See also
 [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 The credit-note path handles taxable base and IGV only. Credit notes with
 export, exempt, unaffected, discount, ISC, ICBPER, or other-tax amounts remain
@@ -3067,10 +3071,10 @@ taxes, and total map directly to 14.2. It rejects records with export sales,
 discounts, exempt or unaffected sales, ISC, or rice tax values because 14.2
 has no corresponding fields. The base archive path accepts invoice type `01`,
 sales-receipt type `03`, and type `08` debit notes when they reference type
-`01` or `03` and fit the available fields. It also accepts same-period
-credit-note type `07` when it references type `01` or `03` and only adjusts
-taxable base and IGV. It rejects earlier credit-note references because that
-format has no discount fields.
+`01`, `03`, or `12` and fit the available fields. It also accepts same-period
+credit-note type `07` when it references type `01`, `03`, or `12` and only
+adjusts taxable base and IGV. It rejects earlier credit-note references because
+that format has no discount fields.
 Selected-month CTCPL510 state-8 and state-9 additions are accepted only when
 their values fit the same field set. Base archive rows are written with
 state 1 because the source has no verified annulment flag; check that no
