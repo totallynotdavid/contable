@@ -7513,6 +7513,8 @@ fn main() {
     }
     let ctmovi35 = args[1] == "ctmovi35";
     contabilidad::ctmovi01::route(&mut args);
+    contabilidad::ctcons01::route(&mut args);
+    contabilidad::ctcons02::route(&mut args);
     contabilidad::ctmovi35::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
@@ -11483,6 +11485,10 @@ fn main() {
         eprintln!(
             "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
         );
+        eprintln!(
+            "       contable ctcons01 previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] | ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
+        );
+        eprintln!("       contable ctcons02 reabrir PERIODS YYYY-MM");
         eprintln!(
             "       contable transferencias importar RAW_EXPORT.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW"
         );
