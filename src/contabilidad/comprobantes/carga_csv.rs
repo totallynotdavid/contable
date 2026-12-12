@@ -7,7 +7,7 @@ use crate::{
         areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas,
         tablas_generales, tipo_cambio,
     },
-    vouchers::cents,
+    vouchers::{cents, column, journal_row_is_deleted},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -244,6 +244,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         None
     };
     let groups = read_groups(&fs::read(sources.input)?)?;
+    let mut document_references = document_reference_index(&journal)?;
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
         validate_group(&group, numbering)?;
@@ -276,6 +277,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
         } else {
             (detail, group.source_voucher.clone())
         };
+        validate_group_document_references(&mut document_references, &group, &actual_number)?;
         next_journal = guardar_datos(
             &next_journal,
             &detail,
@@ -464,6 +466,72 @@ fn validate_conditional_references(group: &Group) -> Result<(), Box<dyn Error>> 
             )
             .into());
         }
+    }
+    Ok(())
+}
+
+fn document_reference_index(
+    journal: &[u8],
+) -> Result<HashMap<(String, String), HashSet<(String, String)>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(journal);
+    let headers = reader.headers()?.clone();
+    let document_type = column(&headers, "document_type")?;
+    let document_number = column(&headers, "document_number")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut index = HashMap::new();
+
+    for (row_index, record) in reader.records().enumerate() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "journal row {} has the wrong number of columns",
+                row_index + 2
+            )
+            .into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, row_index + 2)? {
+            continue;
+        }
+        let key = (
+            row[document_type].trim().to_owned(),
+            row[document_number].trim().to_owned(),
+        );
+        if key.0.is_empty() || key.1.is_empty() {
+            continue;
+        }
+        index.entry(key).or_insert_with(HashSet::new).insert((
+            row[subjournal].trim().to_owned(),
+            row[voucher].trim().to_owned(),
+        ));
+    }
+    Ok(index)
+}
+
+fn validate_group_document_references(
+    index: &mut HashMap<(String, String), HashSet<(String, String)>>,
+    group: &Group,
+    actual_voucher: &str,
+) -> Result<(), Box<dyn Error>> {
+    let voucher_key = (
+        group.source_subjournal.trim().to_owned(),
+        actual_voucher.trim().to_owned(),
+    );
+    for (row, line) in group.rows.iter().zip(&group.row_lines) {
+        let key = (row[16].trim().to_owned(), row[17].trim().to_owned());
+        if key.0.is_empty() || key.1.is_empty() {
+            continue;
+        }
+        let owners = index.entry(key.clone()).or_default();
+        if owners.iter().any(|owner| owner != &voucher_key) {
+            return Err(format!(
+                "row {line}: document type {} and number {} are already registered in another voucher",
+                key.0, key.1
+            )
+            .into());
+        }
+        owners.insert(voucher_key.clone());
     }
     Ok(())
 }
