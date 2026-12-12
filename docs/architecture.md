@@ -551,8 +551,13 @@ remain unverified.
 CTREGC22 purchase archives by provider and currency for a partial §11.2 review.
 It omits `RL` and `RH` document types and preserves stored base, IGV, and total
 amounts. The archive does not store provider person type, so foreign providers
-cannot be filtered; currency conversion, full DAOT selection, consistency
-maintenance, PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+cannot be filtered; currency conversion, full DAOT selection, interactive
+provider correction, PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+[ctpdt01.rs](../src/contabilidad/ctpdt01.rs) builds the recovered §11.2 annex
+consistency view from those twelve purchase archives and the current annex CSV.
+It applies the manual's PJSR, PNSN, and PNSDOC checks using complementary
+annex identity fields. Foreign-provider selection and the legacy PDTCOMP,
+COSTOS.TXT, and PDT 3500 outputs remain unsupported.
 [daot_ventas.rs](../src/contabilidad/daot_ventas.rs) aggregates the twelve
 CTREGV12 sales archives by customer and invoice currency for a partial §11.3
 review, selecting documents issued in the requested exercise. The archive does
