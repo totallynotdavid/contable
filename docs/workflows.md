@@ -2727,16 +2727,27 @@ with CTREGV11:
 
 ```sh
 contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
-  sales-subjournals.csv sales-accounts.csv 2025-03 N - states.csv \
+  sales-subjournals.csv sales-accounts.csv 2025-03 none - states.csv \
   sales-settings.csv > sales-register.csv
 ```
 
-Set recalculation to `S` to apply a capped inafecto-cent adjustment to the
-recalculated base field:
+Use `normal` to add up to S/10 of unclassified base to the taxable base when
+the voucher has an `INAFECTA` line:
 
 ```sh
 contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
-  sales-subjournals.csv sales-accounts.csv 2025-03 S 0.20 states.csv \
+  sales-subjournals.csv sales-accounts.csv 2025-03 normal - states.csv \
+  sales-settings.csv > sales-register.csv
+```
+
+Use `adjusted` with a cap from `0.00` to `0.99` for the inafecto-cent
+adjustment. `none` leaves recalculated fields blank. The older `S` and `N`
+values remain aliases for `adjusted` and `none`; `S` uses the default cap of
+`0.20` when the adjustment argument is `-`.
+
+```sh
+contable ctregv11 journal.csv receivable-accounts.csv sales-documents.csv \
+  sales-subjournals.csv sales-accounts.csv 2025-03 adjusted 0.20 states.csv \
   sales-settings.csv > sales-register.csv
 ```
 
@@ -2756,14 +2767,15 @@ Converted vouchers require both persisted currency buckets and the optional
 `sales-settings.csv` argument; the generator classifies the converted journal
 lines with its configured sales, tax, discount, and ICBPER accounts. It copies
 the stored exchange rate to `VT_TIPCAM`. Converted lines that do not map to
-those roles are rejected. `N` leaves recalculated base fields blank. With `S`,
-the generator adds the lesser of the configured cap and the fractional cents on
-explicitly configured `INAFECTA` lines to the taxable base, then writes that
-amount to the selected currency's `VT_*BAIMR` field. The default cap is `0.20`;
-the accepted range is `0.00`–`0.99`. The recorded `VT_*AFEC` and `VT_*INAF`
-values stay unchanged. This does not implement the separate normal
-recalculation rule or recalculate IGV. Those formulas and their exact legacy
-behavior remain open.
+those roles are rejected. In `normal` mode, a positive difference between the
+stored sales base and the classified sales-account lines is added to the
+recalculated taxable base, up to S/10, when an `INAFECTA` line exists. A detail
+total above the stored base is an error. In `adjusted` mode, the generator
+adds the lesser of the configured cap and the fractional cents on explicitly
+configured `INAFECTA` lines to the taxable base. The default cap for `S` is
+`0.20`; the accepted range is `0.00`–`0.99`. The recorded `VT_*AFEC` and
+`VT_*INAF` values stay unchanged. Recalculated IGV and exact legacy behavior
+remain open.
 The register column must fit the recovered one-character `VT_COLUM` field.
 The sales document number is split at `-`; without one, the first three
 characters are treated as its series. This series rule is provisional for
