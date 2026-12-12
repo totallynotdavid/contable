@@ -387,6 +387,7 @@ fn build(
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
         validate_group(&group, numbering)?;
+        validate_group_annexes(&group, &account_settings)?;
         validate_conditional_references(&group, bank_accounts.as_ref(), bank_subjournals.as_ref())?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
         validate_currency_codes(&group, &general_table_codes)?;
@@ -471,6 +472,30 @@ fn build(
         assignments,
         inputs,
     })
+}
+
+fn validate_group_annexes(
+    group: &Group,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<(), Box<dyn Error>> {
+    for (row, line) in group.rows.iter().zip(&group.row_lines) {
+        let Some(settings) = accounts.get(&row[9]) else {
+            continue;
+        };
+        for (field, column, annex_type) in [
+            ("annex", 10, settings.annex_type.as_str()),
+            (
+                "reference_annex",
+                22,
+                settings.reference_annex_type.as_str(),
+            ),
+        ] {
+            if !annex_type.is_empty() && row[column].is_empty() {
+                return Err(format!("row {line}: account {} requires {field}", row[9]).into());
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_areas(
