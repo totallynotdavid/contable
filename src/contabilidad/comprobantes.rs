@@ -2362,10 +2362,40 @@ pub fn finalizar(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let states_data = fs::read(states)?;
+    let journal_data = fs::read(journal)?;
+    let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
-    let mut reader = csv::Reader::from_path(states)?;
+    let finalized = finalizar_desde_datos(
+        periods,
+        &states_data,
+        &journal_data,
+        &account_data,
+        subjournal,
+        voucher,
+        cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
+    )?;
+    let mut out = out;
+    out.write_all(&finalized)?;
+    Ok(())
+}
+
+pub(crate) fn finalizar_desde_datos(
+    periods: &Path,
+    states: &[u8],
+    journal: &[u8],
+    accounts: &[u8],
+    subjournal: &str,
+    voucher: &str,
+    cost_centers: Option<&[u8]>,
+    annexes: Option<&[u8]>,
+    document_types: Option<&[u8]>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(states);
     let headers = reader.headers()?.clone();
     let sub = column(&headers, "subjournal")?;
     let number = column(&headers, "voucher")?;
@@ -2401,8 +2431,32 @@ pub fn finalizar(
         rows.push(fields);
     }
     let selected_index = found.ok_or("voucher status not found")?;
-    let mut selected = Vec::new();
-    consultar(journal, subjournal, voucher, &mut selected)?;
+    let mut selected = csv::Writer::from_writer(Vec::new());
+    let mut journal_reader = csv::Reader::from_reader(journal);
+    let journal_headers = journal_reader.headers()?.clone();
+    let journal_subjournal = column(&journal_headers, "subjournal")?;
+    let journal_voucher = column(&journal_headers, "voucher")?;
+    let deleted_column = journal_headers
+        .iter()
+        .position(|header| header == "_deleted");
+    let mut selected_rows = 0;
+    selected.write_record(&journal_headers)?;
+    for (index, row) in journal_reader.records().enumerate() {
+        let row = row?;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
+        if row.get(journal_subjournal) == Some(subjournal)
+            && row.get(journal_voucher) == Some(voucher)
+        {
+            selected.write_record(&row)?;
+            selected_rows += 1;
+        }
+    }
+    if selected_rows == 0 {
+        return Err("voucher not found".into());
+    }
+    let selected = selected.into_inner()?;
     if let Some(expected) = selected_date {
         let mut reader = csv::Reader::from_reader(selected.as_slice());
         let date = column(reader.headers()?, "date")?;
@@ -2412,27 +2466,26 @@ pub fn finalizar(
             }
         }
     }
-    let account_data = fs::read(accounts)?;
-    let chart = translate_accounts(&account_data)?;
+    let chart = translate_accounts(accounts)?;
     let details = translate_journal(&selected)?;
     validate_account_types_with_references(
-        &account_data,
+        accounts,
         &selected,
-        cost_center_data.as_deref(),
-        annex_data.as_deref(),
-        document_type_data.as_deref(),
+        cost_centers,
+        annexes,
+        document_types,
     )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher cannot be finalized".into());
     }
     rows[selected_index][hash] = voucher_hash(&selected);
-    let mut writer = csv::Writer::from_writer(out);
+    let mut writer = csv::Writer::from_writer(Vec::new());
     writer.write_record(&headers)?;
     for row in rows {
         writer.write_record(row)?;
     }
     writer.flush()?;
-    Ok(())
+    Ok(writer.into_inner()?)
 }
 
 pub(crate) fn voucher_hash(data: &[u8]) -> String {

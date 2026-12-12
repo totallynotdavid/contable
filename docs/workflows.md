@@ -5400,8 +5400,9 @@ has one row per detail. The command joins `CSUBDIA`/`CCOMPRO` to
 `DSUBDIA`/`DCOMPRO`, orders details by `DSECUE`, and converts legacy `AAMMDD`
 dates to ISO dates using the supplied four-digit exercise. Each nonempty date
 must match that exercise. It validates the complete import through the voucher
-batch path before writing new journal and state CSVs. Imported vouchers remain
-pending; source `CSITUA=F` is not supported yet.
+batch path before writing new journal and state CSVs. Source `CSITUA=P` remains
+pending. For `CSITUA=F`, the importer applies Contable's normal finalization
+checks to the imported voucher, then computes a new native finalized hash.
 
 The importer rejects nonempty `CORIG`, `CFORM`, or `CTIPCOM` because the native
 voucher model has no corresponding fields, and it rejects extorned vouchers.
