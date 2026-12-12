@@ -6194,7 +6194,7 @@ const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMB
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
-const CTCONP06_USAGE: &str = "contable ctconp06 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT MANUAL_PAIRS [HISTORY|-] [INITIAL_ENTRIES|-]";
+const CTCONP06_USAGE: &str = "contable ctconp06 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT MANUAL_PAIRS [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp06 buscar COMPARISON.csv QUERY | contable ctconp06 listar MANUAL_PAIRS BANK STATEMENT | contable ctconp06 seleccionar MANUAL_PAIRS|- BANK STATEMENT ITEM SUBJOURNAL VOUCHER SEQUENCE | contable ctconp06 deseleccionar MANUAL_PAIRS BANK STATEMENT ITEM";
 const CTCONP07_USAGE: &str = "contable ctconp07 eliminar MOVEMENTS YYYY-MM";
 const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
@@ -6423,25 +6423,56 @@ fn ejecutar_ctconp05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 fn ejecutar_ctconp06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !(11..=13).contains(&args.len())
-        || args.get(2).and_then(|arg| arg.to_str()) != Some("comparar")
-        || args[10] == "-"
-    {
-        return Err(CTCONP06_USAGE.into());
+    match args.get(2).and_then(|arg| arg.to_str()) {
+        Some("comparar") if (11..=13).contains(&args.len()) && args[10] != "-" => {
+            contabilidad::conciliacion::ctconp06::comparar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                &args[8].to_string_lossy(),
+                &args[9].to_string_lossy(),
+                Path::new(&args[10]),
+                optional_path(args, 11),
+                optional_path(args, 12),
+                io::stdout().lock(),
+            )
+        }
+        Some("listar") if args.len() == 6 => contabilidad::conciliacion::ctconp06::listar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        Some("buscar") if args.len() == 5 => contabilidad::conciliacion::ctconp06::buscar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        Some("seleccionar") if args.len() == 10 => {
+            contabilidad::conciliacion::ctconp06::seleccionar(
+                optional_path(args, 3),
+                &args[4].to_string_lossy(),
+                &args[5].to_string_lossy(),
+                &args[6].to_string_lossy(),
+                &args[7].to_string_lossy(),
+                &args[8].to_string_lossy(),
+                &args[9].to_string_lossy(),
+                io::stdout().lock(),
+            )
+        }
+        Some("deseleccionar") if args.len() == 7 => {
+            contabilidad::conciliacion::ctconp06::deseleccionar(
+                Path::new(&args[3]),
+                &args[4].to_string_lossy(),
+                &args[5].to_string_lossy(),
+                &args[6].to_string_lossy(),
+                io::stdout().lock(),
+            )
+        }
+        _ => Err(CTCONP06_USAGE.into()),
     }
-    contabilidad::conciliacion::ctconp06::comparar(
-        Path::new(&args[3]),
-        Path::new(&args[4]),
-        Path::new(&args[5]),
-        Path::new(&args[6]),
-        Path::new(&args[7]),
-        &args[8].to_string_lossy(),
-        &args[9].to_string_lossy(),
-        Some(Path::new(&args[10])),
-        optional_path(args, 11),
-        optional_path(args, 12),
-        io::stdout().lock(),
-    )
 }
 
 fn ejecutar_ctconp07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
