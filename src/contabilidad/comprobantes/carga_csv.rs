@@ -4,13 +4,13 @@ use super::{
 };
 use crate::{
     contabilidad::{
-        areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas, subdiarios,
-        tablas_generales, tipo_cambio,
+        areas, comprobantes::conversion, cuentas_bancos, numeracion_comprobantes, plan_de_cuentas,
+        subdiarios, tablas_generales, tipo_cambio,
     },
     vouchers::{cents, column, journal_row_is_deleted},
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
@@ -145,6 +145,8 @@ pub struct Sources<'a> {
     pub document_types: Option<&'a Path>,
     pub areas: Option<&'a Path>,
     pub general_tables: &'a Path,
+    pub bank_accounts: Option<&'a Path>,
+    pub bank_subjournals: Option<&'a Path>,
 }
 
 pub struct Outputs<'a> {
@@ -243,6 +245,17 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let area_catalog = area_data.as_deref().map(areas::load).transpose()?;
     let general_table_data = fs::read(sources.general_tables)?;
     let general_table_codes = tablas_generales::load_code_catalog(&general_table_data)?;
+    if sources.bank_accounts.is_some() != sources.bank_subjournals.is_some() {
+        return Err("bank accounts and bank subjournals must be provided together".into());
+    }
+    let bank_accounts = sources
+        .bank_accounts
+        .map(cuentas_bancos::load_by_ledger_account)
+        .transpose()?;
+    let bank_subjournals = sources
+        .bank_subjournals
+        .map(subdiarios::load_names)
+        .transpose()?;
     let mut numbering_data = if numbering == Numbering::Generate {
         Some(if let Some(path) = sources.numbering {
             numeracion_comprobantes::read_or_empty(path)?
@@ -257,7 +270,7 @@ fn build(sources: Sources<'_>, numbering: Numbering) -> Result<Batch, Box<dyn Er
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
         validate_group(&group, numbering)?;
-        validate_conditional_references(&group)?;
+        validate_conditional_references(&group, bank_accounts.as_ref(), bank_subjournals.as_ref())?;
         validate_areas(&group, &account_settings, area_catalog.as_ref())?;
         validate_currency_codes(&group, &general_table_codes)?;
         validate_payment_methods(&group, &general_table_codes)?;
@@ -441,8 +454,20 @@ fn validate_tax_rate_fields(
     Ok(())
 }
 
-fn validate_conditional_references(group: &Group) -> Result<(), Box<dyn Error>> {
+fn validate_conditional_references(
+    group: &Group,
+    bank_accounts: Option<&BTreeMap<String, Vec<(String, String)>>>,
+    bank_subjournals: Option<&BTreeMap<String, String>>,
+) -> Result<(), Box<dyn Error>> {
+    let bank_subjournal = bank_subjournals
+        .is_some_and(|subjournals| subjournals.contains_key(group.source_subjournal.trim()));
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
+        let bank_ledger_account =
+            bank_accounts.is_some_and(|accounts| accounts.contains_key(detail[9].trim()));
+        if bank_subjournal && bank_ledger_account && !matches!(detail[16].trim(), "NA" | "ND") {
+            return Err(format!("row {line}: bank document type must be NA or ND").into());
+        }
+
         if !matches!(detail[16].as_str(), "NA" | "ND")
             && (detail[24..27].iter().any(|value| !value.is_empty())
                 || detail[28..30].iter().any(|value| !value.is_empty()))
