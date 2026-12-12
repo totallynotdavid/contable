@@ -4426,6 +4426,54 @@ fn ejecutar_parametros_generales(
     }
 }
 
+fn ejecutar_tablas_generales(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4 | 5) if command == "emitir" => contabilidad::tablas_generales::emitir(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        ),
+        (Some(command), 4 | 5) if command == "listar" => contabilidad::tablas_generales::listar(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        ),
+        (Some(command), 6) if command == "consultar" => contabilidad::tablas_generales::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some(command), 5) if command == "agregar" => contabilidad::tablas_generales::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        (Some(command), 7) if command == "modificar" => contabilidad::tablas_generales::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        ),
+        (Some(command), 6) if command == "eliminar" => contabilidad::tablas_generales::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(TABLAS_GENERALES_USAGE.into()),
+    }
+}
+
 const PARAMETROS_GENERALES_USAGE: &str = "contable parametros-generales listar GENERAL_TABLES.csv | configurar GENERAL_TABLES.csv KEY S|N";
 
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
@@ -6062,6 +6110,7 @@ const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";
 const TABLAS_GENERALES_CABECERAS_USAGE: &str = "contable tablas-generales cabeceras importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
+const TABLAS_GENERALES_USAGE: &str = "contable tablas-generales emitir CTG.csv [TABLE_CODE|-] | listar CTG.csv [TABLE_CODE|-] | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 const CTCHEQ10_USAGE: &str = "contable ctcheq10 PCH_CSV BANK_ACCOUNTS BANK_ACCOUNT";
 const CTCHEQ04_USAGE: &str = "contable ctcheq04 importar FORMATC.csv | listar FORMAT.csv [QUERY] | consultar FORMAT.csv CONTROL | agregar FORMAT.csv CONTROL ROW COLUMN VALUE_TYPE DISPLAY_FORMAT WIDTH FIELD_STATE FIELD_KIND LABEL | modificar FORMAT.csv CONTROL FIELD VALUE | eliminar FORMAT.csv CONTROL";
 const CTCHEQ05_USAGE: &str = "contable ctcheq05 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES ACCOUNTS CHEQUE_FORMAT BANK_ACCOUNT CHEQUE_START CHEQUE_END [10|12|15|20_CPI]";
@@ -10482,15 +10531,8 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if matches!(args.len(), 4 | 5) && args[1] == "tablas-generales" && args[2] == "emitir" {
-        contabilidad::tablas_generales::emitir(
-            Path::new(&args[3]),
-            &args
-                .get(4)
-                .map(|value| value.to_string_lossy())
-                .unwrap_or_default(),
-            io::stdout().lock(),
-        )
+    } else if args.get(1).is_some_and(|value| value == "tablas-generales") {
+        ejecutar_tablas_generales(&args)
     } else if matches!(args.len(), 3 | 4) && args[1] == "cttabl03" {
         contabilidad::cttabl03::emitir(
             Path::new(&args[2]),
@@ -11076,7 +11118,7 @@ fn main() {
         eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
         eprintln!("       {TIPO_CAMBIO_USAGE}");
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
-        eprintln!("       contable tablas-generales emitir CTG.csv [TABLE_CODE|-]");
+        eprintln!("       {TABLAS_GENERALES_USAGE}");
         eprintln!("       {PARAMETROS_GENERALES_USAGE}");
         eprintln!("       {DOCUMENTOS_ANTIGUEDAD_USAGE}");
         eprintln!("       {DOCUMENTOS_VENCIMIENTO_USAGE}");
