@@ -167,6 +167,7 @@ pub mod ctpd3550;
 pub mod ctpdb01;
 pub mod ctpdb02;
 pub mod ctpdb04;
+pub mod ctpdt01;
 pub mod ctple;
 pub mod ctple11;
 pub mod ctple12;

@@ -4800,6 +4800,8 @@ const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | g
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE)";
 const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
+const CTPDT01_USAGE: &str =
+    "contable ctpdt01 consistencia YYYY ANNEXES.csv PURCHASES_01.csv ... PURCHASES_12.csv";
 const DAOT_VENTAS_USAGE: &str =
     "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
 const CTPD3550_USAGE: &str =
@@ -4855,6 +4857,22 @@ fn emitir_daot_compras(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::e
     contabilidad::daot_compras::emitir(
         &args[2].to_string_lossy(),
         &args[3].to_string_lossy(),
+        &archives,
+        io::stdout().lock(),
+    )
+}
+
+fn ejecutar_ctpdt01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 17 || args[2] != "consistencia" {
+        return Err(CTPDT01_USAGE.into());
+    }
+    let archives = args[5..]
+        .iter()
+        .map(|path| Path::new(path).to_path_buf())
+        .collect::<Vec<_>>();
+    contabilidad::ctpdt01::consistencia(
+        &args[3].to_string_lossy(),
+        Path::new(&args[4]),
         &archives,
         io::stdout().lock(),
     )
@@ -10189,6 +10207,8 @@ fn main() {
         )
     } else if args.get(1).is_some_and(|command| command == "daot-compras") {
         emitir_daot_compras(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctpdt01") {
+        ejecutar_ctpdt01(&args)
     } else if args.get(1).is_some_and(|command| command == "daot-ventas") {
         emitir_daot_ventas(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpd3550") {
@@ -10595,6 +10615,7 @@ fn main() {
             "       contable ctcoa06 inicializar | importar ARCHIVE.csv | listar ARCHIVE.csv [QUERY] | consultar ARCHIVE.csv RECORD | agregar ARCHIVE.csv ENTRY.csv | modificar ARCHIVE.csv RECORD ENTRY.csv | eliminar ARCHIVE.csv RECORD"
         );
         eprintln!("       {DAOT_COMPRAS_USAGE}");
+        eprintln!("       {CTPDT01_USAGE}");
         eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
