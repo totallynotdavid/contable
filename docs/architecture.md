@@ -2051,7 +2051,11 @@ credited receipts from the journal or `PLANILLA.DBF`, calculate deductions, or
 convert currencies.
 [cthono04.rs](../src/contabilidad/cthono04.rs) exposes the recovered PLAME
 generation workflow under the legacy module name and delegates file generation
-to the shared `honorarios_plame` implementation.
+to the shared `honorarios_plame` implementation. Its candidate report matches
+the all-period honorarios archive to finalized journal rows by exact primary
+document references and lists payable balances that reach zero in the selected
+month. The matching posting may be a non-payment adjustment, so users review
+the settlement voucher before preparing the PLAME input.
 [ctcuafp01.rs](../src/contabilidad/ctcuafp01.rs) maintains independent-worker
 AFP Net contributions by month and employee code. It emits the 137-byte
 Windows-1252 text layout shown in the supplied 2015 manual, with a fixed `I`
