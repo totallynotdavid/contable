@@ -6212,7 +6212,7 @@ const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY] | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY]";
-const CTMOVI35_USAGE: &str = "contable ctmovi35 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY] | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY]";
+const CTMOVI35_USAGE: &str = "contable ctmovi35 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY";
 const CTMOVI32_USAGE: &str = "contable ctmovi32 validar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-] | importar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-]";
 const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
@@ -7147,10 +7147,16 @@ fn comprobantes_cheques_auto(
     }
 }
 
-fn cargar_comprobantes_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+fn cargar_comprobantes_csv(
+    args: &[std::ffi::OsString],
+    require_exercise_year: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::comprobantes::carga_csv::{self, Numbering, Outputs, Sources};
 
     let (args, exercise_year) = separar_ejercicio_contable(args)?;
+    if require_exercise_year && exercise_year.is_none() {
+        return Err("CTMOVI35 requires --exercise-year YYYY".into());
+    }
     if let Some(year) = exercise_year {
         carga_csv::validar_ejercicio(Path::new(&args[7]), year)?;
     }
@@ -7450,6 +7456,7 @@ fn main() {
         eprintln!("contable: command required");
         std::process::exit(2);
     }
+    let ctmovi35 = args[1] == "ctmovi35";
     contabilidad::ctmovi01::route(&mut args);
     contabilidad::ctmovi35::route(&mut args);
     if args.len() == 8
@@ -7553,13 +7560,13 @@ fn main() {
         && args[2] == "carga-csv"
         && args[3] == "validar"
     {
-        cargar_comprobantes_csv(&args)
+        cargar_comprobantes_csv(&args, ctmovi35)
     } else if matches!(args.len(), 21 | 23 | 25)
         && args[1] == "comprobantes"
         && args[2] == "carga-csv"
         && args[3] == "importar"
     {
-        cargar_comprobantes_csv(&args)
+        cargar_comprobantes_csv(&args, ctmovi35)
     } else if matches!(args.len(), 17 | 18) && args[1] == "ctmovi32" && args[2] == "validar" {
         cargar_comprobantes_concar(&args)
     } else if matches!(args.len(), 19 | 20) && args[1] == "ctmovi32" && args[2] == "importar" {
