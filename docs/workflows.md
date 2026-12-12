@@ -1904,6 +1904,28 @@ foreign-provider filter because CTREGC22 does not retain provider person type,
 or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file. Treat this as a partial
 review workpaper, not a DAOT declaration.
 
+Review the supplier annex consistency checks from CTPDT01 (§11.2):
+
+```sh
+contable ctpdt01 consistencia 2025 annexes.csv \
+  purchases-2025-01.csv purchases-2025-02.csv purchases-2025-03.csv \
+  purchases-2025-04.csv purchases-2025-05.csv purchases-2025-06.csv \
+  purchases-2025-07.csv purchases-2025-08.csv purchases-2025-09.csv \
+  purchases-2025-10.csv purchases-2025-11.csv purchases-2025-12.csv \
+  > ctpdt01.csv
+typst compile --root . --input data=ctpdt01.csv reports/ctpdt01.typ ctpdt01.pdf
+```
+
+The annex CSV should include complementary CAO fields. The workpaper checks
+legal-person RUC and natural-person names and identity-document data using the
+manual's PJSR, PNSN, and PNSDOC conditions. It selects suppliers found in the
+year's monthly purchase archives and excludes `RL` and `RH` documents. It marks
+only suppliers with missing person data, failed checks, unsupported person
+types, or archive/current-annex identity conflicts. The normalized annex data
+preserves `legacy_cao_atippro`, but this workflow does not interpret its code
+or apply the foreign-provider filter. The workpaper does not generate the
+legacy PDTCOMP, COSTOS.TXT, or PDT 3500 outputs.
+
 Review annual DAOT sales totals with `daot-ventas` (§11.3):
 
 ```sh
