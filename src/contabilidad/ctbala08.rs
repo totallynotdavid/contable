@@ -3,7 +3,7 @@ use crate::{
     vouchers::{cents, column, deleted, money},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
     io::Write,
@@ -192,6 +192,155 @@ pub fn explorar(
     let settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let nodes = build_drilldown_nodes(&details, &names, &settings, root_account, max_levels)?;
     write_drilldown(&mut out, month, currency, root_account, max_levels, &nodes)
+}
+
+pub fn movimientos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    month: &str,
+    currency: &str,
+    account_filter: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    if account_filter.is_empty()
+        || account_filter.len() > 8
+        || !account_filter.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err("account filter must be one to eight digits".into());
+    }
+
+    balance_comprobacion::emitir(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        balance_comprobacion::Filters {
+            currency: Some(currency),
+            ..balance_comprobacion::Filters::default()
+        },
+        cost_centers,
+        annexes,
+        document_types,
+        std::io::sink(),
+    )?;
+
+    let account_data = fs::read(accounts)?;
+    let names = load_account_names(&account_data)?;
+    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let account_setting = settings
+        .get(account_filter)
+        .ok_or_else(|| format!("unknown account {account_filter}"))?;
+    if !names.contains_key(account_filter) {
+        return Err(format!("unknown account {account_filter}").into());
+    }
+    let title_account = account_setting.kind == "X";
+    let journal_data = fs::read(journal)?;
+    let mut selected_vouchers = BTreeSet::new();
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let account = column(&headers, "account")?;
+    let row_currency = column(&headers, "currency")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    for record in reader.records() {
+        let row = record?;
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
+        if row[date].get(..7).is_none_or(|row_month| row_month > month)
+            || row[row_currency].trim() != currency
+            || !account_matches(&row[account], account_filter, title_account)
+        {
+            continue;
+        }
+        selected_vouchers.insert((
+            row[date].to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+        ));
+    }
+
+    let mut output_headers = vec![
+        "query_record_type".to_owned(),
+        "query_parity".to_owned(),
+        "query_account_filter".to_owned(),
+        "query_selected_line".to_owned(),
+    ];
+    output_headers.extend(
+        headers
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| Some(*index) != deleted_column)
+            .map(|(_, header)| header.to_owned()),
+    );
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(output_headers)?;
+
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let account = column(&headers, "account")?;
+    let row_currency = column(&headers, "currency")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    for record in reader.records() {
+        let row = record?;
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
+        if row[date].get(..7).is_none_or(|row_month| row_month > month)
+            || !selected_vouchers.contains(&(
+                row[date].to_owned(),
+                row[subjournal].to_owned(),
+                row[voucher].to_owned(),
+            ))
+        {
+            continue;
+        }
+        let selected_line = row[row_currency].trim() == currency
+            && account_matches(&row[account], account_filter, title_account);
+        let mut output = vec![
+            "voucher_line".to_owned(),
+            "partial".to_owned(),
+            account_filter.to_owned(),
+            selected_line.to_string(),
+        ];
+        output.extend(
+            row.iter()
+                .enumerate()
+                .filter(|(column, _)| Some(*column) != deleted_column)
+                .map(|(_, value)| value.to_owned()),
+        );
+        writer.write_record(output)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn account_matches(account: &str, filter: &str, title_account: bool) -> bool {
+    if title_account {
+        account.starts_with(filter)
+    } else {
+        account == filter
+    }
 }
 
 fn build_drilldown_nodes(
