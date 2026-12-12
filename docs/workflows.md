@@ -5299,6 +5299,8 @@ control key when numbering is `auto`. Dates accept `DD/MM/YYYY` or `YYYY-MM-DD`.
 With `S`, `original_amount`, `currency`, and `conversion_kind` drive M/V/C/F
 conversion. F uses the extra `conversion_rate_selection` field because the
 legacy sheet documents a rate date but does not identify the buy/sell side.
+For C, `custom_rate` must not exceed `9999.999999`, matching CTMOVI35's
+recovered validation limit.
 
 `validar` processes every voucher in memory and prints the proposed numbering.
 `importar` repeats validation and writes new journal and state files only after

@@ -4,7 +4,8 @@ use super::{
 };
 use crate::{
     contabilidad::{
-        areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas, tablas_generales,
+        areas, comprobantes::conversion, numeracion_comprobantes, plan_de_cuentas,
+        tablas_generales, tipo_cambio,
     },
     vouchers::cents,
 };
@@ -113,6 +114,7 @@ const OTHER_EXTRA_FIELDS: [(&str, usize); 5] = [
 ];
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
+const MAX_CUSTOM_CONVERSION_RATE_UNITS: i128 = 9_999 * tipo_cambio::RATE_SCALE + 9_999_990;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Numbering {
@@ -613,6 +615,17 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
             group.first_line
         )
         .into());
+    }
+    if row[7] == "S" && row[6] == "C" {
+        let rate = tipo_cambio::rate_units(&row[5])
+            .map_err(|error| format!("row {}: invalid custom_rate: {error}", group.first_line))?;
+        if rate > MAX_CUSTOM_CONVERSION_RATE_UNITS {
+            return Err(format!(
+                "row {}: custom_rate must not exceed 9999.999999",
+                group.first_line
+            )
+            .into());
+        }
     }
     for (index, detail) in group.rows.iter().enumerate() {
         let line = group.row_lines[index];
