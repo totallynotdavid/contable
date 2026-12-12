@@ -17,7 +17,7 @@ use std::{
     path::Path,
 };
 
-const INPUT_HEADERS: [&str; 37] = [
+const INPUT_HEADERS: [&str; 40] = [
     "subjournal",
     "voucher",
     "date",
@@ -45,6 +45,7 @@ const INPUT_HEADERS: [&str; 37] = [
     "document_reference_2_type",
     "document_reference_2_number",
     "document_reference_2_date",
+    "cash_register_machine_number",
     "document_reference_2_base",
     "document_reference_2_igv",
     "machine_reference_type",
@@ -55,9 +56,11 @@ const INPUT_HEADERS: [&str; 37] = [
     "tax_base_usd",
     "tax_base_mn",
     "conversion_rate_selection",
+    "igv_without_credit",
+    "igv_rate",
 ];
 
-const EXTENSION_FIELDS: [&str; 23] = [
+const EXTENSION_FIELDS: [&str; 26] = [
     "annex",
     "cost_center",
     "document_type",
@@ -81,9 +84,12 @@ const EXTENSION_FIELDS: [&str; 23] = [
     "tax_rate",
     "tax_base_usd",
     "tax_base_mn",
+    "cash_register_machine_number",
+    "igv_without_credit",
+    "igv_rate",
 ];
 
-const EXTRA_FIELDS: [(&str, usize); 19] = [
+const EXTRA_FIELDS: [(&str, usize); 20] = [
     ("account", 9),
     ("annex", 10),
     ("cost_center", 11),
@@ -99,18 +105,21 @@ const EXTRA_FIELDS: [(&str, usize); 19] = [
     ("document_reference_2_type", 24),
     ("document_reference_2_number", 25),
     ("document_reference_2_date", 26),
-    ("document_reference_2_base", 27),
-    ("document_reference_2_igv", 28),
-    ("machine_reference_type", 29),
-    ("cash_register_number", 30),
+    ("cash_register_machine_number", 27),
+    ("document_reference_2_base", 28),
+    ("document_reference_2_igv", 29),
+    ("machine_reference_type", 30),
+    ("cash_register_number", 31),
 ];
 
-const OTHER_EXTRA_FIELDS: [(&str, usize); 5] = [
-    ("operation_date", 31),
-    ("tax_rate_type", 32),
-    ("tax_rate", 33),
-    ("tax_base_usd", 34),
-    ("tax_base_mn", 35),
+const OTHER_EXTRA_FIELDS: [(&str, usize); 7] = [
+    ("operation_date", 32),
+    ("tax_rate_type", 33),
+    ("tax_rate", 34),
+    ("tax_base_usd", 35),
+    ("tax_base_mn", 36),
+    ("igv_without_credit", 38),
+    ("igv_rate", 39),
 ];
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
@@ -397,11 +406,11 @@ fn validate_tax_rate_fields(
     tables: &tablas_generales::CodeCatalog,
 ) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
-        let code = &detail[32];
+        let code = &detail[33];
         if code.is_empty()
-            && detail[33].is_empty()
             && detail[34].is_empty()
             && detail[35].is_empty()
+            && detail[36].is_empty()
         {
             continue;
         }
@@ -435,7 +444,8 @@ fn validate_tax_rate_fields(
 fn validate_conditional_references(group: &Group) -> Result<(), Box<dyn Error>> {
     for (detail, line) in group.rows.iter().zip(&group.row_lines) {
         if !matches!(detail[16].as_str(), "NA" | "ND")
-            && detail[24..29].iter().any(|value| !value.is_empty())
+            && (detail[24..27].iter().any(|value| !value.is_empty())
+                || detail[28..30].iter().any(|value| !value.is_empty()))
         {
             return Err(format!(
                 "row {line}: secondary document fields require document_type NA or ND"
@@ -443,14 +453,16 @@ fn validate_conditional_references(group: &Group) -> Result<(), Box<dyn Error>> 
             .into());
         }
 
-        let machine_reference_type = &detail[29];
-        let machine_number = &detail[30];
-        let operation_date = &detail[31];
+        let machine_number = &detail[27];
+        let machine_reference_type = &detail[30];
+        let machine_serial = &detail[31];
+        let operation_date = &detail[32];
         if !machine_reference_type.is_empty() && machine_reference_type != "MQ" {
             return Err(format!("row {line}: machine_reference_type must be MQ").into());
         }
         if (!machine_reference_type.is_empty()
             || !machine_number.is_empty()
+            || !machine_serial.is_empty()
             || !operation_date.is_empty())
             && detail[16] != "TK"
         {
@@ -458,13 +470,48 @@ fn validate_conditional_references(group: &Group) -> Result<(), Box<dyn Error>> 
                 format!("row {line}: machine reference fields require document_type TK").into(),
             );
         }
-        if (!machine_number.is_empty() || !operation_date.is_empty())
+        if (!machine_number.is_empty() || !machine_serial.is_empty() || !operation_date.is_empty())
             && machine_reference_type != "MQ"
         {
             return Err(format!(
                 "row {line}: machine number and operation date require machine_reference_type MQ"
             )
             .into());
+        }
+        if machine_reference_type == "MQ" {
+            if machine_number.is_empty() {
+                return Err(format!(
+                    "row {line}: cash_register_machine_number is required for machine reference MQ"
+                )
+                .into());
+            }
+            if !machine_number
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric())
+            {
+                return Err(format!(
+                    "row {line}: cash_register_machine_number must be alphanumeric"
+                )
+                .into());
+            }
+            if machine_serial.is_empty() {
+                return Err(format!(
+                    "row {line}: cash_register_number is required for machine reference MQ"
+                )
+                .into());
+            }
+            if machine_serial.chars().count() > 15 {
+                return Err(format!(
+                    "row {line}: cash_register_number must not exceed 15 characters"
+                )
+                .into());
+            }
+            if operation_date.is_empty() {
+                return Err(format!(
+                    "row {line}: operation_date is required for machine reference MQ"
+                )
+                .into());
+            }
         }
     }
     Ok(())
@@ -552,7 +599,7 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
             return Err(format!("row {}: wrong number of columns", index + 2).into());
         }
         let mut row = record.iter().map(str::to_owned).collect::<Vec<_>>();
-        for date_column in [2, 18, 19, 26, 31] {
+        for date_column in [2, 18, 19, 26, 32] {
             row[date_column] = normalize_optional_date(&row[date_column], index + 2, date_column)?;
         }
         let subjournal = row[0].clone();
@@ -579,7 +626,7 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
         }
         if let Some(position) = positions.get(&key).copied() {
             let group: &mut Group = &mut groups[position];
-            for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 36] {
+            for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 37] {
                 if group.first[column] != row[column] {
                     return Err(format!(
                         "row {}: voucher header field {} differs from row {}",
@@ -673,7 +720,7 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
         )
         .into());
     }
-    if row[7] == "S" && row[6] == "F" && !matches!(row[36].as_str(), "buy" | "sell") {
+    if row[7] == "S" && row[6] == "F" && !matches!(row[37].as_str(), "buy" | "sell") {
         return Err(format!(
             "row {}: F conversion requires conversion_rate_selection=buy|sell",
             group.first_line
@@ -721,17 +768,32 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
             return Err(format!("row {line}: enter at least one of us_amount or mn_amount").into());
         }
         for (index, name) in [
-            (27, "document_reference_2_base"),
-            (28, "document_reference_2_igv"),
-            (34, "tax_base_usd"),
-            (35, "tax_base_mn"),
+            (28, "document_reference_2_base"),
+            (29, "document_reference_2_igv"),
+            (35, "tax_base_usd"),
+            (36, "tax_base_mn"),
+            (38, "igv_without_credit"),
         ] {
             parse_nonnegative_amount(&detail[index], name, line, false)?;
         }
-        let rate = optional_amount(&detail[33])?;
+        let rate = optional_amount(&detail[34])?;
         if !(0..=99_999).contains(&rate) {
             return Err(format!("row {line}: tax_rate exceeds 999.99").into());
         }
+        validate_igv_rate(&detail[39], line)?;
+    }
+    Ok(())
+}
+
+fn validate_igv_rate(value: &str, row: usize) -> Result<(), Box<dyn Error>> {
+    if value.is_empty() {
+        return Ok(());
+    }
+    let rate = tipo_cambio::rate_units(value)
+        .map_err(|error| format!("row {row}: invalid igv_rate: {error}"))?;
+    let scale = tipo_cambio::RATE_SCALE;
+    if ![10 * scale, 105 * scale / 10, 18 * scale].contains(&rate) {
+        return Err(format!("row {row}: igv_rate must be 10, 10.5, or 18").into());
     }
     Ok(())
 }
@@ -902,7 +964,7 @@ fn convert_group(
         "F" => conversion::TipoConversion::Fecha {
             tasas: rates.ok_or("F conversion requires a rate CSV")?,
             fecha: &group.first[8],
-            seleccion: &group.first[36],
+            seleccion: &group.first[37],
         },
         _ => unreachable!("conversion kind was validated"),
     };
