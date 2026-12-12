@@ -3128,6 +3128,28 @@ fn ejecutar_ctregv12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_ctregv14(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args[2].to_string_lossy().as_ref() {
+        "consultar" if args.len() == 7 => contabilidad::ctregv14::consultar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        "modificar" if args.len() == 8 => contabilidad::ctregv14::modificar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        ),
+        _ => Err("usage: contable ctregv14 consultar|modificar ...".into()),
+    }
+}
+
 fn emitir_ctregv11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(args.len(), 11 | 12) {
         return Err("usage: contable ctregv11 JOURNAL.csv RECEIVABLE_ACCOUNTS.csv SALES_DOCUMENTS.csv SALES_SUBJOURNALS.csv SALES_ACCOUNTS.csv YYYY-MM RECALCULATE_BASE(S|N) CENTS_ADJUSTMENT|- STATES.csv [SALES_SETTINGS.csv|-]".into());
@@ -10120,6 +10142,8 @@ fn main() {
         emitir_ctcpl530(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
+    } else if args.len() >= 3 && args[1] == "ctregv14" {
+        ejecutar_ctregv14(&args)
     } else if args.len() >= 3 && args[1] == "ctregv11" {
         emitir_ctregv11(&args)
     } else if args.len() >= 3 && args[1] == "ctregv13" {
@@ -11088,6 +11112,12 @@ fn main() {
         );
         eprintln!(
             "       contable ctregv12 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
+        );
+        eprintln!(
+            "       contable ctregv14 consultar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER"
+        );
+        eprintln!(
+            "       contable ctregv14 modificar SALES_REGISTER.csv DOCUMENT_TYPE SERIES DOCUMENT_NUMBER ENTRY.csv"
         );
         eprintln!(
             "       contable ctregv11 JOURNAL RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SALES_ACCOUNTS YYYY-MM S|N CENTS_ADJUSTMENT|- STATES [SALES_SETTINGS|-]"
