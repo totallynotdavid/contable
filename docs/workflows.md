@@ -5088,7 +5088,7 @@ profile when both are populated.
 
 For MN receipts, pass `-` as the exchange-rate file. For US, `M` and `V` use
 the daily buy or sell rate on the receipt date; `F` uses `rate_date` and
-`rate_selection`; `C` uses `custom_rate`.
+`rate_selection`; `C` uses `custom_rate`, capped at `9999.999999`.
 
 Generate balanced journal rows and pass them to the normal registrar:
 
@@ -5679,7 +5679,8 @@ With `S`, `original_amount`, `currency`, and `conversion_kind` drive M/V/C/F
 conversion. F uses the extra `conversion_rate_selection` field because the
 legacy sheet documents a rate date but does not identify the buy/sell side.
 For C, `custom_rate` must not exceed `9999.999999`, matching CTMOVI35's
-recovered validation limit.
+recovered validation limit. The same cap applies to direct voucher conversion,
+the standalone custom-rate resolver, and pension-enabled honorarios conversion.
 The importer also rejects a document type and number pair already used by a
 different voucher; repeating the pair on multiple lines of the same voucher is
 allowed. It requires an `annex` or `reference_annex` value when the account has

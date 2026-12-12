@@ -537,43 +537,14 @@ fn rate_for(
             };
             tipo_cambio::resolver_tasa(exchange_rates, &receipt["rate_date"], "US", selection)?
         }
-        "C" => receipt["custom_rate"].clone(),
+        "C" => return tipo_cambio::custom_rate_units(&receipt["custom_rate"]),
         _ => return Err("USD receipt needs conversion_type M, V, F, or C".into()),
     };
-    let scaled = decimal_scaled(&value)?;
+    let scaled = tipo_cambio::rate_units(&value)?;
     if scaled <= 0 {
         return Err("exchange rate must be positive".into());
     }
     Ok(scaled)
-}
-
-fn decimal_scaled(value: &str) -> Result<i128, Box<dyn Error>> {
-    if value.is_empty() || value.starts_with('-') || value.starts_with('+') {
-        return Err("exchange rate must be a positive decimal".into());
-    }
-    let mut parts = value.split('.');
-    let whole = parts.next().unwrap_or_default();
-    let fraction = parts.next().unwrap_or_default();
-    if parts.next().is_some()
-        || whole.is_empty()
-        || !whole.bytes().all(|byte| byte.is_ascii_digit())
-        || fraction.len() > 7
-        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
-    {
-        return Err("exchange rate must have at most seven decimal places".into());
-    }
-    let whole = whole.parse::<i128>()?;
-    let mut fractional = fraction.to_owned();
-    fractional.extend(std::iter::repeat_n('0', 7 - fractional.len()));
-    let fractional = if fractional.is_empty() {
-        0
-    } else {
-        fractional.parse::<i128>()?
-    };
-    whole
-        .checked_mul(DECIMAL_SCALE)
-        .and_then(|value| value.checked_add(fractional))
-        .ok_or_else(|| "exchange rate overflow".into())
 }
 
 fn convert_to_local(amount: i128, rate: i128) -> Result<i128, Box<dyn Error>> {

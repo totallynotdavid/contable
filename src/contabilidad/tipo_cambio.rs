@@ -3,6 +3,7 @@ use std::{collections::HashSet, error::Error, io::Write, path::Path};
 
 pub(crate) type Rate = (String, String, String, String);
 pub(crate) const RATE_SCALE: i128 = 10_000_000;
+pub(crate) const MAX_CUSTOM_CONVERSION_RATE_UNITS: i128 = 9_999 * RATE_SCALE + 9_999_990;
 
 fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
@@ -120,6 +121,14 @@ pub(crate) fn rate_units(value: &str) -> Result<i128, Box<dyn Error>> {
         .ok_or_else(|| "exchange rate overflow".into())
 }
 
+pub(crate) fn custom_rate_units(value: &str) -> Result<i128, Box<dyn Error>> {
+    let units = rate_units(value)?;
+    if units > MAX_CUSTOM_CONVERSION_RATE_UNITS {
+        return Err("custom rate must not exceed 9999.999999".into());
+    }
+    Ok(units)
+}
+
 pub(crate) fn resolver_tasa(
     path: &Path,
     date: &str,
@@ -195,9 +204,7 @@ pub fn resolver_especial(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_key(date, currency)?;
-    if !positive_decimal(rate) {
-        return Err("rate must be a positive decimal with at most seven fractional digits".into());
-    }
+    custom_rate_units(rate)?;
     write_resolution(out, "C", date, "", currency, "custom", rate)
 }
 

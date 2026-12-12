@@ -597,7 +597,7 @@ fn rate_fecha(
 }
 
 fn rate_especial(tasa: &str) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
-    let units = tipo_cambio::rate_units(tasa)?;
+    let units = tipo_cambio::custom_rate_units(tasa)?;
     Ok((
         units,
         ConversionMetadata {
