@@ -2996,7 +2996,12 @@ the nonzero numeric omitted-period monthly number. The `entry_number` column
 is optional and ignored for RER. Pass `-` as
 the map path when the selected month has no additions. The RER field mapping follows
 [SUNAT RS 108-2020, Anexo 1](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
-Sequence ordering and legacy normalization remain unverified.
+For base archive notes that reference type `12`, the portable RER exporter
+uses `VT_REFMAQ`; other references use `VT_REFSER`. The recovered handler also
+checks a legacy code lookup that this CSV input contract does not model, so the
+type-12 mapping is provisional. CTCPL510 additions use their supplied
+`reference_series`. Sequence ordering, normalization, and reference formatting
+remain unverified against populated legacy output.
 `sales-additions.csv` is the CTCPL510 catalog; create an empty one with
 `contable ctcpl510 crear > sales-additions.csv` when that month has no
 correction or omission rows. The command writes the official 35-field PLE
