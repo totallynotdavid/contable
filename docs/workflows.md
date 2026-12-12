@@ -9007,6 +9007,27 @@ unverified. The manual's Shift+arrow bulk-entry gesture is replaced by explicit
 CSV rows for each account and month. This command maintains budgets; it does not
 emit the execution report in section 9.4. The period mapping remains partial.
 
+Use the legacy CTPRES11 name for the monthly, MN-only budget workflow (§9.2):
+
+```sh
+contable ctpres11 inicializar > budget.csv
+contable ctpres11 agregar budget.csv accounts.csv cost-centers.csv \
+  2025-01 001 601001 1200.00 > budget-next.csv
+contable ctpres11 agregar budget-next.csv accounts.csv cost-centers.csv \
+  2025-01 XXXXXX 701001 4500.00 > budget-income.csv
+contable ctpres11 listar budget-income.csv 2025-01 XXXXXX
+```
+
+The manual's `XXXXXX` center means the budget belongs to the account rather
+than a cost center. CTPRES11 maps that row to a format-neutral income budget;
+an ordinary center maps to a cost-center budget. Both use the shared CTPRES30
+CSV schema and validation, so CTPRES30 reports can read them without a second
+budget store. `listar`, `exportar`, `importar`, `modificar`, and `eliminar`
+use the same shared schema. CTPRES11 fixes the currency to MN, as the manual
+specifies. The native period is `YYYY-MM`; the exact six-character legacy
+`PR_MES2` mapping remains unrecovered, and populated legacy parity has not
+been compared.
+
 ## Report budgets with CTPRES13
 
 Section 9.3 reports budget amounts for an inclusive month range in MN or US.

@@ -2066,7 +2066,12 @@ active chart rows and the center catalog. CSV import supports overwrite and
 add-new-only modes. The CLI can validate each output against Table 93 `MONPRE`
 when the raw general-table CSV is supplied.
 The new period representation and six-character `PR_MES2` mapping remain
-unverified. [ctpres13.rs](../src/contabilidad/ctpres13.rs) reads those rows for
+unverified. [ctpres11.rs](../src/contabilidad/ctpres11.rs) exposes the legacy
+§9.2 single-currency maintenance name over the same CTPRES30 budget file. It
+maps `XXXXXX` to a format-neutral income row and named centers to cost-center
+rows; CTPRES30 owns storage and validation so there is one budget implementation.
+Its use of `YYYY-MM` remains a native representation of the unrecovered legacy
+`PR_MES2` field. [ctpres13.rs](../src/contabilidad/ctpres13.rs) reads those rows for
 the §9.3 budget report, groups them by account or center/account, applies the
 selected daily sale rate through the shared conversion routine, and emits a
 CSV workpaper for [ctpres13.typ](../reports/ctpres13.typ). It also omits
