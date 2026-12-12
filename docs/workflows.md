@@ -677,10 +677,12 @@ contable subdiarios eliminar subjournals-updated.csv journal.csv numbering.csv A
 ```
 
 The native columns are `code,name`. Import keeps active rows where `TCOD=02`
-and removes DBF padding from the code and description. Codes contain one or two
-letters or digits; names contain at most 60 characters. The manual reserves
-`00`, `11`, `92`, `55`, `56`, and `99` for system workflows. They are imported
-from the source but cannot be added, changed, or deleted. Voucher validation
+and removes DBF padding from the code and description. Codes contain one to
+four ASCII letters or digits; names contain at most 60 characters. Manual
+§4.3.1 describes a two-character maximum. The voucher CSV importer requires
+codes of two to four characters. The manual reserves `00`, `11`, `92`, `55`,
+`56`, and `99` for system workflows. They are imported from the source but
+cannot be added, changed, or deleted. Voucher validation
 recognizes those manual-listed codes as built-ins even when the exported table
 omits one; the supplied export omits `92`. Import does not synthesize that row.
 Deleting another subjournal is blocked while its code appears in the journal or
@@ -691,8 +693,8 @@ Bank vouchers also require their selected code in Table 42. The
 `importar-bancos` command writes those active rows to the same `code,name`
 shape; it does not merge or infer missing Table 02 codes.
 Voucher add, modification, and registration commands require this catalog and
-reject unknown subjournal codes. Automatic numbering uses the same code length
-and character rule.
+reject unknown subjournal codes. Automatic numbering uses the same catalog
+validator.
 
 Maintain the native company profile catalog based on manual §12.5:
 

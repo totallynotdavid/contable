@@ -56,13 +56,7 @@ fn validate_month(month: &str) -> Result<(), Box<dyn Error>> {
 }
 
 fn validate_subjournal(subjournal: &str) -> Result<(), Box<dyn Error>> {
-    if subjournal.is_empty()
-        || subjournal.len() > 2
-        || !subjournal.bytes().all(|byte| byte.is_ascii_alphanumeric())
-    {
-        return Err("subjournal must contain one or two letters or digits".into());
-    }
-    Ok(())
+    subdiarios::validar_codigo(subjournal)
 }
 
 fn parse_number(value: &str, row: usize) -> Result<u16, Box<dyn Error>> {
