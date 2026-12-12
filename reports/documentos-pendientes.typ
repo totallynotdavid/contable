@@ -82,3 +82,5 @@
     )).flatten(),
   )
 }
+#v(6pt)
+#text(size: 6.5pt)[Paridad parcial: el corte por fecha, la agrupación exacta y el diseño no se han comparado con un reporte CONCAR poblado.]
