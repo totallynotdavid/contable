@@ -1995,6 +1995,9 @@ using the recovered document key and lets the user edit fields exposed by the
 CTHONO03 form. It preserves voucher metadata, the unselected currency, and
 unmodeled columns. Legacy validation and exact archive parity remain
 unverified.
+[cthono03.rs](../src/contabilidad/cthono03.rs) exposes that form's consultation
+and modification modes under their legacy module name, using the shared
+28-field archive implementation.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
 monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
 and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
