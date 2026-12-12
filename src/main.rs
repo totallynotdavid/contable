@@ -8500,7 +8500,7 @@ fn main() {
         && args[1] == "asientos-cierre"
         && args[2] == "importar"
     {
-        contabilidad::asientos_cierre::importar(
+        contabilidad::ctcier01::importar(
             &args[3].to_string_lossy(),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -8511,7 +8511,7 @@ fn main() {
         && args[1] == "asientos-cierre"
         && args[2] == "listar"
     {
-        contabilidad::asientos_cierre::listar(
+        contabilidad::ctcier01::listar(
             Path::new(&args[3]),
             &args
                 .get(4)
@@ -8520,7 +8520,7 @@ fn main() {
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "asientos-cierre" && args[2] == "emitir" {
-        contabilidad::asientos_cierre::emitir(
+        contabilidad::ctcier02::emitir(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
             io::stdout().lock(),
@@ -8691,7 +8691,7 @@ fn main() {
             io::stdout().lock(),
         )
     } else if args.len() == 12 && args[1] == "asientos-cierre" && args[2] == "agregar" {
-        contabilidad::asientos_cierre::agregar(
+        contabilidad::ctcier01::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -8704,7 +8704,7 @@ fn main() {
             io::stdout().lock(),
         )
     } else if args.len() == 13 && args[1] == "asientos-cierre" && args[2] == "modificar" {
-        contabilidad::asientos_cierre::modificar(
+        contabilidad::ctcier01::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -8718,7 +8718,7 @@ fn main() {
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "asientos-cierre" && args[2] == "eliminar" {
-        contabilidad::asientos_cierre::eliminar(
+        contabilidad::ctcier01::eliminar(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
             io::stdout().lock(),

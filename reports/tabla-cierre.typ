@@ -1,5 +1,8 @@
 #let source = sys.inputs.at("data", default: none)
 #if source == none or source == "" { panic("Provide --input data=...") }
+#let spacing = sys.inputs.at("spacing", default: "1")
+#if spacing != "1" and spacing != "2" { panic("spacing must be 1 or 2") }
+#let row-inset = if spacing == "1" { 3pt } else { 9pt }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -58,7 +61,7 @@
     columns: (0.55fr, 0.48fr, 2.1fr, 0.55fr, 0.9fr, 1fr, 1fr),
     align: (left, left, left, left, left, left, left),
     stroke: none,
-    inset: (x: 4pt, y: 4pt),
+    inset: (x: 4pt, y: row-inset),
     table.header(
       repeat: true,
       [*Secuencia*],

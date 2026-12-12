@@ -1,7 +1,8 @@
 use crate::{
     contabilidad::{
-        asientos_cierre::{ClosingRule, load_accounts, number, read, validate_accounts},
-        balance_comprobacion, comprobantes, consolidacion, periodos,
+        balance_comprobacion, comprobantes, consolidacion,
+        ctcier01::{ClosingRule, load_accounts, number, read, validate_accounts},
+        periodos,
     },
     vouchers::{self, column},
 };

@@ -1,5 +1,5 @@
 use crate::contabilidad::{
-    asientos_cierre, comprobantes, consolidacion, ctutil22, periodos, plan_de_cuentas,
+    comprobantes, consolidacion, ctcier01, ctutil22, periodos, plan_de_cuentas,
 };
 use crate::vouchers::{self, cents, column, money};
 use std::{
@@ -171,8 +171,7 @@ fn validar_cierre_orden(
     closing_rules: &Path,
     prior_month: &str,
 ) -> Result<(), Box<dyn Error>> {
-    let (required_vouchers, opening_closing_voucher) =
-        asientos_cierre::apertura_vouchers(closing_rules)?;
+    let (required_vouchers, opening_closing_voucher) = ctcier01::apertura_vouchers(closing_rules)?;
     let data = fs::read(journal)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
