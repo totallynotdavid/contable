@@ -3941,6 +3941,18 @@ fn emitir_ctcost43(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcost44(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctcost44::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcost30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && args.len() != 15 {
@@ -10155,6 +10167,8 @@ fn main() {
         emitir_ctcost42(&args)
     } else if args.len() == 14 && args[1] == "ctcost43" {
         emitir_ctcost43(&args)
+    } else if args.len() == 8 && args[1] == "ctcost44" {
+        emitir_ctcost44(&args)
     } else if args.len() == 19 && args[1] == "ctpvc01" {
         emitir_ctpvc01(&args)
     } else if args.len() >= 3 && args[1] == "ctcias" {
@@ -11202,6 +11216,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctcost43 JOURNAL ACCOUNTS COST_CENTERS STATES|- DATE_START DATE_END CENTER_START CENTER_END ACCOUNT_START ACCOUNT_END S|N principal|movimientos|ambas"
+        );
+        eprintln!(
+            "       contable ctcost44 JOURNAL ACCOUNTS COST_CENTERS YYYY-MM CENTER ANNEX_START|-"
         );
         eprintln!(
             "       contable ctpvc01 JOURNAL ACCOUNTS FORMATS COST_CENTERS ANNEXES ANNEX_TYPE ACCOUNT_START ACCOUNT_END ANNEX_START ANNEX_END CENTER_START CENTER_END DATE_START DATE_END S|N S|N cuenta-anexo-centro|centro-cuenta-anexo"
