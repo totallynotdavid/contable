@@ -1756,6 +1756,21 @@ the monthly purchase archive does not store that value. This internal report
 is partial; its calculations, ordering details, and printed layout remain
 unverified.
 
+Emit the non-Peru Libro de Compras IVA workpaper with CTREGC35:
+
+```sh
+contable ctregc35 purchases-final.csv 2025-01 MN 1 > libro-compras-iva.csv
+typst compile --root . --input data=libro-compras-iva.csv \
+  reports/ctregc35.typ libro-compras-iva.pdf
+```
+
+Choose `MN` or `US` and one of the five recovered order choices: subjournal
+and voucher with a break, document date, voucher date, provider, or subjournal
+and voucher without a break. The workpaper reuses CTREGC23's monthly purchase
+fields and stored amount totals. Manual §12.14 says this report group is not for
+use in Peru and §12.14.1 does not document CTREGC35's columns or calculations;
+those rules and the printed layout remain partial.
+
 Emit the purchase-register report with deduction details (§7.7.6.3) with
 CTREGC44:
 
