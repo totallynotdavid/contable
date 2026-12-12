@@ -24,6 +24,7 @@ struct Voucher {
     conversion_type: String,
     conversion_flag: String,
     conversion_date: String,
+    legacy_metadata: [String; 4],
     line: usize,
 }
 
@@ -129,14 +130,6 @@ fn preparar(
         if total < 0 {
             return Err(format!("header row {line}: CTOTAL cannot be negative").into());
         }
-        for field_name in ["CORIG", "CFORM", "CTIPCOM"] {
-            if !field(row, &header_columns, field_name)?.is_empty() {
-                return Err(format!(
-                    "header row {line}: {field_name} has no mapped Contable field"
-                )
-                .into());
-            }
-        }
         let conversion_flag = field(row, &header_columns, "CFLAG")?.to_owned();
         if !matches!(conversion_flag.as_str(), "S" | "N") {
             return Err(format!("header row {line}: CFLAG must be S or N").into());
@@ -181,6 +174,12 @@ fn preparar(
             conversion_type,
             conversion_flag,
             conversion_date,
+            legacy_metadata: [
+                field(row, &header_columns, "CORIG")?.to_owned(),
+                field(row, &header_columns, "CFORM")?.to_owned(),
+                field(row, &header_columns, "CTIPCOM")?.to_owned(),
+                extorno,
+            ],
             line,
         });
     }
@@ -210,7 +209,9 @@ fn preparar(
     }
 
     let mut writer = Writer::from_writer(Vec::new());
-    writer.write_record(carga_csv::INPUT_HEADERS)?;
+    let mut input_headers = carga_csv::INPUT_HEADERS.to_vec();
+    input_headers.extend(carga_csv::CTMOVI32_METADATA_HEADERS);
+    writer.write_record(input_headers)?;
     for (voucher, mut details) in vouchers.iter().zip(grouped) {
         if details.is_empty() {
             return Err(format!("header row {}: voucher has no detail rows", voucher.line).into());
@@ -275,7 +276,11 @@ fn write_import_row(
         )
         .into());
     }
-    let mut output = vec![String::new(); carga_csv::INPUT_HEADERS.len()];
+    let mut output = vec![
+        String::new();
+        carga_csv::INPUT_HEADERS.len()
+            + carga_csv::CTMOVI32_METADATA_HEADERS.len()
+    ];
     output[0] = voucher.subjournal.clone();
     output[1] = voucher.number.clone();
     output[2] = voucher.date.clone();
@@ -305,6 +310,9 @@ fn write_import_row(
     output[21] = field(row, columns, "DXGLOSA")?.to_owned();
     if voucher.conversion_flag == "S" && voucher.conversion_type == "F" {
         output[37] = rate_selection.unwrap_or_default().to_owned();
+    }
+    for (index, value) in voucher.legacy_metadata.iter().enumerate() {
+        output[carga_csv::INPUT_HEADERS.len() + index] = value.clone();
     }
     writer.write_record(output)?;
     Ok(())
