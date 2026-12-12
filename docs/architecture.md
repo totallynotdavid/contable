@@ -634,8 +634,9 @@ workflow under the recovered CTMOVI35 name and routes it to the shared loader.
 15-field CC and 17-field CD interface CSVs into the voucher batch importer. It
 validates voucher keys and detail sequence, normalizes AAMMDD dates with an
 explicit exercise year, and preserves P/F status; F vouchers pass the native
-finalization checks and receive a native hash. Extorned input records are
-unsupported, as are populated CORIG, CFORM, and CTIPCOM fields. The
+finalization checks and receive a native hash. It preserves raw CORIG, CFORM,
+CTIPCOM, and non-extorned CEXTOR values in `legacy_*` journal columns without
+assigning behavior to them. Extorned input records remain unsupported. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and

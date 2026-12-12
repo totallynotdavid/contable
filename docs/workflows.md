@@ -5433,13 +5433,15 @@ batch path before writing new journal and state CSVs. Source `CSITUA=P` remains
 pending. For `CSITUA=F`, the importer applies Contable's normal finalization
 checks to the imported voucher, then computes a new native finalized hash.
 
-The importer rejects nonempty `CORIG`, `CFORM`, or `CTIPCOM` because the native
-voucher model has no corresponding fields, and it rejects extorned vouchers.
-`buy` or `sell` selects the rate side for every converted `CTIPO=F` voucher in
-the batch; split a batch when its vouchers need different sides. Other `CTIPO`
-values use the shared M/V/C conversion rules. `CTOTAL` must be numeric, but the
-importer does not compare it with detail totals. Exact legacy import behavior
-and parity with populated CC/CD files remain open.
+The importer preserves raw `CORIG`, `CFORM`, `CTIPCOM`, and non-extorned
+`CEXTOR` values in the journal columns `legacy_corig`, `legacy_cform`,
+`legacy_ctipcom`, and `legacy_cextor`. Contable does not apply behavior to
+these values. Extorned vouchers remain unsupported. `buy` or `sell` selects the
+rate side for every converted `CTIPO=F` voucher in the batch; split a batch when
+its vouchers need different sides. Other `CTIPO` values use the shared M/V/C
+conversion rules. `CTOTAL` must be numeric, but the importer does not compare
+it with detail totals. Exact legacy import behavior and parity with populated
+CC/CD files remain open.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:

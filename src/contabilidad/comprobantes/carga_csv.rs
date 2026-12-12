@@ -62,6 +62,13 @@ pub(crate) const INPUT_HEADERS: [&str; 40] = [
     "igv_rate",
 ];
 
+pub(crate) const CTMOVI32_METADATA_HEADERS: [&str; 4] = [
+    "legacy_corig",
+    "legacy_cform",
+    "legacy_ctipcom",
+    "legacy_cextor",
+];
+
 const EXTENSION_FIELDS: [&str; 26] = [
     "annex",
     "cost_center",
@@ -114,7 +121,7 @@ const EXTRA_FIELDS: [(&str, usize); 20] = [
     ("cash_register_number", 31),
 ];
 
-const OTHER_EXTRA_FIELDS: [(&str, usize); 7] = [
+const OTHER_EXTRA_FIELDS: [(&str, usize); 11] = [
     ("operation_date", 32),
     ("tax_rate_type", 33),
     ("tax_rate", 34),
@@ -122,6 +129,10 @@ const OTHER_EXTRA_FIELDS: [(&str, usize); 7] = [
     ("tax_base_mn", 36),
     ("igv_without_credit", 38),
     ("igv_rate", 39),
+    ("legacy_corig", 40),
+    ("legacy_cform", 41),
+    ("legacy_ctipcom", 42),
+    ("legacy_cextor", 43),
 ];
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
@@ -336,7 +347,11 @@ fn build(
     if numbering == Numbering::Preserve && sources.numbering.is_some() {
         return Err("preserved numbering uses - and does not read a numbering file".into());
     }
-    let mut journal = extend_journal(&fs::read(sources.journal)?)?;
+    let groups = read_groups(input)?;
+    let preserve_ctmovi32_metadata = groups
+        .first()
+        .is_some_and(|group| group.first.len() > INPUT_HEADERS.len());
+    let mut journal = extend_journal(&fs::read(sources.journal)?, preserve_ctmovi32_metadata)?;
     let mut states = fs::read(sources.states)?;
     let accounts = fs::read(sources.accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&accounts)?;
@@ -368,7 +383,6 @@ fn build(
     } else {
         None
     };
-    let groups = read_groups(input)?;
     let mut document_references = document_reference_index(&journal)?;
     let mut assignments = Vec::with_capacity(groups.len());
     for group in groups {
@@ -378,7 +392,7 @@ fn build(
         validate_currency_codes(&group, &general_table_codes)?;
         validate_payment_methods(&group, &general_table_codes)?;
         validate_tax_rate_fields(&group, &account_settings, &general_table_codes)?;
-        let journal_with_extensions = extend_journal(&journal)?;
+        let journal_with_extensions = extend_journal(&journal, preserve_ctmovi32_metadata)?;
         let raw = render_group(&group, &journal_with_extensions, numbering)?;
         let converted = convert_group(&group, &raw, sources.rates)?;
         let (metadata, detail) = split_voucher_metadata(&journal_with_extensions, &converted)?;
@@ -719,8 +733,16 @@ fn validate_group_document_references(
 fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    if headers.iter().ne(INPUT_HEADERS) {
-        return Err("CSV columns must match the exported voucher-import template in order".into());
+    let base_headers_match = headers.iter().take(INPUT_HEADERS.len()).eq(INPUT_HEADERS);
+    let metadata_headers_match = headers
+        .iter()
+        .skip(INPUT_HEADERS.len())
+        .eq(CTMOVI32_METADATA_HEADERS);
+    let supported_headers = headers.len() == INPUT_HEADERS.len()
+        || (headers.len() == INPUT_HEADERS.len() + CTMOVI32_METADATA_HEADERS.len()
+            && metadata_headers_match);
+    if !base_headers_match || !supported_headers {
+        return Err("CSV columns must match the exported voucher-import template in order, optionally followed by CTMOVI32 metadata".into());
     }
     let mut groups: Vec<Group> = Vec::new();
     let mut positions = HashMap::new();
@@ -728,7 +750,7 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
     let mut current = None;
     for (index, record) in reader.records().enumerate() {
         let record = record?;
-        if record.len() != INPUT_HEADERS.len() {
+        if record.len() != headers.len() {
             return Err(format!("row {}: wrong number of columns", index + 2).into());
         }
         let mut row = record.iter().map(str::to_owned).collect::<Vec<_>>();
@@ -759,12 +781,15 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
         }
         if let Some(position) = positions.get(&key).copied() {
             let group: &mut Group = &mut groups[position];
-            for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 37] {
+            for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 37]
+                .into_iter()
+                .chain(INPUT_HEADERS.len()..headers.len())
+            {
                 if group.first[column] != row[column] {
                     return Err(format!(
                         "row {}: voucher header field {} differs from row {}",
                         index + 2,
-                        INPUT_HEADERS[column],
+                        headers.get(column).unwrap_or_default(),
                         group.first_line
                     )
                     .into());
@@ -1148,13 +1173,23 @@ fn complete_bimonetary(journal: &[u8], detail: &[u8]) -> Result<Vec<u8>, Box<dyn
     Ok(writer.into_inner()?)
 }
 
-fn extend_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+fn extend_journal(
+    data: &[u8],
+    preserve_ctmovi32_metadata: bool,
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let mut headers = reader.headers()?.clone();
     let columns = unique_columns(&headers, "journal")?;
     for field in EXTENSION_FIELDS {
         if !columns.contains_key(field) {
             headers.push_field(field);
+        }
+    }
+    if preserve_ctmovi32_metadata {
+        for field in CTMOVI32_METADATA_HEADERS {
+            if !columns.contains_key(field) {
+                headers.push_field(field);
+            }
         }
     }
     let mut writer = csv::Writer::from_writer(Vec::new());
