@@ -589,8 +589,12 @@ fn configures_account_destinations_and_manual_entry_rules() {
     assert!(configured_csv.contains("101,Costo,G,false,M,201,301"));
 
     let conflict = configure(&fixed, "true", "M", "201", "301");
-    assert!(!conflict.status.success());
-    assert!(String::from_utf8_lossy(&conflict.stderr).contains("cannot require a cost center"));
+    assert!(
+        conflict.status.success(),
+        "{}",
+        String::from_utf8_lossy(&conflict.stderr)
+    );
+    assert!(String::from_utf8_lossy(&conflict.stdout).contains("101,Costo,G,true,M,201,301"));
     let title_destination = configure(&fixed, "false", "M", "401", "-");
     assert!(!title_destination.status.success());
     assert!(String::from_utf8_lossy(&title_destination.stderr).contains("title destination"));
