@@ -562,8 +562,13 @@ COSTOS.TXT, and PDT 3500 outputs remain unsupported.
 CTREGV12 sales archives by customer and invoice currency for a partial §11.3
 review, selecting documents issued in the requested exercise. The archive does
 not retain the annex person type, so foreign customers cannot be filtered;
-currency conversion to soles, annex consistency maintenance, PDTVENT, and
-INGRESOS.TXT generation remain unsupported.
+currency conversion to soles, customer maintenance, PDTVENT, and INGRESOS.TXT
+generation remain unsupported.
+[ctpdt02.rs](../src/contabilidad/ctpdt02.rs) reuses the annual sales selection
+to build the §11.3 annex consistency view. The shared DAOT identity checks
+apply PJSR, PNSN, and PNSDOC to the current customer annex CSV. Foreign-customer
+selection and the legacy PDTVENT, INGRESOS.TXT, and PDT 3500 outputs remain
+unsupported.
 [ctcomco1.rs](../src/contabilidad/ctcomco1.rs) reads the register columns
 written by that generator, uses the provider name and RUC snapshots in the
 journal, and renders the monthly purchase report with four manual sort keys

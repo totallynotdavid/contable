@@ -1947,6 +1947,26 @@ DAOT conversion rule. It also lacks annex person type, so the foreign-customer
 filter cannot be applied. The report does not maintain annex data or generate
 PDTVENT, INGRESOS.TXT, or a PDT file. Treat this as a partial review workpaper.
 
+Review the customer annex consistency checks from CTPDT02 (§11.3):
+
+```sh
+contable ctpdt02 consistencia 2025 annexes.csv \
+  sales-2025-01.csv sales-2025-02.csv sales-2025-03.csv \
+  sales-2025-04.csv sales-2025-05.csv sales-2025-06.csv \
+  sales-2025-07.csv sales-2025-08.csv sales-2025-09.csv \
+  sales-2025-10.csv sales-2025-11.csv sales-2025-12.csv \
+  > ctpdt02.csv
+typst compile --root . --input data=ctpdt02.csv reports/ctpdt02.typ ctpdt02.pdf
+```
+
+The command reuses the annual sales archive selection from `daot-ventas`, then
+checks customer annex identity data with the manual's PJSR, PNSN, and PNSDOC
+conditions. The report lists only customers with missing person data, failed
+checks, unsupported person types, or archive/current-annex identity conflicts.
+It preserves `legacy_cao_atippro` as source data but does not interpret that
+code, so the foreign-customer filter remains unapplied. It does not generate
+PDTVENT, INGRESOS.TXT, or a PDT 3500 file.
+
 Review annual sales by document type, series, and month with `ctpd3550` (§11.4):
 
 ```sh
