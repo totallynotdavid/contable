@@ -379,8 +379,10 @@ settings to the chart, annex, Table 06, Table 02, cost-center, area, and
 general-table catalogs.
 It prepares one purchase voucher with generated IGV, optional ISC, payable, and
 configured detraction rows, plus user-supplied asset or expense rows. It stores
-purchase-register metadata in purchase-prefixed journal columns. Its header
-`memo` becomes the voucher description; optional `detail_memo` supplies the
+purchase-register metadata in purchase-prefixed journal columns. It carries
+per-line Tasa codes, rates, and bases into the journal; the input fields and
+Table 29 rate source are documented in [workflows.md](workflows.md). Its
+header `memo` becomes the voucher description; optional `detail_memo` supplies the
 movement glosa, with a detail `memo` overriding it. Both purchase
 generators accept the manual's M/V/C/F conversion inputs and use the shared
 converter to emit a bimonetary voucher. The native mapping selects daily buy
