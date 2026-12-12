@@ -6875,6 +6875,21 @@ layout remain unknown.
 
 ## Document and annex balances
 
+Query the current annex-balance snapshot for one regular annex with CTDOCU19
+(manual §8.2.2; recovered form caption `Saldos por Anexo/Cta - CTDOCU19`):
+
+```sh
+contable export cp850 /data/CTANAR.DBF > CTANAR.csv
+contable ctdocu19 CTANAR.csv accounts.csv annexes.csv H H001 > annex-query.csv
+```
+
+The command reads the stored `AAUSSALDO` and `AAMNSALDO` values. It returns
+active CTANAR rows for accounts whose chart balance level is `3`, including
+zero balances, then emits a bimonetary total for the selected annex. It does
+not recalculate balances from journal movements or apply a date cutoff. The
+CSV is a headless query result; legacy screen layout and comparison with a
+populated CONCAR snapshot remain unverified.
+
 Query account documents or annex balances through a cutoff date:
 
 ```sh

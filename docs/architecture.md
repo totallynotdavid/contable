@@ -1511,6 +1511,10 @@ The CTGYP03 workflow and CSV contract are in
 pending-document, annex-balance, and debt-aging CSVs.
 [documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
 the due-date portfolio CSV.
+[ctdocu19.rs](../src/contabilidad/ctdocu19.rs) queries the current CTANAR
+snapshot by annex and returns level-3 account rows with MN and US balances.
+The native CSV includes a total row; screen layout and comparison with a
+populated legacy result remain open.
 [ctdocu02.rs](../src/contabilidad/documentos_pendientes/ctdocu02.rs) implements
 the CTDOCU02 analytical document selections, reference-annex toggle, and
 document/annex/account totals. Its regularization date and per-currency rows are
