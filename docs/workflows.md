@@ -1493,8 +1493,9 @@ contable ctcoa01 purchases.csv CTG.csv 2025-02 > coa-purchase-preview.csv
 
 The CSV keeps voucher, supplier, document, currency, and stored purchase
 amounts. Table 06 maps the internal document type to its SUNAT code, which
-labels codes 07 and 08 as credit/debit notes. Rows without a mapped code remain
-unclassified. The manual marks the COA-SUNAT process as out of use (§11.7,
+labels code 07 as a credit note and code 08 as a debit note. Other mapped codes
+remain purchase documents, and rows without a mapped code remain unclassified.
+The manual marks the COA-SUNAT process as out of use (§11.7,
 p.519). This preview does not create X58CPCOA/X68CPCOA or the legacy ASC file:
 the recovered handler's other selection rules and several archive-field
 mappings remain unverified. It preserves MN and US amounts separately.
