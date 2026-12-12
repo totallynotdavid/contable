@@ -269,6 +269,105 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
     ));
     assert_eq!(candidates.lines().count(), 6);
 
+    let candidate_file = dir.join("difference-change-posting-candidates.csv");
+    let posting_candidates = format!(
+        "{candidates}55,120102,Annex receivables,2,C,A3,,FA,INV-A3,2024-03-03,2024-03-31,NA,SECOND-1,2024-03-04,US,0.00,MN,-5.00\n"
+    );
+    fs::write(&candidate_file, posting_candidates).unwrap();
+    let template_journal = dir.join("template-journal.csv");
+    fs::write(
+        &template_journal,
+        "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo\n",
+    )
+    .unwrap();
+    let output_directory = dir.join("difference-change-vouchers");
+    let generated = cli(&[
+        "ctregu04",
+        "generar-asientos",
+        candidate_file.to_str().unwrap(),
+        template_journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        parameters.to_str().unwrap(),
+        "2024-03-31",
+        output_directory.to_str().unwrap(),
+    ]);
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let manifest = String::from_utf8(generated.stdout).unwrap();
+    assert!(manifest.contains("US,030001,"));
+    assert!(manifest.contains("MN,030002,"));
+
+    let read_voucher = |path: &Path| {
+        let mut reader = csv::Reader::from_path(path).unwrap();
+        let headers = reader.headers().unwrap().clone();
+        let rows = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+        (headers, rows)
+    };
+    let (us_headers, us_rows) = read_voucher(&output_directory.join("030001-us.csv"));
+    let us_field = |name: &str| us_headers.iter().position(|header| header == name).unwrap();
+    assert_eq!(us_rows.len(), 2);
+    assert!(us_rows.iter().any(|row| {
+        row.get(us_field("account")) == Some("120101")
+            && row.get(us_field("side")) == Some("H")
+            && row.get(us_field("us_amount")) == Some("10.00")
+    }));
+    assert!(us_rows.iter().any(|row| {
+        row.get(us_field("account")) == Some("676101")
+            && row.get(us_field("side")) == Some("D")
+            && row.get(us_field("us_amount")) == Some("10.00")
+    }));
+
+    let (mn_headers, mn_rows) = read_voucher(&output_directory.join("030002-mn.csv"));
+    let mn_field = |name: &str| mn_headers.iter().position(|header| header == name).unwrap();
+    assert_eq!(mn_rows.len(), 7);
+    assert!(mn_rows.iter().any(|row| {
+        row.get(mn_field("account")) == Some("120102")
+            && row.get(mn_field("annex")) == Some("A3")
+            && row.get(mn_field("side")) == Some("D")
+            && row.get(mn_field("mn_amount")) == Some("5.00")
+            && row.get(mn_field("document_reference_2_type")) == Some("NA")
+            && row.get(mn_field("document_reference_2_number")) == Some("SECOND-1")
+            && row.get(mn_field("document_reference_2_date")) == Some("2024-03-04")
+    }));
+    assert!(mn_rows.iter().any(|row| {
+        row.get(mn_field("account")) == Some("776101")
+            && row.get(mn_field("side")) == Some("H")
+            && row.get(mn_field("mn_amount")) == Some("5.00")
+    }));
+
+    let mut candidate_lines = candidates.lines();
+    let one_currency_file = dir.join("difference-change-us-only.csv");
+    fs::write(
+        &one_currency_file,
+        format!(
+            "{}\n{}\n",
+            candidate_lines.next().unwrap(),
+            candidate_lines.next().unwrap()
+        ),
+    )
+    .unwrap();
+    let one_currency_directory = dir.join("difference-change-us-only");
+    let single_currency = cli(&[
+        "ctregu04",
+        "generar-asientos",
+        one_currency_file.to_str().unwrap(),
+        template_journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        parameters.to_str().unwrap(),
+        "2024-03-31",
+        one_currency_directory.to_str().unwrap(),
+    ]);
+    assert!(
+        single_currency.status.success(),
+        "{}",
+        String::from_utf8_lossy(&single_currency.stderr)
+    );
+    assert!(one_currency_directory.join("030001-us.csv").exists());
+    assert!(!one_currency_directory.join("030002-mn.csv").exists());
+
     if available("typst", &["--version"]) {
         let candidate_file = dir.join("difference-change-candidates.csv");
         let pdf = dir.join("difference-change-candidates.pdf");
