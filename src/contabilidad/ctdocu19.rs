@@ -13,6 +13,40 @@ const HEADERS: [&str; 10] = [
     "usd_balance",
     "mn_balance",
 ];
+const ANNEX_HEADERS: [&str; 6] = [
+    "record_type",
+    "parity",
+    "annex_type",
+    "annex_type_name",
+    "annex",
+    "annex_name",
+];
+
+pub fn listar(
+    annexes_path: &Path,
+    annex_types_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let identities = anexos::load_report_identities(&fs::read(annexes_path)?)?;
+    let type_names = anexos::load_report_type_names(annex_types_path)?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(ANNEX_HEADERS)?;
+    for ((annex_type, annex), identity) in identities {
+        let type_name = type_names
+            .get(&annex_type)
+            .ok_or_else(|| format!("unknown annex type {annex_type}"))?;
+        writer.write_record([
+            "annex",
+            "partial",
+            annex_type.as_str(),
+            type_name.as_str(),
+            annex.as_str(),
+            identity.name.as_str(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
 
 pub fn consultar(
     balances_path: &Path,

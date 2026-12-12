@@ -5655,6 +5655,14 @@ fn consultar_ctdocu19(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::er
     )
 }
 
+fn listar_ctdocu19(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctdocu19::listar(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdocu01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdocu01::emitir(
         Path::new(&args[2]),
@@ -5974,7 +5982,7 @@ const CTDOCU16_USAGE: &str = "contable ctdocu16 STATES JOURNAL ACCOUNTS AS_OF AC
 const CTDOCU04_USAGE: &str = "contable ctdocu04 JOURNAL ACCOUNTS STATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- DATE_START DATE_END ACCOUNT_START ACCOUNT_END cuenta|cuenta-anexo principal|movimientos|ambas S|N S|N ANNEX_START ANNEX_END";
 const CTDOCU10_USAGE: &str =
     "contable ctdocu10 CTANAR ACCOUNTS ANNEXES 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
-const CTDOCU19_USAGE: &str = "contable ctdocu19 CTANAR ACCOUNTS ANNEXES ANNEX_TYPE ANNEX_CODE";
+const CTDOCU19_USAGE: &str = "contable ctdocu19 listar ANNEXES ANNEX_TYPES | contable ctdocu19 CTANAR ACCOUNTS ANNEXES ANNEX_TYPE ANNEX_CODE";
 const CTDOCU01_USAGE: &str =
     "contable ctdocu01 STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES AS_OF_DATE";
 const CTDOCU09_USAGE: &str =
@@ -10306,6 +10314,8 @@ fn main() {
         emitir_ctdocu03(&args)
     } else if args.len() == 18 && args[1] == "ctdocu04" {
         emitir_ctdocu04(&args)
+    } else if args.len() == 5 && args[1] == "ctdocu19" && args[2] == "listar" {
+        listar_ctdocu19(&args)
     } else if args.len() == 7 && args[1] == "ctdocu19" {
         consultar_ctdocu19(&args)
     } else if args.len() == 8 && args[1] == "ctdocu01" {
