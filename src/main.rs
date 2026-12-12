@@ -8324,6 +8324,14 @@ fn main() {
             Path::new(&args[6]),
             io::stdout().lock(),
         )
+    } else if args.len() == 7 && args[1] == "ctutil50" && args[2] == "actualizar" {
+        contabilidad::ctutil50::actualizar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil30" && args[2] == "plantilla" {
         contabilidad::ctutil30::plantilla(io::stdout().lock())
     } else if args.len() == 16 && args[1] == "ctutil30" && args[2] == "validar" {
@@ -10620,6 +10628,9 @@ fn main() {
         eprintln!("       contable ctutil50 plantilla");
         eprintln!(
             "       contable ctutil50 revisar REFERENCES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"
+        );
+        eprintln!(
+            "       contable ctutil50 actualizar REFERENCES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"
         );
         eprintln!("       contable ctutil30 plantilla");
         eprintln!(

@@ -962,8 +962,10 @@ references from the thirteen parameter groups named by the recovered CTUTIL50
 form against the shared CTUTIL22 equivalence map. It emits only references
 without mappings for [ctutil50.typ](../reports/ctutil50.typ). The supplied
 materials do not recover all thirteen table schemas or prove their account
-field mappings; direct DBF extraction and the legacy automatic parameter-table
-rewrite remain unimplemented.
+field mappings. Its `actualizar` command emits complete, keyed source/target
+account updates for normalized references and fails if any mapping is missing.
+The output is a plan for table-specific CSV importers; it does not write DBFs or
+modify parameter files itself.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.

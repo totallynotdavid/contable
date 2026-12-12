@@ -8129,7 +8129,20 @@ detail rows when every supplied reference has an equivalence. This is a partial
 CSV-native audit: it does not extract the thirteen legacy DBF tables, verify
 their field mappings, or rewrite parameter tables on entry to the new exercise.
 The manual says CONCAR updates those tables automatically after equivalences
-are complete (§2.3.3, pp.46–48); that migration remains unimplemented.
+are complete (§2.3.3, pp.46–48). Emit a complete mapping plan for normalized
+parameter references with:
+
+```sh
+contable ctutil50 actualizar parameter-references.csv pcge-equivalences.csv \
+  prior-accounts.csv current-accounts.csv > parameter-updates.csv
+```
+
+The plan has one row per reference and keeps the parameter group, record key,
+field, source account, and mapped target account. It fails if any reference is
+inactive in the source chart or has no equivalence, so it never emits a partial
+update plan. This command writes only the CSV plan; it does not modify the
+source references or edit DBF tables. Table-specific importers must apply the
+keyed updates to their normalized parameter CSVs.
 
 ## Prepare electronic book workpapers
 
