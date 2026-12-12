@@ -953,6 +953,9 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
         if detail[9].is_empty() || !matches!(detail[12].as_str(), "D" | "H") {
             return Err(format!("row {line}: account and D/H side are required",).into());
         }
+        if detail[21].chars().count() > 30 {
+            return Err(format!("row {line}: memo exceeds 30 characters").into());
+        }
         parse_nonnegative_amount(&detail[13], "original_amount", line, false)?;
         parse_nonnegative_amount(&detail[14], "us_amount", line, false)?;
         parse_nonnegative_amount(&detail[15], "mn_amount", line, false)?;

@@ -5656,6 +5656,8 @@ the corresponding annex type configured, matching recovered CTMOVI35 errors 41
 and 60 (`decompiled.vb:926667, 926686`). This check is specific to new
 CTMOVI35 imports; existing journal rows with blank annexes remain readable by
 `journal-check`.
+Detail `memo` values are limited to 30 characters, matching recovered CTMOVI35
+error 59 (`decompiled.vb:926685`).
 
 `validar` processes every voucher in memory and prints the proposed numbering.
 `importar` repeats validation and writes new journal and state files only after
