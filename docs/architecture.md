@@ -2004,6 +2004,9 @@ and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider
 edits update each receipt row for that provider. It does not derive paid or
 credited receipts from the journal or `PLANILLA.DBF`, calculate deductions, or
 convert currencies.
+[cthono04.rs](../src/contabilidad/cthono04.rs) exposes the recovered PLAME
+generation workflow under the legacy module name and delegates file generation
+to the shared `honorarios_plame` implementation.
 [ctcuafp01.rs](../src/contabilidad/ctcuafp01.rs) maintains independent-worker
 AFP Net contributions by month and employee code. It emits the 137-byte
 Windows-1252 text layout shown in the supplied 2015 manual, with a fixed `I`

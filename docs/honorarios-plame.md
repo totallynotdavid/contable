@@ -54,6 +54,13 @@ mkdir -p output
 contable honorarios plame generar 202503 20123456789 honorarios-plame.csv output
 ```
 
+The recovered CTHONO04 menu entry exposes the same generation command under its
+legacy module name:
+
+```sh
+contable cthono04 generar 202503 20123456789 honorarios-plame.csv output
+```
+
 For that row, the command writes:
 
 ```text
