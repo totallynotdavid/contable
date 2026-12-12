@@ -765,8 +765,6 @@ fn validate_fasb52_counter_account(
         || settings.requires_payment_method == "S"
         || !settings.tax_rate_type.is_empty()
         || settings.registration_mode == "A"
-        || !settings.debit_destination.is_empty()
-        || !settings.credit_destination.is_empty()
         || !matches!(settings.balance_level.as_str(), "" | "1")
     {
         return Err(format!(
@@ -796,14 +794,10 @@ fn validate_fasb52_source_account(
         )
         .into());
     }
-    if settings.registration_mode == "A"
-        || !settings.debit_destination.is_empty()
-        || !settings.credit_destination.is_empty()
-    {
-        return Err(format!(
-            "FASB52 account {account} has automatic posting settings this workflow does not apply"
-        )
-        .into());
+    if settings.registration_mode == "A" {
+        return Err(
+            format!("FASB52 account {account} is configured for automatic registration").into(),
+        );
     }
     if !settings.annex_type.is_empty() && row[columns.annex].is_empty() {
         return Err(format!("FASB52 account {account} requires an annex").into());
