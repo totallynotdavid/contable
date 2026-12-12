@@ -889,27 +889,29 @@ destination rows win; only missing keys are appended to a new output directory.
 Both files must have the same columns.
 [asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) imports legacy
 CCI/CID closing tables and owns the native year-end closing-rule CSV, checking
-its account references against the chart. Its `generar` command prepares one
-December closing voucher at a time from consolidated, finalized annual journal
-balances. It reverses source balances for `S` and offsets them to configured
-targets for `T`, preserving detail fields and balancing MN and US separately.
-It requires earlier non-omitted configured sequences' December subjournal `99`
-vouchers to be present before generating a later one, and rejects backfilling
-when a later configured voucher already exists. Monthly consolidation state
-cannot prove that each prior voucher was consolidated separately. This is a
-native calculation; the manual and empty sample journal do not establish exact
-legacy aggregation or line ordering. It reserves sequences 013 and 014 for
-manual entries and rejects requests to generate them, per §5.14.4. `X`
-operation sequences are not generated. Sequence 017 follows the manual's
-reopen step: it requires the November `REAPERTURA` boundary, validates earlier
-months through November, and checks December's finalized vouchers and
-references without requiring December to remain consolidated. Other generated
-sequences require December to be consolidated. The closing command does not
-receive the next year's journal, so it cannot verify that the opening voucher
-was registered before the reopening.
-Its `verificar-saldos` command checks for nonzero MN or US balances
-from account code `60` onward after definitive December consolidation, as
-required by manual §5.14.4 step 7.
+its account references against the chart. It also exposes configured sequence
+and voucher mappings used by CTMOVI25 when it creates next-year opening entries.
+[ctmovi99.rs](../src/contabilidad/ctmovi99.rs) implements CTMOVI99's year-end
+closing workflow. Its `generar` command prepares one December closing voucher
+at a time from consolidated, finalized annual journal balances. It reverses
+source balances for `S` and offsets them to configured targets for `T`,
+preserving detail fields and balancing MN and US separately. It requires
+earlier non-omitted configured sequences' December subjournal `99` vouchers to
+be present before generating a later one, and rejects backfilling when a later
+configured voucher already exists. Monthly consolidation state cannot prove
+that each prior voucher was consolidated separately. This is a native
+calculation; the manual and empty sample journal do not establish exact legacy
+aggregation or line ordering. It reserves sequences 013 and 014 for manual
+entries and rejects requests to generate them, per §5.14.4. `X` operation
+sequences are not generated. Sequence 017 follows the manual's reopen step: it
+requires the November `REAPERTURA` boundary, validates earlier months through
+November, and checks December's finalized vouchers and references without
+requiring December to remain consolidated. Other generated sequences require
+December to be consolidated. The closing command does not receive the next
+year's journal, so it cannot verify that the opening voucher was registered
+before the reopening. Its `verificar-saldos` command checks for nonzero MN or
+US balances from account code `60` onward after definitive December
+consolidation, as required by manual §5.14.4 step 7.
 [ctmovi25.rs](../src/contabilidad/ctmovi25.rs) implements the documented
 opening-entry workflow mapped to legacy CTMOVI25 by recovered menu strings.
 It validates the documented prerequisites, requires prior-year journal data,
