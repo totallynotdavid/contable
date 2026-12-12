@@ -201,17 +201,23 @@ fn load_entries(
                     continue;
                 }
                 let days = u32::try_from(difference).map_err(|_| "overdue days overflow")?;
-                (Some(days), None, aging_bucket(days, &options.ranges, true))
+                let bucket = if selection.period == "anual" {
+                    annual_month_bucket(&key.due_date, true)
+                } else {
+                    aging_bucket(days, &options.ranges, true)
+                };
+                (Some(days), None, bucket)
             } else {
                 if selection.scope == "vencidos" {
                     continue;
                 }
                 let days = u32::try_from(-difference).map_err(|_| "days until due overflow")?;
-                (
-                    None,
-                    Some(days),
-                    aging_bucket(days, &options.upcoming_ranges, false),
-                )
+                let bucket = if selection.period == "anual" {
+                    annual_month_bucket(&key.due_date, false)
+                } else {
+                    aging_bucket(days, &options.upcoming_ranges, false)
+                };
+                (None, Some(days), bucket)
             }
         };
         let account_name = account_names
@@ -335,7 +341,7 @@ fn parse_ranges(period: &str, value: &str) -> Result<[u32; 4], Box<dyn Error>> {
             if value != "-" {
                 return Err("annual mode does not accept day ranges".into());
             }
-            [365, 730, 1095, 1460]
+            [0; 4]
         }
         _ => return Err("invalid aging period".into()),
     };
@@ -363,6 +369,29 @@ fn parse_ranges(period: &str, value: &str) -> Result<[u32; 4], Box<dyn Error>> {
         );
     }
     Ok(ranges)
+}
+
+fn annual_month_bucket(due_date: &str, overdue: bool) -> String {
+    let month = &due_date[5..7];
+    let name = match month {
+        "01" => "Enero",
+        "02" => "Febrero",
+        "03" => "Marzo",
+        "04" => "Abril",
+        "05" => "Mayo",
+        "06" => "Junio",
+        "07" => "Julio",
+        "08" => "Agosto",
+        "09" => "Septiembre",
+        "10" => "Octubre",
+        "11" => "Noviembre",
+        "12" => "Diciembre",
+        _ => "Mes inválido",
+    };
+    format!(
+        "{month} {name} {}",
+        if overdue { "vencidos" } else { "por vencer" }
+    )
 }
 
 fn group_order(key: &DocumentKey, group_by: &str) -> (String, String, String) {
@@ -394,21 +423,29 @@ fn base_record(record_type: &str, options: &Options<'_>) -> Vec<String> {
         selection.group_by.to_owned(),
         options.annex_start.unwrap_or("").to_owned(),
         options.annex_end.unwrap_or("").to_owned(),
-        options
-            .ranges
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join(","),
+        if selection.period == "anual" {
+            String::new()
+        } else {
+            options
+                .ranges
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        },
     ];
     row.resize(HEADERS.len(), String::new());
     row[25] = selection.scope.to_owned();
-    row[26] = options
-        .upcoming_ranges
-        .iter()
-        .map(u32::to_string)
-        .collect::<Vec<_>>()
-        .join(",");
+    row[26] = if selection.period == "anual" {
+        String::new()
+    } else {
+        options
+            .upcoming_ranges
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(",")
+    };
     row
 }
 
