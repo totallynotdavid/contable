@@ -158,24 +158,30 @@ fn validar_mes_de_fila(value: &str, row: usize) -> Result<(), Box<dyn Error>> {
 
 fn validar_fecha(value: &str, row: usize) -> Result<(), Box<dyn Error>> {
     let parts = value.split('-').collect::<Vec<_>>();
-    let valid =
-        if parts.len() == 3 && parts[0].len() == 4 && parts[1].len() == 2 && parts[2].len() == 2 {
-            match (
-                parts[0].parse::<i32>(),
-                parts[1].parse::<u8>(),
-                parts[2].parse::<u8>(),
-            ) {
-                (Ok(year), Ok(month), Ok(day)) => {
-                    year > 0
-                        && Month::try_from(month)
-                            .ok()
-                            .is_some_and(|month| Date::from_calendar_date(year, month, day).is_ok())
-                }
-                _ => false,
+    let valid = if parts.len() == 3
+        && parts[0].len() == 4
+        && parts[0].bytes().all(|byte| byte.is_ascii_digit())
+        && parts[1].len() == 2
+        && parts[1].bytes().all(|byte| byte.is_ascii_digit())
+        && parts[2].len() == 2
+        && parts[2].bytes().all(|byte| byte.is_ascii_digit())
+    {
+        match (
+            parts[0].parse::<i32>(),
+            parts[1].parse::<u8>(),
+            parts[2].parse::<u8>(),
+        ) {
+            (Ok(year), Ok(month), Ok(day)) => {
+                year > 0
+                    && Month::try_from(month)
+                        .ok()
+                        .is_some_and(|month| Date::from_calendar_date(year, month, day).is_ok())
             }
-        } else {
-            false
-        };
+            _ => false,
+        }
+    } else {
+        false
+    };
     if !valid {
         return Err(format!("row {row}: fecdoc must be a valid YYYY-MM-DD date").into());
     }
