@@ -612,10 +612,14 @@ contable parametros-generales configurar CTG.csv PUDISCOS S \
   > CTG-updated.csv
 contable parametros-generales configurar CTG-updated.csv PUDETRA S \
   > CTG-purchases.csv
+contable parametros-generales configurar CTG-purchases.csv MONPRE MN \
+  > CTG-budget-mn.csv
 ```
 
-`listar` emits active Table 93 keys and values. `configurar` sets a key to `S`
-or `N`, creates its row when absent, and preserves all other table rows and
+`listar` emits active Table 93 keys and values. `configurar` sets switch keys
+such as `PUDISCOS` and `PUDETRA` to `S` or `N`. For `MONPRE`, set `MN` or `US`;
+the legacy budget module reads the first two characters of its `TDESCRI` value.
+The command creates the row when absent and preserves all other table rows and
 columns. The input is the raw exported `CTG.csv`, not the reduced output from
 `tablas-generales emitir`. The recovered CTPARA01 form identifies `PUDISCOS` as
 the cost-center distribution switch. Cost-center transfer consolidation reads
@@ -8925,9 +8929,11 @@ Create an empty budget file and add or edit rows by writing a new file:
 ```sh
 contable ctpres30 inicializar > budget.csv
 contable ctpres30 agregar budget.csv accounts.csv cost-centers.csv \
-  2025-01 MN cost-center 001 - 601001 1200.00 > budget-next.csv
+  2025-01 MN cost-center 001 - 601001 1200.00 \
+  --general-tables general-tables.csv > budget-next.csv
 contable ctpres30 modificar budget-next.csv accounts.csv cost-centers.csv \
-  2025-01 MN cost-center 001 - 601001 1350.00 > budget-updated.csv
+  2025-01 MN cost-center 001 - 601001 1350.00 \
+  --general-tables general-tables.csv > budget-updated.csv
 ```
 
 Use `income` with statement `11` (function), `13` (nature), `21` (alternate
@@ -8947,11 +8953,16 @@ rows and adds only new keys. The input file uses the same seven columns:
 
 ```sh
 contable ctpres30 importar budget.csv budget-input.csv accounts.csv \
-  cost-centers.csv overwrite > budget-updated.csv
+  cost-centers.csv overwrite --general-tables general-tables.csv \
+  > budget-updated.csv
 ```
 
 The budget file holds one currency, matching the legacy General Table 93MONPRE
-setting. The native `period` field uses `YYYY-MM`; the exact legacy encoding
+setting. Pass `--general-tables CTG.csv` to validate that every budget row uses
+the configured `MN` or `US` currency. Without the option, standalone CSV
+maintenance trusts the budget file's currency. The legacy CTPRES30 form
+requires an active MONPRE setting before it opens. The native `period` field
+uses `YYYY-MM`; the exact legacy encoding
 of six-character `PR_MES2` is not recovered. Amounts are nonnegative and have
 at most two decimals. A format-neutral income row follows the manual's old
 maintenance model, which records one amount per account and month. How legacy

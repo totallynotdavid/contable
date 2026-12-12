@@ -1238,7 +1238,8 @@ imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields.
 [parametros_generales.rs](../src/contabilidad/parametros_generales.rs) reads,
 lists, and changes active Table 93 settings in the exported general-table CSV.
-Consolidation uses `PUDISCOS` to gate the legacy `TT_COSDIS` distribution
+Boolean switches use `S` or `N`; `MONPRE` stores the budget currency as `MN` or
+`US`. Consolidation uses `PUDISCOS` to gate the legacy `TT_COSDIS` distribution
 center; the other switches and the all-accounts cost-center key remain open.
 [ctcost42.rs](../src/contabilidad/ctcost42.rs) aggregates signed US and MN
 journal amounts by center and area and renders through
@@ -2055,7 +2056,8 @@ operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
 format, and account. Income rows may omit the format to represent one account
 amount across its assigned P&L formats. It checks account eligibility against
 active chart rows and the center catalog. CSV import supports overwrite and
-add-new-only modes.
+add-new-only modes. The CLI can validate each output against Table 93 `MONPRE`
+when the raw general-table CSV is supplied.
 The new period representation and six-character `PR_MES2` mapping remain
 unverified. [ctpres13.rs](../src/contabilidad/ctpres13.rs) reads those rows for
 the §9.3 budget report, groups them by account or center/account, applies the
