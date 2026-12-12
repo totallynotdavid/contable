@@ -7522,18 +7522,18 @@ accounts.
 `listar` adds a one-based `row` column. Use that row for modify and delete.
 `emitir` writes the rule rows for one selected sequence without the maintenance
 row number. It fails when the sequence has no rule rows, including header-only
-manual sequences omitted during import. CSV output does not model the legacy
-report's line spacing. Render the listing as a Typst PDF:
+manual sequences omitted during import. Render the selected sequence as a
+Typst PDF. The `spacing` input accepts the manual's values `1` and `2`:
 
 ```sh
-contable asientos-cierre listar closing-new.csv > closing-list.csv
-typst compile --root / --input data=closing-list.csv \
-  reports/tabla-cierre.typ closing-list.pdf
+contable asientos-cierre emitir closing-new.csv 001 > closing-001.csv
+typst compile --root --input data=closing-001.csv --input spacing=2 \
+  reports/tabla-cierre.typ closing-001.pdf
 ```
 
-The template labels each operation and lays out the configured rules. The
-manual section names the closing-table report but does not provide recoverable
-layout details, so legacy visual parity is unverified.
+The template labels each operation and maps `spacing=1` or `spacing=2` to
+compact or expanded row padding. The manual does not provide recoverable layout
+details, so legacy visual parity is unverified.
 The commands write CSV to standard output and leave their inputs unchanged.
 
 Prepare one closing sequence as a registration template after all months of

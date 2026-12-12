@@ -1,6 +1,5 @@
 pub mod anexos;
 pub mod areas;
-pub mod asientos_cierre;
 pub mod asientos_diferencia_cambio;
 pub mod asientos_fasb52;
 pub mod balance_comprobacion;
@@ -52,6 +51,8 @@ pub mod ctcheq08;
 pub mod ctcheq09;
 pub mod ctcheq10;
 pub mod ctcias;
+pub mod ctcier01;
+pub mod ctcier02;
 pub mod ctcoa01;
 pub mod ctcoa02;
 pub mod ctcoa03;

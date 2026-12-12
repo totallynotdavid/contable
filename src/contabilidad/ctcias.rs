@@ -403,7 +403,7 @@ pub fn preparar_pcge2020(
         return Err("PCGE 2020 chart template contains no active accounts".into());
     }
     crate::contabilidad::anexos::load_keys(&files[1].1)?;
-    crate::contabilidad::asientos_cierre::validate_template(&files[2].1, accounts)?;
+    crate::contabilidad::ctcier01::validate_template(&files[2].1, accounts)?;
     validate_general_table(&files[3].1)?;
     crate::contabilidad::transferencias::validate_template(&files[4].1)?;
 

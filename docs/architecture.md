@@ -887,10 +887,14 @@ not scan every historical journal.
 annex CSV into the current native annex CSV by `(type, code)`. Existing
 destination rows win; only missing keys are appended to a new output directory.
 Both files must have the same columns.
-[asientos_cierre.rs](../src/contabilidad/asientos_cierre.rs) imports legacy
-CCI/CID closing tables and owns the native year-end closing-rule CSV, checking
-its account references against the chart. It also exposes configured sequence
-and voucher mappings used by CTMOVI25 when it creates next-year opening entries.
+[ctcier01.rs](../src/contabilidad/ctcier01.rs) imports legacy CCI/CID closing
+tables and owns the native year-end closing-rule CSV, checking its account
+references against the chart. It also exposes configured sequence and voucher
+mappings used by CTMOVI25 when it creates next-year opening entries.
+[ctcier02.rs](../src/contabilidad/ctcier02.rs) emits the selected closing
+sequence for the report. [tabla-cierre.typ](../reports/tabla-cierre.typ) renders
+the sequence and maps the manual's 1/2 spacing choice to compact or expanded
+row padding; exact legacy layout remains unverified.
 [ctmovi99.rs](../src/contabilidad/ctmovi99.rs) implements CTMOVI99's year-end
 closing workflow. Its `generar` command prepares one December closing voucher
 at a time from consolidated, finalized annual journal balances. It reverses
