@@ -101,6 +101,7 @@ pub(crate) const DETAIL_HEADERS: [&str; 17] = [
     "account_tax_rate_type",
     "memo",
 ];
+pub(crate) const DETAIL_TAX_FIELDS: [&str; 2] = ["account_tax_rate", "account_tax_base"];
 const JOURNAL_PURCHASE_FIELDS: [&str; 17] = [
     "purchase_ruc",
     "purchase_provider_name",
@@ -120,7 +121,7 @@ const JOURNAL_PURCHASE_FIELDS: [&str; 17] = [
     "purchase_tax_rate",
     "purchase_tax_base",
 ];
-const JOURNAL_VOUCHER_FIELDS: [&str; 15] = [
+const JOURNAL_VOUCHER_FIELDS: [&str; 17] = [
     "annex",
     "cost_center",
     "area",
@@ -134,6 +135,8 @@ const JOURNAL_VOUCHER_FIELDS: [&str; 15] = [
     "document_reference_2_date",
     "payment_method",
     "tax_rate_type",
+    "tax_rate",
+    "tax_base",
     "memo",
     "sequence",
 ];
@@ -302,7 +305,7 @@ fn generar_modo(
             )
         })
         .transpose()?;
-    let details = read_many(details_path, &DETAIL_HEADERS, "purchase details")?;
+    let details = read_purchase_details(details_path)?;
     let general_table_codes = general_tables_path
         .map(fs::read)
         .transpose()?
@@ -743,8 +746,13 @@ fn generar_modo_con_entradas(
     } else {
         0
     };
-    if header["tax_rate_type"].is_empty() && !header["tax_rate"].is_empty() {
-        return Err("tax_rate_type is required when tax_rate is supplied".into());
+    if header["tax_rate_type"].is_empty()
+        && (!header["tax_rate"].is_empty() || !header["tax_base"].is_empty())
+    {
+        return Err("tax_rate_type is required when tax_rate or tax_base is supplied".into());
+    }
+    if !header["tax_base"].is_empty() {
+        nonnegative_amount(&header["tax_base"], "tax_base")?;
     }
     for field in ["memo", "detail_memo"] {
         if !header[field].is_empty()
@@ -1252,6 +1260,14 @@ pub(crate) fn make_line(
             .get("account_tax_rate_type")
             .filter(|value| !value.is_empty())
             .map(String::as_str)
+            .or_else(|| {
+                generated_line.then(|| {
+                    header
+                        .get("tax_rate_type")
+                        .map(String::as_str)
+                        .unwrap_or("")
+                })
+            })
             .unwrap_or("");
         if tax_rate_type.is_empty() {
             return Err(format!("account {account_code} requires tax_rate_type").into());
@@ -1261,19 +1277,64 @@ pub(crate) fn make_line(
             "2" => "29",
             _ => return Err(format!("invalid tax rate type for account {account_code}").into()),
         };
-        let codes = general_table_codes
-            .and_then(|tables| tables.get(table))
-            .ok_or_else(|| {
-                format!("tax rate codes require a general-tables CSV containing Table {table}")
-            })?;
-        if !codes.contains(tax_rate_type) {
+        let tables = general_table_codes.ok_or_else(|| {
+            format!("tax rate codes require a general-tables CSV containing Table {table}")
+        })?;
+        if !tables.has_table(table) {
+            return Err(format!(
+                "tax rate codes require a general-tables CSV containing Table {table}"
+            )
+            .into());
+        }
+        if !tables.contains(table, tax_rate_type) {
             return Err(format!("unknown Table {table} tax rate {tax_rate_type}").into());
         }
         set_required(columns, &mut row, "tax_rate_type", tax_rate_type)?;
+        let supplied_rate = detail
+            .get("account_tax_rate")
+            .filter(|value| !value.is_empty())
+            .map(String::as_str)
+            .or_else(|| {
+                generated_line.then(|| header.get("tax_rate").map(String::as_str).unwrap_or(""))
+            })
+            .unwrap_or("");
+        let rate = if !supplied_rate.is_empty() {
+            supplied_rate.to_owned()
+        } else if table == "29" {
+            table_29_rate(tables, tax_rate_type)?
+        } else {
+            return Err(
+                format!("account_tax_rate is required for Table 28 code {tax_rate_type}").into(),
+            );
+        };
+        let rate_units = crate::contabilidad::tipo_cambio::rate_units(&rate)?;
+        if rate_units > 100 * crate::contabilidad::tipo_cambio::RATE_SCALE {
+            return Err("account_tax_rate cannot exceed 100".into());
+        }
+        let tax_base = detail
+            .get("account_tax_base")
+            .filter(|value| !value.is_empty())
+            .map(String::as_str)
+            .or_else(|| {
+                generated_line.then(|| header.get("tax_base").map(String::as_str).unwrap_or(""))
+            })
+            .unwrap_or("");
+        if tax_base.is_empty() {
+            return Err(
+                "account_tax_base is required when account_tax_rate_type is supplied".into(),
+            );
+        }
+        nonnegative_amount(tax_base, "account_tax_base")?;
+        set_required(columns, &mut row, "tax_rate", &rate)?;
+        set_required(columns, &mut row, "tax_base", tax_base)?;
     } else if !generated_line
-        && detail
-            .get("account_tax_rate_type")
-            .is_some_and(|value| !value.is_empty())
+        && [
+            "account_tax_rate_type",
+            "account_tax_rate",
+            "account_tax_base",
+        ]
+        .iter()
+        .any(|field| detail.get(*field).is_some_and(|value| !value.is_empty()))
     {
         return Err(format!("account {account_code} is not configured for tax_rate_type").into());
     }
@@ -1313,12 +1374,33 @@ fn validate_header_tax_rate_code(
     let tables = general_table_codes.ok_or(
         "purchase tax-rate codes require a general-tables CSV containing Table 28 or Table 29",
     )?;
-    if !tables.get("28").is_some_and(|codes| codes.contains(code))
-        && !tables.get("29").is_some_and(|codes| codes.contains(code))
-    {
+    if !tables.contains("28", code) && !tables.contains("29", code) {
         return Err(format!("unknown Table 28 or Table 29 tax rate {code}").into());
     }
     Ok(())
+}
+
+fn table_29_rate(
+    tables: &tablas_generales::CodeCatalog,
+    code: &str,
+) -> Result<String, Box<dyn Error>> {
+    let description = tables
+        .description("29", code)
+        .ok_or_else(|| format!("unknown Table 29 tax rate {code}"))?;
+    let rate: String = description.chars().skip(55).take(5).collect();
+    let rate = rate.trim();
+    if rate.is_empty() {
+        return Err(format!(
+            "Table 29 code {code} has no rate in TDESCRI characters 56–60; supply account_tax_rate"
+        )
+        .into());
+    }
+    crate::contabilidad::tipo_cambio::rate_units(rate).map_err(|_| {
+        Box::<dyn Error>::from(format!(
+            "Table 29 code {code} has an invalid rate in TDESCRI characters 56–60"
+        ))
+    })?;
+    Ok(rate.to_owned())
 }
 
 fn header_with_values(
@@ -1489,9 +1571,47 @@ fn read_catalog(path: &Path, headers: &[&str]) -> Result<Vec<Vec<String>>, Box<d
     Ok(rows)
 }
 
-fn read_many(path: &Path, headers: &[&str], label: &str) -> Result<Vec<Row>, Box<dyn Error>> {
-    let rows = read_catalog(path, headers).map_err(|error| format!("{label}: {error}"))?;
-    Ok(rows.into_iter().map(|row| map_row(headers, row)).collect())
+fn read_purchase_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy = headers.iter().eq(DETAIL_HEADERS.iter().copied());
+    let extended = headers.iter().eq(DETAIL_HEADERS
+        .iter()
+        .chain(DETAIL_TAX_FIELDS.iter())
+        .copied());
+    if !legacy && !extended {
+        let mut extended_headers = DETAIL_HEADERS.to_vec();
+        extended_headers.extend(DETAIL_TAX_FIELDS);
+        return Err(format!(
+            "{} columns must be {} or {}",
+            path.display(),
+            DETAIL_HEADERS.join(","),
+            extended_headers.join(",")
+        )
+        .into());
+    }
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "{} row {} has a different number of columns than its header",
+                path.display(),
+                index + 2
+            )
+            .into());
+        }
+        let mut row: Row = headers
+            .iter()
+            .zip(record.iter())
+            .map(|(field, value)| (field.to_owned(), clean(value)))
+            .collect();
+        for field in DETAIL_TAX_FIELDS {
+            row.entry(field.to_owned()).or_default();
+        }
+        rows.push(row);
+    }
+    Ok(rows)
 }
 
 fn map_row(headers: &[&str], values: Vec<String>) -> Row {

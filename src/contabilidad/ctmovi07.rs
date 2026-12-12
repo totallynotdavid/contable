@@ -374,12 +374,46 @@ fn read_receipt_lines(
     selected: &[ReceiptKey],
     order_currency: &str,
 ) -> Result<Vec<ReceiptLine>, Box<dyn Error>> {
-    let expected = LINE_SOURCE_HEADERS
+    let mut legacy_headers = LINE_SOURCE_HEADERS
         .iter()
         .chain(ctmovi09::DETAIL_HEADERS.iter())
         .copied()
         .collect::<Vec<_>>();
-    let rows = read_records(path, &expected, "purchase-order receipt lines")?;
+    let mut extended_headers = legacy_headers.clone();
+    extended_headers.extend(ctmovi09::DETAIL_TAX_FIELDS);
+    let mut reader = Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let legacy = headers.iter().eq(legacy_headers.iter().copied());
+    let extended = headers.iter().eq(extended_headers.iter().copied());
+    if !legacy && !extended {
+        return Err(format!(
+            "purchase-order receipt lines columns must be {} or {}",
+            legacy_headers.join(","),
+            extended_headers.join(",")
+        )
+        .into());
+    }
+    let detail_fields = if extended {
+        legacy_headers.extend(ctmovi09::DETAIL_TAX_FIELDS);
+        legacy_headers[LINE_SOURCE_HEADERS.len()..].to_vec()
+    } else {
+        ctmovi09::DETAIL_HEADERS.to_vec()
+    };
+    let rows = reader
+        .records()
+        .enumerate()
+        .map(|(index, record)| {
+            let record = record?;
+            if record.len() != headers.len() {
+                return Err(format!(
+                    "purchase-order receipt lines row {} has a different number of columns than its header",
+                    index + 2
+                )
+                .into());
+            }
+            Ok(record.iter().map(clean).collect::<Vec<_>>())
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
     let selected: HashSet<_> = selected.iter().cloned().collect();
     let mut seen = HashSet::new();
     let mut by_receipt = HashSet::new();
@@ -419,7 +453,7 @@ fn read_receipt_lines(
             )
             .into());
         }
-        let detail = ctmovi09::DETAIL_HEADERS
+        let detail = detail_fields
             .iter()
             .zip(row[LINE_SOURCE_HEADERS.len()..].iter())
             .map(|(field, value)| ((*field).to_owned(), value.clone()))
