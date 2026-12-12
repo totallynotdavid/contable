@@ -5291,7 +5291,11 @@ contable comprobantes carga-csv importar periods.csv states.csv journal.csv \
   document-types.csv areas.csv general-tables.csv
 ```
 
-The exported header follows the manual's columns B–AK with CSV field names.
+The exported header follows the manual's columns B–AK and includes fields in
+the recovered CTMOVI35 template: `conversion_rate_selection`,
+`cash_register_machine_number`, `igv_without_credit`, and `igv_rate`. The
+recovered fields are from `frmCTMOVI49` (`decompiled.vb:926741–926745,
+926760–926792`).
 Repeat the voucher header values on each detail row. Keep each voucher's rows
 contiguous; `subjournal,voucher` identifies a voucher, and `voucher` acts as a
 control key when numbering is `auto`. With `keep`, voucher numbers must have
@@ -5322,7 +5326,13 @@ the table description. Append `areas.csv` when a detail has an area; its code
 is checked against Table 26 and the account's area setting. Pass `-` for the
 area catalog when it is not needed. The secondary-document fields require a
 primary document type of `NA` or `ND`; cash-register fields require document
-type `TK` and `machine_reference_type=MQ`.
+type `TK` and `machine_reference_type=MQ`. That machine reference also
+requires `cash_register_machine_number`, `cash_register_number` (the machine
+serial, at most 15 characters), and `operation_date`; the machine number
+accepts alphanumeric characters. `igv_without_credit` is an optional amount
+from 0 through 99999999999.99. If `igv_rate` is supplied, it must be 10, 10.5,
+or 18. These fields preserve the recovered CTMOVI35 detail values; their later
+accounting use remains unverified.
 The native ledger currently supports only MN and US even if Table 03 defines
 additional currencies. Legacy import ordering and exact legacy validation
 parity remain open.
