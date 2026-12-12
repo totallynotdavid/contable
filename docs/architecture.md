@@ -1851,9 +1851,10 @@ manual gives no tie-break. Exact printed layout remains unverified.
 [ctregv19.rs](../src/contabilidad/ctregv19.rs) exposes the recovered CTREGV19
 Libro de Ventas IVA menu entry. It reuses CTREGV13's monthly archive, currency,
 five sort keys, and optional document-date totals, and adds the form's optional
-UTC timestamp. Manual §12.14 says this report group is not for use in Peru and
-does not document CTREGV19's source columns or layout; its matching behavior
-remains partial.
+UTC timestamp. Order 5 includes subjournal totals from the recovered handler.
+Manual §12.14 says this report group is not for use in Peru and does not
+document CTREGV19's source columns or layout; its matching behavior remains
+partial.
 [ctregv20.rs](../src/contabilidad/ctregv20.rs) projects CTREGV13's monthly
 sales workpaper into a compact §7.6.6.7 export-register view, with the five
 sort keys and optional document-date totals. It preserves stored export and

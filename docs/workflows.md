@@ -3056,8 +3056,10 @@ to total by document date. Date totals require order `2`; the UTC emission
 timestamp is optional. `sales-register.csv` is the 57-column CTREGV12 export
 for the selected month. The workpaper reuses CTREGV13's archive fields because
 manual §12.14.1 lists this report without describing its source columns or
-layout. The manual says the §12.14 reports are not for use in Peru. CTREGV19's
-selection, columns, calculations, and printed layout remain unverified.
+layout. Order `5` also emits subjournal totals, matching the recovered
+handler's subjournal grouping. The manual says the §12.14 reports are not for
+use in Peru. CTREGV19's columns, calculations, and printed layout remain
+unverified.
 
 Emit the small-format export sales register with CTREGV20:
 
