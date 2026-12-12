@@ -6,6 +6,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
+    ffi::OsString,
     fs::{self, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
@@ -49,6 +50,38 @@ pub(crate) const FIXED_DESTINATION_ORIGIN: &str = "fixed_destination";
 pub(crate) const COST_CENTER_TRANSFER_ORIGIN: &str = "cost_center_transfer";
 pub(crate) const AUTOMATIC_SEQUENCE_START: u64 = 8000;
 const AUTOMATIC_SEQUENCE_END: u64 = 9999;
+
+const LEGACY_ENTRY_OPERATIONS: &[&str] = &[
+    "agregar",
+    "agregar-auto",
+    "consultar",
+    "eliminar",
+    "finalizar",
+    "modificar",
+    "registrar",
+    "registrar-auto",
+    "reabrir",
+];
+
+pub(crate) fn route_legacy_entry(
+    args: &mut [OsString],
+    module: &str,
+    conversion_operation: &str,
+) -> bool {
+    if args.get(1).is_none_or(|command| command != module) {
+        return false;
+    }
+
+    let Some(operation) = args.get(2).and_then(|value| value.to_str()) else {
+        return false;
+    };
+    if !LEGACY_ENTRY_OPERATIONS.contains(&operation) && operation != conversion_operation {
+        return false;
+    }
+
+    args[1] = OsString::from("comprobantes");
+    true
+}
 
 pub struct PaymentProgramContext {
     settings: PathBuf,

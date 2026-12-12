@@ -6259,11 +6259,20 @@ const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES J
 const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES JOURNAL";
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
-const COMPROBANTES_CONVERTIR_USAGE: &str = "contable comprobantes convertir RATES MN|US M|V VOUCHER | contable comprobantes convertir MN|US C RATE VOUCHER | contable comprobantes convertir RATES MN|US F RATE_DATE buy|sell VOUCHER";
+const COMPROBANTES_CONVERTIR_USAGE: &str = concat!(
+    "contable comprobantes convertir RATES MN|US M|V VOUCHER | ",
+    "contable comprobantes convertir MN|US C RATE VOUCHER | ",
+    "contable comprobantes convertir RATES MN|US F RATE_DATE buy|sell VOUCHER | ",
+    "contable ctmovi01 convertir RATES MN|US M|V VOUCHER | ",
+    "contable ctmovi01 convertir MN|US C RATE VOUCHER | ",
+    "contable ctmovi01 convertir RATES MN|US F RATE_DATE buy|sell VOUCHER"
+);
 const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
-const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str =
-    "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER";
+const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str = concat!(
+    "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER | ",
+    "contable ctmovi03 convertir-detalle [MN|US] RATES VOUCHER"
+);
 const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
 const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY] | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY]";
@@ -7513,6 +7522,7 @@ fn main() {
     }
     let ctmovi35 = args[1] == "ctmovi35";
     contabilidad::ctmovi01::route(&mut args);
+    contabilidad::ctmovi03::route(&mut args);
     contabilidad::ctcons01::route(&mut args);
     contabilidad::ctcons02::route(&mut args);
     contabilidad::ctmovi35::route(&mut args);
