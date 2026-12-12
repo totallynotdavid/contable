@@ -4095,6 +4095,33 @@ movement can appear in only one row. The paired movements must have the same
 amount and the same debit/credit side; these are native safety rules. Any
 invalid row stops the command with status 1 and no report.
 
+CTCONP06 maintains these selections as a one-statement CSV. Start a new file
+with `-`, then pass each emitted file as the next input. These commands write a
+complete replacement to standard output and do not modify the input file:
+
+```sh
+contable ctconp06 seleccionar - 011 000101 1 01 000002 0001 \
+  > manual-pairs.csv
+contable ctconp06 seleccionar manual-pairs.csv 011 000101 5 01 000004 0001 \
+  > manual-pairs-next.csv
+contable ctconp06 listar manual-pairs-next.csv 011 000101 \
+  > selected-pairs.csv
+contable ctconp06 deseleccionar manual-pairs-next.csv 011 000101 1 \
+  > manual-pairs-final.csv
+```
+
+`seleccionar` and `deseleccionar` reject duplicate statement items and
+accounting movements. `comparar` later verifies that each selector exists,
+remains unmatched automatically, and has the same amount and side. Search a
+comparison CSV by any displayed field with `ctconp06 buscar COMPARISON.csv
+QUERY`; this helps locate either a statement item or accounting movement before
+selecting a pair:
+
+```sh
+contable ctconp06 buscar reconciliation-preview.csv 000002 \
+  > matching-rows.csv
+```
+
 Manual pairs are applied first and reported as `CONCILIADO`, `CANCELADO`,
 `MANUAL`. The automatic matcher then runs on the remaining movements. The
 command rejects a manual pair if the automatic matcher would already cancel

@@ -792,6 +792,11 @@ without colliding with current statement item numbers; that prefix is reserved.
 menu-mapped CTCONP04 process entry for manual §10.2.4. Its `comparar` and
 `definitivo` functions delegate to the shared comparison and history workflows;
 the generic `conciliacion` routes remain available.
+[ctconp06.rs](../src/contabilidad/conciliacion/ctconp06.rs) owns CTCONP06's
+manual-pair selection, deselection, listing, and comparison search. Pair
+maintenance reads a one-statement CSV and writes a complete replacement to
+standard output; the shared comparison validates movement references, amount,
+side, and automatic-match status.
 The [estado.rs](../src/contabilidad/conciliacion/estado.rs) child owns the
 history transitions. It reads the prior 23-column history with statement
 situation defaulted to `P`, and writes the current 24-column schema.
