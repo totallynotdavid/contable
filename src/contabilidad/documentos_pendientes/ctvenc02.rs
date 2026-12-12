@@ -1,11 +1,11 @@
 use super::{
-    DocumentKey, Filters, Totals, cargar, civil_day, normalize_annex_bound,
+    DocumentKey, Filters, Totals, aging_bucket, cargar, civil_day, normalize_annex_bound,
     read_portfolio_accounts, read_table94,
 };
 use crate::contabilidad::{anexos, comprobantes};
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-const HEADERS: [&str; 25] = [
+const HEADERS: [&str; 28] = [
     "record_type",
     "parity",
     "as_of_date",
@@ -31,6 +31,9 @@ const HEADERS: [&str; 25] = [
     "debit",
     "credit",
     "balance",
+    "scope",
+    "upcoming_day_ranges",
+    "days_until_due",
 ];
 
 #[derive(Clone, Copy)]
@@ -43,6 +46,8 @@ pub struct Selection<'a> {
     pub annex_start: &'a str,
     pub annex_end: &'a str,
     pub day_ranges: &'a str,
+    pub scope: &'a str,
+    pub upcoming_day_ranges: &'a str,
 }
 
 struct Entry {
@@ -51,6 +56,7 @@ struct Entry {
     account_name: String,
     annex_name: String,
     overdue_days: Option<u32>,
+    days_until_due: Option<u32>,
     bucket: String,
 }
 
@@ -70,6 +76,7 @@ struct Options<'a> {
     annex_start: Option<&'a str>,
     annex_end: Option<&'a str>,
     ranges: [u32; 4],
+    upcoming_ranges: [u32; 4],
 }
 
 pub fn emitir(
@@ -113,6 +120,9 @@ fn validate_selection(selection: Selection<'_>) -> Result<Options<'_>, Box<dyn E
     if !matches!(selection.group_by, "cliente" | "cuenta" | "cuenta-cliente") {
         return Err("group-by must be cliente, cuenta, or cuenta-cliente".into());
     }
+    if !matches!(selection.scope, "vencidos" | "por-vencer" | "ambos") {
+        return Err("scope must be vencidos, por-vencer, or ambos".into());
+    }
     let annex_start = normalize_annex_bound(selection.annex_start)?;
     let annex_end = normalize_annex_bound(selection.annex_end)?;
     if let (Some(start), Some(end)) = (annex_start, annex_end)
@@ -121,11 +131,13 @@ fn validate_selection(selection: Selection<'_>) -> Result<Options<'_>, Box<dyn E
         return Err("annex range start must not be after end".into());
     }
     let ranges = parse_ranges(selection.period, selection.day_ranges)?;
+    let upcoming_ranges = parse_ranges(selection.period, selection.upcoming_day_ranges)?;
     Ok(Options {
         selection,
         annex_start,
         annex_end,
         ranges,
+        upcoming_ranges,
     })
 }
 
@@ -174,18 +186,33 @@ fn load_entries(
         {
             continue;
         }
-        let (overdue_days, bucket) = if key.due_date.is_empty() {
-            (None, "sin vencimiento".to_owned())
+        let (overdue_days, days_until_due, bucket) = if key.due_date.is_empty() {
+            if selection.scope == "por-vencer" {
+                continue;
+            }
+            (None, None, "sin vencimiento".to_owned())
         } else {
             if !comprobantes::valid_date(&key.due_date) {
                 return Err(format!("invalid due date {}", key.due_date).into());
             }
             let difference = civil_day(selection.as_of_date) - civil_day(&key.due_date);
-            if difference <= 0 {
-                continue;
+            if difference > 0 {
+                if selection.scope == "por-vencer" {
+                    continue;
+                }
+                let days = u32::try_from(difference).map_err(|_| "overdue days overflow")?;
+                (Some(days), None, aging_bucket(days, &options.ranges, true))
+            } else {
+                if selection.scope == "vencidos" {
+                    continue;
+                }
+                let days = u32::try_from(-difference).map_err(|_| "days until due overflow")?;
+                (
+                    None,
+                    Some(days),
+                    aging_bucket(days, &options.upcoming_ranges, false),
+                )
             }
-            let days = u32::try_from(difference).map_err(|_| "overdue days overflow")?;
-            (Some(days), bucket(days, &options.ranges))
         };
         let account_name = account_names
             .get(&key.account)
@@ -201,6 +228,7 @@ fn load_entries(
             account_name,
             annex_name,
             overdue_days,
+            days_until_due,
             bucket,
         });
     }
@@ -337,17 +365,6 @@ fn parse_ranges(period: &str, value: &str) -> Result<[u32; 4], Box<dyn Error>> {
     Ok(ranges)
 }
 
-fn bucket(days: u32, ranges: &[u32; 4]) -> String {
-    let mut start = 1;
-    for range in ranges {
-        if days <= *range {
-            return format!("{start}-{range} dias vencidos");
-        }
-        start = range + 1;
-    }
-    format!(">{} dias vencidos", ranges[3])
-}
-
 fn group_order(key: &DocumentKey, group_by: &str) -> (String, String, String) {
     match group_by {
         "cliente" => (
@@ -385,6 +402,13 @@ fn base_record(record_type: &str, options: &Options<'_>) -> Vec<String> {
             .join(","),
     ];
     row.resize(HEADERS.len(), String::new());
+    row[25] = selection.scope.to_owned();
+    row[26] = options
+        .upcoming_ranges
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
     row
 }
 
@@ -406,6 +430,9 @@ fn detail_record(entry: &Entry, options: &Options<'_>) -> Result<Vec<String>, Bo
     row[22] = crate::vouchers::money(entry.totals.debit);
     row[23] = crate::vouchers::money(entry.totals.credit);
     row[24] = crate::vouchers::money(balance(&entry.totals)?);
+    row[27] = entry
+        .days_until_due
+        .map_or_else(String::new, |days| days.to_string());
     Ok(row)
 }
 

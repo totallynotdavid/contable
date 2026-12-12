@@ -7,7 +7,8 @@
   "display", "group_by", "annex_start", "annex_end", "day_ranges", "account",
   "account_name", "annex_type", "annex", "annex_name", "document_type",
   "document_number", "document_date", "due_date", "overdue_days", "bucket",
-  "debit", "credit", "balance",
+  "debit", "credit", "balance", "scope", "upcoming_day_ranges",
+  "days_until_due",
 )
 #let headings = rows.first()
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
@@ -24,6 +25,8 @@
 #let display = criteria.at(6)
 #let group-by = criteria.at(7)
 #let day-ranges = criteria.at(10)
+#let scope = criteria.at(25)
+#let upcoming-day-ranges = criteria.at(26)
 #let date-pattern = regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
 #if as-of.match(date-pattern) == none { panic("Invalid CTVENC02 as-of date") }
@@ -31,6 +34,7 @@
 #if currency not in ("MN", "US") { panic("Invalid CTVENC02 currency") }
 #if display not in ("detalle", "resumen") { panic("Invalid CTVENC02 display mode") }
 #if group-by not in ("cliente", "cuenta", "cuenta-cliente") { panic("Invalid CTVENC02 grouping") }
+#if scope not in ("vencidos", "por-vencer", "ambos") { panic("Invalid CTVENC02 scope") }
 #let entries = records.filter(row => row.at(0) == if display == "detalle" { "detail" } else { "summary" })
 #let totals = records.filter(row => row.at(0) == "grand_total")
 #if totals.len() != 1 { panic("CTVENC02 needs one grand total") }
@@ -51,11 +55,11 @@
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1.2cm, y: 1.1cm))
 #set text(size: 7pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Antigüedad de deuda · CTVENC02]]
-#align(center)[Saldo al #as-of · #period · #currency · #display · #group-by]
-#align(center)[Anexos: #if criteria.at(8) == "" { "inicio" } else { criteria.at(8) }–#if criteria.at(9) == "" { "fin" } else { criteria.at(9) } · Tramos de días: #day-ranges]
+#align(center)[Saldo al #as-of · #period · #currency · #display · #group-by · #scope]
+#align(center)[Anexos: #if criteria.at(8) == "" { "inicio" } else { criteria.at(8) }–#if criteria.at(9) == "" { "fin" } else { criteria.at(9) } · Tramos vencidos: #day-ranges · Tramos por vencer: #upcoming-day-ranges]
 #v(5pt)
 #if entries.len() == 0 {
-  align(center)[No hay documentos vencidos para los filtros indicados.]
+  align(center)[No hay documentos para los filtros indicados.]
 } else if display == "detalle" {
   table(
     columns: (0.85in, 0.9in, 1.1in, 0.65in, 0.65in, 0.45in, 1.1in, 0.75in, 0.75in, 0.8in),
@@ -69,7 +73,7 @@
       [#row.at(16) #row.at(17)],
       row.at(18),
       row.at(19),
-      row.at(20),
+      if row.at(20) == "" { row.at(27) } else { row.at(20) },
       row.at(21),
       row.at(22),
       row.at(23),
@@ -96,4 +100,4 @@
 #v(5pt)
 #align(right)[*Total: #total.at(22) debe · #total.at(23) haber · #total.at(24) saldo*]
 #v(4pt)
-#text(size: 6pt)[Paridad parcial: el reporte usa la fecha de vencimiento frente al corte indicado. El modo anual usa tramos nativos de 365 días. La fecha de saldo, la selección exacta de documentos y los importes no se compararon con una salida CONCAR poblada.]
+#text(size: 6pt)[Paridad parcial: el reporte usa la fecha de vencimiento frente al corte indicado y recibe tramos distintos para documentos vencidos y por vencer. Las llamadas antiguas conservan el modo vencidos. El modo anual usa tramos nativos de 365 días. La fecha de saldo, la selección exacta de documentos y los importes no se compararon con una salida CONCAR poblada.]

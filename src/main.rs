@@ -5827,6 +5827,14 @@ fn emitir_documentos_antiguedad(
 }
 
 fn emitir_ctvenc02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let scope = args
+        .get(17)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "vencidos".to_owned());
+    let upcoming_day_ranges = args
+        .get(18)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "-".to_owned());
     contabilidad::documentos_pendientes::ctvenc02::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -5844,6 +5852,8 @@ fn emitir_ctvenc02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
             annex_start: &args[13].to_string_lossy(),
             annex_end: &args[14].to_string_lossy(),
             day_ranges: &args[15].to_string_lossy(),
+            scope: &scope,
+            upcoming_day_ranges: &upcoming_day_ranges,
         },
         io::stdout().lock(),
     )
@@ -5946,7 +5956,7 @@ const PLAN_CUENTAS_SUNAT_PENDING_USAGE: &str = "contable plan-cuentas-sunat pend
 const PLAN_CUENTAS_SUNAT_PREVIEW_USAGE: &str = "contable plan-cuentas-sunat previo PERIODS STATES JOURNAL COMPANY_ACCOUNTS RATES SUNAT_ACCOUNTS ASSIGNMENTS YYYY COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const DOCUMENTOS_ANTIGUEDAD_USAGE: &str = "contable documentos antiguedad STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES CUTOFF cobrar|pagar MN|US vencidos|por-vencer|ambos ANNEX_START ANNEX_END nombre|cuenta resumen|detalle [COST_CENTERS|-]";
 const DOCUMENTOS_VENCIMIENTO_USAGE: &str = "contable documentos por-vencimiento STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF cobrar|pagar ANNEX_TYPE|- ANNEX_START ANNEX_END DUE_DATE_START DUE_DATE_END [COST_CENTERS|-]";
-const CTVENC02_USAGE: &str = "contable ctvenc02 STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF MN|US mensual|trimestral|anual detalle|resumen cliente|cuenta|cuenta-cliente ANNEX_START ANNEX_END DAYS|- [COST_CENTERS|-]";
+const CTVENC02_USAGE: &str = "contable ctvenc02 STATES JOURNAL ACCOUNTS TABLE94 ANNEXES DOCUMENT_TYPES AS_OF MN|US mensual|trimestral|anual detalle|resumen cliente|cuenta|cuenta-cliente ANNEX_START ANNEX_END DAYS|- [COST_CENTERS|- [vencidos|por-vencer|ambos UPCOMING_DAYS|-]]";
 const CTDOCU02_USAGE: &str = "contable ctdocu02 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados S|N COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
 const CTDOCU03_USAGE: &str = "contable ctdocu03 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados ANNEX_TYPE ANNEX_START ANNEX_END COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
 const CTDOCU16_USAGE: &str = "contable ctdocu16 STATES JOURNAL ACCOUNTS AS_OF ACCOUNT_START ACCOUNT_END pendientes-contable|pendientes-regularizar|pendientes|pendientes-y-cancelados COST_CENTERS|- ANNEXES DOCUMENT_TYPES";
@@ -10201,7 +10211,7 @@ fn main() {
         emitir_documentos_pendientes(&args)
     } else if matches!(args.len(), 17 | 18) && args[1] == "documentos" && args[2] == "antiguedad" {
         emitir_documentos_antiguedad(&args)
-    } else if matches!(args.len(), 16 | 17) && args[1] == "ctvenc02" {
+    } else if matches!(args.len(), 16 | 17 | 18 | 19) && args[1] == "ctvenc02" {
         emitir_ctvenc02(&args)
     } else if args.len() == 13 && args[1] == "ctdocu02" {
         emitir_ctdocu02(&args)
