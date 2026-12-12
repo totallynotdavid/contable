@@ -189,7 +189,10 @@ and four-digit subtotal choices. Its CSV and
 line spacing, and can include an extended company name. Its `explorar` query
 emits a hierarchy through up to six account levels, deriving parents from the
 nearest shorter title-account code prefix. The legacy query tree and
-exact calculation and layout parity remain open.
+exact calculation and layout parity remain open. Its `movimientos` query finds
+vouchers with selected-currency lines for an account or title-account prefix,
+then emits the active lines of each voucher from the journal CSV. Legacy
+selection and ordering remain open.
 [ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads CTANAR current account and
 annex balances for the recovered account range and currency selection, then
 emits a CSV workpaper and dedicated Typst report. The selected month labels the

@@ -6746,6 +6746,21 @@ Pass `-` as the root account to include the full tree, or pass a chart account
 code to restrict the output to that account and its descendants. The command
 uses the same consolidated-month and finalized-voucher checks as the report.
 
+Show voucher lines for a selected account:
+
+```sh
+contable ctbala08 movimientos periods.csv states.csv journal.csv accounts.csv \
+  rates.csv 2024-03 MN 101101 > ctbala08-vouchers.csv
+```
+
+The account must exist in the chart. A posting account matches exactly; an `X`
+title account matches its code prefix. The command selects vouchers through
+the requested month that contain a matching line in the selected currency,
+then emits every active line in each selected voucher, including lines in the
+other currency. `query_selected_line` identifies the lines that matched the
+account and currency. The CSV preserves the source journal columns and marks
+parity partial; legacy selection, order, and screen layout remain unverified.
+
 Export CTANAR and the account/annex catalogs before producing the CTCOBR80
 balance workpaper:
 
