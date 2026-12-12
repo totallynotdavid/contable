@@ -1453,6 +1453,7 @@ pub(crate) fn fixed_destination_rows(
         .iter()
         .position(|header| header == AUTOMATIC_ORIGIN_COLUMN);
     let sequence_column = headers.iter().position(|header| header == "sequence");
+    let cost_center_column = headers.iter().position(|header| header == "cost_center");
     let subjournal_column = column(headers, "subjournal")?;
     let voucher_column = column(headers, "voucher")?;
     let configured_accounts: HashSet<_> = accounts
@@ -1527,9 +1528,27 @@ pub(crate) fn fixed_destination_rows(
         let mut debit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
         debit_fields[account_column] = debit_destination.to_owned();
         debit_fields[side_column] = debit_side.to_owned();
+        set_fixed_destination_cost_center(
+            &mut debit_fields,
+            source,
+            cost_center_column,
+            account_code,
+            debit_destination,
+            &accounts,
+            index + 2,
+        )?;
         let mut credit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
         credit_fields[account_column] = credit_destination.to_owned();
         credit_fields[side_column] = credit_side.to_owned();
+        set_fixed_destination_cost_center(
+            &mut credit_fields,
+            source,
+            cost_center_column,
+            account_code,
+            credit_destination,
+            &accounts,
+            index + 2,
+        )?;
         if let Some(column) = origin_column {
             debit_fields[column] = FIXED_DESTINATION_ORIGIN.to_owned();
             credit_fields[column] = FIXED_DESTINATION_ORIGIN.to_owned();
@@ -1567,6 +1586,37 @@ pub(crate) fn fixed_destination_rows(
         generated.push(csv::StringRecord::from(credit_fields));
     }
     Ok(generated)
+}
+
+fn set_fixed_destination_cost_center(
+    destination_row: &mut [String],
+    source_row: &csv::StringRecord,
+    cost_center_column: Option<usize>,
+    source_account: &str,
+    destination_account: &str,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    row_number: usize,
+) -> Result<(), Box<dyn Error>> {
+    let destination_settings = accounts
+        .get(destination_account)
+        .ok_or_else(|| format!("unknown fixed destination account {destination_account}"))?;
+    if destination_settings.requires_cost_center {
+        let Some(column) = cost_center_column else {
+            return Err(format!(
+                "voucher row {row_number}: fixed destination account {destination_account} requires a cost center, but journal has no cost_center column"
+            )
+            .into());
+        };
+        if source_row[column].is_empty() {
+            return Err(format!(
+                "voucher row {row_number}: fixed destination account {destination_account} requires a cost center, but source account {source_account} has none"
+            )
+            .into());
+        }
+    } else if let Some(column) = cost_center_column {
+        destination_row[column].clear();
+    }
+    Ok(())
 }
 
 fn guardar_datos(
