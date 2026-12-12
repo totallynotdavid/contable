@@ -1029,8 +1029,10 @@ for the shared voucher registration path.
 [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders the candidate CSV for
 review; legacy calculation, posting, and print parity remain unverified.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
-index_00 through index_12, and audit fields. The manual says this table and
-inflation adjustment are out of use; no adjustment calculation is implemented.
+index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
+exposes the same behavior under the recovered CTFACT01 menu name for “Tabla
+Índices Inflación”. The manual says this table and inflation adjustment are
+out of use; no adjustment calculation is implemented.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) assigns the number and
 writes the pending state and journal rows.
 The native inputs cannot prove that the legacy final closing voucher was left
