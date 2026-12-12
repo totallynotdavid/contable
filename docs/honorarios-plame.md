@@ -56,11 +56,13 @@ contable honorarios plame candidatos 202503 states.csv journal.csv accounts.csv 
 
 Pass a combined CTHONO01 archive containing receipt rows from all issue months.
 The command matches an archive row to finalized journal movements by provider
-annex, currency, document type, series, number, and issue date. It lists a row
-when the configured payable account's balance reaches zero in the selected
-month. The output includes the settlement voucher key so the payment can be
-reviewed before its details are entered in the PLAME file. The recovered module
-name accepts the same arguments:
+annex, currency, document type, series, number, and issue date. If the primary
+document reference does not match, it tries document-reference-2 type, number,
+and date, and accepts that match only when those fields identify one archive
+receipt without using a series. It lists a row when the configured payable
+account's balance reaches zero in the selected month. The output includes the
+settlement voucher key so the payment can be reviewed before its details are
+entered in the PLAME file. The recovered module name accepts the same arguments:
 
 ```sh
 contable cthono04 candidatos 202503 states.csv journal.csv accounts.csv \
@@ -69,12 +71,12 @@ contable cthono04 candidatos 202503 states.csv journal.csv accounts.csv \
 
 This report does not generate PLAME input rows. Review the matching voucher:
 the source data does not distinguish a payment from another posting that clears
-the payable balance. The report requires an exact primary document reference
-in journal rows, so references stored only in document-reference-2 are not
-matched. It includes finalized vouchers only and stops when one receipt appears
-in multiple configured payable accounts because their combined balance rule is
-not established. Fill provider tax status, withholding, pension data, and total
-service amount in the reviewed PLAME CSV.
+the payable balance. It includes finalized vouchers only. If document-reference-2
+matches several archived receipt series, the command stops with an ambiguity
+error. It also stops when one receipt appears in multiple configured payable
+accounts because their combined balance rule is not established. Fill provider
+tax status, withholding, pension data, and total service amount in the reviewed
+PLAME CSV.
 
 Generate the two import files in an existing output directory:
 
