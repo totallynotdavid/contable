@@ -625,9 +625,9 @@ Exact import parity remains partial. The
 [ctmovi32.rs](../src/contabilidad/ctmovi32.rs) adapts the manual's normalized
 15-field CC and 17-field CD interface CSVs into the voucher batch importer. It
 validates voucher keys and detail sequence, normalizes AAMMDD dates with an
-explicit exercise year, and leaves new vouchers pending. Finalized and
-extorned input records are unsupported, as are populated CORIG, CFORM, and
-CTIPCOM fields. The
+explicit exercise year, and preserves P/F status; F vouchers pass the native
+finalization checks and receive a native hash. Extorned input records are
+unsupported, as are populated CORIG, CFORM, and CTIPCOM fields. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and

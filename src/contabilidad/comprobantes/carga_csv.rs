@@ -4,8 +4,10 @@ use super::{
 };
 use crate::{
     contabilidad::{
-        areas, comprobantes::conversion, cuentas_bancos, numeracion_comprobantes, plan_de_cuentas,
-        subdiarios, tablas_generales, tipo_cambio,
+        areas,
+        comprobantes::{self, conversion},
+        cuentas_bancos, numeracion_comprobantes, plan_de_cuentas, subdiarios, tablas_generales,
+        tipo_cambio,
     },
     vouchers::{cents, column, journal_row_is_deleted},
 };
@@ -213,9 +215,24 @@ pub(crate) fn validar_desde_entrada(
     numbering: Numbering,
     input: &[u8],
     additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let periods = sources.periods;
+    let accounts = sources.accounts;
+    let cost_centers = sources.cost_centers;
+    let annexes = sources.annexes;
+    let document_types = sources.document_types;
     let batch = build(sources, numbering, input, additional_inputs)?;
+    let batch = finalize_imported_vouchers(
+        batch,
+        periods,
+        accounts,
+        cost_centers,
+        annexes,
+        document_types,
+        finalized_vouchers,
+    )?;
     write_summary(&batch.assignments, &mut out)
 }
 
@@ -224,11 +241,58 @@ pub(crate) fn importar_desde_entrada(
     numbering: Numbering,
     input: &[u8],
     additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
     outputs: Outputs<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let periods = sources.periods;
+    let accounts = sources.accounts;
+    let cost_centers = sources.cost_centers;
+    let annexes = sources.annexes;
+    let document_types = sources.document_types;
     let batch = build(sources, numbering, input, additional_inputs)?;
+    let batch = finalize_imported_vouchers(
+        batch,
+        periods,
+        accounts,
+        cost_centers,
+        annexes,
+        document_types,
+        finalized_vouchers,
+    )?;
     write_import(batch, numbering, outputs, out)
+}
+
+fn finalize_imported_vouchers(
+    mut batch: Batch,
+    periods: &Path,
+    accounts: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    vouchers: &[(String, String)],
+) -> Result<Batch, Box<dyn Error>> {
+    if vouchers.is_empty() {
+        return Ok(batch);
+    }
+    let account_data = fs::read(accounts)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
+    for (subjournal, voucher) in vouchers {
+        batch.states = comprobantes::finalizar_desde_datos(
+            periods,
+            &batch.states,
+            &batch.journal,
+            &account_data,
+            subjournal,
+            voucher,
+            cost_center_data.as_deref(),
+            annex_data.as_deref(),
+            document_type_data.as_deref(),
+        )?;
+    }
+    Ok(batch)
 }
 
 fn write_import(

@@ -16,6 +16,7 @@ const DETAIL_FIELDS: [&str; 17] = [
 struct Voucher {
     subjournal: String,
     number: String,
+    source_status: String,
     date: String,
     currency: String,
     custom_rate: String,
@@ -32,6 +33,11 @@ struct Detail {
     line: usize,
 }
 
+struct PreparedImport {
+    input: Vec<u8>,
+    finalized_vouchers: Vec<(String, String)>,
+}
+
 pub fn validar(
     exercise: &str,
     headers_path: &Path,
@@ -40,12 +46,13 @@ pub fn validar(
     sources: Sources<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let input = preparar(exercise, headers_path, details_path, rate_selection)?;
+    let prepared = preparar(exercise, headers_path, details_path, rate_selection)?;
     carga_csv::validar_desde_entrada(
         sources,
         Numbering::Preserve,
-        &input,
+        &prepared.input,
         &[details_path],
+        &prepared.finalized_vouchers,
         &mut out,
     )
 }
@@ -59,12 +66,13 @@ pub fn importar(
     outputs: Outputs<'_>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let input = preparar(exercise, headers_path, details_path, rate_selection)?;
+    let prepared = preparar(exercise, headers_path, details_path, rate_selection)?;
     carga_csv::importar_desde_entrada(
         sources,
         Numbering::Preserve,
-        &input,
+        &prepared.input,
         &[details_path],
+        &prepared.finalized_vouchers,
         outputs,
         &mut out,
     )
@@ -75,7 +83,7 @@ fn preparar(
     headers_path: &Path,
     details_path: &Path,
     rate_selection: Option<&str>,
-) -> Result<Vec<u8>, Box<dyn Error>> {
+) -> Result<PreparedImport, Box<dyn Error>> {
     let year = parse_exercise(exercise)?;
     if let Some(selection) = rate_selection {
         if !matches!(selection, "buy" | "sell") {
@@ -105,11 +113,9 @@ fn preparar(
         if !matches!(currency, "MN" | "US") {
             return Err(format!("header row {line}: currency must be MN or US").into());
         }
-        if field(row, &header_columns, "CSITUA")? != "P" {
-            return Err(format!(
-                "header row {line}: only pending vouchers (CSITUA=P) can be imported"
-            )
-            .into());
+        let source_status = field(row, &header_columns, "CSITUA")?;
+        if !matches!(source_status, "P" | "F") {
+            return Err(format!("header row {line}: CSITUA must be P or F").into());
         }
         let extorno = field(row, &header_columns, "CEXTOR")?.to_owned();
         if !matches!(extorno.as_str(), "" | "N") {
@@ -163,6 +169,7 @@ fn preparar(
         vouchers.push(Voucher {
             subjournal: subjournal.to_owned(),
             number: number.to_owned(),
+            source_status: source_status.to_owned(),
             date,
             currency: currency.to_owned(),
             custom_rate: if conversion_type == "C" {
@@ -229,7 +236,15 @@ fn preparar(
             )?;
         }
     }
-    Ok(writer.into_inner()?)
+    let finalized_vouchers = vouchers
+        .iter()
+        .filter(|voucher| voucher.source_status == "F")
+        .map(|voucher| (voucher.subjournal.clone(), voucher.number.clone()))
+        .collect();
+    Ok(PreparedImport {
+        input: writer.into_inner()?,
+        finalized_vouchers,
+    })
 }
 
 fn write_import_row(
