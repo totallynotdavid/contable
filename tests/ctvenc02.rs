@@ -235,7 +235,7 @@ fn supports_custom_quarterly_bands_and_summary_by_client() {
 }
 
 #[test]
-fn rejects_invalid_ranges_and_requires_no_table_94_day_bands() {
+fn rejects_invalid_ranges_and_groups_annual_output_by_due_month() {
     let fixture = fixture();
     let output = run(
         &fixture,
@@ -255,7 +255,9 @@ fn rejects_invalid_ranges_and_requires_no_table_94_day_bands() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(String::from_utf8_lossy(&output.stdout).contains("1-365 dias vencidos"));
+    let annual = String::from_utf8(output.stdout).unwrap();
+    assert!(annual.contains("01 Enero vencidos"));
+    assert!(annual.contains("02 Febrero vencidos"));
     fs::remove_dir_all(fixture.directory).unwrap();
 }
 
