@@ -1787,8 +1787,11 @@ those bases and mapped taxes. Base archive rows retain `PEN`/`USD`, use rate
 currency, with MN rates set to `1.000` and USD rates normalized from the stored
 value. It emits the official text file and a CSV review copy. Base archive rows
 support invoice type 01 and sales-receipt type 03 in MN or US when a DNI or RUC
-and customer name are present.
-Other base document types and exact legacy field mapping remain partial.
+and customer name are present. Type 07 credit notes require a reference to type
+01 or 03 and are limited to negative taxable-base and IGV adjustments. Type 08
+debit notes require the same reference types and map positive supported bases
+and taxes through the invoice fields. Other base document types and exact
+legacy field mapping remain partial.
 The same module's `ctcpl514-simplificado` path projects supported rows to the
 26-field PLE 14.2 schema and rejects amounts that have no corresponding field.
 It supports MN/US values for taxable base, IGV, ICBPER, other taxes, and total;
