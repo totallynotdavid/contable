@@ -514,6 +514,15 @@ Compras IVA route. It reuses CTREGC23's stored purchase fields and totals, and
 restricts ordering to the five choices shown by the recovered form. Manual
 §12.14 says the Reportes Varios module is not for use in Peru; CTREGC35-specific
 columns, calculations, and printed layout remain unverified.
+[ctregc10.rs](../src/contabilidad/ctregc10.rs) emits a partial workpaper for
+the recovered CTREGC10 project, cost-center, and month selectors. It keeps
+finalized, hash-verified journal details and calculates separate MN/US debit
+and credit totals by reference-annex type and code, center, regular annex type
+and code, and account. The mapping from the
+project selector to the chart's reference annex is a native interpretation.
+The Table 93 `TANEP` purchase-selection rule, legacy amount formulas, group
+breaks, and printed layout remain unverified; [ctregc10.typ](../reports/ctregc10.typ)
+states those limits in Spanish or English.
 [ctregc36.rs](../src/contabilidad/ctregc36.rs) filters normalized PRA purchase
 rows by register month and sorts them by rubric, document date, subjournal,
 and voucher. It preserves the recovered purchase and cost-center fields for

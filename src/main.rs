@@ -1686,6 +1686,30 @@ fn emitir_ctanre03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctregc10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 14 {
+        return Err(CTREGC10_USAGE.into());
+    }
+    let text = |index: usize| args[index].to_string_lossy();
+    contabilidad::ctregc10::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        contabilidad::ctregc10::Selection {
+            project_start: &text(7),
+            project_end: &text(8),
+            cost_center_start: &text(9),
+            cost_center_end: &text(10),
+            month_start: &text(11),
+            month_end: &text(12),
+            language: &text(13),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctanac06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctanac06::emitir(
         Path::new(&args[2]),
@@ -4935,6 +4959,7 @@ const CTPDB02_USAGE: &str = concat!(
 const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n       contable ctpdb04 exportar RATES.csv YYYY-MM COMPANY_RUC OUTPUT_DIR";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC35_USAGE: &str = "contable ctregc35 ARCHIVE.csv YYYY-MM MN|US ORDER(1-5)";
+const CTREGC10_USAGE: &str = "contable ctregc10 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS PROJECT_START|- PROJECT_END|- CENTER_START|- CENTER_END|- MONTH_START(YYYY-MM) MONTH_END(YYYY-MM) ES|EN";
 const CTREGC36_USAGE: &str = "contable ctregc36 PRA_PURCHASES.csv YYYY-MM FORM_ORDER CONSTANCIA";
 const CTREGC37_USAGE: &str = "contable ctregc37 PRA_CONTROL.csv YYYY-MM ACCOUNT";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
@@ -10281,6 +10306,8 @@ fn main() {
         emitir_ctanre01(&args)
     } else if args.len() == 14 && args[1] == "ctanre03" {
         emitir_ctanre03(&args)
+    } else if args.len() == 14 && args[1] == "ctregc10" {
+        emitir_ctregc10(&args)
     } else if args.len() == 6 && args[1] == "ctdiar03" {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
@@ -10949,6 +10976,7 @@ fn main() {
         eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC35_USAGE}");
+        eprintln!("       {CTREGC10_USAGE}");
         eprintln!("       {CTREGC36_USAGE}");
         eprintln!("       {CTREGC37_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
