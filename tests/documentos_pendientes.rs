@@ -96,6 +96,8 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
             "2024-01-15,00,000002,P,\n",
             "2024-01-20,00,000003,P,\n",
             "2024-01-25,00,000004,P,\n",
+            "2024-01-26,00,000005,P,\n",
+            "2024-01-27,00,000006,P,\n",
         ),
     )
     .unwrap();
@@ -134,6 +136,10 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
             "2024-01-20,00,000003,US,201,H,10.50,,,,,\n",
             "2024-01-25,00,000004,MN,120201,D,30.00,A1,,,,\n",
             "2024-01-25,00,000004,MN,201,H,30.00,,,,,\n",
+            "2024-01-26,00,000005,US,120101,D,7.00,A1,FA,INV-1,2024-01-10,2024-02-10\n",
+            "2024-01-26,00,000005,US,201,H,7.00,,,,,\n",
+            "2024-01-27,00,000006,US,120101,H,10.50,A2,FA,INV-2,2024-01-20,2024-03-20\n",
+            "2024-01-27,00,000006,US,201,D,10.50,,,,,\n",
         ),
     )
     .unwrap();
@@ -167,7 +173,7 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
     );
     assert!(String::from_utf8(output.stdout).unwrap().contains("INV-1"));
 
-    for voucher in ["000002", "000003", "000004"] {
+    for voucher in ["000002", "000003", "000004", "000005", "000006"] {
         finalize(
             &dir,
             &states,
@@ -199,8 +205,10 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
         concat!(
             "account,name,annex_type,annex,reference_annex,document_type,document_number,",
             "document_date,due_date,document_reference_2_type,document_reference_2_number,",
-            "document_reference_2_date,currency,debit,credit,balance,status\n",
-            "120101,Receivables,C,A2,,FA,INV-2,2024-01-20,2024-03-20,,,,US,10.50,0.00,10.50,pending\n",
+            "document_reference_2_date,mn_debit,mn_credit,mn_balance,us_debit,us_credit,",
+            "us_balance,status\n",
+            "120101,Receivables,C,A1,,FA,INV-1,2024-01-10,2024-02-10,,,,100.00,100.00,",
+            "0.00,7.00,0.00,7.00,pending\n",
         )
     );
 
@@ -236,7 +244,8 @@ fn derives_pending_documents_and_annex_balances_from_finalized_vouchers() {
         concat!(
             "account,name,annex_type,annex,currency,debit,credit,balance\n",
             "120101,Receivables,C,A1,MN,100.00,100.00,0.00\n",
-            "120101,Receivables,C,A2,US,10.50,0.00,10.50\n",
+            "120101,Receivables,C,A1,US,7.00,0.00,7.00\n",
+            "120101,Receivables,C,A2,US,10.50,10.50,0.00\n",
             "120201,Annex Receivables,C,A1,MN,30.00,0.00,30.00\n",
         )
     );

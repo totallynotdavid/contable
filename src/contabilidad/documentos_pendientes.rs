@@ -21,6 +21,41 @@ struct Totals {
     credit: i128,
 }
 
+#[derive(Clone, Default)]
+struct CurrencyTotals {
+    mn: Totals,
+    us: Totals,
+}
+
+impl CurrencyTotals {
+    fn accumulate_currency_totals(
+        &mut self,
+        currency: &str,
+        totals: &Totals,
+    ) -> Result<(), Box<dyn Error>> {
+        let target = match currency {
+            "MN" => &mut self.mn,
+            "US" => &mut self.us,
+            _ => return Err(format!("unsupported document currency {currency:?}").into()),
+        };
+        target.debit = target
+            .debit
+            .checked_add(totals.debit)
+            .ok_or("document debit total overflow")?;
+        target.credit = target
+            .credit
+            .checked_add(totals.credit)
+            .ok_or("document credit total overflow")?;
+        Ok(())
+    }
+
+    fn has_nonzero_balance(&self) -> Result<bool, Box<dyn Error>> {
+        let mn_balance = document_currency_balance(&self.mn)?;
+        let us_balance = document_currency_balance(&self.us)?;
+        Ok(mn_balance != 0 || us_balance != 0)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Filters<'a> {
     pub account_start: &'a str,
@@ -47,6 +82,46 @@ struct DocumentKey {
     reference_2_number: String,
     reference_2_date: String,
     currency: String,
+}
+
+#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
+struct DocumentIdentity {
+    account: String,
+    annex_type: String,
+    annex: String,
+    reference_annex: String,
+    document_type: String,
+    document_number: String,
+    document_date: String,
+    due_date: String,
+    reference_2_type: String,
+    reference_2_number: String,
+    reference_2_date: String,
+}
+
+impl DocumentKey {
+    fn identity_without_currency(&self) -> DocumentIdentity {
+        DocumentIdentity {
+            account: self.account.clone(),
+            annex_type: self.annex_type.clone(),
+            annex: self.annex.clone(),
+            reference_annex: self.reference_annex.clone(),
+            document_type: self.document_type.clone(),
+            document_number: self.document_number.clone(),
+            document_date: self.document_date.clone(),
+            due_date: self.due_date.clone(),
+            reference_2_type: self.reference_2_type.clone(),
+            reference_2_number: self.reference_2_number.clone(),
+            reference_2_date: self.reference_2_date.clone(),
+        }
+    }
+}
+
+fn document_currency_balance(totals: &Totals) -> Result<i128, Box<dyn Error>> {
+    totals
+        .debit
+        .checked_sub(totals.credit)
+        .ok_or_else(|| "document balance overflow".into())
 }
 
 type DocumentTotals = BTreeMap<DocumentKey, Totals>;
@@ -163,23 +238,33 @@ pub fn pendientes(
         "document_reference_2_type",
         "document_reference_2_number",
         "document_reference_2_date",
-        "currency",
-        "debit",
-        "credit",
-        "balance",
+        "mn_debit",
+        "mn_credit",
+        "mn_balance",
+        "us_debit",
+        "us_credit",
+        "us_balance",
         "status",
     ])?;
+    let mut grouped_documents = BTreeMap::<DocumentIdentity, CurrencyTotals>::new();
     for (key, totals) in documents {
-        let balance = totals
-            .debit
-            .checked_sub(totals.credit)
-            .ok_or("document balance overflow")?;
-        if totals.debit == 0 && totals.credit == 0 || balance == 0 && !include_cancelled {
+        if totals.debit == 0 && totals.credit == 0 {
+            continue;
+        }
+        grouped_documents
+            .entry(key.identity_without_currency())
+            .or_default()
+            .accumulate_currency_totals(&key.currency, &totals)?;
+    }
+    for (key, totals) in grouped_documents {
+        let has_balance = totals.has_nonzero_balance()?;
+        if !include_cancelled && !has_balance {
             continue;
         }
         let name = names
             .get(&key.account)
             .ok_or_else(|| format!("unknown account {}", key.account))?;
+        let status = if has_balance { "pending" } else { "cancelled" };
         writer.write_record([
             key.account.as_str(),
             name,
@@ -193,11 +278,13 @@ pub fn pendientes(
             key.reference_2_type.as_str(),
             key.reference_2_number.as_str(),
             key.reference_2_date.as_str(),
-            key.currency.as_str(),
-            &money(totals.debit),
-            &money(totals.credit),
-            &money(balance),
-            if balance == 0 { "cancelled" } else { "pending" },
+            &money(totals.mn.debit),
+            &money(totals.mn.credit),
+            &money(document_currency_balance(&totals.mn)?),
+            &money(totals.us.debit),
+            &money(totals.us.credit),
+            &money(document_currency_balance(&totals.us)?),
+            status,
         ])?;
     }
     writer.flush()?;

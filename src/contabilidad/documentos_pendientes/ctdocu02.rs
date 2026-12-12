@@ -1,6 +1,6 @@
 use super::{
-    DocumentKey, Filters, Totals, cargar, cents, column, normalize_annex_bound, normalize_filters,
-    plan_de_cuentas, value,
+    CurrencyTotals, DocumentIdentity, DocumentKey, Filters, Totals, cargar, cents, column,
+    normalize_annex_bound, normalize_filters, plan_de_cuentas, value,
 };
 use crate::{
     contabilidad::{anexos, comprobantes},
@@ -83,65 +83,6 @@ struct History {
     balance: i128,
 }
 
-#[derive(Clone, Default)]
-struct CurrencyTotals {
-    mn: Totals,
-    us: Totals,
-}
-
-impl CurrencyTotals {
-    fn for_currency_mut(&mut self, currency: &str) -> Result<&mut Totals, Box<dyn Error>> {
-        match currency {
-            "MN" => Ok(&mut self.mn),
-            "US" => Ok(&mut self.us),
-            _ => Err(format!("unsupported document currency {currency:?}").into()),
-        }
-    }
-
-    fn accumulate_currency_totals(
-        &mut self,
-        currency: &str,
-        totals: &Totals,
-    ) -> Result<(), Box<dyn Error>> {
-        add_totals(self.for_currency_mut(currency)?, totals)
-    }
-
-    fn has_nonzero_balance(&self) -> Result<bool, Box<dyn Error>> {
-        Ok(document_balance(&self.mn)? != 0 || document_balance(&self.us)? != 0)
-    }
-}
-
-#[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
-struct DocumentIdentity {
-    account: String,
-    annex_type: String,
-    annex: String,
-    reference_annex: String,
-    document_type: String,
-    document_number: String,
-    document_date: String,
-    due_date: String,
-    reference_2_type: String,
-    reference_2_number: String,
-    reference_2_date: String,
-}
-
-fn identity_without_currency(key: &DocumentKey) -> DocumentIdentity {
-    DocumentIdentity {
-        account: key.account.clone(),
-        annex_type: key.annex_type.clone(),
-        annex: key.annex.clone(),
-        reference_annex: key.reference_annex.clone(),
-        document_type: key.document_type.clone(),
-        document_number: key.document_number.clone(),
-        document_date: key.document_date.clone(),
-        due_date: key.due_date.clone(),
-        reference_2_type: key.reference_2_type.clone(),
-        reference_2_number: key.reference_2_number.clone(),
-        reference_2_date: key.reference_2_date.clone(),
-    }
-}
-
 struct Detail {
     key: DocumentIdentity,
     totals: CurrencyTotals,
@@ -214,7 +155,7 @@ pub fn emitir(
             .map(|identity| identity.name.clone())
             .unwrap_or_default();
         let currency = key.currency.clone();
-        let identity = identity_without_currency(&key);
+        let identity = key.identity_without_currency();
         let detail = details_by_key
             .entry(identity.clone())
             .or_insert_with(|| Detail {
