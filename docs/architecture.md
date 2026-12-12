@@ -1229,6 +1229,11 @@ date, center, and account ranges, then groups debit and credit totals by center
 and account. It accepts principal or movement glosas and writes a CSV workpaper
 for [ctcost43.typ](../reports/ctcost43.typ). The CSV takes the legacy spreadsheet
 output's place; sign, subtotal, and layout parity remain unverified.
+[ctcost44.rs](../src/contabilidad/ctcost44.rs) emits journal rows for a selected
+month, cost center, and optional annex lower bound. Its Typst report preserves
+the recovered cheque-reference field and labels the workflow obsolete and
+partial. It does not calculate legacy income, expense, or balance columns, and
+its selection and layout have not been compared with a populated CONCAR result.
 [cuentas_origen_destino.rs](../src/contabilidad/cuentas_origen_destino.rs)
 lists each class-6 account's configured debit and credit destination from the
 chart, and [cuentas-origen-destino.typ](../reports/cuentas-origen-destino.typ)

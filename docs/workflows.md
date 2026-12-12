@@ -5167,6 +5167,25 @@ debit and credit amounts. Use `-` for `states.csv` when selecting
 legacy spreadsheet output. The workpaper and Typst layout mark legacy sign,
 subtotal, and presentation parity as unresolved.
 
+Emit the obsolete cost-center movement workpaper for one month:
+
+```sh
+contable ctcost44 journal.csv accounts.csv centers.csv 2025-01 001 - \
+  > cost-center-movements.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-movements.csv \
+  --input month=2025-01 --input center=001 --input annex-start=- \
+  reports/ctcost44.typ cost-center-movements.pdf
+```
+
+The manual marks CTCOST44 as no longer used. The recovered form names a cost
+center, month, and starting annex; this workpaper selects by voucher month and
+center, and applies the annex lower bound when it is not `-`. It shows the
+available account, document, cheque-reference, memo, currency, debit/credit,
+and amount fields. It does not validate voucher finalization or calculate the
+legacy income, expense, and balance columns. Selection and print parity remain
+unverified.
+
 List class-6 account destinations:
 
 ```sh
