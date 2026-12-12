@@ -4875,6 +4875,7 @@ const CTPDB02_USAGE: &str = concat!(
 const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n       contable ctpdb04 exportar RATES.csv YYYY-MM COMPANY_RUC OUTPUT_DIR";
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC35_USAGE: &str = "contable ctregc35 ARCHIVE.csv YYYY-MM MN|US ORDER(1-5)";
+const CTREGC36_USAGE: &str = "contable ctregc36 PRA_PURCHASES.csv YYYY-MM FORM_ORDER CONSTANCIA";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC38_USAGE: &str =
     "contable ctregc38 JOURNAL.csv ACCOUNTS.csv AREAS.csv YYYY-MM MN|US AREA_FROM AREA_TO";
@@ -10461,6 +10462,14 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "ctregc36" {
+        contabilidad::ctregc36::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 5 && args[1] == "ctcoa01" {
         contabilidad::ctcoa01::ejecutar(&args)
     } else if args.len() >= 3 && args[1] == "ctcoa02" {
@@ -10767,6 +10776,7 @@ fn main() {
         eprintln!("       {DAOT_VENTAS_USAGE}");
         eprintln!("       {CTREGC23_USAGE}");
         eprintln!("       {CTREGC35_USAGE}");
+        eprintln!("       {CTREGC36_USAGE}");
         eprintln!("       {CTREGC34_USAGE}");
         eprintln!("       {CTREGC38_USAGE}");
         eprintln!("       {CTLIST14_USAGE}");
