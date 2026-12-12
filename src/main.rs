@@ -622,9 +622,7 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     if let Some(general_tables) = general_tables {
         let currency = contabilidad::parametros_generales::moneda_presupuesto(general_tables)?;
         if verb != "inicializar" {
-            if verb == "listar" {
-                ctpres30::validar_moneda(&std::fs::read(Path::new(&args[3]))?, &currency)?;
-            }
+            ctpres30::validar_moneda(&std::fs::read(Path::new(&args[3]))?, &currency)?;
             ctpres30::validar_moneda(&output, &currency)?;
         }
     }
