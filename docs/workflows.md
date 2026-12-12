@@ -4745,6 +4745,20 @@ and unmodeled archive columns. The selected honorarios period must remain
 unchanged. Legacy field limits and validation messages are not fully recovered;
 exact screen behavior and archive parity remain unverified.
 
+The recovered CTHONO03 form also exposes consultation and modification. Use its
+legacy command name for those same archive operations:
+
+```sh
+contable cthono03 consultar honorarios-preview.csv 2025-01-10 RH 001 000123 \
+  > honorarios-edit.csv
+contable cthono03 modificar honorarios-preview.csv 202501 MN \
+  2025-01-10 RH 001 000123 honorarios-edit.csv > honorarios-updated.csv
+```
+
+CTHONO03 reuses the existing 28-field archive implementation. The recovered
+screen mode and archive source are known, but field-level validation and exact
+screen behavior remain unverified.
+
 Prepare a one-currency honorarios voucher draft from the configured accounts:
 
 ```csv
