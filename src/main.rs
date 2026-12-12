@@ -8697,6 +8697,16 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 9 && args[1] == "ctregu04" && args[2] == "generar-asientos" {
+        contabilidad::ctregu04::generar_asientos(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            Path::new(&args[8]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 9
         && args[1] == "asientos-diferencia-cambio"
         && args[2] == "generar-asiento"
@@ -8708,6 +8718,19 @@ fn main() {
             Path::new(&args[6]),
             &args[7].to_string_lossy(),
             &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9
+        && args[1] == "asientos-diferencia-cambio"
+        && args[2] == "generar-asientos"
+    {
+        contabilidad::ctregu04::generar_asientos(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            Path::new(&args[8]),
             io::stdout().lock(),
         )
     } else if args.len() == 12 && args[1] == "asientos-cierre" && args[2] == "agregar" {
@@ -10616,10 +10639,10 @@ fn main() {
             "       contable ctfact crear | importar CTFACT.csv | listar INDEXES.csv | consultar INDEXES.csv YEAR | agregar INDEXES.csv ENTRY.csv | modificar INDEXES.csv YEAR ENTRY.csv | eliminar INDEXES.csv YEAR"
         );
         eprintln!(
-            "       contable asientos-diferencia-cambio crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US"
+            "       contable asientos-diferencia-cambio crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
         );
         eprintln!(
-            "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US"
+            "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
         );
         eprintln!(
             "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--exchange-rate] [--references ANNEXES DOCUMENT_TYPES]"

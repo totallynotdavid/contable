@@ -93,9 +93,9 @@ pub fn generar_asiento(
     let document_number = column(&candidate_headers, "document_number")?;
     let document_date = column(&candidate_headers, "document_date")?;
     let due_date = column(&candidate_headers, "due_date")?;
-    let reference_2_type = column(&candidate_headers, "reference_2_type")?;
-    let reference_2_number = column(&candidate_headers, "reference_2_number")?;
-    let reference_2_date = column(&candidate_headers, "reference_2_date")?;
+    let reference_2_type = column(&candidate_headers, "document_reference_2_type")?;
+    let reference_2_number = column(&candidate_headers, "document_reference_2_number")?;
+    let reference_2_date = column(&candidate_headers, "document_reference_2_date")?;
     let candidate_identity = [
         candidate_subjournal,
         account_column,
@@ -398,6 +398,96 @@ pub fn generar_asiento(
     Ok(())
 }
 
+pub fn generar_asientos(
+    candidates_path: &Path,
+    journal_path: &Path,
+    accounts_path: &Path,
+    parameters_path: &Path,
+    posting_date: &str,
+    output_directory: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !comprobantes::valid_date(posting_date) {
+        return Err("posting date must be YYYY-MM-DD".into());
+    }
+    let candidates_data = fs::read(candidates_path)?;
+    let mut candidates_reader = csv::Reader::from_reader(candidates_data.as_slice());
+    let candidate_headers = candidates_reader.headers()?.clone();
+    if candidate_headers.iter().ne(CANDIDATE_HEADERS) {
+        return Err(format!("candidate columns must be {}", CANDIDATE_HEADERS.join(",")).into());
+    }
+    let other_currency = column(&candidate_headers, "other_currency")?;
+    let mut currencies = HashSet::new();
+    for (index, row) in candidates_reader.records().enumerate() {
+        let row = row?;
+        if row.len() != candidate_headers.len() {
+            return Err(
+                format!("candidate row {} has the wrong number of fields", index + 2).into(),
+            );
+        }
+        match row.get(other_currency) {
+            Some("US") => {
+                currencies.insert("US");
+            }
+            Some("MN") => {
+                currencies.insert("MN");
+            }
+            _ => {
+                return Err(
+                    format!("candidate row {} has an invalid other currency", index + 2).into(),
+                );
+            }
+        }
+    }
+    if currencies.is_empty() {
+        return Err("no exchange-difference candidates".into());
+    }
+
+    let mut templates = Vec::new();
+    for currency in ["US", "MN"] {
+        if !currencies.contains(currency) {
+            continue;
+        }
+        let mut template = Vec::new();
+        generar_asiento(
+            candidates_path,
+            journal_path,
+            accounts_path,
+            parameters_path,
+            posting_date,
+            currency,
+            &mut template,
+        )?;
+        let voucher = format!(
+            "{}{}",
+            &posting_date[5..7],
+            if currency == "US" { "0001" } else { "0002" }
+        );
+        let filename = format!("{voucher}-{}.csv", currency.to_ascii_lowercase());
+        templates.push((currency, voucher, filename, template));
+    }
+
+    let mut manifest = csv::Writer::from_writer(Vec::new());
+    manifest.write_record(["currency", "voucher", "file"])?;
+    for (currency, voucher, filename, _) in &templates {
+        let path = output_directory.join(filename).display().to_string();
+        manifest.write_record([*currency, voucher.as_str(), path.as_str()])?;
+    }
+    manifest.flush()?;
+    let manifest = manifest.into_inner()?;
+
+    fs::create_dir(output_directory)?;
+    let write_result = templates.iter().try_for_each(|(_, _, filename, template)| {
+        fs::write(output_directory.join(filename), template)
+    });
+    if let Err(error) = write_result {
+        let _ = fs::remove_dir_all(output_directory);
+        return Err(error.into());
+    }
+    out.write_all(&manifest)?;
+    Ok(())
+}
+
 fn posting_account<'a>(
     parameters: &'a Parameters,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
@@ -467,9 +557,11 @@ fn write_regularization_row<W: Write>(
             "document_number" => candidate_value("document_number").to_owned(),
             "document_date" => candidate_value("document_date").to_owned(),
             "due_date" => candidate_value("due_date").to_owned(),
-            "document_reference_2_type" => candidate_value("reference_2_type").to_owned(),
-            "document_reference_2_number" => candidate_value("reference_2_number").to_owned(),
-            "document_reference_2_date" => candidate_value("reference_2_date").to_owned(),
+            "document_reference_2_type" => candidate_value("document_reference_2_type").to_owned(),
+            "document_reference_2_number" => {
+                candidate_value("document_reference_2_number").to_owned()
+            }
+            "document_reference_2_date" => candidate_value("document_reference_2_date").to_owned(),
             "voucher_description" => "Regularización diferencia de cambio".to_owned(),
             _ => String::new(),
         });
