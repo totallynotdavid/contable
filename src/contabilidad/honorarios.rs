@@ -664,9 +664,11 @@ pub(crate) fn make_line(
         }
     }
     if settings.requires_payment_method == "S" {
-        if receipt["payment_method"].is_empty() {
-            return Err("payment_method is required by the selected account".into());
-        }
+        comprobantes::validate_payment_method_value(
+            account_code,
+            true,
+            Some(receipt["payment_method"].as_str()),
+        )?;
         set_required(
             &mut row,
             columns,

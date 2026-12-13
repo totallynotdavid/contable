@@ -4806,7 +4806,8 @@ mark accounts created by inflation correction; this flag stores the chart
 setting only, and no inflation adjustment workflow is implemented yet.
 
 `requires_payment_method=S` requires the `payment_method` detail field during
-voucher validation. Its maximum length is eight bytes.
+voucher validation. Codes are at most eight bytes, with no surrounding
+whitespace or control characters.
 `tax_rate_type=1` is for detraction accounts beginning `422`; type `2` is for
 perception accounts beginning `401`. These codes follow the manual's Tasa 1 and
 Tasa 2 descriptions; the supplied chart has no populated `PTASA` or
@@ -5014,13 +5015,15 @@ The generator debits the selected expense by gross, credits the configured
 retention account by the entered withholding, and credits the payable account
 by the difference. It validates the provider against annex type `H`, uses the
 configured `RH` type and subjournal, and fills enabled account fields from the
-receipt row. Use `AUTO` for automatic voucher numbering. Supply a cost-center
-catalog to registration when required by the chart. The payable account must
-store the provider through its H annex or H reference-annex setting. Use `-`
-for empty optional receipt fields. An empty `memo` generates the manual's
-default detail glosa from the H-annex name, `RH`, and receipt number. If that
-default exceeds the 30-character field limit, provide a shorter value for the
-affected glosa. You may append `voucher_description` after `memo` to supply a
+receipt row. When a generated account requires `payment_method`, the receipt
+value is copied to that generated line and must follow the chart's code rules
+above. Use `AUTO` for automatic voucher numbering. Supply a
+cost-center catalog to registration when required by the chart. The payable
+account must store the provider through its H annex or H reference-annex
+setting. Use `-` for empty optional receipt fields. An empty `memo` generates
+the manual's default detail glosa from the H-annex name, `RH`, and receipt
+number. If the default exceeds the 30-character field limit, provide a shorter
+value for the affected glosa. You may append `voucher_description` after `memo` to supply a
 separate voucher-header glosa; if omitted or blank, it uses the same default.
 The generator carries that header value as `voucher_description` metadata for
 the registrar, which stores it in voucher state. This command accepts manually
