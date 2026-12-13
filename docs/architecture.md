@@ -125,8 +125,9 @@ that are not yet recovered; the output marks this implementation partial.
 CTPBIS01 goods/services default by analytical account. The native chart importer
 maps legacy `PVGLODET` to `goods_services_type`; list, individual assignment,
 and bulk assignment operate on `accounts.csv`. CTCPL533 accepts matching PLE
-8.1 codes in explicit metadata, but does not yet derive them from the posting
-account. Legacy catalog and exact screen/save behavior remain unverified.
+8.1 codes in explicit metadata and can optionally use the posting account's
+stored default. Legacy catalog and exact screen/save behavior remain
+unverified.
 
 [conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
 owns statement headers, movements, queries, lists, and detail reports. Its
@@ -1952,11 +1953,15 @@ Legacy rate selection and amount formula remain open.
 [ctcpl533.rs](../src/contabilidad/ctcpl533.rs)
 emits a partial PLE 8.1 text file and same-field CSV review from the CTREGC22
 archive plus CTCPL530 corrections. Archive rows require explicit PLE base
-classification and state metadata. DUA/DSI rows require an issue year in the
-metadata and a customs-office series in the archive document number. Credit
-and debit note rows require reference document fields in the metadata.
-Unsupported categories fail before output. The Typst review is available,
-while exact CONCAR parity remains open.
+classification and state metadata. Optional journal and chart inputs derive a
+blank goods/services type when all matching configured posting accounts yield
+one unique value; explicit metadata takes precedence, and missing or conflicting
+values fail. CONCAR's handling of mixed account classifications remains
+unverified. DUA/DSI rows require an issue year in the metadata and a
+customs-office series in the archive document number. Credit and debit note
+rows require reference document fields in the metadata. Unsupported categories
+fail before output. The Typst review is available, while exact CONCAR parity
+remains open.
 [ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity,
 classification, period, and state fields from CTGND rows and optional CTLIBC82
 corrections for the selected reporting month. It retains source keys in the

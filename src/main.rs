@@ -3605,8 +3605,27 @@ fn parse_ctcpl514_regimen(
 }
 
 fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 10 {
-        return Err("usage: contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR".into());
+    const USAGE: &str = "usage: contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]";
+    if args.len() != 10 && args.len() != 14 {
+        return Err(USAGE.into());
+    }
+    if args.len() == 14 {
+        if args[10] != "--journal" || args[12] != "--accounts" {
+            return Err(USAGE.into());
+        }
+        return contabilidad::ctcpl533::emitir_con_cuentas(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[11]),
+            Path::new(&args[13]),
+            io::stdout().lock(),
+        );
     }
     contabilidad::ctcpl533::emitir(
         Path::new(&args[2]),
@@ -12478,7 +12497,7 @@ fn main() {
             "       contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
-            "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
+            "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]"
         );
         eprintln!(
             "       contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM [CTLIBC82.csv]"

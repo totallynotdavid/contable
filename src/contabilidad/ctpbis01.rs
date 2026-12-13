@@ -1,6 +1,6 @@
 use crate::vouchers::{column, deleted};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     error::Error,
     ffi::OsString,
     io::{self, Write},
@@ -250,6 +250,34 @@ fn read_chart(path: &Path) -> Result<Chart, Box<dyn Error>> {
         goods_services_type,
         deleted,
     })
+}
+
+pub(crate) fn load_goods_services_defaults(
+    path: &Path,
+) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let chart = read_chart(path)?;
+    let mut defaults = HashMap::new();
+    for (index, row) in chart.rows.iter().enumerate() {
+        if is_deleted(row, chart.deleted)? || row[chart.kind].trim() == "X" {
+            continue;
+        }
+        let Some(column) = chart.goods_services_type else {
+            continue;
+        };
+        let value = row[column].trim();
+        if value.is_empty() {
+            continue;
+        }
+        if !matches!(value, "1" | "2" | "3" | "4" | "5") {
+            return Err(format!(
+                "account row {} has an invalid goods/services type",
+                index + 2
+            )
+            .into());
+        }
+        defaults.insert(row[chart.code].trim().to_owned(), value.to_owned());
+    }
+    Ok(defaults)
 }
 
 fn normalize_goods_services_type(
