@@ -2041,11 +2041,13 @@ unverified. CTREGB01/02/03/04 use active chart rows for account labels and
 settings; `_deleted=true` tombstones do not enter their account maps.
 
 [honorarios.rs](../src/contabilidad/honorarios.rs) maintains honorarios
-account settings and emits a same-currency draft from manually entered
-withholding. Both voucher generators build the manual's default detail and
-header glosas from the H-annex name and `RH` receipt reference when their
-corresponding fields are empty. They pass the header glosa through the shared
-`voucher_description` metadata field for storage in voucher state.
+account settings and emits a draft from manually entered withholding. Receipts
+may pass through the shared voucher conversion path to produce paired MN/US
+amounts and conversion metadata. Both voucher generators build the manual's
+default detail and header glosas from the H-annex name and `RH` receipt
+reference when their corresponding fields are empty. They pass the header
+glosa through the shared `voucher_description` metadata field for storage in
+voucher state.
 [honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs) imports
 active `CSISPEN` rates from exported CSV, maps the system, institution, and four
 rate fields, and maintains the native rate table by system and institution.

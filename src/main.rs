@@ -8415,8 +8415,15 @@ fn main() {
             Path::new(&args[8]),
             io::stdout().lock(),
         )
-    } else if args.len() == 10 && args[1] == "ctmovi10" && args[2] == "generar" {
-        contabilidad::ctmovi10::generar(
+    } else if (args.len() == 10 || args.len() == 11)
+        && args[1] == "ctmovi10"
+        && args[2] == "generar"
+    {
+        let exchange_rates_path = args
+            .get(10)
+            .filter(|path| path.to_string_lossy() != "-")
+            .map(|path| Path::new(path));
+        contabilidad::ctmovi10::generar_con_conversion(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -8424,6 +8431,7 @@ fn main() {
             Path::new(&args[7]),
             Path::new(&args[8]),
             Path::new(&args[9]),
+            exchange_rates_path,
             io::stdout().lock(),
         )
     } else if args.len() == 12 && args[1] == "ctmovi57" && args[2] == "generar" {
@@ -8452,8 +8460,15 @@ fn main() {
             Path::new(&args[11]),
             io::stdout().lock(),
         )
-    } else if args.len() == 10 && args[1] == "honorarios" && args[2] == "generar" {
-        contabilidad::honorarios::generar(
+    } else if (args.len() == 10 || args.len() == 11)
+        && args[1] == "honorarios"
+        && args[2] == "generar"
+    {
+        let exchange_rates_path = args
+            .get(10)
+            .filter(|path| path.to_string_lossy() != "-")
+            .map(|path| Path::new(path));
+        contabilidad::honorarios::generar_con_conversion(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -8461,6 +8476,7 @@ fn main() {
             Path::new(&args[7]),
             Path::new(&args[8]),
             Path::new(&args[9]),
+            exchange_rates_path,
             io::stdout().lock(),
         )
     } else if args.len() == 10 && args[1] == "honorarios" && args[2] == "configurar" {
@@ -11027,10 +11043,10 @@ fn main() {
         );
         eprintln!("       contable honorarios tarifas eliminar RATES.csv 01|02 INSTITUTION");
         eprintln!(
-            "       contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv"
+            "       contable honorarios generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv [RATES.csv|-]"
         );
         eprintln!(
-            "       contable ctmovi10 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv"
+            "       contable ctmovi10 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv [RATES.csv|-]"
         );
         eprintln!(
             "       contable cthono01 generar YYYYMM TABLE_GENERAL.csv ACCOUNTS.csv ANNEXES.csv JOURNAL.csv"
