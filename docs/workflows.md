@@ -3177,8 +3177,9 @@ CTREGV14 currently uses CTREGV12's 57-column CSV archive and whole-row
 replacement interface. The recovered form enables field editing in
 modification mode, but its persisted field mapping and validation rules are
 not recovered, so this interface does not claim screen parity. The 2015 manual
-marks §7.6.6.1's standard emission format as no longer used; its relationship
-to the recovered CTREGV14 form remains unresolved.
+explicitly retires §7.6.6.1's standard emission format (p.291). Recovered
+CTREGV14 is archive consultation/modification, not that retired report; the
+active standard report is documented separately in §7.6.6.2.
 
 CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata and omits
 journal rows marked `_deleted=true`. Hash validation uses every raw voucher
