@@ -8665,7 +8665,8 @@ Apply the purchase groups represented by CTCOMP01's one-row settings CSV:
 
 ```sh
 contable ctcomp01 aplicar-equivalencias purchase-settings.csv \
-  parameter-updates.csv current-accounts.csv > purchase-settings-pcge.csv
+  parameter-updates.csv pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv > purchase-settings-pcge.csv
 ```
 
 For this adapter, CTUTIL50 reference rows use `record_key=settings` and a
@@ -8674,10 +8675,11 @@ For this adapter, CTUTIL50 reference rows use `record_key=settings` and a
 applies rows from `purchases_53` and `cash_purchases_59`; it skips other groups
 in the complete CTUTIL50 plan. It checks that each planned source account is
 still in the named settings field and that each target exists as an active,
-non-title account in the target chart. It emits the full settings CSV and
-leaves the input untouched. This normalized adapter does not establish the
-legacy field mapping for Table 53 or Table 59; the remaining parameter groups
-and legacy update parity remain open.
+non-title account in the target chart with a valid CTUTIL22 equivalence. It
+rejects update rows whose target no longer matches that equivalence. It emits
+the full settings CSV and leaves the input untouched. This normalized adapter
+does not establish the legacy field mapping for Table 53 or Table 59; the
+remaining parameter groups and legacy update parity remain open.
 
 ## Prepare electronic book workpapers
 
