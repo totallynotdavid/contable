@@ -1640,11 +1640,13 @@ report aggregates each document's MN and US amounts into one row; annex
 balances remain grouped by journal currency.
 [documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
 the due-date portfolio CSV.
-[ctdocu19.rs](../src/contabilidad/ctdocu19.rs) queries the current CTANAR
-snapshot by annex and returns level-3 account rows with MN and US balances. Its
-list command emits catalog entries in type/code order. The query CSV includes a
-total row; screen layout and comparison with a populated legacy result remain
-open.
+[ctdocu19.rs](../src/contabilidad/ctdocu19.rs) lists annex identities and
+browses current CTANAR rows for accounts with balance level 3. The browse can
+sort by annex type/code or type/name, then query one annex and return its rows
+with MN and US balances. The query CSV includes a total row. These commands read
+the stored current balances; they do not recalculate journal movements.
+Six-level navigation, screen layout, and comparison with a populated legacy
+result remain open.
 [ctdocu02.rs](../src/contabilidad/documentos_pendientes/ctdocu02.rs) implements
 the CTDOCU02 analytical document selections, reference-annex toggle, and
 document/annex/account totals. It sums stored MN and US amounts separately,
