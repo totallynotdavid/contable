@@ -152,6 +152,72 @@ pub fn actualizar(
     Ok(())
 }
 
+pub fn aplicar_csv(
+    parameter_path: &Path,
+    updates_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    group: &str,
+    key_column: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !PARAMETER_GROUPS.contains(&group) {
+        return Err(format!("unknown CTUTIL50 parameter group {group}").into());
+    }
+
+    let updates = load_validated_updates(
+        updates_path,
+        equivalences_path,
+        source_accounts_path,
+        target_accounts_path,
+        &[group],
+    )?;
+    if updates.is_empty() {
+        return Err(format!("CTUTIL50 update plan has no rows for {group}").into());
+    }
+
+    let (headers, mut rows) = read_parameter_csv(parameter_path)?;
+    let key_index = if key_column == "-" {
+        None
+    } else {
+        Some(unique_column_index(&headers, key_column)?)
+    };
+    if key_index.is_none() && rows.len() != 1 {
+        return Err("key column - requires a one-row settings CSV".into());
+    }
+
+    let row_indexes = updates
+        .iter()
+        .map(|update| update_row_index(&rows, key_index, key_column, update))
+        .collect::<Result<Vec<_>, _>>()?;
+    for (update, row_index) in updates.into_iter().zip(row_indexes) {
+        let field_index = unique_column_index(&headers, &update.field).map_err(|_| {
+            format!(
+                "CTUTIL50 update row {}: parameter field {} is not a unique CSV column",
+                update.line, update.field
+            )
+        })?;
+        if rows[row_index][field_index] != update.source_account {
+            return Err(format!(
+                "CTUTIL50 update row {}: {} currently contains {}, expected {}",
+                update.line, update.field, rows[row_index][field_index], update.source_account
+            )
+            .into());
+        }
+        rows[row_index][field_index] = update.target_account;
+    }
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
 pub(crate) fn load_validated_updates(
     updates_path: &Path,
     equivalences_path: &Path,
@@ -254,4 +320,85 @@ fn read_references(path: &Path) -> Result<Vec<Reference>, Box<dyn Error>> {
         });
     }
     Ok(references)
+}
+
+fn unique_column_index(headers: &csv::StringRecord, column: &str) -> Result<usize, Box<dyn Error>> {
+    let matches = headers
+        .iter()
+        .enumerate()
+        .filter(|(_, header)| *header == column)
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    match matches.as_slice() {
+        [index] => Ok(*index),
+        [] => Err(format!("parameter CSV has no {column} column").into()),
+        _ => Err(format!("parameter CSV has duplicate {column} columns").into()),
+    }
+}
+
+fn read_parameter_csv(
+    path: &Path,
+) -> Result<(csv::StringRecord, Vec<Vec<String>>), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers.is_empty()
+        || headers
+            .iter()
+            .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("parameter CSV has empty or duplicate columns".into());
+    }
+
+    let mut rows = Vec::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        if row.len() != headers.len() {
+            return Err(
+                format!("parameter CSV row {} has the wrong field count", index + 2).into(),
+            );
+        }
+        rows.push(row.iter().map(str::to_owned).collect::<Vec<_>>());
+    }
+    if rows.is_empty() {
+        return Err("parameter CSV has no data rows".into());
+    }
+    Ok((headers, rows))
+}
+
+fn update_row_index(
+    rows: &[Vec<String>],
+    key_index: Option<usize>,
+    key_column: &str,
+    update: &AccountUpdate,
+) -> Result<usize, Box<dyn Error>> {
+    match key_index {
+        Some(index) => {
+            let matches = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row[index] == update.record_key)
+                .map(|(row_index, _)| row_index)
+                .collect::<Vec<_>>();
+            match matches.as_slice() {
+                [row_index] => Ok(*row_index),
+                [] => Err(format!(
+                    "CTUTIL50 update row {}: record key {} was not found in {}",
+                    update.line, update.record_key, key_column
+                )
+                .into()),
+                _ => Err(format!(
+                    "CTUTIL50 update row {}: record key {} is not unique in {}",
+                    update.line, update.record_key, key_column
+                )
+                .into()),
+            }
+        }
+        None if update.record_key == "settings" => Ok(0),
+        None => Err(format!(
+            "CTUTIL50 update row {}: one-row settings CSV requires record key settings",
+            update.line
+        )
+        .into()),
+    }
 }
