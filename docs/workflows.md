@@ -8065,9 +8065,9 @@ contable asientos-cierre generar \
   periods.csv states.csv journal.csv accounts.csv rates.csv closing.csv \
   2024-12 002 > closing-voucher.csv
 
-contable comprobantes registrar \
-  periods.csv states.csv journal.csv closing-voucher.csv accounts.csv \
-  journal-new.csv states-new.csv subjournals.csv
+contable asientos-cierre registrar-generado \
+  periods.csv states.csv journal.csv closing-voucher.csv accounts.csv rates.csv \
+  closing.csv 2024-12 002 journal-new.csv states-new.csv subjournals.csv
 ```
 
 The generator requires P/D consolidation for each month from January through
@@ -8096,9 +8096,13 @@ For sequences `001`–`012`, the generator requires a December preview whose
 fingerprint matches those current inputs. Register and finalize each generated
 voucher in `001`–`012`, then run preview consolidation before generating the
 next sequence. The generator checks that preview before sequences `002`–`012`.
-The generic voucher-registration command does not enforce the final preview
-after `012` before manual entries `013` and `014`. Register those entries
-through the guarded command:
+The guarded generated-registration command repeats the generation checks and
+requires the supplied voucher CSV to match the current generated sequence.
+Generic voucher add, modify, and registration commands reject December
+subjournal `99` vouchers. Register generated closing vouchers through this
+guarded command.
+
+Manual entries `013` and `014` use the guarded command:
 
 ```sh
 contable asientos-cierre registrar-manual \
@@ -8114,9 +8118,7 @@ non-omitted configured vouchers; if `013` is omitted, `014` also requires a
 fresh preview. Otherwise `014` does not require a new preview because the
 manual places both manual entries after the preview following `012`. The
 command checks that each detail row uses the configured voucher number, the
-December date, and subjournal `99`. The generic voucher-registration command
-still exists and can bypass this closing-specific gate; use the guarded command
-for `013` and `014`.
+December date, and subjournal `99`.
 
 Sequences `015` and `016`
 retain the period and sequence checks but do not check the fingerprint; the
@@ -8153,7 +8155,15 @@ contable asientos-cierre generar \
 
 Repeat `--opening-entry journal-2025.csv DATE SUBJOURNAL VOUCHER` when the
 opening was registered as separate currency vouchers. Deleted rows do not
-satisfy the check.
+satisfy the check. Registration repeats the current generation checks and
+requires the same opening-entry identities:
+
+```sh
+contable asientos-cierre registrar-generado \
+  periods.csv states.csv journal-2024.csv closing-017.csv accounts.csv rates.csv \
+  closing.csv 2024-12 017 journal-new.csv states-new.csv subjournals.csv \
+  --opening-entry journal-2025.csv 2025-01-01 00 00001
+```
 
 After definitive consolidation in December, check that the profit-and-loss
 accounts are zero in both currencies, as required by manual step 7:
