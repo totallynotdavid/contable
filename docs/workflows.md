@@ -1048,7 +1048,10 @@ contable ctrgnd01 registrar periods.csv states.csv journal.csv voucher.csv \
 Use `-` for an optional cost-center or document-type catalog. `ANNEXES.csv` is
 required. The provider selected by `ND_AVANEXO` and `ND_CCODANE` must have an
 identity number and nationality in its annex profile, and both values must
-match `ND_CNUMIDP` and `ND_CNACIOP`. The command checks that the CTGND
+match `ND_CNUMIDP` and `ND_CNACIOP`. The profile must also explicitly set
+`tax_residency_status` to `non_domiciled`; annex import does not map legacy
+residence fields to this status. See the annex person details below. The
+command checks that the CTGND
 subjournal, voucher number, and date match the voucher template, checks the
 configured non-domiciled document, subjournal, and reference currency, and
 delegates account and balance checks to the shared voucher registrar. All
@@ -5016,7 +5019,7 @@ List and maintain these person details:
 ```sh
 contable anexos personas listar annexes.csv
 contable anexos personas modificar annexes.csv P PROV001 N "Pérez" "Rojas" \
-  "Ana María" DNI 12345678 PERU > annexes-updated.csv
+  "Ana María" DNI 12345678 PERU non_domiciled > annexes-updated.csv
 ```
 
 Pass the exact person-type code from `CAO.ATIPTRA`; `-` clears a value.
@@ -5024,10 +5027,11 @@ Surname and given-name fields are limited to 20 characters, person type to 1,
 identity-document type to 2, document number to 15, and nationality to 4,
 matching the source fields used by the PLE 8.2 workflow. For a natural person
 (`N`) in annex types C, P, or H, the manual requires both surnames and given
-names. The native columns drive CTPDB01 identity checks. Unrecognized CAO
-fields remain preserved under `legacy_cao_*`. Voucher details carry annex
-codes and validate them when the annex catalog is supplied; deletion does not
-scan every historical journal.
+names. Set `tax_residency_status` to `domiciled` or `non_domiciled`; `-` clears
+it to unknown. CAO import leaves this native field blank; imported CAO fields
+remain available under `legacy_cao_*`. The identity fields drive CTPDB01
+checks. Voucher details carry annex codes and validate them when the annex
+catalog is supplied; deletion does not scan every historical journal.
 
 List or maintain the contact fields available in CAO:
 
