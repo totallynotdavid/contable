@@ -1,7 +1,7 @@
 use super::ctmovi09::{self, Row};
-use crate::contabilidad::comprobantes;
+use crate::contabilidad::{comprobantes, tablas_generales};
 use csv::{Reader, Writer};
-use std::{error::Error, io::Write, path::Path};
+use std::{error::Error, fs, io::Write, path::Path};
 
 const IMPORT_FIELDS: [&str; 6] = [
     "customs_declaration",
@@ -73,8 +73,12 @@ pub fn generar(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let header = ctmovi09::read_purchase_header(header_path)?;
-    let import = read_import(import_path)?;
-    validate_import(&import)?;
+    let general_tables_path = general_tables_path
+        .ok_or("CTMOVI36 requires GENERAL_TABLES.csv with active Table 86 entries")?;
+    let mut import = read_import(import_path)?;
+    let general_tables = fs::read(general_tables_path)?;
+    let table_codes = tablas_generales::load_code_catalog(&general_tables)?;
+    validate_import(&mut import, &table_codes)?;
     let details = read_details(details_path)?;
     let conversion = comprobantes::conversion::seleccionar(
         &header["conversion_type"],
@@ -103,7 +107,7 @@ pub fn generar(
         header.clone(),
         details,
         "ctmovi36",
-        general_tables_path,
+        Some(general_tables_path),
         general_settings_path,
         conversion_rate,
         &mut generated,
@@ -135,12 +139,35 @@ fn read_import(path: &Path) -> Result<Row, Box<dyn Error>> {
         .collect())
 }
 
-fn validate_import(import: &Row) -> Result<(), Box<dyn Error>> {
+fn validate_import(
+    import: &mut Row,
+    table_codes: &tablas_generales::CodeCatalog,
+) -> Result<(), Box<dyn Error>> {
     for field in ["liquidation_type", "purchase_order", "shipment"] {
         if import[field].is_empty() {
             return Err(format!("import record requires {field}").into());
         }
     }
+    let liquidation_type = &import["liquidation_type"];
+    let destination = table_codes
+        .description("86", liquidation_type)
+        .ok_or_else(|| format!("Table 86 has no liquidation type {liquidation_type}"))?;
+    let destination = destination.trim();
+    if destination.is_empty() {
+        return Err(format!(
+            "Table 86 liquidation type {liquidation_type} has no destination description"
+        )
+        .into());
+    }
+    if !import["liquidation_destination"].is_empty()
+        && import["liquidation_destination"] != *destination
+    {
+        return Err(format!(
+            "liquidation_destination must match the Table 86 description for type {liquidation_type}"
+        )
+        .into());
+    }
+    import.insert("liquidation_destination".to_owned(), destination.to_owned());
     Ok(())
 }
 

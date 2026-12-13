@@ -5296,7 +5296,7 @@ fn ejecutar_ctmovi36(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTMOVI36_USAGE: &str = "contable ctmovi36 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv PURCHASE_HEADER.csv PURCHASE_DETAILS.csv IMPORT.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
+const CTMOVI36_USAGE: &str = "contable ctmovi36 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv PURCHASE_HEADER.csv PURCHASE_DETAILS.csv IMPORT.csv [RATES.csv|-] GENERAL_TABLES.csv [--system-settings RAW_CTG.csv]";
 
 fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi38;
