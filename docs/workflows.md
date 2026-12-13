@@ -6484,6 +6484,26 @@ This workflow does not edit the `PCTAEXT` reference on company chart accounts.
 Allowed type values, legacy audit fields, and exact screen behavior remain
 unverified.
 
+List the external plan by an inclusive external-account range, or group the
+company chart accounts under their external account:
+
+```sh
+contable ctplex03 listar external-accounts.csv 100 999 > external-list.csv
+contable ctplex03 agrupar external-accounts.csv accounts.csv 100 999 \
+  > external-groups.csv
+typst compile --root / --input data=/path/to/external-groups.csv \
+  reports/ctplex03.typ external-groups.pdf
+```
+
+Use `-` for an open range bound. Non-open bounds must exist in the external
+catalog. The range is inclusive and sorts by external code. `agrupar` matches
+the imported `legacy_PCTAEXT` value in `accounts.csv`, excludes deleted and
+title-account rows, and sorts company accounts by code. It retains external
+accounts without a matching company account. The CSV includes a criteria row
+and typed rows marked `partial`; the Typst report displays the same parity
+notice. The legacy filters and printed layout have not been compared with
+populated legacy output.
+
 Check exported voucher details against an exported chart of accounts:
 
 ```sh
