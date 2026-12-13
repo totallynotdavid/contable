@@ -1984,7 +1984,9 @@ shared voucher deletion validator to remove a voucher and every CTGND row with
 the same subjournal and voucher number. It writes new journal, status, and
 CTGND files together and leaves the inputs unchanged. The module does not
 enforce CTCOND01 account roles or derive provider tax residency from legacy
-data.
+data. `documentos-igv` extracts active Table 06 documents whose description
+characters 59–60 are `46` from normalized general-table CSV or raw CTG exports;
+registration and validation check a populated `ND_DCBPIGV` against that list.
 [ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) only returns journal details
 when the CTGND table contains the requested voucher. Legacy field presentation
 and layout remain unverified.
