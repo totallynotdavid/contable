@@ -28,7 +28,15 @@ fn assert_consolidation_record(output: &[u8], month: &str, status: &str, kind: &
     let mut reader = csv::Reader::from_reader(output);
     assert_eq!(
         reader.headers().unwrap().iter().collect::<Vec<_>>(),
-        ["month", "status", "date", "time", "user", "type"]
+        [
+            "month",
+            "status",
+            "date",
+            "time",
+            "user",
+            "type",
+            "snapshot_sha256"
+        ]
     );
     let row = reader.records().next().unwrap().unwrap();
     assert_eq!(&row[0], month);
@@ -41,6 +49,16 @@ fn assert_consolidation_record(output: &[u8], month: &str, status: &str, kind: &
     assert!(time::Time::parse(&row[3], &time_format).is_ok());
     assert!(!row[4].is_empty());
     assert_eq!(&row[5], kind);
+    if kind == "REAPERTURA" {
+        assert!(row[6].is_empty());
+    } else {
+        assert_eq!(row[6].len(), 64);
+        assert!(
+            row[6]
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        );
+    }
 }
 
 #[test]
