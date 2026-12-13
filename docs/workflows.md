@@ -1157,12 +1157,13 @@ adds correction rows for that same reporting month. It sets `period` from
 subjournal, voucher, record type, document type, document number, and unique
 voucher number in `source_nd_*` columns. It copies `ND_FECDOC`, `ND_TIPDOC`,
 provider and beneficiary identity fields, and relationship, treaty, exemption,
-income, and service codes into matching PLE fields. The date changes from
-`YYYY-MM-DD` to `DD/MM/YYYY`. It leaves CUO, entry number, document series and
-number, currency, amounts, exchange rate, withholding, and tax-rule indicator
-for review because the recovered mapping does not establish their PLE values or
-formulas. Fill the original CUO and entry number for correction rows before
-emission.
+income, service, and `ND_APLIMP` tax-rule indicator into matching PLE fields.
+The recovered handler reads `ND_APLIMP` directly for this field
+(`decompiled.vb:1019437`). The date changes from `YYYY-MM-DD` to `DD/MM/YYYY`.
+It leaves CUO, entry number, document series and number, currency, amounts,
+exchange rate, and withholding for review because the recovered mapping does
+not establish their PLE values or formulas. Fill the original CUO and entry
+number for correction rows before emission.
 
 `inicializar` creates a blank CSV with the same columns. The CSV starts with
 `generation_month`, then source references, then the 36 PLE 8.2 fields. Use
