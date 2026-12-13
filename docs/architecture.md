@@ -1631,6 +1631,15 @@ The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its
 unverified rubric arithmetic and legacy layout as partial.
+The menu-named [ctgyp15b.rs](../src/contabilidad/ctgyp15b.rs) uses account
+Table 21 and the selected primary annex to emit monthly debit/credit activity
+from the selected starting month through the latest processed month. It checks
+the consolidated journal and omits deleted rows and January subjournal `00`.
+The recovered form exposes currency, initial year/month, and delegation; range
+end, `DVANEXO` eligibility, grouping, analysis formulas, and spreadsheet layout
+remain unverified in the [Typst report](../reports/ctgyp15b.typ).
+Optional cost-center and document-type catalogs let consolidation validation
+check journal references when the source rows require them.
 The CTGYP03 workflow and CSV contract are in
 [workflows](workflows.md#compare-profit-and-loss-by-month).
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ),
