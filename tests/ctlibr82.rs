@@ -134,7 +134,8 @@ fn ctgnd_prefill_keeps_source_keys_and_emits_only_ple_fields() {
         "Beneficiario Demo"
     );
     assert_eq!(value(&headers, &row, "relationship_code"), "01");
-    assert_eq!(value(&headers, &row, "period"), "");
+    assert_eq!(value(&headers, &row, "period"), "20250200");
+    assert_eq!(value(&headers, &row, "state"), "0");
     assert_eq!(value(&headers, &row, "cuo"), "");
     assert_eq!(value(&headers, &row, "total_amount"), "");
     assert_eq!(value(&headers, &row, "currency"), "");
@@ -163,15 +164,19 @@ fn ctgnd_prefill_keeps_source_keys_and_emits_only_ple_fields() {
         set(&headers, &mut row, field, value);
     }
     let legacy_row = row.clone();
+    let added_source_column = headers
+        .iter()
+        .position(|header| header == "source_nd_cnumuni")
+        .unwrap();
     let legacy_headers = headers
         .iter()
-        .take(1)
-        .chain(headers.iter().skip(1 + 8))
+        .enumerate()
+        .filter_map(|(index, field)| (index != added_source_column).then_some(field))
         .collect::<Vec<_>>();
     let legacy_values = legacy_row
         .iter()
-        .take(1)
-        .chain(legacy_row.iter().skip(1 + 8))
+        .enumerate()
+        .filter_map(|(index, value)| (index != added_source_column).then_some(value))
         .collect::<Vec<_>>();
     let mut writer = csv::Writer::from_path(&fixture.legacy_input).unwrap();
     writer.write_record(legacy_headers).unwrap();

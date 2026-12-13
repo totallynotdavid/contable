@@ -1957,16 +1957,17 @@ metadata and a customs-office series in the archive document number. Credit
 and debit note rows require reference document fields in the metadata.
 Unsupported categories fail before output. The Typst review is available,
 while exact CONCAR parity remains open.
-[ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity and
-classification fields from validated CTGND rows for the selected reporting
-month, retains source keys in the input and review CSV, validates the 36 PLE
-fields, and emits SUNAT TXT. Amount formulas, voucher identity, and the
-remaining legacy field mapping are not recovered.
+[ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity,
+classification, period, and state fields from CTGND rows and optional CTLIBC82
+corrections for the selected reporting month. It retains source keys in the
+input and review CSV, validates the 36 PLE fields, and emits SUNAT TXT. CUO,
+entry number, amount formulas, and the remaining legacy field mapping are not
+recovered.
 [ctlibc82.rs](../src/contabilidad/ctlibc82.rs) maintains PLE 8.2 additional
 correction records in the recovered 73-field CTGND schema. It selects records
 by reporting month and keys each original operation by period, voucher,
 document type, and number. Corrections require state 9 and an earlier source
-period. The module does not map these rows to the PLE 8.2 output fields.
+period. Its month reader supplies validated rows to the CTLIBR82 prefill.
 [ctrgnd01.rs](../src/contabilidad/ctrgnd01.rs) stores the recovered 73-field
 CTGND record as CSV. Its registration command links one entry row to the
 generic voucher template by subjournal, number, and date, validates the
