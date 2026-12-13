@@ -34,6 +34,15 @@ const LINE_HEADERS: [&str; 7] = [
 
 type Movements = BTreeMap<(String, String), [String; 7]>;
 type MovementLines = BTreeMap<(String, String, String), [String; 7]>;
+
+pub(crate) struct BankMovementEquivalenceUpdate {
+    pub(crate) line: usize,
+    pub(crate) record_key: String,
+    pub(crate) field: String,
+    pub(crate) source_account: String,
+    pub(crate) target_account: String,
+}
+
 const BANK_RECEIPT_HEADERS: [&str; 17] = [
     "date",
     "subjournal",
@@ -911,6 +920,85 @@ pub fn modificar_detalle(
     current[4] = account.to_owned();
     current[5] = side.to_owned();
     current[6] = line_type.to_owned();
+    write_movement_lines(lines, out)
+}
+
+pub(crate) fn aplicar_equivalencias_detalles(
+    path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    updates: &[BankMovementEquivalenceUpdate],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut lines = load_movement_lines(path)?;
+    let source_accounts = plan_de_cuentas::load_account_settings(&fs::read(source_accounts_path)?)?;
+
+    for update in updates {
+        if update.field != "account" {
+            return Err(format!(
+                "row {}: unsupported bank movement detail field {}",
+                update.line, update.field
+            )
+            .into());
+        }
+        let key_parts: Vec<_> = update.record_key.split('/').collect();
+        if key_parts.len() != 3 {
+            return Err(format!(
+                "row {}: bank movement detail record_key must be MOVEMENT_TYPE/MOVEMENT_CODE/SEQUENCE",
+                update.line
+            )
+            .into());
+        }
+        let key = (
+            key_parts[0].to_owned(),
+            key_parts[1].to_owned(),
+            key_parts[2].to_owned(),
+        );
+        let current = lines.get_mut(&key).ok_or_else(|| {
+            format!(
+                "row {}: unknown bank movement detail {}/{}/{}",
+                update.line, key.0, key.1, key.2
+            )
+        })?;
+        if current[4] != update.source_account {
+            return Err(format!(
+                "row {}: source_account does not match bank movement detail {}/{}/{}",
+                update.line, key.0, key.1, key.2
+            )
+            .into());
+        }
+        let source = source_accounts.get(&current[4]).ok_or_else(|| {
+            format!(
+                "row {}: source account {} is not in the source chart",
+                update.line, current[4]
+            )
+        })?;
+        if source.kind == "X" {
+            return Err(format!(
+                "row {}: source account {} is a title account",
+                update.line, current[4]
+            )
+            .into());
+        }
+        current[4] = update.target_account.clone();
+    }
+
+    let target_accounts = plan_de_cuentas::load_account_settings(&fs::read(target_accounts_path)?)?;
+    for (key, values) in &lines {
+        let target = target_accounts.get(&values[4]).ok_or_else(|| {
+            format!(
+                "bank movement detail {}/{}/{} references unknown target account {}",
+                key.0, key.1, key.2, values[4]
+            )
+        })?;
+        if target.kind == "X" {
+            return Err(format!(
+                "bank movement detail {}/{}/{} references title target account {}",
+                key.0, key.1, key.2, values[4]
+            )
+            .into());
+        }
+    }
     write_movement_lines(lines, out)
 }
 
