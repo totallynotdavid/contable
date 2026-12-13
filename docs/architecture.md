@@ -65,6 +65,13 @@ state pair uses the shared voucher transfer importer with CTUTIL07's recovered
 replacement rule for matching `(subjournal, voucher)` keys. The importer writes
 new journal and state files and leaves the supplied dataset files unchanged.
 
+[ctinte03.rs](../src/contabilidad/ctinte03.rs) consolidates same-month voucher
+rows from a company manifest into new journal and state CSVs. A voucher map
+assigns each source key a unique target key. The module validates source
+schemas and finalized hashes, then recalculates finalized hashes after key
+remapping. Account and reference catalogs are supplied by the common-company
+dataset and are not rewritten here.
+
 [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
 the bank account's `annex` code and ledger account. It filters by voucher date,
 ignores deleted journal rows, applies the report's three sort orders, and writes
