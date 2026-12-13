@@ -937,10 +937,14 @@ fn make_line(
     }
     if account.requires_payment_method == "S" {
         let value = preferred_value(detail, header, "payment_method");
-        if value.is_empty() {
-            return Err(format!("account {account_code} requires payment_method").into());
-        }
+        comprobantes::validate_payment_method_value(account_code, true, Some(value))?;
         set_required(columns, &mut row, "payment_method", value)?;
+    } else {
+        comprobantes::validate_payment_method_value(
+            account_code,
+            false,
+            detail.get("payment_method").map(String::as_str),
+        )?;
     }
     if !account.tax_rate_type.is_empty() {
         let value = detail
