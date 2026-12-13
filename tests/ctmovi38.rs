@@ -2,20 +2,19 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
         let path =
-            std::env::temp_dir().join(format!("contable-ctmovi38-{}-{nonce}", std::process::id()));
-        fs::create_dir_all(&path).expect("create fixture directory");
+            std::env::temp_dir().join(format!("contable-ctmovi38-{}-{id}", std::process::id()));
+        fs::create_dir(&path).expect("create fixture directory");
         Self(path)
     }
 
