@@ -1,4 +1,6 @@
-use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento};
+use crate::contabilidad::{
+    anexos, ctutil50, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
+};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
@@ -327,6 +329,59 @@ pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(),
     rows.clear();
     rows.push(fields.to_vec());
     write(kind, &rows, out)
+}
+
+pub fn aplicar_equivalencias(
+    settings_path: &Path,
+    updates_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::Parametros;
+    let mut settings = read(kind, settings_path)?;
+    if settings.len() != 1 {
+        return Err("sales settings must contain exactly one row".into());
+    }
+
+    let updates = ctutil50::load_validated_updates(
+        updates_path,
+        equivalences_path,
+        source_accounts_path,
+        target_accounts_path,
+        &["sales_56"],
+    )?;
+    let mut updated_fields = HashSet::new();
+    for update in updates {
+        let line = update.line;
+        if update.record_key != "settings" {
+            return Err(format!("row {line}: sales settings record_key must be settings").into());
+        }
+        let field_index = match update.field.as_str() {
+            "igv_account" => 0,
+            "isc_account" => 1,
+            "other_non_base_account" => 2,
+            "discount_account" => 3,
+            field => {
+                return Err(format!("row {line}: unsupported sales account field {field}").into());
+            }
+        };
+        if !updated_fields.insert(field_index) {
+            return Err(format!("row {line}: duplicate sales setting field").into());
+        }
+        if settings[0][field_index] != update.source_account {
+            return Err(format!(
+                "row {line}: source_account does not match the current {} value",
+                update.field
+            )
+            .into());
+        }
+        settings[0][field_index] = update.target_account;
+    }
+
+    validate_row(kind, &settings[0], 2)?;
+    write(kind, &settings, out)
 }
 
 pub fn validar(

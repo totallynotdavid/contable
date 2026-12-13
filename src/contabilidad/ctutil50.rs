@@ -46,6 +46,14 @@ struct Reference {
     account: String,
 }
 
+pub(crate) struct AccountUpdate {
+    pub line: usize,
+    pub record_key: String,
+    pub field: String,
+    pub source_account: String,
+    pub target_account: String,
+}
+
 pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(REFERENCE_HEADERS)?;
@@ -142,6 +150,66 @@ pub fn actualizar(
     writer.flush()?;
     out.write_all(&writer.into_inner()?)?;
     Ok(())
+}
+
+pub(crate) fn load_validated_updates(
+    updates_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    groups: &[&str],
+) -> Result<Vec<AccountUpdate>, Box<dyn Error>> {
+    let source_accounts = plan_de_cuentas::load_account_settings(&fs::read(source_accounts_path)?)?;
+    let target_accounts = plan_de_cuentas::load_account_settings(&fs::read(target_accounts_path)?)?;
+    let equivalences =
+        ctutil22::load_equivalences(equivalences_path, &source_accounts, &target_accounts)?;
+    let mut reader = csv::ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .from_path(updates_path)?;
+    if reader.headers()?.iter().ne(UPDATE_HEADERS) {
+        return Err(format!(
+            "CTUTIL50 update columns must be {}",
+            UPDATE_HEADERS.join(",")
+        )
+        .into());
+    }
+
+    let mut keys = HashSet::new();
+    let mut updates = Vec::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let line = index + 2;
+        if row.len() != UPDATE_HEADERS.len() || row.iter().any(str::is_empty) {
+            return Err(format!("row {line}: all CTUTIL50 update fields are required").into());
+        }
+        let group = row.get(0).unwrap_or_default();
+        if !PARAMETER_GROUPS.contains(&group) {
+            return Err(format!("row {line}: unknown CTUTIL50 parameter group {group}").into());
+        }
+        if !keys.insert((group.to_owned(), row[1].to_owned(), row[2].to_owned())) {
+            return Err(format!("row {line}: duplicate CTUTIL50 update key").into());
+        }
+        let mapped_target = equivalences
+            .get(&row[3])
+            .ok_or_else(|| format!("row {line}: source account {} has no equivalence", &row[3]))?;
+        if mapped_target != &row[4] {
+            return Err(format!(
+                "row {line}: target_account {} does not match CTUTIL22 equivalence {}",
+                &row[4], mapped_target
+            )
+            .into());
+        }
+        if groups.contains(&group) {
+            updates.push(AccountUpdate {
+                line,
+                record_key: row[1].to_owned(),
+                field: row[2].to_owned(),
+                source_account: row[3].to_owned(),
+                target_account: row[4].to_owned(),
+            });
+        }
+    }
+    Ok(updates)
 }
 
 fn read_references(path: &Path) -> Result<Vec<Reference>, Box<dyn Error>> {
