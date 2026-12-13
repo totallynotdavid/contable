@@ -1958,6 +1958,20 @@ while exact CONCAR parity remains open.
 PLE 8.2, selects prepared CSV rows by generation month, and emits the SUNAT
 TXT format with a CSV review copy. Voucher extraction and legacy field mapping
 remain unverified.
+[ctrgnd01.rs](../src/contabilidad/ctrgnd01.rs) stores the recovered 73-field
+CTGND record as CSV. Its registration command links one entry row to the
+generic voucher template by subjournal, number, and date, validates the
+configured non-domiciled document, subjournal, and reference currency, then
+delegates journal posting checks to `comprobantes`. It stages the journal,
+status, and CTGND outputs before publishing new files. Posting lines and amounts
+are supplied in the voucher template; the manual and recovered source do not
+establish enough tax arithmetic to calculate them here. Current-month record
+edits, voucher deletion with CTGND cleanup, and automatic PLE 8.2 field mapping
+remain open. It also does not yet enforce CTCOND01 account roles or resolve the
+provider against the non-domiciled annex catalog.
+[ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) only returns journal details
+when the CTGND table contains the requested voucher. Legacy field presentation
+and layout remain unverified.
 [ctcpl534.rs](../src/contabilidad/ctcpl534.rs) shares the CTCPL533 archive,
 voucher, and metadata readers for PLE 8.1 and 8.3 output. CTREGC27 now stores
 ICBPER and other-tax amounts separately so the 8.3 fields do not infer their
