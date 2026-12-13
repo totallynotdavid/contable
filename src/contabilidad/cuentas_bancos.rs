@@ -109,6 +109,10 @@ fn parse(data: &[u8]) -> Result<BankAccounts, Box<dyn Error>> {
     })
 }
 
+pub(crate) fn validate_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
+    parse(data).map(|_| ())
+}
+
 fn read(path: &Path) -> Result<BankAccounts, Box<dyn Error>> {
     parse(&fs::read(path)?)
 }

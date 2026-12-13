@@ -378,19 +378,29 @@ modify, search, lookup, current-exercise updates, empty-chart setup, chart
 copy, PCGE 2011 chart import, native PCGE 2020 chart CSV import, optional annex
 provisioning, and workspace path resolution. Copy resolves the configured
 source company through the profile catalog and reads the source dataset under
-the workspace root. PCGE 2011 setup imports active account rows from the
-exported `CPL01.csv` through
-[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs). The resolver maps
-shared accounts, annexes, general tables, closing rules, and cost-center
-transfers to the source company's directory, while new and copied datasets use
-the target company's directory. `migrar-tabla-general` copies the configured
-source's raw CTG export to the target dataset. The `pcge2020_csv` mode accepts
+the workspace root. A prepared exercise directory takes precedence for its
+five exercise catalogs; annexes continue to resolve through the chart owner.
+PCGE 2011 setup imports active account rows from the exported `CPL01.csv` through
+[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs). In the base
+workspace layout, shared datasets resolve to the source company's directory and
+new or copied datasets resolve to the selected company. An existing exercise
+directory overrides that route for accounts, general tables, closing rules,
+cost-center transfers, and bank accounts; annexes continue to use the chart
+owner. `migrar-tabla-general` copies the configured source's raw CTG export to
+the target dataset. The `pcge2020_csv` mode accepts
 a native account chart and `preparar-pcge2020` validates and copies a supplied
 five-file package: accounts, annexes, closing rules, general tables, and
 transfers. It does not generate official vendor template values. The CSV uses
 full-year dates and does not initialize exercise data.
 The legacy data file is named CTCIAS, but the menu module identifier was not
 recovered.
+[ctutil05.rs](../src/contabilidad/ctutil05.rs) implements the PCGE 2020 manual
+§2.2.2 option 1 for creating an exercise from the current setup. It validates
+and copies the account chart, general tables, transfer table, closing table,
+and bank-account table into a year-specific directory, then writes the updated
+company profile. It leaves annexes, journal movements, and opening balances in
+their existing workflows. Template-based and model-company options remain
+unimplemented. Exact legacy file naming and runtime parity remain unverified.
 [usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
 Argon2id password hashes, operator grants by program code, and company
 assignments. Its authorization command checks a user's password, program grant,

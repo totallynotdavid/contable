@@ -749,6 +749,31 @@ contable ctcias migrar-tabla-general companies.csv AC ./data > ./data/AC/CTG.csv
 contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 ```
 
+Manual PCGE 2020 §2.2.2 maps option 1, copying the current exercise's setup to a
+new exercise, to CTUTIL05. The command validates and copies the five listed
+catalogs as raw CSV bytes, advances the company profile, and refuses an existing
+exercise directory. This implements option 1 only; template-based and model
+company creation options remain open:
+
+```sh
+contable ctutil05 crear-ejercicio companies.csv AB 2026 ./data \
+  > companies-2026.csv
+contable ctcias rutas companies-2026.csv AB ./data > AB-2026-routes.csv
+```
+
+It copies `accounts.csv`, `CTG.csv`, `transferencias.csv`, `closing.csv`, and
+`bank-accounts.csv` from the current exercise into
+`<data-root>/<company>/<year>/`. The five source files must parse against their
+native CSV schemas before the destination is created. The profile CSV on
+standard output records the new exercise. `rutas` then points those five
+exercise catalogs at the year directory; annexes remain on the company chart
+owner's route. If a prior exercise directory exists, it supplies the source
+catalogs; otherwise the command uses the current resolved company datasets.
+This follows the five files named by the manual. It does not copy annexes,
+journal movements, or opening balances; opening vouchers are a separate
+workflow (§5.14.1). Exact legacy file naming and populated-result parity remain
+unverified.
+
 For `pcge2011`, place the exported `CPL01.csv` at the data root before creating
 the chart. Use the encoding selected for the source DBF when exporting it.
 `ctcias::preparar_plan` imports its active account fields through
@@ -811,13 +836,14 @@ not already exist. The command prints a `file,bytes` manifest after all five
 files are written.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
-the account, annex, general-table, closing-rule, and cost-center-transfer
-files. Their workspace layout is `<data-root>/<owner-company>/accounts.csv`,
-`annexes.csv`, `CTG.csv`, `closing.csv`, and `transferencias.csv`. A `shared`
-profile resolves all five paths to its source company; `new`, `copy`,
-`pcge2011`, and `pcge2020_csv` resolve them to the selected company. The
-command follows chains of shared profiles to their owning company, rejects
-cycles, and does not create directories or filesystem aliases.
+the account, annex, general-table, closing-rule, cost-center-transfer, and
+bank-account files. In the initial workspace layout, these files are under
+`<data-root>/<owner-company>/`; a `shared` profile resolves them to its source
+company, while other chart modes resolve to the selected company. After CTUTIL05
+creates an exercise directory, the five copied catalogs resolve under
+`<data-root>/<company>/<exercise>/`, while annexes remain at the chart owner's
+path. The command follows chains of shared profiles to their owning company,
+rejects cycles, and does not create directories or filesystem aliases.
 `nuevo-ejercicio` updates the company's current exercise in a new CSV; it does
 not create or copy that exercise's accounting data. `preparar-plan` writes
 only the normalized account chart; `preparar-pcge2020` provisions the supplied
