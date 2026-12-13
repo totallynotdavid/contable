@@ -6923,7 +6923,7 @@ const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
 const CTCONP06_USAGE: &str = "contable ctconp06 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT MANUAL_PAIRS [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp06 buscar COMPARISON.csv QUERY | contable ctconp06 listar MANUAL_PAIRS BANK STATEMENT | contable ctconp06 seleccionar MANUAL_PAIRS|- BANK STATEMENT ITEM SUBJOURNAL VOUCHER SEQUENCE | contable ctconp06 deseleccionar MANUAL_PAIRS BANK STATEMENT ITEM";
 const CTCONP07_USAGE: &str = "contable ctconp07 eliminar MOVEMENTS YYYY-MM";
-const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | eliminar ENTRIES BANK VOUCHER SEQUENCE";
+const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | imprimir ENTRIES | agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
 const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
 const CTCONR02_USAGE: &str = "contable ctconr02 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
@@ -7213,9 +7213,16 @@ fn ejecutar_ctconp07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 fn ejecutar_ctconp08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(
         args.get(2).and_then(|arg| arg.to_str()),
-        Some("listar" | "agregar" | "modificar" | "eliminar")
+        Some("listar" | "imprimir" | "agregar" | "modificar" | "eliminar")
     ) {
         return Err(CTCONP08_USAGE.into());
+    }
+    if args.get(2).and_then(|arg| arg.to_str()) == Some("imprimir") {
+        return if args.len() == 4 {
+            contabilidad::conciliacion::ctconp08::imprimir(Path::new(&args[3]), io::stdout().lock())
+        } else {
+            Err(CTCONP08_USAGE.into())
+        };
     }
     let rewritten = argumentos_conciliacion_legacy(args, &["conciliacion", "carga-inicial"]);
     carga_inicial(&rewritten)
