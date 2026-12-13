@@ -9104,6 +9104,21 @@ fn main() {
         )
     } else if args.len() == 3 && args[1] == "ctutil50" && args[2] == "plantilla" {
         contabilidad::ctutil50::plantilla(io::stdout().lock())
+    } else if args.len() == 7 && args[1] == "ctutil50" && args[2] == "extraer-csv" {
+        let group = args[4].to_string_lossy();
+        let key_column = args[5].to_string_lossy();
+        let account_fields = args[6]
+            .to_string_lossy()
+            .split(',')
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        contabilidad::ctutil50::extraer_csv(
+            Path::new(&args[3]),
+            &group,
+            &key_column,
+            &account_fields,
+            io::stdout().lock(),
+        )
     } else if args.len() == 7 && args[1] == "ctutil50" && args[2] == "revisar" {
         contabilidad::ctutil50::revisar(
             Path::new(&args[3]),
@@ -11637,6 +11652,9 @@ fn main() {
             "       contable ctutil22 eliminar EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv SOURCE_ACCOUNT"
         );
         eprintln!("       contable ctutil50 plantilla");
+        eprintln!(
+            "       contable ctutil50 extraer-csv PARAMETER.csv GROUP KEY_COLUMN|- ACCOUNT_FIELD[,ACCOUNT_FIELD...]"
+        );
         eprintln!(
             "       contable ctutil50 revisar REFERENCES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"
         );

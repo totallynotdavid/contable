@@ -8897,6 +8897,20 @@ account field, and its source-chart account. Use these group names:
 and `non_domiciled_purchases_n3`. Record keys and field names preserve the
 source reference but are otherwise opaque to this audit.
 
+Extract references from selected account columns in a normalized CSV:
+
+```sh
+contable ctutil50 extraer-csv sales-settings.csv sales_56 - \
+  igv_account,isc_account,other_non_base_account,discount_account \
+  > sales-references.csv
+```
+
+`GROUP` is one of the thirteen names above. `KEY_COLUMN` names a unique column
+whose value identifies one row; use `-` for a one-row settings file. Pass the
+account-field headers as a comma-separated list. The command skips blank
+account values and writes the common reference schema. It does not discover
+which legacy fields are account references; the caller names them explicitly.
+
 Review missing account equivalences against the source and target charts:
 
 ```sh
