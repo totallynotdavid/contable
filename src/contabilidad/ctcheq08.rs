@@ -28,6 +28,14 @@ const MAX_CONCEPT_NAME: usize = 36;
 
 type Concepts = BTreeMap<String, [String; 4]>;
 
+pub(crate) struct AutomaticChequeEquivalenceUpdate {
+    pub(crate) line: usize,
+    pub(crate) record_key: String,
+    pub(crate) field: String,
+    pub(crate) source_account: String,
+    pub(crate) target_account: String,
+}
+
 fn validate_code(code: &str) -> Result<(), Box<dyn Error>> {
     if code.is_empty() || code.len() > 8 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err("Table 60 code must contain one to eight letters or digits".into());
@@ -190,6 +198,46 @@ pub fn modificar(
         .get_mut(code)
         .ok_or_else(|| format!("unknown Table 60 code {code}"))?;
     *current = values;
+    write(concepts, out)
+}
+
+pub(crate) fn aplicar_equivalencias(
+    path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    updates: &[AutomaticChequeEquivalenceUpdate],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let source_accounts = fs::read(source_accounts_path)?;
+    let target_chart = plan_de_cuentas::load_account_settings(&fs::read(target_accounts_path)?)?;
+    let mut concepts = load(&fs::read(path)?, &source_accounts)?;
+    for update in updates {
+        if update.field != "account" {
+            return Err(format!(
+                "row {}: unsupported automatic-cheque account field {}",
+                update.line, update.field
+            )
+            .into());
+        }
+        let concept = concepts.get_mut(&update.record_key).ok_or_else(|| {
+            format!(
+                "row {}: unknown Table 60 concept {}",
+                update.line, update.record_key
+            )
+        })?;
+        if concept[1] != update.source_account {
+            return Err(format!(
+                "row {}: source_account does not match Table 60 concept {}",
+                update.line, update.record_key
+            )
+            .into());
+        }
+        concept[1] = update.target_account.clone();
+    }
+    for (code, concept) in &concepts {
+        validate_concept(concept, &target_chart)
+            .map_err(|error| format!("Table 60 concept {code}: {error}"))?;
+    }
     write(concepts, out)
 }
 

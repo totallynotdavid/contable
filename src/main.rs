@@ -6351,7 +6351,7 @@ const CTCHEQ06_USAGE: &str =
     "contable ctcheq06 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES BANK_ACCOUNT CHEQUE_START CHEQUE_END";
 const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RECEIPT CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS MOVEMENTS DETAILS SUBJOURNALS BANK_SUBJOURNALS DOCUMENT_TYPES RATES | contable comprobantes bancos movimientos inicializar|importar|agregar|modificar|eliminar|consultar ... | contable comprobantes bancos detalles inicializar|importar|agregar|modificar|eliminar|consultar ...";
 const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar RECEIPT DETAILS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
-const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
+const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | aplicar-equivalencias CONCEPTS CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
@@ -7225,6 +7225,34 @@ fn comprobantes_cheques_auto(
         }
         (Some("conceptos"), 7) if args[4] == "importar" => {
             automatic::importar(path(5), path(6), io::stdout().lock())
+        }
+        (Some("conceptos"), 10) if args[4] == "aplicar-equivalencias" => {
+            let updates = contabilidad::ctutil50::load_validated_updates(
+                path(6),
+                path(7),
+                path(8),
+                path(9),
+                &["automatic_cheques_60"],
+            )?;
+            let updates: Vec<_> = updates
+                .into_iter()
+                .map(
+                    |update| contabilidad::ctcheq08::AutomaticChequeEquivalenceUpdate {
+                        line: update.line,
+                        record_key: update.record_key,
+                        field: update.field,
+                        source_account: update.source_account,
+                        target_account: update.target_account,
+                    },
+                )
+                .collect();
+            automatic::aplicar_equivalencias(
+                path(5),
+                path(8),
+                path(9),
+                &updates,
+                io::stdout().lock(),
+            )
         }
         (Some("conceptos"), 11) if matches!(args[4].to_str(), Some("agregar" | "modificar")) => {
             let run = if args[4] == "agregar" {
