@@ -2101,7 +2101,9 @@ must agree on nonempty document, currency, exchange-rate, and provider fields.
 It uses stored MN/US amounts when the journal supplies both; otherwise it
 places the native amount in its currency field. Series splitting, net and other
 amounts, percentage mapping, row order, and exact archive parity remain
-unverified.
+unverified. Its CTUTIL50 adapter applies `honorarios_54` account rows by Table
+54 code, checks the existing source value and CTUTIL22 equivalence, and
+revalidates the complete Table 54 against source and target charts.
 [cthono02.rs](../src/contabilidad/cthono02.rs) lists and looks up archive rows
 using the recovered document key and lets the user edit fields exposed by the
 CTHONO03 form. It preserves voucher metadata, the unselected currency, and
