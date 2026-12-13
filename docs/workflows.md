@@ -3503,6 +3503,7 @@ exist in Tables 02 and 42. The bank ledger account must be
 configured for Table 15.
 `payment_method` must be present exactly when the selected chart account has
 that requirement, for both the bank line and each configured concept account;
+the journal must include the column when any selected account requires it, and
 the generator rejects a value on accounts without the setting.
 The generator writes the bank line first, then the concept lines. Entry
 movements debit the bank and credit their configured accounts; exit movements
