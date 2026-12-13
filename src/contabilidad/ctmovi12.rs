@@ -108,7 +108,8 @@ const DETAIL_FIELDS: [&str; 16] = [
     "account_tax_rate_type",
     "memo",
 ];
-const JOURNAL_VOUCHER_FIELDS: [&str; 15] = [
+const OPTIONAL_DETAIL_FIELDS: [&str; 2] = ["account_tax_rate", "account_tax_base"];
+const JOURNAL_VOUCHER_FIELDS: [&str; 17] = [
     "annex",
     "cost_center",
     "area",
@@ -122,6 +123,8 @@ const JOURNAL_VOUCHER_FIELDS: [&str; 15] = [
     "document_reference_2_date",
     "payment_method",
     "tax_rate_type",
+    "tax_rate",
+    "tax_base",
     "memo",
     "sequence",
 ];
@@ -290,7 +293,7 @@ pub fn generar_con_conversion(
         &custom_rate,
         rates_path,
     )?;
-    let details = read_many(details_path, &DETAIL_FIELDS, "sales details")?;
+    let details = read_sales_details(details_path)?;
     let general_table_codes = general_tables_path
         .map(fs::read)
         .transpose()?
@@ -611,6 +614,7 @@ pub fn generar_con_conversion(
         general_table_codes.as_ref(),
         &header,
         &Row::new(),
+        true,
         &date,
         &subjournal,
         &voucher,
@@ -662,6 +666,7 @@ pub fn generar_con_conversion(
             general_table_codes.as_ref(),
             &header,
             detail,
+            false,
             &date,
             &subjournal,
             &voucher,
@@ -703,6 +708,7 @@ pub fn generar_con_conversion(
             general_table_codes.as_ref(),
             &header,
             &generated,
+            true,
             &date,
             &subjournal,
             &voucher,
@@ -729,6 +735,7 @@ pub fn generar_con_conversion(
             general_table_codes.as_ref(),
             &header,
             &generated,
+            true,
             &date,
             &subjournal,
             &voucher,
@@ -770,6 +777,7 @@ fn make_line(
     general_table_codes: Option<&tablas_generales::CodeCatalog>,
     header: &Row,
     detail: &Row,
+    generated_line: bool,
     date: &str,
     subjournal: &str,
     voucher: &str,
@@ -963,9 +971,45 @@ fn make_line(
             return Err(format!("unknown Table {table} tax rate {value}").into());
         }
         set_required(columns, &mut row, "tax_rate_type", value)?;
-    } else if detail
-        .get("account_tax_rate_type")
-        .is_some_and(|value| !value.is_empty())
+        let supplied_rate = detail
+            .get("account_tax_rate")
+            .filter(|value| !value.is_empty())
+            .map(String::as_str)
+            .or_else(|| {
+                generated_line.then(|| header.get("tax_rate").map(String::as_str).unwrap_or(""))
+            })
+            .unwrap_or("");
+        let rate = if !supplied_rate.is_empty() {
+            supplied_rate.to_owned()
+        } else if table == "29" {
+            tables.table_29_rate(value)?
+        } else {
+            return Err(format!("account_tax_rate is required for Table 28 code {value}").into());
+        };
+        let rate_units = tipo_cambio::rate_units(&rate)?;
+        if rate_units > 100 * tipo_cambio::RATE_SCALE {
+            return Err("account_tax_rate cannot exceed 100".into());
+        }
+        let tax_base = detail
+            .get("account_tax_base")
+            .filter(|value| !value.is_empty())
+            .map(String::as_str)
+            .or_else(|| {
+                generated_line.then(|| header.get("tax_base").map(String::as_str).unwrap_or(""))
+            })
+            .unwrap_or("");
+        if tax_base.is_empty() {
+            return Err(
+                "account_tax_base is required when account_tax_rate_type is supplied".into(),
+            );
+        }
+        nonnegative_amount(tax_base, "account_tax_base")?;
+        set_required(columns, &mut row, "tax_rate", &rate)?;
+        set_required(columns, &mut row, "tax_base", tax_base)?;
+    } else if OPTIONAL_DETAIL_FIELDS
+        .iter()
+        .chain(["account_tax_rate_type"].iter())
+        .any(|field| detail.get(*field).is_some_and(|value| !value.is_empty()))
     {
         return Err(format!("account {account_code} is not configured for tax_rate_type").into());
     }
@@ -1110,9 +1154,47 @@ fn read_one(
     Ok(rows.remove(0))
 }
 
-fn read_many(path: &Path, headers: &[&str], label: &str) -> Result<Vec<Row>, Box<dyn Error>> {
-    let rows = read_catalog(path, headers).map_err(|error| format!("{label}: {error}"))?;
-    Ok(rows.into_iter().map(|row| map_row(headers, row)).collect())
+fn read_sales_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    unique_headers(&headers, "sales details")?;
+    let required = headers.iter().eq(DETAIL_FIELDS);
+    let extended = headers
+        .iter()
+        .eq(DETAIL_FIELDS.into_iter().chain(OPTIONAL_DETAIL_FIELDS));
+    if !required && !extended {
+        return Err("sales details columns do not match the supported format".into());
+    }
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!(
+                "sales details row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        let mut row: Row = headers
+            .iter()
+            .zip(record.iter())
+            .map(|(field, value)| {
+                (
+                    field.to_owned(),
+                    if value == "-" {
+                        String::new()
+                    } else {
+                        value.to_owned()
+                    },
+                )
+            })
+            .collect();
+        for field in OPTIONAL_DETAIL_FIELDS {
+            row.entry(field.to_owned()).or_default();
+        }
+        rows.push(row);
+    }
+    Ok(rows)
 }
 
 fn map_row(headers: &[&str], values: Vec<String>) -> Row {

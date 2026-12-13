@@ -1301,7 +1301,7 @@ pub(crate) fn make_line(
         let rate = if !supplied_rate.is_empty() {
             supplied_rate.to_owned()
         } else if table == "29" {
-            table_29_rate(tables, tax_rate_type)?
+            tables.table_29_rate(tax_rate_type)?
         } else {
             return Err(
                 format!("account_tax_rate is required for Table 28 code {tax_rate_type}").into(),
@@ -1378,29 +1378,6 @@ fn validate_header_tax_rate_code(
         return Err(format!("unknown Table 28 or Table 29 tax rate {code}").into());
     }
     Ok(())
-}
-
-fn table_29_rate(
-    tables: &tablas_generales::CodeCatalog,
-    code: &str,
-) -> Result<String, Box<dyn Error>> {
-    let description = tables
-        .description("29", code)
-        .ok_or_else(|| format!("unknown Table 29 tax rate {code}"))?;
-    let rate: String = description.chars().skip(55).take(5).collect();
-    let rate = rate.trim();
-    if rate.is_empty() {
-        return Err(format!(
-            "Table 29 code {code} has no rate in TDESCRI characters 56–60; supply account_tax_rate"
-        )
-        .into());
-    }
-    crate::contabilidad::tipo_cambio::rate_units(rate).map_err(|_| {
-        Box::<dyn Error>::from(format!(
-            "Table 29 code {code} has an invalid rate in TDESCRI characters 56–60"
-        ))
-    })?;
-    Ok(rate.to_owned())
 }
 
 fn header_with_values(
