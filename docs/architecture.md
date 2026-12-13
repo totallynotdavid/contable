@@ -491,7 +491,9 @@ to CTMOVI45, it requires each cash-purchase expense line to use a listed
 account; the provision catalog's currency setting does not apply to that mode.
 The cash-purchase document catalog validates against Table 06. When supplied
 to CTREGC27, it filters cash-purchase rows by document type and leaves provision
-rows unchanged. The Format 8.1 column selector remains open.
+rows unchanged. CTCOMP01 also stores the Format 8.1 column selector consumed by
+CTREGC23; the [purchase-register workflow](workflows.md) documents its command
+and source-field limits.
 Its CTUTIL50 adapter applies keyed equivalence-plan rows to the normalized
 purchase settings fields, checks the source value and active non-title target
 account against CTUTIL22's validated equivalence map, and writes a replacement
@@ -643,9 +645,14 @@ archive generation, and legacy print parity remain open;
 [ctpdb02.typ](../reports/ctpdb02.typ) marks that boundary.
 [ctregc23.rs](../src/contabilidad/ctregc23.rs) filters that archive by month and
 currency, applies the six recovered register orders, and writes a partial CSV
-for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums the stored
-amount fields. The source does not preserve all official 8.1 fields, and exact
-sorting, totals, group breaks, and report layout remain unverified.
+for [ctregc23.typ](../reports/ctregc23.typ). Its total row sums stored amount
+fields, including ICBPER. [ctcomp01.rs](../src/contabilidad/ctcomp01.rs)
+stores the nine recovered Format 8.1 column flags; CTREGC23 can pass them to
+Typst to select the available report columns. The archive stores one aggregate
+taxable base; its external service-document field starts blank and can be
+reviewed through CTREGC22. It has no separate RETIR15 amount, so the report
+marks that limit. Exact sorting, totals, group breaks, and report layout remain
+unverified.
 [ctregc34.rs](../src/contabilidad/ctregc34.rs) applies the recovered compact
 purchase-register orders to the same archive and emits a partial workpaper for
 [ctregc34.typ](../reports/ctregc34.typ). The archive does not store the
