@@ -74,6 +74,12 @@ balances into corporate totals. The CSV and
 and recovered source do not establish CTBANC03's selection or aggregation
 rules.
 
+[ctbanc04.rs](../src/contabilidad/ctbanc04.rs) reuses CTBANC01's bank-account
+selection and balance rows, then projects current MN and US balances into a
+compact CSV workpaper. Its [Typst report](../reports/ctbanc04.typ) marks parity
+partial because the manual does not define CTBANC04's columns or selection
+rules.
+
 [ctpcdcb.rs](../src/contabilidad/ctpcdcb.rs) exposes the CTPCDCB report as a
 CSV workpaper and Typst report. Its cost section reuses CTPRES12's budget and
 journal calculations. Its reference-annex section groups the selected
