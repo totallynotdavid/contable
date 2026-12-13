@@ -1968,13 +1968,15 @@ CTGND record as CSV. Its registration command links one entry row to the
 generic voucher template by subjournal, number, and date, validates the
 configured non-domiciled document, subjournal, and reference currency, and
 checks that the selected provider annex has matching identity-number and
-nationality fields. It then delegates journal posting checks to
-`comprobantes`. It stages the journal, status, and CTGND outputs before
-publishing new files. Posting lines and amounts are supplied in the voucher
-template; the manual and recovered source do not establish enough tax
-arithmetic to calculate them here. Current-month record edits, voucher deletion
-with CTGND cleanup, and automatic PLE 8.2 field mapping remain open. It also
-does not enforce CTCOND01 account roles or classify provider tax residency.
+nationality fields and requires `tax_residency_status=non_domiciled`. Annex
+import does not map legacy residence fields to this status. It then delegates
+journal posting checks to `comprobantes`. It stages the journal, status, and
+CTGND outputs before publishing new files. The voucher template supplies
+posting lines and amounts. The manual and recovered source do not establish
+enough tax arithmetic to calculate them here. Current-month record edits and
+voucher deletion with CTGND cleanup remain open, as does automatic PLE 8.2
+field mapping. The module does not enforce CTCOND01 account roles or derive
+provider tax residency from legacy data.
 [ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) only returns journal details
 when the CTGND table contains the requested voucher. Legacy field presentation
 and layout remain unverified.

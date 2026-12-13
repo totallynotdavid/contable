@@ -17,7 +17,7 @@ const HEADERS: [&str; 7] = [
     "status",
 ];
 const TYPE_HEADERS: [&str; 2] = ["code", "name"];
-const PERSON_HEADERS: [&str; 7] = [
+const PERSON_HEADERS: [&str; 8] = [
     "person_type",
     "paternal_surname",
     "maternal_surname",
@@ -25,6 +25,7 @@ const PERSON_HEADERS: [&str; 7] = [
     "identity_document_type",
     "identity_document_number",
     "nationality",
+    "tax_residency_status",
 ];
 const CONTACT_HEADERS: [&str; 6] = [
     "phone",
@@ -199,6 +200,11 @@ pub(crate) fn validar_perfil_proveedor(
         .ok_or_else(|| format!("provider annex {kind}/{code} does not exist"))?;
     let annex_identity = profile_field(&table, annex, "identity_document_number").trim_end();
     let annex_nationality = profile_field(&table, annex, "nationality").trim_end();
+    if profile_field(&table, annex, "tax_residency_status").trim() != "non_domiciled" {
+        return Err(
+            format!("provider annex {kind}/{code} must be classified as non_domiciled").into(),
+        );
+    }
     if annex_identity.is_empty() || annex_nationality.is_empty() {
         return Err(format!(
             "provider annex {kind}/{code} must have an identity number and nationality"
@@ -729,7 +735,6 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
         let values = legacy_values(&headers, &row, &mapped);
         let profile_values = CAO_PERSON_FIELDS
             .iter()
-            .chain(CAO_CONTACT_FIELDS.iter())
             .map(|(_, source)| {
                 headers
                     .iter()
@@ -739,6 +744,16 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
                     .trim_end()
                     .to_owned()
             })
+            .chain(std::iter::once(String::new()))
+            .chain(CAO_CONTACT_FIELDS.iter().map(|(_, source)| {
+                headers
+                    .iter()
+                    .position(|header| header == *source)
+                    .and_then(|index| row.get(index))
+                    .unwrap_or_default()
+                    .trim_end()
+                    .to_owned()
+            }))
             .chain(std::iter::once(
                 headers
                     .iter()
@@ -1235,6 +1250,18 @@ fn ensure_profile_columns(
     Ok(())
 }
 
+fn ensure_native_profile_columns(table: &mut AnnexTable, fields: &[&str]) {
+    for field in fields {
+        if table.legacy_headers.iter().any(|header| header == field) {
+            continue;
+        }
+        table.legacy_headers.push((*field).to_owned());
+        for annex in table.records.values_mut() {
+            annex.legacy.push(String::new());
+        }
+    }
+}
+
 pub fn listar_personas(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let table = read(path)?;
     let mut writer = csv::Writer::from_writer(out);
@@ -1263,6 +1290,7 @@ pub fn modificar_persona(
     identity_document_type: &str,
     identity_document_number: &str,
     nationality: &str,
+    tax_residency_status: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let values = [
@@ -1273,6 +1301,7 @@ pub fn modificar_persona(
         optional(identity_document_type),
         optional(identity_document_number),
         optional(nationality),
+        optional(tax_residency_status),
     ];
     for (index, (field, _, max)) in [
         ("person type", "person_type", 1),
@@ -1287,6 +1316,9 @@ pub fn modificar_persona(
     .enumerate()
     {
         validate_text(&values[index], field, *max, false)?;
+    }
+    if !matches!(values[7].as_str(), "" | "domiciled" | "non_domiciled") {
+        return Err("tax residency status must be domiciled, non_domiciled, or empty".into());
     }
     if matches!(kind, "C" | "P" | "H")
         && values[0] == "N"
@@ -1303,6 +1335,7 @@ pub fn modificar_persona(
         return Err(format!("unknown annex {kind}/{code}").into());
     }
     ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
+    ensure_native_profile_columns(&mut table, &["tax_residency_status"]);
     let positions: Vec<_> = PERSON_HEADERS
         .iter()
         .map(|header| {
