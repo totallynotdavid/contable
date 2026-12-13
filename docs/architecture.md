@@ -1954,6 +1954,10 @@ metadata and a customs-office series in the archive document number. Credit
 and debit note rows require reference document fields in the metadata.
 Unsupported categories fail before output. The Typst review is available,
 while exact CONCAR parity remains open.
+[ctlibr82.rs](../src/contabilidad/ctlibr82.rs) validates the 36 fields for
+PLE 8.2, selects prepared CSV rows by generation month, and emits the SUNAT
+TXT format with a CSV review copy. Voucher extraction and legacy field mapping
+remain unverified.
 [ctcpl534.rs](../src/contabilidad/ctcpl534.rs) shares the CTCPL533 archive,
 voucher, and metadata readers for PLE 8.1 and 8.3 output. CTREGC27 now stores
 ICBPER and other-tax amounts separately so the 8.3 fields do not infer their
