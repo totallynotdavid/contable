@@ -8298,6 +8298,22 @@ value `55` and a nonempty description. The parameter file can remain
 incomplete during maintenance; candidate generation checks that the required
 settings exist.
 
+Apply the `exchange_regularization_55` account entries from a CTUTIL50 plan:
+
+```sh
+contable asientos-diferencia-cambio aplicar-equivalencias \
+  exchange-difference-parameters.csv parameter-updates.csv \
+  pcge-equivalences.csv source-accounts.csv target-accounts.csv \
+  > exchange-difference-parameters-pcge.csv
+```
+
+Use the Table 55 key as `record_key` and `value` as `parameter_field` for
+`CTAxx`, `XGA`, or `XGP`; `SUB` is not an account setting. The command checks
+the current source account and CTUTIL22 map, then validates all configured
+Table 55 accounts against the target chart. It skips other plan groups and
+leaves the input unchanged. The normalized fields do not verify the legacy
+CTUTIL50 Table 55 mapping.
+
 The importer keeps active Table 55 account, subjournal, gain, and loss settings.
 Candidate generation requires the configured subjournal 55 and valid posting
 accounts. It verifies consolidated months, finalized voucher hashes, balances,
