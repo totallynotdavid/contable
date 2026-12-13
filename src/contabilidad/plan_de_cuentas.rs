@@ -447,6 +447,7 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PFOR05", "alternate_income_nature_format"),
         ("PTASA", "tax_rate_type"),
         ("PVMEDPAG", "requires_payment_method"),
+        ("PVGLODET", "goods_services_type"),
     ]
     .into_iter()
     .filter(|(legacy, _)| *legacy != "PESTADO" || headers.iter().any(|header| header == "PESTADO"))

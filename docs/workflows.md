@@ -14,12 +14,12 @@ columns configure `requires_cost_center`
 `balance_sheet_format`, `income_function_format`, `income_nature_format`,
 `cost_format`, `alternate_income_expenses_format`, `alternate_costs_format`,
 `alternate_balance_sheet_format`, `alternate_income_function_format`,
-`alternate_income_nature_format`, `requires_payment_method`, and
-`tax_rate_type`. The reference switches, bank reconciliation, area, inflation
-adjustment, and payment-method requirement use `S` or `N`; tax rate type is `1`
-or `2`; balance level is `1`, `2`, or `3`; currency is `MN` or `US`. Use an
-empty value for an unset field. Missing posting settings default to `false`,
-`M`, and no destination.
+`alternate_income_nature_format`, `requires_payment_method`,
+`goods_services_type`, and `tax_rate_type`. The reference switches, bank
+reconciliation, area, inflation adjustment, and payment-method requirement use
+`S` or `N`; tax rate type is `1` or `2`; balance level is `1`, `2`, or `3`;
+currency is `MN` or `US`. Use an empty value for an unset field. Missing
+posting settings default to `false`, `M`, and no destination.
 
 `status` follows Table 18: `V` is vigente and `A` is anulada. Charts without a
 `status` column treat accounts as vigente. The importer preserves blank legacy
@@ -46,9 +46,32 @@ columns. `PESTADO` maps to `status`; blank legacy values stay blank.
 Legacy `PTASA=0` means no tax rate and imports as a blank `tax_rate_type`.
 `PFOR03`–`PFOR05` map to alternate balance, income-by-function, and
 income-by-nature formats, checked against Tables 20, 21, and 23 when configured.
+`PVGLODET` maps to `goods_services_type` for the PLE purchase classification.
 The importer preserves other source fields with a `legacy_` prefix and keeps
 blank or incomplete historical settings; it does not fill missing annex types
 in accounts whose balance level is 2 or 3.
+
+Maintain the PLE goods/services default for each analytical account with
+CTPBIS01:
+
+```sh
+contable ctpbis01 listar accounts.csv 60 1 > configured-goods-services.csv
+contable ctpbis01 listar accounts.csv - TODOS > all-accounts.csv
+contable ctpbis01 asignar accounts.csv 601001 1 > accounts-updated.csv
+contable ctpbis01 asignar accounts.csv 601001 NINGUNO > accounts-updated.csv
+contable ctpbis01 masivo accounts.csv 60 TODOS 1 > accounts-updated.csv
+```
+
+The account prefix `-` selects all codes. A type filter of `TODOS` includes
+configured and unconfigured accounts; `NINGUNO` selects unconfigured accounts.
+Bulk assignment updates matching analytical accounts and skips title and
+deleted rows. `NINGUNO` clears an assignment. `goods_services_type` accepts a
+code from 1 through 5, matching the values accepted by the CTCPL533 PLE 8.1
+metadata reader. The legacy menu's exact code catalog and validation remain
+unverified. This workflow stores the setting in `accounts.csv`; the PLE 8.1
+generator still requires the classification in its metadata CSV and does not
+yet derive it from the posting account. Exact legacy screen and save behavior
+remain unverified.
 
 Import the annex types from Table 07 and annex identities from the exported
 `CTG` and `CAN` tables. Add Table `CAO` when a workflow needs complementary

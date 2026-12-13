@@ -181,6 +181,7 @@ pub mod ctmovi90;
 pub mod ctmovi99;
 pub mod ctpatn01;
 pub mod ctpatn03;
+pub mod ctpbis01;
 pub mod ctpcdcb;
 pub mod ctpd3550;
 pub mod ctpdb01;

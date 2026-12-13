@@ -120,6 +120,7 @@ fn imports_accounts_and_checks_a_native_journal() {
             "alternate_income_nature_format",
             "tax_rate_type",
             "requires_payment_method",
+            "goods_services_type",
         ])
     );
     let imported_account = imported_csv.records().next().unwrap().unwrap();
