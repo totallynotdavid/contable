@@ -6299,6 +6299,7 @@ const COMPROBANTES_CONVERTIR_USAGE: &str = concat!(
 );
 const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE: &str = "contable asientos-cierre registrar-manual PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES 013|014 JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE: &str = "contable asientos-cierre registrar-generado PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES YYYY-12 SEQUENCE JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str = concat!(
     "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER | ",
@@ -9038,6 +9039,65 @@ fn main() {
                 io::stdout().lock(),
             )
         })()
+    } else if args.len() >= 15 && args[1] == "asientos-cierre" && args[2] == "registrar-generado" {
+        (|| {
+            let mut option_index = 15;
+            let mut cost_centers = None;
+            if args
+                .get(option_index)
+                .is_some_and(|argument| argument != "--references" && argument != "--opening-entry")
+            {
+                cost_centers = optional_path(&args, option_index);
+                option_index += 1;
+            }
+            let mut references = None;
+            let mut opening_entries = Vec::new();
+            while option_index < args.len() {
+                match args[option_index].to_str() {
+                    Some("--references") => {
+                        if references.is_some() || option_index + 2 >= args.len() {
+                            return Err(
+                                "--references requires ANNEXES and DOCUMENT_TYPES once".into()
+                            );
+                        }
+                        references = Some(option_index);
+                        option_index += 3;
+                    }
+                    Some("--opening-entry") => {
+                        if option_index + 4 >= args.len() {
+                            return Err("--opening-entry requires NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER".into());
+                        }
+                        opening_entries.push(contabilidad::ctmovi99::OpeningEntryRequest {
+                            journal: PathBuf::from(&args[option_index + 1]),
+                            date: args[option_index + 2].to_string_lossy().into_owned(),
+                            subjournal: args[option_index + 3].to_string_lossy().into_owned(),
+                            voucher: args[option_index + 4].to_string_lossy().into_owned(),
+                        });
+                        option_index += 5;
+                    }
+                    _ => return Err(ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE.into()),
+                }
+            }
+            contabilidad::ctmovi99::registrar_generado(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                &args[10].to_string_lossy(),
+                &args[11].to_string_lossy(),
+                Path::new(&args[12]),
+                Path::new(&args[13]),
+                Path::new(&args[14]),
+                cost_centers,
+                references.and_then(|index| optional_path(&args, index + 1)),
+                references.and_then(|index| optional_path(&args, index + 2)),
+                &opening_entries,
+                io::stdout().lock(),
+            )
+        })()
     } else if args.len() >= 14 && args[1] == "asientos-cierre" && args[2] == "registrar-manual" {
         (|| {
             let mut option_index = 14;
@@ -11156,6 +11216,7 @@ fn main() {
             "       contable ctutil30 generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv OPENING_DATE MN|US|AMBAS PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
+        eprintln!("       {ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
         eprintln!(
