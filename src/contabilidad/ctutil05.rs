@@ -115,13 +115,29 @@ pub fn crear_desde_plantilla(
     let bank_accounts = fs::read(bank_accounts_path)?;
     cuentas_bancos::validate_csv(&bank_accounts)?;
 
-    let files = vec![
+    let mut files = vec![
         ("accounts.csv", accounts),
         ("CTG.csv", general),
         ("transferencias.csv", transfers),
         ("closing.csv", closing),
         ("bank-accounts.csv", bank_accounts),
     ];
+    for (dataset, filename) in ctcias::PARAMETER_DATASETS {
+        let (_, source) = ctcias::dataset_location(&companies, code, dataset, data_root)?;
+        if source.exists() {
+            if !source.is_file() {
+                return Err(
+                    format!("company parameter path {} is not a file", source.display()).into(),
+                );
+            }
+            let data = fs::read(&source)
+                .map_err(|error| format!("could not read {}: {error}", source.display()))?;
+            validate_parameter_csv(filename, &data).map_err(|error| {
+                format!("invalid {} at {}: {error}", filename, source.display())
+            })?;
+            files.push((filename, data));
+        }
+    }
     create_exercise(&mut companies, code, exercise, data_root, &files, out)
 }
 
@@ -259,6 +275,23 @@ fn preserve_company_tables(template: &[u8], company: &[u8]) -> Result<Vec<u8>, B
 
 fn is_company_general_table(code: &str) -> bool {
     COMPANY_GENERAL_TABLE_CODES.contains(&code)
+}
+
+fn validate_parameter_csv(filename: &str, data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let mut seen = HashSet::new();
+    if headers.is_empty()
+        || headers
+            .iter()
+            .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err(format!("{filename} has empty or duplicate columns").into());
+    }
+    for row in reader.records() {
+        row?;
+    }
+    Ok(())
 }
 
 fn validate_dataset(

@@ -18,6 +18,25 @@ const HEADERS: [&str; 12] = [
 
 pub(crate) type Row = Vec<String>;
 
+pub(crate) const PARAMETER_DATASETS: [(&str, &str); 16] = [
+    ("purchase-accounts", "purchase-accounts.csv"),
+    ("purchase-documents", "purchase-documents.csv"),
+    ("purchase-subjournals", "purchase-subjournals.csv"),
+    ("purchase-settings", "purchase-settings.csv"),
+    ("purchase-unaffected-accounts", "unaffected-accounts.csv"),
+    ("purchase-other-tax-accounts", "other-tax-accounts.csv"),
+    ("sales-receivable-accounts", "receivable-accounts.csv"),
+    ("sales-documents", "sales-documents.csv"),
+    ("sales-subjournals", "sales-subjournals.csv"),
+    ("sales-settings", "sales-settings.csv"),
+    ("sales-accounts", "sales-accounts.csv"),
+    ("sales-unaffected-accounts", "unaffected-sales.csv"),
+    ("sales-igv-rates", "igv-rates.csv"),
+    ("sales-isc-rates", "isc-rates.csv"),
+    ("honorarios-settings", "honorarios.csv"),
+    ("honorarios-pension-rates", "pension-rates.csv"),
+];
+
 fn normalize_empty_fields(row: &mut Row) {
     for index in [4, 10] {
         if row.get(index).is_some_and(|field| field == "-") {
@@ -515,7 +534,10 @@ pub(crate) fn dataset_location(
         "bank-accounts" => "bank-accounts.csv",
         "cashflow" => "cashflow.csv",
         "equity-items" => "equity-items.csv",
-        _ => return Err(format!("unsupported company dataset {dataset}").into()),
+        _ => PARAMETER_DATASETS
+            .iter()
+            .find_map(|(name, filename)| (*name == dataset).then_some(*filename))
+            .ok_or_else(|| format!("unsupported company dataset {dataset}"))?,
     };
     let company = company_row(rows, code)?;
     if dataset != "annexes" {
@@ -541,7 +563,7 @@ pub fn rutas(
 ) -> Result<(), Box<dyn Error>> {
     let rows = read(path)?;
     let mut routes = Vec::new();
-    for dataset in [
+    let datasets = [
         "accounts",
         "annexes",
         "general-tables",
@@ -550,7 +572,11 @@ pub fn rutas(
         "bank-accounts",
         "cashflow",
         "equity-items",
-    ] {
+    ];
+    for dataset in datasets
+        .into_iter()
+        .chain(PARAMETER_DATASETS.iter().map(|(dataset, _)| *dataset))
+    {
         let (owner, path) = dataset_location(&rows, code, dataset, data_root)?;
         let path = path
             .into_os_string()

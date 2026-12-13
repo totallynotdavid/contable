@@ -404,10 +404,12 @@ CSV can replace the template chart, which is the CSV path for the manual's
 custom Excel chart. Option 2 also copies the bundle's closing rules; the manual
 does not explicitly list them for this option. Option 3 copies seven catalogs
 from a model company whose current exercise matches the requested year. All
-three update the company profile and use year-specific directories. Purchase,
-sales, and honorarios parameters still lack a common native company path for
-option 2; annex identities, journal movements, opening balances, exact legacy
-naming, and runtime parity remain open.
+three update the company profile and use year-specific directories. When
+present on the company's current route, option 2 copies the native purchase,
+sales, and honorarios parameter CSVs after structural validation. It preserves
+their account codes; CTUTIL50 equivalence adapters handle account remapping
+separately. Annex identities, journal movements, opening balances, exact
+legacy naming, and runtime parity remain open.
 [usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
 Argon2id password hashes, operator grants by program code, and company
 assignments. Its authorization command checks a user's password, program grant,
