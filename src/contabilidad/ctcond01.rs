@@ -1,5 +1,11 @@
 use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipos_documento};
-use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 #[derive(Clone, Copy)]
 enum Catalogo {
@@ -266,7 +272,7 @@ pub fn validar(
         return Err("non-domiciled purchase settings must contain exactly one row".into());
     }
 
-    let accounts = plan_de_cuentas::load_account_settings(&fs::read(accounts_path)?)?;
+    let accounts = plan_de_cuentas::load_active_account_names(&fs::read(accounts_path)?)?;
     let annex_types = anexos::load_report_type_names(annex_types_path)?;
     let document_types = tipos_documento::load_names(document_types_path, "06")?;
     let subjournal_catalog = subdiarios::load_names(subjournal_catalog_path)?;
@@ -322,7 +328,7 @@ pub fn validar(
 }
 
 fn require_account(
-    accounts: &std::collections::HashMap<String, plan_de_cuentas::AccountSettings>,
+    accounts: &HashMap<String, String>,
     code: &str,
     row: usize,
     label: &str,
