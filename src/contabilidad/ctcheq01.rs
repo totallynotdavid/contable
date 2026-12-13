@@ -334,6 +334,23 @@ pub(crate) fn generar_desde_datos(
             input_headers.push_field(header);
         }
     }
+    let has_payment_method_column = input_headers
+        .iter()
+        .any(|header| header == "payment_method");
+    if bank_settings.requires_payment_method == "S" && !has_payment_method_column {
+        return Err(format!(
+            "journal is missing payment_method column for account {}",
+            bank.ledger_account
+        )
+        .into());
+    }
+    comprobantes::validate_payment_method_value(
+        &bank.ledger_account,
+        bank_settings.requires_payment_method == "S",
+        Some(&receipt["payment_method"]),
+    )
+    .map_err(|error| format!("cheque receipt: {error}"))?;
+
     let amount_column = column(&input_headers, "amount")?;
     let mut detail_input_rows = Vec::new();
     let mut has_payee_account = false;
@@ -349,6 +366,19 @@ pub(crate) fn generar_desde_datos(
         if settings.kind == "X" {
             return Err(format!("title account {account_code} cannot receive entries").into());
         }
+        if settings.requires_payment_method == "S" && !has_payment_method_column {
+            return Err(format!(
+                "cheque detail row {}: journal is missing payment_method column for account {account_code}",
+                index + 2
+            )
+            .into());
+        }
+        comprobantes::validate_payment_method_value(
+            account_code,
+            settings.requires_payment_method == "S",
+            detail.get("payment_method").map(String::as_str),
+        )
+        .map_err(|error| format!("cheque detail row {}: {error}", index + 2))?;
         if !matches!(detail["side"].as_str(), "D" | "H") {
             return Err(format!("cheque detail row {} side must be D or H", index + 2).into());
         }
@@ -407,11 +437,12 @@ pub(crate) fn generar_desde_datos(
                 "amount" => money(amount),
                 "sequence" => format!("{:04}", index + 2),
                 "annex" => annex.clone(),
-                "area" | "cost_center" | "payment_method" => detail
+                "area" | "cost_center" => detail
                     .get(header)
                     .filter(|value| !value.is_empty())
                     .cloned()
                     .unwrap_or_else(|| receipt.get(header).cloned().unwrap_or_default()),
+                "payment_method" => detail.get(header).cloned().unwrap_or_default(),
                 "memo" => detail
                     .get(header)
                     .filter(|value| !value.is_empty())
