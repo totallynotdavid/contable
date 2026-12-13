@@ -1021,6 +1021,29 @@ uppercase currency code, its description, and one linked account. `validar`
 checks the document and subjournal codes and resolves configured accounts and
 the beneficiary annex type against the supplied catalogs.
 
+## Generate the non-domiciled purchase register
+
+Create an input CSV for PLE format 8.2, then emit the selected generation month:
+
+```sh
+contable ctlibr82 inicializar > non-domiciled-ple.csv
+contable ctlibr82 emitir non-domiciled-ple.csv 2025-02 20123456789 ./ple
+```
+
+The CSV starts with `generation_month`, followed by the 36 PLE 8.2 fields.
+Use `generation_month` to select the rows emitted in that file. Set `period` to
+`YYYYMM00` and `document_date` to `DD/MM/YYYY`. A row for an earlier period
+uses state `9` and carries the original CUO and entry number; a row for the
+selected period uses state `0`. The command writes the SUNAT pipe-delimited TXT
+file and a visibly partial review CSV. It does not extract records
+from the native voucher journal or infer missing PLE values. It checks the
+36-field input shape and selected SUNAT format constraints. Code-table values
+still need catalog validation, and the mapping from populated CONCAR results
+remains unverified.
+
+The official field structure is in the
+[SUNAT PLE 5.0 annex](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
+
 ## Maintain sales parameters
 
 Maintain the known sales-register catalogs from manual §7.6.1:
