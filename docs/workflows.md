@@ -4927,16 +4927,20 @@ Table 54 `SUB` rows select subjournals. `CTP`, `CTR`, and `CTS` rows select
 principal, fourth-category, and solidarity accounts. The output keeps the 28
 legacy `HO_*` columns. `HO_USIMPO` and `HO_MNIMPO` accumulate amounts from all
 three configured account roles by currency. The fourth-category and solidarity
-fields take the last matching detail row in journal order. Document and annex
-metadata comes from the last CTP row. The archive includes provider identity
-from the selected annex when the journal line contains an annex key.
+fields take the last matching detail row in journal order. The archive includes
+provider identity from the selected annex when the journal line contains an
+annex key.
 
 The journal may provide `us_amount` and `mn_amount` to preserve both stored
 currencies. Otherwise, the command places `amount` in the selected `currency`
 column and writes zero for the other currency. It leaves the recovered
 `HO_USOTR`, `HO_MNOTR`, `HO_USNETO`, `HO_MNNETO`, and `HO_PORCTA` fields empty.
-Rows sort by subjournal and voucher. Legacy series splitting, these derived
-fields, row order, and exact monthly archive parity remain unverified.
+Rows sort by subjournal and voucher. The legacy archive stores one receipt row
+per voucher. If a voucher has multiple CTP lines, nonempty document, currency,
+exchange-rate, and provider fields must agree. Blank fields can be completed by
+another CTP line; conflicting values stop generation instead of silently
+replacing the receipt identity. Legacy series splitting, the derived fields,
+row order, and exact monthly archive parity remain unverified.
 
 ## Maintain the honorarios archive
 
