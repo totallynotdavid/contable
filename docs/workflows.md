@@ -10188,14 +10188,16 @@ dataset files. Restore does not merge data into an existing dataset.
 
 ## Show product and dataset information
 
-Show Contable's version and the canonical path to an existing CSV dataset:
+Show Contable's version and the canonical path to an existing directory used
+as a dataset root:
 
 ```sh
 contable acerca ./data/company
 ```
 
-The command writes a CSV with `product`, `version`, and `dataset_directory`
-rows. The version comes from the Cargo package metadata.
+The command requires a directory and writes a CSV with `product`, `version`,
+and `dataset_directory` rows. The version comes from the Cargo package
+metadata.
 
 ## Query SUNAT for an electronic invoice
 

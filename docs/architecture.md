@@ -4,7 +4,7 @@ The executable in [main.rs](../src/main.rs) routes commands to accounting,
 legacy import, and reporting code.
 
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
-canonical path of an existing CSV dataset as CSV rows.
+canonical path of an existing directory supplied as the dataset root.
 
 [historial_reportes.rs](../src/contabilidad/historial_reportes.rs) lists saved
 CSV, PDF, and Typst report files from a selected directory as a sorted CSV
