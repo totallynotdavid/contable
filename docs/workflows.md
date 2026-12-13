@@ -9419,6 +9419,21 @@ This is the CSV-native CTBACK01 workflow. It produces one ZIP archive per
 dataset directory; the legacy routine's multiple DBF archive groups and exact
 archive names are not reproduced.
 
+## Restore a dataset with CTBACK01
+
+Restore a CSV-native backup into a new dataset directory:
+
+```sh
+contable ctback01 restaurar company-2025.zip company-2025-restored
+```
+
+The command prints the number of restored files and the destination path after
+it verifies the archive. It checks every member against the manifest before it
+creates the destination, then checks each file again while writing. It refuses
+an existing destination and removes the new directory if a write fails. The
+manifest stays in the archive; the restored directory contains only the
+dataset files. Restore does not merge data into an existing dataset.
+
 ## Query SUNAT for an electronic invoice
 
 Set the SUNAT API credentials in the environment, then query one electronic

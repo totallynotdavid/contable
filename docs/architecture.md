@@ -2186,12 +2186,14 @@ CSV files between installations. Its manifest records each file's byte length
 and SHA-256 digest; verification checks both before loading a package into a
 new dataset directory.
 
-[ctback01.rs](../src/contabilidad/ctback01.rs) creates a compressed snapshot of
-one CSV dataset directory and verifies its ZIP members against an embedded
-byte-length and SHA-256 manifest. It rejects symbolic links, unsafe archive
-paths, case-colliding names, and files that change during creation. Its single
-archive per dataset is the CSV-native CTBACK01 workflow; legacy DBF group
-selection and archive naming remain unported.
+[ctback01.rs](../src/contabilidad/ctback01.rs) creates, verifies, and restores
+compressed snapshots of CSV dataset directories. It checks ZIP members against
+an embedded byte-length and SHA-256 manifest, rejects symbolic links, unsafe
+archive paths, and case-colliding names, and writes restores only to a new
+directory. A restore verifies every member before creating its destination and
+checks each file again while writing. If a write fails, it removes the partial
+destination. The single archive per dataset is the CSV-native CTBACK01
+workflow; legacy DBF group selection and archive naming remain unported.
 
 [sunat_consulta_cpe.rs](../src/sunat_consulta_cpe.rs) handles the e-CONCAR
 invoice viewer's OAuth-backed SUNAT REST query and the older SOAP

@@ -205,8 +205,64 @@ fn copy_and_hash(
 }
 
 pub fn verificar(backup: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
-    let file = File::open(backup)?;
-    let mut archive = ZipArchive::new(file)?;
+    let (_, expected) = read_verified_archive(backup)?;
+    writeln!(out, "verified {} dataset files", expected.len())?;
+    Ok(())
+}
+
+pub fn restaurar(
+    backup: &Path,
+    destination: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (mut archive, expected) = read_verified_archive(backup)?;
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if !parent.is_dir() {
+        return Err("restore parent directory must already exist".into());
+    }
+    if destination
+        .file_name()
+        .filter(|name| !name.is_empty())
+        .is_none()
+    {
+        return Err("restore path must name a new dataset directory".into());
+    }
+
+    match fs::create_dir(destination) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err("restore destination directory already exists".into());
+        }
+        Err(error) => return Err(error.into()),
+    }
+
+    if let Err(error) = restore_files(&mut archive, destination, &expected) {
+        let _ = fs::remove_dir_all(destination);
+        return Err(error);
+    }
+    writeln!(
+        out,
+        "restored {} dataset files to {}",
+        expected.len(),
+        destination.display()
+    )?;
+    Ok(())
+}
+
+fn read_verified_archive(
+    backup: &Path,
+) -> Result<(ZipArchive<File>, HashMap<String, (u64, String)>), Box<dyn Error>> {
+    let mut archive = ZipArchive::new(File::open(backup)?)?;
+    let expected = verify_archive(&mut archive)?;
+    Ok((archive, expected))
+}
+
+fn verify_archive(
+    archive: &mut ZipArchive<File>,
+) -> Result<HashMap<String, (u64, String)>, Box<dyn Error>> {
     let mut names = HashMap::new();
     let mut portable_names = HashSet::new();
     let mut manifest_bytes = None;
@@ -239,28 +295,73 @@ pub fn verificar(backup: &Path, mut out: impl Write) -> Result<(), Box<dyn Error
         }
     }
 
+    for name in &portable_names {
+        let mut parent = String::new();
+        let mut components = name.split('/').peekable();
+        while let Some(component) = components.next() {
+            if components.peek().is_some() {
+                if !parent.is_empty() {
+                    parent.push('/');
+                }
+                parent.push_str(component);
+                if portable_names.contains(&parent) {
+                    return Err(format!(
+                        "backup contains conflicting file and directory paths: {parent}"
+                    )
+                    .into());
+                }
+            }
+        }
+    }
+
     let manifest_bytes = manifest_bytes.ok_or("backup is missing its manifest")?;
     let expected = read_manifest(&manifest_bytes)?;
     if expected.len() != names.len() {
         return Err("backup manifest does not list every archived file".into());
     }
 
-    for (name, (size, expected_digest)) in expected {
+    for (name, (size, expected_digest)) in &expected {
         let archived_size = names
-            .get(&name)
+            .get(name)
             .ok_or_else(|| format!("backup is missing {name}"))?;
-        if *archived_size != size {
+        if *archived_size != *size {
             return Err(
                 format!("backup file {name} has a different size from its manifest").into(),
             );
         }
-        let mut entry = archive.by_name(&name)?;
+        let mut entry = archive.by_name(name)?;
         let (bytes, digest) = hash_reader(&mut entry)?;
-        if bytes != size || digest != expected_digest {
+        if bytes != *size || digest != *expected_digest {
             return Err(format!("backup file {name} does not match its manifest").into());
         }
     }
-    writeln!(out, "verified {} dataset files", names.len())?;
+    Ok(expected)
+}
+
+fn restore_files(
+    archive: &mut ZipArchive<File>,
+    destination: &Path,
+    expected: &HashMap<String, (u64, String)>,
+) -> Result<(), Box<dyn Error>> {
+    let mut files = expected.iter().collect::<Vec<_>>();
+    files.sort_by(|left, right| left.0.cmp(right.0));
+
+    for (name, (expected_size, expected_digest)) in files {
+        let path = destination.join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut destination_file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        let mut entry = archive.by_name(name)?;
+        let (bytes, digest) = copy_and_hash(&mut entry, &mut destination_file)?;
+        if bytes != *expected_size || digest != *expected_digest {
+            return Err(format!("backup file {name} does not match its manifest").into());
+        }
+        destination_file.sync_all()?;
+    }
     Ok(())
 }
 
