@@ -54,6 +54,14 @@ converter emits both currency amounts and voucher-level rate metadata for the
 normal registration path. The command syntax is in
 [Copy vouchers with CTCOPI07](workflows.md#copy-vouchers-with-ctcopi07).
 
+[ctutil07.rs](../src/contabilidad/ctutil07.rs) prepares a selected month's
+voucher transfer for account conversion. It reads the recovered `PCTAEXT`
+mapping from `legacy_PCTAEXT`, validates target codes against the destination
+chart, checks finalized source hashes, maps active detail accounts, and
+recomputes finalized hashes for the converted rows. The generated CSV pair uses
+the shared voucher transfer importer. Destination replacement and annex
+copying from the recovered CTUTIL07 flow remain unimplemented.
+
 [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
 the bank account's `annex` code and ledger account. It filters by voucher date,
 ignores deleted journal rows, applies the report's three sort orders, and writes

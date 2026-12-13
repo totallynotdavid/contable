@@ -1990,7 +1990,10 @@ fn write_new_outputs(
     )
 }
 
-fn write_new_files(outputs: &[(&Path, &[u8])], inputs: &[&Path]) -> Result<(), Box<dyn Error>> {
+pub(crate) fn write_new_files(
+    outputs: &[(&Path, &[u8])],
+    inputs: &[&Path],
+) -> Result<(), Box<dyn Error>> {
     for (output, _) in outputs {
         if output.exists() {
             return Err(format!("output file already exists: {}", output.display()).into());

@@ -6053,6 +6053,26 @@ new and distinct from each other and the inputs. This CSV pair replaces the
 legacy header/detail DBF transfer files; exact legacy selection/layout parity
 remains open.
 
+For the recovered CTUTIL07 account-conversion workflow, prepare the selected
+month using the source chart's `PCTAEXT` fields:
+
+```sh
+contable ctutil07 preparar states.csv journal.csv source-accounts.csv \
+  target-accounts.csv 2024-05 journal-converted.csv states-converted.csv
+```
+
+This command validates each selected finalized voucher against its source
+hash, requires a nonblank `legacy_PCTAEXT` mapping on every active non-title
+source account, checks each mapped code against the target chart, remaps active
+detail accounts, and recalculates hashes for converted finalized vouchers. It
+writes a transfer-ready journal/state pair and a CSV summary to standard
+output. Load the pair with `comprobantes cargar-transferencia`. Output files
+must be new and distinct from all inputs. The recovered CTUTIL07 flow also
+replaces matching destination vouchers and copies missing annex records; this
+CSV path does neither. Existing destination keys are rejected by the load
+command, and destination replacement, annex copying, and exact legacy parity
+remain unimplemented.
+
 Load that pair into another Contable dataset after selecting the destination
 period, chart, and subjournal catalogs:
 
