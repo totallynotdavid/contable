@@ -952,7 +952,9 @@ contable ctcomp01 importar-detraccion purchase-settings-new.csv CTG.csv \
   > purchase-settings-detraction.csv
 contable ctcomp01 importar-cuentas-igv-isc purchase-settings-detraction.csv CTG.csv \
   > purchase-settings-table53.csv
-contable ctcomp01 importar-igv-contado purchase-settings-table53.csv CTG.csv \
+contable ctcomp01 importar-percepcion purchase-settings-table53.csv CTG.csv \
+  > purchase-settings-perception.csv
+contable ctcomp01 importar-igv-contado purchase-settings-perception.csv CTG.csv \
   > purchase-settings-table59.csv
 
 contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
@@ -986,6 +988,11 @@ active keys, missing keys, and invalid account codes. The cash-purchase importer
 reads active Table 59 key `CTAIGV`, uses the first eight
 description characters as the account code, and preserves the other settings.
 It rejects duplicate active keys and missing or invalid account codes.
+The perception importer reads active Table 53 key `CTAPCO` into the
+`perception_account` setting (manual §7.7.1 p.305; recovered frmCTCOMP01
+metadata at decompiled.vb:669198–669200). It uses the first eight description
+characters as the account code, preserves other settings, and rejects duplicate
+active keys and missing or invalid account codes.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's

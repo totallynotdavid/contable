@@ -428,6 +428,23 @@ pub fn importar_cuentas_igv_isc(
     write(Catalogo::Parametros, &settings, out)
 }
 
+pub fn importar_percepcion(
+    settings_path: &Path,
+    general_table_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let account = read_general_table_account(general_table_path, "53", "CTAPCO")?;
+    validate_account_code(&account, 2)?;
+    settings[0][6] = account;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
 pub fn aplicar_equivalencias(
     settings_path: &Path,
     updates_path: &Path,
