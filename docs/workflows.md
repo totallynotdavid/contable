@@ -8444,6 +8444,21 @@ contable asientos-fasb52 eliminar fasb52-parameters.csv CTA01 \
 contable asientos-fasb52 listar fasb52-parameters.csv
 ```
 
+Apply the `fasb52_58` account entries from a CTUTIL50 equivalence plan:
+
+```sh
+contable asientos-fasb52 aplicar-equivalencias fasb52-parameters.csv \
+  parameter-updates.csv pcge-equivalences.csv source-accounts.csv \
+  target-accounts.csv > fasb52-parameters-pcge.csv
+```
+
+Use the Table 58 `key` as `record_key` and `value` as `parameter_field` for
+`CTAxx`, `XGA`, or `XGP`; `SUB` and `XMON` are not account settings. The command
+checks source values and CTUTIL22 mappings, preserves rate types, and validates
+the complete Table 58 against the target chart. It skips other plan groups and
+leaves the input unchanged. The normalized keys do not verify legacy CTUTIL50
+Table 58 mappings.
+
 Calculate FASB52 adjustment candidates for an open month:
 
 ```sh

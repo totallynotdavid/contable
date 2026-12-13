@@ -1088,7 +1088,9 @@ type and signed reference balance. Monthly consolidation applies fixed
 destinations to those source and counter-account lines after registration.
 That account mapping and the calculation's signed balances and cent rounding
 are native rules, not confirmed legacy behavior. The output remains a draft
-for the shared voucher registration path.
+for the shared voucher registration path. Its CTUTIL50 adapter applies
+`fasb52_58` account entries by Table 58 key, preserves rate types, and
+revalidates the full configuration against the target chart.
 [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders the candidate CSV for
 review; legacy calculation, posting, and print parity remain unverified.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
