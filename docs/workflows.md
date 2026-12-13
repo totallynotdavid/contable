@@ -6058,20 +6058,22 @@ month using the source chart's `PCTAEXT` fields:
 
 ```sh
 contable ctutil07 preparar states.csv journal.csv source-accounts.csv \
-  target-accounts.csv 2024-05 journal-converted.csv states-converted.csv
+  target-accounts.csv source-annexes.csv target-annexes.csv 2024-05 \
+  journal-converted.csv states-converted.csv annexes-merged.csv
 ```
 
 This command validates each selected finalized voucher against its source
 hash, requires a nonblank `legacy_PCTAEXT` mapping on every active non-title
 source account, checks each mapped code against the target chart, remaps active
 detail accounts, and recalculates hashes for converted finalized vouchers. It
-writes a transfer-ready journal/state pair and a CSV summary to standard
-output. Load the pair with `comprobantes cargar-transferencia`. Output files
-must be new and distinct from all inputs. The recovered CTUTIL07 flow also
-replaces matching destination vouchers and copies missing annex records; this
-CSV path does neither. Existing destination keys are rejected by the load
-command, and destination replacement, annex copying, and exact legacy parity
-remain unimplemented.
+writes a transfer-ready journal/state pair and merges missing `(type, code)`
+annexes into `annexes-merged.csv`, retaining current target rows. The source
+and target annex files must have the same columns. The CSV summary includes a
+final `record_type=annexes` row with added and already-present counts. Load the
+pair with `comprobantes cargar-transferencia` and provide `annexes-merged.csv`
+as its annex catalog. All output files must be new and distinct from all
+inputs. Existing destination voucher keys are rejected by the load command;
+destination replacement and exact legacy parity remain unimplemented.
 
 Load that pair into another Contable dataset after selecting the destination
 period, chart, and subjournal catalogs:

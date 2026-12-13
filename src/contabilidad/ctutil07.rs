@@ -22,9 +22,12 @@ pub fn preparar(
     journal: &Path,
     source_accounts: &Path,
     target_accounts: &Path,
+    source_annexes: &Path,
+    target_annexes: &Path,
     month: &str,
     journal_output: &Path,
     states_output: &Path,
+    annexes_output: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
@@ -33,6 +36,8 @@ pub fn preparar(
     let journal_data = fs::read(journal)?;
     let source_accounts_data = fs::read(source_accounts)?;
     let target_accounts_data = fs::read(target_accounts)?;
+    let source_annexes_data = fs::read(source_annexes)?;
+    let target_annexes_data = fs::read(target_annexes)?;
     let source_chart = plan_de_cuentas::load_account_settings(&source_accounts_data)?;
     let target_chart = plan_de_cuentas::load_account_settings(&target_accounts_data)?;
     let source_names = plan_de_cuentas::load_active_account_names(&source_accounts_data)?;
@@ -44,6 +49,7 @@ pub fn preparar(
         &target_chart,
         &target_names,
     )?;
+    let annex_merge = super::ctanex07::merge_data(&source_annexes_data, &target_annexes_data)?;
 
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
     let journal_headers = journal_reader.headers()?.clone();
@@ -229,29 +235,54 @@ pub fn preparar(
         &[
             (journal_output, &converted_journal),
             (states_output, &converted_state_csv),
+            (annexes_output, &annex_merge.data),
         ],
-        &[states, journal, source_accounts, target_accounts],
+        &[
+            states,
+            journal,
+            source_accounts,
+            target_accounts,
+            source_annexes,
+            target_annexes,
+        ],
     )?;
 
     let mut summary = csv::Writer::from_writer(out);
     summary.write_record([
+        "record_type",
         "subjournal",
         "voucher",
         "date",
         "status",
         "detail_lines",
         "accounts_remapped",
+        "annexes_added",
+        "annexes_already_present",
     ])?;
     for (key, date, status, detail_lines, remapped) in summary_rows {
         summary.write_record([
+            "voucher".to_owned(),
             key.0,
             key.1,
             date,
             status,
             detail_lines.to_string(),
             remapped.to_string(),
+            String::new(),
+            String::new(),
         ])?;
     }
+    summary.write_record([
+        "annexes".to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        annex_merge.added.to_string(),
+        annex_merge.already_present.to_string(),
+    ])?;
     summary.flush()?;
     Ok(())
 }

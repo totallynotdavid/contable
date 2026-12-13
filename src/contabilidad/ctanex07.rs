@@ -13,6 +13,12 @@ struct AnnexTable {
     rows: Vec<StringRecord>,
 }
 
+pub(crate) struct MergeOutput {
+    pub(crate) data: Vec<u8>,
+    pub(crate) added: usize,
+    pub(crate) already_present: usize,
+}
+
 pub fn cargar(
     source: &Path,
     current: &Path,
@@ -22,6 +28,18 @@ pub fn cargar(
     validate_paths(source, current, output_dir)?;
     let source_data = fs::read(source)?;
     let current_data = fs::read(current)?;
+    let merged = merge_data(&source_data, &current_data)?;
+    write_new_directory(output_dir, &merged.data)?;
+
+    writeln!(out, "annexes_added,already_present")?;
+    writeln!(out, "{},{}", merged.added, merged.already_present)?;
+    Ok(())
+}
+
+pub(crate) fn merge_data(
+    source_data: &[u8],
+    current_data: &[u8],
+) -> Result<MergeOutput, Box<dyn Error>> {
     let source_table = parse_table(&source_data, "source")?;
     let current_table = parse_table(&current_data, "current")?;
     if source_table.columns.len() != current_table.columns.len()
@@ -59,8 +77,8 @@ pub fn cargar(
         .collect::<Vec<_>>();
     let mut source_keys = HashSet::new();
     let mut rows = current_table.rows;
-    let mut added = 0;
-    let mut already_present = 0;
+    let mut added = 0usize;
+    let mut already_present = 0usize;
     for (index, row) in source_table.rows.iter().enumerate() {
         let row_number = index + 2;
         let key = annex_key(row, source_type_column, source_code_column, row_number)?;
@@ -89,12 +107,11 @@ pub fn cargar(
     for row in rows {
         writer.write_record(&row)?;
     }
-    let data = writer.into_inner()?;
-    write_new_directory(output_dir, &data)?;
-
-    writeln!(out, "annexes_added,already_present")?;
-    writeln!(out, "{added},{already_present}")?;
-    Ok(())
+    Ok(MergeOutput {
+        data: writer.into_inner()?,
+        added,
+        already_present,
+    })
 }
 
 fn validate_paths(source: &Path, current: &Path, output_dir: &Path) -> Result<(), Box<dyn Error>> {
