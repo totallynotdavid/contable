@@ -10186,6 +10186,17 @@ an existing destination and removes the new directory if a write fails. The
 manifest stays in the archive; the restored directory contains only the
 dataset files. Restore does not merge data into an existing dataset.
 
+## Show product and dataset information
+
+Show Contable's version and the canonical path to an existing CSV dataset:
+
+```sh
+contable acerca ./data/company
+```
+
+The command writes a CSV with `product`, `version`, and `dataset_directory`
+rows. The version comes from the Cargo package metadata.
+
 ## Query SUNAT for an electronic invoice
 
 Set the SUNAT API credentials in the environment, then query one electronic
