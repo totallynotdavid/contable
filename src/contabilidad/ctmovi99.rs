@@ -42,6 +42,7 @@ pub fn generar(
     }
     let year = &month[..4];
     let sequence = number(sequence, 3, "sequence")?;
+    let sequence_number = sequence.parse::<u16>()?;
     if matches!(sequence.as_str(), "013" | "014") {
         return Err(format!("closing sequence {sequence} must be entered manually").into());
     }
@@ -117,6 +118,18 @@ pub fn generar(
             annexes,
             document_types,
         )?;
+        if (1..=12).contains(&sequence_number) {
+            let snapshot_sha256 = consolidacion::snapshot_sha256(
+                states,
+                journal,
+                accounts_path,
+                rates,
+                cost_centers,
+                annexes,
+                document_types,
+            )?;
+            periodos::validar_snapshot(periods, month, &snapshot_sha256)?;
+        }
     }
 
     let journal_data = fs::read(journal)?;

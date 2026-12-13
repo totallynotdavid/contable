@@ -2,7 +2,16 @@ use crate::vouchers::column;
 use std::{collections::BTreeMap, env, error::Error, io::Write, path::Path};
 use time::{OffsetDateTime, format_description::parse_borrowed};
 
-const HEADERS: [&str; 6] = ["month", "status", "date", "time", "user", "type"];
+const AUDIT_HEADERS: [&str; 6] = ["month", "status", "date", "time", "user", "type"];
+const HEADERS: [&str; 7] = [
+    "month",
+    "status",
+    "date",
+    "time",
+    "user",
+    "type",
+    "snapshot_sha256",
+];
 
 #[derive(Clone, Default)]
 struct Period {
@@ -11,10 +20,11 @@ struct Period {
     time: String,
     user: String,
     kind: String,
+    snapshot_sha256: String,
 }
 
 impl Period {
-    fn recorded(status: &str, kind: &str) -> Result<Self, Box<dyn Error>> {
+    fn recorded(status: &str, kind: &str, snapshot_sha256: &str) -> Result<Self, Box<dyn Error>> {
         let now = OffsetDateTime::now_utc();
         let date = now.format(&parse_borrowed::<3>("[year]-[month]-[day]")?)?;
         let time = now.format(&parse_borrowed::<3>("[hour]:[minute]:[second]")?)?;
@@ -30,6 +40,7 @@ impl Period {
             time,
             user,
             kind: kind.to_owned(),
+            snapshot_sha256: snapshot_sha256.to_owned(),
         })
     }
 
@@ -89,6 +100,26 @@ pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>
     Err(format!("accounting month {month} is not definitively consolidated").into())
 }
 
+pub fn validar_snapshot(
+    path: &Path,
+    month: &str,
+    expected_sha256: &str,
+) -> Result<(), Box<dyn Error>> {
+    validar_mes(month)?;
+    let periods = leer(path)?;
+    let period = periods
+        .get(month)
+        .filter(|period| period.status == "P")
+        .ok_or_else(|| format!("accounting month {month} has no preview consolidation"))?;
+    if period.snapshot_sha256 != expected_sha256 {
+        return Err(format!(
+            "accounting month {month} preview consolidation is missing or stale; run a new preview consolidation after the latest closing voucher"
+        )
+        .into());
+    }
+    Ok(())
+}
+
 pub fn ultimo_procesado(path: &Path) -> Result<String, Box<dyn Error>> {
     let periods = leer(path)?;
     periods
@@ -122,7 +153,7 @@ pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dy
         ("", None)
     };
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(HEADERS)?;
+    writer.write_record(AUDIT_HEADERS)?;
     if let Some(record) = record {
         writer.write_record([
             month,
@@ -152,12 +183,14 @@ pub fn registrar(
     path: &Path,
     month: &str,
     status: &str,
+    snapshot_sha256: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if !matches!(status, "P" | "D") {
         return Err("consolidation status must be P or D".into());
     }
     validar_mes(month)?;
+    validar_snapshot_hash(snapshot_sha256)?;
     let mut periods = leer(path)?;
     require_open(&periods, month)?;
     if status == "D" {
@@ -168,7 +201,10 @@ pub fn registrar(
     } else {
         "DEFINITIVO"
     };
-    periods.insert(month.to_owned(), Period::recorded(status, kind)?);
+    periods.insert(
+        month.to_owned(),
+        Period::recorded(status, kind, snapshot_sha256)?,
+    );
     escribir(&periods, out)
 }
 
@@ -181,23 +217,21 @@ pub fn reabrir(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn 
     }
     let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
     periods.clear();
-    periods.insert(prior_month, Period::recorded("D", "REAPERTURA")?);
+    periods.insert(prior_month, Period::recorded("D", "REAPERTURA", "")?);
     escribir(&periods, out)
 }
 
 fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
-    let has_audit = if headers.iter().eq(["month", "status"]) {
-        false
-    } else if headers.iter().eq(HEADERS) {
-        true
-    } else {
+    let has_snapshot = headers.iter().eq(HEADERS);
+    let has_audit = has_snapshot || headers.iter().eq(AUDIT_HEADERS);
+    if !headers.iter().eq(["month", "status"]) && !has_audit {
         return Err(
-            "consolidation CSV columns must be month,status or month,status,date,time,user,type"
+            "consolidation CSV columns must be month,status; month,status,date,time,user,type; or month,status,date,time,user,type,snapshot_sha256"
                 .into(),
         );
-    };
+    }
     let month_column = column(&headers, "month")?;
     let status_column = column(&headers, "status")?;
     let mut periods = BTreeMap::new();
@@ -216,8 +250,16 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
                 time: row[3].to_owned(),
                 user: row[4].to_owned(),
                 kind: row[5].to_owned(),
+                snapshot_sha256: if has_snapshot {
+                    row[6].to_owned()
+                } else {
+                    String::new()
+                },
             };
             validate_audit(&month, &period)?;
+            if has_snapshot {
+                validar_snapshot_hash(&period.snapshot_sha256)?;
+            }
             period
         } else {
             Period {
@@ -273,6 +315,20 @@ fn validate_audit(month: &str, period: &Period) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn validar_snapshot_hash(value: &str) -> Result<(), Box<dyn Error>> {
+    if value.is_empty() {
+        return Ok(());
+    }
+    if value.len() != 64
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err("snapshot_sha256 must be empty or 64 lowercase hexadecimal characters".into());
+    }
+    Ok(())
+}
+
 fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
@@ -284,6 +340,7 @@ fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), B
             period.time.as_str(),
             period.user.as_str(),
             period.kind.as_str(),
+            period.snapshot_sha256.as_str(),
         ])?;
     }
     writer.flush()?;
