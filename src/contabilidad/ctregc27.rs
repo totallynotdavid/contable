@@ -14,6 +14,7 @@ const SUBJOURNAL_COLUMNS: [&str; 4] = [
     "external_purchase",
 ];
 const UNAFFECTED_COLUMNS: [&str; 1] = ["account"];
+const CASH_DOCUMENT_TYPE_COLUMNS: [&str; 1] = ["document_type"];
 const NORMAL_RECALCULATION_CAP: i128 = 1_000;
 const JOURNAL_COLUMNS: [&str; 32] = [
     "date",
@@ -281,6 +282,7 @@ pub fn generar(
     currency: &str,
     recalculation: &str,
     adjustment: Option<&str>,
+    cash_document_types_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
@@ -291,6 +293,9 @@ pub fn generar(
 
     let subjournals = leer_subdiarios(subjournals_path)?;
     let unaffected_accounts = leer_cuentas_inafectas(unaffected_accounts_path)?;
+    let cash_document_types = cash_document_types_path
+        .map(leer_documentos_contado)
+        .transpose()?;
     let journal = fs::read(journal_path)?;
     let schema = indexar_journal(&journal)?;
     let cash_vouchers = vouchers_contado(&journal, &schema, month, currency)?;
@@ -311,6 +316,7 @@ pub fn generar(
         &cash_vouchers,
         &unaffected_bases,
         recalculation,
+        cash_document_types.as_ref(),
     )?;
     escribir_registro(month, &recalculation.label(), &purchases, &mut out)
 }
@@ -425,6 +431,7 @@ fn compras_mes(
     cash_vouchers: &HashSet<VoucherKey>,
     unaffected_bases: &BTreeMap<DocumentKey, i128>,
     recalculation: Recalculation,
+    cash_document_types: Option<&HashSet<String>>,
 ) -> Result<BTreeMap<DocumentKey, Compra>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     reader.headers()?;
@@ -441,6 +448,17 @@ fn compras_mes(
             continue;
         }
         let is_cash = !row[indexes["cash_purchase_register_column"]].is_empty();
+        if is_cash
+            && cash_document_types.is_some_and(|types| {
+                let document_type = nonempty_or(
+                    &row[indexes["purchase_document_type"]],
+                    &row[indexes["document_type"]],
+                );
+                !types.contains(&document_type)
+            })
+        {
+            continue;
+        }
         if !is_cash && cash_vouchers.contains(&voucher_key(&row, indexes)) {
             continue;
         }
@@ -748,6 +766,37 @@ fn leer_cuentas_inafectas(path: &Path) -> Result<HashSet<String>, Box<dyn Error>
         }
     }
     Ok(accounts)
+}
+
+fn leer_documentos_contado(path: &Path) -> Result<HashSet<String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(CASH_DOCUMENT_TYPE_COLUMNS) {
+        return Err("cash-purchase document type columns must be document_type".into());
+    }
+    let mut document_types = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let document_type = row.get(0).unwrap_or_default();
+        if row.len() != 1
+            || document_type.is_empty()
+            || document_type.len() > 2
+            || !document_type
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric())
+        {
+            return Err(format!(
+                "cash-purchase document types row {} has an invalid code",
+                index + 2
+            )
+            .into());
+        }
+        if !document_types.insert(document_type.to_owned()) {
+            return Err(
+                format!("cash-purchase document types has duplicate code {document_type}").into(),
+            );
+        }
+    }
+    Ok(document_types)
 }
 
 fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
