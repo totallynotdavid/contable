@@ -3843,6 +3843,26 @@ recovered report prints both currency columns and reads `DMNIMPOR` and
 [ctbanc01.rs](../src/contabilidad/ctbanc01.rs) and
 [ctbanc01.typ](../reports/ctbanc01.typ).
 
+Emit native corporate totals from the registered bank accounts for a balance
+date:
+
+```sh
+contable ctbanc03 journal.csv accounts.csv bank-accounts.csv \
+  2025-01-31 XX > corporate-bank-balances.csv
+typst compile --root / \
+  --input data=/path/to/corporate-bank-balances.csv \
+  reports/ctbanc03.typ corporate-bank-balances.pdf
+```
+
+The command reuses CTBANC01's account selection and balance calculations, then
+sums the MN and US balances across the selected registered bank accounts. The
+currency filter selects accounts by their registered bank currency. CSV rows
+carry `parity_status=partial`; the report also marks parity partial. The menu
+lists CTBANC03 as “BANCOS - SALDOS CORPORATIVOS,” but the supplied manual does
+not describe its selection or aggregation rules. This native summary does not
+claim legacy parity. See [ctbanc03.rs](../src/contabilidad/ctbanc03.rs) and
+[ctbanc03.typ](../reports/ctbanc03.typ).
+
 Register bank statement headers and movements as separate CSVs, then check
 them against the bank-account and Table 15 catalogs:
 

@@ -67,6 +67,13 @@ US, ignoring deleted journal rows. It reads converted amounts from the journal's
 MN/US columns and uses `currency` plus `amount` for unconverted rows.
 [ctbanc01.typ](../reports/ctbanc01.typ) renders both currency balances.
 
+[ctbanc03.rs](../src/contabilidad/ctbanc03.rs) reuses CTBANC01's account
+selection and balances, then sums each selected bank account's MN and US
+balances into corporate totals. The CSV and
+[ctbanc03.typ](../reports/ctbanc03.typ) mark parity partial because the manual
+and recovered source do not establish CTBANC03's selection or aggregation
+rules.
+
 [ctpcdcb.rs](../src/contabilidad/ctpcdcb.rs) exposes the CTPCDCB report as a
 CSV workpaper and Typst report. Its cost section reuses CTPRES12's budget and
 journal calculations. Its reference-annex section groups the selected
