@@ -4320,11 +4320,13 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[4]),
             io::stdout().lock(),
         ),
-        (Some(command), 6) if command == "aplicar-equivalencias" => {
+        (Some(command), 8) if command == "aplicar-equivalencias" => {
             ctcomp01::aplicar_equivalencias(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
                 Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
                 io::stdout().lock(),
             )
         }
@@ -4395,7 +4397,7 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
+const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
 
 fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcias;

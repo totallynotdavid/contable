@@ -1,4 +1,6 @@
-use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento};
+use crate::contabilidad::{
+    anexos, ctutil22, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
+};
 use crate::vouchers::{cents, column, deleted, money};
 use std::{
     collections::{HashMap, HashSet},
@@ -398,6 +400,8 @@ pub fn importar_detraccion(
 pub fn aplicar_equivalencias(
     settings_path: &Path,
     updates_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
     target_accounts_path: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -406,7 +410,10 @@ pub fn aplicar_equivalencias(
         return Err("purchase settings must contain exactly one row".into());
     }
 
+    let source_chart = plan_de_cuentas::load_account_settings(&fs::read(source_accounts_path)?)?;
     let target_chart = plan_de_cuentas::load_account_settings(&fs::read(target_accounts_path)?)?;
+    let equivalences =
+        ctutil22::load_equivalences(equivalences_path, &source_chart, &target_chart)?;
     let mut reader = csv::ReaderBuilder::new()
         .trim(csv::Trim::All)
         .from_path(updates_path)?;
@@ -455,14 +462,15 @@ pub fn aplicar_equivalencias(
             )
             .into());
         }
-        validate_account_code(&row[4], line)?;
-        let target = target_chart
-            .get(&row[4])
-            .ok_or_else(|| format!("row {line}: target account {} is not active", &row[4]))?;
-        if target.kind == "X" {
-            return Err(
-                format!("row {line}: target account {} is a title account", &row[4]).into(),
-            );
+        let mapped_target = equivalences
+            .get(&row[3])
+            .ok_or_else(|| format!("row {line}: source account {} has no equivalence", &row[3]))?;
+        if mapped_target != &row[4] {
+            return Err(format!(
+                "row {line}: target_account {} does not match CTUTIL22 equivalence {}",
+                &row[4], mapped_target
+            )
+            .into());
         }
         settings[0][field_index] = row[4].to_string();
     }
