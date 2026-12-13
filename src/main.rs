@@ -3641,6 +3641,67 @@ fn ejecutar_ctlibr82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_ctlibc82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctlibc82;
+    let command = args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned());
+    let value = |index: usize| args[index].to_string_lossy();
+    match (command.as_deref(), args.len()) {
+        (Some("inicializar"), 3) => ctlibc82::inicializar(io::stdout().lock()),
+        (Some("plantilla"), 3) => ctlibc82::plantilla(io::stdout().lock()),
+        (Some("listar"), 5) => {
+            ctlibc82::listar(Path::new(&args[3]), &value(4), io::stdout().lock())
+        }
+        (Some("consultar"), 9) => ctlibc82::consultar(
+            Path::new(&args[3]),
+            &value(4),
+            &value(5),
+            &value(6),
+            &value(7),
+            &value(8),
+            io::stdout().lock(),
+        ),
+        (Some("agregar"), 6) => ctlibc82::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &value(5),
+            io::stdout().lock(),
+        ),
+        (Some("modificar"), 10) => ctlibc82::modificar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &value(5),
+            &value(6),
+            &value(7),
+            &value(8),
+            &value(9),
+            io::stdout().lock(),
+        ),
+        (Some("eliminar"), 9) => ctlibc82::eliminar(
+            Path::new(&args[3]),
+            &value(4),
+            &value(5),
+            &value(6),
+            &value(7),
+            &value(8),
+            io::stdout().lock(),
+        ),
+        _ => Err(concat!(
+            "usage: contable ctlibc82 inicializar | plantilla | ",
+            "listar CTLIBC82.csv YYYY-MM | ",
+            "consultar CTLIBC82.csv YYYY-MM ORIGINAL_PERIOD ORIGINAL_VOUCHER ",
+            "DOCUMENT_TYPE DOCUMENT_NUMBER | ",
+            "agregar CTLIBC82.csv ENTRY.csv YYYY-MM | ",
+            "modificar CTLIBC82.csv ENTRY.csv YYYY-MM ORIGINAL_PERIOD ",
+            "ORIGINAL_VOUCHER DOCUMENT_TYPE DOCUMENT_NUMBER | ",
+            "eliminar CTLIBC82.csv YYYY-MM ORIGINAL_PERIOD ORIGINAL_VOUCHER ",
+            "DOCUMENT_TYPE DOCUMENT_NUMBER"
+        )
+        .into()),
+    }
+}
+
 fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctrgnd01;
     let command = args
@@ -11264,6 +11325,8 @@ fn main() {
         emitir_ctcpl533(&args)
     } else if args.len() >= 3 && args[1] == "ctlibr82" {
         ejecutar_ctlibr82(&args)
+    } else if args.len() >= 3 && args[1] == "ctlibc82" {
+        ejecutar_ctlibc82(&args)
     } else if args.len() >= 3 && args[1] == "ctrgnd01" {
         ejecutar_ctrgnd01(&args)
     } else if args.len() >= 3 && args[1] == "ctrgnd02" {
@@ -12376,6 +12439,15 @@ fn main() {
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
         );
         eprintln!("       contable ctlibr82 inicializar | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
+        eprintln!("       contable ctlibc82 inicializar | plantilla");
+        eprintln!("       contable ctlibc82 listar CTLIBC82.csv YYYY-MM");
+        eprintln!("       contable ctlibc82 consultar CTLIBC82.csv YYYY-MM ORIGINAL_PERIOD");
+        eprintln!("         ORIGINAL_VOUCHER DOCUMENT_TYPE DOCUMENT_NUMBER");
+        eprintln!("       contable ctlibc82 agregar CTLIBC82.csv ENTRY.csv YYYY-MM");
+        eprintln!("       contable ctlibc82 modificar CTLIBC82.csv ENTRY.csv YYYY-MM");
+        eprintln!("         ORIGINAL_PERIOD ORIGINAL_VOUCHER DOCUMENT_TYPE DOCUMENT_NUMBER");
+        eprintln!("       contable ctlibc82 eliminar CTLIBC82.csv YYYY-MM ORIGINAL_PERIOD");
+        eprintln!("         ORIGINAL_VOUCHER DOCUMENT_TYPE DOCUMENT_NUMBER");
         eprintln!("       {CTRGND01_USAGE}");
         eprintln!("       {CTRGND02_USAGE}");
         eprintln!(

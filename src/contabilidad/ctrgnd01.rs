@@ -11,18 +11,18 @@ use std::{
 };
 
 #[derive(Clone, Copy)]
-enum Kind {
+pub(crate) enum Kind {
     Text(usize),
     Date,
     Number(usize),
 }
 
-struct Column {
-    name: &'static str,
-    kind: Kind,
+pub(crate) struct Column {
+    pub(crate) name: &'static str,
+    pub(crate) kind: Kind,
 }
 
-const COLUMNS: [Column; 73] = [
+pub(crate) const COLUMNS: [Column; 73] = [
     Column {
         name: "ND_CSUBDIA",
         kind: Kind::Text(6),
@@ -320,11 +320,11 @@ const COLUMNS: [Column; 73] = [
 type Key = (String, String, String, String);
 type Records = BTreeMap<Key, Vec<String>>;
 
-fn headers() -> impl Iterator<Item = &'static str> {
+pub(crate) fn headers() -> impl Iterator<Item = &'static str> {
     COLUMNS.iter().map(|column| column.name)
 }
 
-fn field(name: &str) -> usize {
+pub(crate) fn field(name: &str) -> usize {
     COLUMNS
         .iter()
         .position(|column| column.name == name)
@@ -340,7 +340,7 @@ fn key(row: &[String]) -> Key {
     )
 }
 
-fn validate_row(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validate_row(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
     if row.len() != COLUMNS.len() {
         return Err(format!("row {line}: expected {} fields", COLUMNS.len()).into());
     }
