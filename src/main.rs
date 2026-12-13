@@ -7608,6 +7608,35 @@ fn ejecutar_ctplex01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_equivalencias_cuentas_bancos(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let updates = contabilidad::ctutil50::load_validated_updates(
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &["bank_accounts"],
+    )?;
+    let updates: Vec<_> = updates
+        .into_iter()
+        .map(
+            |update| contabilidad::cuentas_bancos::BankAccountEquivalenceUpdate {
+                line: update.line,
+                record_key: update.record_key,
+                field: update.field,
+                source_account: update.source_account,
+                target_account: update.target_account,
+            },
+        )
+        .collect();
+    contabilidad::cuentas_bancos::aplicar_equivalencias(
+        Path::new(&args[3]),
+        &updates,
+        io::stdout().lock(),
+    )
+}
+
 fn main() {
     let mut args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -8588,6 +8617,8 @@ fn main() {
         contabilidad::cuentas_bancos::crear(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "cuentas-bancos" && args[2] == "importar" {
         contabilidad::cuentas_bancos::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 8 && args[1] == "cuentas-bancos" && args[2] == "aplicar-equivalencias" {
+        ejecutar_equivalencias_cuentas_bancos(&args)
     } else if (args.len() == 4 || args.len() == 5)
         && args[1] == "cuentas-bancos"
         && args[2] == "listar"
@@ -11246,6 +11277,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil50 actualizar REFERENCES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"
+        );
+        eprintln!(
+            "       contable cuentas-bancos aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"
         );
         eprintln!("       contable ctutil30 plantilla");
         eprintln!(

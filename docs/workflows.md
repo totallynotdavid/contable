@@ -3420,6 +3420,21 @@ remain readable even when their native number or report order is blank. For a
 new dataset, `contable cuentas-bancos crear > bank-accounts.csv` emits only the
 native header row; this setup operation is not documented as a legacy workflow.
 
+Apply the bank-account entries in a CTUTIL50 equivalence plan:
+
+```sh
+contable cuentas-bancos aplicar-equivalencias bank-accounts.csv \
+  parameter-updates.csv pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv > bank-accounts-pcge.csv
+```
+
+For `bank_accounts` references, use the bank-account code as `record_key` and
+`ledger_account` as `parameter_field`. The command checks the current ledger
+account against `source_account`, verifies the target through CTUTIL22 and both
+charts, and writes the full registry with its `legacy_*` fields preserved. It
+skips other groups in the CTUTIL50 plan. This applies the normalized PCU
+mapping; legacy CTUTIL50 field-selection parity remains unverified.
+
 Import the bank voucher movement setup from CodeBase tables CBC and CBD:
 
 ```sh
