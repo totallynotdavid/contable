@@ -28,6 +28,14 @@ struct Transferencia {
     legacy_tt_cosdis: String,
 }
 
+pub(crate) struct TransferenciaEquivalenceUpdate {
+    pub(crate) line: usize,
+    pub(crate) record_key: String,
+    pub(crate) field: String,
+    pub(crate) source_account: String,
+    pub(crate) target_account: String,
+}
+
 fn parse(data: &[u8]) -> Result<Vec<Transferencia>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -106,6 +114,56 @@ pub fn importar(input: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
         };
         validate_row(&row, row_number)?;
         rows.push(row);
+    }
+    write(rows, out)
+}
+
+pub(crate) fn aplicar_equivalencias(
+    path: &Path,
+    updates: &[TransferenciaEquivalenceUpdate],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut rows = read(path)?;
+    for update in updates {
+        let index = row_index(&update.record_key, rows.len())?;
+        let (current, target, prefix) = match update.field.as_str() {
+            "debit_account" => (&rows[index].debit_account, &update.target_account, "9"),
+            "credit_account" => (&rows[index].credit_account, &update.target_account, "79"),
+            field => {
+                return Err(format!(
+                    "row {}: unsupported transfer account field {field}",
+                    update.line
+                )
+                .into());
+            }
+        };
+        if current != &update.source_account {
+            return Err(format!(
+                "row {}: source_account does not match transfer row {} {}",
+                update.line, update.record_key, update.field
+            )
+            .into());
+        }
+        if !target.starts_with(prefix) {
+            let element = if prefix == "9" {
+                "element 9"
+            } else {
+                "account 79"
+            };
+            return Err(format!(
+                "row {}: target account {} for {} must belong to {element}",
+                update.line, target, update.field
+            )
+            .into());
+        }
+        match update.field.as_str() {
+            "debit_account" => rows[index].debit_account = target.clone(),
+            "credit_account" => rows[index].credit_account = target.clone(),
+            _ => unreachable!(),
+        }
+    }
+    for (index, row) in rows.iter().enumerate() {
+        validate_row(row, index + 2)?;
     }
     write(rows, out)
 }
