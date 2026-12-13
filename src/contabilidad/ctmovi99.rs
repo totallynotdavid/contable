@@ -298,9 +298,6 @@ pub fn generar(
     let year = &month[..4];
     let sequence = number(sequence, 3, "sequence")?;
     let sequence_number = sequence.parse::<u16>()?;
-    if matches!(sequence.as_str(), "013" | "014") {
-        return Err(format!("closing sequence {sequence} must be entered manually").into());
-    }
     let configured_rules = read(rules_path)?;
     let rules: Vec<_> = configured_rules
         .iter()
@@ -317,6 +314,9 @@ pub fn generar(
             return Err("--opening-entry cannot be used for an omitted closing sequence".into());
         }
         return Ok(());
+    }
+    if matches!(sequence.as_str(), "013" | "014") {
+        return Err(format!("closing sequence {sequence} must be entered manually").into());
     }
     if sequence == "017" && opening_entries.is_empty() {
         return Err(
