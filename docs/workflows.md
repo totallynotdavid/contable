@@ -5999,6 +5999,22 @@ centers, document details, and dates before registration. Copying retains the
 source currency amounts and does not apply the manual's currency conversion.
 Registration leaves other extra state fields blank.
 
+List copy candidates for the target exercise with `ctcopi07 fuentes`. Add
+`--ejercicio-anterior` to include vouchers dated in the immediately preceding
+calendar year, matching the manual's prior-year checkbox:
+
+```sh
+contable ctcopi07 fuentes journal.csv 2025-01-02
+contable ctcopi07 fuentes journal.csv 2025-01-02 --ejercicio-anterior
+```
+
+The command emits unique active `source_date,subjournal,voucher` keys as CSV,
+ordered by date, subjournal, and voucher. It omits deleted journal rows. Use a
+listed key with the normal copy command to produce the editable template. The
+manual screenshot shows a current period and a prior-year checkbox; the CLI
+uses the target date's calendar year as that period. The legacy selector's
+ordering and exact browse behavior remain unverified.
+
 To copy a single-currency voucher and apply conversion to its new date, use
 `ctcopi07 copiar-conversion`:
 

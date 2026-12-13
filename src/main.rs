@@ -6224,6 +6224,8 @@ const CTCOPI07_USAGE: &str =
 const CTCOPI07_STATE_USAGE: &str = "contable ctcopi07 con-estado JOURNAL STATES SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
 const CTCOPI07_CONVERSION_USAGE: &str = "contable ctcopi07 copiar-conversion JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE MN|US M|V RATES.csv [VOUCHER_DESCRIPTION] | contable ctcopi07 copiar-conversion JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE MN|US F RATE_DATE buy|sell RATES.csv [VOUCHER_DESCRIPTION] | contable ctcopi07 copiar-conversion JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE MN|US C RATE [VOUCHER_DESCRIPTION]";
 const CTCOPI07_REPLACE_USAGE: &str = "contable ctcopi07 reemplazar TEMPLATE.csv CHANGES.csv";
+const CTCOPI07_SOURCES_USAGE: &str =
+    "contable ctcopi07 fuentes JOURNAL NEW_DATE [--ejercicio-anterior]";
 const PLAN_CUENTAS_SUNAT_USAGE: &str = "contable plan-cuentas-sunat inicializar|importar|listar|ordenar|buscar|consultar|agregar|modificar|eliminar ...";
 const PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE: &str =
     "contable plan-cuentas-sunat asignaciones inicializar|asignar|listar|eliminar ...";
@@ -9408,6 +9410,22 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 5 && args[1] == "ctcopi07" && args[2] == "fuentes" {
+        match args.len() {
+            5 => contabilidad::ctcopi07::listar_fuentes(
+                Path::new(&args[3]),
+                &args[4].to_string_lossy(),
+                false,
+                io::stdout().lock(),
+            ),
+            6 if args[5] == "--ejercicio-anterior" => contabilidad::ctcopi07::listar_fuentes(
+                Path::new(&args[3]),
+                &args[4].to_string_lossy(),
+                true,
+                io::stdout().lock(),
+            ),
+            _ => Err("invalid CTCOPI07 source selection arguments".into()),
+        }
     } else if args.len() == 5 && args[1] == "ctcopi07" && args[2] == "reemplazar" {
         contabilidad::ctcopi07::aplicar_cambios(
             Path::new(&args[3]),
@@ -11057,6 +11075,7 @@ fn main() {
         eprintln!("       {CTCOPI07_STATE_USAGE}");
         eprintln!("       {CTCOPI07_CONVERSION_USAGE}");
         eprintln!("       {CTCOPI07_REPLACE_USAGE}");
+        eprintln!("       {CTCOPI07_SOURCES_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_USAGE}");
         eprintln!("       {COMPROBANTES_CONVERTIR_DETALLE_USAGE}");
         eprintln!("       {COMPROBANTES_RELACION_USAGE}");
