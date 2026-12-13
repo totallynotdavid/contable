@@ -4983,6 +4983,20 @@ another CTP line; conflicting values stop generation instead of silently
 replacing the receipt identity. Legacy series splitting, the derived fields,
 row order, and exact monthly archive parity remain unverified.
 
+Apply the `honorarios_54` account entries from a CTUTIL50 equivalence plan:
+
+```sh
+contable cthono01 aplicar-equivalencias table-54.csv parameter-updates.csv \
+  pcge-equivalences.csv source-accounts.csv target-accounts.csv \
+  > table-54-pcge.csv
+```
+
+Use the Table 54 `code` as `record_key` and `name` as `parameter_field` for
+`CTP`, `CTR`, and `CTS` account rows. The command checks the existing source
+account and CTUTIL22 map, then validates the Table 54 account references against
+the target chart. It skips other plan groups and leaves the input unchanged.
+The normalized key and field do not verify legacy CTUTIL50 mappings.
+
 ## Maintain the honorarios archive
 
 Browse one honorarios period in soles or dollars, or look up a document by its
