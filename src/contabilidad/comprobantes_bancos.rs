@@ -284,7 +284,6 @@ pub fn generar(
         )
         .into());
     }
-
     let movement_lines = load_movement_lines(details_path)?;
     let selected_lines: HashMap<String, [String; 7]> = movement_lines
         .into_iter()
@@ -363,6 +362,23 @@ pub fn generar(
     {
         input_headers.push_field("voucher_description");
     }
+    let has_payment_method_column = input_headers
+        .iter()
+        .any(|header| header == "payment_method");
+    if bank_ledger_account.requires_payment_method == "S" && !has_payment_method_column {
+        return Err(format!(
+            "journal is missing payment_method column for account {}",
+            bank_account.ledger_account
+        )
+        .into());
+    }
+    comprobantes::validate_payment_method_value(
+        &bank_account.ledger_account,
+        bank_ledger_account.requires_payment_method == "S",
+        Some(&receipt["payment_method"]),
+    )
+    .map_err(|error| format!("bank receipt: {error}"))?;
+
     let amount_column = column(&input_headers, "amount")?;
     let mut input_writer = csv::Writer::from_writer(Vec::new());
     input_writer.write_record(&input_headers)?;
@@ -415,6 +431,20 @@ pub fn generar(
         if account.kind == "X" {
             return Err(format!("title account {} cannot receive entries", line[4]).into());
         }
+        if account.requires_payment_method == "S" && !has_payment_method_column {
+            return Err(format!(
+                "bank concept row {}: journal is missing payment_method column for account {}",
+                index + 2,
+                line[4]
+            )
+            .into());
+        }
+        comprobantes::validate_payment_method_value(
+            &line[4],
+            account.requires_payment_method == "S",
+            concept.get("payment_method").map(String::as_str),
+        )
+        .map_err(|error| format!("bank concept row {}: {error}", index + 2))?;
         let amount = cents(&concept["amount_mn"])?;
         if amount <= 0 {
             return Err(
