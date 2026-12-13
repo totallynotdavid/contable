@@ -258,12 +258,14 @@ codes, names and types from an exported Concar chart. It owns native chart
 settings for balance levels, annex types, document references, due dates,
 reference currency, cost-center and area requirements, inflation-adjustment
 flags, primary and alternate report formats, manual or automatic registration,
-payment-method and tax-rate settings, and fixed debit and credit destinations.
-It maps the corresponding `CPL` fields to native columns. Unmapped fields keep
-a `legacy_*` prefix. The `PVAREA` flag is shared by area and result-account
-cost workflows. `load_active_account_names` provides report code/name lookups
-that skip `_deleted=true` chart rows and validate duplicate active codes. The
-inflation-adjustment flag records the account setting;
+payment-method and tax-rate settings, account status, and fixed debit and credit
+destinations. It maps the corresponding `CPL` fields to native columns,
+including `PESTADO`. The `configurar-estado` command maintains `A` and `V`; new
+voucher lines reject annulled accounts while historical rows remain readable.
+Unmapped fields keep a `legacy_*` prefix. The `PVAREA` flag is shared by area
+and result-account cost workflows. `load_active_account_names` provides report
+code/name lookups that skip `_deleted=true` chart rows and validate duplicate
+active codes. The inflation-adjustment flag records the account setting;
 its workflow remains unimplemented. Payment-method and tax reporting are also
 not implemented. `configurar-control` checks annex type codes against the
 catalog owned by [anexos.rs](../src/contabilidad/anexos.rs).
