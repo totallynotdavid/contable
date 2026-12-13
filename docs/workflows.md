@@ -935,6 +935,7 @@ Maintain the documented purchase parameters under the legacy CTCOMP01 module:
 contable ctcomp01 inicializar cuentas > purchase-accounts.csv
 contable ctcomp01 inicializar documentos > purchase-documents.csv
 contable ctcomp01 inicializar subdiarios > purchase-subjournals.csv
+contable ctcomp01 inicializar subdiarios-contado > cash-purchase-subjournals.csv
 contable ctcomp01 inicializar parametros > purchase-settings.csv
 contable ctcomp01 inicializar gastos-inafectos > unaffected-accounts.csv
 contable ctcomp01 inicializar otros-impuestos > other-tax-accounts.csv
@@ -945,6 +946,8 @@ contable ctcomp01 agregar documentos purchase-documents.csv 01 D S \
   > purchase-documents-new.csv
 contable ctcomp01 agregar subdiarios purchase-subjournals.csv 08 1 001 N \
   > purchase-subjournals-new.csv
+contable ctcomp01 agregar subdiarios-contado cash-purchase-subjournals.csv 08 \
+  > cash-purchase-subjournals-new.csv
 contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
   "" "" 0.00 "" "" \
   > purchase-settings-new.csv
@@ -965,6 +968,7 @@ contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
   purchase-subjournals-new.csv purchase-settings-reference-annex.csv \
   unaffected-accounts.csv \
   other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
+  cash-purchase-subjournals-new.csv \
   > purchase-parameters-check.csv
 ```
 
@@ -1011,10 +1015,16 @@ contain `P`. The native `reference_annex` setting continues to hold a provider
 identity.
 Cash-purchase validation checks that identity against the imported type and
 uses `P` when older settings leave the type blank.
+`subdiarios-contado` stores the Table 02 codes allowed for cash purchases.
+`validar` checks them against the Table 02 CSV. Pass the list to CTMOVI43 or
+CTMOVI45 with `--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv` to require the
+voucher subjournal to be configured for cash purchases. The flag is optional
+for callers using the earlier CSV contract.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
-Replace `IGV_RATE` with the rate configured for the company. The manual's
-remaining purchase-table import mappings remain open.
+The separate cash-purchase account and document catalogs from manual
+§7.7.1 pp.309–310 remain unimplemented. Replace `IGV_RATE` with the rate
+configured for the company.
 
 ## Maintain non-domiciled purchase parameters
 
@@ -1719,7 +1729,8 @@ contable ctmovi43 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv unaffected-accounts.csv purchase-settings.csv \
   accounts.csv annexes.csv document-types.csv subjournals.csv \
   centers.csv areas.csv journal-prepared.csv header.csv purchases.csv \
-  extra-details.csv - general-tables.csv other-tax-accounts.csv > voucher.csv
+  extra-details.csv - general-tables.csv other-tax-accounts.csv \
+  --cash-subjournals cash-purchase-subjournals.csv > voucher.csv
 ```
 
 `ctmovi43` follows the recovered menu entry for this workflow. `ctmovi45` is
