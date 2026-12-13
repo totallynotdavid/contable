@@ -171,6 +171,30 @@ pub(crate) fn validate_account_types_with_references(
     detalle::validar(accounts, journal, annexes, document_types)
 }
 
+pub(crate) fn validate_payment_method_value(
+    account: &str,
+    required: bool,
+    payment_method: Option<&str>,
+) -> Result<(), Box<dyn Error>> {
+    if !required {
+        if payment_method.is_some_and(|method| !method.is_empty()) {
+            return Err(format!("account {account} is not configured for payment_method").into());
+        }
+        return Ok(());
+    }
+
+    let payment_method = payment_method
+        .filter(|method| !method.is_empty())
+        .ok_or_else(|| format!("account {account} requires payment_method"))?;
+    if payment_method.len() > 8
+        || payment_method.trim() != payment_method
+        || payment_method.chars().any(char::is_control)
+    {
+        return Err(format!("invalid payment_method code for account {account}").into());
+    }
+    Ok(())
+}
+
 fn validate_finalization_entries(
     accounts: &[u8],
     journal: &[u8],

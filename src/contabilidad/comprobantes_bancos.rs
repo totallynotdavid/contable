@@ -284,6 +284,12 @@ pub fn generar(
         )
         .into());
     }
+    comprobantes::validate_payment_method_value(
+        &bank_account.ledger_account,
+        bank_ledger_account.requires_payment_method == "S",
+        Some(&receipt["payment_method"]),
+    )
+    .map_err(|error| format!("bank receipt: {error}"))?;
 
     let movement_lines = load_movement_lines(details_path)?;
     let selected_lines: HashMap<String, [String; 7]> = movement_lines
@@ -415,6 +421,12 @@ pub fn generar(
         if account.kind == "X" {
             return Err(format!("title account {} cannot receive entries", line[4]).into());
         }
+        comprobantes::validate_payment_method_value(
+            &line[4],
+            account.requires_payment_method == "S",
+            concept.get("payment_method").map(String::as_str),
+        )
+        .map_err(|error| format!("bank concept row {}: {error}", index + 2))?;
         let amount = cents(&concept["amount_mn"])?;
         if amount <= 0 {
             return Err(
