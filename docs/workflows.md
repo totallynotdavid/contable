@@ -1452,17 +1452,21 @@ how every import tax or liquidation amount maps to accounts, so users provide
 the purchase detail rows and amounts. Matching populated legacy vouchers and
 reproducing the legacy screen flow remain open.
 
-Generate a cash-purchase voucher (§5.4) with CTMOVI45:
+Generate a cash-purchase voucher (§5.4) through the sample menu module CTMOVI43:
 
 ```sh
 contable tablas-generales emitir CTG.csv > general-tables.csv
-contable ctmovi45 preparar-journal journal.csv > journal-prepared.csv
-contable ctmovi45 generar purchase-accounts.csv purchase-documents.csv \
+contable ctmovi43 preparar-journal journal.csv > journal-prepared.csv
+contable ctmovi43 generar purchase-accounts.csv purchase-documents.csv \
   purchase-subjournals.csv unaffected-accounts.csv purchase-settings.csv \
   accounts.csv annexes.csv document-types.csv subjournals.csv \
   centers.csv areas.csv journal-prepared.csv header.csv purchases.csv \
   extra-details.csv - general-tables.csv other-tax-accounts.csv > voucher.csv
 ```
+
+`ctmovi43` follows the recovered menu entry for this workflow. `ctmovi45` is
+also accepted as the detail-module name; both commands use the same CSV schema
+and generator.
 
 `header.csv` has one row:
 
@@ -1568,7 +1572,7 @@ remain unverified. The cash-purchase workflow remains partial.
 Generate a monthly purchase-register CSV workpaper (§7.7.2) with CTREGC27:
 
 ```sh
-contable ctmovi45 preparar-journal journal.csv > journal-purchases.csv
+contable ctmovi43 preparar-journal journal.csv > journal-purchases.csv
 contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
   unaffected-accounts.csv 2025-01 MN normal > purchases-normal.csv
 contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
@@ -5906,26 +5910,27 @@ paths must be distinct from each other and from every input path.
 Replace the legacy Excel voucher loader with the CSV template and batch import:
 
 ```sh
-contable ctmovi35 carga-csv plantilla > voucher-import.csv
+contable ctmovi49 carga-csv plantilla > voucher-import.csv
 contable tablas-generales emitir CTG.csv > general-tables.csv
-contable ctmovi35 carga-csv validar periods.csv states.csv journal.csv \
+contable ctmovi49 carga-csv validar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
   centers.csv annexes.csv document-types.csv areas.csv general-tables.csv \
   bank-accounts.csv bank-subjournals.csv --exercise-year 2025
-contable ctmovi35 carga-csv importar periods.csv states.csv journal.csv \
+contable ctmovi49 carga-csv importar periods.csv states.csv journal.csv \
   voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
   journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv bank-accounts.csv \
   bank-subjournals.csv --exercise-year 2025
 ```
 
-The recovered CTMOVI35 validator rejects voucher dates outside the selected
-accounting exercise (`decompiled.vb:926635, 926724`). The legacy `ctmovi35`
-command requires `--exercise-year YYYY` and checks every voucher in the batch.
+The recovered `frmCTMOVI49` form uses CTMOVI35-prefixed validation messages.
+The menu-level `ctmovi49` CSV route and the `ctmovi35` compatibility route both
+reject dates outside the selected accounting exercise
+(`decompiled.vb:926635, 926724`) and require `--exercise-year YYYY`.
 The generic `comprobantes carga-csv` command accepts the same option when a
 single exercise is intended, but may still import across years. The CSV command
 does not read the company session's selected exercise, so the year must be
-supplied explicitly when matching CTMOVI35.
+supplied explicitly to match the selected legacy exercise.
 
 The exported header follows the manual's columns B–AK and includes fields in
 the recovered CTMOVI35 template: `conversion_rate_selection`,

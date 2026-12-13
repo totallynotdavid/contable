@@ -499,6 +499,11 @@ other-tax amounts post to selected accounts and CTREGC27 reports their sum as
 `other_taxes_amount`. The recovered form has no cash-purchase
 detraction fields. Mixed document sides, exact tax and conversion parity, and
 legacy output remain unverified.
+
+The sample menu entry is CTMOVI43. The recovered parent form uses the CTMOVI45
+detail form for the purchase register. [ctmovi43.rs](../src/contabilidad/ctmovi43.rs)
+exposes the menu-level entry over the shared generator, while
+[ctmovi45.rs](../src/contabilidad/ctmovi45.rs) retains the detail-module name.
 [ctmovi07.rs](../src/contabilidad/ctmovi07.rs) accepts a selected purchase
 order, its warehouse receipts, and valued item lines as CSV. It checks the
 order status, provider, and currency, rejects receipts from other orders, and
@@ -769,9 +774,11 @@ tax-rate fields against the account's Tasa 1 or Tasa 2 setting and Table 28 or
 29. Numeric rates are range-checked but not matched to the catalog description.
 Secondary document references are limited to NA/ND documents, and cash-register
 references require TK and MQ. The native ledger currently supports MN and US.
-Exact import parity remains partial. The
-[ctmovi35.rs](../src/contabilidad/ctmovi35.rs) module exposes that CSV batch
-workflow under the recovered CTMOVI35 name and routes it to the shared loader.
+Exact import parity remains partial. The recovered `frmCTMOVI49` form has
+CTMOVI35-prefixed validation strings. [ctmovi49.rs](../src/contabilidad/ctmovi49.rs)
+exposes the CSV batch workflow under the form/menu name, while
+[ctmovi35.rs](../src/contabilidad/ctmovi35.rs) remains a compatibility route.
+Both use the shared loader.
 [ctmovi32.rs](../src/contabilidad/ctmovi32.rs) adapts the manual's normalized
 15-field CC and 17-field CD interface CSVs into the voucher batch importer. It
 validates voucher keys and detail sequence, normalizes AAMMDD dates with an
