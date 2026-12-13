@@ -10998,6 +10998,17 @@ fn main() {
             Path::new(&args[7]),
             io::stdout().lock(),
         )
+    } else if args.len() == 9 && args[1] == "ctutil05" && args[2] == "crear-desde-plantilla" {
+        let account_csv = (args[8] != "-").then(|| Path::new(&args[8]));
+        contabilidad::ctutil05::crear_desde_plantilla(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            account_csv,
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctcias" {
         ejecutar_ctcias(&args)
     } else if args.len() >= 3 && args[1] == "ctcomp01" {
@@ -11597,6 +11608,9 @@ fn main() {
         eprintln!("       contable ctutil05 crear-ejercicio COMPANIES.csv CODE YYYY DATA_ROOT");
         eprintln!(
             "       contable ctutil05 copiar-modelo COMPANIES.csv CODE YYYY MODEL_CODE DATA_ROOT"
+        );
+        eprintln!(
+            "       contable ctutil05 crear-desde-plantilla COMPANIES.csv CODE YYYY TEMPLATE_ROOT DATA_ROOT ACCOUNT_CSV|-"
         );
         eprintln!("       contable ctutil22 plantilla");
         eprintln!(

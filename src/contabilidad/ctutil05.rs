@@ -1,5 +1,12 @@
 use crate::contabilidad::{ctcias, ctcier01, ctfluj01, ctpatn01, cuentas_bancos, transferencias};
-use std::{error::Error, fs, io::Write, path::Path};
+use csv::StringRecord;
+use std::{
+    collections::{BTreeMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 const CURRENT_EXERCISE_DATASETS: [(&str, &str); 5] = [
     ("accounts", "accounts.csv"),
@@ -18,6 +25,8 @@ const MODEL_EXERCISE_DATASETS: [(&str, &str); 7] = [
     ("cashflow", "cashflow.csv"),
     ("equity-items", "equity-items.csv"),
 ];
+
+const COMPANY_GENERAL_TABLE_CODES: [&str; 8] = ["02", "06", "07", "26", "42", "55", "58", "93"];
 
 pub fn crear_ejercicio(
     companies_path: &Path,
@@ -65,6 +74,57 @@ pub fn copiar_modelo(
     )
 }
 
+pub fn crear_desde_plantilla(
+    companies_path: &Path,
+    code: &str,
+    exercise: &str,
+    template_root: &Path,
+    data_root: &Path,
+    account_csv: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if template_root.as_os_str().is_empty() {
+        return Err("template root is required".into());
+    }
+    let mut companies = ctcias::read(companies_path)?;
+    let template_dir = template_root.join("PCGE2020");
+    let accounts = match account_csv {
+        Some(path) => fs::read(path)?,
+        None => fs::read(template_dir.join("accounts.csv"))?,
+    };
+    ctcias::validate_account_csv(&accounts)?;
+    if crate::contabilidad::plan_de_cuentas::load_active_account_names(&accounts)?.is_empty() {
+        return Err("PCGE 2020 chart contains no active accounts".into());
+    }
+
+    let template_general = fs::read(template_dir.join("CTG.csv"))?;
+    ctcias::validate_general_table(&template_general)?;
+    let (_, company_general_path) =
+        ctcias::dataset_location(&companies, code, "general-tables", data_root)?;
+    let company_general = fs::read(company_general_path)?;
+    let general = preserve_company_tables(&template_general, &company_general)?;
+
+    let closing = fs::read(template_dir.join("closing.csv"))?;
+    ctcier01::validate_template(&closing, &accounts)?;
+    let (_, transfer_path) =
+        ctcias::dataset_location(&companies, code, "cost-center-transfers", data_root)?;
+    let transfers = fs::read(transfer_path)?;
+    transferencias::validate_template(&transfers)?;
+    let (_, bank_accounts_path) =
+        ctcias::dataset_location(&companies, code, "bank-accounts", data_root)?;
+    let bank_accounts = fs::read(bank_accounts_path)?;
+    cuentas_bancos::validate_csv(&bank_accounts)?;
+
+    let files = vec![
+        ("accounts.csv", accounts),
+        ("CTG.csv", general),
+        ("transferencias.csv", transfers),
+        ("closing.csv", closing),
+        ("bank-accounts.csv", bank_accounts),
+    ];
+    create_exercise(&mut companies, code, exercise, data_root, &files, out)
+}
+
 fn crear_desde_compania(
     companies: &mut [ctcias::Row],
     code: &str,
@@ -72,7 +132,7 @@ fn crear_desde_compania(
     source_code: &str,
     data_root: &Path,
     datasets: &[(&str, &str)],
-    mut out: impl Write,
+    out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if data_root.as_os_str().is_empty() {
         return Err("data root is required".into());
@@ -95,6 +155,17 @@ fn crear_desde_compania(
         files.push((filename, data));
     }
 
+    create_exercise(companies, code, exercise, data_root, &files, out)
+}
+
+fn create_exercise(
+    companies: &mut [ctcias::Row],
+    code: &str,
+    exercise: &str,
+    data_root: &Path,
+    files: &[(&str, Vec<u8>)],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     ctcias::set_exercise(companies, code, exercise)?;
     let mut updated_companies = Vec::new();
     ctcias::write(companies, &mut updated_companies)?;
@@ -111,7 +182,7 @@ fn crear_desde_compania(
     fs::create_dir(&destination)?;
 
     let write_result: Result<(), Box<dyn Error>> = (|| {
-        for (filename, data) in &files {
+        for (filename, data) in files {
             let path = destination.join(filename);
             fs::write(&path, data)
                 .map_err(|error| format!("could not write {}: {error}", path.display()))?;
@@ -126,6 +197,68 @@ fn crear_desde_compania(
         return Err(discard_incomplete_exercise(&destination, error.into()));
     }
     Ok(())
+}
+
+fn preserve_company_tables(template: &[u8], company: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    ctcias::validate_general_table(template)?;
+    ctcias::validate_general_table(company)?;
+
+    let mut template_reader = csv::Reader::from_reader(template);
+    let template_headers = template_reader.headers()?.clone();
+    let table_column = template_headers
+        .iter()
+        .position(|header| header == "TCOD")
+        .ok_or("general-table CSV is missing TCOD")?;
+    let mut company_reader = csv::Reader::from_reader(company);
+    let company_headers = company_reader.headers()?.clone();
+    if template_headers != company_headers {
+        return Err("PCGE 2020 and company general-table CSV columns must match".into());
+    }
+
+    let mut company_rows: BTreeMap<String, Vec<StringRecord>> = BTreeMap::new();
+    for row in company_reader.records() {
+        let row = row?;
+        if is_company_general_table(&row[table_column]) {
+            company_rows
+                .entry(row[table_column].to_owned())
+                .or_default()
+                .push(row);
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&template_headers)?;
+    let mut emitted_tables = HashSet::new();
+    for result in template_reader.records() {
+        let row = result?;
+        let table = &row[table_column];
+        if is_company_general_table(table) {
+            if emitted_tables.insert(table.to_owned()) {
+                if let Some(company_rows) = company_rows.get(table) {
+                    for company_row in company_rows {
+                        writer.write_record(company_row)?;
+                    }
+                }
+            }
+        } else {
+            writer.write_record(&row)?;
+        }
+    }
+    for (table, rows) in company_rows {
+        if !emitted_tables.contains(&table) {
+            for row in rows {
+                writer.write_record(&row)?;
+            }
+        }
+    }
+    writer.flush()?;
+    let merged = writer.into_inner()?;
+    ctcias::validate_general_table(&merged)?;
+    Ok(merged)
+}
+
+fn is_company_general_table(code: &str) -> bool {
+    COMPANY_GENERAL_TABLE_CODES.contains(&code)
 }
 
 fn validate_dataset(

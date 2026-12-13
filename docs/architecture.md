@@ -396,13 +396,18 @@ full-year dates and does not initialize exercise data.
 The legacy data file is named CTCIAS, but the menu module identifier was not
 recovered.
 [ctutil05.rs](../src/contabilidad/ctutil05.rs) implements PCGE 2020 new-exercise
-option 1 and option 3. Option 1 validates and copies the account chart, general
-tables, transfer table, closing table, and bank-account table. Option 3 copies
-those files plus the flow-rubric and equity-item catalogs from a model company
-whose current exercise matches the requested year. Both write the updated
-company profile and use year-specific directories. Annexes, journal movements,
-and opening balances remain in their existing workflows. Template-based option
-2, exact legacy naming, and runtime parity remain open.
+options 1, 2, and 3. Option 1 copies five validated company catalogs. Option 2
+loads a supplied native PCGE 2020 chart and general-table template, replaces
+Tables 02, 06, 07, 26, 42, 55, 58, and 93 with the target company's current
+rows, and copies its transfer and bank-account catalogs. A supplied account
+CSV can replace the template chart, which is the CSV path for the manual's
+custom Excel chart. Option 2 also copies the bundle's closing rules; the manual
+does not explicitly list them for this option. Option 3 copies seven catalogs
+from a model company whose current exercise matches the requested year. All
+three update the company profile and use year-specific directories. Purchase,
+sales, and honorarios parameters still lack a common native company path for
+option 2; annex identities, journal movements, opening balances, exact legacy
+naming, and runtime parity remain open.
 [usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
 Argon2id password hashes, operator grants by program code, and company
 assignments. Its authorization command checks a user's password, program grant,
