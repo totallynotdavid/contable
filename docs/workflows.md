@@ -1066,12 +1066,25 @@ contable ctrgnd02 comprobante CTGND-next.csv journal-next.csv ZN 000123
 ```
 
 This records the purchase metadata and journal voucher in one command, but it
-does not derive the legacy tax or posting formulas. Current-month metadata
-corrections and deletion of both the voucher and CTGND row remain unimplemented.
-It does not yet enforce CTCOND01 account roles or classify the provider's tax
-residency. The separate CTLIBR82 command still requires
-explicit PLE 8.2 field mapping; the recovered mapping from CTGND values to
-SUNAT fields is not verified.
+does not derive the legacy tax or posting formulas. The PLE 5.0 guide says that
+deleting a non-domiciled voucher also deletes its purchase record and removes
+it from a later PLE 8.2 export (pp. 26–27). Run the deletion against the
+current CSVs:
+
+```sh
+contable ctrgnd01 eliminar-comprobante periods.csv states.csv journal.csv \
+  CTGND.csv ZN 000123 journal-deleted.csv states-deleted.csv CTGND-deleted.csv
+```
+
+The command requires a CTGND row for the selected subjournal and voucher,
+removes every row linked to that voucher, and applies the shared period, date,
+and finalized-balance checks. It writes new journal, status, and CTGND files;
+the supplied files remain unchanged. A separate CTLIBC82 corrections file is
+not changed by this command. Current-month metadata corrections remain
+unimplemented. The workflow does not yet enforce CTCOND01 account roles or
+classify the provider's tax residency. CTLIBR82 still requires explicit PLE 8.2
+field mapping; the recovered mapping from CTGND values to SUNAT fields is not
+verified.
 
 ## Maintain non-domiciled purchase corrections
 
