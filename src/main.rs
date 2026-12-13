@@ -7756,6 +7756,37 @@ fn ejecutar_equivalencias_diferencia_cambio(
     )
 }
 
+fn ejecutar_equivalencias_fasb52(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let updates = contabilidad::ctutil50::load_validated_updates(
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &["fasb52_58"],
+    )?;
+    let updates: Vec<_> = updates
+        .into_iter()
+        .map(
+            |update| contabilidad::asientos_fasb52::Fasb52EquivalenceUpdate {
+                line: update.line,
+                record_key: update.record_key,
+                field: update.field,
+                source_account: update.source_account,
+                target_account: update.target_account,
+            },
+        )
+        .collect();
+    contabilidad::asientos_fasb52::aplicar_equivalencias(
+        Path::new(&args[3]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &updates,
+        io::stdout().lock(),
+    )
+}
+
 fn main() {
     let mut args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -9052,6 +9083,9 @@ fn main() {
         )
     } else if args.len() >= 3 && matches!(args[1].to_str(), Some("ctfact" | "ctfact01")) {
         emitir_ctfact(&args)
+    } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "aplicar-equivalencias"
+    {
+        ejecutar_equivalencias_fasb52(&args)
     } else if args.len() == 3 && args[1] == "asientos-fasb52" && args[2] == "crear" {
         contabilidad::asientos_fasb52::crear(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "listar" {
@@ -11427,7 +11461,7 @@ fn main() {
             "       contable usuarios programas inicializar|listar|asignar|eliminar ... | companias inicializar|listar|consultar|asignar|modificar|eliminar ..."
         );
         eprintln!(
-            "       contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTFACT_USAGE}");
         eprintln!(
