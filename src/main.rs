@@ -1,3 +1,4 @@
+mod acerca;
 mod contabilidad;
 mod export;
 mod movements;
@@ -11772,6 +11773,8 @@ fn main() {
         && args[2] == "por-vencimiento"
     {
         emitir_documentos_por_vencimiento(&args)
+    } else if args.len() == 3 && args[1] == "acerca" {
+        acerca::mostrar(Path::new(&args[2]), io::stdout().lock())
     } else if args.len() == 3 && args[1] == "inventory" {
         inventory(Path::new(&args[2]), &mut io::stdout().lock())
     } else if args.len() == 3 && args[1] == "export-raw" {
