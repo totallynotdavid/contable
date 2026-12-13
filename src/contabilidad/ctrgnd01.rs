@@ -460,6 +460,15 @@ fn write(records: &Records, mut out: impl Write) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn serialize_rows(rows: &[Vec<String>]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(headers())?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    Ok(writer.into_inner()?)
+}
+
 pub fn inicializar(out: impl Write) -> Result<(), Box<dyn Error>> {
     write(&Records::new(), out)
 }
@@ -723,6 +732,43 @@ pub fn registrar(
     writeln!(out, "{}", states_out.display())?;
     writeln!(out, "{}", records_out.display())?;
     Ok(())
+}
+
+pub fn eliminar_comprobante(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    records: &Path,
+    subjournal: &str,
+    voucher: &str,
+    journal_out: &Path,
+    states_out: &Path,
+    records_out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if subjournal.is_empty() || voucher.is_empty() {
+        return Err("subjournal and voucher are required".into());
+    }
+
+    let mut rows = read_rows(records)?;
+    let initial_len = rows.len();
+    let record_subjournal = field("ND_CSUBDIA");
+    let record_voucher = field("ND_CCOMPRO");
+    rows.retain(|row| row[record_subjournal] != subjournal || row[record_voucher] != voucher);
+    if rows.len() == initial_len {
+        return Err("non-domiciled purchase record not found for voucher".into());
+    }
+
+    let (journal_bytes, states_bytes) =
+        comprobantes::preparar_eliminacion(periods, states, journal, subjournal, voucher)?;
+    let records_bytes = serialize_rows(&rows)?;
+    comprobantes::write_new_files(
+        &[
+            (journal_out, &journal_bytes),
+            (states_out, &states_bytes),
+            (records_out, &records_bytes),
+        ],
+        &[periods, states, journal, records],
+    )
 }
 
 fn validate_catalog_row(
