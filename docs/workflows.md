@@ -1042,7 +1042,8 @@ cash-purchase rows and leaves provision rows unchanged. Without the flag,
 CTREGC27 includes all cash-purchase document types as in its earlier contract.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
-The Format 8.1 column selection from manual §7.7.1 p.311 remains unimplemented.
+Configure the Format 8.1 column selector with `formato-8-1` as described in the
+purchase-register workflow below.
 Replace `IGV_RATE` with the rate
 configured for the company.
 
@@ -2142,7 +2143,11 @@ does not establish them. Acceptance by the PDB importer remains unverified.
 Emit a partial, readable §7.7.4.1 purchase-register workpaper with CTREGC23:
 
 ```sh
-contable ctregc23 purchases-final.csv 2025-01 MN 1 > purchase-book.csv
+contable ctcomp01 inicializar formato-8-1 > purchase-book-format81.csv
+contable ctcomp01 configurar-formato-8-1 purchase-book-format81.csv \
+  S S S S S S S N S > purchase-book-format81-selected.csv
+contable ctregc23 purchases-final.csv 2025-01 MN 1 \
+  --format81 purchase-book-format81-selected.csv > purchase-book.csv
 typst compile --root . --input data=purchase-book.csv \
   reports/ctregc23.typ purchase-book.pdf
 ```
@@ -2153,6 +2158,17 @@ provider, `5` subjournal and voucher without a break, or `6` subjournal and
 document date with a subjournal break. The CSV includes a total row for the
 stored bases and tax amounts. Orders 1 and 6 mark each subjournal group start;
 Typst renders that marker as a group label rather than a legacy page break.
+
+The Format 8.1 settings file has one row with the nine recovered flags:
+`BASCOL1,BASCOL2,BASCOL3,ISC,OTROST,CPAGOND,DETRAC,RETIR15,ICBPER`. Each value
+is `S` or `N`, and at least one `BASCOL` flag must be `S`. The initializer uses
+the recovered defaults. The command above enables `ICBPER`; CTREGC23 uses the
+flags to hide or show the available ISC, other-tax, external-document,
+detraction, and ICBPER columns. The archive stores one taxable base, so the
+three selected `BASCOL` flags still print one aggregate base. `CPAGOND` uses
+the external service-document field, which starts blank and can be filled with
+CTREGC22. The archive has no separate `RETIR15` amount; the Typst report marks
+that selected field as unavailable.
 
 This is a partial review report, not the official SUNAT book. CTREGC27 does not
 preserve the complete reference-document identity, separate all taxable,

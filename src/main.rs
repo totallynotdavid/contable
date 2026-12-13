@@ -4710,6 +4710,13 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 .collect();
             ctcomp01::configurar(Path::new(&args[3]), &fields, io::stdout().lock())
         }
+        (Some(command), 13) if command == "configurar-formato-8-1" => {
+            let fields: Vec<_> = args[4..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcomp01::configurar_formato81(Path::new(&args[3]), &fields, io::stdout().lock())
+        }
         (Some(command), 13) if command == "validar" => ctcomp01::validar(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -4773,7 +4780,7 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|subdiarios-contado|cuentas-contado|documentos-contado|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-proveedor-tasa-igv SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-percepcion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | importar-anexo-referencia SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE REFERENCE_ANNEX_TYPE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS [CASH_PURCHASE_SUBJOURNALS [CASH_PURCHASE_ACCOUNTS [CASH_PURCHASE_DOCUMENT_TYPES]]]";
+const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|subdiarios-contado|cuentas-contado|documentos-contado|parametros|gastos-inafectos|otros-impuestos|formato-8-1 | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-proveedor-tasa-igv SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-percepcion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | importar-anexo-referencia SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE REFERENCE_ANNEX_TYPE | configurar-formato-8-1 COLUMNS.csv BASCOL1_VALUE BASCOL2_VALUE BASCOL3_VALUE ISC_VALUE OTROST_VALUE CPAGOND_VALUE DETRAC_VALUE RETIR15_VALUE ICBPER_VALUE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS [CASH_PURCHASE_SUBJOURNALS [CASH_PURCHASE_ACCOUNTS [CASH_PURCHASE_DOCUMENT_TYPES]]]";
 
 fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcond01;
@@ -5486,7 +5493,8 @@ const CTPDB02_USAGE: &str = concat!(
     "       contable ctpdb02 buscar SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC RUC_OR_ID",
 );
 const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n       contable ctpdb04 exportar RATES.csv YYYY-MM COMPANY_RUC OUTPUT_DIR";
-const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
+const CTREGC23_USAGE: &str =
+    "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6) [--format81 COLUMNS.csv]";
 const CTREGC35_USAGE: &str = "contable ctregc35 ARCHIVE.csv YYYY-MM MN|US ORDER(1-5)";
 const CTREGC10_USAGE: &str = "contable ctregc10 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS PROJECT_START|- PROJECT_END|- CENTER_START|- CENTER_END|- MONTH_START(YYYY-MM) MONTH_END(YYYY-MM) ES|EN";
 const CTGYP15B_USAGE: &str = "contable ctgyp15b PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS ANNEXES INITIAL_MONTH(YYYY-MM) MN|US DELEGATION [COST_CENTERS.csv|- DOCUMENT_TYPES.csv|-]";
@@ -11815,6 +11823,15 @@ fn main() {
             &args[3].to_string_lossy(),
             &args[4].to_string_lossy(),
             &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctregc23" && args[6] == "--format81" {
+        contabilidad::ctregc23::emitir_con_formato81(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[7]),
             io::stdout().lock(),
         )
     } else if args.len() == 6 && args[1] == "ctregc35" {

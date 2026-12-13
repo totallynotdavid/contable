@@ -10,6 +10,11 @@ use std::{
     path::Path,
 };
 
+pub const FORMATO81_COLUMNAS: [&str; 9] = [
+    "BASCOL1", "BASCOL2", "BASCOL3", "ISC", "OTROST", "CPAGOND", "DETRAC", "RETIR15", "ICBPER",
+];
+const FORMATO81_DEFAULTS: [&str; 9] = ["S", "S", "S", "S", "S", "S", "S", "N", "N"];
+
 #[derive(Clone, Copy)]
 enum Catalogo {
     Cuentas,
@@ -21,6 +26,7 @@ enum Catalogo {
     Parametros,
     Inafectos,
     OtrosImpuestos,
+    Formato81,
 }
 
 impl Catalogo {
@@ -35,7 +41,8 @@ impl Catalogo {
             "parametros" => Ok(Self::Parametros),
             "gastos-inafectos" => Ok(Self::Inafectos),
             "otros-impuestos" => Ok(Self::OtrosImpuestos),
-            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, cuentas-contado, documentos-contado, parametros, gastos-inafectos, or otros-impuestos".into()),
+            "formato-8-1" => Ok(Self::Formato81),
+            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, cuentas-contado, documentos-contado, parametros, gastos-inafectos, otros-impuestos, or formato-8-1".into()),
         }
     }
 
@@ -67,12 +74,17 @@ impl Catalogo {
                 "reference_annex_type",
             ],
             Self::Inafectos | Self::OtrosImpuestos => &["account"],
+            Self::Formato81 => &[
+                "BASCOL1", "BASCOL2", "BASCOL3", "ISC", "OTROST", "CPAGOND", "DETRAC", "RETIR15",
+                "ICBPER",
+            ],
         }
     }
 
     fn key(self) -> Option<usize> {
         match self {
             Self::Parametros => None,
+            Self::Formato81 => None,
             _ => Some(0),
         }
     }
@@ -88,6 +100,7 @@ impl Catalogo {
             Self::Parametros => "purchase settings",
             Self::Inafectos => "unaffected expense accounts",
             Self::OtrosImpuestos => "other-tax accounts",
+            Self::Formato81 => "Format 8.1 columns",
         }
     }
 }
@@ -195,6 +208,21 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
         Catalogo::Inafectos | Catalogo::OtrosImpuestos => {
             validate_account_code(&fields[0], row)?;
         }
+        Catalogo::Formato81 => {
+            for (index, field) in fields.iter().enumerate() {
+                if !matches!(field.as_str(), "S" | "N") {
+                    return Err(
+                        format!("row {row}: {} must be S or N", kind.headers()[index]).into(),
+                    );
+                }
+            }
+            if fields[..3].iter().all(|field| field == "N") {
+                return Err(format!(
+                    "row {row}: at least one of BASCOL1, BASCOL2, or BASCOL3 must be S"
+                )
+                .into());
+            }
+        }
     }
     Ok(())
 }
@@ -289,8 +317,8 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
         }
         rows.push(fields);
     }
-    if matches!(kind, Catalogo::Parametros) && rows.len() > 1 {
-        return Err("purchase settings CSV must have at most one row".into());
+    if matches!(kind, Catalogo::Parametros | Catalogo::Formato81) && rows.len() > 1 {
+        return Err(format!("{} CSV must have at most one row", kind.name()).into());
     }
     Ok(rows)
 }
@@ -307,7 +335,17 @@ fn write(kind: Catalogo, rows: &[Vec<String>], out: impl Write) -> Result<(), Bo
 
 pub fn inicializar(catalog: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     let kind = Catalogo::parse(catalog)?;
+    if matches!(kind, Catalogo::Formato81) {
+        let defaults = FORMATO81_DEFAULTS.map(str::to_owned);
+        return write(kind, &[defaults.to_vec()], out);
+    }
     write(kind, &[], out)
+}
+
+pub fn leer_formato81(path: &Path) -> Result<[bool; 9], Box<dyn Error>> {
+    let rows = read(Catalogo::Formato81, path)?;
+    let row = rows.first().ok_or("Format 8.1 settings CSV has no row")?;
+    Ok(std::array::from_fn(|index| row[index] == "S"))
 }
 
 pub fn listar(
@@ -345,8 +383,8 @@ pub fn agregar(
         if rows.iter().any(|row| row[key_column] == key.as_str()) {
             return Err(format!("duplicate key {key}").into());
         }
-    } else if !rows.is_empty() {
-        return Err("purchase settings already exist; use configurar".into());
+    } else {
+        return Err(format!("{} uses its configure command", kind.name()).into());
     }
     rows.push(fields.to_vec());
     write(kind, &rows, out)
@@ -360,7 +398,9 @@ pub fn modificar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let kind = Catalogo::parse(catalog)?;
-    let key_column = kind.key().ok_or("purchase settings use configurar")?;
+    let key_column = kind
+        .key()
+        .ok_or_else(|| format!("{} uses its configure command", kind.name()))?;
     validate_row(kind, fields, 2)?;
     let mut rows = read(kind, path)?;
     let index = rows
@@ -385,7 +425,9 @@ pub fn eliminar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let kind = Catalogo::parse(catalog)?;
-    let key_column = kind.key().ok_or("purchase settings cannot be deleted")?;
+    let key_column = kind
+        .key()
+        .ok_or_else(|| format!("{} cannot be deleted", kind.name()))?;
     let mut rows = read(kind, path)?;
     let index = rows
         .iter()
@@ -421,6 +463,17 @@ pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(),
     rows.clear();
     rows.push(fields);
     write(kind, &rows, out)
+}
+
+pub fn configurar_formato81(
+    path: &Path,
+    fields: &[String],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = Catalogo::Formato81;
+    validate_row(kind, fields, 2)?;
+    read(kind, path)?;
+    write(kind, &[fields.to_vec()], out)
 }
 
 pub fn importar_detraccion(
