@@ -168,7 +168,7 @@ pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn 
     Ok(())
 }
 
-pub fn generar(
+pub fn generar_con_subdiarios_contado(
     purchase_accounts_path: &Path,
     purchase_documents_path: &Path,
     purchase_subjournals_path: &Path,
@@ -187,6 +187,7 @@ pub fn generar(
     rates_path: Option<&Path>,
     general_tables_path: Option<&Path>,
     other_tax_accounts_path: Option<&Path>,
+    cash_purchase_subjournals_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let general_table_codes = general_tables_path
@@ -197,6 +198,9 @@ pub fn generar(
     let purchase_accounts = read_catalog(purchase_accounts_path, &PURCHASE_ACCOUNTS)?;
     let purchase_documents = read_catalog(purchase_documents_path, &PURCHASE_DOCUMENTS)?;
     let purchase_subjournals = read_catalog(purchase_subjournals_path, &PURCHASE_SUBJOURNALS)?;
+    let cash_purchase_subjournals = cash_purchase_subjournals_path
+        .map(read_cash_purchase_subjournals)
+        .transpose()?;
     let unaffected_accounts = read_catalog(unaffected_accounts_path, &["account"])?;
     let other_tax_accounts = other_tax_accounts_path
         .map(|path| read_catalog(path, &["account"]))
@@ -233,6 +237,12 @@ pub fn generar(
         .iter()
         .find(|row| row[0] == *subjournal)
         .ok_or_else(|| format!("subjournal {subjournal} is not configured for purchases"))?;
+    if cash_purchase_subjournals
+        .as_ref()
+        .is_some_and(|subjournals| !subjournals.contains(subjournal))
+    {
+        return Err(format!("subjournal {subjournal} is not configured for cash purchases").into());
+    }
     if configured_subjournal[1].is_empty() {
         return Err(format!("subjournal {subjournal} has no purchase-register column").into());
     }
@@ -1246,6 +1256,23 @@ fn read_catalog(path: &Path, expected: &[&str]) -> Result<Vec<Vec<String>>, Box<
         );
     }
     Ok(rows)
+}
+
+fn read_cash_purchase_subjournals(path: &Path) -> Result<HashSet<String>, Box<dyn Error>> {
+    let rows = read_catalog(path, &["subjournal"])?;
+    unique_key(&rows, "cash-purchase subjournals")?;
+    let mut subjournals = HashSet::new();
+    for (index, row) in rows.iter().enumerate() {
+        if row[0].len() > 2 || !row[0].bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+            return Err(format!(
+                "cash-purchase subjournals row {} has an invalid code",
+                index + 2
+            )
+            .into());
+        }
+        subjournals.insert(row[0].clone());
+    }
+    Ok(subjournals)
 }
 
 fn read_cash_purchase_header(path: &Path) -> Result<(Row, bool), Box<dyn Error>> {
