@@ -1092,14 +1092,16 @@ imported, and exact grouping and output parity remain unverified.
 [ctutil50.rs](../src/contabilidad/ctutil50.rs) audits normalized account
 references from the thirteen parameter groups named by the recovered CTUTIL50
 form against the shared CTUTIL22 equivalence map. It emits only references
-without mappings for [ctutil50.typ](../reports/ctutil50.typ). The supplied
-materials do not recover all thirteen table schemas or prove their account
-field mappings. Its `actualizar` command emits complete, keyed source/target
-account updates for normalized references and fails if any mapping is missing.
-Its `aplicar-csv` command applies one group's updates to a normalized CSV when
-the caller supplies the key column and the update field matches a CSV column.
-The command writes a new CSV to standard output and does not modify input
-files. It does not infer the legacy table or field mapping.
+without mappings for [ctutil50.typ](../reports/ctutil50.typ). Its `extraer-csv`
+command reads named account fields from a normalized CSV into that reference
+schema. The supplied materials do not recover all thirteen table schemas or
+prove their account field mappings. Its `actualizar` command emits complete,
+keyed source/target account updates for normalized references and fails if any
+mapping is missing. Its `aplicar-csv` command applies one group's updates to a
+normalized CSV when the caller supplies the key column and the update field
+matches a CSV column. The command writes a new CSV to standard output and does
+not modify input files. These commands do not infer the legacy table or field
+mapping.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.
