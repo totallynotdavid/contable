@@ -982,8 +982,8 @@ and ignores deleted CTG rows.
 The tax-account importer reads active Table 53 keys `IGV` and `ISC` from the
 same columns, uses the first eight description characters as each account code,
 and preserves the other settings. `ISC` may be blank. It rejects duplicate
-active keys, missing keys, and invalid account codes. The cash-
-purchase importer reads active Table 59 key `CTAIGV`, uses the first eight
+active keys, missing keys, and invalid account codes. The cash-purchase importer
+reads active Table 59 key `CTAIGV`, uses the first eight
 description characters as the account code, and preserves the other settings.
 It rejects duplicate active keys and missing or invalid account codes.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
