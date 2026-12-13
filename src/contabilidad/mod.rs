@@ -236,6 +236,7 @@ pub mod ctregv20;
 pub mod ctregv21;
 pub mod ctregv33;
 pub mod cttabl03;
+pub mod ctutil05;
 pub mod ctutil22;
 pub mod ctutil30;
 pub mod ctutil50;

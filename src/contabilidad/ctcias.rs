@@ -16,7 +16,7 @@ const HEADERS: [&str; 12] = [
     "migrate_annexes",
 ];
 
-type Row = Vec<String>;
+pub(crate) type Row = Vec<String>;
 
 fn normalize_empty_fields(row: &mut Row) {
     for index in [4, 10] {
@@ -89,7 +89,7 @@ fn validate(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn valid_year(value: &str) -> bool {
+pub(crate) fn valid_year(value: &str) -> bool {
     value.len() == 4
         && value.bytes().all(|byte| byte.is_ascii_digit())
         && value
@@ -108,7 +108,7 @@ fn valid_period(value: &str) -> bool {
             .is_ok_and(|month| (1..=12).contains(&month))
 }
 
-fn read(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
+pub(crate) fn read(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
     let mut reader = ReaderBuilder::new().trim(csv::Trim::All).from_path(path)?;
     if reader.headers()?.iter().ne(HEADERS) {
         return Err(format!("company columns must be {}", HEADERS.join(",")).into());
@@ -143,7 +143,7 @@ fn validate_sources(rows: &[Row]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn validate_account_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validate_account_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut seen = HashSet::new();
@@ -174,7 +174,7 @@ fn validate_account_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn validate_general_table(data: &[u8]) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validate_general_table(data: &[u8]) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
@@ -203,7 +203,7 @@ fn validate_general_table(data: &[u8]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn company_row<'a>(rows: &'a [Row], code: &str) -> Result<&'a Row, Box<dyn Error>> {
+pub(crate) fn company_row<'a>(rows: &'a [Row], code: &str) -> Result<&'a Row, Box<dyn Error>> {
     rows.iter()
         .find(|row| row[0] == code)
         .ok_or_else(|| format!("company {code} was not found").into())
@@ -224,7 +224,7 @@ fn shared_owner(rows: &[Row], code: &str) -> Result<String, Box<dyn Error>> {
     }
 }
 
-fn write(rows: &[Row], mut out: impl Write) -> Result<(), Box<dyn Error>> {
+pub(crate) fn write(rows: &[Row], mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = Writer::from_writer(&mut out);
     writer.write_record(HEADERS)?;
     for row in rows {
@@ -300,10 +300,19 @@ pub fn nuevo_ejercicio(
     exercise: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let mut rows = read(path)?;
+    set_exercise(&mut rows, code, exercise)?;
+    write(&rows, out)
+}
+
+pub(crate) fn set_exercise(
+    rows: &mut [Row],
+    code: &str,
+    exercise: &str,
+) -> Result<(), Box<dyn Error>> {
     if !valid_year(exercise) {
         return Err("exercise must be a four-digit year".into());
     }
-    let mut rows = read(path)?;
     let row = rows
         .iter_mut()
         .find(|row| row[0] == code)
@@ -312,7 +321,7 @@ pub fn nuevo_ejercicio(
         return Err("new exercise must be later than the current exercise".into());
     }
     row[2] = exercise.to_owned();
-    write(&rows, out)
+    Ok(())
 }
 
 pub fn preparar_plan(
@@ -488,7 +497,7 @@ pub fn migrar_tabla_general(
     Ok(())
 }
 
-fn dataset_location(
+pub(crate) fn dataset_location(
     rows: &[Row],
     code: &str,
     dataset: &str,
@@ -503,9 +512,16 @@ fn dataset_location(
         "general-tables" => "CTG.csv",
         "closing-rules" => "closing.csv",
         "cost-center-transfers" => "transferencias.csv",
+        "bank-accounts" => "bank-accounts.csv",
         _ => return Err(format!("unsupported company dataset {dataset}").into()),
     };
     let company = company_row(rows, code)?;
+    if dataset != "annexes" {
+        let exercise_path = data_root.join(code).join(&company[2]);
+        if exercise_path.is_dir() {
+            return Ok((code.to_owned(), exercise_path.join(filename)));
+        }
+    }
     let owner = if company[9] == "shared" {
         shared_owner(rows, code)?
     } else {
@@ -529,6 +545,7 @@ pub fn rutas(
         "general-tables",
         "closing-rules",
         "cost-center-transfers",
+        "bank-accounts",
     ] {
         let (owner, path) = dataset_location(&rows, code, dataset, data_root)?;
         let path = path
