@@ -4125,6 +4125,7 @@ Print a custom cheque-voucher layout for an inclusive cheque range:
 ```sh
 contable ctcheq05 PCH01.csv bank-accounts.csv journal.csv annexes.csv \
   accounts.csv cheque-format.csv 011 000001 000010 12 > custom-cheques.csv
+contable ctcheq05 texto custom-cheques.csv > custom-cheques.txt
 typst compile --root / \
   --input data=custom-cheques.csv \
   reports/ctcheq05.typ custom-cheques.pdf
@@ -4136,8 +4137,10 @@ positions supported cheque, voucher, account, annex, and detail values using
 the format row and column fields. Set printer density to 10, 12, 15, or 20
 characters per inch; it defaults to 12. The CSV includes source text lines and
 lists visible controls whose values are not recovered. The Typst output marks
-parity partial. Amount-in-words, company name, exchange conversion, printer
-control sequences, and exact layout behavior remain unverified. See
+parity partial. `ctcheq05 texto` writes the positioned `line_text` rows as
+UTF-8 plain text, one line per row; keep the CSV for its partial-parity and
+unmapped-control metadata. Amount-in-words, company name, exchange conversion,
+printer control sequences, and exact layout behavior remain unverified. See
 [ctcheq05.rs](../src/contabilidad/ctcheq05.rs) and
 [ctcheq05.typ](../reports/ctcheq05.typ).
 

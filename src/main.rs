@@ -6781,7 +6781,7 @@ const TABLAS_GENERALES_CABECERAS_USAGE: &str = "contable tablas-generales cabece
 const TABLAS_GENERALES_USAGE: &str = "contable tablas-generales emitir CTG.csv [TABLE_CODE|-] | listar CTG.csv [TABLE_CODE|-] | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 const CTCHEQ10_USAGE: &str = "contable ctcheq10 PCH_CSV BANK_ACCOUNTS BANK_ACCOUNT";
 const CTCHEQ04_USAGE: &str = "contable ctcheq04 importar FORMATC.csv | listar FORMAT.csv [QUERY] | consultar FORMAT.csv CONTROL | agregar FORMAT.csv CONTROL ROW COLUMN VALUE_TYPE DISPLAY_FORMAT WIDTH FIELD_STATE FIELD_KIND LABEL | modificar FORMAT.csv CONTROL FIELD VALUE | eliminar FORMAT.csv CONTROL";
-const CTCHEQ05_USAGE: &str = "contable ctcheq05 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES ACCOUNTS CHEQUE_FORMAT BANK_ACCOUNT CHEQUE_START CHEQUE_END [10|12|15|20_CPI]";
+const CTCHEQ05_USAGE: &str = "contable ctcheq05 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES ACCOUNTS CHEQUE_FORMAT BANK_ACCOUNT CHEQUE_START CHEQUE_END [10|12|15|20_CPI] | contable ctcheq05 texto CTCHEQ05.csv";
 const CTCHEQ06_USAGE: &str =
     "contable ctcheq06 PCH_CSV BANK_ACCOUNTS JOURNAL ANNEXES BANK_ACCOUNT CHEQUE_START CHEQUE_END";
 const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RECEIPT CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS MOVEMENTS DETAILS SUBJOURNALS BANK_SUBJOURNALS DOCUMENT_TYPES RATES | contable comprobantes bancos movimientos inicializar|importar|agregar|modificar|eliminar|consultar ... | contable comprobantes bancos detalles inicializar|importar|aplicar-equivalencias|agregar|modificar|eliminar|consultar ...";
@@ -11123,6 +11123,8 @@ fn main() {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "ctcheq05" && args[2] == "texto" {
+        contabilidad::ctcheq05::emit_text(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 11 || args.len() == 12) && args[1] == "ctcheq05" {
         let characters_per_inch = args
             .get(11)
