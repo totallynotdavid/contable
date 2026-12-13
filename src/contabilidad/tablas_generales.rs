@@ -30,6 +30,26 @@ impl CodeCatalog {
             .and_then(|entries| entries.get(code))
             .map(String::as_str)
     }
+
+    pub(crate) fn table_29_rate(&self, code: &str) -> Result<String, Box<dyn Error>> {
+        let description = self
+            .description("29", code)
+            .ok_or_else(|| format!("unknown Table 29 tax rate {code}"))?;
+        let rate: String = description.chars().skip(55).take(5).collect();
+        let rate = rate.trim();
+        if rate.is_empty() {
+            return Err(format!(
+                "Table 29 code {code} has no rate in TDESCRI characters 56–60; supply account_tax_rate"
+            )
+            .into());
+        }
+        crate::contabilidad::tipo_cambio::rate_units(rate).map_err(|_| {
+            Box::<dyn Error>::from(format!(
+                "Table 29 code {code} has an invalid rate in TDESCRI characters 56–60"
+            ))
+        })?;
+        Ok(rate.to_owned())
+    }
 }
 
 pub(crate) fn load_code_catalog(data: &[u8]) -> Result<CodeCatalog, Box<dyn Error>> {

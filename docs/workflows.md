@@ -954,8 +954,8 @@ the registered voucher.
 The detail file can contain one or more element-7 sales accounts:
 
 ```csv
-account,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo
-701001,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Venta enero
+account,amount,annex,cost_center,area,due_date,reference_annex,document_type,document_number,document_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,payment_method,account_tax_rate_type,memo,account_tax_rate,account_tax_base
+701001,100.00,-,-,-,-,-,-,-,-,-,-,-,-,-,Venta enero,-,-
 ```
 
 Dates use `YYYY-MM-DD`; use `-` for an empty optional field. `voucher` may be
@@ -997,11 +997,20 @@ in the header runs before the generator writes them.
 
 When a chart account has a tax-rate setting, provide its selected
 `account_tax_rate_type` in Table 28 for setting `1` or Table 29 for setting
-`2`. The generator checks detail codes against that table and checks a nonblank
-header `tax_rate_type` against either table. The general-table catalog is
-optional when no tax-rate codes are supplied. These codes do not determine the
-separate IGV or ISC calculation rates; those still come from the sales rate
-CSVs.
+`2`. Append `account_tax_rate,account_tax_base` after `memo` to store the
+movement's rate and base. Table 29 supplies an omitted rate from TDESCRI
+characters 56–60; Table 28 needs an explicit rate because its storage format is
+unspecified. A selected rate code requires a base amount. The header's
+`tax_rate` and `tax_base` supply values for generated rows whose accounts have
+a tax-rate setting. `preparar-journal` adds the generic `tax_rate` and
+`tax_base` columns used by the generated journal. Contable stores these values
+without calculating detraccion or perception amounts. The manual describes
+these fields on the sales movement form but does not specify the base formula;
+provide the base explicitly for each detail row until a populated legacy
+comparison establishes that behavior. A supplied rate is not compared with
+the catalog value. The general-table catalog is optional when no tax-rate codes
+are supplied. These codes do not determine the separate IGV or ISC calculation
+rates; those still come from the sales rate CSVs.
 
 This is partial parity. The manual shows the total as sale value plus discount,
 but does not state a discount sign convention; this implementation accepts a
