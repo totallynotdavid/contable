@@ -35,6 +35,15 @@ pub(crate) fn load_items(path: &Path) -> Result<Vec<Item>, Box<dyn Error>> {
     Ok(read_items(&fs::read(path)?)?.into_values().collect())
 }
 
+pub(crate) fn validate_template(data: &[u8], accounts_data: &[u8]) -> Result<(), Box<dyn Error>> {
+    let accounts = load_accounts(accounts_data)?;
+    let items = read_items(data)?;
+    for item in items.values() {
+        validate_item(item, &accounts)?;
+    }
+    Ok(())
+}
+
 pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
     write_items(&Items::new(), out)
 }
