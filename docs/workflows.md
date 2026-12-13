@@ -1712,8 +1712,11 @@ import references:
 
 ```csv
 customs_declaration,liquidation_type,liquidation_destination,purchase_order,shipment,liquidation_memo
-DUA-0001,01,ALMACEN,OC-0001,EMB-0001,Importación de repuestos
+DUA-0001,01,,OC-0001,EMB-0001,Importación de repuestos
 ```
+
+Replace `01` with an active Table 86 key from the general-table export. Pass
+`-` in the optional rates position when the voucher does not use conversion.
 
 Prepare the journal with columns for those source references, then generate the
 voucher through the shared purchase accounting rules:
@@ -1729,11 +1732,14 @@ contable ctmovi36 generar purchase-accounts.csv purchase-documents.csv \
 
 `purchase-header.csv` and `purchase-details.csv` use the §5.3 formats. The
 import file has exactly the six columns shown above and one row. Liquidation
-type, purchase order, and shipment are required. Customs declaration,
-destination, and liquidation memo are preserved when supplied. Generated rows
-also retain the invoice fields from the common purchase header. The shared
-generator validates account, provider, document, currency, tax, conversion,
-and voucher balance rules.
+type, purchase order, and shipment are required. Supply the general-table
+export with active Table 86 rows. The liquidation type must exist there.
+Contable fills `liquidation_destination` from that row's description; a
+supplied description must match. Customs declaration and liquidation memo are
+preserved when supplied. Generated rows retain the invoice fields from the
+common purchase header. The shared generator validates
+account, provider, document, currency, tax, conversion, and voucher balance
+rules.
 
 This is partial coverage. The command consumes normalized CSV and does not
 read ALMOVC, ALIMPCI, or ALIMPDI DBFs. The recovered form does not establish
