@@ -1,4 +1,7 @@
-use crate::contabilidad::{anexos, comprobantes};
+use crate::{
+    contabilidad::{anexos, comprobantes},
+    vouchers::deleted,
+};
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
@@ -527,6 +530,7 @@ pub fn validar(
     documents_path: &Path,
     subjournals_path: &Path,
     currencies_path: &Path,
+    igv_documents_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let documents = load_codes(documents_path, "document_type", &["document_type", "side"])?;
@@ -536,6 +540,7 @@ pub fn validar(
         "currency",
         &["currency", "description", "account"],
     )?;
+    let igv_documents = igv_documents_path.map(read_igv_documents).transpose()?;
     let records = read(path)?;
     for (index, row) in records.values().enumerate() {
         let line = index + 2;
@@ -555,8 +560,125 @@ pub fn validar(
         if !reference_currency.is_empty() && !currencies.contains(reference_currency) {
             return Err(format!("row {line}: reference currency is not configured").into());
         }
+        validate_igv_document(row, igv_documents.as_ref())
+            .map_err(|error| format!("row {line}: {error}"))?;
     }
     write(&records, out)
+}
+
+pub fn importar_documentos_igv(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("general-table CSV has empty or duplicate columns".into());
+    }
+    let index = |preferred: &str, legacy: &str| {
+        headers
+            .iter()
+            .position(|header| header == preferred)
+            .or_else(|| headers.iter().position(|header| header == legacy))
+            .ok_or_else(|| {
+                format!("general-table CSV requires {preferred} (or legacy column {legacy})")
+            })
+    };
+    let is_deleted = headers.iter().position(|header| header == "_deleted");
+    let table = index("table", "TCOD")?;
+    let code = index("code", "TCLAVE")?;
+    let description = index("name", "TDESCRI")?;
+    let mut documents = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {line}: general-table row has the wrong number of columns").into(),
+            );
+        }
+        if let Some(index) = is_deleted
+            && deleted(&row[index])?
+        {
+            continue;
+        }
+        if row.get(table).is_none_or(|value| value.trim() != "06") {
+            continue;
+        }
+        let name = row.get(description).unwrap_or_default();
+        if name.chars().skip(58).take(2).collect::<String>() != "46" {
+            continue;
+        }
+        let code = row.get(code).unwrap_or_default().trim_end();
+        if code.is_empty() || code.chars().count() > 4 {
+            return Err(format!(
+                "row {line}: eligible IGV document code must contain 1 to 4 characters"
+            )
+            .into());
+        }
+        if documents
+            .insert(code.to_owned(), name.trim_end().to_owned())
+            .is_some()
+        {
+            return Err(format!("row {line}: duplicate eligible IGV document {code}").into());
+        }
+    }
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["document_type", "description"])?;
+    for (code, description) in documents {
+        writer.write_record([code, description])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn read_igv_documents(path: &Path) -> Result<HashSet<String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader
+        .headers()?
+        .iter()
+        .ne(["document_type", "description"])
+    {
+        return Err("IGV payment document columns must be document_type,description".into());
+    }
+    let mut documents = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let line = index + 2;
+        if record.len() != 2
+            || record[0].trim().is_empty()
+            || record[0].chars().count() > 4
+            || record[1].trim().is_empty()
+            || record[1].chars().skip(58).take(2).collect::<String>() != "46"
+        {
+            return Err(format!("row {line}: invalid IGV payment document").into());
+        }
+        if !documents.insert(record[0].to_owned()) {
+            return Err(
+                format!("row {line}: duplicate IGV payment document {}", &record[0]).into(),
+            );
+        }
+    }
+    Ok(documents)
+}
+
+fn validate_igv_document(
+    row: &[String],
+    documents: Option<&HashSet<String>>,
+) -> Result<(), Box<dyn Error>> {
+    let document = &row[field("ND_DCBPIGV")];
+    if document.is_empty() {
+        return Ok(());
+    }
+    let documents = documents
+        .ok_or("ND_DCBPIGV is populated; provide the Table 06 IGV payment document catalog")?;
+    if !documents.contains(document) {
+        return Err(
+            format!("ND_DCBPIGV {document} is not a configured IGV payment document").into(),
+        );
+    }
+    Ok(())
 }
 
 fn load_codes(
@@ -631,6 +753,7 @@ pub fn registrar(
     documents: &Path,
     currencies: &Path,
     records_out: &Path,
+    igv_documents: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut existing = read(records)?;
@@ -639,7 +762,14 @@ pub fn registrar(
     if existing.contains_key(&record_key) {
         return Err("non-domiciled purchase record already exists".into());
     }
-    validate_catalog_row(&row, documents, subjournals, currencies)?;
+    let igv_document_codes = igv_documents.map(read_igv_documents).transpose()?;
+    validate_catalog_row(
+        &row,
+        documents,
+        subjournals,
+        currencies,
+        igv_document_codes.as_ref(),
+    )?;
     anexos::validar_perfil_proveedor(
         annexes,
         &row[field("ND_AVANEXO")],
@@ -666,6 +796,7 @@ pub fn registrar(
     input_paths.extend(cost_centers);
     input_paths.push(annexes);
     input_paths.extend(document_types);
+    input_paths.extend(igv_documents);
     for (index, path) in final_paths.iter().enumerate() {
         if path.exists() {
             return Err(format!("output already exists: {}", path.display()).into());
@@ -776,6 +907,7 @@ fn validate_catalog_row(
     documents: &Path,
     subjournals: &Path,
     currencies: &Path,
+    igv_documents: Option<&HashSet<String>>,
 ) -> Result<(), Box<dyn Error>> {
     let documents = load_codes(documents, "document_type", &["document_type", "side"])?;
     let subjournals = load_codes(subjournals, "subjournal", &["subjournal"])?;
@@ -794,6 +926,7 @@ fn validate_catalog_row(
     if !reference_currency.is_empty() && !currencies.contains(reference_currency) {
         return Err("reference currency is not configured".into());
     }
+    validate_igv_document(row, igv_documents)?;
     Ok(())
 }
 

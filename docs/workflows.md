@@ -1038,11 +1038,24 @@ the manual. The input uses ISO `YYYY-MM-DD` dates and decimal points.
 Prepare the balanced accounting lines in the standard voucher template. Then
 register both together:
 
+For the optional IGV payment document, derive the eligible Table 06 list from
+the `table,code,name` export produced by `tablas-generales emitir`:
+
+```sh
+contable ctrgnd01 documentos-igv general-tables.csv > igv-payment-documents.csv
+```
+
+The command includes active Table 06 rows whose `TDESCRI` characters 59 and 60
+are `46`. Pass this list to `validar` and `registrar` when `ND_DCBPIGV` is
+populated. The field remains optional. A raw exported CTG CSV with
+`_deleted,TCOD,TCLAVE,TDESCRI` columns is also accepted.
+
 ```sh
 contable ctrgnd01 registrar periods.csv states.csv journal.csv voucher.csv \
   accounts.csv subjournals.csv cost-centers.csv annexes.csv document-types.csv \
   non-domiciled-documents.csv reference-currencies.csv CTGND.csv \
-  purchase-entry.csv journal-next.csv states-next.csv CTGND-next.csv
+  purchase-entry.csv journal-next.csv states-next.csv CTGND-next.csv \
+  igv-payment-documents.csv
 ```
 
 Use `-` for an optional cost-center or document-type catalog. `ANNEXES.csv` is
@@ -1057,7 +1070,8 @@ configured non-domiciled document, subjournal, and reference currency, and
 delegates account and balance checks to the shared voucher registrar. All
 three outputs must be new paths; the source files stay unchanged.
 `ctrgnd01 validar` checks an existing CTGND file against the parameter
-catalogs. `listar` and `consultar` select the stored rows.
+catalogs and, when supplied, the eligible Table 06 IGV payment documents.
+`listar` and `consultar` select the stored rows.
 
 Inspect the resulting account lines with:
 
