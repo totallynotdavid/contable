@@ -389,6 +389,23 @@ pub fn importar_detraccion(
     write(Catalogo::Parametros, &settings, out)
 }
 
+pub fn importar_igv_contado(
+    settings_path: &Path,
+    general_table_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let account = read_table59_cash_igv(general_table_path)?;
+    validate_account_code(&account, 2)?;
+    settings[0][4] = account;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
 pub fn aplicar_equivalencias(
     settings_path: &Path,
     updates_path: &Path,
@@ -451,6 +468,52 @@ struct DetractionSettings {
     document: String,
     minimum: String,
     side: String,
+}
+
+fn read_table59_cash_igv(path: &Path) -> Result<String, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("general-table CSV has empty or duplicate columns".into());
+    }
+    let table = column(&headers, "TCOD")?;
+    let key = column(&headers, "TCLAVE")?;
+    let description = column(&headers, "TDESCRI")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut account = None;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row = index + 2;
+        if record.len() != headers.len() {
+            return Err(
+                format!("row {row}: general-table row has the wrong number of columns").into(),
+            );
+        }
+        if let Some(deleted_index) = deleted_column {
+            if deleted(&record[deleted_index])? {
+                continue;
+            }
+        }
+        if record[table].trim() != "59" || record[key].trim() != "CTAIGV" {
+            continue;
+        }
+        if account.is_some() {
+            return Err(format!("row {row}: duplicate active Table 59 key CTAIGV").into());
+        }
+        account = Some(
+            record[description]
+                .chars()
+                .take(8)
+                .collect::<String>()
+                .trim()
+                .to_owned(),
+        );
+    }
+    account.ok_or_else(|| "Table 59 is missing CTAIGV".into())
 }
 
 fn read_table53_detraction(path: &Path) -> Result<DetractionSettings, Box<dyn Error>> {
