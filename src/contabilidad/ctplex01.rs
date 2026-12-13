@@ -1,15 +1,19 @@
 use crate::vouchers::{column, deleted};
-use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
+use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 const HEADERS: [&str; 3] = ["code", "description", "account_type"];
 
 #[derive(Clone)]
-struct ExternalAccount {
-    description: String,
-    account_type: String,
+pub(crate) struct ExternalAccount {
+    pub(crate) description: String,
+    pub(crate) account_type: String,
 }
 
-type Accounts = BTreeMap<String, ExternalAccount>;
+pub(crate) type Accounts = BTreeMap<String, ExternalAccount>;
+
+pub(crate) fn load_file(path: &Path) -> Result<Accounts, Box<dyn Error>> {
+    load(&fs::read(path)?)
+}
 
 pub fn crear(out: impl Write) -> Result<(), Box<dyn Error>> {
     write_accounts(&Accounts::new(), out)
@@ -58,7 +62,7 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
 }
 
 pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
-    let accounts = load(&std::fs::read(path)?)?;
+    let accounts = load_file(path)?;
     let query = query.to_lowercase();
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
@@ -76,7 +80,7 @@ pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn E
 }
 
 pub fn consultar(path: &Path, code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
-    let accounts = load(&std::fs::read(path)?)?;
+    let accounts = load_file(path)?;
     let account = accounts
         .get(code)
         .ok_or_else(|| format!("unknown external account {code}"))?;
@@ -95,7 +99,7 @@ pub fn agregar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate(code, description, account_type)?;
-    let mut accounts = load(&std::fs::read(path)?)?;
+    let mut accounts = load_file(path)?;
     if accounts.contains_key(code) {
         return Err(format!("duplicate external account {code}").into());
     }
@@ -117,7 +121,7 @@ pub fn modificar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate(code, description, account_type)?;
-    let mut accounts = load(&std::fs::read(path)?)?;
+    let mut accounts = load_file(path)?;
     let account = accounts
         .get_mut(code)
         .ok_or_else(|| format!("unknown external account {code}"))?;
@@ -127,7 +131,7 @@ pub fn modificar(
 }
 
 pub fn eliminar(path: &Path, code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
-    let mut accounts = load(&std::fs::read(path)?)?;
+    let mut accounts = load_file(path)?;
     if accounts.remove(code).is_none() {
         return Err(format!("unknown external account {code}").into());
     }

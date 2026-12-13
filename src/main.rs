@@ -7793,6 +7793,27 @@ fn ejecutar_ctplex01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_ctplex03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    let usage = "usage: contable ctplex03 listar EXTERNAL_ACCOUNTS.csv START END | agrupar EXTERNAL_ACCOUNTS.csv COMPANY_ACCOUNTS.csv START END";
+    match (args.get(2).and_then(|verb| verb.to_str()), args.len()) {
+        (Some("listar"), 6) => contabilidad::ctplex03::listar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            io::stdout().lock(),
+        ),
+        (Some("agrupar"), 7) => contabilidad::ctplex03::agrupar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &text(5),
+            &text(6),
+            io::stdout().lock(),
+        ),
+        _ => Err(usage.into()),
+    }
+}
+
 fn ejecutar_equivalencias_cuentas_bancos(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -8020,6 +8041,8 @@ fn main() {
     }
     let result = if args[1] == "ctplex01" {
         ejecutar_ctplex01(&args)
+    } else if args[1] == "ctplex03" {
+        ejecutar_ctplex03(&args)
     } else if args.len() == 10 && args[1] == "sunat" && args[2] == "cpe" && args[3] == "consultar" {
         sunat_consulta_cpe::consultar(
             &args[4].to_string_lossy(),
@@ -12268,6 +12291,9 @@ fn main() {
         eprintln!("       contable ctplan07 ACCOUNTS FORMATS TABLE resumidos|completos");
         eprintln!(
             "       contable ctplex01 crear|importar|listar|consultar|agregar|modificar|eliminar ..."
+        );
+        eprintln!(
+            "       contable ctplex03 listar|agrupar EXTERNAL_ACCOUNTS.csv [COMPANY_ACCOUNTS.csv] START END"
         );
         eprintln!("       {PLAN_CUENTAS_SUNAT_USAGE}");
         eprintln!("       {SUNAT_CPE_USAGE}");
