@@ -475,9 +475,10 @@ and other-tax accounts. Its validator joins these settings to the chart, Table
 06 document types, Table 02 subjournals, and provider annexes. The settings
 importers read detraction account, document type, minimum, and side from active
 Table 53 rows; purchase IGV and ISC accounts from Table 53 keys `IGV` and
-`ISC`; and the cash-purchase IGV account from Table 59 key `CTAIGV` in a raw
-CTG export. Account imports use the first eight description characters. Other
-purchase-table imports remain open.
+`ISC`; the perception account from Table 53 key `CTAPCO`; and the cash-purchase
+IGV account from Table 59 key `CTAIGV` in a raw CTG export. Account imports use
+the first eight description characters. Other purchase-table imports remain
+open.
 Its CTUTIL50 adapter applies keyed equivalence-plan rows to the normalized
 purchase settings fields, checks the source value and active non-title target
 account against CTUTIL22's validated equivalence map, and writes a replacement
