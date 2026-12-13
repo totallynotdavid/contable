@@ -5027,9 +5027,27 @@ value for the affected glosa. You may append `voucher_description` after `memo` 
 separate voucher-header glosa; if omitted or blank, it uses the same default.
 The generator carries that header value as `voucher_description` metadata for
 the registrar, which stores it in voucher state. This command accepts manually
-entered withholding and keeps one currency. Use the pension-enabled command
-below for configured calculations and pension postings. Legacy database
-mappings remain open. For PLAME files, use the reviewed monthly input described
+entered withholding. To use the manual's currency conversion, append
+`conversion_type,rate_date,rate_selection,custom_rate` after `memo` or
+`voucher_description`. `M` and `V` use the voucher-date buy or sell rate; `F`
+uses `rate_date` and `rate_selection` `buy` or `sell`; `C` uses only
+`custom_rate`. Pass `RATES.csv` as the final generator argument for `M`, `V`,
+or `F`; pass `-` or omit it for `C`. Use `-` for unused conversion fields. The
+receipt's `currency` is the source currency. With conversion enabled, the
+generator emits paired `mn_amount` and `us_amount` fields and conversion
+metadata for the normal registrar. Without conversion fields, it preserves
+the single-currency output. For example, pass the daily rates file after a
+receipt whose appended fields select `M` or `V`:
+
+```sh
+contable ctmovi10 generar honorarios-conversion.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv journal.csv receipt-conversion.csv \
+  rates.csv > voucher.csv
+```
+
+Use the pension-enabled command below for
+configured calculations and pension postings. Legacy database mappings remain
+open. For PLAME files, use the reviewed monthly input described
 in [Export honorarios to PLAME](honorarios-plame.md). AFP Net files use the
 independent-worker CSV flow in
 [Export independent honorarios to AFP Net](honorarios-afpnet.md). The historical

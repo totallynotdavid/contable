@@ -1,1 +1,1 @@
-pub use super::honorarios::generar;
+pub use super::honorarios::generar_con_conversion;

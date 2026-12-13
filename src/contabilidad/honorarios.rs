@@ -39,6 +39,12 @@ pub(crate) const RECEIPT_HEADERS: [&str; 20] = [
     "document_reference_2_date",
     "memo",
 ];
+const CONVERSION_HEADERS: [&str; 4] = [
+    "conversion_type",
+    "rate_date",
+    "rate_selection",
+    "custom_rate",
+];
 
 pub(crate) type Settings = BTreeMap<(String, String), String>;
 
@@ -440,43 +446,44 @@ fn set_enabled(
     set_required(row, columns, name, value)
 }
 
-fn receipt_rows(receipt: &csv::StringRecord) -> Result<HashMap<String, String>, Box<dyn Error>> {
-    if receipt.len() != RECEIPT_HEADERS.len() && receipt.len() != RECEIPT_HEADERS.len() + 1 {
-        return Err(format!(
-            "honorarios receipt must contain {} or {} fields",
-            RECEIPT_HEADERS.len(),
-            RECEIPT_HEADERS.len() + 1
-        )
-        .into());
-    }
+fn receipt_schema_matches(headers: &csv::StringRecord) -> bool {
+    let base = RECEIPT_HEADERS.to_vec();
+    let mut description = base.clone();
+    description.push(VOUCHER_DESCRIPTION);
+    let mut conversion = base.clone();
+    conversion.extend(CONVERSION_HEADERS);
+    let mut description_conversion = description.clone();
+    description_conversion.extend(CONVERSION_HEADERS);
+    [base, description, conversion, description_conversion]
+        .iter()
+        .any(|schema| headers.iter().eq(schema.iter().copied()))
+}
+
+fn receipt_rows(
+    headers: &csv::StringRecord,
+    receipt: &csv::StringRecord,
+) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let normalize = |value: &str| {
+        if value == "-" {
+            String::new()
+        } else {
+            value.to_owned()
+        }
+    };
     let mut values: HashMap<String, String> = RECEIPT_HEADERS
         .iter()
         .zip(receipt.iter())
-        .take(RECEIPT_HEADERS.len())
-        .map(|(header, value)| {
-            (
-                (*header).to_owned(),
-                if value == "-" {
-                    String::new()
-                } else {
-                    value.to_owned()
-                },
-            )
-        })
+        .map(|(header, value)| ((*header).to_owned(), normalize(value)))
         .collect();
-    let description = if receipt.len() == 21 {
-        receipt[20].to_owned()
-    } else {
-        String::new()
-    };
-    values.insert(
-        VOUCHER_DESCRIPTION.to_owned(),
-        if description == "-" {
-            String::new()
-        } else {
-            description
-        },
-    );
+    for field in [VOUCHER_DESCRIPTION].into_iter().chain(CONVERSION_HEADERS) {
+        let value = headers
+            .iter()
+            .position(|header| header == field)
+            .and_then(|index| receipt.get(index))
+            .map(normalize)
+            .unwrap_or_default();
+        values.insert(field.to_owned(), value);
+    }
     Ok(values)
 }
 
@@ -679,7 +686,7 @@ pub(crate) fn make_line(
     Ok(row)
 }
 
-pub fn generar(
+pub fn generar_con_conversion(
     settings_path: &Path,
     accounts_path: &Path,
     annexes_path: &Path,
@@ -687,7 +694,8 @@ pub fn generar(
     subjournals_path: &Path,
     journal_path: &Path,
     receipt_path: &Path,
-    out: impl Write,
+    exchange_rates_path: Option<&Path>,
+    mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let settings = parse(&fs::read(settings_path)?)?;
     let accounts_data = fs::read(accounts_path)?;
@@ -699,14 +707,8 @@ pub fn generar(
     let provider_names = anexos::load_names(&annex_data, "H")?;
     let mut receipt_reader = csv::Reader::from_path(receipt_path)?;
     let receipt_headers = receipt_reader.headers()?.clone();
-    let base_headers_match = receipt_headers.iter().eq(RECEIPT_HEADERS);
-    let description_headers_match = receipt_headers
-        .iter()
-        .eq(RECEIPT_HEADERS.iter().copied().chain([VOUCHER_DESCRIPTION]));
-    if !base_headers_match && !description_headers_match {
-        return Err(
-            "honorarios receipt columns must use the documented base or header-glosa schema".into(),
-        );
+    if !receipt_schema_matches(&receipt_headers) {
+        return Err("honorarios receipt columns do not match a supported schema".into());
     }
     let receipt_row = receipt_reader
         .records()
@@ -715,7 +717,7 @@ pub fn generar(
     if receipt_reader.records().next().is_some() {
         return Err("honorarios receipt must contain exactly one row".into());
     }
-    let mut receipt = receipt_rows(&receipt_row)?;
+    let mut receipt = receipt_rows(&receipt_headers, &receipt_row)?;
     let date = &receipt["date"];
     let voucher = &receipt["voucher"];
     let currency = receipt["currency"].clone();
@@ -733,6 +735,13 @@ pub fn generar(
         return Err("provider must exist in the H annex type".into());
     }
     resolve_memos(&mut receipt, &provider_names)?;
+    let conversion = comprobantes::conversion::seleccionar(
+        &receipt["conversion_type"],
+        &receipt["rate_date"],
+        &receipt["rate_selection"],
+        &receipt["custom_rate"],
+        exchange_rates_path,
+    )?;
     let subjournal = single_setting(&settings, "subdiario")?;
     if !subjournals.contains_key(subjournal) {
         return Err(format!("unknown honorarios subjournal {subjournal}").into());
@@ -823,8 +832,18 @@ pub fn generar(
         );
     }
 
-    let mut writer = csv::Writer::from_writer(out);
-    let mut voucher_headers = journal_headers.clone();
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    let output_columns: Vec<_> = journal_headers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, header)| {
+            (conversion.is_none() || header != "currency").then_some(index)
+        })
+        .collect();
+    let mut voucher_headers = csv::StringRecord::new();
+    for index in &output_columns {
+        voucher_headers.push_field(&journal_headers[*index]);
+    }
     voucher_headers.push_field(VOUCHER_DESCRIPTION);
     writer.write_record(&voucher_headers)?;
     let mut lines = vec![(expense_account.as_str(), "D", gross)];
@@ -856,9 +875,20 @@ pub fn generar(
                 &(index + 1).to_string(),
             )?;
         }
-        row.push(receipt[VOUCHER_DESCRIPTION].clone());
-        writer.write_record(row.iter().map(String::as_str))?;
+        writer.write_record(
+            output_columns
+                .iter()
+                .map(|index| row[*index].as_str())
+                .chain(std::iter::once(receipt[VOUCHER_DESCRIPTION].as_str())),
+        )?;
     }
     writer.flush()?;
+    let voucher = writer.into_inner()?;
+    let output = if let Some(conversion) = conversion {
+        comprobantes::conversion::convertir_bytes(&voucher, &currency, conversion)?
+    } else {
+        voucher
+    };
+    out.write_all(&output)?;
     Ok(())
 }
