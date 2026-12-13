@@ -2,6 +2,7 @@ use crate::vouchers::{cents, column, deleted, money};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     error::Error,
+    fs,
     io::Write,
     path::Path,
 };
@@ -90,6 +91,14 @@ struct Annex {
     sunat_form: String,
 }
 
+pub(crate) struct HonorariosEquivalenceUpdate {
+    pub(crate) line: usize,
+    pub(crate) record_key: String,
+    pub(crate) field: String,
+    pub(crate) source_account: String,
+    pub(crate) target_account: String,
+}
+
 fn deleted_row(record: &csv::StringRecord, column: Option<usize>) -> Result<bool, Box<dyn Error>> {
     match column {
         Some(column) => deleted(&record[column]),
@@ -154,7 +163,11 @@ fn load_account_codes(path: &Path) -> Result<HashSet<String>, Box<dyn Error>> {
 }
 
 fn read_table54(path: &Path, accounts: &HashSet<String>) -> Result<Table54, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
+    parse_table54(&fs::read(path)?, accounts)
+}
+
+fn parse_table54(data: &[u8], accounts: &HashSet<String>) -> Result<Table54, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let table = column(&headers, "table")?;
     let code = column(&headers, "code")?;
@@ -227,6 +240,106 @@ fn read_table54(path: &Path, accounts: &HashSet<String>) -> Result<Table54, Box<
         return Err("Table 54 must define at least one CTP account".into());
     }
     Ok(table54)
+}
+
+pub(crate) fn aplicar_equivalencias(
+    table54_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    updates: &[HonorariosEquivalenceUpdate],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let source_accounts = load_account_codes(source_accounts_path)?;
+    let target_accounts = load_account_codes(target_accounts_path)?;
+    let data = fs::read(table54_path)?;
+    parse_table54(&data, &source_accounts)?;
+
+    let mut updates_by_code = HashMap::new();
+    for update in updates {
+        if update.field != "name" {
+            return Err(format!(
+                "row {}: unsupported Table 54 field {}",
+                update.line, update.field
+            )
+            .into());
+        }
+        if !["CTP", "CTR", "CTS"].iter().any(|prefix| {
+            update
+                .record_key
+                .strip_prefix(prefix)
+                .is_some_and(|sequence| !sequence.is_empty())
+        }) {
+            return Err(format!(
+                "row {}: Table 54 key {} is not an account setting",
+                update.line, update.record_key
+            )
+            .into());
+        }
+        if updates_by_code
+            .insert(update.record_key.as_str(), update)
+            .is_some()
+        {
+            return Err(format!(
+                "row {}: duplicate Table 54 update key {}",
+                update.line, update.record_key
+            )
+            .into());
+        }
+    }
+
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let table_column = column(&headers, "table")?;
+    let code_column = column(&headers, "code")?;
+    let name_column = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    let mut applied = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.len() != headers.len() {
+            return Err(
+                format!("general-table row {row_number} has the wrong number of columns").into(),
+            );
+        }
+        let mut fields: Vec<_> = record.iter().map(str::to_owned).collect();
+        if !deleted_row(&record, deleted_column)? && record[table_column].trim() == "54" {
+            let key = record[code_column].trim_end();
+            if let Some(update) = updates_by_code.get(key) {
+                if !applied.insert(key.to_owned()) {
+                    return Err(format!(
+                        "row {}: duplicate active Table 54 key {key}",
+                        update.line
+                    )
+                    .into());
+                }
+                if record[name_column].trim() != update.source_account {
+                    return Err(format!(
+                        "row {}: source_account does not match Table 54 key {key}",
+                        update.line
+                    )
+                    .into());
+                }
+                fields[name_column] = update.target_account.clone();
+            }
+        }
+        writer.write_record(fields)?;
+    }
+    for update in updates {
+        if !applied.contains(&update.record_key) {
+            return Err(format!(
+                "row {}: unknown active Table 54 account setting {}",
+                update.line, update.record_key
+            )
+            .into());
+        }
+    }
+    let updated = writer.into_inner()?;
+    parse_table54(&updated, &target_accounts)?;
+    out.write_all(&updated)?;
+    Ok(())
 }
 
 fn load_annexes(path: &Path) -> Result<HashMap<(String, String), Annex>, Box<dyn Error>> {

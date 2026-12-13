@@ -7694,6 +7694,37 @@ fn ejecutar_equivalencias_transferencias(
     )
 }
 
+fn ejecutar_equivalencias_honorarios(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let updates = contabilidad::ctutil50::load_validated_updates(
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &["honorarios_54"],
+    )?;
+    let updates: Vec<_> = updates
+        .into_iter()
+        .map(
+            |update| contabilidad::cthono01::HonorariosEquivalenceUpdate {
+                line: update.line,
+                record_key: update.record_key,
+                field: update.field,
+                source_account: update.source_account,
+                target_account: update.target_account,
+            },
+        )
+        .collect();
+    contabilidad::cthono01::aplicar_equivalencias(
+        Path::new(&args[3]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &updates,
+        io::stdout().lock(),
+    )
+}
+
 fn main() {
     let mut args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -8454,6 +8485,8 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "cthono01" && args[2] == "aplicar-equivalencias" {
+        ejecutar_equivalencias_honorarios(&args)
     } else if args.len() == 8 && args[1] == "cthono01" && args[2] == "generar" {
         contabilidad::cthono01::generar(
             &args[3].to_string_lossy(),
@@ -11284,7 +11317,7 @@ fn main() {
             "       contable ctmovi10 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv RECEIPT.csv [RATES.csv|-]"
         );
         eprintln!(
-            "       contable cthono01 generar YYYYMM TABLE_GENERAL.csv ACCOUNTS.csv ANNEXES.csv JOURNAL.csv"
+            "       contable cthono01 aplicar-equivalencias TABLE54.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | generar YYYYMM TABLE_GENERAL.csv ACCOUNTS.csv ANNEXES.csv JOURNAL.csv"
         );
         eprintln!(
             "       contable cthono02 listar ARCHIVE.csv YYYYMM MN|US | consultar ARCHIVE.csv DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER | modificar ARCHIVE.csv YYYYMM MN|US DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER ENTRY.csv"
