@@ -6342,6 +6342,7 @@ const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPE
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
 const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
     "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
@@ -10068,6 +10069,12 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "ctmovi90" {
+        contabilidad::ctmovi90::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 6 || args.len() == 8) && args[1] == "ctmovi02" {
         let search = (args.len() == 8).then(|| {
             (
@@ -11561,6 +11568,7 @@ fn main() {
         eprintln!("usage:");
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {CTMOVI02_USAGE}");
+        eprintln!("       {CTMOVI90_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {CTCOPI07_USAGE}");
         eprintln!("       {CTCOPI07_STATE_USAGE}");

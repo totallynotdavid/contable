@@ -45,6 +45,13 @@ through when present. The CSV keeps journal order; legacy detail-grid ordering
 and field presentation remain unverified. The workflow is in
 [Voucher status and detail](workflows.md#list-voucher-status-and-details).
 
+[ctmovi90.rs](../src/contabilidad/ctmovi90.rs) maps the recovered CTMOVI90
+monthly voucher query to the native journal. It emits tax-populated detail rows
+to CSV for review and leaves stored amounts unchanged. The recovered form names
+year/month selection and loads voucher, account, document, rate, and IGV fields;
+the exact row filter, account selection, and display order remain unknown, so
+the workpaper is explicitly partial.
+
 [ctcopi07.rs](../src/contabilidad/ctcopi07.rs) selects one voucher from the
 journal and emits an editable copy with a new date and automatic number. Its
 conversion path requires every detail row to use the selected source currency,
