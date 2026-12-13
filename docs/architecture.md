@@ -959,7 +959,8 @@ case-insensitive substring over displayed fields.
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs) imports and maintains
 the bank account registry from `PCU`, preserving unmapped fields under
 `legacy_*`. New and modified records validate their ledger account against the
-chart.
+chart. Its CTUTIL50 adapter applies `bank_accounts` plan rows to `ledger_account`
+by bank code after validating the source account and CTUTIL22 equivalence.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
 and preserves unmapped legacy columns. It maps `CAO` person type, surnames,
