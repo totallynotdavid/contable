@@ -21,6 +21,193 @@ pub struct OpeningEntryRequest {
     pub voucher: String,
 }
 
+pub fn registrar_manual(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts_path: &Path,
+    rates: &Path,
+    rules_path: &Path,
+    sequence: &str,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let sequence = number(sequence, 3, "sequence")?;
+    if !matches!(sequence.as_str(), "013" | "014") {
+        return Err("manual closing registration supports sequences 013 and 014 only".into());
+    }
+
+    let rules = read(rules_path)?;
+    let configured = rules
+        .iter()
+        .filter(|rule| rule.sequence == sequence)
+        .collect::<Vec<_>>();
+    let selected = configured
+        .first()
+        .ok_or_else(|| format!("closing sequence {sequence} is not configured"))?;
+    if configured.iter().any(|rule| rule.operation == "X") {
+        return Err(format!("closing sequence {sequence} is configured as omitted").into());
+    }
+
+    let (month, voucher_number) = manual_voucher_identity(voucher)?;
+    if voucher_number != selected.voucher {
+        return Err(format!(
+            "sequence {sequence} must use December voucher 99/{}",
+            selected.voucher
+        )
+        .into());
+    }
+
+    let required_prior: BTreeMap<_, _> = rules
+        .iter()
+        .filter(|rule| rule.sequence < sequence && rule.operation != "X")
+        .map(|rule| (rule.sequence.clone(), rule.voucher.clone()))
+        .collect();
+    let later_vouchers: BTreeMap<_, _> = rules
+        .iter()
+        .filter(|rule| rule.sequence > sequence && rule.operation != "X")
+        .map(|rule| (rule.sequence.clone(), rule.voucher.clone()))
+        .collect();
+
+    let journal_data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let date_column = column(&headers, "date")?;
+    let subjournal_column = column(&headers, "subjournal")?;
+    let voucher_column = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
+    let mut existing = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if let Some(deleted_column) = deleted_column {
+            if vouchers::deleted(&row[deleted_column])
+                .map_err(|error| format!("journal row {}: {error}", index + 2))?
+            {
+                continue;
+            }
+        }
+        let row_date = row.get(date_column).unwrap_or_default();
+        if !comprobantes::valid_date(row_date) {
+            return Err(format!("journal row {} has an invalid date", index + 2).into());
+        }
+        if row_date.get(..7) == Some(month.as_str()) && row.get(subjournal_column) == Some("99") {
+            existing.insert(row[voucher_column].to_owned());
+        }
+    }
+
+    if let Some((prior_sequence, prior_voucher)) = required_prior
+        .iter()
+        .find(|(_, voucher)| !existing.contains(*voucher))
+    {
+        return Err(format!(
+            "closing sequence {sequence} must follow sequence {prior_sequence}: December voucher 99/{prior_voucher} is missing"
+        )
+        .into());
+    }
+    if existing.contains(&voucher_number) {
+        return Err(
+            format!("closing voucher 99/{voucher_number} already exists in {month}").into(),
+        );
+    }
+    if let Some((later_sequence, later_voucher)) = later_vouchers
+        .iter()
+        .find(|(_, voucher)| existing.contains(*voucher))
+    {
+        return Err(format!(
+            "closing sequence {sequence} cannot be registered after sequence {later_sequence}: December voucher 99/{later_voucher} already exists"
+        )
+        .into());
+    }
+
+    let is_first_manual = sequence == "013"
+        || !rules
+            .iter()
+            .any(|rule| rule.sequence == "013" && rule.operation != "X");
+    if is_first_manual {
+        consolidacion::verificar_meses_hasta(
+            periods,
+            states,
+            journal,
+            accounts_path,
+            rates,
+            &month,
+            cost_centers,
+            annexes,
+            document_types,
+        )?;
+        let snapshot = consolidacion::snapshot_sha256(
+            states,
+            journal,
+            accounts_path,
+            rates,
+            cost_centers,
+            annexes,
+            document_types,
+        )?;
+        periodos::validar_snapshot(periods, &month, &snapshot)?;
+    }
+
+    comprobantes::registrar(
+        periods,
+        states,
+        journal,
+        voucher,
+        accounts_path,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        &mut out,
+    )
+}
+
+fn manual_voucher_identity(path: &Path) -> Result<(String, String), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let date_column = column(&headers, "date")?;
+    let subjournal_column = column(&headers, "subjournal")?;
+    let voucher_column = column(&headers, "voucher")?;
+    let mut identity: Option<(String, String)> = None;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let date = row.get(date_column).unwrap_or_default();
+        let subjournal = row.get(subjournal_column).unwrap_or_default();
+        let voucher = row.get(voucher_column).unwrap_or_default();
+        if !comprobantes::valid_date(date) || &date[5..7] != "12" {
+            return Err(format!(
+                "manual closing voucher row {} must have a valid December date",
+                index + 2
+            )
+            .into());
+        }
+        if subjournal != "99" {
+            return Err(format!(
+                "manual closing voucher row {} must use subjournal 99",
+                index + 2
+            )
+            .into());
+        }
+        let current = (date[..7].to_owned(), voucher.to_owned());
+        if identity
+            .as_ref()
+            .is_some_and(|identity| identity != &current)
+        {
+            return Err("manual closing voucher rows must share a month and voucher number".into());
+        }
+        identity = Some(current);
+    }
+    identity.ok_or_else(|| "manual closing voucher has no detail rows".into())
+}
+
 pub fn generar(
     periods: &Path,
     states: &Path,

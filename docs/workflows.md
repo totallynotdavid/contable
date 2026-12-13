@@ -8097,7 +8097,28 @@ fingerprint matches those current inputs. Register and finalize each generated
 voucher in `001`–`012`, then run preview consolidation before generating the
 next sequence. The generator checks that preview before sequences `002`–`012`.
 The generic voucher-registration command does not enforce the final preview
-after `012` before manual entries `013` and `014`. Sequences `015` and `016`
+after `012` before manual entries `013` and `014`. Register those entries
+through the guarded command:
+
+```sh
+contable asientos-cierre registrar-manual \
+  periods.csv states.csv journal.csv manual-013.csv accounts.csv rates.csv \
+  closing.csv 013 journal-new.csv states-new.csv subjournals.csv
+```
+
+For sequence `013`, this command checks finalized December vouchers, requires
+each earlier configured non-omitted voucher, and requires the current December
+preview fingerprint to match those input files before it registers the manual
+voucher. Sequence `014` requires sequence `013` and all other earlier
+non-omitted configured vouchers; if `013` is omitted, `014` also requires a
+fresh preview. Otherwise `014` does not require a new preview because the
+manual places both manual entries after the preview following `012`. The
+command checks that each detail row uses the configured voucher number, the
+December date, and subjournal `99`. The generic voucher-registration command
+still exists and can bypass this closing-specific gate; use the guarded command
+for `013` and `014`.
+
+Sequences `015` and `016`
 retain the period and sequence checks but do not check the fingerprint; the
 manual does not specify whether previews are required around those later
 steps, so that parity remains open. Pass the same optional cost-center, annex,
