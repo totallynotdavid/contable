@@ -105,6 +105,30 @@ fn field(record: &csv::StringRecord, column: Option<usize>) -> String {
         .to_owned()
 }
 
+fn merge_receipt_field(
+    existing: &mut String,
+    incoming: String,
+    label: &str,
+    subjournal: &str,
+    voucher: &str,
+    row_number: usize,
+) -> Result<(), Box<dyn Error>> {
+    if incoming.is_empty() {
+        return Ok(());
+    }
+    if existing.is_empty() {
+        *existing = incoming;
+        return Ok(());
+    }
+    if *existing != incoming {
+        return Err(format!(
+            "journal row {row_number}: voucher {subjournal}/{voucher} has conflicting {label}"
+        )
+        .into());
+    }
+    Ok(())
+}
+
 fn load_account_codes(path: &Path) -> Result<HashSet<String>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
@@ -395,15 +419,47 @@ fn read_journal(
 
         match role {
             Role::Principal => {
+                for (existing, incoming, label) in [
+                    (
+                        &mut archive.document_date,
+                        field(&record, document_date),
+                        "document date",
+                    ),
+                    (
+                        &mut archive.document_type,
+                        field(&record, document_type),
+                        "document type",
+                    ),
+                    (
+                        &mut archive.document_series,
+                        field(&record, document_series),
+                        "document series",
+                    ),
+                    (
+                        &mut archive.document_number,
+                        field(&record, document_number),
+                        "document number",
+                    ),
+                    (&mut archive.currency, field(&record, currency), "currency"),
+                    (
+                        &mut archive.exchange_rate,
+                        field(&record, exchange_rate),
+                        "exchange rate",
+                    ),
+                    (
+                        &mut archive.annex_type,
+                        field(&record, annex_type),
+                        "annex type",
+                    ),
+                    (
+                        &mut archive.annex_code,
+                        field(&record, annex_code),
+                        "provider annex",
+                    ),
+                ] {
+                    merge_receipt_field(existing, incoming, label, &key.0, &key.1, index + 2)?;
+                }
                 archive.has_principal = true;
-                archive.document_date = field(&record, document_date);
-                archive.document_type = field(&record, document_type);
-                archive.document_series = field(&record, document_series);
-                archive.document_number = field(&record, document_number);
-                archive.currency = field(&record, currency);
-                archive.exchange_rate = field(&record, exchange_rate);
-                archive.annex_type = field(&record, annex_type);
-                archive.annex_code = field(&record, annex_code);
                 if !archive.annex_type.is_empty() && !archive.annex_code.is_empty() {
                     let annex = annexes
                         .get(&(archive.annex_type.clone(), archive.annex_code.clone()))

@@ -2062,11 +2062,13 @@ accounts, provider annexes, and the native journal. It selects configured
 subjournals for one month, maps CTP/CTR/CTS account roles to the 28-field
 `HO_*` CSV archive, and carries provider identity from the annex catalog.
 `HO_USIMPO` and `HO_MNIMPO` accumulate all selected CTP/CTR/CTS amounts. The
-fourth-category and solidarity fields take their last matching row. Voucher
-metadata comes from the last CTP row. It uses stored MN/US amounts when the
-journal supplies both; otherwise it places the native amount in its currency
-field. Series splitting, net and other amounts, percentage mapping, row order,
-and exact archive parity remain unverified.
+fourth-category and solidarity fields take their last matching row. A voucher
+produces one archive row; multiple CTP rows can complete blank metadata but
+must agree on nonempty document, currency, exchange-rate, and provider fields.
+It uses stored MN/US amounts when the journal supplies both; otherwise it
+places the native amount in its currency field. Series splitting, net and other
+amounts, percentage mapping, row order, and exact archive parity remain
+unverified.
 [cthono02.rs](../src/contabilidad/cthono02.rs) lists and looks up archive rows
 using the recovered document key and lets the user edit fields exposed by the
 CTHONO03 form. It preserves voucher metadata, the unselected currency, and
