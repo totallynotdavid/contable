@@ -410,6 +410,13 @@ pub(crate) fn validate_row(row: &[String], line: usize) -> Result<(), Box<dyn Er
 }
 
 fn read(path: &Path) -> Result<Records, Box<dyn Error>> {
+    Ok(read_rows(path)?
+        .into_iter()
+        .map(|row| (key(&row), row))
+        .collect())
+}
+
+pub(crate) fn read_rows(path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     if reader.headers()?.iter().ne(headers()) {
         return Err(format!(
@@ -418,15 +425,16 @@ fn read(path: &Path) -> Result<Records, Box<dyn Error>> {
         )
         .into());
     }
-    let mut records = Records::new();
+    let mut records = Vec::new();
+    let mut keys = HashSet::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?.iter().map(str::to_owned).collect::<Vec<_>>();
         let line = index + 2;
         validate_row(&row, line)?;
-        let record_key = key(&row);
-        if records.insert(record_key, row).is_some() {
+        if !keys.insert(key(&row)) {
             return Err(format!("row {line}: duplicate CTGND key").into());
         }
+        records.push(row);
     }
     Ok(records)
 }

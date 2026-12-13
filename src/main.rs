@@ -3629,6 +3629,11 @@ fn ejecutar_ctlibr82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         args.len(),
     ) {
         (Some("inicializar"), 3) => contabilidad::ctlibr82::inicializar(io::stdout().lock()),
+        (Some("preparar-ctgnd"), 5) => contabilidad::ctlibr82::preparar_ctgnd(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
         (Some("emitir"), 7) => contabilidad::ctlibr82::emitir(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
@@ -3636,9 +3641,7 @@ fn ejecutar_ctlibr82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[6]),
             io::stdout().lock(),
         ),
-        _ => Err(
-            "usage: contable ctlibr82 inicializar | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR".into(),
-        ),
+        _ => Err("usage: contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR".into()),
     }
 }
 
@@ -12446,7 +12449,8 @@ fn main() {
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
         );
-        eprintln!("       contable ctlibr82 inicializar | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
+        eprintln!("       contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM");
+        eprintln!("       contable ctlibr82 emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
         eprintln!("       contable ctlibc82 inicializar | plantilla");
         eprintln!("       contable ctlibc82 listar CTLIBC82.csv YYYY-MM");
         eprintln!("       contable ctlibc82 consultar CTLIBC82.csv YYYY-MM ORIGINAL_PERIOD");

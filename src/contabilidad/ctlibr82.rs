@@ -1,4 +1,4 @@
-use crate::contabilidad::comprobantes;
+use crate::contabilidad::{comprobantes, ctrgnd01};
 use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 
 pub const PLE_COLUMNS: [&str; 36] = [
@@ -40,8 +40,40 @@ pub const PLE_COLUMNS: [&str; 36] = [
     "state",
 ];
 
-const INPUT_COLUMNS: [&str; 37] = [
+const SOURCE_COLUMNS: [&str; 8] = [
+    "source_nd_cperiod",
+    "source_nd_cperiop",
+    "source_nd_csubdia",
+    "source_nd_ccompro",
+    "source_nd_tipreg",
+    "source_nd_ctiporg",
+    "source_nd_tipdoc",
+    "source_nd_numdoc",
+];
+
+const SOURCE_FIELDS: [&str; 8] = [
+    "ND_CPERIOD",
+    "ND_CPERIOP",
+    "ND_CSUBDIA",
+    "ND_CCOMPRO",
+    "ND_TIPREG",
+    "ND_CTIPORG",
+    "ND_TIPDOC",
+    "ND_NUMDOC",
+];
+
+const PLE_OFFSET: usize = 1 + SOURCE_COLUMNS.len();
+
+const INPUT_COLUMNS: [&str; 45] = [
     "generation_month",
+    "source_nd_cperiod",
+    "source_nd_cperiop",
+    "source_nd_csubdia",
+    "source_nd_ccompro",
+    "source_nd_tipreg",
+    "source_nd_ctiporg",
+    "source_nd_tipdoc",
+    "source_nd_numdoc",
     "period",
     "cuo",
     "entry_number",
@@ -80,11 +112,63 @@ const INPUT_COLUMNS: [&str; 37] = [
     "state",
 ];
 
-const PARITY_NOTE: &str = "partial: legacy voucher extraction and field mapping are not verified";
+const PARITY_NOTE: &str =
+    "partial: CTGND prefill covers selected fields; remaining PLE mapping is unverified";
 
 pub fn inicializar(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(INPUT_COLUMNS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn preparar_ctgnd(
+    ctgnd_path: &Path,
+    generation_month: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_mes(generation_month)?;
+    let rows = ctrgnd01::read_rows(ctgnd_path)?;
+    let source_period = format!("{}00", generation_month.replace('-', ""));
+    let period_index = ctrgnd01::field("ND_CPERIOD");
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(INPUT_COLUMNS)?;
+    for source in rows
+        .into_iter()
+        .filter(|row| row[period_index] == source_period)
+    {
+        let mut fields = vec![String::new(); PLE_COLUMNS.len()];
+        for (target, source_field) in [
+            ("document_type", "ND_TIPDOC"),
+            ("provider_country", "ND_CNACIOP"),
+            ("provider_name", "ND_CRAZSOP"),
+            ("provider_address", "ND_CDIRECP"),
+            ("provider_identity", "ND_CNUMIDP"),
+            ("beneficiary_identity", "ND_CNUMIDB"),
+            ("beneficiary_name", "ND_CRAZSOB"),
+            ("beneficiary_country", "ND_CNACIOB"),
+            ("relationship_code", "ND_CVINCUP"),
+            ("tax_treaty_code", "ND_CCONVEP"),
+            ("exemption_code", "ND_EXONERA"),
+            ("income_type", "ND_TIPRENT"),
+            ("service_modality", "ND_MODSERV"),
+        ] {
+            copy_ctgnd_field(&mut fields, target, &source, source_field);
+        }
+        fields[field_index(&PLE_COLUMNS, "document_date")] =
+            ple_date(&source[ctrgnd01::field("ND_FECDOC")])?;
+
+        let mut output = Vec::with_capacity(INPUT_COLUMNS.len());
+        output.push(generation_month.to_owned());
+        output.extend(
+            SOURCE_FIELDS
+                .iter()
+                .map(|name| source[ctrgnd01::field(name)].clone()),
+        );
+        output.extend(fields);
+        writer.write_record(output)?;
+    }
     writer.flush()?;
     Ok(())
 }
@@ -105,8 +189,14 @@ pub fn emitir(
     }
 
     let mut reader = csv::Reader::from_path(input_path)?;
-    if reader.headers()?.iter().ne(INPUT_COLUMNS) {
-        return Err(format!("input columns must be {}", INPUT_COLUMNS.join(",")).into());
+    let headers = reader.headers()?.clone();
+    let has_source_columns = headers.iter().eq(INPUT_COLUMNS);
+    if !has_source_columns && !legacy_input_headers(&headers) {
+        return Err(format!(
+            "input columns must be {} or generation_month followed by the 36 PLE fields",
+            INPUT_COLUMNS.join(",")
+        )
+        .into());
     }
 
     let mut selected = Vec::new();
@@ -119,7 +209,20 @@ pub fn emitir(
         if generation != generation_month {
             continue;
         }
-        let record = row.iter().skip(1).map(str::to_owned).collect::<Vec<_>>();
+        let source = if has_source_columns {
+            row.iter()
+                .skip(1)
+                .take(SOURCE_COLUMNS.len())
+                .map(str::to_owned)
+                .collect()
+        } else {
+            vec![String::new(); SOURCE_COLUMNS.len()]
+        };
+        let record = row
+            .iter()
+            .skip(if has_source_columns { PLE_OFFSET } else { 1 })
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
         validate_record(&record, generation_month)
             .map_err(|error| format!("row {row_number}: {error}"))?;
         let key = (
@@ -132,7 +235,10 @@ pub fn emitir(
         if !keys.insert(key) {
             return Err(format!("row {row_number}: duplicate PLE key").into());
         }
-        selected.push(record);
+        selected.push(SelectedRecord {
+            source,
+            fields: record,
+        });
     }
 
     let period = generation_month.replace('-', "");
@@ -146,6 +252,36 @@ pub fn emitir(
     writeln!(out, "{}", text_path.display())?;
     writeln!(out, "{}", review_path.display())?;
     Ok(())
+}
+
+fn legacy_input_headers(headers: &csv::StringRecord) -> bool {
+    headers.len() == 1 + PLE_COLUMNS.len()
+        && headers.get(0) == Some("generation_month")
+        && headers.iter().skip(1).eq(PLE_COLUMNS)
+}
+
+struct SelectedRecord {
+    source: Vec<String>,
+    fields: Vec<String>,
+}
+
+fn copy_ctgnd_field(fields: &mut [String], target: &str, source: &[String], source_field: &str) {
+    fields[field_index(&PLE_COLUMNS, target)] = source[ctrgnd01::field(source_field)].clone();
+}
+
+fn field_index(fields: &[&str], name: &str) -> usize {
+    fields
+        .iter()
+        .position(|field| *field == name)
+        .expect("field name is part of the declared CSV schema")
+}
+
+fn ple_date(value: &str) -> Result<String, Box<dyn Error>> {
+    let parts = value.split('-').collect::<Vec<_>>();
+    if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
+        return Err("CTGND document date must use YYYY-MM-DD".into());
+    }
+    Ok(format!("{}/{}/{}", parts[2], parts[1], parts[0]))
 }
 
 fn validate_record(record: &[String], generation_month: &str) -> Result<(), Box<dyn Error>> {
@@ -420,16 +556,19 @@ fn decimal_cents(value: &str) -> Result<i128, Box<dyn Error>> {
     Ok(if negative { -amount } else { amount })
 }
 
-fn ple_text(records: &[Vec<String>]) -> Vec<u8> {
+fn ple_text(records: &[SelectedRecord]) -> Vec<u8> {
     let mut output = Vec::new();
     for record in records {
-        output.extend_from_slice(record.join("|").as_bytes());
+        output.extend_from_slice(record.fields.join("|").as_bytes());
         output.extend_from_slice(b"|\r\n");
     }
     output
 }
 
-fn review_csv(generation_month: &str, records: &[Vec<String>]) -> Result<Vec<u8>, Box<dyn Error>> {
+fn review_csv(
+    generation_month: &str,
+    records: &[SelectedRecord],
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     let mut headers = INPUT_COLUMNS
         .iter()
@@ -440,7 +579,8 @@ fn review_csv(generation_month: &str, records: &[Vec<String>]) -> Result<Vec<u8>
     for record in records {
         let mut row = Vec::with_capacity(INPUT_COLUMNS.len() + 1);
         row.push(generation_month.to_owned());
-        row.extend(record.iter().cloned());
+        row.extend(record.source.iter().cloned());
+        row.extend(record.fields.iter().cloned());
         row.push(PARITY_NOTE.to_owned());
         writer.write_record(row)?;
     }

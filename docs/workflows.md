@@ -1113,23 +1113,36 @@ not established; keep that mapping explicit in the PLE input.
 
 ## Generate the non-domiciled purchase register
 
-Create an input CSV for PLE format 8.2, then emit the selected generation month:
+Create a PLE 8.2 input from CTGND rows, complete fields that CTGND does not
+establish, then emit the selected generation month:
 
 ```sh
-contable ctlibr82 inicializar > non-domiciled-ple.csv
+contable ctlibr82 preparar-ctgnd CTGND.csv 2025-02 > non-domiciled-ple.csv
 contable ctlibr82 emitir non-domiciled-ple.csv 2025-02 20123456789 ./ple
 ```
 
-The CSV starts with `generation_month`, followed by the 36 PLE 8.2 fields.
-Use `generation_month` to select the rows emitted in that file. Set `period` to
-`YYYYMM00` and `document_date` to `DD/MM/YYYY`. A row for an earlier period
-uses state `9` and carries the original CUO and entry number; a row for the
-selected period uses state `0`. The command writes the SUNAT pipe-delimited TXT
-file and a visibly partial review CSV. It does not extract records
-from the native voucher journal or infer missing PLE values. It checks the
-36-field input shape and selected SUNAT format constraints. Code-table values
-still need catalog validation, and the mapping from populated CONCAR results
-remains unverified.
+`preparar-ctgnd` validates the source CTGND schema and selects rows whose
+`ND_CPERIOD` matches the requested reporting month. It carries the source
+period, operation period, subjournal, voucher, record type, document type, and
+document number in `source_nd_*` columns. It copies `ND_FECDOC`, `ND_TIPDOC`,
+provider and beneficiary identity fields, and the relationship, treaty,
+exemption, income, and service codes into matching PLE fields. The date changes
+from `YYYY-MM-DD` to `DD/MM/YYYY`. It leaves period, CUO, entry number,
+document series and number, currency, amounts, exchange rate, withholding,
+tax-rule indicator, and state blank because CTGND alone does not establish their
+PLE values or formulas.
+
+`inicializar` creates a blank CSV with the same columns. The CSV starts with
+`generation_month`, then source references, then the 36 PLE 8.2 fields. Use
+`generation_month` to select the rows emitted in that file. Set `period` to
+`YYYYMM00`. A row for an earlier period uses state `9` and carries the original
+CUO and entry number; a row for the selected period uses state `0`. The command
+writes the SUNAT pipe-delimited TXT file and a visibly partial review CSV. The
+source references stay in the input and review CSV and are omitted from the
+SUNAT TXT. Existing CSV files with only `generation_month` and the 36 PLE
+fields remain accepted.
+Code-table values still need catalog validation, and mapping from populated
+CONCAR results remains unverified.
 
 The official field structure is in the
 [SUNAT PLE 5.0 annex](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
