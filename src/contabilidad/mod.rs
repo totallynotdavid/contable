@@ -33,6 +33,7 @@ pub mod ctarea06;
 pub mod ctarea07;
 pub mod ctarea08;
 pub mod ctback01;
+pub mod ctbaex08;
 pub mod ctbala02;
 pub mod ctbala03;
 pub mod ctbala04;
