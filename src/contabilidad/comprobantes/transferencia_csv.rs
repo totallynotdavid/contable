@@ -84,6 +84,73 @@ pub fn cargar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    cargar_con_politica(
+        periods,
+        states,
+        journal,
+        accounts,
+        subjournals,
+        transfer_journal,
+        transfer_states,
+        journal_output,
+        states_output,
+        cost_centers,
+        annexes,
+        document_types,
+        false,
+        out,
+    )
+}
+
+pub(crate) fn cargar_reemplazando(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    subjournals: &Path,
+    transfer_journal: &Path,
+    transfer_states: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    cargar_con_politica(
+        periods,
+        states,
+        journal,
+        accounts,
+        subjournals,
+        transfer_journal,
+        transfer_states,
+        journal_output,
+        states_output,
+        cost_centers,
+        annexes,
+        document_types,
+        true,
+        out,
+    )
+}
+
+fn cargar_con_politica(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    subjournals: &Path,
+    transfer_journal: &Path,
+    transfer_states: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    reemplazar_existentes: bool,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let accounts_data = fs::read(accounts)?;
@@ -109,6 +176,16 @@ pub fn cargar(
     let transfer_rows = transfer_journal_reader
         .records()
         .collect::<Result<Vec<_>, _>>()?;
+    let target_journal_rows = target_journal_reader
+        .records()
+        .collect::<Result<Vec<_>, _>>()?;
+    if reemplazar_existentes
+        && target_journal_rows
+            .iter()
+            .any(|row| row.len() != target_journal_headers.len())
+    {
+        return Err("target journal has a row with the wrong number of columns".into());
+    }
     let mut groups = Vec::<VoucherGroup>::new();
     let mut positions = HashMap::<VoucherKey, usize>::new();
     for (index, row) in transfer_rows.iter().enumerate() {
@@ -185,6 +262,28 @@ pub fn cargar(
         .iter()
         .map(|group| group.key.clone())
         .collect::<HashSet<_>>();
+    let target_journal_keys = if reemplazar_existentes {
+        target_journal_rows
+            .iter()
+            .map(|row| {
+                (
+                    row[subjournal_column].to_owned(),
+                    row[voucher_column].to_owned(),
+                )
+            })
+            .collect::<HashSet<_>>()
+    } else {
+        HashSet::new()
+    };
+    let replaced_keys = if reemplazar_existentes {
+        group_keys
+            .iter()
+            .filter(|key| occupied_keys.contains(*key) || target_journal_keys.contains(*key))
+            .cloned()
+            .collect::<HashSet<_>>()
+    } else {
+        HashSet::new()
+    };
     let mut imported_states = HashMap::<VoucherKey, csv::StringRecord>::new();
     let mut imported_state_order = Vec::new();
     for (index, row) in transfer_states_reader.records().enumerate() {
@@ -205,7 +304,9 @@ pub fn cargar(
             )
             .into());
         }
-        if occupied_keys.contains(&key) || imported_states.contains_key(&key) {
+        if imported_states.contains_key(&key)
+            || (occupied_keys.contains(&key) && !reemplazar_existentes)
+        {
             return Err(format!("voucher {}/{} already exists", key.0, key.1).into());
         }
         let state_status = &row[status];
@@ -221,6 +322,27 @@ pub fn cargar(
     }
     if imported_states.len() != groups.len() {
         return Err("every transferred voucher must have exactly one state row".into());
+    }
+
+    if reemplazar_existentes {
+        let mut retained_journal = csv::Writer::from_writer(Vec::new());
+        retained_journal.write_record(&target_journal_headers)?;
+        for row in &target_journal_rows {
+            let key = (
+                row[subjournal_column].to_owned(),
+                row[voucher_column].to_owned(),
+            );
+            if !group_keys.contains(&key) {
+                retained_journal.write_record(row)?;
+            }
+        }
+        journal_data = retained_journal.into_inner()?;
+        existing_states.retain(|row| {
+            !group_keys.contains(&(
+                row[state_subjournal].to_owned(),
+                row[state_voucher].to_owned(),
+            ))
+        });
     }
 
     let mut summaries = Vec::with_capacity(groups.len());
@@ -296,15 +418,41 @@ pub fn cargar(
     )?;
 
     let mut summary = csv::Writer::from_writer(Vec::new());
-    summary.write_record(["subjournal", "voucher", "date", "status", "detail_lines"])?;
-    for (group, state) in summaries {
+    if reemplazar_existentes {
         summary.write_record([
-            group.key.0.as_str(),
-            group.key.1.as_str(),
-            group.date.as_str(),
-            &state[status],
-            &group.rows.len().to_string(),
+            "subjournal",
+            "voucher",
+            "date",
+            "status",
+            "detail_lines",
+            "replaced_existing",
         ])?;
+    } else {
+        summary.write_record(["subjournal", "voucher", "date", "status", "detail_lines"])?;
+    }
+    for (group, state) in summaries {
+        if reemplazar_existentes {
+            summary.write_record([
+                group.key.0.as_str(),
+                group.key.1.as_str(),
+                group.date.as_str(),
+                &state[status],
+                &group.rows.len().to_string(),
+                if replaced_keys.contains(&group.key) {
+                    "true"
+                } else {
+                    "false"
+                },
+            ])?;
+        } else {
+            summary.write_record([
+                group.key.0.as_str(),
+                group.key.1.as_str(),
+                group.date.as_str(),
+                &state[status],
+                &group.rows.len().to_string(),
+            ])?;
+        }
     }
     out.write_all(&summary.into_inner()?)?;
     Ok(())
