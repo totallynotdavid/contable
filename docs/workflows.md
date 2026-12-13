@@ -1067,6 +1067,44 @@ non-domiciled annex status. The separate CTLIBR82 command still requires
 explicit PLE 8.2 field mapping; the recovered mapping from CTGND values to
 SUNAT fields is not verified.
 
+## Maintain non-domiciled purchase corrections
+
+Maintain corrections to earlier reported purchases in a separate CSV:
+
+```sh
+contable ctlibc82 inicializar > CTLIBC82.csv
+contable ctlibc82 plantilla > correction.csv
+contable ctlibc82 agregar CTLIBC82.csv correction.csv 2025-02 \
+  > CTLIBC82-next.csv
+contable ctlibc82 listar CTLIBC82-next.csv 2025-02 > corrections.csv
+contable ctlibc82 consultar CTLIBC82-next.csv 2025-02 \
+  2025-01 000123 00 F001-19
+contable ctlibc82 eliminar CTLIBC82-next.csv 2025-02 \
+  2025-01 000123 00 F001-19 > CTLIBC82-clean.csv
+```
+
+The entry keeps the recovered 73 CTGND fields. Set `ND_CPERIOD` to the current
+reporting month, `ND_CPERIOP` to the earlier month being corrected, and
+`ND_CESTADO` to `9`. The original key is
+`ND_CPERIOP`, `ND_CNUMUNI`, `ND_TIPDOC`, and `ND_NUMDOC`. `consultar` accepts
+that key after the selected month. `modificar` and `eliminar` require the
+selected month to match the record's `ND_CPERIOD`; pass the current reporting
+month as the selection. Each command writes a new table to standard output and
+leaves its input file unchanged. The module does not derive the month from
+company state, so use the month currently open for PLE corrections.
+
+For a correction, `modificar` takes the same paths and month as `agregar`,
+followed by the original key:
+
+```sh
+contable ctlibc82 modificar CTLIBC82-next.csv correction-revised.csv 2025-02 \
+  2025-01 000123 00 F001-19 > CTLIBC82-revised.csv
+```
+
+The correction table is not converted automatically to PLE 8.2 fields. The
+exact mapping from the recovered 73-field record to the 36-field SUNAT row is
+not established; keep that mapping explicit in the PLE input.
+
 ## Generate the non-domiciled purchase register
 
 Create an input CSV for PLE format 8.2, then emit the selected generation month:
@@ -3177,8 +3215,9 @@ CTREGV14 currently uses CTREGV12's 57-column CSV archive and whole-row
 replacement interface. The recovered form enables field editing in
 modification mode, but its persisted field mapping and validation rules are
 not recovered, so this interface does not claim screen parity. The 2015 manual
-marks §7.6.6.1's standard emission format as no longer used; its relationship
-to the recovered CTREGV14 form remains unresolved.
+explicitly retires §7.6.6.1's standard emission format (p.291). Recovered
+CTREGV14 is archive consultation/modification, not that retired report; the
+active standard report is documented separately in §7.6.6.2.
 
 CTREGV11 emits the 57-field archive from CTMOVI12 journal metadata and omits
 journal rows marked `_deleted=true`. Hash validation uses every raw voucher
