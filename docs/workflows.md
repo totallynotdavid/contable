@@ -950,7 +950,9 @@ contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" ""
   > purchase-settings-new.csv
 contable ctcomp01 importar-detraccion purchase-settings-new.csv CTG.csv \
   > purchase-settings-detraction.csv
-contable ctcomp01 importar-cuentas-igv-isc purchase-settings-detraction.csv CTG.csv \
+contable ctcomp01 importar-proveedor-tasa-igv purchase-settings-detraction.csv CTG.csv \
+  > purchase-settings-supplier-rate.csv
+contable ctcomp01 importar-cuentas-igv-isc purchase-settings-supplier-rate.csv CTG.csv \
   > purchase-settings-table53.csv
 contable ctcomp01 importar-percepcion purchase-settings-table53.csv CTG.csv \
   > purchase-settings-perception.csv
@@ -981,18 +983,27 @@ first two characters and the side in character ten; `DET4UIT` supplies its
 first six characters. The raw export must contain `TCOD`, `TCLAVE`, and
 `TDESCRI`; `_deleted` is optional. The importer preserves the other settings
 and ignores deleted CTG rows.
+The supplier/rate importer reads Table 53 keys `XGEN` and `TIGV`. It takes the
+first word from `XGEN` as the generic provider and the trimmed `TIGV` description
+as the IGV rate. It preserves other settings and rejects duplicate or missing
+keys; `validar` checks the provider and rate against their native references.
 The tax-account importer reads active Table 53 keys `IGV` and `ISC` from the
 same columns, uses the first eight description characters as each account code,
-and preserves the other settings. `ISC` may be blank. It rejects duplicate
-active keys, missing keys, and invalid account codes. The cash-purchase importer
-reads active Table 59 key `CTAIGV`, uses the first eight
+and preserves the other settings. `ISC` may be absent or blank. It rejects
+duplicate active keys, a missing `IGV` key, and invalid account codes. The
+cash-purchase importer reads active Table 59 key `CTAIGV`, uses the first eight
 description characters as the account code, and preserves the other settings.
 It rejects duplicate active keys and missing or invalid account codes.
-The perception importer reads active Table 53 key `CTAPCO` into the
-`perception_account` setting (manual §7.7.1 p.305; recovered frmCTCOMP01
-metadata at decompiled.vb:669198–669200). It uses the first eight description
-characters as the account code, preserves other settings, and rejects duplicate
-active keys and missing or invalid account codes.
+The perception importer reads active Table P1 key `CTAPCO` into the
+`perception_account` setting, using the first eight description characters as
+the account code. The manual identifies the perception account (§7.7.1 p.305),
+the recovered form associates `CTAPCO` with `txtCCTAPERx` (decompiled.vb:
+669198–669200), and the supplied CTG01 export places the key in P1. The importer
+preserves other settings and rejects duplicate or missing keys and invalid
+account codes. Table 59 key `ANEC` contains provider type `P` in the supplied
+export. The native `reference_annex` setting currently holds a provider
+identity, so that type is not imported until the two values have separate
+fields.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's
