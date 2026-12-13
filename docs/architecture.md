@@ -265,6 +265,12 @@ exact calculation and layout parity remain open. Its `movimientos` query finds
 vouchers with selected-currency lines for an account or title-account prefix,
 then emits the active lines of each voucher from the journal CSV. Legacy
 selection and ordering remain open.
+[ctbaex08.rs](../src/contabilidad/ctbaex08.rs) groups consolidated account
+balances by each chart row's imported `legacy_PCTAEXT` code and external-chart
+description. It derives selected-month movements from active journal rows and
+uses the shared consolidated trial balance for ending balances. This is a
+native adaptation of recovered CTBAEX08; month-net calculations and legacy
+layout parity remain unverified.
 [ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads CTANAR current account and
 annex balances for the recovered account range and currency selection, then
 emits a CSV workpaper and dedicated Typst report. The selected month labels the

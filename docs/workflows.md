@@ -7681,6 +7681,26 @@ other currency. `query_selected_line` identifies the lines that matched the
 account and currency. The CSV preserves the source journal columns and marks
 parity partial; legacy selection, order, and screen layout remain unverified.
 
+Emit the recovered CTBAEX08 external trial-balance workpaper:
+
+```sh
+contable ctbaex08 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  external-accounts.csv 2024-03 MN N 1 > ctbaex08.csv
+typst compile --root / --input data=ctbaex08.csv \
+  reports/ctbaex08.typ ctbaex08.pdf
+```
+
+Select a consolidated month, `MN` or `US`, `S` to net each account's current
+month movement into one debit or credit amount or `N` to retain separate debit
+and credit amounts, and one- or two-line spacing. Optional cost-center and
+reference catalogs use the same arguments as `ctbala08`. The workflow groups
+active non-title account balances by the imported `legacy_PCTAEXT` field and
+joins those codes to `external-accounts.csv`. It derives opening balances by
+subtracting current-month net movement from the shared consolidated ending
+balance. CSV and Typst rows mark parity partial: the recovered handler reads
+monthly balance accumulators, but its exact month-net calculations and printed
+layout have not been compared with populated legacy output.
+
 Export CTANAR and the account/annex catalogs before producing the CTCOBR80
 balance workpaper:
 
