@@ -61,6 +61,76 @@ pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub fn extraer_csv(
+    parameter_path: &Path,
+    group: &str,
+    key_column: &str,
+    account_fields: &[String],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !PARAMETER_GROUPS.contains(&group) {
+        return Err(format!("unknown CTUTIL50 parameter group {group}").into());
+    }
+    if account_fields.is_empty() || account_fields.iter().any(String::is_empty) {
+        return Err("at least one account field is required".into());
+    }
+    let mut seen_fields = HashSet::new();
+    if account_fields
+        .iter()
+        .any(|field| !seen_fields.insert(field.as_str()))
+    {
+        return Err("duplicate CTUTIL50 account field".into());
+    }
+
+    let (headers, rows) = read_parameter_csv(parameter_path)?;
+    let field_indexes = account_fields
+        .iter()
+        .map(|field| unique_column_index(&headers, field))
+        .collect::<Result<Vec<_>, _>>()?;
+    let key_index = if key_column == "-" {
+        None
+    } else {
+        Some(unique_column_index(&headers, key_column)?)
+    };
+    if key_index.is_none() && rows.len() != 1 {
+        return Err("key column - requires a one-row settings CSV".into());
+    }
+
+    if let Some(index) = key_index {
+        let mut seen_keys = HashSet::new();
+        for (row_number, row) in rows.iter().enumerate() {
+            let key = row[index].trim();
+            if key.is_empty() {
+                return Err(
+                    format!("parameter CSV row {} has an empty key", row_number + 2).into(),
+                );
+            }
+            if !seen_keys.insert(key.to_owned()) {
+                return Err(format!(
+                    "parameter CSV row {} has a duplicate key in {key_column}",
+                    row_number + 2
+                )
+                .into());
+            }
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(REFERENCE_HEADERS)?;
+    for row in &rows {
+        let record_key = key_index.map_or("settings", |index| row[index].trim());
+        for (field, index) in account_fields.iter().zip(&field_indexes) {
+            let account = row[*index].trim();
+            if !account.is_empty() {
+                writer.write_record([group, record_key, field, account])?;
+            }
+        }
+    }
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
 pub fn revisar(
     references_path: &Path,
     equivalences_path: &Path,
@@ -198,10 +268,13 @@ pub fn aplicar_csv(
                 update.line, update.field
             )
         })?;
-        if rows[row_index][field_index] != update.source_account {
+        if rows[row_index][field_index].trim() != update.source_account {
             return Err(format!(
                 "CTUTIL50 update row {}: {} currently contains {}, expected {}",
-                update.line, update.field, rows[row_index][field_index], update.source_account
+                update.line,
+                update.field,
+                rows[row_index][field_index].trim(),
+                update.source_account
             )
             .into());
         }
@@ -377,7 +450,7 @@ fn update_row_index(
             let matches = rows
                 .iter()
                 .enumerate()
-                .filter(|(_, row)| row[index] == update.record_key)
+                .filter(|(_, row)| row[index].trim() == update.record_key)
                 .map(|(row_index, _)| row_index)
                 .collect::<Vec<_>>();
             match matches.as_slice() {
