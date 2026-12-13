@@ -5,7 +5,7 @@ use super::comprobantes::{
 };
 use crate::vouchers::{cents, column, journal_row_is_deleted, money};
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
@@ -26,6 +26,70 @@ struct Change {
     match_value: String,
     replacement: String,
     match_only: bool,
+}
+
+pub fn listar_fuentes(
+    journal: &Path,
+    new_date: &str,
+    include_previous_year: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !comprobantes::valid_date(new_date) {
+        return Err("invalid copy date".into());
+    }
+    let current_year = &new_date[..4];
+    let previous_year = current_year.parse::<u16>()?.checked_sub(1);
+    if include_previous_year && previous_year.is_none() {
+        return Err("copy date has no preceding exercise".into());
+    }
+    let previous_year = previous_year.map(|year| format!("{year:04}"));
+    let source = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(source.as_slice());
+    let headers = reader.headers()?.clone();
+    unique_columns(&headers, "journal")?;
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut sources = BTreeSet::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "journal row {} has a different number of columns than its header",
+                index + 2
+            )
+            .into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
+        let source_date = &row[date];
+        if !comprobantes::valid_date(source_date) {
+            return Err(format!("journal row {} has an invalid date", index + 2).into());
+        }
+        let year = &source_date[..4];
+        if year != current_year && previous_year.as_deref() != Some(year) {
+            continue;
+        }
+        if row[subjournal].is_empty() || row[voucher].is_empty() {
+            return Err(format!("journal row {} has an empty voucher key", index + 2).into());
+        }
+        sources.insert((
+            source_date.to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+        ));
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["source_date", "subjournal", "voucher"])?;
+    for (date, subjournal, voucher) in sources {
+        writer.write_record([date, subjournal, voucher])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 pub fn emitir(
