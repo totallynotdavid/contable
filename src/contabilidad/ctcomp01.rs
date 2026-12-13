@@ -15,6 +15,7 @@ enum Catalogo {
     Cuentas,
     Documentos,
     Subdiarios,
+    SubdiariosContado,
     Parametros,
     Inafectos,
     OtrosImpuestos,
@@ -26,10 +27,11 @@ impl Catalogo {
             "cuentas" => Ok(Self::Cuentas),
             "documentos" => Ok(Self::Documentos),
             "subdiarios" => Ok(Self::Subdiarios),
+            "subdiarios-contado" => Ok(Self::SubdiariosContado),
             "parametros" => Ok(Self::Parametros),
             "gastos-inafectos" => Ok(Self::Inafectos),
             "otros-impuestos" => Ok(Self::OtrosImpuestos),
-            _ => Err("catalog must be cuentas, documentos, subdiarios, parametros, gastos-inafectos, or otros-impuestos".into()),
+            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, parametros, gastos-inafectos, or otros-impuestos".into()),
         }
     }
 
@@ -43,6 +45,7 @@ impl Catalogo {
                 "pdb_destination",
                 "external_purchase",
             ],
+            Self::SubdiariosContado => &["subjournal"],
             Self::Parametros => &[
                 "generic_supplier",
                 "isc_account",
@@ -73,6 +76,7 @@ impl Catalogo {
             Self::Cuentas => "purchase accounts",
             Self::Documentos => "purchase document types",
             Self::Subdiarios => "purchase subjournals",
+            Self::SubdiariosContado => "cash-purchase subjournals",
             Self::Parametros => "purchase settings",
             Self::Inafectos => "unaffected expense accounts",
             Self::OtrosImpuestos => "other-tax accounts",
@@ -117,6 +121,15 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
             required(1, "purchase column")?;
             if !matches!(fields[3].as_str(), "S" | "N") {
                 return Err(format!("row {row}: external_purchase must be S or N").into());
+            }
+        }
+        Catalogo::SubdiariosContado => {
+            required(0, "subjournal")?;
+            if fields[0].len() > 2 || !fields[0].bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+                return Err(format!(
+                    "row {row}: subjournal must contain one or two letters or digits"
+                )
+                .into());
             }
         }
         Catalogo::Parametros => {
@@ -767,12 +780,45 @@ pub fn validar(
     subjournal_catalog: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    validar_con_subdiarios_contado(
+        purchase_accounts,
+        purchase_documents,
+        purchase_subjournals,
+        settings,
+        unaffected_accounts,
+        other_tax_accounts,
+        accounts,
+        annexes_path,
+        document_types,
+        subjournal_catalog,
+        None,
+        out,
+    )
+}
+
+pub fn validar_con_subdiarios_contado(
+    purchase_accounts: &Path,
+    purchase_documents: &Path,
+    purchase_subjournals: &Path,
+    settings: &Path,
+    unaffected_accounts: &Path,
+    other_tax_accounts: &Path,
+    accounts: &Path,
+    annexes_path: &Path,
+    document_types: &Path,
+    subjournal_catalog: &Path,
+    cash_purchase_subjournals_path: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read(Catalogo::Cuentas, purchase_accounts)?;
     let purchase_documents = read(Catalogo::Documentos, purchase_documents)?;
     let purchase_subjournals = read(Catalogo::Subdiarios, purchase_subjournals)?;
     let settings = read(Catalogo::Parametros, settings)?;
     let unaffected_accounts = read(Catalogo::Inafectos, unaffected_accounts)?;
     let other_tax_accounts = read(Catalogo::OtrosImpuestos, other_tax_accounts)?;
+    let cash_purchase_subjournals = cash_purchase_subjournals_path
+        .map(|path| read(Catalogo::SubdiariosContado, path))
+        .transpose()?;
     if settings.len() != 1 {
         return Err("purchase settings must contain exactly one row".into());
     }
@@ -800,6 +846,18 @@ pub fn validar(
             return Err(
                 format!("row {}: unknown Table 02 subjournal {}", index + 2, row[0]).into(),
             );
+        }
+    }
+    if let Some(rows) = &cash_purchase_subjournals {
+        for (index, row) in rows.iter().enumerate() {
+            if !subjournal_names.contains_key(&row[0]) {
+                return Err(format!(
+                    "row {}: unknown cash-purchase Table 02 subjournal {}",
+                    index + 2,
+                    row[0]
+                )
+                .into());
+            }
         }
     }
     let settings = &settings[0];
@@ -867,6 +925,9 @@ pub fn validar(
         ("other_tax_accounts", other_tax_accounts.len()),
     ] {
         writer.write_record([catalog, &count.to_string(), "S"])?;
+    }
+    if let Some(rows) = &cash_purchase_subjournals {
+        writer.write_record(["cash_purchase_subjournals", &rows.len().to_string(), "S"])?;
     }
     writer.flush()?;
     Ok(())

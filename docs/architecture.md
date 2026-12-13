@@ -469,19 +469,22 @@ assignments. Its authorization command checks a user's password, program grant,
 and company assignment. Accounting commands do not yet load these grants during
 dispatch.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
-parameters as six CSV catalogs: purchase accounts, purchase document types,
-purchase subjournals, general purchase settings, unaffected expense accounts,
-and other-tax accounts. Its validator joins these settings to the chart, Table
-06 document types, Table 02 subjournals, and provider annexes. The settings
+parameters as seven CSV catalogs: purchase accounts, purchase document types,
+purchase subjournals, cash-purchase subjournals, general purchase settings,
+unaffected expense accounts, and other-tax accounts. Its validator joins these
+settings to the chart, Table 06 document types, Table 02 subjournals, and
+provider annexes. The settings
 importers read detraction account, document type, minimum, and side from active
 Table 53 rows; the generic supplier and IGV rate from Table 53 keys `XGEN` and
 `TIGV`; purchase IGV and optional ISC accounts from Table 53 keys `IGV` and
-`ISC`; the perception account from Table P1 key `CTAPCO`; and the cash-purchase
-IGV account from Table 59 key `CTAIGV`; and provider annex type `P` from Table
-59 key `ANEC`. Account imports use the first eight description characters. The
+`ISC`; the perception account from Table P1 key `CTAPCO`; the cash-purchase IGV
+account from Table 59 key `CTAIGV`; and provider annex type `P` from Table 59
+key `ANEC`. Account imports use the first eight description characters. The
 `reference_annex_type` setting stores `ANEC`; `reference_annex` remains a
 provider identity. Cash-purchase validation uses the configured annex type,
 defaulting to `P` for older settings. Other purchase-table imports remain open.
+The cash-purchase subjournal catalog validates against Table 02. When supplied
+to CTMOVI45, it requires the voucher subjournal to appear in that catalog.
 Its CTUTIL50 adapter applies keyed equivalence-plan rows to the normalized
 purchase settings fields, checks the source value and active non-title target
 account against CTUTIL22's validated equivalence map, and writes a replacement
