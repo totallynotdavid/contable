@@ -9750,6 +9750,13 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "plan-cuentas" && args[2] == "configurar-estado" {
+        contabilidad::plan_de_cuentas::configurar_estado(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 18 && args[1] == "plan-cuentas" && args[2] == "configurar-control" {
         contabilidad::plan_de_cuentas::configurar_control(
             Path::new(&args[3]),
@@ -11573,7 +11580,7 @@ fn main() {
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
         );
         eprintln!(
-            "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|formatos ..."
+            "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|configurar-estado|formatos ..."
         );
         eprintln!("       contable ctplan05 ACCOUNTS [QUERY]");
         eprintln!("       contable ctplan02 ACCOUNTS ACCOUNT_START ACCOUNT_END");

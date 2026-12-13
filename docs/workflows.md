@@ -6,7 +6,8 @@ journal entries. Type `M` is accepted in generic chart and voucher workflows.
 Its classification in type-specific reports remains unresolved. Optional
 columns configure `requires_cost_center`
 (`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`,
-`credit_destination`, `balance_level`, `annex_type`, `reference_annex_type`,
+`credit_destination`, `status` (`A`/`V`), `balance_level`, `annex_type`,
+`reference_annex_type`,
 `requires_document_reference`, `requires_due_date`,
 `requires_document_reference_2`, `reference_currency`, `bank_reconciliation`,
 `requires_area`, `inflation_adjustment`,
@@ -20,13 +21,28 @@ or `2`; balance level is `1`, `2`, or `3`; currency is `MN` or `US`. Use an
 empty value for an unset field. Missing posting settings default to `false`,
 `M`, and no destination.
 
+`status` follows Table 18: `V` is vigente and `A` is anulada. Charts without a
+`status` column treat accounts as vigente. The importer preserves blank legacy
+statuses. Set a status with:
+
+```sh
+contable plan-cuentas configurar-estado accounts.csv 401001 A \
+  > accounts-updated.csv
+```
+
+New voucher lines cannot use an account marked `A`; finalization rejects a
+pending voucher if its account is annulled. Existing journal rows stay valid.
+Blank legacy statuses remain admissible. The supplied chart has no annulled
+accounts, so legacy account-picker behavior for `A` remains unverified.
+
 Import an exported Concar chart with `contable import-accounts`. The importer
 maps `PVCENCOS` to `requires_cost_center`, `PVREGCTA` to `registration_mode`,
 `PCTACAR` and `PCTAABO` to
 `debit_destination` and `credit_destination`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
 `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
 `PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, `PFOR02`,
-`PFOR03`, `PFOR04`, `PFOR05`, `PTASA`, and `PVMEDPAG` to native columns.
+`PFOR03`, `PFOR04`, `PFOR05`, `PTASA`, `PVMEDPAG`, and `PESTADO` to native
+columns. `PESTADO` maps to `status`; blank legacy values stay blank.
 Legacy `PTASA=0` means no tax rate and imports as a blank `tax_rate_type`.
 `PFOR03`–`PFOR05` map to alternate balance, income-by-function, and
 income-by-nature formats, checked against Tables 20, 21, and 23 when configured.

@@ -11,6 +11,7 @@ use std::{
 #[derive(PartialEq, Eq)]
 pub(crate) struct AccountSettings {
     pub(crate) kind: String,
+    pub(crate) status: String,
     pub(crate) requires_cost_center: bool,
     pub(crate) registration_mode: String,
     pub(crate) debit_destination: String,
@@ -172,6 +173,7 @@ pub(crate) fn load_account_settings(
         .iter()
         .position(|name| name == "requires_document_reference_2");
     let reference_currency = headers.iter().position(|name| name == "reference_currency");
+    let status = headers.iter().position(|name| name == "status");
     let bank_reconciliation = headers
         .iter()
         .position(|name| name == "bank_reconciliation");
@@ -254,6 +256,10 @@ pub(crate) fn load_account_settings(
         if !matches!(reference_currency.as_str(), "" | "MN" | "US") {
             return Err(format!("invalid reference currency for account {account}").into());
         }
+        let account_status = status.map(|index| row[index].as_ref()).unwrap_or("V");
+        if !matches!(account_status, "" | "A" | "V") {
+            return Err(format!("invalid account status for {account}").into());
+        }
         let bank_reconciliation = bank_reconciliation
             .map(|index| row[index].to_owned())
             .unwrap_or_default();
@@ -295,6 +301,7 @@ pub(crate) fn load_account_settings(
         }
         let settings = AccountSettings {
             kind: account_type,
+            status: account_status.to_owned(),
             requires_cost_center: match requires_cost_center.map(|i| &row[i]).unwrap_or("") {
                 "" | "false" => false,
                 "true" => true,
@@ -414,10 +421,11 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         }
     }
     let cost_center = headers.iter().position(|header| header == "PVCENCOS");
-    let controls = [
+    let controls: Vec<_> = [
         ("PVREGCTA", "registration_mode"),
         ("PCTACAR", "debit_destination"),
         ("PCTAABO", "credit_destination"),
+        ("PESTADO", "status"),
         ("PVNIVEL", "balance_level"),
         ("PVANEXO", "annex_type"),
         ("PVANEXO2", "reference_annex_type"),
@@ -439,7 +447,10 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
         ("PFOR05", "alternate_income_nature_format"),
         ("PTASA", "tax_rate_type"),
         ("PVMEDPAG", "requires_payment_method"),
-    ];
+    ]
+    .into_iter()
+    .filter(|(legacy, _)| *legacy != "PESTADO" || headers.iter().any(|header| header == "PESTADO"))
+    .collect();
     let control_columns: Vec<_> = controls
         .iter()
         .map(|(legacy, _)| headers.iter().position(|header| header == *legacy))
@@ -493,19 +504,17 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
                 }
             },
         ];
-        fields.extend(
-            controls
-                .iter()
-                .zip(&control_columns)
-                .map(|((_, native), index)| {
-                    let value = index.map(|i| row[i].trim_end()).unwrap_or_default();
-                    if *native == "tax_rate_type" && value == "0" {
-                        String::new()
-                    } else {
-                        value.to_owned()
-                    }
-                }),
-        );
+        for ((_, native), index) in controls.iter().zip(&control_columns) {
+            let value = index.map(|i| row[i].trim_end()).unwrap_or_default();
+            if *native == "status" && !matches!(value, "" | "A" | "V") {
+                return Err(format!("invalid account status {value} for {}", &row[code]).into());
+            }
+            fields.push(if *native == "tax_rate_type" && value == "0" {
+                String::new()
+            } else {
+                value.to_owned()
+            });
+        }
         fields.extend(extra.iter().map(|(i, _)| row[*i].to_owned()));
         writer.write_record(fields)?;
     }
@@ -614,6 +623,7 @@ pub fn agregar(
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let typ = column(&headers, "type")?;
+    let status = headers.iter().position(|header| header == "status");
     let mut rows = Vec::new();
     let mut codes = HashSet::new();
     for row in reader.records() {
@@ -633,6 +643,9 @@ pub fn agregar(
     new_row[code] = account;
     new_row[name] = description;
     new_row[typ] = kind;
+    if let Some(status) = status {
+        new_row[status] = "V";
+    }
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(&headers)?;
     for row in rows {
@@ -749,6 +762,71 @@ pub fn configurar(
             fields[setting_columns[1]] = registration_mode.to_owned();
             fields[setting_columns[2]] = debit_destination.to_owned();
             fields[setting_columns[3]] = credit_destination.to_owned();
+        }
+        rows.push(csv::StringRecord::from(fields));
+    }
+    if !found {
+        return Err(format!("unknown account {account}").into());
+    }
+    let mut updated = Vec::new();
+    {
+        let mut writer = csv::Writer::from_writer(&mut updated);
+        writer.write_record(headers)?;
+        for row in rows {
+            writer.write_record(&row)?;
+        }
+        writer.flush()?;
+    }
+    load_account_settings(&updated)?;
+    out.write_all(&updated)?;
+    Ok(())
+}
+
+pub fn configurar_estado(
+    path: &Path,
+    account: &str,
+    status: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(status, "A" | "V") {
+        return Err("account status must be A or V".into());
+    }
+    let data = fs::read(path)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let source_headers = reader.headers()?.clone();
+    let code = column(&source_headers, "code")?;
+    let name = column(&source_headers, "name")?;
+    let mut headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header.clone()))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    if !headers.iter().any(|header| header == "status") {
+        headers.push("status".to_owned());
+    }
+    let status_column = headers
+        .iter()
+        .position(|header| header == "status")
+        .expect("status column was added or already exists");
+    let mut found = false;
+    let mut codes = HashSet::new();
+    let mut rows = Vec::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
+        fields.resize(headers.len(), String::new());
+        if fields[code].is_empty() || fields[name].is_empty() {
+            return Err(format!("account row {} has no code or name", index + 2).into());
+        }
+        if !codes.insert(fields[code].clone()) {
+            return Err(format!("duplicate account {}", fields[code]).into());
+        }
+        if fields[code] == account {
+            fields[status_column] = status.to_owned();
+            found = true;
         }
         rows.push(csv::StringRecord::from(fields));
     }
