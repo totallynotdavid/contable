@@ -4734,14 +4734,29 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[10]),
             Path::new(&args[11]),
             Path::new(&args[12]),
-            Some(Path::new(&args[13])),
+            optional_path(&args, 13),
+            io::stdout().lock(),
+        ),
+        (Some(command), 15) if command == "validar" => ctcomp01::validar_con_catalogos_contado(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            optional_path(&args, 13),
+            Some(Path::new(&args[14])),
             io::stdout().lock(),
         ),
         _ => Err(CTCOMP01_USAGE.into()),
     }
 }
 
-const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|subdiarios-contado|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-proveedor-tasa-igv SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-percepcion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | importar-anexo-referencia SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE REFERENCE_ANNEX_TYPE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS [CASH_PURCHASE_SUBJOURNALS]";
+const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|subdiarios-contado|cuentas-contado|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-proveedor-tasa-igv SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-percepcion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | importar-anexo-referencia SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE REFERENCE_ANNEX_TYPE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS [CASH_PURCHASE_SUBJOURNALS [CASH_PURCHASE_ACCOUNTS]]";
 
 fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcond01;
@@ -5345,18 +5360,43 @@ fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi43::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count) if command == "generar" && (18..=23).contains(&count) => {
+        (Some(command), count) if command == "generar" && (18..=25).contains(&count) => {
             let trailing = &args[18..];
-            let cash_subjournals_flag = trailing
-                .iter()
-                .position(|value| value.as_os_str() == std::ffi::OsStr::new("--cash-subjournals"));
-            let (optional_files, cash_subjournals_file) = match cash_subjournals_flag {
-                Some(index) if index <= 3 && index + 2 == trailing.len() => {
-                    (&trailing[..index], trailing.get(index + 1))
+            let mut optional_files = Vec::new();
+            let mut cash_subjournals_file = None;
+            let mut cash_accounts_file = None;
+            let mut seen_named_option = false;
+            let mut index = 0;
+            while index < trailing.len() {
+                match trailing[index].as_os_str() {
+                    value if value == std::ffi::OsStr::new("--cash-subjournals") => {
+                        if cash_subjournals_file.is_some() || index + 1 == trailing.len() {
+                            return Err(usage.into());
+                        }
+                        cash_subjournals_file = Some(&trailing[index + 1]);
+                        seen_named_option = true;
+                        index += 2;
+                    }
+                    value if value == std::ffi::OsStr::new("--cash-accounts") => {
+                        if cash_accounts_file.is_some() || index + 1 == trailing.len() {
+                            return Err(usage.into());
+                        }
+                        cash_accounts_file = Some(&trailing[index + 1]);
+                        seen_named_option = true;
+                        index += 2;
+                    }
+                    value if value.to_string_lossy().starts_with("--") => {
+                        return Err(usage.into());
+                    }
+                    value => {
+                        if seen_named_option || optional_files.len() == 3 {
+                            return Err(usage.into());
+                        }
+                        optional_files.push(value.to_os_string());
+                        index += 1;
+                    }
                 }
-                Some(_) => return Err(usage.into()),
-                None => (trailing, None),
-            };
+            }
             if optional_files.len() > 3 {
                 return Err(usage.into());
             }
@@ -5370,6 +5410,9 @@ fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
             let general_tables_path = optional_path(1);
             let other_tax_accounts_path = optional_path(2);
             let cash_subjournals_path = cash_subjournals_file
+                .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
+                .map(Path::new);
+            let cash_accounts_path = cash_accounts_file
                 .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
                 .map(Path::new);
             ctmovi43::generar(
@@ -5392,6 +5435,7 @@ fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
                 general_tables_path,
                 other_tax_accounts_path,
                 cash_subjournals_path,
+                cash_accounts_path,
                 io::stdout().lock(),
             )
         }
@@ -5399,8 +5443,8 @@ fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
     }
 }
 
-const CTMOVI43_USAGE: &str = "contable ctmovi43 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv]";
-const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv]";
+const CTMOVI43_USAGE: &str = "contable ctmovi43 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
+const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE)";
 const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";

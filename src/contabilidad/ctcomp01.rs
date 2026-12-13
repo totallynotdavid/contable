@@ -16,6 +16,7 @@ enum Catalogo {
     Documentos,
     Subdiarios,
     SubdiariosContado,
+    CuentasContado,
     Parametros,
     Inafectos,
     OtrosImpuestos,
@@ -28,10 +29,11 @@ impl Catalogo {
             "documentos" => Ok(Self::Documentos),
             "subdiarios" => Ok(Self::Subdiarios),
             "subdiarios-contado" => Ok(Self::SubdiariosContado),
+            "cuentas-contado" => Ok(Self::CuentasContado),
             "parametros" => Ok(Self::Parametros),
             "gastos-inafectos" => Ok(Self::Inafectos),
             "otros-impuestos" => Ok(Self::OtrosImpuestos),
-            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, parametros, gastos-inafectos, or otros-impuestos".into()),
+            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, cuentas-contado, parametros, gastos-inafectos, or otros-impuestos".into()),
         }
     }
 
@@ -46,6 +48,7 @@ impl Catalogo {
                 "external_purchase",
             ],
             Self::SubdiariosContado => &["subjournal"],
+            Self::CuentasContado => &["account"],
             Self::Parametros => &[
                 "generic_supplier",
                 "isc_account",
@@ -77,6 +80,7 @@ impl Catalogo {
             Self::Documentos => "purchase document types",
             Self::Subdiarios => "purchase subjournals",
             Self::SubdiariosContado => "cash-purchase subjournals",
+            Self::CuentasContado => "cash-purchase accounts",
             Self::Parametros => "purchase settings",
             Self::Inafectos => "unaffected expense accounts",
             Self::OtrosImpuestos => "other-tax accounts",
@@ -132,6 +136,7 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
                 .into());
             }
         }
+        Catalogo::CuentasContado => validate_account_code(&fields[0], row)?,
         Catalogo::Parametros => {
             required(0, "generic supplier")?;
             required(2, "IGV account")?;
@@ -810,6 +815,38 @@ pub fn validar_con_subdiarios_contado(
     cash_purchase_subjournals_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    validar_con_catalogos_contado(
+        purchase_accounts,
+        purchase_documents,
+        purchase_subjournals,
+        settings,
+        unaffected_accounts,
+        other_tax_accounts,
+        accounts,
+        annexes_path,
+        document_types,
+        subjournal_catalog,
+        cash_purchase_subjournals_path,
+        None,
+        out,
+    )
+}
+
+pub fn validar_con_catalogos_contado(
+    purchase_accounts: &Path,
+    purchase_documents: &Path,
+    purchase_subjournals: &Path,
+    settings: &Path,
+    unaffected_accounts: &Path,
+    other_tax_accounts: &Path,
+    accounts: &Path,
+    annexes_path: &Path,
+    document_types: &Path,
+    subjournal_catalog: &Path,
+    cash_purchase_subjournals_path: Option<&Path>,
+    cash_purchase_accounts_path: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read(Catalogo::Cuentas, purchase_accounts)?;
     let purchase_documents = read(Catalogo::Documentos, purchase_documents)?;
     let purchase_subjournals = read(Catalogo::Subdiarios, purchase_subjournals)?;
@@ -818,6 +855,9 @@ pub fn validar_con_subdiarios_contado(
     let other_tax_accounts = read(Catalogo::OtrosImpuestos, other_tax_accounts)?;
     let cash_purchase_subjournals = cash_purchase_subjournals_path
         .map(|path| read(Catalogo::SubdiariosContado, path))
+        .transpose()?;
+    let cash_purchase_accounts = cash_purchase_accounts_path
+        .map(|path| read(Catalogo::CuentasContado, path))
         .transpose()?;
     if settings.len() != 1 {
         return Err("purchase settings must contain exactly one row".into());
@@ -858,6 +898,12 @@ pub fn validar_con_subdiarios_contado(
                 )
                 .into());
             }
+        }
+    }
+    if let Some(rows) = &cash_purchase_accounts {
+        for (index, row) in rows.iter().enumerate() {
+            require_account(&account_settings, &row[0], index + 2)
+                .map_err(|error| format!("cash-purchase accounts: {error}"))?;
         }
     }
     let settings = &settings[0];
@@ -928,6 +974,9 @@ pub fn validar_con_subdiarios_contado(
     }
     if let Some(rows) = &cash_purchase_subjournals {
         writer.write_record(["cash_purchase_subjournals", &rows.len().to_string(), "S"])?;
+    }
+    if let Some(rows) = &cash_purchase_accounts {
+        writer.write_record(["cash_purchase_accounts", &rows.len().to_string(), "S"])?;
     }
     writer.flush()?;
     Ok(())
