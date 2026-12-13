@@ -6436,6 +6436,7 @@ const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes car
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
+const CTBANC03_USAGE: &str = "contable ctbanc03 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE | resolver M|V RATES.csv DATE CURRENCY | resolver F RATES.csv DATE CURRENCY RATE_DATE buy|sell | resolver C DATE CURRENCY RATE";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
@@ -10564,6 +10565,15 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 7 && args[1] == "ctbanc03" {
+        contabilidad::ctbanc03::emit(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 11 && args[1] == "ctbanc02" {
         contabilidad::ctbanc02::emit(
             Path::new(&args[2]),
@@ -11441,6 +11451,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
         eprintln!("       {COMPROBANTES_PAGO_USAGE}");
         eprintln!("       {CTBANC01_USAGE}");
+        eprintln!("       {CTBANC03_USAGE}");
         eprintln!("       {CTCOMP01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {CTMOVI08_USAGE}");
