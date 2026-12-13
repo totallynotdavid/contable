@@ -17,6 +17,7 @@ enum Catalogo {
     Subdiarios,
     SubdiariosContado,
     CuentasContado,
+    DocumentosContado,
     Parametros,
     Inafectos,
     OtrosImpuestos,
@@ -30,10 +31,11 @@ impl Catalogo {
             "subdiarios" => Ok(Self::Subdiarios),
             "subdiarios-contado" => Ok(Self::SubdiariosContado),
             "cuentas-contado" => Ok(Self::CuentasContado),
+            "documentos-contado" => Ok(Self::DocumentosContado),
             "parametros" => Ok(Self::Parametros),
             "gastos-inafectos" => Ok(Self::Inafectos),
             "otros-impuestos" => Ok(Self::OtrosImpuestos),
-            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, cuentas-contado, parametros, gastos-inafectos, or otros-impuestos".into()),
+            _ => Err("catalog must be cuentas, documentos, subdiarios, subdiarios-contado, cuentas-contado, documentos-contado, parametros, gastos-inafectos, or otros-impuestos".into()),
         }
     }
 
@@ -49,6 +51,7 @@ impl Catalogo {
             ],
             Self::SubdiariosContado => &["subjournal"],
             Self::CuentasContado => &["account"],
+            Self::DocumentosContado => &["document_type"],
             Self::Parametros => &[
                 "generic_supplier",
                 "isc_account",
@@ -81,6 +84,7 @@ impl Catalogo {
             Self::Subdiarios => "purchase subjournals",
             Self::SubdiariosContado => "cash-purchase subjournals",
             Self::CuentasContado => "cash-purchase accounts",
+            Self::DocumentosContado => "cash-purchase document types",
             Self::Parametros => "purchase settings",
             Self::Inafectos => "unaffected expense accounts",
             Self::OtrosImpuestos => "other-tax accounts",
@@ -137,6 +141,7 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
             }
         }
         Catalogo::CuentasContado => validate_account_code(&fields[0], row)?,
+        Catalogo::DocumentosContado => required(0, "document type")?,
         Catalogo::Parametros => {
             required(0, "generic supplier")?;
             required(2, "IGV account")?;
@@ -828,6 +833,7 @@ pub fn validar_con_subdiarios_contado(
         subjournal_catalog,
         cash_purchase_subjournals_path,
         None,
+        None,
         out,
     )
 }
@@ -845,6 +851,7 @@ pub fn validar_con_catalogos_contado(
     subjournal_catalog: &Path,
     cash_purchase_subjournals_path: Option<&Path>,
     cash_purchase_accounts_path: Option<&Path>,
+    cash_purchase_document_types_path: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let purchase_accounts = read(Catalogo::Cuentas, purchase_accounts)?;
@@ -858,6 +865,9 @@ pub fn validar_con_catalogos_contado(
         .transpose()?;
     let cash_purchase_accounts = cash_purchase_accounts_path
         .map(|path| read(Catalogo::CuentasContado, path))
+        .transpose()?;
+    let cash_purchase_document_types = cash_purchase_document_types_path
+        .map(|path| read(Catalogo::DocumentosContado, path))
         .transpose()?;
     if settings.len() != 1 {
         return Err("purchase settings must contain exactly one row".into());
@@ -879,6 +889,18 @@ pub fn validar_con_catalogos_contado(
                 row[0]
             )
             .into());
+        }
+    }
+    if let Some(rows) = &cash_purchase_document_types {
+        for (index, row) in rows.iter().enumerate() {
+            if !document_names.contains_key(&row[0]) {
+                return Err(format!(
+                    "row {}: unknown cash-purchase Table 06 document type {}",
+                    index + 2,
+                    row[0]
+                )
+                .into());
+            }
         }
     }
     for (index, row) in purchase_subjournals.iter().enumerate() {
@@ -977,6 +999,9 @@ pub fn validar_con_catalogos_contado(
     }
     if let Some(rows) = &cash_purchase_accounts {
         writer.write_record(["cash_purchase_accounts", &rows.len().to_string(), "S"])?;
+    }
+    if let Some(rows) = &cash_purchase_document_types {
+        writer.write_record(["cash_purchase_document_types", &rows.len().to_string(), "S"])?;
     }
     writer.flush()?;
     Ok(())

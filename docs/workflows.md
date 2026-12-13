@@ -937,6 +937,7 @@ contable ctcomp01 inicializar documentos > purchase-documents.csv
 contable ctcomp01 inicializar subdiarios > purchase-subjournals.csv
 contable ctcomp01 inicializar subdiarios-contado > cash-purchase-subjournals.csv
 contable ctcomp01 inicializar cuentas-contado > cash-purchase-accounts.csv
+contable ctcomp01 inicializar documentos-contado > cash-purchase-document-types.csv
 contable ctcomp01 inicializar parametros > purchase-settings.csv
 contable ctcomp01 inicializar gastos-inafectos > unaffected-accounts.csv
 contable ctcomp01 inicializar otros-impuestos > other-tax-accounts.csv
@@ -951,6 +952,8 @@ contable ctcomp01 agregar subdiarios-contado cash-purchase-subjournals.csv 08 \
   > cash-purchase-subjournals-new.csv
 contable ctcomp01 agregar cuentas-contado cash-purchase-accounts.csv 632101 \
   > cash-purchase-accounts-new.csv
+contable ctcomp01 agregar documentos-contado cash-purchase-document-types.csv 01 \
+  > cash-purchase-document-types-new.csv
 contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
   "" "" 0.00 "" "" \
   > purchase-settings-new.csv
@@ -972,6 +975,7 @@ contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
   unaffected-accounts.csv \
   other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
   cash-purchase-subjournals-new.csv cash-purchase-accounts-new.csv \
+  cash-purchase-document-types-new.csv \
   > purchase-parameters-check.csv
 ```
 
@@ -1030,10 +1034,16 @@ CASH_PURCHASE_ACCOUNTS.csv`; when supplied, the generator checks each cash
 purchase line against this separate list and does not apply the provision
 catalog's MN/US account setting. Without the flag, earlier calls keep using
 `purchase-accounts.csv` and its currency check.
+`documentos-contado` stores the Table 06 document types to display for
+cash-purchase documents in the monthly Purchase Register (§7.7.1 p.310).
+`validar` checks each code against Table 06. Supply this list to CTREGC27 as
+`--cash-document-types CASH_PURCHASE_DOCUMENT_TYPES.csv`; it filters only
+cash-purchase rows and leaves provision rows unchanged. Without the flag,
+CTREGC27 includes all cash-purchase document types as in its earlier contract.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
-The cash-purchase document catalog and Format 8.1 column selection from manual
-§7.7.1 pp.310–311 remain unimplemented. Replace `IGV_RATE` with the rate
+The Format 8.1 column selection from manual §7.7.1 p.311 remains unimplemented.
+Replace `IGV_RATE` with the rate
 configured for the company.
 
 ## Maintain non-domiciled purchase parameters
@@ -1857,6 +1867,10 @@ contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
   unaffected-accounts.csv 2025-01 MN normal > purchases-normal.csv
 contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
   unaffected-accounts.csv 2025-01 MN sin-recalculo > purchases-2025-01-mn.csv
+contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
+  unaffected-accounts.csv 2025-01 MN normal \
+  --cash-document-types cash-purchase-document-types-new.csv \
+  > purchases-cash-filtered.csv
 contable ctregc27 generar journal-purchases.csv purchase-subjournals.csv \
   unaffected-accounts.csv 2025-01 MN ajustado 0.15 > purchases-adjusted.csv
 ```

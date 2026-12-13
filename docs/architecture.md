@@ -469,9 +469,10 @@ assignments. Its authorization command checks a user's password, program grant,
 and company assignment. Accounting commands do not yet load these grants during
 dispatch.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
-parameters as eight CSV catalogs: purchase accounts, purchase document types,
+parameters as nine CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, cash-purchase subjournals, cash-purchase accounts,
-general purchase settings, unaffected expense accounts, and other-tax accounts.
+cash-purchase document types, general purchase settings, unaffected expense
+accounts, and other-tax accounts.
 Its validator joins these settings to the chart, Table 06 document types, Table
 02 subjournals, and provider annexes. The settings
 importers read detraction account, document type, minimum, and side from active
@@ -488,8 +489,9 @@ to CTMOVI45, it requires the voucher subjournal to appear in that catalog.
 The cash-purchase account catalog validates against the chart. When supplied
 to CTMOVI45, it requires each cash-purchase expense line to use a listed
 account; the provision catalog's currency setting does not apply to that mode.
-The Table 06 cash-purchase document list and Format 8.1 column selector remain
-open.
+The cash-purchase document catalog validates against Table 06. When supplied
+to CTREGC27, it filters cash-purchase rows by document type and leaves provision
+rows unchanged. The Format 8.1 column selector remains open.
 Its CTUTIL50 adapter applies keyed equivalence-plan rows to the normalized
 purchase settings fields, checks the source value and active non-title target
 account against CTUTIL22's validated equivalence map, and writes a replacement

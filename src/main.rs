@@ -4750,13 +4750,30 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[12]),
             optional_path(&args, 13),
             Some(Path::new(&args[14])),
+            None,
+            io::stdout().lock(),
+        ),
+        (Some(command), 16) if command == "validar" => ctcomp01::validar_con_catalogos_contado(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            optional_path(&args, 13),
+            optional_path(&args, 14),
+            Some(Path::new(&args[15])),
             io::stdout().lock(),
         ),
         _ => Err(CTCOMP01_USAGE.into()),
     }
 }
 
-const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|subdiarios-contado|cuentas-contado|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-proveedor-tasa-igv SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-percepcion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | importar-anexo-referencia SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE REFERENCE_ANNEX_TYPE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS [CASH_PURCHASE_SUBJOURNALS [CASH_PURCHASE_ACCOUNTS]]";
+const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|subdiarios-contado|cuentas-contado|documentos-contado|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-proveedor-tasa-igv SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-percepcion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | importar-anexo-referencia SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE REFERENCE_ANNEX_TYPE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS [CASH_PURCHASE_SUBJOURNALS [CASH_PURCHASE_ACCOUNTS [CASH_PURCHASE_DOCUMENT_TYPES]]]";
 
 fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcond01;
@@ -5445,7 +5462,7 @@ fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
 
 const CTMOVI43_USAGE: &str = "contable ctmovi43 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
-const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE)";
+const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE) [--cash-document-types CASH_PURCHASE_DOCUMENT_TYPES.csv]";
 const DAOT_COMPRAS_USAGE: &str =
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
 const CTPDT01_USAGE: &str =
@@ -11633,19 +11650,62 @@ fn main() {
         .is_some_and(|command| command == "transferir-configuracion")
     {
         ejecutar_transferir_configuracion(&args)
-    } else if (args.len() == 9 || args.len() == 10) && args[1] == "ctregc27" && args[2] == "generar"
-    {
-        let adjustment = args.get(9).map(|value| value.to_string_lossy());
-        contabilidad::ctregc27::generar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            adjustment.as_deref(),
-            io::stdout().lock(),
-        )
+    } else if (9..=12).contains(&args.len()) && args[1] == "ctregc27" && args[2] == "generar" {
+        let trailing = &args[9..];
+        let parsed_options =
+            (|| -> Result<(Option<usize>, Option<usize>), Box<dyn std::error::Error>> {
+                let mut adjustment_index = None;
+                let mut cash_document_types_index = None;
+                let mut seen_named_option = false;
+                let mut index = 0;
+                while index < trailing.len() {
+                    match trailing[index].as_os_str() {
+                        value if value == std::ffi::OsStr::new("--cash-document-types") => {
+                            if cash_document_types_index.is_some()
+                                || index + 1 == trailing.len()
+                                || trailing[index + 1].to_string_lossy().starts_with("--")
+                            {
+                                return Err(CTREGC27_USAGE.into());
+                            }
+                            cash_document_types_index = Some(10 + index);
+                            seen_named_option = true;
+                            index += 2;
+                        }
+                        value if value.to_string_lossy().starts_with("--") => {
+                            return Err(CTREGC27_USAGE.into());
+                        }
+                        _ => {
+                            if seen_named_option || adjustment_index.is_some() {
+                                return Err(CTREGC27_USAGE.into());
+                            }
+                            adjustment_index = Some(9 + index);
+                            index += 1;
+                        }
+                    }
+                }
+                Ok((adjustment_index, cash_document_types_index))
+            })();
+        match parsed_options {
+            Err(error) => Err(error),
+            Ok((adjustment_index, cash_document_types_index)) => {
+                let adjustment =
+                    adjustment_index.map(|index| args[index].to_string_lossy().into_owned());
+                let cash_document_types_path = cash_document_types_index
+                    .map(|index| Path::new(&args[index]))
+                    .filter(|path| *path != Path::new("-"));
+                contabilidad::ctregc27::generar(
+                    Path::new(&args[3]),
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    &args[6].to_string_lossy(),
+                    &args[7].to_string_lossy(),
+                    &args[8].to_string_lossy(),
+                    adjustment.as_deref(),
+                    cash_document_types_path,
+                    io::stdout().lock(),
+                )
+            }
+        }
     } else if args.get(1).is_some_and(|command| command == "daot-compras") {
         emitir_daot_compras(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpdt01") {
