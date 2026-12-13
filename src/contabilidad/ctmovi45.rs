@@ -168,7 +168,7 @@ pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn 
     Ok(())
 }
 
-pub fn generar_con_subdiarios_contado(
+pub fn generar_con_catalogos_contado(
     purchase_accounts_path: &Path,
     purchase_documents_path: &Path,
     purchase_subjournals_path: &Path,
@@ -188,6 +188,7 @@ pub fn generar_con_subdiarios_contado(
     general_tables_path: Option<&Path>,
     other_tax_accounts_path: Option<&Path>,
     cash_purchase_subjournals_path: Option<&Path>,
+    cash_purchase_accounts_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let general_table_codes = general_tables_path
@@ -201,6 +202,9 @@ pub fn generar_con_subdiarios_contado(
     let cash_purchase_subjournals = cash_purchase_subjournals_path
         .map(read_cash_purchase_subjournals)
         .transpose()?;
+    let cash_purchase_accounts = cash_purchase_accounts_path
+        .map(|path| read_catalog(path, &["account"]))
+        .transpose()?;
     let unaffected_accounts = read_catalog(unaffected_accounts_path, &["account"])?;
     let other_tax_accounts = other_tax_accounts_path
         .map(|path| read_catalog(path, &["account"]))
@@ -209,6 +213,9 @@ pub fn generar_con_subdiarios_contado(
     unique_key(&purchase_accounts, "purchase accounts")?;
     unique_key(&purchase_documents, "purchase document types")?;
     unique_key(&purchase_subjournals, "purchase subjournals")?;
+    if let Some(rows) = &cash_purchase_accounts {
+        unique_key(rows, "cash-purchase accounts")?;
+    }
     unique_key(&unaffected_accounts, "unaffected expense accounts")?;
     unique_key(&other_tax_accounts, "other-tax accounts")?;
     let settings = ctmovi09::read_purchase_settings(settings_path)?;
@@ -430,14 +437,25 @@ pub fn generar_con_subdiarios_contado(
         }
 
         let expense_code = &purchase["account"];
-        let configured_account = purchase_accounts
-            .iter()
-            .find(|row| row[0] == *expense_code)
-            .ok_or_else(|| {
-                format!("row {row_number}: account {expense_code} is not configured for purchases")
-            })?;
-        if configured_account[1] != *currency {
-            return Err(format!("row {row_number}: purchase account {expense_code} currency does not match voucher currency {currency}").into());
+        if let Some(cash_accounts) = &cash_purchase_accounts {
+            if !cash_accounts.iter().any(|row| row[0] == *expense_code) {
+                return Err(format!(
+                    "row {row_number}: account {expense_code} is not configured for cash purchases"
+                )
+                .into());
+            }
+        } else {
+            let configured_account = purchase_accounts
+                .iter()
+                .find(|row| row[0] == *expense_code)
+                .ok_or_else(|| {
+                    format!(
+                        "row {row_number}: account {expense_code} is not configured for purchases"
+                    )
+                })?;
+            if configured_account[1] != *currency {
+                return Err(format!("row {row_number}: purchase account {expense_code} currency does not match voucher currency {currency}").into());
+            }
         }
         let expense = account_settings
             .get(expense_code)

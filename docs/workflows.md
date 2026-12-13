@@ -936,6 +936,7 @@ contable ctcomp01 inicializar cuentas > purchase-accounts.csv
 contable ctcomp01 inicializar documentos > purchase-documents.csv
 contable ctcomp01 inicializar subdiarios > purchase-subjournals.csv
 contable ctcomp01 inicializar subdiarios-contado > cash-purchase-subjournals.csv
+contable ctcomp01 inicializar cuentas-contado > cash-purchase-accounts.csv
 contable ctcomp01 inicializar parametros > purchase-settings.csv
 contable ctcomp01 inicializar gastos-inafectos > unaffected-accounts.csv
 contable ctcomp01 inicializar otros-impuestos > other-tax-accounts.csv
@@ -948,6 +949,8 @@ contable ctcomp01 agregar subdiarios purchase-subjournals.csv 08 1 001 N \
   > purchase-subjournals-new.csv
 contable ctcomp01 agregar subdiarios-contado cash-purchase-subjournals.csv 08 \
   > cash-purchase-subjournals-new.csv
+contable ctcomp01 agregar cuentas-contado cash-purchase-accounts.csv 632101 \
+  > cash-purchase-accounts-new.csv
 contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
   "" "" 0.00 "" "" \
   > purchase-settings-new.csv
@@ -968,7 +971,7 @@ contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
   purchase-subjournals-new.csv purchase-settings-reference-annex.csv \
   unaffected-accounts.csv \
   other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
-  cash-purchase-subjournals-new.csv \
+  cash-purchase-subjournals-new.csv cash-purchase-accounts-new.csv \
   > purchase-parameters-check.csv
 ```
 
@@ -1020,10 +1023,17 @@ uses `P` when older settings leave the type blank.
 CTMOVI45 with `--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv` to require the
 voucher subjournal to be configured for cash purchases. The flag is optional
 for callers using the earlier CSV contract.
+`cuentas-contado` stores the expense accounts allowed for cash-purchase
+documents (§7.7.1 p.309). `validar` checks each account against the chart.
+Pass this list to CTMOVI43 or CTMOVI45 with `--cash-accounts
+CASH_PURCHASE_ACCOUNTS.csv`; when supplied, the generator checks each cash
+purchase line against this separate list and does not apply the provision
+catalog's MN/US account setting. Without the flag, earlier calls keep using
+`purchase-accounts.csv` and its currency check.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
-The separate cash-purchase account and document catalogs from manual
-§7.7.1 pp.309–310 remain unimplemented. Replace `IGV_RATE` with the rate
+The cash-purchase document catalog and Format 8.1 column selection from manual
+§7.7.1 pp.310–311 remain unimplemented. Replace `IGV_RATE` with the rate
 configured for the company.
 
 ## Maintain non-domiciled purchase parameters
