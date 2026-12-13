@@ -8079,6 +8079,8 @@ fn main() {
         ejecutar_ctplex01(&args)
     } else if args[1] == "ctplex03" {
         ejecutar_ctplex03(&args)
+    } else if args[1] == "ctpbis01" {
+        contabilidad::ctpbis01::ejecutar(&args)
     } else if args.len() == 10 && args[1] == "sunat" && args[2] == "cpe" && args[3] == "consultar" {
         sunat_consulta_cpe::consultar(
             &args[4].to_string_lossy(),
@@ -12325,6 +12327,7 @@ fn main() {
         eprintln!(
             "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|configurar-estado|formatos ..."
         );
+        eprintln!("       contable ctpbis01 listar|asignar|masivo ...");
         eprintln!("       contable ctplan05 ACCOUNTS [QUERY]");
         eprintln!("       contable ctplan02 ACCOUNTS ACCOUNT_START ACCOUNT_END");
         eprintln!("       contable ctplan07 ACCOUNTS FORMATS TABLE resumidos|completos");
