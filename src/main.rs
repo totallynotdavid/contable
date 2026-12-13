@@ -10989,6 +10989,15 @@ fn main() {
             Path::new(&args[6]),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "ctutil05" && args[2] == "copiar-modelo" {
+        contabilidad::ctutil05::copiar_modelo(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctcias" {
         ejecutar_ctcias(&args)
     } else if args.len() >= 3 && args[1] == "ctcomp01" {
@@ -11586,6 +11595,9 @@ fn main() {
             "       contable asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       contable ctutil05 crear-ejercicio COMPANIES.csv CODE YYYY DATA_ROOT");
+        eprintln!(
+            "       contable ctutil05 copiar-modelo COMPANIES.csv CODE YYYY MODEL_CODE DATA_ROOT"
+        );
         eprintln!("       contable ctutil22 plantilla");
         eprintln!(
             "       contable ctutil22 listar EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv [QUERY]"

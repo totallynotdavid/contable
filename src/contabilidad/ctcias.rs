@@ -513,13 +513,15 @@ pub(crate) fn dataset_location(
         "closing-rules" => "closing.csv",
         "cost-center-transfers" => "transferencias.csv",
         "bank-accounts" => "bank-accounts.csv",
+        "cashflow" => "cashflow.csv",
+        "equity-items" => "equity-items.csv",
         _ => return Err(format!("unsupported company dataset {dataset}").into()),
     };
     let company = company_row(rows, code)?;
     if dataset != "annexes" {
-        let exercise_path = data_root.join(code).join(&company[2]);
-        if exercise_path.is_dir() {
-            return Ok((code.to_owned(), exercise_path.join(filename)));
+        let exercise_file = data_root.join(code).join(&company[2]).join(filename);
+        if exercise_file.is_file() {
+            return Ok((code.to_owned(), exercise_file));
         }
     }
     let owner = if company[9] == "shared" {
@@ -546,6 +548,8 @@ pub fn rutas(
         "closing-rules",
         "cost-center-transfers",
         "bank-accounts",
+        "cashflow",
+        "equity-items",
     ] {
         let (owner, path) = dataset_location(&rows, code, dataset, data_root)?;
         let path = path

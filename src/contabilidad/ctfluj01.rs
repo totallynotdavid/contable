@@ -321,6 +321,10 @@ pub(crate) fn read_flow(data: &[u8]) -> Result<Flow, Box<dyn Error>> {
     Ok(flow)
 }
 
+pub(crate) fn validate_csv(data: &[u8]) -> Result<(), Box<dyn Error>> {
+    read_flow(data).map(|_| ())
+}
+
 pub(crate) fn write_flow(flow: &Flow, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(FLOW_HEADERS)?;
