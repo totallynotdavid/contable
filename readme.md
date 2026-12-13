@@ -74,8 +74,8 @@ contable journal-check journal.csv accounts.csv
   workpaper.
 - Report configured automatic account activity by annex with running balances.
 - Maintain bank account records in CSV and validate their chart accounts.
-- Create a new exercise with CTUTIL05 option 1 by copying its five
-  manual-listed catalog files into a year-specific directory.
+- Create new exercises with CTUTIL05 options 1 and 3 by copying their
+  manual-listed catalogs into a year-specific directory.
 - Emit partial corporate bank-balance totals with CTBANC03 and Typst.
 - Emit partial compact bank-account balances with CTBANC04 and Typst.
 - Import Concar charts of accounts and preserve legacy DBF data.
