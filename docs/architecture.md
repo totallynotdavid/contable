@@ -98,10 +98,11 @@ establish generation order, rounding, or aggregation behavior.
 
 [ctcheq01.rs](../src/contabilidad/ctcheq01.rs) builds a manual cheque-voucher
 registration template. It creates the bank credit line and configured
-counter-account lines, checks cheque uniqueness in the journal, converts the
-selected bank currency, and checks both currency balances before emitting the
-template. Payee names require a matching `payee_name` journal column; the
-manual cheque format and legacy output parity remain unverified.
+counter-account lines, checks cheque uniqueness in the journal, validates
+payment-method chart settings per line, converts the selected bank currency,
+and checks both currency balances before emitting the template. Payee names
+require a matching `payee_name` journal column; the manual cheque format and
+legacy output parity remain unverified.
 [ctcheq08.rs](../src/contabilidad/ctcheq08.rs) imports and maintains Table 60
 cheque concepts as account, debit/credit side, and name rows. It validates the
 manual-registration account setting and maps selected concepts into the shared

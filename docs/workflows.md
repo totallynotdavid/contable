@@ -3550,6 +3550,11 @@ four-digit sequences, applies the receipt conversion to all lines, and rejects
 the template unless it balances in MN and US. A payee annex is applied to
 detail accounts with a matching chart annex type. A non-empty `payee_name`
 requires that column in the journal so the value is retained. The manual form
+enables the bank-line `payment_method` only when the bank account's chart
+account requires it. Counter-lines use their own `payment_method` detail value
+when their chart account requires it; they do not inherit the bank-line value.
+The journal must include the column when any selected account requires it.
+The generator rejects values on accounts without the setting. The manual form
 does not expose a bank document-type field; the CSV requires an active Table 15
 credit type because the legacy mapping is unknown. The manual's cheque print
 format, cheque clearing, and legacy result parity remain open.
