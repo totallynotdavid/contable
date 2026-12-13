@@ -1002,6 +1002,8 @@ has these ICBPER inputs, but the manual does not describe its amount formula or
 account-selection rule, so the portable workflow uses the values supplied in
 CSV and remains partial. It validates account dimensions and stores sales
 document data in the `sales_*` journal columns created by `preparar-journal`.
+For payment methods, the header value supplies accounts configured to require
+the field; a detail-level value on an account without that setting is rejected.
 The header `memo` is the manual's 30-character general voucher glosa; the
 generator stores it as `voucher_description`, using its customer/document
 default when blank.
