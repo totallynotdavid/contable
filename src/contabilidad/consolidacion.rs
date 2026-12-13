@@ -2,6 +2,7 @@ use crate::{
     contabilidad::{comprobantes, periodos, tipo_cambio},
     vouchers::{self, column},
 };
+use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
@@ -505,8 +506,17 @@ pub fn ejecutar_con_transferencias_distribucion(
             document_types,
             std::io::sink(),
         )?;
+        let snapshot_sha256 = snapshot_sha256(
+            &output_states,
+            &output_journal,
+            accounts,
+            rates,
+            cost_centers,
+            annexes,
+            document_types,
+        )?;
         let mut period_data = Vec::new();
-        periodos::registrar(periods, month, status, &mut period_data)?;
+        periodos::registrar(periods, month, status, &snapshot_sha256, &mut period_data)?;
         write_new_file(&output_periods, &period_data)?;
 
         let mut summary = csv::Writer::from_writer(&mut out);
@@ -805,7 +815,62 @@ fn consolidar(
         document_types,
         std::io::sink(),
     )?;
-    periodos::registrar(periods, month, status, out)
+    let snapshot_sha256 = snapshot_sha256(
+        states,
+        journal,
+        accounts,
+        rates,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
+    periodos::registrar(periods, month, status, &snapshot_sha256, out)
+}
+
+pub(crate) fn snapshot_sha256(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<String, Box<dyn Error>> {
+    let mut hasher = Sha256::new();
+    for (name, path) in [
+        ("states", Some(states)),
+        ("journal", Some(journal)),
+        ("accounts", Some(accounts)),
+        ("rates", Some(rates)),
+        ("cost_centers", cost_centers),
+        ("annexes", annexes),
+        ("document_types", document_types),
+    ] {
+        hash_snapshot_input(&mut hasher, name, path)?;
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+fn hash_snapshot_input(
+    hasher: &mut Sha256,
+    name: &str,
+    path: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
+    hasher.update(u64::try_from(name.len())?.to_be_bytes());
+    hasher.update(name.as_bytes());
+    if let Some(path) = path {
+        let data = fs::read(path)?;
+        hasher.update([1]);
+        hasher.update(u64::try_from(data.len())?.to_be_bytes());
+        hasher.update(data);
+    } else {
+        hasher.update([0]);
+    }
+    Ok(())
 }
 
 pub fn reabrir(periods: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {

@@ -107,6 +107,23 @@ fn generates_balanced_closing_templates_and_registers_them() {
     );
     fs::write(&states, finalized.stdout).unwrap();
 
+    let initial_preview = cli(&[
+        "consolidacion",
+        "previo",
+        periods.to_str().unwrap(),
+        states.to_str().unwrap(),
+        journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        rates.to_str().unwrap(),
+        "2024-12",
+    ]);
+    assert!(
+        initial_preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initial_preview.stderr)
+    );
+    fs::write(&periods, initial_preview.stdout).unwrap();
+
     let generated = cli(&[
         "asientos-cierre",
         "generar",
@@ -169,6 +186,24 @@ fn generates_balanced_closing_templates_and_registers_them() {
     );
     let finalized_states = dir.join("states-finalized.csv");
     fs::write(&finalized_states, finalized_closing.stdout).unwrap();
+
+    let stale_snapshot = cli(&[
+        "asientos-cierre",
+        "generar",
+        periods.to_str().unwrap(),
+        finalized_states.to_str().unwrap(),
+        journal_out.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        rates.to_str().unwrap(),
+        rules.to_str().unwrap(),
+        "2024-12",
+        "002",
+    ]);
+    assert!(!stale_snapshot.status.success());
+    assert!(
+        String::from_utf8_lossy(&stale_snapshot.stderr)
+            .contains("preview consolidation is missing or stale")
+    );
 
     let consolidated = cli(&[
         "consolidacion",

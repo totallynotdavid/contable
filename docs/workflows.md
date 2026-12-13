@@ -5618,11 +5618,14 @@ month,status
 
 `P` marks a month as previewed and still open. `D` marks the latest definitive
 close. That month and all earlier months are closed. Commands read state files
-with either the legacy two-column layout or the extended audit layout. A
-successful consolidation or reopen writes `month,status,date,time,user,type`
-to standard output; keep the input file unchanged until the new file is ready.
-Dates and times are UTC. The user comes from `USER` or `USERNAME`, falling back
-to `unknown`.
+with the legacy two-column layout or either audited layout. The `previo`,
+`definitivo`, and `reabrir` commands write an updated period file with columns
+`month,status,date,time,user,type,snapshot_sha256` to standard output. Keep the
+input file unchanged until the new file is ready. Consolidation stores a
+SHA-256 fingerprint of the checked states, journal, chart, rates, and optional
+cost-center, annex, and document-type catalogs. Reopening leaves the
+fingerprint blank. Dates and times are UTC. The user comes from `USER` or
+`USERNAME`, falling back to `unknown`.
 
 Register one balanced voucher and its pending status in an open month:
 
@@ -6514,11 +6517,11 @@ Consult a month's consolidation state:
 contable consolidacion consultar periods.csv 2024-03
 ```
 
-The CSV columns are `month,status,date,time,user,type`. `P` means the month has
-a preview run and remains open; `D` means it is closed through the latest
-definitive month. A month without either state has blank status and type. The
-query reports the last definitive audit fields for closed months and the
-selected preview fields for a preview month. The `type` is `PREVIO`,
+The query CSV columns are `month,status,date,time,user,type`. `P` means the
+month has a preview run and remains open; `D` means it is closed through the
+latest definitive month. A month without either state has blank status and
+type. The query reports the last definitive audit fields for closed months and
+the selected preview fields for a preview month. The `type` is `PREVIO`,
 `DEFINITIVO`, or `REAPERTURA`. Legacy two-column files remain readable and return
 blank date, time, and user. Exact legacy timestamp and user semantics remain
 unverified.
@@ -8086,10 +8089,20 @@ after each registered voucher. Before generating a non-omitted sequence, the
 command requires every earlier non-omitted configured voucher to exist in
 December subjournal `99`, and rejects backfilling when a later configured
 voucher is already present. Its normal consolidation checks also require
-finalized voucher hashes. The period file records consolidation by month, so it
-cannot prove that a separate preview consolidation followed each earlier
-sequence. Run preview consolidation after registering each generated
-voucher. Sequence `017` follows the manual's year-end order: consolidate
+finalized voucher hashes. Each consolidation records a SHA-256 fingerprint of
+the states, journal, chart, rates, and optional cost-center, annex, and
+document-type catalogs it checked.
+For sequences `001`–`012`, the generator requires a December preview whose
+fingerprint matches those current inputs. Register and finalize each generated
+voucher in `001`–`012`, then run preview consolidation before generating the
+next sequence. The generator checks that preview before sequences `002`–`012`.
+The generic voucher-registration command does not enforce the final preview
+after `012` before manual entries `013` and `014`. Sequences `015` and `016`
+retain the period and sequence checks but do not check the fingerprint; the
+manual does not specify whether previews are required around those later
+steps, so that parity remains open. Pass the same optional cost-center, annex,
+and document-type catalogs to the generator that were used for the preview.
+Sequence `017` follows the manual's year-end order: consolidate
 December definitively, generate the next year's opening entry, reopen December
 to the November boundary, generate `017`, then consolidate December
 definitively again. For `017`, the command requires a recorded December

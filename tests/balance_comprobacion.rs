@@ -977,7 +977,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
     let orphan_states = dir.join("states-orphan.csv");
     let april_rates = dir.join("rates-april.csv");
     let orphan_period_data = format!(
-        "{}2024-04,P,,,,\n",
+        "{}2024-04,P,,,,,\n",
         String::from_utf8(period_input).unwrap()
     );
     let orphan_state_data = format!(
@@ -1002,7 +1002,11 @@ fn emits_cumulative_balances_only_after_consolidation() {
         None,
     );
     assert!(!orphan.status.success());
-    assert!(String::from_utf8_lossy(&orphan.stderr).contains("pending voucher 01/000003"));
+    assert!(
+        String::from_utf8_lossy(&orphan.stderr).contains("pending voucher 01/000003"),
+        "{}",
+        String::from_utf8_lossy(&orphan.stderr)
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 

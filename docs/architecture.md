@@ -137,11 +137,15 @@ manual cheque vouchers; field mapping and print layout remain partial.
 
 [periodos.rs](../src/contabilidad/periodos.rs) owns the monthly consolidation
 CSV. It accepts legacy `month,status` files and writes
-`month,status,date,time,user,type` after a period operation. `P` records a
-preview and leaves the month open; `D` records a definitive close and closes
-that month and earlier months. The file has at most one `D` row, which marks
-the latest closed month. Reopening a month moves that boundary to the previous
-month, records the reopen time and user, and drops preview rows.
+`month,status,date,time,user,type,snapshot_sha256` after a period operation.
+It also reads the earlier audited `month,status,date,time,user,type` schema.
+The fingerprint covers the states, journal, chart, rates, and optional
+cost-center, annex, and document-type catalogs used by consolidation. `P`
+records a preview and leaves the month open; `D` records a definitive close
+and closes that month and earlier months. The file has at most one `D` row,
+which marks the latest closed month.
+Reopening a month moves that boundary to the previous month, records the reopen
+time and user, and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
 the `D` boundary; `reabrir` moves the boundary back. `consolidacion::ejecutar`
 creates a new journal, status, and period CSV bundle, and applies configured
@@ -978,12 +982,19 @@ source balances for `S` and offsets them to configured targets for `T`,
 preserving detail fields and balancing MN and US separately. It requires
 earlier non-omitted configured sequences' December subjournal `99` vouchers to
 be present before generating a later one, and rejects backfilling when a later
-configured voucher already exists. Monthly consolidation state cannot prove
-that each prior voucher was consolidated separately. This is a native
-calculation; the manual and empty sample journal do not establish exact legacy
-aggregation or line ordering. It reserves sequences 013 and 014 for manual
-entries and rejects requests to generate them, per §5.14.4. `X` operation
-sequences are not generated. Sequence 017 follows the manual's reopen step: it
+configured voucher already exists. Sequences 001–012 also require the December
+preview fingerprint to match the current states, journal, chart, rates, and
+optional cost-center, annex, and document-type catalogs. Registering another
+voucher changes the journal or states and makes that fingerprint stale until a
+new preview consolidation runs. The generic voucher-registration path cannot
+enforce the final preview after sequence 012 before manual entries 013 and 014.
+Sequences 015 and 016 use the existing period and sequence checks without the
+fingerprint gate; their exact preview transitions remain unverified. This is a
+native calculation; the manual and empty sample journal do not establish exact
+legacy aggregation or line ordering. The generator reserves sequences 013 and
+014 for manual entries and rejects requests to generate them, per §5.14.4.
+`X` operation sequences are not generated. Sequence 017 follows the manual's
+reopen step: it
 requires the November `REAPERTURA` boundary, validates earlier months through
 November, and checks December's finalized vouchers and references without
 requiring December to remain consolidated. Other generated sequences require
