@@ -52,6 +52,14 @@ pub(crate) struct BankAccountDetails {
     pub(crate) ledger_account: String,
 }
 
+pub(crate) struct BankAccountEquivalenceUpdate {
+    pub(crate) line: usize,
+    pub(crate) record_key: String,
+    pub(crate) field: String,
+    pub(crate) source_account: String,
+    pub(crate) target_account: String,
+}
+
 fn parse(data: &[u8]) -> Result<BankAccounts, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -273,6 +281,38 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
         },
         out,
     )
+}
+
+pub(crate) fn aplicar_equivalencias(
+    bank_accounts_path: &Path,
+    updates: &[BankAccountEquivalenceUpdate],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut accounts = read(bank_accounts_path)?;
+    for update in updates {
+        if update.field != "ledger_account" {
+            return Err(format!(
+                "row {}: unsupported bank account field {}",
+                update.line, update.field
+            )
+            .into());
+        }
+        let account = accounts.rows.get_mut(&update.record_key).ok_or_else(|| {
+            format!(
+                "row {}: bank account {} not found",
+                update.line, update.record_key
+            )
+        })?;
+        if account.values[8] != update.source_account {
+            return Err(format!(
+                "row {}: source_account does not match bank account {} ledger_account",
+                update.line, update.record_key
+            )
+            .into());
+        }
+        account.values[8] = update.target_account.clone();
+    }
+    write(accounts, out)
 }
 
 pub fn listar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
