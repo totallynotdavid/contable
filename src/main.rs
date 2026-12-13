@@ -9058,6 +9058,17 @@ fn main() {
             &args[5].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 10 && args[1] == "ctutil07" && args[2] == "preparar" {
+        contabilidad::ctutil07::preparar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil22" && args[2] == "plantilla" {
         contabilidad::ctutil22::plantilla(io::stdout().lock())
     } else if matches!(args.len(), 6 | 7) && args[1] == "ctutil22" && args[2] == "listar" {
@@ -11637,6 +11648,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil05 crear-desde-plantilla COMPANIES.csv CODE YYYY TEMPLATE_ROOT DATA_ROOT ACCOUNT_CSV|-"
+        );
+        eprintln!(
+            "       contable ctutil07 preparar STATES.csv JOURNAL.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv YYYY-MM JOURNAL_OUT.csv STATES_OUT.csv"
         );
         eprintln!("       contable ctutil22 plantilla");
         eprintln!(
