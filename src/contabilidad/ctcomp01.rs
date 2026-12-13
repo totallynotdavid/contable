@@ -1,4 +1,6 @@
-use crate::contabilidad::{anexos, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento};
+use crate::contabilidad::{
+    anexos, ctutil22, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
+};
 use crate::vouchers::{cents, column, deleted, money};
 use std::{
     collections::{HashMap, HashSet},
@@ -7,6 +9,14 @@ use std::{
     io::Write,
     path::Path,
 };
+
+const CTUTIL50_UPDATE_HEADERS: [&str; 5] = [
+    "parameter_group",
+    "record_key",
+    "parameter_field",
+    "source_account",
+    "target_account",
+];
 
 #[derive(Clone, Copy)]
 enum Catalogo {
@@ -383,6 +393,88 @@ pub fn importar_detraccion(
     settings[0][8] = imported.document;
     settings[0][9] = imported.minimum;
     settings[0][10] = imported.side;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
+pub fn aplicar_equivalencias(
+    settings_path: &Path,
+    updates_path: &Path,
+    equivalences_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let source_chart = plan_de_cuentas::load_account_settings(&fs::read(source_accounts_path)?)?;
+    let target_chart = plan_de_cuentas::load_account_settings(&fs::read(target_accounts_path)?)?;
+    let equivalences =
+        ctutil22::load_equivalences(equivalences_path, &source_chart, &target_chart)?;
+    let mut reader = csv::ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .from_path(updates_path)?;
+    if reader.headers()?.iter().ne(CTUTIL50_UPDATE_HEADERS) {
+        return Err(format!(
+            "CTUTIL50 update columns must be {}",
+            CTUTIL50_UPDATE_HEADERS.join(",")
+        )
+        .into());
+    }
+
+    let mut updated_fields = HashSet::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let line = index + 2;
+        if row.len() != CTUTIL50_UPDATE_HEADERS.len() || row.iter().any(str::is_empty) {
+            return Err(format!("row {line}: all CTUTIL50 update fields are required").into());
+        }
+        if !matches!(row[0].as_ref(), "purchases_53" | "cash_purchases_59") {
+            continue;
+        }
+        if row.get(1) != Some("settings") {
+            return Err(
+                format!("row {line}: purchase settings record_key must be settings").into(),
+            );
+        }
+        let field_index = match row[2].as_ref() {
+            "isc_account" => 1,
+            "igv_account" => 2,
+            "cash_igv_account" => 4,
+            "perception_account" => 6,
+            "detraction_account" => 7,
+            field => {
+                return Err(
+                    format!("row {line}: unsupported purchase account field {field}").into(),
+                );
+            }
+        };
+        if !updated_fields.insert(field_index) {
+            return Err(format!("row {line}: duplicate purchase setting field").into());
+        }
+        if settings[0][field_index] != row[3] {
+            return Err(format!(
+                "row {line}: source_account does not match the current {} value",
+                &row[2]
+            )
+            .into());
+        }
+        let mapped_target = equivalences
+            .get(&row[3])
+            .ok_or_else(|| format!("row {line}: source account {} has no equivalence", &row[3]))?;
+        if mapped_target != &row[4] {
+            return Err(format!(
+                "row {line}: target_account {} does not match CTUTIL22 equivalence {}",
+                &row[4], mapped_target
+            )
+            .into());
+        }
+        settings[0][field_index] = row[4].to_string();
+    }
+
     validate_row(Catalogo::Parametros, &settings[0], 2)?;
     write(Catalogo::Parametros, &settings, out)
 }
