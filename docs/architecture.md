@@ -476,6 +476,12 @@ account against CTUTIL22's validated equivalence map, and writes a replacement
 CSV. It only handles the `purchases_53` and `cash_purchases_59` groups; their
 mapping to normalized settings is a native contract, not verified legacy-table
 parity.
+[ctcond01.rs](../src/contabilidad/ctcond01.rs) maintains the non-domiciled
+purchase parameter catalogs. It stores Table 06 document types and debit or
+credit sides, Table 02 purchase subjournals, the income-tax account and
+beneficiary annex type, other-tax accounts, reference currencies, and expense
+accounts. Its validator joins those rows to the chart, document-type,
+subjournal, and annex-type catalogs.
 The recovered VB6 menu identifies CTMOVI09 as
 Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; recovered form
 strings identify CTMOVF09 for §5.5; see

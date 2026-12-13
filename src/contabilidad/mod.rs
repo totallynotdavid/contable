@@ -66,6 +66,7 @@ mod ctcoa_archive;
 pub mod ctcobr80;
 pub mod ctcomco1;
 pub mod ctcomp01;
+pub mod ctcond01;
 pub mod ctcons01;
 pub mod ctcons02;
 pub mod ctcopi07;

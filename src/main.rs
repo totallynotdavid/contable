@@ -4486,6 +4486,81 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 
 const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
 
+fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctcond01;
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 4) if command == "inicializar" => {
+            ctcond01::inicializar(&args[3].to_string_lossy(), io::stdout().lock())
+        }
+        (Some(command), 5 | 6) if command == "listar" => {
+            let query = args
+                .get(5)
+                .map(|value| value.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            ctcond01::listar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &query,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), count) if command == "agregar" && count >= 6 => {
+            let fields: Vec<_> = args[5..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcond01::agregar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &fields,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), count) if command == "modificar" && count >= 7 => {
+            let fields: Vec<_> = args[6..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcond01::modificar(
+                &args[3].to_string_lossy(),
+                Path::new(&args[4]),
+                &args[5].to_string_lossy(),
+                &fields,
+                io::stdout().lock(),
+            )
+        }
+        (Some(command), 6) if command == "eliminar" => ctcond01::eliminar(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some(command), 6) if command == "configurar" => {
+            let fields: Vec<_> = args[4..]
+                .iter()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            ctcond01::configurar(Path::new(&args[3]), &fields, io::stdout().lock())
+        }
+        (Some(command), 13) if command == "validar" => ctcond01::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTCOND01_USAGE.into()),
+    }
+}
+
+const CTCOND01_USAGE: &str = "contable ctcond01 inicializar documentos|subdiarios|parametros|otros-impuestos|monedas-referencia|cuentas-gasto | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv INCOME_TAX_ACCOUNT BENEFICIARY_ANNEX_TYPE | validar DOCUMENTS SUBJOURNALS SETTINGS OTHER_TAXES REFERENCE_CURRENCIES EXPENSES ACCOUNTS ANNEX_TYPES DOCUMENT_TYPES SUBJOURNAL_CATALOG";
+
 fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcias;
     match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
@@ -11176,6 +11251,8 @@ fn main() {
         ejecutar_ctcias(&args)
     } else if args.len() >= 3 && args[1] == "ctcomp01" {
         ejecutar_ctcomp01(&args)
+    } else if args.len() >= 3 && args[1] == "ctcond01" {
+        ejecutar_ctcond01(&args)
     } else if args.len() >= 3 && args[1] == "ventas-parametros" {
         ejecutar_parametros_ventas(&args)
     } else if args.len() == 10 && args[1] == "ctmovi08" {
@@ -11659,6 +11736,7 @@ fn main() {
         eprintln!("       {CTBANC03_USAGE}");
         eprintln!("       {CTBANC04_USAGE}");
         eprintln!("       {CTCOMP01_USAGE}");
+        eprintln!("       {CTCOND01_USAGE}");
         eprintln!("       {PARAMETROS_VENTAS_USAGE}");
         eprintln!("       {CTMOVI08_USAGE}");
         eprintln!("       {CTMOVI28_USAGE}");

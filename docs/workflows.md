@@ -980,6 +980,47 @@ checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's
 other purchase-table import mappings remain open.
 
+## Maintain non-domiciled purchase parameters
+
+Initialize the six catalogs described for CTCOND01 in the PLE 5.0 manual:
+
+```sh
+contable ctcond01 inicializar documentos > non-domiciled-documents.csv
+contable ctcond01 inicializar subdiarios > non-domiciled-subjournals.csv
+contable ctcond01 inicializar parametros > non-domiciled-settings.csv
+contable ctcond01 inicializar otros-impuestos > non-domiciled-other-taxes.csv
+contable ctcond01 inicializar monedas-referencia > reference-currencies.csv
+contable ctcond01 inicializar cuentas-gasto > non-domiciled-expenses.csv
+
+contable ctcond01 agregar documentos non-domiciled-documents.csv 91 H \
+  > non-domiciled-documents-new.csv
+contable ctcond01 agregar subdiarios non-domiciled-subjournals.csv ZN \
+  > non-domiciled-subjournals-new.csv
+contable ctcond01 configurar non-domiciled-settings.csv 401701 P \
+  > non-domiciled-settings-new.csv
+contable ctcond01 agregar otros-impuestos non-domiciled-other-taxes.csv 401702 \
+  > non-domiciled-other-taxes-new.csv
+contable ctcond01 agregar monedas-referencia reference-currencies.csv USD Dolar 421001 \
+  > reference-currencies-new.csv
+contable ctcond01 agregar cuentas-gasto non-domiciled-expenses.csv 631101 \
+  > non-domiciled-expenses-new.csv
+
+contable ctcond01 validar non-domiciled-documents-new.csv \
+  non-domiciled-subjournals-new.csv non-domiciled-settings-new.csv \
+  non-domiciled-other-taxes-new.csv reference-currencies-new.csv \
+  non-domiciled-expenses-new.csv accounts.csv annex-types.csv \
+  document-types.csv subjournals.csv > non-domiciled-parameters-check.csv
+```
+
+The document catalog stores a Table 06 code and its debit or credit side. It
+rejects `FT`, which the manual reserves for national transactions. The
+subjournal catalog stores Table 02 codes. The one-row settings file stores an
+optional income-tax account and the beneficiary annex type. The other-tax and
+expense catalogs each store chart accounts. Reference-currency rows store an
+uppercase currency code, its description, and one linked account. `validar`
+checks the document and subjournal codes and resolves configured accounts and
+the beneficiary annex type against the supplied catalogs.
+
 ## Maintain sales parameters
 
 Maintain the known sales-register catalogs from manual §7.6.1:
