@@ -9120,6 +9120,17 @@ fn main() {
             Path::new(&args[6]),
             io::stdout().lock(),
         )
+    } else if args.len() == 10 && args[1] == "ctutil50" && args[2] == "aplicar-csv" {
+        contabilidad::ctutil50::aplicar_csv(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil30" && args[2] == "plantilla" {
         contabilidad::ctutil30::plantilla(io::stdout().lock())
     } else if args.len() == 16 && args[1] == "ctutil30" && args[2] == "validar" {
@@ -11631,6 +11642,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil50 actualizar REFERENCES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"
+        );
+        eprintln!(
+            "       contable ctutil50 aplicar-csv PARAMETER.csv UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv GROUP KEY_COLUMN|-"
         );
         eprintln!(
             "       contable cuentas-bancos aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"

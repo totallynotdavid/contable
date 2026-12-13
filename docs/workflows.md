@@ -8922,8 +8922,24 @@ The plan has one row per reference and keeps the parameter group, record key,
 field, source account, and mapped target account. It fails if any reference is
 inactive in the source chart or has no equivalence, so it never emits a partial
 update plan. This command writes only the CSV plan; it does not modify the
-source references or edit DBF tables. Table-specific importers must apply the
-keyed updates to their normalized parameter CSVs.
+source references or edit DBF tables.
+
+Apply one parameter group to a normalized CSV when its row key and account
+field match the plan:
+
+```sh
+contable ctutil50 aplicar-csv PARAMETER.csv parameter-updates.csv \
+  pcge-equivalences.csv prior-accounts.csv current-accounts.csv \
+  GROUP KEY_COLUMN > parameter-pcge.csv
+```
+
+`GROUP` is one of the thirteen names above. `KEY_COLUMN` names the CSV column
+used to match `record_key`; each referenced key must match exactly one row. Use
+`-` for a one-row settings CSV; its plan rows must use `record_key=settings`.
+Each `parameter_field` must match a CSV header. The command requires every
+selected field to still equal its `source_account`, then writes the mapped
+`target_account` to a new CSV. It preserves row order and leaves the input
+unchanged. The adapter does not infer which legacy fields belong in the plan.
 
 Apply the purchase groups represented by CTCOMP01's one-row settings CSV:
 
