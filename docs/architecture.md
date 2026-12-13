@@ -1622,14 +1622,15 @@ selection, and printed layout still need comparison with legacy output. Its
 [Typst report](../reports/ganancias-perdidas-rubros.typ) renders the partial
 rubric workpaper; its workflow and CSV contract are in
 [workflows](workflows.md#emit-profit-and-loss-by-rubric).
-The
-[ctgyp13.rs](../src/contabilidad/ctgyp13.rs) report validates the selected
-Table 04 line, maps its two-digit prefix to Table 05 cost centers, and asks the
-shared P&L loader for monthly and accumulated account activity in the selected
-standard or alternate Function or Nature format.
+[ctgyp13.rs](../src/contabilidad/ctgyp13.rs) validates the selected month and
+finalized vouchers, maps the selected Table 04 sales line to Table 05 cost
+centers, and writes the period, currency, account format, and movement totals
+to CSV. Its Typst report
 [ctgyp13.typ](../reports/ctgyp13.typ) renders each center's account movements.
-It preserves debit and credit and marks the unverified rubric arithmetic and
-legacy layout as partial.
+The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
+engine and its one-line selection; legacy multi-line output and screen choices
+remain unverified. The report preserves debit and credit and marks its
+unverified rubric arithmetic and legacy layout as partial.
 The CTGYP03 workflow and CSV contract are in
 [workflows](workflows.md#compare-profit-and-loss-by-month).
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ),
