@@ -3453,6 +3453,20 @@ creation metadata. It maps CBD `DTIPMOV`, `DCODMOV`, `DSECUE`, `DDESCRI`,
 `DCUENTA`, `DDH`, and `DTIPLIN`. It drops deleted DBF rows and rejects duplicate
 keys.
 
+Apply the `bank_movements` accounts from a CTUTIL50 plan to the detail file:
+
+```sh
+contable comprobantes bancos detalles aplicar-equivalencias \
+  bank-movement-details.csv parameter-updates.csv \
+  pcge-equivalences.csv source-accounts.csv target-accounts.csv \
+  > bank-movement-details-pcge.csv
+```
+
+Use `movement_type/movement_code/sequence` as `record_key` and `account` as
+`parameter_field`. The command checks each source account, updates the keyed
+detail row, and validates every resulting account against the target chart.
+The normalized key and field do not verify legacy CTUTIL50 field selection.
+
 Create native setup CSVs or add and maintain rows in the imported files:
 
 ```sh

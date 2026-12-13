@@ -91,7 +91,9 @@ maintains the native rows, validates Table 15 types, detail sequences, chart
 accounts, payment-method chart settings, E/S debit-credit sides, and S/V line
 cardinality. Its bank-voucher generator maps receipt concepts to those
 configured lines, converts MN amounts using the shared rate engine, and emits a
-bimonetary registration template.
+bimonetary registration template. Its CTUTIL50 adapter applies
+`bank_movements` account updates by movement type, code, and detail sequence,
+then validates the resulting detail accounts against the target chart.
 Table 02 and Table 42 must both contain the selected bank subjournal. The
 supplied CBC/CBD tables contain no active rows, and the manual does not
 establish generation order, rounding, or aggregation behavior.
