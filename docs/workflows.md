@@ -7222,6 +7222,11 @@ excludes January subjournal `00`. The Typst report displays the requested
 columns and keeps debit and credit separate. Net rubric formulas, zero-line
 selection, and exact legacy account and layout parity remain unverified.
 
+Use the menu-named `contable ctgyp08` command with the same arguments to emit
+the shared workpaper under the recovered CTGYP08 path. It selects one sales
+line per run; the legacy form's multi-line behavior, output options, and exact
+layout remain unverified.
+
 Emit the CTLIST10 income-and-expense summary for one month:
 
 ```sh
