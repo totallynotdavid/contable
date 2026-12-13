@@ -40,6 +40,14 @@ pub(crate) struct Parameter {
 
 pub(crate) type Parameters = BTreeMap<String, Parameter>;
 
+pub(crate) struct ExchangeRegularizationEquivalenceUpdate {
+    pub(crate) line: usize,
+    pub(crate) record_key: String,
+    pub(crate) field: String,
+    pub(crate) source_account: String,
+    pub(crate) target_account: String,
+}
+
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 struct CandidateKey {
     account: String,
@@ -162,6 +170,55 @@ pub fn eliminar(path: &Path, key: &str, out: impl Write) -> Result<(), Box<dyn E
     if parameters.remove(key).is_none() {
         return Err(format!("table 55 parameter {key} not found").into());
     }
+    write_parameters(&parameters, out)
+}
+
+pub(crate) fn aplicar_equivalencias(
+    parameters_path: &Path,
+    source_accounts_path: &Path,
+    target_accounts_path: &Path,
+    updates: &[ExchangeRegularizationEquivalenceUpdate],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut parameters = parse_parameters(&fs::read(parameters_path)?)?;
+    let source_accounts = plan_de_cuentas::load_account_settings(&fs::read(source_accounts_path)?)?;
+    configured_accounts(&parameters, &source_accounts)?;
+
+    for update in updates {
+        if update.field != "value" {
+            return Err(format!(
+                "row {}: unsupported Table 55 account field {}",
+                update.line, update.field
+            )
+            .into());
+        }
+        if update.record_key == "SUB" {
+            return Err(format!(
+                "row {}: Table 55 SUB is not an account setting",
+                update.line
+            )
+            .into());
+        }
+        let parameter = parameters.get_mut(&update.record_key).ok_or_else(|| {
+            format!(
+                "row {}: unknown Table 55 account setting {}",
+                update.line, update.record_key
+            )
+        })?;
+        if parameter.value != update.source_account {
+            return Err(format!(
+                "row {}: source_account does not match Table 55 key {}",
+                update.line, update.record_key
+            )
+            .into());
+        }
+        parameter.value = update.target_account.clone();
+        validate_parameter(&update.record_key, parameter)
+            .map_err(|error| format!("row {}: {error}", update.line))?;
+    }
+
+    let target_accounts = plan_de_cuentas::load_account_settings(&fs::read(target_accounts_path)?)?;
+    configured_accounts(&parameters, &target_accounts)?;
     write_parameters(&parameters, out)
 }
 
