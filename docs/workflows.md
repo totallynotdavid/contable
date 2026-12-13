@@ -794,10 +794,21 @@ must have identical columns. It also copies the company's current
 rules are copied as a native setup choice; §2.2.3 does not explicitly list
 closing rules.
 
-This is partial coverage of manual §2.2.3. The manual also names purchase,
-sales, and honorarios parameter tables, which do not yet have a common path in
-the native company profile. Legacy field mapping, table row order, file naming,
-and comparison with populated CONCAR results remain unverified.
+The command also copies any present purchase, sales, and honorarios CSVs from
+the current company routes. `ctcias rutas` lists these paths. Supported file
+names are `purchase-accounts.csv`, `purchase-documents.csv`,
+`purchase-subjournals.csv`, `purchase-settings.csv`, `unaffected-accounts.csv`,
+`other-tax-accounts.csv`, `receivable-accounts.csv`, `sales-documents.csv`,
+`sales-subjournals.csv`, `sales-settings.csv`, `sales-accounts.csv`,
+`unaffected-sales.csv`, `igv-rates.csv`, `isc-rates.csv`, `honorarios.csv`, and
+`pension-rates.csv`. Existing files must have a valid CSV header and consistent
+row widths; the command preserves their bytes and does not rewrite account
+codes. Use the CTUTIL50 equivalence workflow separately when the new chart
+changes configured accounts.
+
+This remains partial coverage of manual §2.2.3. Legacy field mappings, the
+meaning of omitted or absent company settings, table row order, exact file
+naming, and comparison with populated CONCAR results remain unverified.
 
 CTUTIL05 option 3 copies an existing model company's setup for the selected
 exercise. The model profile must already be on that exercise. It also copies
@@ -879,15 +890,16 @@ files are written.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
 the account, annex, general-table, closing-rule, cost-center-transfer,
-bank-account, cash-flow, and equity-item files. The base workspace layout
-stores them under `<data-root>/<owner-company>/`. A `shared` profile resolves
-them to its source company; other chart modes resolve them to the selected
-company. After CTUTIL05 creates an exercise directory, each catalog copied by
-that option resolves under `<data-root>/<company>/<exercise>/`. Catalogs
-omitted by the selected option continue to use the configured company route.
-Annexes remain at the chart owner's path. The command follows chains of shared
-profiles to their owning company, rejects cycles, and does not create
-directories or filesystem aliases.
+bank-account, cash-flow, equity-item, purchase, sales, and honorarios files.
+The base workspace layout stores them under
+`<data-root>/<owner-company>/`. A `shared` profile resolves them to its source
+company; other chart modes resolve them to the selected company. After CTUTIL05
+creates an exercise directory, each catalog copied by that option resolves
+under `<data-root>/<company>/<exercise>/`. Catalogs omitted by the selected
+option continue to use the configured company route. Annexes remain at the
+chart owner's path. The command follows chains of shared profiles to their
+owning company, rejects cycles, and does not create directories or filesystem
+aliases.
 `nuevo-ejercicio` updates the company's current exercise in a new CSV; it does
 not create or copy that exercise's accounting data. `preparar-plan` writes
 only the normalized account chart; `preparar-pcge2020` provisions the supplied
