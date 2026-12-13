@@ -54,41 +54,124 @@ fn manual_closing_sequences_require_the_post_012_preview_and_order() {
         "code,name,type\n1000,Cash,A\n2000,Payables,P\n3000,Unused,G\n",
     )
     .unwrap();
-    fs::write(&rates, "date,currency,buy,sell\n2024-12-01,US,3.70,3.80\n").unwrap();
+    let mut rates_csv = String::from("date,currency,buy,sell\n");
+    for month in 1..=12 {
+        rates_csv.push_str(&format!("2024-{month:02}-01,US,3.70,3.80\n"));
+    }
+    fs::write(&rates, rates_csv).unwrap();
     fs::write(
         &rules,
         concat!(
             "sequence,rule,description,voucher,operation,account,target_account\n",
-            "012,00,Finalizar automático,012,,,\n",
+            "012,01,Finalizar automático,012,S,1000,\n",
+            "012,02,Finalizar automático,012,S,2000,\n",
             "013,00,Provisión renta,013,,,\n",
             "014,00,Distribución renta,014,,,\n",
         ),
     )
     .unwrap();
-    fs::write(&subjournals, "code,name\n99,Cierre\n").unwrap();
+    fs::write(&subjournals, "code,name\n01,General\n99,Cierre\n").unwrap();
 
-    let voucher_012 = dir.join("voucher-012.csv");
+    let source_voucher = dir.join("source-voucher.csv");
     fs::write(
-        &voucher_012,
+        &source_voucher,
         concat!(
             "date,subjournal,voucher,currency,account,side,amount\n",
-            "2024-12-31,99,012,MN,1000,D,100.00\n",
-            "2024-12-31,99,012,MN,2000,H,100.00\n",
-            "2024-12-31,99,012,US,1000,D,10.00\n",
-            "2024-12-31,99,012,US,2000,H,10.00\n",
+            "2024-12-15,01,000001,MN,1000,D,100.00\n",
+            "2024-12-15,01,000001,MN,2000,H,100.00\n",
+            "2024-12-15,01,000001,US,1000,D,10.00\n",
+            "2024-12-15,01,000001,US,2000,H,10.00\n",
         ),
     )
     .unwrap();
-    let journal_012 = dir.join("journal-012.csv");
-    let states_012 = dir.join("states-012.csv");
-    let registered = cli(&[
+    let journal_source = dir.join("journal-source.csv");
+    let states_source = dir.join("states-source.csv");
+    let registered_source = cli(&[
         "comprobantes",
         "registrar",
         path(&periods),
         path(&states),
         path(&journal),
+        path(&source_voucher),
+        path(&accounts),
+        path(&journal_source),
+        path(&states_source),
+        path(&subjournals),
+    ]);
+    assert!(
+        registered_source.status.success(),
+        "{}",
+        String::from_utf8_lossy(&registered_source.stderr)
+    );
+    let finalized_source = cli(&[
+        "comprobantes",
+        "finalizar",
+        path(&periods),
+        path(&states_source),
+        path(&journal_source),
+        path(&accounts),
+        "01",
+        "000001",
+    ]);
+    assert!(
+        finalized_source.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized_source.stderr)
+    );
+    let states_source_final = dir.join("states-source-final.csv");
+    fs::write(&states_source_final, finalized_source.stdout).unwrap();
+
+    let initial_preview = cli(&[
+        "consolidacion",
+        "previo",
+        path(&periods),
+        path(&states_source_final),
+        path(&journal_source),
+        path(&accounts),
+        path(&rates),
+        "2024-12",
+    ]);
+    assert!(
+        initial_preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initial_preview.stderr)
+    );
+    fs::write(&periods, initial_preview.stdout).unwrap();
+
+    let voucher_012 = dir.join("voucher-012.csv");
+    let generated_012 = cli(&[
+        "asientos-cierre",
+        "generar",
+        path(&periods),
+        path(&states_source_final),
+        path(&journal_source),
+        path(&accounts),
+        path(&rates),
+        path(&rules),
+        "2024-12",
+        "012",
+    ]);
+    assert!(
+        generated_012.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated_012.stderr)
+    );
+    fs::write(&voucher_012, generated_012.stdout).unwrap();
+
+    let journal_012 = dir.join("journal-012.csv");
+    let states_012 = dir.join("states-012.csv");
+    let registered = cli(&[
+        "asientos-cierre",
+        "registrar-generado",
+        path(&periods),
+        path(&states_source_final),
+        path(&journal_source),
         path(&voucher_012),
         path(&accounts),
+        path(&rates),
+        path(&rules),
+        "2024-12",
+        "012",
         path(&journal_012),
         path(&states_012),
         path(&subjournals),

@@ -152,12 +152,16 @@ fn generates_balanced_closing_templates_and_registers_them() {
     let journal_out = dir.join("journal-new.csv");
     let states_out = dir.join("states-new.csv");
     let registered = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["comprobantes", "registrar"])
+        .args(["asientos-cierre", "registrar-generado"])
         .arg(&periods)
         .arg(&states)
         .arg(&journal)
         .arg(&template)
         .arg(&accounts)
+        .arg(&rates)
+        .arg(&rules)
+        .arg("2024-12")
+        .arg("001")
         .arg(&journal_out)
         .arg(&states_out)
         .arg(&subjournals)
