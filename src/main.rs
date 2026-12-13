@@ -7637,6 +7637,35 @@ fn ejecutar_equivalencias_cuentas_bancos(
     )
 }
 
+fn ejecutar_equivalencias_transferencias(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let updates = contabilidad::ctutil50::load_validated_updates(
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &["transfers"],
+    )?;
+    let updates: Vec<_> = updates
+        .into_iter()
+        .map(
+            |update| contabilidad::transferencias::TransferenciaEquivalenceUpdate {
+                line: update.line,
+                record_key: update.record_key,
+                field: update.field,
+                source_account: update.source_account,
+                target_account: update.target_account,
+            },
+        )
+        .collect();
+    contabilidad::transferencias::aplicar_equivalencias(
+        Path::new(&args[3]),
+        &updates,
+        io::stdout().lock(),
+    )
+}
+
 fn main() {
     let mut args: Vec<_> = env::args_os().collect();
     if args.len() < 2 {
@@ -10159,6 +10188,8 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "transferencias" && args[2] == "aplicar-equivalencias" {
+        ejecutar_equivalencias_transferencias(&args)
     } else if (args.len() == 6 || args.len() == 7)
         && args[1] == "transferencias"
         && args[2] == "listar"
@@ -11812,7 +11843,7 @@ fn main() {
         );
         eprintln!("       contable ctcons02 reabrir PERIODS YYYY-MM");
         eprintln!(
-            "       contable transferencias importar RAW_EXPORT.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW"
+            "       contable transferencias importar RAW_EXPORT.csv | aplicar-equivalencias TRANSFERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW"
         );
         std::process::exit(2);
     };
