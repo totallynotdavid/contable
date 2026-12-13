@@ -8687,7 +8687,7 @@ fn main() {
             &args[12].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 14
+    } else if args.len() == 15
         && args[1] == "anexos"
         && args[2] == "personas"
         && args[3] == "modificar"
@@ -8703,6 +8703,7 @@ fn main() {
             &args[11].to_string_lossy(),
             &args[12].to_string_lossy(),
             &args[13].to_string_lossy(),
+            &args[14].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "subdiarios" && args[2] == "crear" {
