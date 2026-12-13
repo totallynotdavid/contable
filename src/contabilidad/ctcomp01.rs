@@ -417,13 +417,38 @@ pub fn importar_cuentas_igv_isc(
     }
 
     let igv = read_general_table_account(general_table_path, "53", "IGV")?;
-    let isc = read_general_table_account(general_table_path, "53", "ISC")?;
+    let isc =
+        read_optional_general_table_account(general_table_path, "53", "ISC")?.unwrap_or_default();
     validate_account_code(&igv, 2)?;
     if !isc.is_empty() {
         validate_account_code(&isc, 2)?;
     }
     settings[0][1] = isc;
     settings[0][2] = igv;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
+pub fn importar_proveedor_tasa_igv(
+    settings_path: &Path,
+    general_table_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let generic_supplier = read_general_table_description(general_table_path, "53", "XGEN")?
+        .split_whitespace()
+        .next()
+        .ok_or("Table 53 XGEN has no generic supplier code")?
+        .to_owned();
+    let igv_rate = read_general_table_description(general_table_path, "53", "TIGV")?
+        .trim()
+        .to_owned();
+    settings[0][0] = generic_supplier;
+    settings[0][3] = igv_rate;
     validate_row(Catalogo::Parametros, &settings[0], 2)?;
     write(Catalogo::Parametros, &settings, out)
 }
@@ -438,7 +463,7 @@ pub fn importar_percepcion(
         return Err("purchase settings must contain exactly one row".into());
     }
 
-    let account = read_general_table_account(general_table_path, "53", "CTAPCO")?;
+    let account = read_general_table_account(general_table_path, "P1", "CTAPCO")?;
     validate_account_code(&account, 2)?;
     settings[0][6] = account;
     validate_row(Catalogo::Parametros, &settings[0], 2)?;
@@ -518,6 +543,41 @@ fn read_general_table_account(
     table_code: &str,
     key_code: &str,
 ) -> Result<String, Box<dyn Error>> {
+    read_optional_general_table_account(path, table_code, key_code)?
+        .ok_or_else(|| format!("Table {table_code} is missing {key_code}").into())
+}
+
+fn read_optional_general_table_account(
+    path: &Path,
+    table_code: &str,
+    key_code: &str,
+) -> Result<Option<String>, Box<dyn Error>> {
+    Ok(
+        read_optional_general_table_description(path, table_code, key_code)?.map(|description| {
+            description
+                .chars()
+                .take(8)
+                .collect::<String>()
+                .trim()
+                .to_owned()
+        }),
+    )
+}
+
+fn read_general_table_description(
+    path: &Path,
+    table_code: &str,
+    key_code: &str,
+) -> Result<String, Box<dyn Error>> {
+    read_optional_general_table_description(path, table_code, key_code)?
+        .ok_or_else(|| format!("Table {table_code} is missing {key_code}").into())
+}
+
+fn read_optional_general_table_description(
+    path: &Path,
+    table_code: &str,
+    key_code: &str,
+) -> Result<Option<String>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
@@ -531,7 +591,7 @@ fn read_general_table_account(
     let key = column(&headers, "TCLAVE")?;
     let description = column(&headers, "TDESCRI")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let mut account = None;
+    let mut value = None;
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let row = index + 2;
@@ -548,21 +608,14 @@ fn read_general_table_account(
         if record[table].trim() != table_code || record[key].trim() != key_code {
             continue;
         }
-        if account.is_some() {
+        if value.is_some() {
             return Err(
                 format!("row {row}: duplicate active Table {table_code} key {key_code}").into(),
             );
         }
-        account = Some(
-            record[description]
-                .chars()
-                .take(8)
-                .collect::<String>()
-                .trim()
-                .to_owned(),
-        );
+        value = Some(record[description].to_owned());
     }
-    account.ok_or_else(|| format!("Table {table_code} is missing {key_code}").into())
+    Ok(value)
 }
 
 fn read_table53_detraction(path: &Path) -> Result<DetractionSettings, Box<dyn Error>> {
