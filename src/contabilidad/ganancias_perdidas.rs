@@ -12,6 +12,7 @@ use std::{
 pub(crate) struct Account {
     pub(crate) name: String,
     pub(crate) kind: String,
+    pub(crate) annex_type: String,
     pub(crate) format_code: String,
     pub(crate) inflation_adjustment: String,
     pub(crate) requires_cost_center: bool,
@@ -353,7 +354,7 @@ pub(crate) fn belongs_to_format(code: &str, account: &Account, format_table: &st
     }
 }
 
-fn load_accounts(
+pub(crate) fn load_accounts(
     data: &[u8],
     format_table: &str,
 ) -> Result<HashMap<String, Account>, Box<dyn Error>> {
@@ -362,6 +363,7 @@ fn load_accounts(
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
     let kind = column(&headers, "type")?;
+    let annex_type = headers.iter().position(|header| header == "annex_type");
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let inflation_adjustment = headers
         .iter()
@@ -394,6 +396,11 @@ fn load_accounts(
         let account = Account {
             name: row[name].to_owned(),
             kind: row[kind].trim().to_owned(),
+            annex_type: annex_type
+                .and_then(|index| row.get(index))
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
             format_code: row[format_column].trim().to_owned(),
             inflation_adjustment: inflation_adjustment
                 .and_then(|index| row.get(index))
@@ -413,7 +420,7 @@ fn load_accounts(
     Ok(accounts)
 }
 
-fn load_format_names(
+pub(crate) fn load_format_names(
     path: &Path,
     format_table: &str,
 ) -> Result<HashMap<String, String>, Box<dyn Error>> {

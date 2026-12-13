@@ -7227,6 +7227,28 @@ the shared workpaper under the recovered CTGYP08 path. It selects one sales
 line per run; the legacy form's multi-line behavior, output options, and exact
 layout remain unverified.
 
+Emit the partial CTGYP15b workpaper for one delegation:
+
+```sh
+contable ctgyp15b periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv annexes.csv 2025-01 MN 0042 [COST_CENTERS.csv|- DOCUMENT_TYPES.csv|-] \
+  > ctgyp15b.csv
+typst compile --root / --input data=ctgyp15b.csv \
+  reports/ctgyp15b.typ ctgyp15b.pdf
+```
+
+Choose the initial `YYYY-MM`, currency `MN` or `US`, and delegation annex
+code. The workpaper reads the account's Table 21 function format, keeps each
+account's monthly debit and credit separate, and includes months from the
+selected start through the latest processed accounting month. It verifies the
+consolidated journal, omits deleted rows and January subjournal `00`, and
+matches the selected primary annex using the account's annex type. Supply the
+cost-center and document-type catalogs as the final two arguments when the
+journal uses those references; use `-` for an unused catalog. The recovered
+form offers currency, initial year/month, delegation, and spreadsheet output;
+the exact month range, `DVANEXO` eligibility, grouping, analysis formulas, and
+legacy layout remain unverified, so the CSV and Typst report are marked partial.
+
 Emit the CTLIST10 income-and-expense summary for one month:
 
 ```sh

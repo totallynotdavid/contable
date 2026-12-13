@@ -1206,6 +1206,26 @@ fn emitir_ctgyp03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
+fn emitir_ctgyp15b(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctgyp15b::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        optional_path(args, 12),
+        optional_path(args, 13),
+        contabilidad::ctgyp15b::Selection {
+            initial_month: &args[9].to_string_lossy(),
+            currency: &args[10].to_string_lossy(),
+            delegation: &args[11].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctgyp13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     emitir_ctgyp_linea(args, "ctgyp13")
 }
@@ -5030,6 +5050,7 @@ const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n   
 const CTREGC23_USAGE: &str = "contable ctregc23 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
 const CTREGC35_USAGE: &str = "contable ctregc35 ARCHIVE.csv YYYY-MM MN|US ORDER(1-5)";
 const CTREGC10_USAGE: &str = "contable ctregc10 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS PROJECT_START|- PROJECT_END|- CENTER_START|- CENTER_END|- MONTH_START(YYYY-MM) MONTH_END(YYYY-MM) ES|EN";
+const CTGYP15B_USAGE: &str = "contable ctgyp15b PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS ANNEXES INITIAL_MONTH(YYYY-MM) MN|US DELEGATION [COST_CENTERS.csv|- DOCUMENT_TYPES.csv|-]";
 const CTREGC36_USAGE: &str = "contable ctregc36 PRA_PURCHASES.csv YYYY-MM FORM_ORDER CONSTANCIA";
 const CTREGC37_USAGE: &str = "contable ctregc37 PRA_CONTROL.csv YYYY-MM ACCOUNT";
 const CTREGC34_USAGE: &str = "contable ctregc34 ARCHIVE.csv YYYY-MM MN|US ORDER(1-6)";
@@ -10700,6 +10721,8 @@ fn main() {
         emitir_ganancias_perdidas_analisis(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctgyp03" {
         emitir_ctgyp03(&args)
+    } else if matches!(args.len(), 12 | 14) && args[1] == "ctgyp15b" {
+        emitir_ctgyp15b(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp13" {
         emitir_ctgyp13(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp08" {
@@ -11620,6 +11643,7 @@ fn main() {
         eprintln!(
             "       contable ctgyp13 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {CTGYP15B_USAGE}");
         eprintln!(
             "       contable ctgyp08 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
         );
