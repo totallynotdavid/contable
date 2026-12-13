@@ -2457,6 +2457,24 @@ pub fn eliminar(
     journal_output: &Path,
     states_output: &Path,
 ) -> Result<(), Box<dyn Error>> {
+    let (journal_output_bytes, states_output_bytes) =
+        preparar_eliminacion(periods, states, journal, subjournal, voucher)?;
+    write_new_files(
+        &[
+            (journal_output, &journal_output_bytes),
+            (states_output, &states_output_bytes),
+        ],
+        &[periods, states, journal],
+    )
+}
+
+pub(crate) fn preparar_eliminacion(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    subjournal: &str,
+    voucher: &str,
+) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     if subjournal.is_empty() || voucher.is_empty() {
         return Err("subjournal and voucher are required".into());
     }
@@ -2537,14 +2555,7 @@ pub fn eliminar(
     }
     let journal_output_bytes = journal_output_data.into_inner()?;
     let states_output_bytes = states_output_data.into_inner()?;
-    write_new_files(
-        &[
-            (journal_output, &journal_output_bytes),
-            (states_output, &states_output_bytes),
-        ],
-        &[periods, states, journal],
-    )?;
-    Ok(())
+    Ok((journal_output_bytes, states_output_bytes))
 }
 
 fn seleccionar(

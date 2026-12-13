@@ -1978,9 +1978,12 @@ journal posting checks to `comprobantes`. It stages the journal, status, and
 CTGND outputs before publishing new files. The voucher template supplies
 posting lines and amounts. The manual and recovered source do not establish
 enough tax arithmetic to calculate them here. Current-month record edits and
-voucher deletion with CTGND cleanup remain open, as does automatic PLE 8.2
-field mapping. The module does not enforce CTCOND01 account roles or derive
-provider tax residency from legacy data.
+automatic PLE 8.2 field mapping remain open. `eliminar-comprobante` uses the
+shared voucher deletion validator to remove a voucher and every CTGND row with
+the same subjournal and voucher number. It writes new journal, status, and
+CTGND files together and leaves the inputs unchanged. The module does not
+enforce CTCOND01 account roles or derive provider tax residency from legacy
+data.
 [ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) only returns journal details
 when the CTGND table contains the requested voucher. Legacy field presentation
 and layout remain unverified.
