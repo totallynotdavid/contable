@@ -67,6 +67,13 @@ US, ignoring deleted journal rows. It reads converted amounts from the journal's
 MN/US columns and uses `currency` plus `amount` for unconverted rows.
 [ctbanc01.typ](../reports/ctbanc01.typ) renders both currency balances.
 
+[ctpcdcb.rs](../src/contabilidad/ctpcdcb.rs) exposes the CTPCDCB report as a
+CSV workpaper and Typst report. Its cost section reuses CTPRES12's budget and
+journal calculations. Its reference-annex section groups the selected
+`A1MNSALDO` or `A1USSALDO` values from CTANAR by annex and account. The old
+report also has a cash-and-bank selection and additional balance calculations
+that are not yet recovered; the output marks this implementation partial.
+
 [conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
 owns statement headers, movements, queries, lists, and detail reports. Its
 `ctcone01`–`ctcone05` module paths and CLI aliases map the sample menu's

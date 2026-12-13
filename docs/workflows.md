@@ -9465,6 +9465,31 @@ The manual does not define these calculation details, opening treatment,
 consolidated-voucher selection, account ordering, or the printed layout. The
 report marks parity partial.
 
+## Build the CTPCDCB consolidated-balance workpaper
+
+CTPCDCB exposes a month, currency, exchange-rate day, cost-center range, and
+reference-annex range. Its recovered code writes separate cost-by-account and
+reference-annex balance sections. Use the native workpaper with exported budget,
+journal, account, center, annex, and CTANAR data:
+
+```sh
+contable ctpcdcb budget.csv journal.csv accounts.csv cost-centers.csv rates.csv \
+  CTANAR.csv annexes.csv MN 2025-06 2025-06-30 001 099 000001 999999 \
+  > ctpcdcb.csv
+typst compile --root / --input data=ctpcdcb.csv reports/ctpcdcb.typ ctpcdcb.pdf
+```
+
+Pass `-` for an unused rate file and rate date, or pass `- -` for the full
+reference-annex range. The cost section uses CTPRES12's budget and journal
+calculations with eight-digit accounts, the selected month, and the center
+range. The balance section groups the selected `A1MNSALDO` or `A1USSALDO`
+field from CTANAR by `A1VANEXO`, `A1CODANE`, and `A1CUENTA`; this is the
+current balance in the supplied CTANAR snapshot and is not recalculated for the
+selected month. It includes every matching CTANAR account because the recovered
+cash-and-bank account selection is unknown. Currency conversion, exact account
+eligibility, balance formulas, legacy grouping, and printed layout remain
+unverified; both output formats mark parity partial.
+
 ## Report budget execution with sign change using CTPRES17
 
 Section 9.5 uses the same month, currency, account depth, cost-center break,
