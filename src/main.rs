@@ -5726,6 +5726,41 @@ fn emitir_ctbala08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbaex08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 12 | 13 | 16) {
+        return Err("invalid CTBAEX08 arguments".into());
+    }
+    let cost_centers = (args.len() >= 13)
+        .then(|| optional_path(args, 12))
+        .flatten();
+    let (annexes, document_types) = if args.len() == 16 {
+        if args[13] != "--references" {
+            return Err("CTBAEX08 reference catalogs must follow --references".into());
+        }
+        (optional_path(args, 14), optional_path(args, 15))
+    } else {
+        (None, None)
+    };
+    contabilidad::ctbaex08::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        cost_centers,
+        annexes,
+        document_types,
+        contabilidad::ctbaex08::Selection {
+            month: &args[8].to_string_lossy(),
+            currency: &args[9].to_string_lossy(),
+            consider_net_month: &args[10].to_string_lossy(),
+            spacing: &args[11].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn explorar_ctbala08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(args.len(), 12 | 13 | 16) {
         return Err("invalid CTBALA08 explore arguments".into());
@@ -6394,6 +6429,7 @@ const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_S
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
 const CTBALA08_EXPLORAR_USAGE: &str = "contable ctbala08 explorar PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ROOT_ACCOUNT|- MAX_LEVELS(1-6) [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA08_MOVIMIENTOS_USAGE: &str = "contable ctbala08 movimientos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ACCOUNT [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTBAEX08_USAGE: &str = "contable ctbaex08 PERIODS STATES JOURNAL ACCOUNTS RATES EXTERNAL_ACCOUNTS YYYY-MM MN|US S|N 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA02_USAGE: &str = "contable ctbala02 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM 2|3|4 MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTCOBR80_USAGE: &str = "contable ctcobr80 CTANAR.csv ACCOUNTS.csv ANNEXES.csv YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2";
 const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ANNEX_LIMIT INCLUDE_DOCUMENTS(S|N) OPENING_AMOUNTS(S|N) PRINT_DATE(S|N) COMPANY EXTENDED_COMPANY|- EXTENDED(S|N) COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
@@ -11434,6 +11470,8 @@ fn main() {
         explorar_ctbala08(&args)
     } else if matches!(args.len(), 13 | 14 | 15 | 16 | 17 | 19) && args[1] == "ctbala08" {
         emitir_ctbala08(&args)
+    } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbaex08" {
+        emitir_ctbaex08(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
     } else if matches!(args.len(), 8 | 9 | 11 | 12 | 14 | 15) && args[1] == "balance-comprobacion" {
@@ -11821,6 +11859,7 @@ fn main() {
         eprintln!("       {CTBALA08_USAGE}");
         eprintln!("       {CTBALA08_EXPLORAR_USAGE}");
         eprintln!("       {CTBALA08_MOVIMIENTOS_USAGE}");
+        eprintln!("       {CTBAEX08_USAGE}");
         eprintln!("       {CTCOBR80_USAGE}");
         eprintln!("       {CTBALA35_USAGE}");
         eprintln!(
