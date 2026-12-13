@@ -1096,8 +1096,10 @@ without mappings for [ctutil50.typ](../reports/ctutil50.typ). The supplied
 materials do not recover all thirteen table schemas or prove their account
 field mappings. Its `actualizar` command emits complete, keyed source/target
 account updates for normalized references and fails if any mapping is missing.
-The output is a plan for table-specific CSV importers; it does not write DBFs or
-modify parameter files itself.
+Its `aplicar-csv` command applies one group's updates to a normalized CSV when
+the caller supplies the key column and the update field matches a CSV column.
+The command writes a new CSV to standard output and does not modify input
+files. It does not infer the legacy table or field mapping.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.
