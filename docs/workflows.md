@@ -946,7 +946,7 @@ contable ctcomp01 agregar documentos purchase-documents.csv 01 D S \
 contable ctcomp01 agregar subdiarios purchase-subjournals.csv 08 1 001 N \
   > purchase-subjournals-new.csv
 contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" "" "" \
-  "" "" 0.00 "" \
+  "" "" 0.00 "" "" \
   > purchase-settings-new.csv
 contable ctcomp01 importar-detraccion purchase-settings-new.csv CTG.csv \
   > purchase-settings-detraction.csv
@@ -958,9 +958,11 @@ contable ctcomp01 importar-percepcion purchase-settings-table53.csv CTG.csv \
   > purchase-settings-perception.csv
 contable ctcomp01 importar-igv-contado purchase-settings-perception.csv CTG.csv \
   > purchase-settings-table59.csv
+contable ctcomp01 importar-anexo-referencia purchase-settings-table59.csv CTG.csv \
+  > purchase-settings-reference-annex.csv
 
 contable ctcomp01 validar purchase-accounts-new.csv purchase-documents-new.csv \
-  purchase-subjournals-new.csv purchase-settings-table59.csv \
+  purchase-subjournals-new.csv purchase-settings-reference-annex.csv \
   unaffected-accounts.csv \
   other-tax-accounts.csv accounts.csv annexes.csv document-types.csv subjournals.csv \
   > purchase-parameters-check.csv
@@ -971,12 +973,15 @@ store the Table 06 code, debit/credit side for the tax line, and whether the
 voucher requires a due date. Subjournal rows map the manual's purchase-register
 column and PDB fields. The one-row settings file stores the generic provider,
 ISC/IGV accounts and rate, the cash-purchase IGV, reference annex, and
-perception account, and optional detraction account, document type, 4 UIT
-minimum in MN, and detraction side. Initialization writes eleven columns.
+perception account, optional detraction account, document type, 4 UIT minimum
+in MN, detraction side, and reference annex type. Initialization writes twelve
+columns.
 Seven-field configuration commands and seven-column settings files remain
 supported without detraction settings. Ten-column settings files remain
 supported; a configured detraction account in that schema defaults to credit
-to preserve its previous behavior. The detraction importer reads active Table
+to preserve its previous behavior. Eleven-column settings files remain
+supported with a blank reference annex type, which uses `P` for cash purchases.
+The detraction importer reads active Table
 53 `DETCTA`, `DETDOC`, and `DET4UIT` values from the raw CTG export. `DETCTA`
 uses its first eight characters; `DETDOC` supplies the document type in its
 first two characters and the side in character ten; `DET4UIT` supplies its
@@ -1000,10 +1005,12 @@ the account code. The manual identifies the perception account (§7.7.1 p.305),
 the recovered form associates `CTAPCO` with `txtCCTAPERx` (decompiled.vb:
 669198–669200), and the supplied CTG01 export places the key in P1. The importer
 preserves other settings and rejects duplicate or missing keys and invalid
-account codes. Table 59 key `ANEC` contains provider type `P` in the supplied
-export. The native `reference_annex` setting currently holds a provider
-identity, so that type is not imported until the two values have separate
-fields.
+account codes. The reference-annex importer reads the first word of active
+Table 59 key `ANEC` into `reference_annex_type`; the supplied CTG exports
+contain `P`. The native `reference_annex` setting continues to hold a provider
+identity.
+Cash-purchase validation checks that identity against the imported type and
+uses `P` when older settings leave the type blank.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's
@@ -1742,7 +1749,8 @@ account,unaffected_account,provider,ruc,provider_name,document_type,document_num
 CTMOVI45 rejects document type `RH`. The manual directs honorarios receipts to
 the honorarios workflow (§5.4, p.114).
 
-The provider must exist in the P annex. A named provider uses the annex name
+The provider must exist in the annex type configured by `reference_annex_type`;
+older settings without that value use P. A named provider uses the annex name
 and identifier; the generic provider requires `provider_name` and an
 11-character RUC or DNI. Enter a DNI as three leading spaces followed by eight
 digits, as specified in §5.4.

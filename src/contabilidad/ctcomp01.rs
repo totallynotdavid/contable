@@ -55,6 +55,7 @@ impl Catalogo {
                 "detraction_document",
                 "detraction_minimum",
                 "detraction_side",
+                "reference_annex_type",
             ],
             Self::Inafectos | Self::OtrosImpuestos => &["account"],
         }
@@ -130,6 +131,12 @@ fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box
             let detraction_document = fields[8].trim();
             let detraction_minimum = fields[9].trim();
             let detraction_side = fields[10].trim();
+            let reference_annex_type = fields[11].trim();
+            if !reference_annex_type.is_empty() && reference_annex_type != "P" {
+                return Err(
+                    format!("row {row}: reference_annex_type must be P when supplied").into(),
+                );
+            }
             if detraction_account.is_empty() {
                 if !detraction_document.is_empty()
                     || !detraction_side.is_empty()
@@ -202,8 +209,23 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
             "detraction_document",
             "detraction_minimum",
         ]);
+    let legacy_current_settings = matches!(kind, Catalogo::Parametros)
+        && headers.iter().eq([
+            "generic_supplier",
+            "isc_account",
+            "igv_account",
+            "igv_rate",
+            "cash_igv_account",
+            "reference_annex",
+            "perception_account",
+            "detraction_account",
+            "detraction_document",
+            "detraction_minimum",
+            "detraction_side",
+        ]);
     if !legacy_parameters
         && !legacy_detraction_settings
+        && !legacy_current_settings
         && headers.iter().ne(kind.headers().iter().copied())
     {
         return Err(format!(
@@ -224,6 +246,7 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
                 String::new(),
                 "0.00".to_owned(),
                 String::new(),
+                String::new(),
             ]);
         } else if legacy_detraction_settings {
             fields.push(if fields[7].trim().is_empty() {
@@ -231,6 +254,9 @@ fn read(kind: Catalogo, path: &Path) -> Result<Vec<Vec<String>>, Box<dyn Error>>
             } else {
                 "H".to_owned()
             });
+            fields.push(String::new());
+        } else if legacy_current_settings {
+            fields.push(String::new());
         }
         validate_row(kind, &fields, index + 2).map_err(|error| error.to_string())?;
         if let Some(key) = kind.key().map(|column| fields[column].clone()) {
@@ -355,6 +381,7 @@ pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(),
             String::new(),
             "0.00".to_owned(),
             String::new(),
+            String::new(),
         ]);
     } else if fields.len() == 10 {
         fields.push(if fields[7].trim().is_empty() {
@@ -362,6 +389,9 @@ pub fn configurar(path: &Path, fields: &[String], out: impl Write) -> Result<(),
         } else {
             "H".to_owned()
         });
+        fields.push(String::new());
+    } else if fields.len() == 11 {
+        fields.push(String::new());
     }
     validate_row(kind, &fields, 2)?;
     let mut rows = read(kind, path)?;
@@ -466,6 +496,26 @@ pub fn importar_percepcion(
     let account = read_general_table_account(general_table_path, "P1", "CTAPCO")?;
     validate_account_code(&account, 2)?;
     settings[0][6] = account;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
+pub fn importar_anexo_referencia(
+    settings_path: &Path,
+    general_table_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let annex_type = read_general_table_description(general_table_path, "59", "ANEC")?
+        .split_whitespace()
+        .next()
+        .ok_or("Table 59 ANEC has no reference annex type")?
+        .to_owned();
+    settings[0][11] = annex_type;
     validate_row(Catalogo::Parametros, &settings[0], 2)?;
     write(Catalogo::Parametros, &settings, out)
 }
@@ -779,13 +829,22 @@ pub fn validar(
         )
         .into());
     }
-    for (label, code) in [
-        ("generic supplier", settings[0].as_str()),
-        ("reference annex", settings[5].as_str()),
-    ] {
-        if !code.is_empty() && !annex_keys.contains(&("P".to_owned(), code.to_owned())) {
-            return Err(format!("unknown provider {label} {code}").into());
-        }
+    let reference_annex_type = if settings[11].is_empty() {
+        "P"
+    } else {
+        settings[11].as_str()
+    };
+    if !settings[0].is_empty() && !annex_keys.contains(&("P".to_owned(), settings[0].clone())) {
+        return Err(format!("unknown provider generic supplier {}", settings[0]).into());
+    }
+    if !settings[5].is_empty()
+        && !annex_keys.contains(&(reference_annex_type.to_owned(), settings[5].clone()))
+    {
+        return Err(format!(
+            "unknown reference annex {} in annex type {reference_annex_type}",
+            settings[5]
+        )
+        .into());
     }
     for (catalog, rows) in [
         ("unaffected expense accounts", &unaffected_accounts),

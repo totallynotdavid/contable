@@ -19,7 +19,7 @@ const PURCHASE_SUBJOURNALS: [&str; 4] = [
     "pdb_destination",
     "external_purchase",
 ];
-const PURCHASE_SETTINGS: [&str; 11] = [
+const PURCHASE_SETTINGS: [&str; 12] = [
     "generic_supplier",
     "isc_account",
     "igv_account",
@@ -31,6 +31,7 @@ const PURCHASE_SETTINGS: [&str; 11] = [
     "detraction_document",
     "detraction_minimum",
     "detraction_side",
+    "reference_annex_type",
 ];
 const LEGACY_PURCHASE_SETTINGS: [&str; 7] = [
     "generic_supplier",
@@ -1456,8 +1457,22 @@ pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>>
         "detraction_document",
         "detraction_minimum",
     ]);
+    let legacy_current_schema = headers.iter().eq([
+        "generic_supplier",
+        "isc_account",
+        "igv_account",
+        "igv_rate",
+        "cash_igv_account",
+        "reference_annex",
+        "perception_account",
+        "detraction_account",
+        "detraction_document",
+        "detraction_minimum",
+        "detraction_side",
+    ]);
     if !legacy_schema
         && !legacy_detraction_schema
+        && !legacy_current_schema
         && headers.iter().ne(PURCHASE_SETTINGS.iter().copied())
     {
         return Err(format!(
@@ -1484,6 +1499,7 @@ pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>>
                 String::new(),
                 "0.00".to_owned(),
                 String::new(),
+                String::new(),
             ]);
         } else if legacy_detraction_schema {
             row.push(if row[7].trim().is_empty() {
@@ -1491,6 +1507,9 @@ pub(crate) fn read_purchase_settings(path: &Path) -> Result<Row, Box<dyn Error>>
             } else {
                 "H".to_owned()
             });
+            row.push(String::new());
+        } else if legacy_current_schema {
+            row.push(String::new());
         }
         rows.push(row);
     }
