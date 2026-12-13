@@ -752,8 +752,8 @@ contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 Manual PCGE 2020 §2.2.2 maps option 1, copying the current exercise's setup to a
 new exercise, to CTUTIL05. The command validates and copies the five listed
 catalogs as raw CSV bytes, advances the company profile, and refuses an existing
-exercise directory. This implements option 1 only; template-based and model
-company creation options remain open:
+exercise directory. Template-based and model-company setup use separate
+commands:
 
 ```sh
 contable ctutil05 crear-ejercicio companies.csv AB 2026 ./data \
@@ -774,6 +774,31 @@ journal movements, or opening balances; opening vouchers are a separate
 workflow (§5.14.1). Exact legacy file naming and populated-result parity remain
 unverified.
 
+CTUTIL05 option 2 uses the normalized PCGE 2020 package instead of Excel. Pass
+`-` to use its account chart, or supply a company-specific native chart CSV for
+the manual's custom-plan path:
+
+```sh
+contable ctutil05 crear-desde-plantilla companies.csv AB 2026 ./templates \
+  ./data - > companies-2026.csv
+contable ctutil05 crear-desde-plantilla companies.csv AC 2026 ./templates \
+  ./data ./custom-accounts.csv > companies-2026-custom.csv
+```
+
+The template root contains `PCGE2020/accounts.csv`, `CTG.csv`, and
+`closing.csv`. The command validates the selected chart and closing rules,
+starts with the template's general tables, and substitutes the target company's
+current rows for Tables 02, 06, 07, 26, 42, 55, 58, and 93. Those two CTG files
+must have identical columns. It also copies the company's current
+`transferencias.csv` and `bank-accounts.csv`. The normalized bundle's closing
+rules are copied as a native setup choice; §2.2.3 does not explicitly list
+closing rules.
+
+This is partial coverage of manual §2.2.3. The manual also names purchase,
+sales, and honorarios parameter tables, which do not yet have a common path in
+the native company profile. Legacy field mapping, table row order, file naming,
+and comparison with populated CONCAR results remain unverified.
+
 CTUTIL05 option 3 copies an existing model company's setup for the selected
 exercise. The model profile must already be on that exercise. It also copies
 the flow-rubric and equity-item tables named by the manual:
@@ -789,8 +814,7 @@ This copies `accounts.csv`, `CTG.csv`, `transferencias.csv`, `closing.csv`,
 company into `<data-root>/<target-company>/<year>/`. `CTG.csv` contains the
 Table 27 activities used to regenerate the derived cash-flow activity CSV.
 Annexes, journal movements, and opening balances remain outside this copy.
-Template-based option 2 is not implemented. Exact legacy naming and populated
-result parity remain unverified.
+Exact legacy naming and populated result parity remain unverified.
 
 For `pcge2011`, place the exported `CPL01.csv` at the data root before creating
 the chart. Use the encoding selected for the source DBF when exporting it.
