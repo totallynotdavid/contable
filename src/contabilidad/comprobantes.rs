@@ -171,6 +171,17 @@ pub(crate) fn validate_account_types_with_references(
     detalle::validar(accounts, journal, annexes, document_types)
 }
 
+fn validate_finalization_entries(
+    accounts: &[u8],
+    journal: &[u8],
+    cost_centers: Option<&[u8]>,
+    annexes: Option<&[u8]>,
+    document_types: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    validate_account_entries(accounts, journal, EntrySource::Finalization, cost_centers)?;
+    detalle::validar(accounts, journal, annexes, document_types)
+}
+
 fn validate_manual_entries(
     accounts: &[u8],
     voucher: &[u8],
@@ -183,6 +194,7 @@ fn validate_manual_entries(
 enum EntrySource {
     Existing,
     Manual,
+    Finalization,
 }
 
 fn validate_account_entries(
@@ -223,6 +235,11 @@ fn validate_account_entries(
             None => return Err(format!("row {}: unknown account {code}", i + 2).into()),
         }
         let settings = settings.unwrap();
+        if matches!(source, EntrySource::Manual | EntrySource::Finalization)
+            && settings.status == "A"
+        {
+            return Err(format!("row {}: account {code} is annulled", i + 2).into());
+        }
         let center = cost_center.map(|index| &row[index]).unwrap_or("");
         if settings.requires_cost_center && center.is_empty() {
             return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
@@ -2551,13 +2568,7 @@ pub(crate) fn finalizar_desde_datos(
     }
     let chart = translate_accounts(accounts)?;
     let details = translate_journal(&selected)?;
-    validate_account_types_with_references(
-        accounts,
-        &selected,
-        cost_centers,
-        annexes,
-        document_types,
-    )?;
+    validate_finalization_entries(accounts, &selected, cost_centers, annexes, document_types)?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher cannot be finalized".into());
     }
