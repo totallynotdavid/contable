@@ -639,7 +639,10 @@ when it assigns numbers during automatic registration.
 [parametros_ventas.rs](../src/contabilidad/parametros_ventas.rs) maintains
 manual §7.6.1 sales catalogs as CSV, including receivable accounts, document
 types, subjournals, sales accounts, tax settings, and IGV/ISC rates. The manual's
-format 14.1 column controls and legacy module mapping remain unresolved.
+format 14.1 column controls and legacy module mapping remain unresolved. Its
+CTUTIL50 adapter applies `sales_56` equivalence-plan rows to normalized account
+fields in the settings CSV after validating the source value and CTUTIL22 map;
+the normalized field mapping is not verified against legacy Table 56.
 [ctmovi12.rs](../src/contabilidad/ctmovi12.rs) implements the initial §5.6
 sales-voucher generator under the recovered CTMOVI12 name. It builds receivable,
 revenue, discount, ISC, IGV, and other-non-base rows and stores sales document

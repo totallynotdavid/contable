@@ -8681,6 +8681,21 @@ the full settings CSV and leaves the input untouched. This normalized adapter
 does not establish the legacy field mapping for Table 53 or Table 59; the
 remaining parameter groups and legacy update parity remain open.
 
+Apply the normalized Table 56 sales settings from the same CTUTIL50 plan:
+
+```sh
+contable ventas-parametros aplicar-equivalencias sales-settings.csv \
+  parameter-updates.csv pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv > sales-settings-pcge.csv
+```
+
+Use `record_key=settings` and `parameter_field` `igv_account`, `isc_account`,
+`other_non_base_account`, or `discount_account` for `sales_56` references. The
+command updates only those fields, checks the source values and validated
+CTUTIL22 equivalences, and skips the other groups. This normalized adapter does
+not verify the legacy Table 56 field mapping or update the other parameter
+groups.
+
 ## Prepare electronic book workpapers
 
 Select the electronic books and chart details for the latest processed month:
