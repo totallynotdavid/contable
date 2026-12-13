@@ -68,10 +68,10 @@ Bulk assignment updates matching analytical accounts and skips title and
 deleted rows. `NINGUNO` clears an assignment. `goods_services_type` accepts a
 code from 1 through 5, matching the values accepted by the CTCPL533 PLE 8.1
 metadata reader. The legacy menu's exact code catalog and validation remain
-unverified. This workflow stores the setting in `accounts.csv`; the PLE 8.1
-generator still requires the classification in its metadata CSV and does not
-yet derive it from the posting account. Exact legacy screen and save behavior
-remain unverified.
+unverified. This workflow stores the setting in `accounts.csv`; CTCPL533 can
+use it as a default when given the matching purchase journal and chart.
+Explicit metadata still takes precedence. Exact legacy screen and save
+behavior remain unverified.
 
 Import the annex types from Table 07 and annex identities from the exported
 `CTG` and `CAN` tables. Add Table `CAO` when a workflow needs complementary
@@ -3056,6 +3056,10 @@ Generate a partial PLE 8.1 purchase register with CTCPL533:
 ```sh
 contable ctcpl533 purchases-2025-02.csv purchase-additions.csv \
   voucher-map.csv purchase-ple-metadata.csv 2025-02 MN 20123456789 ./ple
+# Optional account-based goods/services default:
+contable ctcpl533 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN 20123456789 ./ple \
+  --journal journal.csv --accounts accounts.csv
 typst compile --root . --input data=./ple/LE20123456789202502000801000001111-review.csv \
   --input month=2025-02 --input ruc=20123456789 \
   reports/ctcpl533.typ purchase-ple-review.pdf
@@ -3067,7 +3071,15 @@ review copy. The Typst report replaces the legacy spreadsheet review. The
 voucher map uses the columns documented under `ctple51` and supplies the CUO
 for each original voucher. The PLE metadata supplies a document-specific entry
 number because CTREGC27 does not preserve that field; CTCPL530 supplies it for
-correction rows.
+correction rows. With both optional account inputs, CTCPL533 matches selected
+archive purchases to active journal rows by voucher date, subjournal, voucher,
+currency, supplier RUC, and purchase document identity. A single configured
+goods/services type among those posting accounts supplies a blank metadata
+value. An explicit metadata value wins. No configured value or conflicting
+values require an explicit metadata value. The journal must contain the
+CTMOVI09 `purchase_*` fields. The manual does not specify how CONCAR resolves a
+purchase voucher that uses multiple account classifications, so this fallback
+is a partial native rule.
 
 `purchase-ple-metadata.csv` makes archive fields that CTREGC27 does not store
 explicit. Its columns, in order, are `voucher_date`, `subjournal`, `voucher`,

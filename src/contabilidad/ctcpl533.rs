@@ -1,6 +1,6 @@
 use crate::{
-    contabilidad::{comprobantes, ctcpl530, ctple, ctregc22},
-    vouchers::{cents, money},
+    contabilidad::{comprobantes, ctcpl530, ctpbis01, ctple, ctregc22},
+    vouchers::{cents, column, journal_row_is_deleted, money},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -127,6 +127,16 @@ pub(crate) const PLE_COLUMNS: [&str; 42] = [
 ];
 
 type PurchaseKey = (String, String, String, String, String, String, String);
+type GoodsServiceKey = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+);
 pub(crate) type PLERecord = Vec<String>;
 
 struct Metadata {
@@ -153,6 +163,61 @@ pub fn emitir(
     currency: &str,
     company_ruc: &str,
     output_dir: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_interno(
+        purchase_register,
+        additions,
+        voucher_map,
+        metadata_path,
+        month,
+        currency,
+        company_ruc,
+        output_dir,
+        None,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn emitir_con_cuentas(
+    purchase_register: &Path,
+    additions: &Path,
+    voucher_map: &Path,
+    metadata_path: &Path,
+    month: &str,
+    currency: &str,
+    company_ruc: &str,
+    output_dir: &Path,
+    journal: &Path,
+    accounts: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_interno(
+        purchase_register,
+        additions,
+        voucher_map,
+        metadata_path,
+        month,
+        currency,
+        company_ruc,
+        output_dir,
+        Some((journal, accounts)),
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emitir_interno(
+    purchase_register: &Path,
+    additions: &Path,
+    voucher_map: &Path,
+    metadata_path: &Path,
+    month: &str,
+    currency: &str,
+    company_ruc: &str,
+    output_dir: &Path,
+    account_defaults: Option<(&Path, &Path)>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if company_ruc.len() != 11 || !company_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -162,16 +227,30 @@ pub fn emitir(
         return Err("output directory does not exist".into());
     }
 
-    let records = build_records(
-        purchase_register,
-        additions,
-        voucher_map,
-        metadata_path,
-        month,
-        currency,
-        false,
-        true,
-    )?;
+    let records = match account_defaults {
+        Some((journal, accounts)) => build_records_con_cuentas(
+            purchase_register,
+            additions,
+            voucher_map,
+            metadata_path,
+            month,
+            currency,
+            false,
+            true,
+            journal,
+            accounts,
+        )?,
+        None => build_records(
+            purchase_register,
+            additions,
+            voucher_map,
+            metadata_path,
+            month,
+            currency,
+            false,
+            true,
+        )?,
+    };
     let text = ple_text(&records)?;
     let review = review_csv(&records)?;
     let period = month.replace('-', "");
@@ -195,6 +274,57 @@ pub(crate) fn build_records(
     require_separate_other_tax_fields: bool,
     require_dua_year: bool,
 ) -> Result<Vec<PLERecord>, Box<dyn Error>> {
+    build_records_interno(
+        purchase_register,
+        additions,
+        voucher_map,
+        metadata_path,
+        month,
+        currency,
+        require_separate_other_tax_fields,
+        require_dua_year,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_records_con_cuentas(
+    purchase_register: &Path,
+    additions: &Path,
+    voucher_map: &Path,
+    metadata_path: &Path,
+    month: &str,
+    currency: &str,
+    require_separate_other_tax_fields: bool,
+    require_dua_year: bool,
+    journal: &Path,
+    accounts: &Path,
+) -> Result<Vec<PLERecord>, Box<dyn Error>> {
+    build_records_interno(
+        purchase_register,
+        additions,
+        voucher_map,
+        metadata_path,
+        month,
+        currency,
+        require_separate_other_tax_fields,
+        require_dua_year,
+        Some((journal, accounts)),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_records_interno(
+    purchase_register: &Path,
+    additions: &Path,
+    voucher_map: &Path,
+    metadata_path: &Path,
+    month: &str,
+    currency: &str,
+    require_separate_other_tax_fields: bool,
+    require_dua_year: bool,
+    account_defaults: Option<(&Path, &Path)>,
+) -> Result<Vec<PLERecord>, Box<dyn Error>> {
     validar_periodo(month)?;
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
@@ -202,6 +332,11 @@ pub(crate) fn build_records(
     let references = ctple::load_voucher_references(&fs::read(voucher_map)?)?;
     let mut metadata = leer_metadata(metadata_path, month, currency)?;
     let archive = ctregc22::leer(purchase_register)?;
+    let goods_services_defaults = account_defaults
+        .map(|(journal, accounts)| {
+            derive_goods_services_defaults(journal, accounts, &archive.rows, month, currency)
+        })
+        .transpose()?;
     let mut records = Vec::new();
 
     for (index, row) in archive.rows.iter().enumerate() {
@@ -219,9 +354,27 @@ pub(crate) fn build_records(
             }
         }
         let key = purchase_key(row);
-        let detail = metadata.remove(&key).ok_or_else(|| {
+        let mut detail = metadata.remove(&key).ok_or_else(|| {
             format!("purchase archive row {row_number} has no matching PLE metadata row")
         })?;
+        if matches!(detail.goods_service_type.as_str(), "" | "-")
+            && let Some(defaults) = &goods_services_defaults
+        {
+            let classification_key = goods_service_key(row);
+            let types = defaults.get(&classification_key).ok_or_else(|| {
+                format!(
+                    "purchase archive row {row_number} has no configured posting-account goods/services type; configure CTPBIS01 or supply goods_service_type"
+                )
+            })?;
+            if types.len() != 1 {
+                return Err(format!(
+                    "purchase archive row {row_number} has conflicting posting-account goods/services types {}; supply goods_service_type explicitly",
+                    types.iter().cloned().collect::<Vec<_>>().join(",")
+                )
+                .into());
+            }
+            detail.goods_service_type = types.iter().next().expect("one type was checked").clone();
+        }
         let reference = references
             .get(&(
                 row[ctregc22::SUBJOURNAL].clone(),
@@ -677,6 +830,86 @@ fn purchase_key(row: &[String]) -> PurchaseKey {
         row[ctregc22::DOCUMENT_NUMBER].clone(),
         row[ctregc22::CURRENCY].clone(),
     )
+}
+
+fn goods_service_key(row: &[String]) -> GoodsServiceKey {
+    (
+        row[ctregc22::VOUCHER_DATE].clone(),
+        row[ctregc22::SUBJOURNAL].clone(),
+        row[ctregc22::VOUCHER].clone(),
+        row[ctregc22::CURRENCY].clone(),
+        row[ctregc22::RUC].clone(),
+        row[ctregc22::DOCUMENT_TYPE].clone(),
+        row[ctregc22::DOCUMENT_NUMBER].clone(),
+        row[ctregc22::DOCUMENT_DATE].clone(),
+    )
+}
+
+fn derive_goods_services_defaults(
+    journal_path: &Path,
+    accounts_path: &Path,
+    archive_rows: &[Vec<String>],
+    month: &str,
+    currency: &str,
+) -> Result<HashMap<GoodsServiceKey, HashSet<String>>, Box<dyn Error>> {
+    let selected_keys = archive_rows
+        .iter()
+        .filter(|row| row[ctregc22::MONTH] == month && row[ctregc22::CURRENCY] == currency)
+        .map(|row| goods_service_key(row))
+        .collect::<HashSet<_>>();
+    let account_defaults = ctpbis01::load_goods_services_defaults(accounts_path)?;
+    let mut reader = csv::Reader::from_path(journal_path)?;
+    let headers = reader.headers()?.clone();
+    let mut unique_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !unique_headers.insert(header))
+    {
+        return Err("journal has empty or duplicate columns".into());
+    }
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let journal_currency = column(&headers, "currency")?;
+    let account = column(&headers, "account")?;
+    let ruc = column(&headers, "purchase_ruc")?;
+    let document_type = column(&headers, "purchase_document_type")?;
+    let document_number = column(&headers, "purchase_document_number")?;
+    let document_date = column(&headers, "purchase_document_date")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut defaults: HashMap<GoodsServiceKey, HashSet<String>> = HashMap::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {row_number} has the wrong number of fields").into());
+        }
+        if journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
+        }
+        let key = (
+            row[date].to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+            row[journal_currency].to_owned(),
+            row[ruc].to_owned(),
+            row[document_type].to_owned(),
+            row[document_number].to_owned(),
+            row[document_date].to_owned(),
+        );
+        if !selected_keys.contains(&key) {
+            continue;
+        }
+        let account = row[account].trim();
+        if let Some(classification) = account_defaults.get(account) {
+            defaults
+                .entry(key)
+                .or_default()
+                .insert(classification.clone());
+        }
+    }
+    Ok(defaults)
 }
 
 fn validate_period_state(
