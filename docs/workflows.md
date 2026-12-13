@@ -7427,6 +7427,8 @@ CTDOCU19 (manual §8.2.2; recovered form caption
 ```sh
 contable export cp850 /data/CTANAR.DBF > CTANAR.csv
 contable ctdocu19 listar annexes.csv annex-types.csv > ctdocu19-annexes.csv
+contable ctdocu19 saldos CTANAR.csv accounts.csv annexes.csv codigo \
+  > ctdocu19-balances.csv
 contable ctdocu19 CTANAR.csv accounts.csv annexes.csv H H001 > annex-query.csv
 ```
 
@@ -7434,9 +7436,18 @@ contable ctdocu19 CTANAR.csv accounts.csv annexes.csv H H001 > annex-query.csv
 the stored `AAUSSALDO` and `AAMNSALDO` values. It returns active CTANAR rows
 for accounts whose chart balance level is `3`, including zero balances, then
 emits a bimonetary total for the selected annex. It does not recalculate
-balances from journal movements or apply a date cutoff. Both commands emit
+balances from journal movements or apply a date cutoff. These commands emit
 headless CSV; legacy screen layout and comparison with a populated CONCAR
 snapshot remain unverified.
+
+The `saldos` mode browses all active level-3 CTANAR rows, including zero
+balances, and writes each annex/account with its current MN and US balances.
+Choose `codigo` or `descripcion` to order rows by annex type plus code or name;
+the default recovered form offers both orders. The output ends with a total
+across the listed rows. It reads the stored balance fields and does not
+recalculate journal movements or apply a date cutoff. The recovered form also
+supports deeper interactive navigation; this flat CSV browse does not reproduce
+that screen behavior.
 
 Query account documents or annex balances through a cutoff date:
 

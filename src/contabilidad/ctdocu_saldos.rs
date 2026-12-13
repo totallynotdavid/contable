@@ -101,6 +101,24 @@ pub(crate) fn load_for_ctdocu19(
     )
 }
 
+pub(crate) fn load_all_for_ctdocu19(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+) -> Result<Vec<Balance>, Box<dyn Error>> {
+    load_rows(
+        balances_path,
+        accounts_path,
+        annexes_path,
+        Some("3"),
+        None,
+        None,
+        None,
+        None,
+        true,
+    )
+}
+
 fn load_filtered(
     balances_path: &Path,
     accounts_path: &Path,
