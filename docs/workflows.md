@@ -1021,6 +1021,52 @@ uppercase currency code, its description, and one linked account. `validar`
 checks the document and subjournal codes and resolves configured accounts and
 the beneficiary annex type against the supplied catalogs.
 
+## Register a non-domiciled purchase
+
+The CTGND record keeps the recovered field names. Prepare an empty table and a
+single-entry form:
+
+```sh
+contable ctrgnd01 inicializar > CTGND.csv
+contable ctrgnd01 plantilla > purchase-entry.csv
+```
+
+Fill `purchase-entry.csv` from the purchase document and its service (`S`) or
+goods (`B`) details. The recovered PLE handler checks `ND_TIPREG` for service
+records; `ND_CTIPORG` is retained in the key, but its values are not mapped in
+the manual. The input uses ISO `YYYY-MM-DD` dates and decimal points.
+Prepare the balanced accounting lines in the standard voucher template. Then
+register both together:
+
+```sh
+contable ctrgnd01 registrar periods.csv states.csv journal.csv voucher.csv \
+  accounts.csv subjournals.csv cost-centers.csv annexes.csv document-types.csv \
+  non-domiciled-documents.csv reference-currencies.csv CTGND.csv \
+  purchase-entry.csv journal-next.csv states-next.csv CTGND-next.csv
+```
+
+Use `-` for an optional cost-center, annex, or document-type catalog. The
+command checks that the CTGND subjournal, voucher number, and date match the
+voucher template, checks the configured non-domiciled document, subjournal,
+and reference currency, and delegates account and balance checks to the shared
+voucher registrar. All three outputs must be new paths; the source files stay
+unchanged. `ctrgnd01 validar` checks an existing CTGND file against those three
+parameter catalogs. `listar` and `consultar` select the stored rows.
+
+Inspect the resulting account lines with:
+
+```sh
+contable ctrgnd02 comprobante CTGND-next.csv journal-next.csv ZN 000123
+```
+
+This records the purchase metadata and journal voucher in one command, but it
+does not derive the legacy tax or posting formulas. Current-month metadata
+corrections and deletion of both the voucher and CTGND row remain unimplemented.
+It also does not yet enforce CTCOND01 account roles or verify the provider's
+non-domiciled annex status. The separate CTLIBR82 command still requires
+explicit PLE 8.2 field mapping; the recovered mapping from CTGND values to
+SUNAT fields is not verified.
+
 ## Generate the non-domiciled purchase register
 
 Create an input CSV for PLE format 8.2, then emit the selected generation month:

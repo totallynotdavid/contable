@@ -3641,6 +3641,79 @@ fn ejecutar_ctlibr82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctrgnd01;
+    let command = args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned());
+    match (command.as_deref(), args.len()) {
+        (Some("inicializar"), 3) => ctrgnd01::inicializar(io::stdout().lock()),
+        (Some("plantilla"), 3) => ctrgnd01::plantilla(io::stdout().lock()),
+        (Some("listar"), 4) => ctrgnd01::listar(Path::new(&args[3]), "", io::stdout().lock()),
+        (Some("listar"), 5) => ctrgnd01::listar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("consultar"), 8) => ctrgnd01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("validar"), 7) => ctrgnd01::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        ),
+        (Some("registrar"), 19) => {
+            let optional_path = |index: usize| {
+                (args[index].to_string_lossy() != "-").then(|| Path::new(&args[index]))
+            };
+            ctrgnd01::registrar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[16]),
+                Path::new(&args[17]),
+                Path::new(&args[8]),
+                optional_path(9),
+                optional_path(10),
+                optional_path(11),
+                Path::new(&args[14]),
+                Path::new(&args[15]),
+                Path::new(&args[12]),
+                Path::new(&args[13]),
+                Path::new(&args[18]),
+                io::stdout().lock(),
+            )
+        }
+        _ => Err(CTRGND01_USAGE.into()),
+    }
+}
+
+fn ejecutar_ctrgnd02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let command = args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned());
+    match (command.as_deref(), args.len()) {
+        (Some("comprobante"), 7) => contabilidad::ctrgnd02::consultar_comprobante(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTRGND02_USAGE.into()),
+    }
+}
+
 fn emitir_ctcpl534(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 12 {
         return Err("usage: contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR".into());
@@ -4581,6 +4654,9 @@ fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTCOND01_USAGE: &str = "contable ctcond01 inicializar documentos|subdiarios|parametros|otros-impuestos|monedas-referencia|cuentas-gasto | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv INCOME_TAX_ACCOUNT BENEFICIARY_ANNEX_TYPE | validar DOCUMENTS SUBJOURNALS SETTINGS OTHER_TAXES REFERENCE_CURRENCIES EXPENSES ACCOUNTS ANNEX_TYPES DOCUMENT_TYPES SUBJOURNAL_CATALOG";
+const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT";
+const CTRGND02_USAGE: &str =
+    "contable ctrgnd02 comprobante CTGND.csv JOURNAL.csv SUBJOURNAL VOUCHER";
 
 fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcias;
@@ -11188,6 +11264,10 @@ fn main() {
         emitir_ctcpl533(&args)
     } else if args.len() >= 3 && args[1] == "ctlibr82" {
         ejecutar_ctlibr82(&args)
+    } else if args.len() >= 3 && args[1] == "ctrgnd01" {
+        ejecutar_ctrgnd01(&args)
+    } else if args.len() >= 3 && args[1] == "ctrgnd02" {
+        ejecutar_ctrgnd02(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl534" {
         emitir_ctcpl534(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl535" {
@@ -12296,6 +12376,8 @@ fn main() {
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
         );
         eprintln!("       contable ctlibr82 inicializar | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
+        eprintln!("       {CTRGND01_USAGE}");
+        eprintln!("       {CTRGND02_USAGE}");
         eprintln!(
             "       contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR"
         );
