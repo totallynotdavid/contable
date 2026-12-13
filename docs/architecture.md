@@ -61,8 +61,9 @@ chart, checks finalized source hashes, maps active detail accounts, and
 recomputes finalized hashes for the converted rows. It uses
 [ctanex07.rs](../src/contabilidad/ctanex07.rs) to merge annex keys missing from
 the destination CSV while preserving existing rows. The generated journal and
-state pair uses the shared voucher transfer importer; destination voucher
-replacement remains unimplemented.
+state pair uses the shared voucher transfer importer with CTUTIL07's recovered
+replacement rule for matching `(subjournal, voucher)` keys. The importer writes
+new journal and state files and leaves the supplied dataset files unchanged.
 
 [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
 the bank account's `annex` code and ledger account. It filters by voucher date,

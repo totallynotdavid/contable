@@ -7627,6 +7627,26 @@ fn cargar_transferencia_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn s
     )
 }
 
+fn cargar_transferencia_ctutil07(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::comprobantes::transferencia_csv::cargar_reemplazando(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        Path::new(&args[10]),
+        Path::new(&args[11]),
+        optional_path(args, 12),
+        optional_path(args, 13),
+        optional_path(args, 14),
+        io::stdout().lock(),
+    )
+}
+
 fn ejecutar_ctconp04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy().into_owned();
     match (args.get(2).and_then(|verb| verb.to_str()), args.len()) {
@@ -9072,6 +9092,8 @@ fn main() {
             Path::new(&args[12]),
             io::stdout().lock(),
         )
+    } else if args.len() == 15 && args[1] == "ctutil07" && args[2] == "cargar-transferencia" {
+        cargar_transferencia_ctutil07(&args)
     } else if args.len() == 3 && args[1] == "ctutil22" && args[2] == "plantilla" {
         contabilidad::ctutil22::plantilla(io::stdout().lock())
     } else if matches!(args.len(), 6 | 7) && args[1] == "ctutil22" && args[2] == "listar" {
@@ -11654,6 +11676,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil07 preparar STATES.csv JOURNAL.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv SOURCE_ANNEXES.csv TARGET_ANNEXES.csv YYYY-MM JOURNAL_OUT.csv STATES_OUT.csv ANNEXES_OUT.csv"
+        );
+        eprintln!(
+            "       contable ctutil07 cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-"
         );
         eprintln!("       contable ctutil22 plantilla");
         eprintln!(

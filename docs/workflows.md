@@ -6069,30 +6069,28 @@ detail accounts, and recalculates hashes for converted finalized vouchers. It
 writes a transfer-ready journal/state pair and merges missing `(type, code)`
 annexes into `annexes-merged.csv`, retaining current target rows. The source
 and target annex files must have the same columns. The CSV summary includes a
-final `record_type=annexes` row with added and already-present counts. Load the
-pair with `comprobantes cargar-transferencia` and provide `annexes-merged.csv`
-as its annex catalog. All output files must be new and distinct from all
-inputs. Existing destination voucher keys are rejected by the load command;
-destination replacement and exact legacy parity remain unimplemented.
+final `record_type=annexes` row with added and already-present counts.
 
-Load that pair into another Contable dataset after selecting the destination
-period, chart, and subjournal catalogs:
+Load the converted pair into the destination dataset:
 
 ```sh
-contable comprobantes cargar-transferencia periods-target.csv states-target.csv \
+contable ctutil07 cargar-transferencia periods-target.csv states-target.csv \
   journal-target.csv accounts.csv subjournals.csv journal-transfer.csv \
-  states-transfer.csv journal-new.csv states-new.csv centers.csv annexes.csv \
-  document-types.csv
+  states-transfer.csv journal-new.csv states-new.csv centers.csv \
+  annexes-merged.csv document-types.csv
 ```
 
-The target and transfer journal schemas and state schemas must match exactly.
-Every transferred voucher needs one matching P/F state row. The import validates
-the target month, subjournal, accounts, supported references, and per-currency
-balance before writing either output. It preserves the source status and voucher
-metadata; finalized hashes are checked before import. Output paths must be new
-and distinct from every input. Status preservation and validation rules are
-native choices because §12.13.4 does not specify them; exact legacy import
-parity remains unverified.
+The command removes existing destination journal details and state rows whose
+`(subjournal, voucher)` keys match the transfer, then inserts the transferred
+rows. It preserves unrelated destination rows and writes new output files. The
+summary's `replaced_existing` field shows whether the destination already had
+that voucher key. The target and transfer journal schemas and state schemas
+must match exactly. Every transferred voucher needs one matching P/F state
+row. The import validates the target period, subjournal, accounts, supported
+references, and per-currency balance before writing either output. Finalized
+hashes are checked before import. All output paths must be new and distinct
+from every input. The recovered key replacement behavior is implemented, but
+exact legacy data and output parity remain unverified.
 
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate through CTMOVI01:
