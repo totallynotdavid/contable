@@ -6130,6 +6130,39 @@ selector and consolidate button; no processing handler or manual numbering
 rule was recovered. This workflow is partial, and legacy selection, collision
 resolution, and resulting metadata parity remain unverified.
 
+## Consolidate vouchers from independent companies
+
+Create a manifest with each company's journal, states, chart, and CTUTIL22
+account-equivalence file. Paths are relative to the manifest:
+
+```csv
+company,states,journal,accounts,account_equivalences
+alpha,alpha/states.csv,alpha/journal.csv,alpha/accounts.csv,alpha/accounts-map.csv
+beta,beta/states.csv,beta/journal.csv,beta/accounts.csv,beta/accounts-map.csv
+```
+
+Create one source-to-target voucher map in the same format as the common-company
+workflow. Consolidate the selected month into a target chart:
+
+```sh
+contable ctinte04 consolidar 2024-05 companies.csv target-accounts.csv \
+  voucher-map.csv journal-independent.csv states-independent.csv applied-map.csv
+```
+
+Each account-equivalence CSV uses `source_account,target_account`. CTUTIL22
+validates that mapped accounts are active, non-title accounts with matching
+account type, annex type, and reference currency; the target balance level must
+be at least the source level. Every account in a selected voucher must have a
+mapping. The command remaps account and voucher keys, checks finalized source
+hashes, recalculates finalized hashes, and writes new files. It retains other
+reference fields, so annex, document, cost-center, and area codes must already
+match the target dataset.
+
+The recovered `frmCTINTE04` exposes only a month selector and consolidate
+button; no processing handler or manual mapping rules were recovered. This
+CSV-native workflow is partial. Legacy account mapping, cross-company
+reference handling, voucher numbering, and output parity remain unverified.
+
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate through CTMOVI01:
 

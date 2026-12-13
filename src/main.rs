@@ -9104,6 +9104,17 @@ fn main() {
             Path::new(&args[8]),
             io::stdout().lock(),
         )
+    } else if args.len() == 10 && args[1] == "ctinte04" && args[2] == "consolidar" {
+        contabilidad::ctinte04::consolidar(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil22" && args[2] == "plantilla" {
         contabilidad::ctutil22::plantilla(io::stdout().lock())
     } else if matches!(args.len(), 6 | 7) && args[1] == "ctutil22" && args[2] == "listar" {
@@ -11692,6 +11703,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctinte03 consolidar YYYY-MM COMPANIES.csv VOUCHER_MAP.csv JOURNAL_OUT.csv STATES_OUT.csv APPLIED_MAP.csv"
+        );
+        eprintln!(
+            "       contable ctinte04 consolidar YYYY-MM COMPANIES.csv TARGET_ACCOUNTS.csv VOUCHER_MAP.csv JOURNAL_OUT.csv STATES_OUT.csv APPLIED_MAP.csv"
         );
         eprintln!("       contable ctutil22 plantilla");
         eprintln!(
