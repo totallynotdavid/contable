@@ -377,6 +377,11 @@ and other-tax accounts. Its validator joins these settings to the chart, Table
 06 document types, Table 02 subjournals, and provider annexes. The settings
 importer reads detraction account, document type, minimum, and side from active
 Table 53 rows in a raw CTG export. Other purchase-table imports remain open.
+Its CTUTIL50 adapter applies keyed equivalence-plan rows to the normalized
+purchase settings fields, checks the source value and active non-title target
+account, and writes a replacement CSV. It only handles the `purchases_53` and
+`cash_purchases_59` groups; their mapping to normalized settings is a native
+contract, not verified legacy-table parity.
 The recovered VB6 menu identifies CTMOVI09 as
 Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; recovered form
 strings identify CTMOVF09 for §5.5; see
