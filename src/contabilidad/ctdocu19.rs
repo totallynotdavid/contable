@@ -48,6 +48,79 @@ pub fn listar(
     Ok(())
 }
 
+pub fn listar_saldos(
+    balances_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    order: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(order, "codigo" | "descripcion") {
+        return Err("order must be codigo or descripcion".into());
+    }
+    let mut balances =
+        ctdocu_saldos::load_all_for_ctdocu19(balances_path, accounts_path, annexes_path)?;
+    balances.sort_by(|left, right| {
+        if order == "codigo" {
+            (
+                &left.annex_type,
+                &left.annex,
+                &left.account,
+                left.source_row,
+            )
+                .cmp(&(
+                    &right.annex_type,
+                    &right.annex,
+                    &right.account,
+                    right.source_row,
+                ))
+        } else {
+            (
+                &left.annex_type,
+                &left.annex_name,
+                &left.annex,
+                &left.account,
+                left.source_row,
+            )
+                .cmp(&(
+                    &right.annex_type,
+                    &right.annex_name,
+                    &right.annex,
+                    &right.account,
+                    right.source_row,
+                ))
+        }
+    });
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(HEADERS)?;
+    let mut usd_total = 0i128;
+    let mut mn_total = 0i128;
+    for balance in &balances {
+        usd_total = usd_total
+            .checked_add(balance.usd_current)
+            .ok_or("CTDOCU19 USD total overflow")?;
+        mn_total = mn_total
+            .checked_add(balance.mn_current)
+            .ok_or("CTDOCU19 MN total overflow")?;
+        writer.write_record(detail_row(balance))?;
+    }
+    writer.write_record([
+        "total",
+        "partial",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        &crate::vouchers::money(usd_total),
+        &crate::vouchers::money(mn_total),
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
 pub fn consultar(
     balances_path: &Path,
     accounts_path: &Path,
