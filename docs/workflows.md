@@ -4532,6 +4532,18 @@ and stops at a row that breaks these rules, a duplicate key, a subjournal other
 than `90`, or a status other than `P`. Commands write a new CSV to standard
 output and leave their inputs unchanged.
 
+The maintenance screen's print action writes all validated entries for a
+Typst report:
+
+```sh
+contable ctconp08 imprimir initial-entries.csv > initial-print.csv
+typst compile --root / --input data=/path/to/initial-print.csv \
+  reports/carga-inicial-conciliacion.typ initial-print.pdf
+```
+
+Without bank or date inputs, the Typst report includes every row and labels
+both ranges as unrestricted.
+
 Create the manual's initial-load accounting movement report for an inclusive
 bank range and accounting date range:
 
@@ -4836,8 +4848,8 @@ The reconciliation process also accepts these menu names:
 - `CTCONP05` (`ctconp05 desconciliar`): undo a definitive run.
 - `CTCONP06` (`ctconp06 comparar`): compare with manual pairs.
 - `CTCONP07` (`ctconp07 eliminar`): remove one month's accumulated rows.
-- `CTCONP08` (`ctconp08 listar`, `agregar`, `modificar`, or `eliminar`):
-  maintain initial entries.
+- `CTCONP08` (`ctconp08 listar`, `imprimir`, `agregar`, `modificar`, or
+  `eliminar`): maintain initial entries and prepare the full print listing.
 - `CTCONP09` (`ctconp09 carga-inicial`, `pendientes`, `estado-cuenta`, or
   `manuales`): emit document reports.
 
