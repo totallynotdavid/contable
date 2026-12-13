@@ -8,6 +8,17 @@ pub fn inicializar(out: impl Write) -> Result<(), Box<dyn Error>> {
     write(&Records::new(), out)
 }
 
+pub(crate) fn rows_for_month(
+    path: &Path,
+    current_month: &str,
+) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    let current_period = period_for_month(current_month)?;
+    Ok(read(path)?
+        .into_values()
+        .filter(|row| row[ctrgnd01::field("ND_CPERIOD")] == current_period)
+        .collect())
+}
+
 pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(ctrgnd01::headers())?;
