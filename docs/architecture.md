@@ -640,6 +640,8 @@ manual ICBPER amount/account/annex inputs. ICBPER is persisted in
 When the sales header selects M, V, F, or C conversion, CTMOVI12 passes its
 single-currency voucher through the shared converter. The output carries both
 currency amounts and voucher-level rate metadata for normal registration.
+Payment-method values follow each account's chart setting; the header value
+supplies configured accounts, and detail values on unconfigured accounts fail.
 For Boletas, it splits each taxable account line separately and leaves exempt
 sales types untaxed. Per-line allocation and rounding are native choices; ICBPER
 calculation and account-selection rules are not specified by the manual. The
