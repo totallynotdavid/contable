@@ -17,13 +17,14 @@ const HEADERS: [&str; 7] = [
     "status",
 ];
 const TYPE_HEADERS: [&str; 2] = ["code", "name"];
-const PERSON_HEADERS: [&str; 6] = [
+const PERSON_HEADERS: [&str; 7] = [
     "person_type",
     "paternal_surname",
     "maternal_surname",
     "given_names",
     "identity_document_type",
     "identity_document_number",
+    "nationality",
 ];
 const CONTACT_HEADERS: [&str; 6] = [
     "phone",
@@ -53,13 +54,14 @@ const LEGACY_CAO_PENSION_FIELDS: [(&str, &str); 4] = [
     ("commission_type", "ATCOMAFP"),
     ("cuspp", "ACUSPP"),
 ];
-const CAO_PERSON_FIELDS: [(&str, &str); 6] = [
+const CAO_PERSON_FIELDS: [(&str, &str); 7] = [
     ("person_type", "ATIPTRA"),
     ("paternal_surname", "APATERNO"),
     ("maternal_surname", "AMATERNO"),
     ("given_names", "ANOMBRE"),
     ("identity_document_type", "ADOCIDE"),
     ("identity_document_number", "ANUMIDE"),
+    ("nationality", "ANACIO"),
 ];
 const CAO_CONTACT_FIELDS: [(&str, &str); 6] = [
     ("phone", "ATELEFO"),
@@ -181,6 +183,35 @@ pub(crate) fn load_names(
         .filter(|annex| annex.kind == kind)
         .map(|annex| (annex.code, annex.name))
         .collect())
+}
+
+pub(crate) fn validar_perfil_proveedor(
+    path: &Path,
+    kind: &str,
+    code: &str,
+    identity_number: &str,
+    nationality: &str,
+) -> Result<(), Box<dyn Error>> {
+    let table = read(path)?;
+    let annex = table
+        .records
+        .get(&(kind.to_owned(), code.to_owned()))
+        .ok_or_else(|| format!("provider annex {kind}/{code} does not exist"))?;
+    let annex_identity = profile_field(&table, annex, "identity_document_number").trim_end();
+    let annex_nationality = profile_field(&table, annex, "nationality").trim_end();
+    if annex_identity.is_empty() || annex_nationality.is_empty() {
+        return Err(format!(
+            "provider annex {kind}/{code} must have an identity number and nationality"
+        )
+        .into());
+    }
+    if identity_number.trim_end() != annex_identity {
+        return Err(format!("provider identity number does not match annex {kind}/{code}").into());
+    }
+    if nationality.trim_end() != annex_nationality {
+        return Err(format!("provider nationality does not match annex {kind}/{code}").into());
+    }
+    Ok(())
 }
 
 pub(crate) fn valid_ruc_or_dni(value: &str) -> bool {
@@ -1207,16 +1238,7 @@ fn ensure_profile_columns(
 pub fn listar_personas(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let table = read(path)?;
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record([
-        "type",
-        "code",
-        PERSON_HEADERS[0],
-        PERSON_HEADERS[1],
-        PERSON_HEADERS[2],
-        PERSON_HEADERS[3],
-        PERSON_HEADERS[4],
-        PERSON_HEADERS[5],
-    ])?;
+    writer.write_record(["type", "code"].into_iter().chain(PERSON_HEADERS))?;
     for annex in table.records.values() {
         let mut row = vec![annex.kind.clone(), annex.code.clone()];
         row.extend(
@@ -1240,6 +1262,7 @@ pub fn modificar_persona(
     given_names: &str,
     identity_document_type: &str,
     identity_document_number: &str,
+    nationality: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let values = [
@@ -1249,6 +1272,7 @@ pub fn modificar_persona(
         optional(given_names),
         optional(identity_document_type),
         optional(identity_document_number),
+        optional(nationality),
     ];
     for (index, (field, _, max)) in [
         ("person type", "person_type", 1),
@@ -1257,6 +1281,7 @@ pub fn modificar_persona(
         ("given names", "given_names", 20),
         ("identity document type", "identity_document_type", 2),
         ("identity document number", "identity_document_number", 15),
+        ("nationality", "nationality", 4),
     ]
     .iter()
     .enumerate()

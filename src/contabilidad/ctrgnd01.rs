@@ -1,4 +1,4 @@
-use crate::contabilidad::comprobantes;
+use crate::contabilidad::{anexos, comprobantes};
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
@@ -607,7 +607,7 @@ pub fn registrar(
     states_out: &Path,
     subjournals: &Path,
     cost_centers: Option<&Path>,
-    annexes: Option<&Path>,
+    annexes: &Path,
     document_types: Option<&Path>,
     records: &Path,
     entry: &Path,
@@ -623,6 +623,13 @@ pub fn registrar(
         return Err("non-domiciled purchase record already exists".into());
     }
     validate_catalog_row(&row, documents, subjournals, currencies)?;
+    anexos::validar_perfil_proveedor(
+        annexes,
+        &row[field("ND_AVANEXO")],
+        &row[field("ND_CCODANE")],
+        &row[field("ND_CNUMIDP")],
+        &row[field("ND_CNACIOP")],
+    )?;
     validate_voucher_link(&row, voucher)?;
     existing.insert(record_key, row);
 
@@ -640,7 +647,7 @@ pub fn registrar(
         currencies,
     ];
     input_paths.extend(cost_centers);
-    input_paths.extend(annexes);
+    input_paths.push(annexes);
     input_paths.extend(document_types);
     for (index, path) in final_paths.iter().enumerate() {
         if path.exists() {
@@ -683,7 +690,7 @@ pub fn registrar(
             &staged[1],
             subjournals,
             cost_centers,
-            annexes,
+            Some(annexes),
             document_types,
             None,
             &mut sink,
