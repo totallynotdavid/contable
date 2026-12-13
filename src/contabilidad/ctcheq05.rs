@@ -613,6 +613,49 @@ fn render_voucher(
     Ok((rendered, max_row + 1, line_width, unmapped))
 }
 
+pub fn emit_text(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    validate_headers(&headers)?;
+    if headers.iter().ne(HEADERS) {
+        return Err(format!("text source columns must be {}", HEADERS.join(",")).into());
+    }
+    let kind_column = column(&headers, "record_type")?;
+    let parity_column = column(&headers, "parity")?;
+    let line_column = column(&headers, "line_text")?;
+    let mut criteria_count = 0;
+    let mut lines = Vec::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("row {row_number}: wrong number of cheque fields").into());
+        }
+        match row.get(kind_column).unwrap_or("") {
+            "criteria" => {
+                criteria_count += 1;
+                if criteria_count > 1 || row.get(parity_column) != Some(PARITY) {
+                    return Err("text source must have one partial-parity criteria row".into());
+                }
+            }
+            "line" => {
+                if criteria_count != 1 || row.get(parity_column) != Some(PARITY) {
+                    return Err(format!("row {row_number}: expected partial parity").into());
+                }
+                lines.push(row.get(line_column).unwrap_or("").to_owned());
+            }
+            value => return Err(format!("row {row_number}: unexpected record type {value}").into()),
+        }
+    }
+    if criteria_count != 1 || lines.is_empty() {
+        return Err("text source must contain one criteria row and at least one line".into());
+    }
+    for line in lines {
+        writeln!(out, "{line}")?;
+    }
+    Ok(())
+}
+
 pub fn emit(
     cheques_path: &Path,
     bank_accounts_path: &Path,
