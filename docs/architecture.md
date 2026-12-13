@@ -118,6 +118,13 @@ journal calculations. Its reference-annex section groups the selected
 report also has a cash-and-bank selection and additional balance calculations
 that are not yet recovered; the output marks this implementation partial.
 
+[ctpbis01.rs](../src/contabilidad/ctpbis01.rs) maintains the recovered
+CTPBIS01 goods/services default by analytical account. The native chart importer
+maps legacy `PVGLODET` to `goods_services_type`; list, individual assignment,
+and bulk assignment operate on `accounts.csv`. CTCPL533 accepts matching PLE
+8.1 codes in explicit metadata, but does not yet derive them from the posting
+account. Legacy catalog and exact screen/save behavior remain unverified.
+
 [conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
 owns statement headers, movements, queries, lists, and detail reports. Its
 `ctcone01`–`ctcone05` module paths and CLI aliases map the sample menu's
