@@ -213,7 +213,7 @@ pub fn verificar(backup: &Path, mut out: impl Write) -> Result<(), Box<dyn Error
 
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
-        let name = entry.name().to_owned();
+        let name = entry.name()?.into_owned();
         validate_archive_name(&name)?;
         if entry.is_dir() {
             return Err(format!("backup contains an unexpected directory entry: {name}").into());
