@@ -253,6 +253,11 @@ pub fn generar(
     let areas = super::areas::load(&fs::read(areas_path)?)?;
     let igv_account = settings["cash_igv_account"].as_str();
     let perception_account = settings["perception_account"].as_str();
+    let reference_annex_type = if settings["reference_annex_type"].is_empty() {
+        "P"
+    } else {
+        settings["reference_annex_type"].as_str()
+    };
     if settings["generic_supplier"].is_empty()
         || !annex_keys.contains(&("P".to_owned(), settings["generic_supplier"].clone()))
     {
@@ -261,11 +266,15 @@ pub fn generar(
         );
     }
     if !settings["reference_annex"].is_empty()
-        && !annex_keys.contains(&("P".to_owned(), settings["reference_annex"].clone()))
+        && !annex_keys.contains(&(
+            reference_annex_type.to_owned(),
+            settings["reference_annex"].clone(),
+        ))
     {
-        return Err(
-            "purchase settings reference_annex must identify a provider in annex type P".into(),
-        );
+        return Err(format!(
+            "purchase settings reference_annex must identify a provider in annex type {reference_annex_type}"
+        )
+        .into());
     }
     let configured_igv_rate = crate::contabilidad::tipo_cambio::rate_units(&settings["igv_rate"])?;
     if configured_igv_rate > 100 * crate::contabilidad::tipo_cambio::RATE_SCALE {
@@ -485,10 +494,10 @@ pub fn generar(
             purchase["reference_annex"].as_str()
         };
         if !reference_annex.is_empty()
-            && !annex_keys.contains(&("P".to_owned(), reference_annex.to_owned()))
+            && !annex_keys.contains(&(reference_annex_type.to_owned(), reference_annex.to_owned()))
         {
             return Err(format!(
-                "row {row_number}: reference_annex {reference_annex} is missing from annex type P"
+                "row {row_number}: reference_annex {reference_annex} is missing from annex type {reference_annex_type}"
             )
             .into());
         }
