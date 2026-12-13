@@ -9094,6 +9094,16 @@ fn main() {
         )
     } else if args.len() == 15 && args[1] == "ctutil07" && args[2] == "cargar-transferencia" {
         cargar_transferencia_ctutil07(&args)
+    } else if args.len() == 9 && args[1] == "ctinte03" && args[2] == "consolidar" {
+        contabilidad::ctinte03::consolidar(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil22" && args[2] == "plantilla" {
         contabilidad::ctutil22::plantilla(io::stdout().lock())
     } else if matches!(args.len(), 6 | 7) && args[1] == "ctutil22" && args[2] == "listar" {
@@ -11679,6 +11689,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil07 cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-"
+        );
+        eprintln!(
+            "       contable ctinte03 consolidar YYYY-MM COMPANIES.csv VOUCHER_MAP.csv JOURNAL_OUT.csv STATES_OUT.csv APPLIED_MAP.csv"
         );
         eprintln!("       contable ctutil22 plantilla");
         eprintln!(

@@ -6092,6 +6092,44 @@ hashes are checked before import. All output paths must be new and distinct
 from every input. The recovered key replacement behavior is implemented, but
 exact legacy data and output parity remain unverified.
 
+## Consolidate vouchers from common companies
+
+Create a company manifest with paths relative to the manifest file:
+
+```csv
+company,states,journal
+alpha,alpha/states.csv,alpha/journal.csv
+beta,beta/states.csv,beta/journal.csv
+```
+
+Create a voucher map that assigns each source voucher its target key:
+
+```csv
+company,source_subjournal,source_voucher,target_subjournal,target_voucher
+alpha,01,000123,01,000201
+beta,01,000123,01,000202
+```
+
+Consolidate one voucher month into new CSV files:
+
+```sh
+contable ctinte03 consolidar 2024-05 companies.csv voucher-map.csv \
+  journal-consolidated.csv states-consolidated.csv applied-map.csv
+```
+
+The command requires at least two companies with matching journal and state
+schemas. It selects vouchers by date, copies their journal details and status,
+and applies the target keys from the map. Every selected source voucher needs
+one map row. Selected target keys must be unique. Finalized source hashes are
+checked and recalculated after the key changes. The applied map lists the
+source and target keys that were emitted. All output files must be new and
+distinct from every input. The workflow assumes the companies share account
+and reference catalogs; it does not validate catalog equivalence or generate
+target voucher numbers. The recovered `frmCTINTE03` exposes only the month
+selector and consolidate button; no processing handler or manual numbering
+rule was recovered. This workflow is partial, and legacy selection, collision
+resolution, and resulting metadata parity remain unverified.
+
 For the standard-with-conversion workflow, start with one amount per line and
 convert the whole voucher with one rate through CTMOVI01:
 
