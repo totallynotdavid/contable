@@ -1958,6 +1958,11 @@ while exact CONCAR parity remains open.
 PLE 8.2, selects prepared CSV rows by generation month, and emits the SUNAT
 TXT format with a CSV review copy. Voucher extraction and legacy field mapping
 remain unverified.
+[ctlibc82.rs](../src/contabilidad/ctlibc82.rs) maintains PLE 8.2 additional
+correction records in the recovered 73-field CTGND schema. It selects records
+by reporting month and keys each original operation by period, voucher,
+document type, and number. Corrections require state 9 and an earlier source
+period. The module does not map these rows to the PLE 8.2 output fields.
 [ctrgnd01.rs](../src/contabilidad/ctrgnd01.rs) stores the recovered 73-field
 CTGND record as CSV. Its registration command links one entry row to the
 generic voucher template by subjournal, number, and date, validates the
