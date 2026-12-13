@@ -5587,6 +5587,23 @@ details use the configured distribution center only when `PUDISCOS=S` and
 `legacy_tt_cosdis` is nonblank. The manual does not show the resulting voucher
 or specify grouping, rounding, line order, or other generated fields, so
 transfer parity remains partial.
+
+Apply transfer-account entries from a CTUTIL50 equivalence plan:
+
+```sh
+contable transferencias aplicar-equivalencias transfers.csv \
+  parameter-updates.csv pcge-equivalences.csv prior-accounts.csv \
+  current-accounts.csv > transfers-pcge.csv
+```
+
+Use the one-based data-row number from `listar` as `record_key` and
+`debit_account` or `credit_account` as `parameter_field` for the `transfers`
+group. The command checks the current source value and validated CTUTIL22 map.
+It requires target debit accounts to remain in element 9 and target credit
+accounts to begin with 79. It skips other groups and leaves the input unchanged.
+This updates the normalized transfer CSV; legacy Table 29 selection parity
+remains unverified.
+
 Fixed destinations configured on each account are applied by
 `consolidacion ejecutar` below.
 
