@@ -3577,8 +3577,13 @@ fn ejecutar_ctback01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         Some("verificar") if args.len() == 4 => {
             contabilidad::ctback01::verificar(Path::new(&args[3]), io::stdout().lock())
         }
+        Some("restaurar") if args.len() == 5 => contabilidad::ctback01::restaurar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
         _ => Err(
-            "usage: contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip".into(),
+            "usage: contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR".into(),
         ),
     }
 }
@@ -11476,7 +11481,9 @@ fn main() {
         eprintln!(
             "       contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
         );
-        eprintln!("       contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip");
+        eprintln!(
+            "       contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR"
+        );
         eprintln!(
             "       contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR | cargar BUNDLE_DIR NEW_DATASET_DIR"
         );
