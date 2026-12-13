@@ -3620,6 +3620,27 @@ fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn ejecutar_ctlibr82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match (
+        args.get(2)
+            .map(|value| value.to_string_lossy().into_owned())
+            .as_deref(),
+        args.len(),
+    ) {
+        (Some("inicializar"), 3) => contabilidad::ctlibr82::inicializar(io::stdout().lock()),
+        (Some("emitir"), 7) => contabilidad::ctlibr82::emitir(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        ),
+        _ => Err(
+            "usage: contable ctlibr82 inicializar | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR".into(),
+        ),
+    }
+}
+
 fn emitir_ctcpl534(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 12 {
         return Err("usage: contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR".into());
@@ -11165,6 +11186,8 @@ fn main() {
         emitir_ctcpl514_simplificado(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
         emitir_ctcpl533(&args)
+    } else if args.len() >= 3 && args[1] == "ctlibr82" {
+        ejecutar_ctlibr82(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl534" {
         emitir_ctcpl534(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl535" {
@@ -12272,6 +12295,7 @@ fn main() {
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR"
         );
+        eprintln!("       contable ctlibr82 inicializar | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
         eprintln!(
             "       contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR"
         );
