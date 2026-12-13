@@ -21,6 +21,64 @@ pub struct OpeningEntryRequest {
     pub voucher: String,
 }
 
+pub fn registrar_generado(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    rates: &Path,
+    rules: &Path,
+    month: &str,
+    sequence: &str,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    opening_entries: &[OpeningEntryRequest],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut expected = Vec::new();
+    generar(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        rules,
+        month,
+        sequence,
+        cost_centers,
+        annexes,
+        document_types,
+        opening_entries,
+        &mut expected,
+    )?;
+    let actual = fs::read(voucher)?;
+    if !csv_content_eq(&expected, &actual)? {
+        return Err(
+            "closing voucher differs from the current generated sequence; regenerate it before registration"
+                .into(),
+        );
+    }
+    comprobantes::registrar_cierre(
+        periods,
+        states,
+        journal,
+        voucher,
+        accounts,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        out,
+    )
+}
+
 pub fn registrar_manual(
     periods: &Path,
     states: &Path,
@@ -153,7 +211,7 @@ pub fn registrar_manual(
         periodos::validar_snapshot(periods, &month, &snapshot)?;
     }
 
-    comprobantes::registrar(
+    comprobantes::registrar_cierre(
         periods,
         states,
         journal,
@@ -165,9 +223,19 @@ pub fn registrar_manual(
         cost_centers,
         annexes,
         document_types,
-        None,
         &mut out,
     )
+}
+
+fn csv_content_eq(left: &[u8], right: &[u8]) -> Result<bool, Box<dyn Error>> {
+    fn records(data: &[u8]) -> Result<(csv::StringRecord, Vec<csv::StringRecord>), Box<dyn Error>> {
+        let mut reader = csv::Reader::from_reader(data);
+        let headers = reader.headers()?.clone();
+        let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+        Ok((headers, rows))
+    }
+
+    Ok(records(left)? == records(right)?)
 }
 
 fn manual_voucher_identity(path: &Path) -> Result<(String, String), Box<dyn Error>> {

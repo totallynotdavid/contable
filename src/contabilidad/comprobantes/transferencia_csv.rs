@@ -257,7 +257,10 @@ pub fn cargar(
             annexes_data.as_deref(),
             document_types_data.as_deref(),
             None,
-            Operacion::Agregar { periods },
+            Operacion::Agregar {
+                periods,
+                permitir_asiento_cierre: false,
+            },
         )?;
         summaries.push((group, state));
     }

@@ -428,6 +428,7 @@ fn build(
             None,
             Operacion::Agregar {
                 periods: sources.periods,
+                permitir_asiento_cierre: false,
             },
         )?;
         states = agregar_estado_pendiente(&states, &detail, &metadata)?.0;

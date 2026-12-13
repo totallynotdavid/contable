@@ -418,7 +418,10 @@ pub fn agregar(
         annexes,
         document_types,
         payment_program.as_ref(),
-        Operacion::Agregar { periods },
+        Operacion::Agregar {
+            periods,
+            permitir_asiento_cierre: false,
+        },
     )?;
     let mut out = out;
     out.write_all(&merged)?;
@@ -438,6 +441,72 @@ pub fn registrar(
     annexes: Option<&Path>,
     document_types: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    registrar_internal(
+        periods,
+        states,
+        journal,
+        voucher,
+        accounts,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        payment_program,
+        false,
+        out,
+    )
+}
+
+pub(super) fn registrar_cierre(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    registrar_internal(
+        periods,
+        states,
+        journal,
+        voucher,
+        accounts,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        true,
+        out,
+    )
+}
+
+fn registrar_internal(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher: &Path,
+    accounts: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
+    permitir_asiento_cierre: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
@@ -467,7 +536,10 @@ pub fn registrar(
         annex_data.as_deref(),
         document_type_data.as_deref(),
         payment_program_data,
-        Operacion::Agregar { periods },
+        Operacion::Agregar {
+            periods,
+            permitir_asiento_cierre,
+        },
     )?;
     let (updated_states, subjournal, voucher_number) =
         agregar_estado_pendiente(&state_data, &voucher_data, &metadata)?;
@@ -537,7 +609,10 @@ pub fn registrar_automatico(
         annex_data.as_deref(),
         document_type_data.as_deref(),
         payment_program_data,
-        Operacion::Agregar { periods },
+        Operacion::Agregar {
+            periods,
+            permitir_asiento_cierre: false,
+        },
     )?;
     let (updated_states, subjournal, voucher_number) =
         agregar_estado_pendiente(&state_data, &numbered_voucher, &metadata)?;
@@ -1259,7 +1334,10 @@ pub fn agregar_automatico(
         annex_data.as_deref(),
         document_type_data.as_deref(),
         payment_program_data,
-        Operacion::Agregar { periods },
+        Operacion::Agregar {
+            periods,
+            permitir_asiento_cierre: false,
+        },
     )?;
     let mut input_paths: Vec<_> = [periods, journal, voucher, accounts, numbering, subjournals]
         .into_iter()
@@ -1310,7 +1388,11 @@ pub fn modificar(
         annexes,
         document_types,
         payment_program.as_ref(),
-        Operacion::Modificar { periods, states },
+        Operacion::Modificar {
+            periods,
+            states,
+            permitir_asiento_cierre: false,
+        },
     )?;
     let mut out = out;
     out.write_all(&merged)?;
@@ -1318,8 +1400,15 @@ pub fn modificar(
 }
 
 enum Operacion<'a> {
-    Agregar { periods: &'a Path },
-    Modificar { periods: &'a Path, states: &'a Path },
+    Agregar {
+        periods: &'a Path,
+        permitir_asiento_cierre: bool,
+    },
+    Modificar {
+        periods: &'a Path,
+        states: &'a Path,
+        permitir_asiento_cierre: bool,
+    },
 }
 
 fn guardar(
@@ -1704,9 +1793,16 @@ fn guardar_datos(
     payment_program: Option<PaymentProgramData>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-    let (replace, periods, states) = match operation {
-        Operacion::Agregar { periods } => (false, periods, None),
-        Operacion::Modificar { periods, states } => (true, periods, Some(states)),
+    let (replace, periods, states, permitir_asiento_cierre) = match operation {
+        Operacion::Agregar {
+            periods,
+            permitir_asiento_cierre,
+        } => (false, periods, None, permitir_asiento_cierre),
+        Operacion::Modificar {
+            periods,
+            states,
+            permitir_asiento_cierre,
+        } => (true, periods, Some(states), permitir_asiento_cierre),
     };
     let mut journal_reader = csv::Reader::from_reader(journal_data);
     let headers = journal_reader.headers()?.clone();
@@ -1766,6 +1862,12 @@ fn guardar_datos(
     let voucher_date = &first[date];
     if !valid_date(voucher_date) {
         return Err("invalid voucher date".into());
+    }
+    if &first[sub] == "99" && voucher_date.get(5..7) == Some("12") && !permitir_asiento_cierre {
+        return Err(
+            "December subjournal 99 vouchers must use the guarded asientos-cierre registration command"
+                .into(),
+        );
     }
     periodos::validar_abierto(periods, &voucher_date[..7])?;
     if replace {
