@@ -3732,6 +3732,9 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             io::stdout().lock(),
         ),
         (Some("registrar"), 19) => {
+            if args[10].to_string_lossy() == "-" {
+                return Err("ANNEXES.csv is required for CTGND registration".into());
+            }
             let optional_path = |index: usize| {
                 (args[index].to_string_lossy() != "-").then(|| Path::new(&args[index]))
             };
@@ -3745,7 +3748,7 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[17]),
                 Path::new(&args[8]),
                 optional_path(9),
-                optional_path(10),
+                Path::new(&args[10]),
                 optional_path(11),
                 Path::new(&args[14]),
                 Path::new(&args[15]),
@@ -4715,7 +4718,7 @@ fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTCOND01_USAGE: &str = "contable ctcond01 inicializar documentos|subdiarios|parametros|otros-impuestos|monedas-referencia|cuentas-gasto | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv INCOME_TAX_ACCOUNT BENEFICIARY_ANNEX_TYPE | validar DOCUMENTS SUBJOURNALS SETTINGS OTHER_TAXES REFERENCE_CURRENCIES EXPENSES ACCOUNTS ANNEX_TYPES DOCUMENT_TYPES SUBJOURNAL_CATALOG";
-const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT";
+const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES.csv DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT";
 const CTRGND02_USAGE: &str =
     "contable ctrgnd02 comprobante CTGND.csv JOURNAL.csv SUBJOURNAL VOUCHER";
 
@@ -8684,7 +8687,7 @@ fn main() {
             &args[12].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 13
+    } else if args.len() == 14
         && args[1] == "anexos"
         && args[2] == "personas"
         && args[3] == "modificar"
@@ -8699,6 +8702,7 @@ fn main() {
             &args[10].to_string_lossy(),
             &args[11].to_string_lossy(),
             &args[12].to_string_lossy(),
+            &args[13].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "subdiarios" && args[2] == "crear" {

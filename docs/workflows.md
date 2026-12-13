@@ -1045,13 +1045,16 @@ contable ctrgnd01 registrar periods.csv states.csv journal.csv voucher.csv \
   purchase-entry.csv journal-next.csv states-next.csv CTGND-next.csv
 ```
 
-Use `-` for an optional cost-center, annex, or document-type catalog. The
-command checks that the CTGND subjournal, voucher number, and date match the
-voucher template, checks the configured non-domiciled document, subjournal,
-and reference currency, and delegates account and balance checks to the shared
-voucher registrar. All three outputs must be new paths; the source files stay
-unchanged. `ctrgnd01 validar` checks an existing CTGND file against those three
-parameter catalogs. `listar` and `consultar` select the stored rows.
+Use `-` for an optional cost-center or document-type catalog. `ANNEXES.csv` is
+required. The provider selected by `ND_AVANEXO` and `ND_CCODANE` must have an
+identity number and nationality in its annex profile, and both values must
+match `ND_CNUMIDP` and `ND_CNACIOP`. The command checks that the CTGND
+subjournal, voucher number, and date match the voucher template, checks the
+configured non-domiciled document, subjournal, and reference currency, and
+delegates account and balance checks to the shared voucher registrar. All
+three outputs must be new paths; the source files stay unchanged.
+`ctrgnd01 validar` checks an existing CTGND file against the parameter
+catalogs. `listar` and `consultar` select the stored rows.
 
 Inspect the resulting account lines with:
 
@@ -1062,8 +1065,8 @@ contable ctrgnd02 comprobante CTGND-next.csv journal-next.csv ZN 000123
 This records the purchase metadata and journal voucher in one command, but it
 does not derive the legacy tax or posting formulas. Current-month metadata
 corrections and deletion of both the voucher and CTGND row remain unimplemented.
-It also does not yet enforce CTCOND01 account roles or verify the provider's
-non-domiciled annex status. The separate CTLIBR82 command still requires
+It does not yet enforce CTCOND01 account roles or classify the provider's tax
+residency. The separate CTLIBR82 command still requires
 explicit PLE 8.2 field mapping; the recovered mapping from CTGND values to
 SUNAT fields is not verified.
 
@@ -5013,17 +5016,18 @@ List and maintain these person details:
 ```sh
 contable anexos personas listar annexes.csv
 contable anexos personas modificar annexes.csv P PROV001 N "Pérez" "Rojas" \
-  "Ana María" DNI 12345678 > annexes-updated.csv
+  "Ana María" DNI 12345678 PERU > annexes-updated.csv
 ```
 
 Pass the exact person-type code from `CAO.ATIPTRA`; `-` clears a value.
 Surname and given-name fields are limited to 20 characters, person type to 1,
-identity-document type to 2, and document number to 15, matching the CAO
-fields. For a natural person (`N`) in annex types C, P, or H, the manual
-requires both surnames and given names. The native columns drive CTPDB01
-identity checks. Unrecognized CAO fields remain preserved under
-`legacy_cao_*`. Voucher details carry annex codes and validate them when the
-annex catalog is supplied; deletion does not scan every historical journal.
+identity-document type to 2, document number to 15, and nationality to 4,
+matching the source fields used by the PLE 8.2 workflow. For a natural person
+(`N`) in annex types C, P, or H, the manual requires both surnames and given
+names. The native columns drive CTPDB01 identity checks. Unrecognized CAO
+fields remain preserved under `legacy_cao_*`. Voucher details carry annex
+codes and validate them when the annex catalog is supplied; deletion does not
+scan every historical journal.
 
 List or maintain the contact fields available in CAO:
 
@@ -5033,11 +5037,12 @@ contable anexos contacto modificar annexes.csv P PROV001 555-0100 \
   "Av. Ejemplo 123" Lima Lima Perú 15001 > annexes-updated.csv
 ```
 
-The contact columns map `ATELEFO` to `phone`, `ADIRECC` to `address`,
-`APROVIN` to `province`, `ADEPART` to `department`, `APAIS` to `country`, and
-`AZONPOS` to `postal_code`. Maximum text lengths follow the CAO field capacities
-(30, 50, 30, 30, 30, and 10 characters). Pass `-` to clear a field. The
-manual's provider fields for sex, nationality, email, EsSalud Vida, residence
+The person columns map `ANACIO` to `nationality` along with the identity and
+name fields. The contact columns map `ATELEFO` to `phone`, `ADIRECC` to
+`address`, `APROVIN` to `province`, `ADEPART` to `department`, `APAIS` to
+`country`, and `AZONPOS` to `postal_code`. Contact text limits follow the CAO
+field capacities (30, 50, 30, 30, 30, and 10 characters). Pass `-` to clear a
+field. The manual's provider fields for sex, email, EsSalud Vida, residence
 status, route/zone details, Ubigeo, situation, and double-tax treaty are not
 mapped to typed columns; imported CAO values remain under `legacy_cao_*`.
 `AFNACI` is mapped separately for honorarios pension calculations.
