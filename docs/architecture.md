@@ -72,6 +72,12 @@ schemas and finalized hashes, then recalculates finalized hashes after key
 remapping. Account and reference catalogs are supplied by the common-company
 dataset and are not rewritten here.
 
+[ctinte04.rs](../src/contabilidad/ctinte04.rs) uses each independent company's
+chart and CTUTIL22 account equivalences while reusing the same voucher merge
+and finalization-hash checks. Account codes and voucher keys are remapped;
+other reference codes remain unchanged and must already match the target
+dataset.
+
 [ctbanc02.rs](../src/contabilidad/ctbanc02.rs) selects journal lines through
 the bank account's `annex` code and ledger account. It filters by voucher date,
 ignores deleted journal rows, applies the report's three sort orders, and writes
