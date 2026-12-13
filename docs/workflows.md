@@ -949,6 +949,8 @@ contable ctcomp01 configurar purchase-settings.csv 0000 "" 401101 IGV_RATE "" ""
   "" "" 0.00 "" \
   > purchase-settings-new.csv
 contable ctcomp01 importar-detraccion purchase-settings-new.csv CTG.csv \
+  > purchase-settings-detraction.csv
+contable ctcomp01 importar-cuentas-igv-isc purchase-settings-detraction.csv CTG.csv \
   > purchase-settings-table53.csv
 contable ctcomp01 importar-igv-contado purchase-settings-table53.csv CTG.csv \
   > purchase-settings-table59.csv
@@ -977,10 +979,13 @@ first two characters and the side in character ten; `DET4UIT` supplies its
 first six characters. The raw export must contain `TCOD`, `TCLAVE`, and
 `TDESCRI`; `_deleted` is optional. The importer preserves the other settings
 and ignores deleted CTG rows.
-The cash-purchase importer reads active Table 59 key `CTAIGV` from the same
-columns, uses the first eight description characters as the account code, and
-preserves the other settings. It rejects duplicate active keys and missing or
-invalid account codes.
+The tax-account importer reads active Table 53 keys `IGV` and `ISC` from the
+same columns, uses the first eight description characters as each account code,
+and preserves the other settings. `ISC` may be blank. It rejects duplicate
+active keys, missing keys, and invalid account codes. The cash-purchase importer
+reads active Table 59 key `CTAIGV`, uses the first eight
+description characters as the account code, and preserves the other settings.
+It rejects duplicate active keys and missing or invalid account codes.
 `gastos-inafectos` and `otros-impuestos` hold their account lists. `validar`
 checks these references against the chart, annex, Table 06, and Table 02 CSVs.
 Replace `IGV_RATE` with the rate configured for the company. The manual's

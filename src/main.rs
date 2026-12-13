@@ -4624,6 +4624,13 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[4]),
             io::stdout().lock(),
         ),
+        (Some(command), 5) if command == "importar-cuentas-igv-isc" => {
+            ctcomp01::importar_cuentas_igv_isc(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                io::stdout().lock(),
+            )
+        }
         (Some(command), 8) if command == "aplicar-equivalencias" => {
             ctcomp01::aplicar_equivalencias(
                 Path::new(&args[3]),
@@ -4701,7 +4708,7 @@ fn ejecutar_ctcomp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
+const CTCOMP01_USAGE: &str = "contable ctcomp01 inicializar cuentas|documentos|subdiarios|parametros|gastos-inafectos|otros-impuestos | importar-detraccion SETTINGS.csv RAW_CTG.csv | importar-cuentas-igv-isc SETTINGS.csv RAW_CTG.csv | importar-igv-contado SETTINGS.csv RAW_CTG.csv | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv GENERIC_SUPPLIER ISC_ACCOUNT IGV_ACCOUNT IGV_RATE CASH_IGV_ACCOUNT REFERENCE_ANNEX PERCEPTION_ACCOUNT DETRACTION_ACCOUNT DETRACTION_DOCUMENT DETRACTION_MINIMUM DETRACTION_SIDE | validar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS SETTINGS UNAFFECTED_ACCOUNTS OTHER_TAX_ACCOUNTS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS";
 
 fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctcond01;

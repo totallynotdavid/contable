@@ -406,6 +406,28 @@ pub fn importar_igv_contado(
     write(Catalogo::Parametros, &settings, out)
 }
 
+pub fn importar_cuentas_igv_isc(
+    settings_path: &Path,
+    general_table_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut settings = read(Catalogo::Parametros, settings_path)?;
+    if settings.len() != 1 {
+        return Err("purchase settings must contain exactly one row".into());
+    }
+
+    let igv = read_general_table_account(general_table_path, "53", "IGV")?;
+    let isc = read_general_table_account(general_table_path, "53", "ISC")?;
+    validate_account_code(&igv, 2)?;
+    if !isc.is_empty() {
+        validate_account_code(&isc, 2)?;
+    }
+    settings[0][1] = isc;
+    settings[0][2] = igv;
+    validate_row(Catalogo::Parametros, &settings[0], 2)?;
+    write(Catalogo::Parametros, &settings, out)
+}
+
 pub fn aplicar_equivalencias(
     settings_path: &Path,
     updates_path: &Path,
@@ -471,6 +493,14 @@ struct DetractionSettings {
 }
 
 fn read_table59_cash_igv(path: &Path) -> Result<String, Box<dyn Error>> {
+    read_general_table_account(path, "59", "CTAIGV")
+}
+
+fn read_general_table_account(
+    path: &Path,
+    table_code: &str,
+    key_code: &str,
+) -> Result<String, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
@@ -498,11 +528,13 @@ fn read_table59_cash_igv(path: &Path) -> Result<String, Box<dyn Error>> {
                 continue;
             }
         }
-        if record[table].trim() != "59" || record[key].trim() != "CTAIGV" {
+        if record[table].trim() != table_code || record[key].trim() != key_code {
             continue;
         }
         if account.is_some() {
-            return Err(format!("row {row}: duplicate active Table 59 key CTAIGV").into());
+            return Err(
+                format!("row {row}: duplicate active Table {table_code} key {key_code}").into(),
+            );
         }
         account = Some(
             record[description]
@@ -513,7 +545,7 @@ fn read_table59_cash_igv(path: &Path) -> Result<String, Box<dyn Error>> {
                 .to_owned(),
         );
     }
-    account.ok_or_else(|| "Table 59 is missing CTAIGV".into())
+    account.ok_or_else(|| format!("Table {table_code} is missing {key_code}").into())
 }
 
 fn read_table53_detraction(path: &Path) -> Result<DetractionSettings, Box<dyn Error>> {
