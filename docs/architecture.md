@@ -473,8 +473,10 @@ parameters as six CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, general purchase settings, unaffected expense accounts,
 and other-tax accounts. Its validator joins these settings to the chart, Table
 06 document types, Table 02 subjournals, and provider annexes. The settings
-importer reads detraction account, document type, minimum, and side from active
-Table 53 rows in a raw CTG export. Other purchase-table imports remain open.
+importers read detraction account, document type, minimum, and side from active
+Table 53 rows and the cash-purchase IGV account from Table 59 key `CTAIGV` in a
+raw CTG export. The Table 59 account uses the first eight description
+characters. Other purchase-table imports remain open.
 Its CTUTIL50 adapter applies keyed equivalence-plan rows to the normalized
 purchase settings fields, checks the source value and active non-title target
 account against CTUTIL22's validated equivalence map, and writes a replacement
