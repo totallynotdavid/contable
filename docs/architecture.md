@@ -1965,9 +1965,10 @@ remains open.
 [ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity,
 classification, period, and state fields from CTGND rows and optional CTLIBC82
 corrections for the selected reporting month. It retains source keys in the
-input and review CSV, validates the 36 PLE fields, and emits SUNAT TXT. CUO,
-entry number, amount formulas, and the remaining legacy field mapping are not
-recovered.
+input and review CSV, maps CTGND `ND_APLIMP` to the PLE income-tax rule
+indicator as the recovered handler does, validates the 36 PLE fields, and emits
+SUNAT TXT. CUO, entry number, amount formulas, and the remaining legacy field
+mapping are not recovered.
 [ctlibc82.rs](../src/contabilidad/ctlibc82.rs) maintains PLE 8.2 additional
 correction records in the recovered 73-field CTGND schema. It selects records
 by reporting month and keys each original operation by period, voucher,

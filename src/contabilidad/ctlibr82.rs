@@ -190,6 +190,7 @@ pub fn preparar_ctgnd_con_correcciones(
             ("exemption_code", "ND_EXONERA"),
             ("income_type", "ND_TIPRENT"),
             ("service_modality", "ND_MODSERV"),
+            ("income_tax_rule_indicator", "ND_APLIMP"),
         ] {
             copy_ctgnd_field(&mut fields, target, &source, source_field);
         }
