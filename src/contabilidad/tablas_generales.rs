@@ -64,7 +64,7 @@ pub(crate) fn load_code_catalog(data: &[u8]) -> Result<CodeCatalog, Box<dyn Erro
             return Err(format!("row {}: invalid general-table catalog row", index + 2).into());
         }
         let table = record[0].trim();
-        if !matches!(table, "03" | "S1" | "28" | "29") {
+        if !matches!(table, "03" | "S1" | "28" | "29" | "86") {
             continue;
         }
         let code = record[1].trim_end();
