@@ -134,7 +134,8 @@ fn ctgnd_prefill_keeps_source_keys_and_emits_only_ple_fields() {
         "Beneficiario Demo"
     );
     assert_eq!(value(&headers, &row, "relationship_code"), "01");
-    assert_eq!(value(&headers, &row, "period"), "");
+    assert_eq!(value(&headers, &row, "period"), "20250200");
+    assert_eq!(value(&headers, &row, "state"), "0");
     assert_eq!(value(&headers, &row, "cuo"), "");
     assert_eq!(value(&headers, &row, "total_amount"), "");
     assert_eq!(value(&headers, &row, "currency"), "");
