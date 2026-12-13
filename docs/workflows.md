@@ -3863,6 +3863,25 @@ not describe its selection or aggregation rules. This native summary does not
 claim legacy parity. See [ctbanc03.rs](../src/contabilidad/ctbanc03.rs) and
 [ctbanc03.typ](../reports/ctbanc03.typ).
 
+Emit compact bank-account balances with CTBANC04:
+
+```sh
+contable ctbanc04 journal.csv accounts.csv bank-accounts.csv \
+  2025-01-31 XX > compact-bank-balances.csv
+typst compile --root / \
+  --input data=/path/to/compact-bank-balances.csv \
+  reports/ctbanc04.typ compact-bank-balances.pdf
+```
+
+The command reuses CTBANC01 account selection and balances, then keeps each
+bank account's current MN and US balances in a compact CSV/Typst report. The
+currency filter selects accounts by their registered bank currency. CSV and
+Typst output mark parity partial because the recovered menu lists CTBANC04 as
+“BANCOS - SALDOS X CTA CTE-CHIC,” but the supplied manual and local recovery
+files do not define its columns or selection rules. See
+[ctbanc04.rs](../src/contabilidad/ctbanc04.rs) and
+[ctbanc04.typ](../reports/ctbanc04.typ).
+
 Register bank statement headers and movements as separate CSVs, then check
 them against the bank-account and Table 15 catalogs:
 
