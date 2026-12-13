@@ -3607,6 +3607,20 @@ Native codes contain one to eight letters or digits. The account must be a
 manual posting account, the side is `D` or `H`, and the concept name contains
 one to 36 characters.
 
+Apply the `automatic_cheques_60` entries from a CTUTIL50 equivalence plan:
+
+```sh
+contable comprobantes cheques-auto conceptos aplicar-equivalencias \
+  cheque-concepts.csv parameter-updates.csv pcge-equivalences.csv \
+  source-accounts.csv target-accounts.csv > cheque-concepts-pcge.csv
+```
+
+Use the Table 60 concept code as `record_key` and `account` as
+`parameter_field`. The command checks the existing source account and validated
+CTUTIL22 map, then checks every concept against the target chart. It skips other
+plan groups and leaves the input unchanged. The normalized key and field do not
+verify the legacy CTUTIL50 Table 60 mapping.
+
 Generate a cheque voucher from Table 60 concepts:
 
 ```csv

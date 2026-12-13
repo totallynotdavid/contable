@@ -108,7 +108,11 @@ cheque concepts as account, debit/credit side, and name rows. It validates the
 manual-registration account setting and maps selected concepts into the shared
 cheque-voucher path. The supplied Table 60 sample uses key `CON01`, while
 recovered help strings describe `CTAxx`; imported codes are preserved. Automatic
-voucher and cheque-print parity remain open.
+voucher and cheque-print parity remain open. Its CTUTIL50 adapter applies
+`automatic_cheques_60` rows by concept code, checks the source account and
+validated CTUTIL22 map, and revalidates all resulting concepts against the target
+chart's manual-registration constraints. Legacy Table 60 field mapping remains
+unverified.
 [ctcheq02.rs](../src/contabilidad/ctcheq02.rs) reads exported PCH01/PCH02 cheque
 rows with the bank registry, filters cheque date and bank-account ranges, and
 emits cheque details and currency totals to CSV. Its
