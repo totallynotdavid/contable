@@ -4425,16 +4425,38 @@ four-column form, `start_position` and `end_position` select a 1-based inclusive
 character range from the source field. Blank or zero start uses the first
 character; blank or zero end uses the end of the field. The five-column form
 adds `transform`: `identity`, `legacy_text`, `extract_number`, `extract_text`, or
-`absolute_amount`.
+`absolute_amount`, or `absolute_amount_legacy`.
 All transforms except `identity` clean source text before slicing. They remove
 control and special characters filtered by the recovered `fValidaTextoExcel`
 routine.
 `absolute_amount` converts a dot-decimal amount to its absolute value, matching
-RSLIB04 sequence 07. The extraction transforms reproduce `FExtraerNumero`:
+RSLIB04 sequence 07. `absolute_amount_legacy` removes commas before taking the
+absolute amount, matching the recovered sequence 05 and 06 handling for
+separate amount columns. The extraction transforms reproduce `FExtraerNumero`:
 they collect from a digit through the next ASCII or nonbreaking space and return
 either the collected characters or the remaining text. Its outer loop stops at
 the penultimate character, so an otherwise unconsumed final character is
 dropped. Different slices or transforms may use the same source column.
+Generate the column map from a fixed `CTFESC` D block:
+
+```sh
+contable ctfoes02 extraer-mapeo bank-workbook.csv CTFESC.csv BANK01 \
+  > bank-columns.csv
+```
+
+The workbook's first CSV row supplies the source headers. The command maps
+`Fecha`, `Referencia`, `Tipo Documento`, `Numero Documento`, `Monto cargo (-)`,
+`Monto abono (+)`, and optional `Saldo` to the bank import fields. Sequence 04
+without a position range uses the recovered number extraction. Sequences 05 and
+06 require separate source columns and use `absolute_amount_legacy`; sequence
+07 uses `absolute_amount`. Use the same workbook CSV as the import source with
+`--column-map bank-columns.csv`. Normalize date cells to `YYYY-MM-DD` before
+import.
+
+The generated map rejects D-block rows with `FC_CCONDIC=S` or `FC_CCONSOL=S`.
+It does not read `CTFESD`, apply conditional values, split a signed amount
+column, or derive a running balance. Those template rules remain partial.
+
 Extract the fixed account and opening balance from the model's C block:
 
 ```sh
@@ -4454,9 +4476,8 @@ sequences use the configured cell slice for the account number. The output
 contains `source_account_number` and `opening_balance`; pass those values to
 `ctfoes02 importar`.
 
-This projects the fixed C block only. It does not apply D block movement rules,
-CTFESD conditions, or running-balance formulas. Those remain open, and output
-parity is partial.
+This projects the fixed C block only. It does not apply CTFESD conditions or
+running-balance formulas. Those remain open, and output parity is partial.
 
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
@@ -4497,12 +4518,13 @@ insert values, not a direct SQL Server or DBF writer. The complete physical
 parsing, and populated SQL comparison remain open.
 
 The `importar` flow does not parse Excel workbooks. `extraer-parametros` reads
-worksheet CSV and CTFESC CSV for the fixed C-block fields. The import column map
-supports header matching, direct character slices, and the recovered legacy
-text and number extraction routines; it does not apply conditional model rules
-or template-specific transformations. Native Excel parsing, D-block cell
-mapping, CTFESD conditions, running-balance formulas, legacy report display,
-and exact legacy report layout remain open. See
+worksheet CSV and CTFESC CSV for fixed C-block fields; `extraer-mapeo` builds a
+column map from fixed D-block entries. The import column map supports header
+matching, direct character slices, and recovered text, number, and amount
+transforms; it does not apply conditional model rules or template-specific
+balance formulas. Native Excel parsing, D-block conditions, CTFESD rules,
+running-balance formulas, legacy report display, and exact legacy report layout
+remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
