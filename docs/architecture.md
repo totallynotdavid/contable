@@ -583,6 +583,12 @@ voucher rate, and posts the entered detraction amount separately. Recovered
 `frmCTMOVI09` source supports this rule, while manual §4.11 describes a
 different threshold operand; the workflow documentation records this parity
 conflict and the remaining gaps.
+The SQL `crear-cartera` command in
+[`cartera.rs`](../src/contabilidad/ctmovi09/cartera.rs) ports
+`frmCTMOVI09.GrabaCartera` from `CTCOMC`, `CTCOMD`, `CTTABL`, and `CPCARX`
+CSVs. It emits a copy-on-write `CPCARX` file and leaves the SQL database
+unchanged. Unordered source rows must agree on the values the recovered
+handler reads; otherwise it stops with an ambiguity error.
 [ctmovf09.rs](../src/contabilidad/ctmovf09.rs)
 implements the partial §5.5 no-credit purchase flow. It folds IGV into
 user-entered cost or expense details and omits a separate IGV posting. It

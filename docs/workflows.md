@@ -1550,6 +1550,37 @@ unconverted vouchers can omit the rate file or pass `-`. The output is
 bimonetary and carries shared conversion metadata. The conversion mapping,
 calculations, and rounding have not been compared with a legacy voucher.
 
+### Create a CPCARX document association
+
+Port the SQL `frmCTMOVI09.GrabaCartera` path from SQL-table CSV projections:
+
+```sh
+contable ctmovi09 crear-cartera CTCOMC.csv CTCOMD.csv CTTABL.csv \
+  CPCARX.csv 08 000001 01 F001-000123 ADMIN \
+  "2025-01-31 14:30:00" CPCARX_OUT.csv
+```
+
+Export `CTCOMC` with `CSUBDIA,CCOMPRO,CCODMON,CTIPCAM`; export `CTCOMD` with
+`DSUBDIA,DCOMPRO,DCODANE,DVANEXO,DTIPDOC,DNUMDOC,DDH,DCUENTA,DMNIMPOR,
+DUSIMPOR,DFECDOC2,DFECVEN2,DXGLOSA`; and export `CTTABL` with `TCOD,TCLAVE,
+TDESCRI`. `CPCARX.csv` must contain the full target table schema. The supplied
+SUNAT document type and source document number stand in for the type and number
+parsed from the selected attachment filename in the legacy UI. For types other
+than `07`, the command maps the SUNAT type through Table 06's description
+positions 59–60. The creation timestamp is explicit so the CSV result is
+reproducible.
+
+The command validates that the source document belongs to the voucher, then
+uses the recovered Table 56 IGV account selection, credit totals, and selected
+account-42 and document-reference rows to build the `CPCARX` row. It copies the
+`CPCARX` projection and adds the row only when the recovered annex/account/
+document key is absent. The legacy query has no row order; the command stops
+when its candidate references or account-42 rows disagree on fields used by
+the insert. After creating the association, `ctmovi02 adjuntos agregar-utfrec`
+can write the binary attachment to the UTFREC and UTIMAV projections. SQL
+transaction timing, automatic filename parsing, exact numeric serialization,
+and comparison with a populated SQL result remain unverified.
+
 Generate a purchase voucher without IGV input credit (§5.5) with CTMOVF09:
 
 ```sh
