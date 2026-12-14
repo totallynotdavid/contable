@@ -7119,7 +7119,26 @@ contable ctmovi02 states.csv journal.csv 2025 01
 contable ctmovi02 estado states.csv journal.csv 2025 01 finalizado
 contable ctmovi02 detalle states.csv journal.csv 2025 01 01 000001 \
   > voucher-detail.csv
+contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
+  todos FT F001
 ```
+
+The SQL-shaped document export uses these columns:
+
+```csv
+subjournal,voucher,annex_type,annex,document_type,document_number
+11,990001,P,PROV001,FT,F001-000123
+```
+
+`ctmovi02 documentos` joins each voucher to its `CPCARX.csv` rows, applies the
+same period and status selections, and filters document type exactly and
+document number by case-insensitive substring. Use `-` for either document
+filter to include every value. A voucher with several document references
+produces one row per reference, matching the SQL join. A voucher with no
+reference produces a blank reference row when no document filter is active.
+The output carries annex and document fields and marks parity `partial`.
+Stored XML/PDF files, their presence indicators, and attachment actions remain
+open.
 
 `00` selects all months in the year. The status-listing CSV contains one row
 per voucher currency with `debit_total` and `credit_total`; pending vouchers
@@ -7136,8 +7155,9 @@ screen-level parity with Concar. The `ctmovi02` command maps to the named
 CTMOVI02 voucher-status screen in manual §5.11; the generic command remains
 available for the same workflow. `ctmovi02 estado` applies the SQL screen's
 Todos, Pendiente, or Finalizado selection. The SQL document-type and
-document-number filters, electronic-file indicators, and attachment actions
-remain open.
+document-number filters are available through `ctmovi02 documentos`; their
+source is a CSV projection of SQL `CPCARX`. Electronic-file indicators and
+attachment actions remain open.
 
 The `ctmovi02 detalle` command selects one voucher and emits its status,
 description, conversion flag, and complete journal detail rows. It preserves
