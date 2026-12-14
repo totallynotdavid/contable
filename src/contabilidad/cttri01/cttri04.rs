@@ -1,7 +1,44 @@
-use super::parametros::{self, Projection, Slice};
+use super::parametros::{self, FixedValue, Projection, Slice};
 use std::{error::Error, ffi::OsString, io::Write, path::Path};
 
-const USAGE: &str = "contable cttri01 cttri04 listar TAB CTTABL.csv (TAB: 01-07)";
+const USAGE: &str =
+    "contable cttri01 cttri04 listar TAB CTTABL.csv (TAB: 01-07) | parametros CTTABL.csv";
+
+const fn fixed_value(
+    name: &'static str,
+    key: &'static str,
+    start: usize,
+    length: usize,
+) -> FixedValue {
+    FixedValue {
+        section: "VARIABLES",
+        name,
+        table_code: "56",
+        key,
+        start,
+        length,
+        boolean: false,
+    }
+}
+
+const FIXED_VALUES: &[FixedValue] = &[
+    fixed_value("txtCCTAIGV", "IGV", 9, 12),
+    fixed_value("txtCCTAIGVDes", "IGV", 23, 34),
+    fixed_value("txtCCTAISC", "ISC", 9, 12),
+    fixed_value("txtCCTAISCDes", "ISC", 23, 34),
+    fixed_value("txtCCTAOTR", "OTR", 9, 12),
+    fixed_value("txtCCTAOTRDes", "OTR", 23, 34),
+    fixed_value("txtCCTADTO", "VDES", 9, 12),
+    fixed_value("txtCCTADTODes", "VDES", 23, 34),
+    fixed_value("txtCANEANU", "XANUL", 9, 18),
+    fixed_value("txtCANEANUDes", "XANUL", 19, 35),
+    fixed_value("txtCANEVAR", "XGEN", 0, 18),
+    fixed_value("txtCANEVARDes", "XGEN", 19, 35),
+    fixed_value("txtCLITGRA", "CLITGRA", 9, 12),
+    fixed_value("txtCLITGRADES", "CLITGRA", 23, 34),
+    fixed_value("txtIGVGRA", "IGVTGRA", 9, 12),
+    fixed_value("txtIGVGRADEs", "IGVTGRA", 23, 34),
+];
 
 const VIEWS: &[(&str, Projection)] = &[
     (
@@ -203,6 +240,11 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 .map(|(_, view)| view)
                 .ok_or_else(|| format!("CTTRI04 tab must be 01 through 07, got {tab:?}"))?;
             listar(view, Path::new(&args[5]), std::io::stdout().lock())
+        }
+        Some("cttri04")
+            if args.get(3).is_some_and(|value| value == "parametros") && args.len() == 5 =>
+        {
+            parametros::listar_fijos(Path::new(&args[4]), FIXED_VALUES, std::io::stdout().lock())
         }
         _ => Err(USAGE.into()),
     }
