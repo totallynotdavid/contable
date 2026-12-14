@@ -1929,7 +1929,12 @@ maps the monthly `CTCOMP` export to purchase-base casillas, applies the Table 53
 subjournal classification, and evaluates purchase formula casillas against
 `CTCOMD`. Its `liquidar` workflow reads the current sales workpaper and the
 previous 11 monthly `CTVENT` exports to calculate the rolling coefficient,
-purchase tax casillas, and liquidation total. Its [percepciones submodule](../src/contabilidad/cttri01/percepciones.rs)
+purchase tax casillas, and liquidation total. The module also provides a
+CTTRI02-style CSV template/apply path for editing the 33 prior-month
+coefficient inputs; it keeps the current month fixed, rounds edited values to
+whole units, and recalculates the coefficient and purchase totals. The SQL
+dialog's display formatting and populated-result parity remain unverified. Its
+[percepciones submodule](../src/contabilidad/cttri01/percepciones.rs)
 reconstructs both SQL query branches from `CTCOMD`, `CTANEX`, `CTTABL`, and
 `CTPLAN`, emits the detail CSV and Casilla 900 workpaper, and provides a Typst
 detail report. It also emits the two recovered pipe-delimited SUNAT perception

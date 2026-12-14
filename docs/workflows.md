@@ -10450,6 +10450,29 @@ recovered coefficient formulas for casillas 111, 117, and 178. Requiring each
 month export makes an omitted export an explicit error instead of silently
 treating it as an empty SQL period.
 
+CTTRI02 lets the operator adjust the prior eleven months used by that
+coefficient. The current month is read-only in the legacy form. Create the
+editable CSV from a completed purchase workpaper, edit its `amount` values, and
+apply it to recalculate the coefficient and dependent purchase totals:
+
+```sh
+contable cttri01 compras coeficiente plantilla 202503 CTTRI01-purchases.csv \
+  > CTTRI01-coefficient-edits.csv
+# Edit the 33 prior-month rows in CTTRI01-coefficient-edits.csv.
+contable cttri01 compras coeficiente aplicar 202503 CTTRI01-purchases.csv \
+  CTTRI01-coefficient-edits.csv CTTABL.csv > CTTRI01-purchases-adjusted.csv
+```
+
+The template identifies each source month and each editable casilla: 1731x is
+taxable domestic sales, 1732x exports, and 1733x non-taxed sales. `aplicar`
+requires all 33 prior-month values once, keeps the current-month values from
+the workpaper, and rounds edited amounts to whole units as the form does when a
+field loses focus. It calculates casilla 173 from the 12-month totals, using 1
+when the denominator is zero, then rebuilds the purchase totals including 111,
+117, and 178. The command writes a new CSV and does not update SQL tables.
+Legacy numeric display formatting and comparison against a populated SQL
+result remain open.
+
 Calculate perception detail and Casilla 900 from SQL exports:
 
 ```sh
