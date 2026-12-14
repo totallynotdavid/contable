@@ -10738,6 +10738,12 @@ contable cttri01 cttri05 listar 11 CTTABL.csv > CTTRI05-11.csv
 contable cttri01 cttri05 listar 12 CTTABL.csv > CTTRI05-12.csv
 ```
 
+Export the fixed variable and detail panels with:
+
+```sh
+contable cttri01 cttri05 parametros CTTABL.csv > CTTRI05-parameters.csv
+```
+
 The command supports tabs `01` through `06` and `09` through `12`. It emits
 `TCLAVE` and the selected `DATO` columns from each row's `TDESCRI` value:
 
@@ -10754,9 +10760,13 @@ The command supports tabs `01` through `06` and `09` through `12`. It emits
 | 11 | 28 | all rows |
 | 12 | 53 | `DUA` prefix |
 
-The projections retain CTTABL row order and omit deleted rows. The separate
-variable and detail panels are not included. SQL collation, ordering, and
-comparison with populated SQL results remain unverified.
+The grid projections retain CTTABL row order and omit deleted rows. The
+`parametros` command emits the form's fixed variable and detail controls in
+display order as `SECCION,CAMPO,TCOD,TCLAVE,TIPO,VALOR`. Text values are empty
+when a selected key is absent. The `chkCCTAORD` value is `true` only when the
+first character of Table 53 key `ORDIGV` is `S`; otherwise it is `false`. The
+other values remain text. These commands do not change CTTABL. SQL collation,
+ordering, and comparison with populated SQL results remain unverified.
 
 ## Inspect CTTRI06 calculation details
 

@@ -1974,9 +1974,9 @@ read-only CTTRI04 sales-parameter grids from Table 56 into their displayed
 `TCLAVE` and `DATO` columns. The separate variable panel and populated SQL
 comparison remain open.
 [cttri05.rs](../src/contabilidad/cttri01/cttri05.rs) projects the ten
-read-only CTTRI05 purchase-parameter grids from Tables 53, 59, and 28. Tab 09
-excludes the `CTAIGV` key. The separate variable and detail panels, SQL
-collation/order, and populated-result comparison remain open.
+read-only CTTRI05 purchase-parameter grids from Tables 53, 59, and 28 and its
+26 read-only variable/detail values from exact Table keys. Tab 09 excludes the
+`CTAIGV` key. SQL collation/order and populated-result comparison remain open.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.
