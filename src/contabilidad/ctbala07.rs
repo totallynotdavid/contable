@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 23] = [
+const HEADERS: [&str; 24] = [
     "record_type",
     "parity",
     "month",
@@ -24,6 +24,7 @@ const HEADERS: [&str; 23] = [
     "account",
     "account_currency",
     "account_name",
+    "opening_balance",
     "debit",
     "credit",
     "debit_balance",
@@ -62,6 +63,7 @@ struct Activity {
 struct Amounts {
     debit: i128,
     credit: i128,
+    opening_balance: i128,
     debit_balance: i128,
     credit_balance: i128,
     transfer_debit: i128,
@@ -77,6 +79,11 @@ impl Amounts {
         for (target, value, label) in [
             (&mut self.debit, other.debit, "debit total"),
             (&mut self.credit, other.credit, "credit total"),
+            (
+                &mut self.opening_balance,
+                other.opening_balance,
+                "opening balance",
+            ),
             (
                 &mut self.debit_balance,
                 other.debit_balance,
@@ -573,22 +580,11 @@ fn make_account_rows(
         let settings = settings
             .get(&account)
             .ok_or_else(|| format!("missing account settings for {account}"))?;
-        let debit = activity
-            .debit
-            .checked_add(activity.opening.max(0))
-            .ok_or("debit total overflow")?;
-        let credit = activity
-            .credit
-            .checked_add(
-                activity
-                    .opening
-                    .checked_neg()
-                    .ok_or("opening balance overflow")?
-                    .max(0),
-            )
-            .ok_or("credit total overflow")?;
-        let net = debit
-            .checked_sub(credit)
+        let net = activity
+            .opening
+            .checked_add(activity.debit)
+            .ok_or("closing balance overflow")?
+            .checked_sub(activity.credit)
             .ok_or("balance difference overflow")?;
         let debit_balance = net.max(0);
         let credit_balance = net
@@ -596,8 +592,9 @@ fn make_account_rows(
             .ok_or("balance difference overflow")?
             .max(0);
         let mut amounts = Amounts {
-            debit,
-            credit,
+            debit: activity.debit,
+            credit: activity.credit,
+            opening_balance: activity.opening,
             debit_balance,
             credit_balance,
             ..Amounts::default()
@@ -620,11 +617,17 @@ fn make_account_rows(
                     .credit
                     .checked_add(row.amounts.credit)
                     .ok_or("title credit total overflow")?;
+                amounts.opening_balance = amounts
+                    .opening_balance
+                    .checked_add(row.amounts.opening_balance)
+                    .ok_or("title opening balance overflow")?;
             }
         }
-        if amounts.debit != 0 || amounts.credit != 0 {
+        if amounts.opening_balance != 0 || amounts.debit != 0 || amounts.credit != 0 {
             let net = amounts
-                .debit
+                .opening_balance
+                .checked_add(amounts.debit)
+                .ok_or("title closing balance overflow")?
                 .checked_sub(amounts.credit)
                 .ok_or("title balance difference overflow")?;
             amounts.debit_balance = net.max(0);
@@ -855,11 +858,18 @@ fn write_row<W: Write>(
     include_order_accounts: bool,
     row: &AccountRow,
 ) -> Result<(), Box<dyn Error>> {
-    let (debit, credit, debit_balance, credit_balance) =
+    let (opening_balance, debit, credit, debit_balance, credit_balance) =
         if matches!(record_type, "results" | "grand_total") {
-            ("".to_owned(), "".to_owned(), "".to_owned(), "".to_owned())
+            (
+                "".to_owned(),
+                "".to_owned(),
+                "".to_owned(),
+                "".to_owned(),
+                "".to_owned(),
+            )
         } else {
             (
+                money(row.amounts.opening_balance),
                 money(row.amounts.debit),
                 money(row.amounts.credit),
                 money(row.amounts.debit_balance),
@@ -880,6 +890,7 @@ fn write_row<W: Write>(
         row.account.clone(),
         row.account_currency.clone(),
         row.account_name.clone(),
+        opening_balance,
         debit,
         credit,
         debit_balance,
