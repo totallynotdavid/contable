@@ -20,10 +20,46 @@ const SOURCE_HEADERS: [&str; 6] = [
 ];
 const ISSUE_HEADERS: [&str; 4] = ["code", "source_column", "source_row", "description"];
 const COLUMN_MAP_HEADERS: [&str; 2] = ["field", "source_column"];
+const COLUMN_MAP_SLICE_HEADERS: [&str; 4] =
+    ["field", "source_column", "start_position", "end_position"];
 
 struct SourceColumn {
     index: usize,
     name: String,
+    start_position: Option<usize>,
+    end_position: Option<usize>,
+}
+
+impl SourceColumn {
+    fn value(&self, record: &csv::StringRecord) -> String {
+        let value = field(record, self.index).trim();
+        if self.start_position.is_none() && self.end_position.is_none() {
+            return value.to_owned();
+        }
+        let characters: Vec<_> = value.chars().collect();
+        let start = self.start_position.unwrap_or(1);
+        if start > characters.len() {
+            return String::new();
+        }
+        let end = self
+            .end_position
+            .unwrap_or(characters.len())
+            .min(characters.len());
+        if end < start {
+            return String::new();
+        }
+        characters[start - 1..end]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_owned()
+    }
+}
+
+struct ColumnMapping {
+    source_name: String,
+    start_position: Option<usize>,
+    end_position: Option<usize>,
 }
 
 struct SourceColumns {
@@ -137,8 +173,8 @@ pub fn validar(
             continue;
         }
 
-        let date = field(&record, columns.date.index).trim();
-        if !valid_date(date) {
+        let date = columns.date.value(&record);
+        if !valid_date(&date) {
             issues.push(ValidationIssue {
                 code: "V003",
                 column: columns.date.name.clone(),
@@ -147,7 +183,7 @@ pub fn validar(
             });
         }
 
-        let document_type = field(&record, columns.document_type.index).trim();
+        let document_type = columns.document_type.value(&record);
         if document_type.is_empty() {
             issues.push(ValidationIssue {
                 code: "V004",
@@ -156,7 +192,7 @@ pub fn validar(
                 description: "document type is required".into(),
             });
         }
-        let side = document_sides.get(document_type);
+        let side = document_sides.get(&document_type);
         if side.is_none() {
             issues.push(ValidationIssue {
                 code: "V005",
@@ -166,7 +202,8 @@ pub fn validar(
                     "document type '{document_type}' is not registered in Table 15"
                 ),
             });
-        } else if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type) {
+        } else if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type.as_str())
+        {
             issues.push(ValidationIssue {
                 code: "V007",
                 column: columns.document_type.name.clone(),
@@ -177,7 +214,7 @@ pub fn validar(
             });
         }
 
-        let document_number = field(&record, columns.document_number.index).trim();
+        let document_number = columns.document_number.value(&record);
         if document_type == "CH" && document_number.is_empty() {
             issues.push(ValidationIssue {
                 code: "V006",
@@ -187,8 +224,10 @@ pub fn validar(
             });
         }
 
-        let charge = parse_amount(field(&record, columns.charge.index), row, "charge");
-        let credit = parse_amount(field(&record, columns.credit.index), row, "credit");
+        let charge_value = columns.charge.value(&record);
+        let credit_value = columns.credit.value(&record);
+        let charge = parse_amount(&charge_value, row, "charge");
+        let credit = parse_amount(&credit_value, row, "credit");
         for (column, result) in [
             (&columns.charge.name, &charge),
             (&columns.credit.name, &credit),
@@ -235,9 +274,9 @@ pub fn validar(
         let consolidate = columns
             .consolidate_itf
             .as_ref()
-            .map(|column| field(&record, column.index).trim())
+            .map(|column| column.value(&record))
             .unwrap_or_default();
-        let consolidate = match consolidate {
+        let consolidate = match consolidate.as_str() {
             "" | "N" => false,
             "S" => true,
             _ => {
@@ -258,7 +297,7 @@ pub fn validar(
             let key = columns
                 .itf_key
                 .as_ref()
-                .map(|column| field(&record, column.index).trim())
+                .map(|column| column.value(&record))
                 .unwrap_or_default();
             if key.is_empty() {
                 issues.push(ValidationIssue {
@@ -352,21 +391,34 @@ fn resolve_source_columns(
         return Err("bank import CSV has empty or duplicate columns".into());
     }
 
-    let mut mapping = BTreeMap::<&'static str, String>::new();
+    let mut mapping = BTreeMap::<&'static str, ColumnMapping>::new();
     if let Some(path) = column_map_path {
         let mut reader = csv::Reader::from_path(path)?;
-        if reader.headers()?.iter().ne(COLUMN_MAP_HEADERS) {
+        let map_headers = reader.headers()?.clone();
+        let has_positions = if map_headers.iter().eq(COLUMN_MAP_HEADERS) {
+            false
+        } else if map_headers.iter().eq(COLUMN_MAP_SLICE_HEADERS) {
+            true
+        } else {
             return Err(format!(
-                "column map must use the header {}",
-                COLUMN_MAP_HEADERS.join(",")
+                "column map must use {} or {}",
+                COLUMN_MAP_HEADERS.join(","),
+                COLUMN_MAP_SLICE_HEADERS.join(",")
             )
             .into());
-        }
+        };
         for (index, record) in reader.records().enumerate() {
             let record = record?;
             let row = index + 2;
-            if record.len() != COLUMN_MAP_HEADERS.len() {
-                return Err(format!("column map row {row} must contain two values").into());
+            let expected_fields = if has_positions {
+                COLUMN_MAP_SLICE_HEADERS.len()
+            } else {
+                COLUMN_MAP_HEADERS.len()
+            };
+            if record.len() != expected_fields {
+                return Err(
+                    format!("column map row {row} must contain {expected_fields} values").into(),
+                );
             }
             let field_name = field(&record, 0).trim();
             let source_name = field(&record, 1).trim();
@@ -389,7 +441,36 @@ fn resolve_source_columns(
             if source_name.is_empty() {
                 return Err(format!("column map row {row} has a blank source column").into());
             }
-            if mapping.insert(field_name, source_name.to_owned()).is_some() {
+            let start_position = if has_positions {
+                map_position(field(&record, 2), row, "start_position")?
+            } else {
+                None
+            };
+            let end_position = if has_positions {
+                map_position(field(&record, 3), row, "end_position")?
+            } else {
+                None
+            };
+            if start_position
+                .zip(end_position)
+                .is_some_and(|(start, end)| end < start)
+            {
+                return Err(format!(
+                    "column map row {row} end_position must be at least start_position"
+                )
+                .into());
+            }
+            if mapping
+                .insert(
+                    field_name,
+                    ColumnMapping {
+                        source_name: source_name.to_owned(),
+                        start_position,
+                        end_position,
+                    },
+                )
+                .is_some()
+            {
                 return Err(format!("column map repeats field {field_name}").into());
             }
         }
@@ -409,11 +490,25 @@ fn resolve_source_columns(
             return Err("bank import CSV has an unsupported column".into());
         }
         for name in SOURCE_HEADERS {
-            mapping.insert(name, name.to_owned());
+            mapping.insert(
+                name,
+                ColumnMapping {
+                    source_name: name.to_owned(),
+                    start_position: None,
+                    end_position: None,
+                },
+            );
         }
         for name in ["itf_key", "consolidate_itf", "running_balance"] {
             if headers.iter().any(|header| header == name) {
-                mapping.insert(name, name.to_owned());
+                mapping.insert(
+                    name,
+                    ColumnMapping {
+                        source_name: name.to_owned(),
+                        start_position: None,
+                        end_position: None,
+                    },
+                );
             }
         }
     }
@@ -426,21 +521,29 @@ fn resolve_source_columns(
 
     let mut used = HashSet::new();
     let mut resolve = |name: &'static str| -> Result<Option<SourceColumn>, Box<dyn Error>> {
-        let Some(source_name) = mapping.get(name) else {
+        let Some(mapping) = mapping.get(name) else {
             return Ok(None);
         };
-        if !used.insert(source_name.clone()) {
-            return Err(
-                format!("column map assigns source column {source_name} more than once").into(),
-            );
+        if !used.insert((
+            mapping.source_name.clone(),
+            mapping.start_position,
+            mapping.end_position,
+        )) {
+            return Err(format!(
+                "column map repeats source column {} with the same position range",
+                mapping.source_name
+            )
+            .into());
         }
         let index = headers
             .iter()
-            .position(|header| header.trim() == source_name)
-            .ok_or_else(|| format!("source CSV has no column named {source_name}"))?;
+            .position(|header| header.trim() == mapping.source_name)
+            .ok_or_else(|| format!("source CSV has no column named {}", mapping.source_name))?;
         Ok(Some(SourceColumn {
             index,
-            name: source_name.clone(),
+            name: mapping.source_name.clone(),
+            start_position: mapping.start_position,
+            end_position: mapping.end_position,
         }))
     };
     let required = |name: &'static str, column: Option<SourceColumn>| {
@@ -457,6 +560,20 @@ fn resolve_source_columns(
         consolidate_itf: resolve("consolidate_itf")?,
         running_balance: resolve("running_balance")?,
     })
+}
+
+fn map_position(value: &str, row: usize, name: &str) -> Result<Option<usize>, Box<dyn Error>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let position = value
+        .parse::<usize>()
+        .map_err(|_| format!("column map row {row} has invalid {name} {value}"))?;
+    if position == 0 {
+        return Ok(None);
+    }
+    Ok(Some(position))
 }
 
 pub fn importar(
@@ -580,31 +697,30 @@ fn read_source(
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let row_number = index + 2;
-        let date_value = field(&record, columns.date.index).trim();
-        if !valid_date(date_value) {
+        let date_value = columns.date.value(&record);
+        if !valid_date(&date_value) {
             return Err(format!("row {row_number}: invalid movement date").into());
         }
-        let document_type_value = field(&record, columns.document_type.index).trim();
+        let document_type_value = columns.document_type.value(&record);
         if document_type_value.is_empty() {
             return Err(format!("row {row_number}: document type is required").into());
         }
-        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type_value) {
+        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type_value.as_str()) {
             return Err(format!(
                 "row {row_number}: unsupported bank document type {document_type_value}"
             )
             .into());
         }
-        let side = document_sides.get(document_type_value).ok_or_else(|| {
+        let side = document_sides.get(&document_type_value).ok_or_else(|| {
             format!("row {row_number}: document type {document_type_value} is not in Table 15")
         })?;
-        let source_document_number =
-            first_20_chars(field(&record, columns.document_number.index).trim());
+        let source_document_number = first_20_chars(&columns.document_number.value(&record));
         let document_number_value =
-            normalize_document_number(&source_document_number, document_type_value, row_number)?;
-        let charge_value =
-            parse_amount(field(&record, columns.charge.index), row_number, "charge")?;
-        let credit_value =
-            parse_amount(field(&record, columns.credit.index), row_number, "credit")?;
+            normalize_document_number(&source_document_number, &document_type_value, row_number)?;
+        let charge_source = columns.charge.value(&record);
+        let credit_source = columns.credit.value(&record);
+        let charge_value = parse_amount(&charge_source, row_number, "charge")?;
+        let credit_value = parse_amount(&credit_source, row_number, "credit")?;
         if (charge_value == 0) == (credit_value == 0) {
             return Err(format!(
                 "row {row_number}: exactly one of charge or credit must be greater than zero"
@@ -621,8 +737,9 @@ fn read_source(
         let consolidate_value = columns
             .consolidate_itf
             .as_ref()
-            .map_or("", |column| field(&record, column.index).trim());
-        let consolidate_value = match consolidate_value {
+            .map(|column| column.value(&record))
+            .unwrap_or_default();
+        let consolidate_value = match consolidate_value.as_str() {
             "" | "N" => false,
             "S" => true,
             _ => {
@@ -634,7 +751,8 @@ fn read_source(
         let itf_key_value = columns
             .itf_key
             .as_ref()
-            .map_or("", |column| field(&record, column.index).trim());
+            .map(|column| column.value(&record))
+            .unwrap_or_default();
         if consolidate_itf && consolidate_value && columns.itf_key.is_none() {
             return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
         }
@@ -653,15 +771,15 @@ fn read_source(
         movements.push(SourceMovement {
             row_number,
             order: index,
-            date: date_value.to_owned(),
-            reference: first_20_chars(field(&record, columns.reference.index).trim()),
-            document_type: document_type_value.to_owned(),
+            date: date_value,
+            reference: first_20_chars(&columns.reference.value(&record)),
+            document_type: document_type_value,
             document_number: document_number_value,
             source_document_number,
             source_running_balance: columns
                 .running_balance
                 .as_ref()
-                .map(|column| field(&record, column.index).trim().to_owned())
+                .map(|column| column.value(&record))
                 .unwrap_or_default(),
             charge: charge_value,
             credit: credit_value,
