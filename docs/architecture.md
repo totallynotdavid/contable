@@ -35,9 +35,14 @@ output.
 5.2 under their legacy menu names. Both route voucher-entry and maintenance
 operations to the shared journal and voucher-state implementation in
 `comprobantes.rs`. CTMOVI01 also routes `convertir` to the whole-voucher
-converter; CTMOVI03 routes `convertir-detalle` to the per-detail converter.
-The shared entry path keeps one journal schema and one set of balance rules.
-Conversion arithmetic and legacy parity remain partial.
+converter; CTMOVI03 routes `convertir-detalle` to the per-detail converter
+and exports selected XML/PDF attachments from a normalized SQL result through
+[`ctmovi03/exportar_adjuntos.rs`](../src/contabilidad/ctmovi03/exportar_adjuntos.rs).
+The exporter decodes the attachment bytes from hex CSV, derives document
+filenames from Table 06, and writes a manifest with the files to a new output
+directory. It does not query SQL Server. The shared entry path keeps one
+journal schema and one set of balance rules. Conversion arithmetic,
+attachment filters, and legacy parity remain partial.
 
 [ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
 voucher-status entry and delegates to the shared status and balance validation

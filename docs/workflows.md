@@ -7278,6 +7278,44 @@ from the process directory. Both commands require a new catalog output path.
 XML/PDF viewers and exact CPCARM index ordering remain unverified; the commands
 expose filenames and paths for the user's file tools.
 
+## Export CTMOVI03 XML and PDF attachments
+
+The recovered CTMOVI03 SQL screen filters vouchers, marks rows for export, and
+writes the selected XML or PDF attachment bytes. Its source query only returns
+rows with an XML attachment, including when the user exports PDFs. The CLI
+exports the selected rows from a normalized CSV projection; it does not run the
+SQL query or reproduce its period, status, document-type, and document-number
+filters.
+
+Create `CTMOVI03.csv` with these columns. Encode SQL `varbinary` values as
+uppercase or lowercase hex without separators, for example with SQL Server
+`CONVERT(varchar(max), UV_BARCHIVO, 2)`:
+
+```csv
+Seleccion,CSUBDIA,CCOMPRO,CP_FLGXML,CP_FLGPDF,CP_CCODIGO,CP_CTIPDOC,CP_CNUMDOC,CP_BXML_HEX,CP_BPDF_HEX
+True,01,000001,XML,PDF,F001,01,123-456,3C3F786D6C3F3E,25504446
+```
+
+Supply `CTTABL.csv` with `TCOD`, `TCLAVE`, and `TDESCRI`; for Table 06, the
+legacy SUNAT document code is characters 59–60 of `TDESCRI`:
+
+```sh
+contable ctmovi03 exportar-adjuntos XML CTMOVI03.csv CTTABL.csv ./xml-export
+contable ctmovi03 exportar-adjuntos PDF CTMOVI03.csv CTTABL.csv ./pdf-export
+```
+
+The command writes files named `CP_CCODIGO-TSUNAT-CP_CNUMDOC.XML` or `.PDF`,
+plus `manifest.csv`, into a new output directory. It also prints the manifest
+to standard output. `Seleccion` must be `True` or `False`; selected rows without
+the requested attachment are skipped. Hex data and document-type mappings are
+required for rows that are exported. Existing destinations and duplicate
+filenames are rejected to protect prior exports.
+
+The recovered code establishes the filename pattern, the XML-only row filter,
+and the XML/PDF byte source. SQL extraction, on-screen filters, row selection,
+and file output against populated SQL data have not been compared with the
+legacy program, so parity remains partial.
+
 `00` selects all months in the year. The status-listing CSV contains one row
 per voucher currency with `debit_total` and `credit_total`; pending vouchers
 can have different totals. A pending status with no detail has blank currency
