@@ -62,11 +62,12 @@ pub(crate) const INPUT_HEADERS: [&str; 40] = [
     "igv_rate",
 ];
 
-pub(crate) const CTMOVI32_METADATA_HEADERS: [&str; 4] = [
+pub(crate) const CTMOVI32_METADATA_HEADERS: [&str; 5] = [
     "legacy_corig",
     "legacy_cform",
     "legacy_ctipcom",
     "legacy_cextor",
+    "legacy_dctaori",
 ];
 
 const EXTENSION_FIELDS: [&str; 26] = [

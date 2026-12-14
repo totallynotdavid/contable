@@ -74,6 +74,7 @@ pub mod ctcost05;
 pub mod ctcost07;
 pub mod ctcost08;
 pub mod ctcost09;
+pub mod ctcost12;
 pub mod ctcost30;
 pub mod ctcost31;
 pub mod ctcost32;

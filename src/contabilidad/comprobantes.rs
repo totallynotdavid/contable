@@ -47,6 +47,7 @@ const DETAIL_CONVERSION_COLUMNS: [&str; 4] = [
 ];
 pub(crate) const AUTOMATIC_ORIGIN_COLUMN: &str = "automatic_origin";
 pub(crate) const FIXED_DESTINATION_ORIGIN: &str = "fixed_destination";
+pub(crate) const AUTOMATIC_SOURCE_ACCOUNT_COLUMN: &str = "automatic_source_account";
 pub(crate) const COST_CENTER_TRANSFER_ORIGIN: &str = "cost_center_transfer";
 pub(crate) const AUTOMATIC_SEQUENCE_START: u64 = 8000;
 const AUTOMATIC_SEQUENCE_END: u64 = 9999;
@@ -1583,9 +1584,9 @@ pub(crate) fn prepare_journal_automatic_schema(
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let headers = csv::Reader::from_reader(journal_data).headers()?.clone();
     let columns = unique_columns(&headers, "journal")?;
-    let missing = (!columns.contains_key(AUTOMATIC_ORIGIN_COLUMN))
-        .then_some(AUTOMATIC_ORIGIN_COLUMN)
+    let missing = [AUTOMATIC_ORIGIN_COLUMN, AUTOMATIC_SOURCE_ACCOUNT_COLUMN]
         .into_iter()
+        .filter(|column| !columns.contains_key(*column))
         .collect::<Vec<_>>();
     append_csv_columns(journal_data, &headers, &missing, "journal")
 }
@@ -1615,6 +1616,9 @@ pub(crate) fn fixed_destination_rows(
     let origin_column = headers
         .iter()
         .position(|header| header == AUTOMATIC_ORIGIN_COLUMN);
+    let source_account_column = headers
+        .iter()
+        .position(|header| header == AUTOMATIC_SOURCE_ACCOUNT_COLUMN);
     let sequence_column = headers.iter().position(|header| header == "sequence");
     let cost_center_column = headers.iter().position(|header| header == "cost_center");
     let subjournal_column = column(headers, "subjournal")?;
@@ -1632,6 +1636,8 @@ pub(crate) fn fixed_destination_rows(
     {
         return Ok(Vec::new());
     }
+    let source_account_column = source_account_column
+        .ok_or("journal needs automatic_source_account to identify destination origins")?;
     let sequence_column =
         sequence_column.ok_or("journal needs sequence to generate fixed destination details")?;
     let mut next_sequence = HashMap::<(String, String), u64>::new();
@@ -1716,6 +1722,8 @@ pub(crate) fn fixed_destination_rows(
             debit_fields[column] = FIXED_DESTINATION_ORIGIN.to_owned();
             credit_fields[column] = FIXED_DESTINATION_ORIGIN.to_owned();
         }
+        debit_fields[source_account_column] = account_code.to_owned();
+        credit_fields[source_account_column] = account_code.to_owned();
         let key = (
             source[subjournal_column].to_owned(),
             source[voucher_column].to_owned(),
