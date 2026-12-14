@@ -4398,14 +4398,14 @@ The source CSV can start with the columns
 form. To map a bank CSV with different header names, pass a `--column-map` file:
 
 ```csv
-field,source_column
-date,Fecha operación
-reference,Descripción
-document_type,Tipo
-document_number,Número
-charge,Cargo
-credit,Abono
-running_balance,Saldo
+field,source_column,start_position,end_position
+date,Fecha operación,,
+reference,Descripción,1,40
+document_type,Tipo,,
+document_number,Número,,
+charge,Cargo,,
+credit,Abono,,
+running_balance,Saldo,,
 ```
 
 ```sh
@@ -4418,9 +4418,14 @@ contable ctfoes02 importar bank-accounts.csv document-types.csv \
 Each required field appears once. Optional `itf_key`, `consolidate_itf`, and
 `running_balance` fields may also be mapped. Source headers must be unique. The
 map uses header names, so source columns may appear in any order; unmapped
-columns are ignored. `validar` and `importar` accept the same map. The map
-replaces simple column selection only; conditional `CTFESC`/`CTFESD` rules and
-template-specific transformations remain unsupported.
+columns are ignored. `validar` and `importar` accept the same map. The
+two-column `field,source_column` map remains supported. In the four-column
+form, `start_position` and `end_position` select a 1-based inclusive character
+range from the source field before validation or import. Blank or zero start
+uses the first character; blank or zero end uses the end of the field. A range
+may select different fields from the same source column. This ports direct
+text slicing only; conditional `CTFESC`/`CTFESD` rules and template-specific
+transformations remain unsupported.
 
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
@@ -4461,10 +4466,11 @@ insert values, not a direct SQL Server or DBF writer. The complete physical
 parsing, and populated SQL comparison remain open.
 
 The CSV import flow does not parse Excel files or SQL `CTFESC`/`CTFESD` model
-rows. Its column map matches field names to CSV headers; it does not apply
-conditional model rules or template-specific transformations. Native Excel
-parsing, CTFESC formula-driven balance extraction, legacy report display, and
-Excel cell-coordinate mapping and exact legacy report layout remain open. See
+rows. Its column map supports header matching and direct character slices; it
+does not apply conditional model rules or template-specific transformations.
+Native Excel parsing, CTFESC formula-driven balance extraction, legacy report
+display, Excel cell-coordinate mapping, and exact legacy report layout remain
+open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:

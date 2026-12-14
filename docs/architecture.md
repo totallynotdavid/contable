@@ -148,17 +148,17 @@ It creates the statement header and movement rows as separate CSV outputs,
 including the opening balance and source totals. When native cheque matching
 normalizes a full number to four digits, the movement CSV preserves the source
 number for the SQL projection. A field-to-header map accepts reordered bank
-CSV columns without Excel and preserves a mapped source running balance for
-review. Its validator reports all supported row issues to CSV for Typst output.
+CSV columns without Excel, supports optional 1-based character slices, and
+preserves a mapped source running balance for review. Its validator reports all
+supported row issues to CSV for Typst output.
 Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
 routine. The normalized inputs do not retain audit user/date values, so the
-command requires those explicitly. Native Excel parsing, CTFESC-driven balance
+command requires those explicitly. Native Excel parsing, conditional
+CTFESC/CTFESD rules, template-specific transformations, CTFESC-driven balance
 extraction, legacy source-balance display, complete physical CTESTC schema,
 runtime field encoding, populated SQL comparison, and exact legacy
-inconsistency report coordinates remain unported. The column map does not
-apply conditional CTFESC/CTFESD rules or template-specific field
-transformations.
+inconsistency report coordinates remain unported.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the
