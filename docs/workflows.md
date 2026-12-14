@@ -7390,10 +7390,13 @@ Table 53 `SUB` subjournal filter, status selection, and optional document type
 and number filters, then emits the legacy SELECT fields in their recovered
 order followed by `parity`. Use `XX` or `-` for no type filter, and `-` for no
 number filter. The number filter is wrapped as a SQL `LIKE` contains pattern;
-`%` and `_` remain wildcards. CSV blanks represent both SQL NULL and empty
-text, so the projection cannot distinguish those values. SQL collation, SQL
-Server `LIKE` bracket classes, and tie ordering for repeated join keys remain
-unverified.
+`%` matches any sequence and `_` matches one character. SQL Server bracket
+classes support character lists, ranges, negated lists, and literal `]` as the
+first class character. Malformed classes fail. Character-range ordering and
+case behavior can depend on the SQL collation. CSV blanks represent both SQL
+NULL and empty text, so the projection cannot distinguish those values. SQL
+collation, locale-specific range behavior, and tie ordering for repeated join
+keys remain unverified.
 
 The projection header is:
 
