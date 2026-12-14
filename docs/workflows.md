@@ -8290,18 +8290,23 @@ cost-center CSV after the column choice when the journal uses centers; append
 require those catalogs. Pass `-` when no centers apply.
 
 The manual also offers the official Form 3.20 version of this report. Use
-Function/Table 11 and the same CSV workpaper, then render its Typst view:
+the formula-based rubric workpaper with Function/Table 11, then render its
+Typst mode:
 
 ```sh
-typst compile --root / --input data=/tmp/ganancias-perdidas.csv \
+contable ganancias-perdidas rubros periods.csv states.csv journal.csv \
+  accounts.csv rates.csv formats.csv 2024-03 MN 11 ambos \
+  > /tmp/ctgyp01-320.csv
+typst compile --root / \
+  --input data=/tmp/ctgyp01-320.csv \
   --input month=2024-03 --input currency=MN --input table=11 \
-  --input columns=ambos --input language=es \
-  reports/ctgyp01-320.typ /tmp/ctgyp01-320.pdf
+  --input columns=ambos --input language=es --input report=libro-3.20 \
+  reports/ganancias-perdidas-rubros.typ /tmp/ctgyp01-320.pdf
 ```
 
 The manual §7.2.1 (pp.211–212) identifies Format 3.20 as the Function report
-for Table 11. The recovered CTGYP01 form offers that exact selection. The new
-Typst view keeps the existing account/rubric rows and labels parity partial
+for Table 11. The recovered CTGYP01 form offers that exact selection. This
+mode uses the existing formula-based rubric rows and labels parity partial
 because account selection, calculations, official headers, and printed layout
 have not been compared with a populated legacy report.
 
