@@ -7041,7 +7041,7 @@ const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
-const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--cpcarm CPCARM.csv] | contable ctmovi02 adjuntos listar CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CPCARM_OUT.csv | eliminar-pdf JOURNAL CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CPCARM_OUT.csv | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
@@ -10970,7 +10970,10 @@ fn main() {
                 .map(|(subjournal, voucher)| (subjournal.as_str(), voucher.as_str())),
             io::stdout().lock(),
         )
-    } else if args.len() == 11 && args[1] == "ctmovi02" && args[2] == "documentos" {
+    } else if (args.len() == 11 || (args.len() == 13 && args[11] == "--cpcarm"))
+        && args[1] == "ctmovi02"
+        && args[2] == "documentos"
+    {
         let document_type = args[9].to_string_lossy().into_owned();
         let document_number = args[10].to_string_lossy().into_owned();
         contabilidad::ctmovi02::consultar_documentos(
@@ -10982,6 +10985,48 @@ fn main() {
             &args[8].to_string_lossy(),
             (document_type != "-").then_some(document_type.as_str()),
             (document_number != "-").then_some(document_number.as_str()),
+            args.get(12).map(|path| Path::new(path)),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "listar"
+    {
+        contabilidad::ctmovi02::adjuntos_listar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "agregar-pdf"
+    {
+        contabilidad::ctmovi02::adjuntos_agregar_pdf(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "eliminar-pdf"
+    {
+        contabilidad::ctmovi02::adjuntos_eliminar_pdf(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
             io::stdout().lock(),
         )
     } else if args.len() == 8 && args[1] == "ctmovi02" && args[2] == "estado" {
