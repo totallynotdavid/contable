@@ -7393,10 +7393,12 @@ number filter. The number filter is wrapped as a SQL `LIKE` contains pattern;
 `%` matches any sequence and `_` matches one character. SQL Server bracket
 classes support character lists, ranges, negated lists, and literal `]` as the
 first class character. Malformed classes fail. Character-range ordering and
-case behavior can depend on the SQL collation. CSV blanks represent both SQL
-NULL and empty text, so the projection cannot distinguish those values. SQL
-collation, locale-specific range behavior, and tie ordering for repeated join
-keys remain unverified.
+case behavior can depend on the SQL collation. Use `\N` for a SQL NULL in text
+columns; a literal value beginning with a backslash must double its leading
+backslash. The projection writes `\N` for NULL and an empty CSV field for empty
+text. In the UTFREC binary column, blank or `\N` means SQL NULL and `0x` means
+an empty binary value. SQL collation, locale-specific range behavior, and tie
+ordering for repeated join keys remain unverified.
 
 The projection header is:
 
