@@ -10246,8 +10246,9 @@ a prefix, as recovered from the SQL formula query.
 This remains a partial CTTRI01 port. The sales output is only one stage, not a
 complete monthly declaration. The purchase workflow below handles its base,
 coefficient, and total stages. Rental, perception, and retention calculations
-are documented below. Debt determination, custom casilla editing, legacy Excel
-output, and comparison with populated SQL results remain open.
+are documented below, as are debt calculation and saving the monthly tables.
+Custom formula editing, legacy Excel output, and comparison with populated SQL
+results remain open.
 
 Calculate the purchase-base stage from SQL exports:
 
@@ -10264,9 +10265,9 @@ the `CTLQID` CSV shape. It also evaluates configured formulas 172, 169, and
 
 This is the purchase-base stage, not the final purchase tax calculation. Use
 the `liquidar` command below to calculate the coefficient and totals. Rental,
-perception, and retention calculations are separate stages. Debt determination,
-custom casilla editing, legacy Excel output, and comparison with populated SQL
-results remain open.
+perception, and retention calculations are separate stages. Debt calculation
+and declaration saving follow below. Custom formula editing, legacy Excel
+output, and comparison with populated SQL results remain open.
 
 Calculate the purchase stage, including its rolling coefficient and tax totals:
 
@@ -10325,8 +10326,8 @@ The CLI takes the four-digit calendar year in `YYYYMM`. Legacy `AnoC` converts
 the first two digits of `PUEJER` with a pivot at 50: `50`–`99` become
 1950–1999, and `00`–`49` become 2000–2049. The CLI period must use that
 converted year. Exact SQL collation, legacy grid layout, and comparison with a
-populated SQL installation remain open. Rental, debt, custom casilla editing,
-legacy Excel output, and full declaration parity also remain open.
+populated SQL installation remain open. Renta and debt parity, custom formula
+editing, legacy Excel output, and full declaration parity also remain open.
 
 Calculate monthly retention detail and Casilla 901 from SQL exports:
 
@@ -10373,9 +10374,8 @@ records.
 
 The SQL query has no `ORDER BY`; the CLI uses a deterministic key order. The
 SQL collation and exact legacy row order remain unverified. The commands
-have not been compared with populated SQL results. Debt, custom casilla
-editing, legacy Excel output, and complete
-declaration parity remain open.
+have not been compared with populated SQL results. Custom formula editing,
+legacy Excel output, and complete declaration parity remain open.
 
 Calculate the renta stage and save its monthly factors:
 
@@ -10398,8 +10398,8 @@ the `CTFACR.csv` row keyed by company and month. Redirect its output to a new
 file to preserve the exported table. Table LI's `TDESCRI` substrings provide
 the factor and rate values. The recovered SQL query that sums selected 7-class
 account movements does not feed any emitted casilla in the inspected method;
-its legacy purpose remains unresolved. Exercise-to-calendar mapping, manual
-editing, and populated SQL comparison remain open.
+its legacy purpose remains unresolved. Custom formula editing and populated SQL
+comparison remain open.
 
 Calculate tax debt from the monthly stages and SQL formula exports:
 
@@ -10420,9 +10420,41 @@ account, subjournal, and debit/credit rules. The result contains the derived
 debt and credit casillas, including total payable Casilla 905.
 
 The stage files must each contain at most one row per relevant casilla and
-period. Missing casillas contribute zero. This workflow calculates automatic
-debt values; manual casilla editing and comparison with a populated SQL result
-remain open.
+period. Missing casillas contribute zero. The workflow calculates automatic
+debt values; declaration saving and value overrides are covered below.
+
+## Save a CTTRI01 declaration to CSV
+
+Create a CTLQID table template, then save the monthly control row and all
+generated casillas as a paired CSV update:
+
+```sh
+contable cttri01 periodos plantilla > CTLQIC.csv
+contable cttri01 declaracion plantilla > CTLQID.csv
+contable cttri01 declaracion guardar 202503 R1 USER1 \
+  2025-04-18T16:30:00 CTLQIC.csv CTLQID.csv ./CTTRI01-202503 \
+  CTTRI01-sales.csv CTTRI01-purchases.csv \
+  CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
+  CTTRI01-renta.csv CTTRI01-deuda.csv CTTRI01-overrides.csv
+```
+
+The six workpapers must all use the selected period. The command rejects
+duplicate casilla codes across those files. An optional overrides CSV uses
+`LQ_DCODRUB,LQ_DIMPMN` and changes amounts for casillas already present in the
+generated workpapers; it cannot add a new casilla.
+
+The generated table files replace the selected period's rows and preserve other
+periods from both inputs. The new `CTLQIC` row has `LQ_CFLAG=N`, the selected
+regime, creator and modifier aliases, and the supplied creation and modification
+time. It clears the closed-by and closed-at fields. The new `CTLQID` rows retain each
+casilla's description and observation and store amounts to five decimal places.
+The command writes both files inside a new output directory and refuses to
+overwrite an existing directory. It does not connect to or update SQL Server.
+
+This saves only casillas produced by the six current stages and optional value
+overrides. Custom formula definitions in `CTLQFC` and `CTLQFD`, new custom
+casillas, and comparison with a populated SQL result remain open. Treat the
+files as a partial replacement until those paths are ported and compared.
 
 ## Emit the CTBALC01 balance consultation
 
