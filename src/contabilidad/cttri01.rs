@@ -17,7 +17,7 @@ pub mod rentas;
 pub mod retenciones;
 pub mod ventas;
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv | declaracion plantilla | declaracion guardar YYYYMM REGIMEN USER TIMESTAMP CTLQIC.csv CTLQID.csv OUT_DIR SALES.csv PURCHASES.csv PERCEPTIONS.csv RETENTIONS.csv RENTAS.csv DEBT.csv [OVERRIDES.csv|-] [CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv]";
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | regimen guardar CODCIA REGIMEN CTTABL.csv CTCIAS.csv | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv | declaracion plantilla | declaracion guardar YYYYMM REGIMEN USER TIMESTAMP CTLQIC.csv CTLQID.csv OUT_DIR SALES.csv PURCHASES.csv PERCEPTIONS.csv RETENTIONS.csv RENTAS.csv DEBT.csv [OVERRIDES.csv|-] [CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv]";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -78,6 +78,17 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 &text(5),
                 &text(6),
                 &text(7),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("regimen")
+            if args.get(3).is_some_and(|value| value == "guardar") && args.len() == 8 =>
+        {
+            guardar_regimen(
+                &text(4),
+                &text(5),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
                 std::io::stdout().lock(),
             )
         }
@@ -412,6 +423,86 @@ pub fn cerrar(
     writer.write_record(&registry.headers)?;
     for row in registry.rows {
         writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn guardar_regimen(
+    company: &str,
+    regime: &str,
+    general_tables_path: &Path,
+    companies_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let company = company.trim();
+    if company.is_empty() || company.chars().any(char::is_control) {
+        return Err("CODCIA must be a non-empty single-line company code".into());
+    }
+    let regime = regime.trim();
+    if !(1..=2).contains(&regime.chars().count())
+        || !regime.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return Err("REGIMEN must be the one- or two-character value from Table LI".into());
+    }
+
+    let general_tables = ventas::Table::read(general_tables_path)?;
+    let table_code = general_tables.index("TCOD")?;
+    let table_key = general_tables.index("TCLAVE")?;
+    let valid_regime = general_tables.rows.iter().any(|row| {
+        row[table_code].trim() == "LI"
+            && row[table_key]
+                .trim()
+                .strip_prefix('R')
+                .is_some_and(|value| value.chars().take(2).collect::<String>() == regime)
+    });
+    if !valid_regime {
+        return Err(format!("REGIMEN {regime} is not listed in Table LI").into());
+    }
+
+    let companies = ventas::Table::read(companies_path)?;
+    let company_column = companies.index("CT_CIA")?;
+    let regime_columns = companies
+        .headers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, field)| (field == "CT_REGSUN").then_some(index))
+        .collect::<Vec<_>>();
+    if regime_columns.len() > 1 {
+        return Err("CTCIAS contains duplicate CT_REGSUN columns".into());
+    }
+    let mut headers = companies.headers.clone();
+    let regime_column = match regime_columns.first().copied() {
+        Some(column) => column,
+        None => {
+            headers.push_field("CT_REGSUN");
+            headers.len() - 1
+        }
+    };
+    let mut matches = 0;
+    let mut rows = Vec::with_capacity(companies.rows.len());
+    for row in &companies.rows {
+        let mut fields = row.iter().map(str::to_owned).collect::<Vec<_>>();
+        if regime_column == fields.len() {
+            fields.push(String::new());
+        }
+        if row[company_column].trim() == company {
+            matches += 1;
+            fields[regime_column] = regime.to_owned();
+        }
+        rows.push(fields);
+    }
+    if matches != 1 {
+        return Err(format!(
+            "CTCIAS must contain exactly one row for company {company}; found {matches}"
+        )
+        .into());
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(row)?;
     }
     writer.flush()?;
     Ok(())
