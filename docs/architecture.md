@@ -1882,7 +1882,11 @@ SQL-to-CSV field mapping and printed grouping layout remain partial.
 monthly tax periods, identifies months missing from an exported `CTLQIC.csv`,
 and closes one registered period while preserving the table's SQL columns. It
 resolves creator and closer aliases through an optional `UT0030.csv` export.
-Tax calculations, casilla editing, and legacy Excel output remain unported.
+Its [ventas submodule](../src/contabilidad/cttri01/ventas.rs) maps the monthly
+`CTVENT` export to sales casillas in the `CTLQID` shape. It reads referenced
+document dates, Table 56/93 rates, and configured account/subjournal formulas
+from CSV exports. Purchase, rental, perception, retention, debt, full-declaration
+editing, and legacy Excel output remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
