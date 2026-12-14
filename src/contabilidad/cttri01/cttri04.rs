@@ -9,6 +9,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "CTA",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",
@@ -33,6 +34,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "DOC",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",
@@ -62,6 +64,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "SUB",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",
@@ -101,6 +104,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "VTA",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",
@@ -125,6 +129,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "TIGV",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",
@@ -144,6 +149,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "ZIN",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",
@@ -163,6 +169,7 @@ const VIEWS: &[(&str, Projection)] = &[
         Projection {
             table_code: "56",
             key_prefix: "TISC",
+            exclude_key_prefix: None,
             fields: &[
                 Slice {
                     name: "DATO01",

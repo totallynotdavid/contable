@@ -11,6 +11,7 @@ pub struct Slice {
 pub struct Projection {
     pub table_code: &'static str,
     pub key_prefix: &'static str,
+    pub exclude_key_prefix: Option<&'static str>,
     pub fields: &'static [Slice],
 }
 
@@ -49,6 +50,9 @@ pub fn listar(path: &Path, projection: &Projection, out: impl Write) -> Result<(
         }
         if row[table_column].trim() != projection.table_code
             || !row[key_column].starts_with(projection.key_prefix)
+            || projection
+                .exclude_key_prefix
+                .is_some_and(|prefix| row[key_column].starts_with(prefix))
         {
             continue;
         }
