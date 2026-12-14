@@ -1974,8 +1974,9 @@ separate rounded total row. SQL collation, row order, date formatting, and
 comparison with populated SQL results remain open.
 [cttri04.rs](../src/contabilidad/cttri01/cttri04.rs) projects the seven
 read-only CTTRI04 sales-parameter grids from Table 56 into their displayed
-`TCLAVE` and `DATO` columns. The separate variable panel and populated SQL
-comparison remain open.
+`TCLAVE` and `DATO` columns and emits the 16 read-only variable-panel values.
+The recovered `txtCCTAIGVDes` key predicate is malformed; the projection uses
+the canonical `IGV` key, pending runtime comparison.
 [cttri05.rs](../src/contabilidad/cttri01/cttri05.rs) projects the ten
 read-only CTTRI05 purchase-parameter grids from Tables 53, 59, and 28 and its
 26 read-only variable/detail values from exact Table keys. Tab 09 excludes the

@@ -10736,13 +10736,18 @@ to write its `TCLAVE` and `DATO` columns to CSV:
 contable cttri01 cttri04 listar 01 CTTABL.csv > CTTRI04-01.csv
 contable cttri01 cttri04 listar 03 CTTABL.csv > CTTRI04-03.csv
 contable cttri01 cttri04 listar 07 CTTABL.csv > CTTRI04-07.csv
+contable cttri01 cttri04 parametros CTTABL.csv > CTTRI04-parameters.csv
 ```
 
 Tabs `01` through `07` show account, document, subjournal, VTA, TIGV, ZIN, and
 TISC rows. The projections use the fixed character slices from each Table 56
-description. They preserve CTTABL row order. The separate variable panel is
-not included. SQL ordering and comparison with populated SQL results remain
-unverified.
+description. They preserve CTTABL row order. The `parametros` command writes
+the 16 read-only variable-panel values in form order as
+`SECCION,CAMPO,TCOD,TCLAVE,TIPO,VALOR`; absent keys produce empty text values.
+The recovered query for `txtCCTAIGVDes` has a malformed key predicate. This
+port uses the canonical `IGV` key shared by its neighboring account fields;
+that one value needs runtime comparison. SQL ordering and comparison with
+populated SQL results remain unverified.
 
 ## View CTTRI05 purchase parameter grids
 
