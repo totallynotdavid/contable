@@ -10511,16 +10511,21 @@ account totals, and the grand total; Typst renders the same workpaper.
 
 ```sh
 contable ctbalc01 journal.csv accounts.csv 2025-03 MN > ctbalc01.csv
+contable ctbalc01 journal.csv accounts.csv 2025-03 MN \
+  --incluir-movimientos --balances CTBALH.csv > ctbalc01-movements.csv
 typst compile --input data=ctbalc01.csv \
   reports/ctbalc01.typ ctbalc01.pdf
 ```
 
-Add `--incluir-movimientos` to enable the legacy checkbox. The port groups
-journal details by account and primary annex for the recovered zero-balance
-selection, then aggregates those values by account. Opening balances use rows
-from earlier months in the selected calendar year. SQL monthly accumulator
-carry-forward, fiscal-year boundaries, interactive double-click detail, and
-exact visual parity remain unverified.
+Add `--incluir-movimientos` to enable the legacy checkbox. Without `--balances`,
+the command reconstructs balances from journal rows and groups details by
+account and primary annex for the zero-balance selection. With `--balances`, it
+reads the exported SQL `CTBALH.csv`; rows before the selected month carry forward
+their net debit and credit, and a nonzero `BMNSALI` or `BUSSALI` resets that
+currency's opening balance. The selected month's debit and credit come from
+`BMNDEBE`/`BMNHABER` or `BUSDEBE`/`BUSHABER`. The accumulator input requires
+`--incluir-movimientos`. Fiscal-period mapping, interactive double-click detail,
+comparison with populated SQL results, and exact visual parity remain open.
 
 ## Emit the CTBALA07 sums-and-balances report
 
