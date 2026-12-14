@@ -635,8 +635,9 @@ contable cttabl01 eliminar CTG-updated.csv 02 01 > CTG-final.csv
 table code to exist in Table 00. Entry files contain one complete raw CTG row;
 the module checks that `TCOD` matches the selected table, that `TCLAVE` has 1–12
 characters, and that `TDESCRI` has 1–60 characters. Changes preserve other CTG
-columns. The legacy form also updates audit date and time and may apply
-table-specific rules; those behaviors and SQL result parity remain open.
+columns. Add and modify write a UTC ISO date to `TDATE` and a 24-hour time to
+`THORA`; the input table must contain both columns. Legacy timezone and
+timestamp formatting, table-specific rules, and SQL result parity remain open.
 
 Import and maintain general-table headers from an exported CTTABE table:
 
