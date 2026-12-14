@@ -11207,10 +11207,12 @@ debit/credit, while accumulated mode sums both through the selected period.
 `JOURNAL` and `STATES` may be `-` in this mode. Nonzero `X` title accounts
 receive debit and credit subtotals from matching account-code prefixes; the
 title balance is netted after those amounts are aggregated. CSV marks these as
-`title` rows and Typst labels them `Cuenta título`. Fiscal-period mapping,
-synthetic result rows, legacy title-level markers, exact date and
-classification rules, populated SQL comparison, and printed layout remain
-open.
+`title` rows and Typst labels them `Cuenta título`. The signed opening balance
+is emitted separately from debit and credit: monthly mode carries prior-period
+net movement into that field (debit positive, credit negative), and accumulated
+mode leaves it at zero. Fiscal-period mapping, synthetic result rows, legacy
+title-level markers, exact date and classification rules, populated SQL
+comparison, and printed layout remain open.
 
 ## Emit the CTMAYO02 Libro Mayor
 
