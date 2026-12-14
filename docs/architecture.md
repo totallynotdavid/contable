@@ -2040,8 +2040,13 @@ to the selected month and currency, and emits voucher lines with optional
 annex and general-table descriptions. The CSV keeps the raw codes when lookup
 files are absent. [The Typst report](../reports/ctbalc01-detalle.typ) renders
 the detail CSV. Fiscal-period mapping, the source mapping for the legacy detail
-date, level-2/3 annex drill-through, populated SQL comparison, legacy ordering,
-and exact layout remain unverified.
+date, populated SQL comparison, legacy ordering, and exact layout remain
+unverified. Its annex command groups level-2/3 posting
+account rows by annex, with signed opening balance and selected-month debit,
+credit, and closing balance. [The annex Typst report](../reports/ctbalc01-anexos.typ)
+renders those rows. It uses the normalized journal date; the recovered query's
+period prefix and level-specific accumulators remain unresolved. The deeper
+voucher views remain open.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and
