@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 24] = [
+const HEADERS: [&str; 25] = [
     "record_type",
     "parity",
     "month",
@@ -24,6 +24,7 @@ const HEADERS: [&str; 24] = [
     "account",
     "account_currency",
     "account_name",
+    "level_marker",
     "opening_balance",
     "debit",
     "credit",
@@ -137,6 +138,7 @@ struct AccountRow {
     account: String,
     account_currency: String,
     account_name: String,
+    level_marker: String,
     amounts: Amounts,
 }
 
@@ -664,6 +666,11 @@ fn account_row(
             return Err(format!("account {account} has invalid reference currency {value}").into());
         }
     };
+    let level_marker = if matches!(settings.balance_level.as_str(), "2" | "3") {
+        "+".to_owned()
+    } else {
+        String::new()
+    };
     Ok(AccountRow {
         class,
         subaccount: subaccount.clone(),
@@ -672,6 +679,7 @@ fn account_row(
         account,
         account_currency,
         account_name: name,
+        level_marker,
         amounts,
     })
 }
@@ -802,6 +810,7 @@ fn write_workpaper(
         account: String::new(),
         account_currency: String::new(),
         account_name: String::new(),
+        level_marker: String::new(),
         amounts: Amounts::default(),
     };
     write_row(
@@ -890,6 +899,7 @@ fn write_row<W: Write>(
         row.account.clone(),
         row.account_currency.clone(),
         row.account_name.clone(),
+        row.level_marker.clone(),
         opening_balance,
         debit,
         credit,
@@ -928,6 +938,7 @@ fn write_summary<W: Write>(
             account: String::new(),
             account_currency: String::new(),
             account_name: String::new(),
+            level_marker: String::new(),
             amounts: row.amounts,
         },
     )
