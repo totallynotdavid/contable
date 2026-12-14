@@ -14,6 +14,23 @@ pub fn emitir(
     comprobantes::situacion(states, journal, year, month, search, out)
 }
 
+pub fn filtrar_estado(
+    states: &Path,
+    journal: &Path,
+    year: &str,
+    month: &str,
+    selection: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let wanted_status = match selection {
+        "todos" => None,
+        "pendiente" => Some("P"),
+        "finalizado" => Some("F"),
+        _ => return Err("status selection must be todos, pendiente, or finalizado".into()),
+    };
+    comprobantes::situacion_con_estado(states, journal, year, month, None, wanted_status, out)
+}
+
 pub fn detalle(
     states: &Path,
     journal: &Path,
