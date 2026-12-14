@@ -37,6 +37,7 @@ enum ColumnTransform {
     ExtractNumber,
     ExtractText,
     AbsoluteAmount,
+    AbsoluteAmountLegacy,
 }
 
 struct SourceColumn {
@@ -55,7 +56,8 @@ impl SourceColumn {
             ColumnTransform::LegacyText
             | ColumnTransform::ExtractNumber
             | ColumnTransform::ExtractText
-            | ColumnTransform::AbsoluteAmount => legacy_text(source),
+            | ColumnTransform::AbsoluteAmount
+            | ColumnTransform::AbsoluteAmountLegacy => legacy_text(source),
         };
         let selected = match (self.start_position, self.end_position) {
             (None, None) => value,
@@ -86,6 +88,7 @@ impl ColumnTransform {
             "extract_number" => Ok(Self::ExtractNumber),
             "extract_text" => Ok(Self::ExtractText),
             "absolute_amount" => Ok(Self::AbsoluteAmount),
+            "absolute_amount_legacy" => Ok(Self::AbsoluteAmountLegacy),
             value => Err(format!("column map row {row} has unknown transform {value}").into()),
         }
     }
@@ -106,6 +109,17 @@ impl ColumnTransform {
                     .and_then(i128::checked_abs)
                     .map(money)
                     .unwrap_or_else(|| value.to_owned())
+            }
+            Self::AbsoluteAmountLegacy => {
+                let value = value.trim().replace(',', "");
+                if value.is_empty() {
+                    return String::new();
+                }
+                cents(&value)
+                    .ok()
+                    .and_then(i128::checked_abs)
+                    .map(money)
+                    .unwrap_or(value)
             }
         }
     }
@@ -825,6 +839,178 @@ pub fn extraer_parametros(
         "parity",
     ])?;
     writer.write_record([format, &account_number, &opening_balance, "partial"])?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn extraer_mapeo(
+    source_path: &Path,
+    format_path: &Path,
+    format: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut source_reader = csv::Reader::from_path(source_path)?;
+    let source_headers = source_reader.headers()?.clone();
+    if source_headers.is_empty() {
+        return Err("workbook CSV has no columns".into());
+    }
+    let mut unique_headers = HashSet::new();
+    if source_headers
+        .iter()
+        .any(|header| !unique_headers.insert(header.trim()))
+    {
+        return Err("workbook CSV has duplicate column headers".into());
+    }
+
+    let mut format_reader = csv::Reader::from_path(format_path)?;
+    let format_headers = format_reader.headers()?.clone();
+    let code = column(&format_headers, "FC_CCODIGO")?;
+    let block = column(&format_headers, "FC_CBLOQUE")?;
+    let sequence = column(&format_headers, "FC_CSECUEN")?;
+    let concept = column(&format_headers, "FC_CCONCEP")?;
+    let column_name = column(&format_headers, "FC_CNROCOL")?;
+    let start_position = column(&format_headers, "FC_CPOSINI")?;
+    let end_position = column(&format_headers, "FC_CPOSFIN")?;
+    let condition = column(&format_headers, "FC_CCONDIC")?;
+    let consolidate = column(&format_headers, "FC_CCONSOL")?;
+    let mut rows = Vec::new();
+    let mut fields = HashSet::new();
+    let mut amount_columns = BTreeMap::new();
+    let mut matching_rows = 0usize;
+
+    for (index, record) in format_reader.records().enumerate() {
+        let record = record?;
+        let format_row = index + 2;
+        if record[code].trim() != format.trim() || record[block].trim() != "D" {
+            continue;
+        }
+        matching_rows += 1;
+        if record[condition].trim() == "S" || record[consolidate].trim() == "S" {
+            return Err(format!(
+                "CTFESC row {format_row} uses a conditional or consolidation rule; this map covers fixed D-block entries"
+            )
+            .into());
+        }
+
+        let sequence = record[sequence].trim().to_owned();
+        let field_name = match record[concept].trim().to_ascii_lowercase().as_str() {
+            "fecha" => "date",
+            "referencia" => "reference",
+            "tipo documento" => "document_type",
+            "numero documento" => "document_number",
+            "monto cargo (-)" => "charge",
+            "monto abono (+)" => "credit",
+            "saldo" => "running_balance",
+            value => {
+                return Err(format!(
+                    "CTFESC row {format_row} has unsupported D-block concept {value:?}"
+                )
+                .into());
+            }
+        };
+        let expected_field = match sequence.as_str() {
+            "01" => Some("date"),
+            "04" => Some("document_number"),
+            "05" => Some("charge"),
+            "06" => Some("credit"),
+            _ => None,
+        };
+        if expected_field.is_some_and(|expected| field_name != expected) {
+            return Err(format!(
+                "CTFESC row {format_row} maps sequence {sequence} to unexpected field {field_name}"
+            )
+            .into());
+        }
+        if !fields.insert(field_name) {
+            return Err(format!("CTFESC repeats D-block field {field_name}").into());
+        }
+
+        let excel_column = record[column_name].trim();
+        let column_index = excel_column_index(excel_column)
+            .map_err(|error| format!("CTFESC row {format_row}: {error}"))?;
+        let source_name = source_headers
+            .get(column_index)
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| {
+                format!(
+                    "workbook CSV has no heading for CTFESC row {format_row} column {excel_column}"
+                )
+            })?;
+        let start = parse_template_number(&record[start_position], format_row, "FC_CPOSINI")?;
+        let end = parse_template_number(&record[end_position], format_row, "FC_CPOSFIN")?;
+        if start > 0 && end > 0 && end < start {
+            return Err(format!("CTFESC row {format_row}: FC_CPOSFIN precedes FC_CPOSINI").into());
+        }
+
+        let transform = match sequence.as_str() {
+            "04" if start == 0 && end == 0 => "extract_number",
+            "05" | "06" => {
+                amount_columns.insert(sequence.clone(), column_index);
+                "absolute_amount_legacy"
+            }
+            "07" => "absolute_amount",
+            _ => "legacy_text",
+        };
+        rows.push((
+            sequence,
+            field_name,
+            source_name.to_owned(),
+            start,
+            end,
+            transform,
+        ));
+    }
+
+    if matching_rows == 0 {
+        return Err(format!("CTFESC has no D block for format {format}").into());
+    }
+    match (amount_columns.get("05"), amount_columns.get("06")) {
+        (Some(charge), Some(credit)) if charge != credit => {}
+        (Some(_), Some(_)) => {
+            return Err(
+                "CTFESC uses one signed amount column for sequences 05 and 06; conditional amount splitting remains unsupported".into(),
+            );
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            return Err("CTFESC must configure both amount sequences 05 and 06".into());
+        }
+        (None, None) => {}
+    }
+
+    for required in [
+        "date",
+        "reference",
+        "document_type",
+        "document_number",
+        "charge",
+        "credit",
+    ] {
+        if !fields.contains(required) {
+            return Err(format!("CTFESC D block is missing field {required}").into());
+        }
+    }
+    rows.sort_by(|left, right| left.0.cmp(&right.0));
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(COLUMN_MAP_TRANSFORM_HEADERS)?;
+    for (_, field_name, source_name, start, end, transform) in rows {
+        writer.write_record([
+            field_name.to_owned(),
+            source_name,
+            if start == 0 {
+                String::new()
+            } else {
+                start.to_string()
+            },
+            if end == 0 {
+                String::new()
+            } else {
+                end.to_string()
+            },
+            transform.to_owned(),
+        ])?;
+    }
     writer.flush()?;
     Ok(())
 }
