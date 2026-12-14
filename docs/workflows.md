@@ -4385,13 +4385,39 @@ consolidation of `CH` rows is rejected because the native reconciliation
 format requires a four-digit cheque number. An ITF group that combines charge
 and credit rows is rejected because one native movement cannot represent both
 sides. The imported rows receive sequential item numbers and situation `P`.
-The source CSV must start with the columns
+The source CSV can start with the columns
 `date,reference,document_type,document_number,charge,credit`. Only optional
-`itf_key` and `consolidate_itf` columns may follow. Flagged rows group by key
-and document type. They use the latest date, set the reference to
-`CONSOLIDADO ITF`, and set the document number to `0`. The `itf_key` column
-must be present and nonempty when a flagged row is consolidated. ITF grouping
-is enabled by default. Pass
+`itf_key` and `consolidate_itf` columns may follow in this form. To map a bank
+CSV with different header names, pass a `--column-map` file:
+
+```csv
+field,source_column
+date,Fecha operación
+reference,Descripción
+document_type,Tipo
+document_number,Número
+charge,Cargo
+credit,Abono
+```
+
+```sh
+contable ctfoes02 importar bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv 011 000101 001234 1250.00 \
+  bank-source.csv statements-imported.csv statement-movements-imported.csv \
+  --column-map bank-columns.csv
+```
+
+Each required field appears once. Optional `itf_key` and `consolidate_itf`
+fields may also be mapped. Source headers must be unique. The map uses header
+names, so source columns may appear in any order; unmapped columns are ignored.
+`validar` and `importar` accept the same map. The map replaces simple column
+selection only; conditional `CTFESC`/`CTFESD` rules and template-specific
+transformations remain unsupported.
+
+Flagged rows group by key and document type. They use the latest date, set the
+reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
+`itf_key` column must be present and nonempty when a flagged row is
+consolidated. ITF grouping is enabled by default. Pass
 `--sin-consolidar-itf` to keep flagged rows separate. The command writes two
 new files: a full replacement statement CSV and a full replacement movement
 CSV. Output paths must be different and must not already exist; input files
@@ -4424,10 +4450,11 @@ SQL Server or DBF writer. The complete physical `CTESTC` schema, database
 field encoding, runtime date/user formatting, Excel parsing, and populated SQL
 comparison remain open.
 
-This command replaces statement-header and movement-row creation with a
-CSV-native flow. It does not parse Excel files or SQL `CTFESC`/`CTFESD` model
-rows. Native Excel parsing, the source running-balance display, and the Excel
-cell-coordinate mapping and exact legacy report layout remain open. See
+The CSV import flow does not parse Excel files or SQL `CTFESC`/`CTFESD` model
+rows. Its column map matches field names to CSV headers; it does not apply
+conditional model rules or template-specific transformations. Native Excel
+parsing, the source running-balance display, and the Excel cell-coordinate
+mapping and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
