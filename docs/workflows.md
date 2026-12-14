@@ -10726,6 +10726,38 @@ description. They preserve CTTABL row order. The separate variable panel is
 not included. SQL ordering and comparison with populated SQL results remain
 unverified.
 
+## View CTTRI05 purchase parameter grids
+
+Write one read-only CTTRI05 purchase-parameter grid to CSV by tab number:
+
+```sh
+contable cttri01 cttri05 listar 01 CTTABL.csv > CTTRI05-01.csv
+contable cttri01 cttri05 listar 06 CTTABL.csv > CTTRI05-06.csv
+contable cttri01 cttri05 listar 09 CTTABL.csv > CTTRI05-09.csv
+contable cttri01 cttri05 listar 11 CTTABL.csv > CTTRI05-11.csv
+contable cttri01 cttri05 listar 12 CTTABL.csv > CTTRI05-12.csv
+```
+
+The command supports tabs `01` through `06` and `09` through `12`. It emits
+`TCLAVE` and the selected `DATO` columns from each row's `TDESCRI` value:
+
+| Tab | Table | Key selection |
+| --- | --- | --- |
+| 01 | 53 | `CTA` prefix |
+| 02 | 53 | `DOC` prefix |
+| 03 | 53 | `SUB` prefix |
+| 04 | 53 | `ZIN` prefix |
+| 05 | 53 | `ZZOTR` prefix |
+| 06 | 53 | `ZZSUB` prefix |
+| 09 | 59 | `CTA` prefix, excluding `CTAIGV` |
+| 10 | 59 | `DOC` prefix |
+| 11 | 28 | all rows |
+| 12 | 53 | `DUA` prefix |
+
+The projections retain CTTABL row order and omit deleted rows. The separate
+variable and detail panels are not included. SQL collation, ordering, and
+comparison with populated SQL results remain unverified.
+
 ## Inspect CTTRI06 calculation details
 
 CTTRI06 shows the source rows behind selected tax casillas. Supply the monthly
