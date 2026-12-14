@@ -232,9 +232,8 @@ fn stamp_audit_fields(
     let (Some(date_column), Some(time_column)) = (columns.audit_date, columns.audit_time) else {
         return Err("general-table CSV must include both TDATE and THORA columns".into());
     };
-    let now = OffsetDateTime::now_local()?;
-    let date = now.date().to_string();
-    let time = now.time();
+    let date = OffsetDateTime::now_local()?.date().to_string();
+    let time = OffsetDateTime::now_local()?.time();
     let time = format!(
         "{:02}:{:02}:{:02}",
         time.hour(),
