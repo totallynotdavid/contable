@@ -6,6 +6,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
+    io::Write,
     path::Path,
 };
 
@@ -17,6 +18,14 @@ const SOURCE_HEADERS: [&str; 6] = [
     "charge",
     "credit",
 ];
+const ISSUE_HEADERS: [&str; 4] = ["code", "source_column", "source_row", "description"];
+
+struct ValidationIssue {
+    code: &'static str,
+    column: String,
+    row: String,
+    description: String,
+}
 
 struct SourceMovement {
     row_number: usize,
@@ -46,6 +55,277 @@ impl SourceMovement {
             }),
         }
     }
+}
+
+pub fn validar(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    bank: &str,
+    source_account_number: &str,
+    source_path: &Path,
+    consolidate_itf: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let accounts = cuentas_bancos::load_report_accounts(bank_accounts_path)?;
+    let account = accounts
+        .iter()
+        .find(|account| account.code == bank)
+        .ok_or_else(|| format!("unknown bank account {bank}"))?;
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let mut reader = csv::Reader::from_path(source_path)?;
+    let headers = reader.headers()?.clone();
+    validate_source_headers(&headers)?;
+    let index = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let mut issues = Vec::new();
+
+    if account.account_number.trim().is_empty()
+        || source_account_number.trim().is_empty()
+        || account.account_number.trim() != source_account_number.trim()
+    {
+        issues.push(ValidationIssue {
+            code: "V002",
+            column: "source_account_number".to_owned(),
+            row: "1".to_owned(),
+            description: format!(
+                "source account number '{}' must match bank account {} number '{}'",
+                source_account_number.trim(),
+                bank,
+                account.account_number.trim()
+            ),
+        });
+    }
+
+    let date_column = index("date");
+    let document_type_column = index("document_type");
+    let document_number_column = index("document_number");
+    let charge_column = index("charge");
+    let credit_column = index("credit");
+    let itf_key_column = headers.iter().position(|header| header == "itf_key");
+    let consolidate_column = headers
+        .iter()
+        .position(|header| header == "consolidate_itf");
+    let mut rows = 0usize;
+    let mut itf_groups = BTreeMap::<(String, String), (i128, i128, usize)>::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row = index + 2;
+        rows += 1;
+        if record.len() != headers.len() {
+            issues.push(ValidationIssue {
+                code: "V001",
+                column: String::new(),
+                row: row.to_string(),
+                description: "row has a different number of values than the source header".into(),
+            });
+            continue;
+        }
+
+        let date = field(&record, date_column).trim();
+        if !valid_date(date) {
+            issues.push(ValidationIssue {
+                code: "V003",
+                column: "date".into(),
+                row: row.to_string(),
+                description: format!("movement date '{date}' is invalid"),
+            });
+        }
+
+        let document_type = field(&record, document_type_column).trim();
+        if document_type.is_empty() {
+            issues.push(ValidationIssue {
+                code: "V004",
+                column: "document_type".into(),
+                row: row.to_string(),
+                description: "document type is required".into(),
+            });
+        }
+        let side = document_sides.get(document_type);
+        if side.is_none() {
+            issues.push(ValidationIssue {
+                code: "V005",
+                column: "document_type".into(),
+                row: row.to_string(),
+                description: format!(
+                    "document type '{document_type}' is not registered in Table 15"
+                ),
+            });
+        } else if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type) {
+            issues.push(ValidationIssue {
+                code: "V007",
+                column: "document_type".into(),
+                row: row.to_string(),
+                description: format!(
+                    "document type '{document_type}' is not supported by bank reconciliation"
+                ),
+            });
+        }
+
+        let document_number = field(&record, document_number_column).trim();
+        if document_type == "CH" && document_number.is_empty() {
+            issues.push(ValidationIssue {
+                code: "V006",
+                column: "document_number".into(),
+                row: row.to_string(),
+                description: "document number is required for cheque type CH".into(),
+            });
+        } else if document_number.is_empty() {
+            issues.push(ValidationIssue {
+                code: "V012",
+                column: "document_number".into(),
+                row: row.to_string(),
+                description: "document number is required by the native movement CSV".into(),
+            });
+        }
+
+        let charge = parse_amount(field(&record, charge_column), row, "charge");
+        let credit = parse_amount(field(&record, credit_column), row, "credit");
+        for (name, result) in [("charge", &charge), ("credit", &credit)] {
+            if let Err(error) = result {
+                issues.push(ValidationIssue {
+                    code: "V008",
+                    column: name.into(),
+                    row: row.to_string(),
+                    description: error.to_string(),
+                });
+            }
+        }
+        let amounts = charge.ok().zip(credit.ok());
+        let valid_amount_sides = amounts.is_some_and(|(charge, credit)| {
+            let valid = (charge == 0) != (credit == 0);
+            if !valid {
+                issues.push(ValidationIssue {
+                    code: "V008",
+                    column: "charge,credit".into(),
+                    row: row.to_string(),
+                    description: "exactly one of charge or credit must be greater than zero".into(),
+                });
+            } else if let Some(side) = side {
+                let expected = if charge > 0 { "H" } else { "D" };
+                if side != expected {
+                    issues.push(ValidationIssue {
+                        code: "V009",
+                        column: if charge > 0 { "charge" } else { "credit" }.into(),
+                        row: row.to_string(),
+                        description: format!(
+                            "Table 15 side {side} does not match the {expected} side of this movement"
+                        ),
+                    });
+                }
+            }
+            valid
+        });
+
+        let consolidate = consolidate_column
+            .map(|column| field(&record, column).trim())
+            .unwrap_or_default();
+        let consolidate = match consolidate {
+            "" | "N" => false,
+            "S" => true,
+            _ => {
+                issues.push(ValidationIssue {
+                    code: "V010",
+                    column: "consolidate_itf".into(),
+                    row: row.to_string(),
+                    description: "consolidate_itf must be blank, S, or N".into(),
+                });
+                false
+            }
+        };
+        if consolidate && consolidate_itf {
+            let key = itf_key_column
+                .map(|column| field(&record, column).trim())
+                .unwrap_or_default();
+            if key.is_empty() {
+                issues.push(ValidationIssue {
+                    code: "V011",
+                    column: "itf_key".into(),
+                    row: row.to_string(),
+                    description: "a nonempty ITF key is required for consolidation".into(),
+                });
+            }
+            if document_type == "CH" {
+                issues.push(ValidationIssue {
+                    code: "V013",
+                    column: "consolidate_itf".into(),
+                    row: row.to_string(),
+                    description: "ITF cheque consolidation is not supported by reconciliation"
+                        .into(),
+                });
+            }
+            if !key.is_empty() && valid_amount_sides {
+                let (charge, credit) = amounts.expect("valid sides require parsed amounts");
+                let group = itf_groups
+                    .entry((key.to_owned(), document_type.to_owned()))
+                    .or_insert((0, 0, row));
+                match (group.0.checked_add(charge), group.1.checked_add(credit)) {
+                    (Some(group_charges), Some(group_credits)) => {
+                        group.0 = group_charges;
+                        group.1 = group_credits;
+                        group.2 = row;
+                    }
+                    _ => issues.push(ValidationIssue {
+                        code: "V014",
+                        column: "charge,credit".into(),
+                        row: row.to_string(),
+                        description: "consolidated ITF amount overflow".into(),
+                    }),
+                }
+            }
+        }
+    }
+    for ((key, document_type), (charges, credits, row)) in itf_groups {
+        if charges > 0 && credits > 0 {
+            issues.push(ValidationIssue {
+                code: "V014",
+                column: "itf_key".into(),
+                row: row.to_string(),
+                description: format!(
+                    "ITF group {key} / {document_type} combines charges and credits"
+                ),
+            });
+        }
+    }
+    if rows == 0 {
+        issues.push(ValidationIssue {
+            code: "V001",
+            column: String::new(),
+            row: String::new(),
+            description: "source CSV contains no movements".into(),
+        });
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(ISSUE_HEADERS)?;
+    for issue in issues {
+        writer.write_record([issue.code, &issue.column, &issue.row, &issue.description])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn validate_source_headers(headers: &csv::StringRecord) -> Result<(), Box<dyn Error>> {
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen.insert(header))
+    {
+        return Err("bank import CSV has empty or duplicate columns".into());
+    }
+    if headers.iter().take(SOURCE_HEADERS.len()).ne(SOURCE_HEADERS) {
+        return Err(format!(
+            "bank import CSV must start with {}",
+            SOURCE_HEADERS.join(",")
+        )
+        .into());
+    }
+    if headers
+        .iter()
+        .skip(SOURCE_HEADERS.len())
+        .any(|header| !matches!(header, "itf_key" | "consolidate_itf"))
+    {
+        return Err("bank import CSV has an unsupported column".into());
+    }
+    Ok(())
 }
 
 pub fn importar(
@@ -130,27 +410,7 @@ fn read_source(
 ) -> Result<Vec<SourceMovement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(source_path)?;
     let headers = reader.headers()?.clone();
-    let mut seen = HashSet::new();
-    if headers
-        .iter()
-        .any(|header| header.is_empty() || !seen.insert(header))
-    {
-        return Err("bank import CSV has empty or duplicate columns".into());
-    }
-    if headers.iter().take(SOURCE_HEADERS.len()).ne(SOURCE_HEADERS) {
-        return Err(format!(
-            "bank import CSV must start with {}",
-            SOURCE_HEADERS.join(",")
-        )
-        .into());
-    }
-    if headers
-        .iter()
-        .skip(SOURCE_HEADERS.len())
-        .any(|header| !matches!(header, "itf_key" | "consolidate_itf"))
-    {
-        return Err("bank import CSV has an unsupported column".into());
-    }
+    validate_source_headers(&headers)?;
     let index = |name: &str| headers.iter().position(|header| header == name);
     let date = index("date").expect("required source header checked");
     let reference = index("reference").expect("required source header checked");
