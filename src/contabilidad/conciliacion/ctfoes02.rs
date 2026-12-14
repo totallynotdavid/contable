@@ -35,6 +35,7 @@ struct SourceColumns {
     credit: SourceColumn,
     itf_key: Option<SourceColumn>,
     consolidate_itf: Option<SourceColumn>,
+    running_balance: Option<SourceColumn>,
 }
 
 struct ValidationIssue {
@@ -52,6 +53,7 @@ struct SourceMovement {
     document_type: String,
     document_number: String,
     source_document_number: String,
+    source_running_balance: String,
     charge: i128,
     credit: i128,
     itf_key: String,
@@ -71,6 +73,7 @@ impl SourceMovement {
             } else {
                 String::new()
             },
+            source_running_balance: self.source_running_balance.clone(),
             amount: money(if self.credit > 0 {
                 self.credit
             } else {
@@ -376,6 +379,7 @@ fn resolve_source_columns(
                 "credit" => "credit",
                 "itf_key" => "itf_key",
                 "consolidate_itf" => "consolidate_itf",
+                "running_balance" => "running_balance",
                 _ => {
                     return Err(
                         format!("column map row {row} has unsupported field {field_name}").into(),
@@ -400,14 +404,14 @@ fn resolve_source_columns(
         if headers
             .iter()
             .skip(SOURCE_HEADERS.len())
-            .any(|header| !matches!(header, "itf_key" | "consolidate_itf"))
+            .any(|header| !matches!(header, "itf_key" | "consolidate_itf" | "running_balance"))
         {
             return Err("bank import CSV has an unsupported column".into());
         }
         for name in SOURCE_HEADERS {
             mapping.insert(name, name.to_owned());
         }
-        for name in ["itf_key", "consolidate_itf"] {
+        for name in ["itf_key", "consolidate_itf", "running_balance"] {
             if headers.iter().any(|header| header == name) {
                 mapping.insert(name, name.to_owned());
             }
@@ -451,6 +455,7 @@ fn resolve_source_columns(
         credit: required("credit", resolve("credit")?)?,
         itf_key: resolve("itf_key")?,
         consolidate_itf: resolve("consolidate_itf")?,
+        running_balance: resolve("running_balance")?,
     })
 }
 
@@ -653,6 +658,11 @@ fn read_source(
             document_type: document_type_value.to_owned(),
             document_number: document_number_value,
             source_document_number,
+            source_running_balance: columns
+                .running_balance
+                .as_ref()
+                .map(|column| field(&record, column.index).trim().to_owned())
+                .unwrap_or_default(),
             charge: charge_value,
             credit: credit_value,
             itf_key: itf_key_value.to_owned(),
@@ -725,8 +735,9 @@ fn consolidate(
                 .credit
                 .checked_add(movement.credit)
                 .ok_or("consolidated credit total overflow")?;
-            if movement.date > grouped.date {
+            if movement.date >= grouped.date {
                 grouped.date = movement.date;
+                grouped.source_running_balance = movement.source_running_balance;
             }
             grouped.order = movement.order;
             grouped.row_number = movement.row_number;

@@ -67,6 +67,7 @@ pub(super) const MOVEMENT_HEADERS: [&str; 9] = [
     "situation",
 ];
 const SOURCE_DOCUMENT_NUMBER_HEADER: &str = "source_document_number";
+const SOURCE_RUNNING_BALANCE_HEADER: &str = "source_running_balance";
 const CTESTC_INSERT_HEADERS: [&str; 16] = [
     "EC_CODBAN",
     "EC_NUMEST",
@@ -155,6 +156,7 @@ pub(super) struct ImportedMovement {
     pub(super) document_type: String,
     pub(super) document_number: String,
     pub(super) source_document_number: String,
+    pub(super) source_running_balance: String,
     pub(super) amount: String,
 }
 
@@ -178,6 +180,7 @@ struct Movement {
     document_type: String,
     document_number: String,
     source_document_number: Option<String>,
+    source_running_balance: Option<String>,
     amount: i128,
     situation: String,
 }
@@ -763,6 +766,8 @@ pub(super) fn registrar_importacion_sql(
         )?;
         movement.source_document_number = (!input.source_document_number.is_empty())
             .then(|| input.source_document_number.clone());
+        movement.source_running_balance = (!input.source_running_balance.is_empty())
+            .then(|| input.source_running_balance.clone());
         movements.rows.insert(movement_key, (movement, side));
     }
 
@@ -1126,6 +1131,7 @@ fn parse_movement(
             document_type: document_type.to_owned(),
             document_number: document_number.to_owned(),
             source_document_number: None,
+            source_running_balance: None,
             amount,
             situation,
         },
@@ -1140,21 +1146,35 @@ fn read_movements(
 ) -> Result<ValidatedMovements, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let (has_situation, source_document_number) = if headers.iter().eq(MOVEMENT_HEADERS) {
-        (true, None)
+    let (has_situation, source_document_number, source_running_balance) = if headers
+        .iter()
+        .eq(LEGACY_MOVEMENT_HEADERS)
+    {
+        (false, None, None)
     } else if headers
         .iter()
         .take(MOVEMENT_HEADERS.len())
         .eq(MOVEMENT_HEADERS)
-        && headers.get(MOVEMENT_HEADERS.len()) == Some(SOURCE_DOCUMENT_NUMBER_HEADER)
-        && headers.len() == MOVEMENT_HEADERS.len() + 1
     {
-        (true, Some(MOVEMENT_HEADERS.len()))
-    } else if headers.iter().eq(LEGACY_MOVEMENT_HEADERS) {
-        (false, None)
+        let mut source_document_number = None;
+        let mut source_running_balance = None;
+        for (index, header) in headers.iter().enumerate().skip(MOVEMENT_HEADERS.len()) {
+            match header {
+                SOURCE_DOCUMENT_NUMBER_HEADER if source_document_number.is_none() => {
+                    source_document_number = Some(index);
+                }
+                SOURCE_RUNNING_BALANCE_HEADER if source_running_balance.is_none() => {
+                    source_running_balance = Some(index);
+                }
+                _ => {
+                    return Err(format!("unsupported statement movement column {header}").into());
+                }
+            }
+        }
+        (true, source_document_number, source_running_balance)
     } else {
         return Err(format!(
-            "statement movement columns must be {} or {}",
+            "statement movement columns must start with {} or {}",
             LEGACY_MOVEMENT_HEADERS.join(","),
             MOVEMENT_HEADERS.join(",")
         )
@@ -1166,13 +1186,7 @@ fn read_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        let expected_fields = if source_document_number.is_some() {
-            10
-        } else if has_situation {
-            9
-        } else {
-            8
-        };
+        let expected_fields = if has_situation { headers.len() } else { 8 };
         if row.len() != expected_fields {
             return Err(
                 format!("row {row_number}: expected {expected_fields} movement fields").into(),
@@ -1197,6 +1211,9 @@ fn read_movements(
             document_sides,
         )?;
         movement.source_document_number = source_document_number
+            .map(|column| row[column].trim().to_owned())
+            .filter(|value| !value.is_empty());
+        movement.source_running_balance = source_running_balance
             .map(|column| row[column].trim().to_owned())
             .filter(|value| !value.is_empty());
         if rows.contains_key(&key) {
@@ -1248,17 +1265,20 @@ fn write_movements(
     let include_source_document_number = movements
         .values()
         .any(|(movement, _)| movement.source_document_number.is_some());
+    let include_source_running_balance = movements
+        .values()
+        .any(|(movement, _)| movement.source_running_balance.is_some());
+    let mut headers = MOVEMENT_HEADERS.to_vec();
     if include_source_document_number {
-        writer.write_record(
-            MOVEMENT_HEADERS
-                .into_iter()
-                .chain([SOURCE_DOCUMENT_NUMBER_HEADER]),
-        )?;
-    } else {
-        writer.write_record(MOVEMENT_HEADERS)?;
+        headers.push(SOURCE_DOCUMENT_NUMBER_HEADER);
     }
+    if include_source_running_balance {
+        headers.push(SOURCE_RUNNING_BALANCE_HEADER);
+    }
+    writer.write_record(&headers)?;
     for (_, (movement, _)) in movements {
-        let fields = [
+        let amount = money(movement.amount);
+        let mut fields = vec![
             movement.bank.as_str(),
             movement.statement.as_str(),
             movement.item.as_str(),
@@ -1266,18 +1286,16 @@ fn write_movements(
             movement.reference.as_str(),
             movement.document_type.as_str(),
             movement.document_number.as_str(),
-            &money(movement.amount),
+            amount.as_str(),
             movement.situation.as_str(),
         ];
         if include_source_document_number {
-            writer.write_record(
-                fields
-                    .into_iter()
-                    .chain([movement.source_document_number.as_deref().unwrap_or("")]),
-            )?;
-        } else {
-            writer.write_record(fields)?;
+            fields.push(movement.source_document_number.as_deref().unwrap_or(""));
         }
+        if include_source_running_balance {
+            fields.push(movement.source_running_balance.as_deref().unwrap_or(""));
+        }
+        writer.write_record(&fields)?;
     }
     writer.flush()?;
     Ok(())
@@ -1358,6 +1376,7 @@ pub fn modificar_movimiento(
     let preserve_source_document_number = previous.document_type == input.document_type
         && previous.document_number == input.document_number;
     let source_document_number = previous.source_document_number.clone();
+    let source_running_balance = previous.source_running_balance.clone();
     let fields = [
         input.bank.as_str(),
         input.statement.as_str(),
@@ -1373,6 +1392,7 @@ pub fn modificar_movimiento(
     if preserve_source_document_number {
         movement.source_document_number = source_document_number;
     }
+    movement.source_running_balance = source_running_balance;
     movements.rows.insert(updated_key, (movement, side));
     write_movements(&movements.rows, out)
 }
