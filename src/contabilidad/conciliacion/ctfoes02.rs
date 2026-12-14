@@ -1,4 +1,4 @@
-use super::estados_cuenta::{self, ImportedMovement};
+use super::estados_cuenta::{self, ImportedMovement, StatementInput};
 use crate::{
     contabilidad::{comprobantes::valid_date, cuentas_bancos, tipos_documento},
     vouchers::{cents, money},
@@ -6,7 +6,6 @@ use crate::{
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
-    io::Write,
     path::Path,
 };
 
@@ -40,10 +39,10 @@ impl SourceMovement {
             reference: self.reference.clone(),
             document_type: self.document_type.clone(),
             document_number: self.document_number.clone(),
-            amount: money(if self.charge > 0 {
-                self.charge
-            } else {
+            amount: money(if self.credit > 0 {
                 self.credit
+            } else {
+                self.charge
             }),
         }
     }
@@ -57,9 +56,11 @@ pub fn importar(
     bank: &str,
     statement: &str,
     source_account_number: &str,
+    opening_balance: &str,
     source_path: &Path,
+    statements_out: &Path,
+    movements_out: &Path,
     consolidate_itf: bool,
-    out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let accounts = cuentas_bancos::load_report_accounts(bank_accounts_path)?;
     let account = accounts
@@ -75,16 +76,50 @@ pub fn importar(
 
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
     let movements = read_source(source_path, &document_sides, consolidate_itf)?;
-    let imported = consolidate(movements, consolidate_itf)?;
-    estados_cuenta::agregar_movimientos_importados(
+    let consolidated = consolidate(movements, consolidate_itf)?;
+    let start_date = consolidated
+        .iter()
+        .map(|movement| movement.date.as_str())
+        .min()
+        .ok_or("statement import has no movements")?;
+    let end_date = consolidated
+        .iter()
+        .map(|movement| movement.date.as_str())
+        .max()
+        .ok_or("statement import has no movements")?;
+    let mut charges = 0i128;
+    let mut credits = 0i128;
+    for movement in &consolidated {
+        if movement.reference.is_empty() {
+            continue;
+        }
+        charges = charges
+            .checked_add(movement.charge)
+            .ok_or("statement charge total overflow")?;
+        credits = credits
+            .checked_add(movement.credit)
+            .ok_or("statement credit total overflow")?;
+    }
+    let statement_input = StatementInput {
+        bank: bank.to_owned(),
+        number: statement.to_owned(),
+        start_date: start_date.to_owned(),
+        end_date: end_date.to_owned(),
+        balance_date: end_date.to_owned(),
+        charges: Some(money(charges)),
+        credits: Some(money(credits)),
+        opening_balance: Some(opening_balance.to_owned()),
+    };
+    let imported: Vec<_> = consolidated.iter().map(SourceMovement::imported).collect();
+    estados_cuenta::registrar_importacion_sql(
         bank_accounts_path,
         document_types_path,
         statements_path,
         movements_path,
-        bank,
-        statement,
+        &statement_input,
         &imported,
-        out,
+        statements_out,
+        movements_out,
     )
 }
 
@@ -177,15 +212,21 @@ fn read_source(
                 );
             }
         };
+        let itf_key_value = itf_key.map_or("", |column| field(&record, column).trim());
+        if consolidate_itf && consolidate_value && itf_key.is_none() {
+            return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
+        }
+        if consolidate_itf && consolidate_value && itf_key_value.is_empty() {
+            return Err(format!(
+                "row {row_number}: itf_key cannot be empty when consolidating ITF rows"
+            )
+            .into());
+        }
         if consolidate_itf && consolidate_value && document_type_value == "CH" {
             return Err(format!(
                 "row {row_number}: ITF consolidation of cheque rows is not supported"
             )
             .into());
-        }
-        let itf_key_value = itf_key.map_or("", |column| field(&record, column).trim());
-        if consolidate_itf && consolidate_value && itf_key.is_none() {
-            return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
         }
         movements.push(SourceMovement {
             row_number,
@@ -250,7 +291,7 @@ fn parse_amount(value: &str, row: usize, name: &str) -> Result<i128, Box<dyn Err
 fn consolidate(
     movements: Vec<SourceMovement>,
     enabled: bool,
-) -> Result<Vec<ImportedMovement>, Box<dyn Error>> {
+) -> Result<Vec<SourceMovement>, Box<dyn Error>> {
     let mut output = Vec::<SourceMovement>::new();
     let mut groups = BTreeMap::<(String, String), usize>::new();
     for movement in movements {
@@ -286,5 +327,15 @@ fn consolidate(
         }
     }
     output.sort_by_key(|movement| movement.order);
-    Ok(output.iter().map(SourceMovement::imported).collect())
+    if let Some(movement) = output
+        .iter()
+        .find(|movement| movement.charge > 0 && movement.credit > 0)
+    {
+        return Err(format!(
+            "ITF group {} / {} combines charges and credits and cannot be represented by one statement movement",
+            movement.itf_key, movement.document_type
+        )
+        .into());
+    }
+    Ok(output)
 }
