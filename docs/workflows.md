@@ -7415,6 +7415,29 @@ with hyphens. It does not add an extension. It returns an empty name when no
 CPCARX row or Table 06 match exists. The SQL query has no row order, so the
 command rejects voucher rows that produce different names.
 
+Import a missing XML or PDF association and stage its attachment rows:
+
+```sh
+contable ctmovi02 adjuntos importar-archivo PDF CTCOMC.csv CTCOMD.csv \
+  CTTABL.csv CPCARX.csv UTFREC.csv UTIMAV.csv 01 000001 2025 ADMIN \
+  "2025-01-31 14:30:00" 20123456789-01-F001-000123.PDF \
+  CPCARX_OUT.csv UTFREC_OUT.csv UTIMAV_OUT.csv
+```
+
+The filename follows `<annex>-<SUNAT-type>-<document-number>.<XML|PDF>`.
+The command reads the two-digit type and document number, stages a CPCARX row
+through the same projection as `ctmovi09 crear-cartera`, then stages the
+UTFREC BLOB and UTIMAV record. It accepts only non-`XM` vouchers without an
+existing non-null BLOB of that type. Use `agregar-utfrec` for an existing
+association. The CTCOMC projection also needs `CORIG` alongside the fields
+listed for `ctmovi09 crear-cartera`. Use the active exercise year for the
+CPCARX `CP_DFECCOM` match. The source table projections follow the schemas
+documented for [CPCARX creation](#create-a-cpcarx-document-association) and
+[`agregar-utfrec`](#list-voucher-status-and-details). All three outputs must be
+new paths. If attachment validation fails after CPCARX creation, the valid
+`CPCARX_OUT.csv` remains available to inspect or reuse. SQL transaction timing,
+legacy file viewing, and populated SQL comparison remain unverified.
+
 `ctmovi02 adjuntos agregar-utfrec` adds one file to a uniquely matched existing
 CPCARX document. It writes replacement UTFREC and UTIMAV CSVs, keeps the input
 files unchanged, and takes the SQL user, attachment name, and creation time as

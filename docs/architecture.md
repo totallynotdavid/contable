@@ -61,7 +61,10 @@ catalog. Its `consulta-sql` path reads raw CTCOMC, CTTABL, CPCARX, and UTFREC
 CSV projections and emits the recovered SQL column order, subjournal filter,
 date/status filters, and XML/PDF join combinations. Its
 [`sql.rs`](../src/contabilidad/ctmovi02/sql.rs) module owns that projection;
-SQL collation and SQL NULL encoding remain unverified.
+SQL collation and SQL NULL encoding remain unverified. Its
+`adjuntos importar-archivo` path derives the SUNAT type and document number
+from the selected file name, then composes the CPCARX, UTFREC, and UTIMAV CSV
+projections through the shared CTMOVI09 and UTFREC workflows.
 Its `detalle` command selects one voucher and validates
 its status, balance, and finalized hash through the shared path. It then emits
 the stored journal rows with voucher metadata. Per-line conversion fields pass
