@@ -1466,12 +1466,15 @@ month, cost center, and optional annex lower bound. Its Typst report preserves
 the recovered cheque-reference field and labels the workflow obsolete and
 partial. It does not calculate legacy income, expense, or balance columns, and
 its selection and layout have not been compared with a populated CONCAR result.
+[ctcost12.rs](../src/contabilidad/ctcost12.rs) groups selected-month class-6 to
+class-9 destination rows by source and destination account, then
+emits debit, credit, net, source subtotal, and grand total rows for MN or US.
+Fixed-destination rows retain `automatic_source_account` provenance;
+[ctmovi32.rs](../src/contabilidad/ctmovi32.rs) preserves imported `DCTAORI` as
+`legacy_dctaori`. Exact eligibility, ordering, and printed parity remain
+unverified. The separate
 [cuentas_origen_destino.rs](../src/contabilidad/cuentas_origen_destino.rs)
-lists each class-6 account's configured debit and credit destination from the
-chart, and [cuentas-origen-destino.typ](../reports/cuentas-origen-destino.typ)
-renders the mapping. Deleted chart rows are excluded from source and destination
-account validation. Transfer-table destinations and monetary results remain
-partial.
+workpaper lists configured destinations without calculating movement amounts.
 [transferencias.rs](../src/contabilidad/transferencias.rs) imports exported
 `CTRUTR` rows, preserves the optional `TT_COSDIS` value in native CSV, owns
 transfer-table CSV maintenance, validates center and account references, and
