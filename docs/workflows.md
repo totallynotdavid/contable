@@ -6516,26 +6516,48 @@ hashes are checked before import. All output paths must be new and distinct
 from every input. The recovered key replacement behavior is implemented, but
 exact legacy data and output parity remain unverified.
 
-## Prepare a mass-purchase CSV
+## Import mass purchases
 
-Export the CSV header, then validate a batch:
+Prepare the recovered purchase sheet and export the company catalogs:
 
 ```sh
 contable ctmovi61 plantilla > compras.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
+contable import-accounts CTPLAN.csv > accounts.csv
 contable ctmovi61 validar compras.csv > validacion-compras.csv
+contable ctmovi61 preparar compras.csv general-tables.csv accounts.csv \
+  > asientos-compras.csv
 ```
 
-The CSV has the 36 columns recovered from the CTMOVI61 purchase sheet. The
-preflight accepts up to 2,000 voucher rows. It checks the column order, unique
-subjournal/voucher keys, month-prefixed voucher numbers, dates, identity types,
-currencies, nonnegative amounts with at most two decimals, purchase totals,
-detracción fields, conversion settings, and IGV rate. Its report has one row
-per input row with `source_row`, `subjournal`, `voucher`, `status`, and
-`errors`. Invalid batches still write the full report and exit with a
-nonzero status.
+The sheet has 35 columns and accepts up to 20,000 purchase rows per block.
+`validar` checks the header, duplicate voucher keys, month-prefixed voucher
+numbers, dates, identity types, currencies, nonnegative amounts, purchase
+totals, detracción fields, conversion settings, and IGV rate. It writes one row
+per source row with `source_row`, `subjournal`, `voucher`, `status`, and
+`errors`. `preparar` also checks Table 53, Table 59, Tables 02, 03, 05, 06, and
+28 against the chart and general-table catalog. It expands each purchase into
+payable, tax, detracción, cost, and expense lines in the shared voucher-import
+format. A blank due or payment date defaults to the voucher date. It preserves
+fixed-width Table 53 descriptions when reading account and flag positions.
 
-This path does not look up company tables or accounts and does not create
-accounting journal entries. It remains a partial CTMOVI61 port.
+Register and finalize the batch into new journal and state files:
+
+```sh
+contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-compras.csv states-compras.csv > import-compras.csv
+```
+
+`registrar` validates generated vouchers through the shared CSV importer,
+checks existing journal keys and open periods, writes new journal and state
+files, and finalizes each purchase with the native voucher checks and hash.
+Pass `-` for unused optional catalogs. M and V conversion needs a rate CSV; C
+conversion uses the row's custom rate.
+
+Modified-document references for types 07 and 08 still need CTDOCF storage and
+are rejected by `preparar`. Populated SQL results have not been compared, so
+conversion, posting, and numbering parity remain partial.
 
 ## Prepare a mass-sales CSV
 

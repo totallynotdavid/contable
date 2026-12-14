@@ -857,13 +857,16 @@ explicit exercise year, and preserves P/F status; F vouchers pass the native
 finalization checks and receive a native hash. It preserves raw CORIG, CFORM,
 CTIPCOM, and non-extorned CEXTOR values in `legacy_*` journal columns without
 assigning behavior to them. Extorned input records remain unsupported. The
-[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports the recovered
-mass-purchase columns as CSV and checks input shape, row count, voucher keys,
-dates, identifiers, and monetary totals. It does not yet derive or register the
-purchase posting lines. [ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports
-the recovered mass-sales columns and checks their row shape, voucher keys,
-dates, identifiers, amount totals, and conversion and reference fields. It does
-not yet expand a sales row into receivable, revenue, and tax journal lines. The
+[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports and validates the
+35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
+payable, tax, detracción, cost, and expense lines, then sends those lines
+through the shared CSV voucher importer. The importer validates periods and
+catalogs, writes new journal and state files, and finalizes the generated
+vouchers. Modified-document references still need CTDOCF storage.
+[ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports the recovered mass-sales
+columns and checks their row shape, voucher keys, dates, identifiers, amount
+totals, and conversion and reference fields. It does not yet expand a sales row
+into receivable, revenue, and tax journal lines. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and
