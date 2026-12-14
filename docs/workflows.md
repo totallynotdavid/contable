@@ -15,7 +15,7 @@ columns configure `requires_cost_center`
 `cost_format`, `alternate_income_expenses_format`, `alternate_costs_format`,
 `alternate_balance_sheet_format`, `alternate_income_function_format`,
 `alternate_income_nature_format`, `requires_payment_method`,
-`goods_services_type`, and `tax_rate_type`. The reference switches, bank
+`goods_services_type`, `income_expense_type`, and `tax_rate_type`. The reference switches, bank
 reconciliation, area, inflation adjustment, and payment-method requirement use
 `S` or `N`; tax rate type is `1` or `2`; balance level is `1`, `2`, or `3`;
 currency is `MN` or `US`. Use an empty value for an unset field. Missing
@@ -41,7 +41,7 @@ maps `PVCENCOS` to `requires_cost_center`, `PVREGCTA` to `registration_mode`,
 `debit_destination` and `credit_destination`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
 `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
 `PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, `PFOR02`,
-`PFOR03`, `PFOR04`, `PFOR05`, `PTASA`, `PVMEDPAG`, and `PESTADO` to native
+`PFOR03`, `PFOR04`, `PFOR05`, `PINGEGR`, `PTASA`, `PVMEDPAG`, and `PESTADO` to native
 columns. `PESTADO` maps to `status`; blank legacy values stay blank.
 Legacy `PTASA=0` means no tax rate and imports as a blank `tax_rate_type`.
 `PFOR03`–`PFOR05` map to alternate balance, income-by-function, and
@@ -9939,6 +9939,44 @@ This is a partial port of the SQL distribution's Reporte Mayor con Centro de
 Costos. The opening balance is reconstructed from current-year journal rows;
 comparison with CONCAR's monthly SQL accumulators and exact report layout
 remain open.
+
+## Emit the CTDOCU30 account analysis
+
+CTDOCU30 filters journal details by an inclusive date range and can group by
+primary annex, cost center, or income type. It emits either detail rows
+(`datos`) or signed totals by the selected grouping (`resumen`). The output
+keeps MN and US amounts separately: debit is negative and credit is positive,
+matching the recovered SQL query. It reads `mn_amount` and `us_amount` when
+present; otherwise it places `amount` in the currency named by `currency`. The
+general-table catalog supplies labels from Tables 05, 06, 26,
+and 71; the annex catalog supplies primary and reference-annex labels.
+
+```sh
+contable tablas importar CTG.csv - > general-tables.csv
+contable anexos importar CAN.csv annex-types.csv > annexes.csv
+contable ctdocu30 journal.csv states.csv accounts.csv general-tables.csv \
+  annexes.csv 2025-01-01 2025-12-31 anexo datos principal \
+  --cuentas 60 - --anexo P 000001 009999 > ctdocu30.csv
+typst compile --input data=ctdocu30.csv \
+  reports/ctdocu30.typ ctdocu30.pdf
+```
+
+Use `-` for either catalog when its labels are unavailable. The account CSV can
+carry `income_expense_type` and `alternate_income_expenses_format` from the
+chart. `--incluir-sin-anexo` includes blank primary annexes for an annex-grouped
+query. `--anexo-referencia TYPE START END`, `--centros START END`,
+`--areas START END`, `--tipo-ingreso CODE|-`, and
+`--formato-ingreso START END` add the recovered reference-annex, cost-center,
+area, income-type, and Table 71 format filters. Use `-` for an open bound.
+Choose `centro-costo` or `tipo-ingreso` as the grouping argument to produce
+those views. The glosa argument selects `principal`, `movimientos`, or `ambas`;
+the CSV keeps both fields and the Typst report follows that selection.
+
+The recovered SQL query joins detail and voucher headers without a status
+predicate, so the port does not silently exclude pending rows or claim a
+finalized-hash check. Voucher status is included in the CSV. SQL table field
+mapping, the report's hierarchical layout, and comparison with populated SQL
+results remain open.
 
 ## Emit the CTMAYO02 Libro Mayor
 

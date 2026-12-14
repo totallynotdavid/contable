@@ -346,7 +346,8 @@ reference currency, cost-center and area requirements, inflation-adjustment
 flags, primary and alternate report formats, manual or automatic registration,
 payment-method and tax-rate settings, account status, and fixed debit and credit
 destinations. It maps the corresponding `CPL` fields to native columns,
-including `PESTADO`. The `configurar-estado` command maintains `A` and `V`; new
+including `PESTADO` and the `PINGEGR` income/expense class used by the SQL
+CTDOCU30 grouping. The `configurar-estado` command maintains `A` and `V`; new
 voucher lines reject annulled accounts while historical rows remain readable.
 Unmapped fields keep a `legacy_*` prefix. The `PVAREA` flag is shared by area
 and result-account cost workflows. `load_active_account_names` provides report
@@ -1849,6 +1850,12 @@ amounts for one currency and date range. Recovered CTDOCU26 code uses a
 secondary date field and does not establish the project key, status selection,
 balance formula, or grouping; its
 [Typst report](../reports/ctdocu26.typ) marks these choices partial.
+[ctdocu30.rs](../src/contabilidad/ctdocu30.rs) ports the SQL build's account
+analysis query to CSV and Typst. It preserves signed MN and US values, supports
+annex, cost-center, and income-type grouping, and applies the recovered date,
+account, annex, reference-annex, area, and income-format filters. The query
+does not filter voucher status; the workpaper carries status for review. Its
+SQL-to-CSV field mapping and printed grouping layout remain partial.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
