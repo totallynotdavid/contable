@@ -1450,15 +1450,43 @@ fn emitir_ctmayo02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let references = args.iter().position(|argument| argument == "--references");
-    if references.is_some_and(|index| index != 12) {
-        return Err("--references must follow the CTMAYO40 selection".into());
-    }
-    if references.is_none() && args.len() != 12 {
-        return Err("extra reference arguments require --references".into());
-    }
-    if references.is_some_and(|index| args.len() != index + 3) {
-        return Err("--references needs annex and document type CSV paths".into());
+    let mut annexes = None;
+    let mut document_types = None;
+    let mut balances = None;
+    let mut references_seen = false;
+    let mut balances_seen = false;
+    let mut index = 12;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--references" if !references_seen && index + 2 < args.len() => {
+                annexes = optional_path(args, index + 1);
+                document_types = optional_path(args, index + 2);
+                references_seen = true;
+                index += 3;
+            }
+            "--balances" if !balances_seen && index + 1 < args.len() => {
+                if args[index + 1] == "-" {
+                    return Err("--balances needs a CTBALH CSV path".into());
+                }
+                balances = Some(Path::new(&args[index + 1]));
+                balances_seen = true;
+                index += 2;
+            }
+            "--references" => {
+                return Err(
+                    "--references needs annex and document type CSV paths and may appear once"
+                        .into(),
+                );
+            }
+            "--balances" => {
+                return Err("--balances needs a CTBALH CSV path and may appear once".into());
+            }
+            _ => {
+                return Err(
+                    format!("unknown CTMAYO40 option {}", args[index].to_string_lossy()).into(),
+                );
+            }
+        }
     }
     contabilidad::ctmayo40::emitir(
         Path::new(&args[2]),
@@ -1466,8 +1494,9 @@ fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
-        references.and_then(|index| optional_path(args, index + 1)),
-        references.and_then(|index| optional_path(args, index + 2)),
+        annexes,
+        document_types,
+        balances,
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         &args[9].to_string_lossy(),
@@ -11687,7 +11716,7 @@ fn main() {
         emitir_ctcost07(&args)
     } else if matches!(args.len(), 10 | 14) && args[1] == "ctmayo02" {
         emitir_ctmayo02(&args)
-    } else if matches!(args.len(), 12 | 15) && args[1] == "ctmayo40" {
+    } else if (12..=17).contains(&args.len()) && args[1] == "ctmayo40" {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {
         emitir_ctdocu30(&args)
@@ -12759,7 +12788,7 @@ fn main() {
             "       contable ctmayo02 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N [--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
-            "       contable ctmayo40 JOURNAL ACCOUNTS STATES COST_CENTERS SUBJOURNALS YYYY-MM_START YYYY-MM_END ACCOUNT_START ACCOUNT_END principal|movimientos [--references ANNEXES|- DOCUMENT_TYPES|-]"
+            "       contable ctmayo40 JOURNAL ACCOUNTS STATES COST_CENTERS SUBJOURNALS YYYY-MM_START YYYY-MM_END ACCOUNT_START ACCOUNT_END principal|movimientos [--balances CTBALH.csv] [--references ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable ctdocu30 JOURNAL STATES ACCOUNTS GENERAL_TABLES|- ANNEXES|- YYYY-MM-DD_START YYYY-MM-DD_END anexo|centro-costo|tipo-ingreso datos|resumen principal|movimientos|ambas [--cuentas START END] [--anexo TYPE START END] [--incluir-sin-anexo] [--anexo-referencia TYPE START END] [--centros START END] [--areas START END] [--tipo-ingreso CODE|-] [--formato-ingreso START END]"
