@@ -7164,7 +7164,7 @@ const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar 
 const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | aplicar-equivalencias CONCEPTS CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
-const CTPRXM_USAGE: &str = "contable ctprxm validar";
+const CTPRXM_USAGE: &str = "contable ctprxm plantilla | listar SETTINGS.csv [RUC] | guardar SETTINGS.csv|- OUTPUT.csv RUC SOL_USER_ENV SOL_PASSWORD_ENV CLIENT_ID_ENV CLIENT_SECRET_ENV API_URL|- TOKEN_URL|- USER | validar [SETTINGS.csv RUC]";
 const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
 const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
@@ -8810,6 +8810,35 @@ fn main() {
             &args[7].to_string_lossy(),
             &args[8].to_string_lossy(),
             &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 3 && args[1] == "ctprxm" && args[2] == "plantilla" {
+        contabilidad::ctprxm::plantilla(io::stdout().lock())
+    } else if (args.len() == 4 || args.len() == 5) && args[1] == "ctprxm" && args[2] == "listar" {
+        contabilidad::ctprxm::listar(
+            Path::new(&args[3]),
+            args.get(4)
+                .map(|value| value.to_string_lossy().into_owned()),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 13 && args[1] == "ctprxm" && args[2] == "guardar" {
+        contabilidad::ctprxm::guardar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "ctprxm" && args[2] == "validar" {
+        contabilidad::ctprxm::validar_settings(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "ctprxm" && args[2] == "validar" {
