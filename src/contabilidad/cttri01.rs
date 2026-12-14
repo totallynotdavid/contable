@@ -9,7 +9,9 @@ use std::{
 };
 use time::{Date, Month, Time};
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS";
+pub mod ventas;
+
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -70,6 +72,20 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 &text(5),
                 &text(6),
                 &text(7),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("ventas")
+            if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 11 =>
+        {
+            ventas::calcular(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
                 std::io::stdout().lock(),
             )
         }

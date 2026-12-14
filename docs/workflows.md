@@ -10128,10 +10128,26 @@ optional `UT0030.csv` aliases through `TU_ALIAS` to display `TU_NOMUSU`; pass
 `-` when user names are unavailable. Redirect a close operation to a new file
 so the input remains intact.
 
-This is a partial CTTRI01 port. It does not calculate tax casillas from the
-purchase and sales registers, maintain custom casilla formulas, or replace the
-legacy Excel output. Those rules and comparison with populated SQL results
-remain open.
+Calculate the sales stage from SQL table exports:
+
+```sh
+contable cttri01 ventas calcular 202503 CTVENT.csv CTDOCF.csv CTTABL.csv \
+  CTLQFC.csv CTLQFD.csv CTCOMD.csv > CTTRI01-sales.csv
+```
+
+`CTVENT.csv` is the selected month's `CT{company}VENTYYMM` export. `CTDOCF`
+supplies referenced-document dates; pass `-` when that table is unavailable.
+The command maps sales rows into the legacy `CTLQID` columns and calculates
+sales casillas 100, 200, 202, 105, 106, 127, and 109 plus the recovered IGV
+totals. It reads IGV rates from Table 56, the fallback rate from Table 93, and
+formula definitions from `CTLQFC`/`CTLQFD` with journal detail from `CTCOMD`.
+Formula account and subjournal filters accept exact values or an `X` suffix for
+a prefix, as recovered from the SQL formula query.
+
+This remains a partial CTTRI01 port. Purchase, rental, perception, retention,
+debt, and custom casilla editing stages remain unported. The output is the sales
+stage only, not a complete monthly declaration. Legacy Excel output and
+comparison with populated SQL results also remain open.
 
 ## Emit the CTBALC01 balance consultation
 
