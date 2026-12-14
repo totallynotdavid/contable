@@ -1,6 +1,16 @@
+use super::{
+    comprobantes::carga_csv::{self, Numbering, Outputs, Sources},
+    plan_de_cuentas,
+};
 use crate::vouchers::cents;
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
-use std::{collections::HashSet, error::Error, io::Write, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 use time::{Date, format_description::parse_borrowed};
 
 const HEADERS: [&str; 31] = [
@@ -56,46 +66,15 @@ pub fn plantilla(out: impl Write) -> Result<(), Box<dyn Error>> {
 }
 
 pub fn validar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
-    let mut reader = ReaderBuilder::new()
-        .trim(Trim::All)
-        .flexible(false)
-        .from_path(path)?;
-    let headers = reader.headers()?.clone();
-    if headers.len() != HEADERS.len()
-        || headers
-            .iter()
-            .zip(HEADERS)
-            .any(|(actual, expected)| actual != expected)
-    {
-        return Err("CTMOVI62 CSV header must match `contable ctmovi62 plantilla`".into());
-    }
-
-    let rows = reader
-        .records()
-        .take(10_001)
-        .collect::<Result<Vec<_>, _>>()?;
-    if rows.is_empty() {
-        return Err("CTMOVI62 CSV has no sales rows".into());
-    }
-    if rows.len() > 10_000 {
-        return Err("CTMOVI62 accepts at most 10000 sales vouchers per block".into());
-    }
-
-    let mut seen = HashSet::new();
+    let rows = read_sales(path)?;
+    let errors_by_row = validate_sales(&rows);
     let mut invalid_rows = 0;
     let mut writer = Writer::from_writer(out);
     writer.write_record(["source_row", "subjournal", "voucher", "status", "errors"])?;
-    for (index, row) in rows.iter().enumerate() {
+    for (index, (row, errors)) in rows.iter().zip(errors_by_row).enumerate() {
         let source_row = index + 2;
         let subjournal = cell(row, 0);
         let voucher = cell(row, 1);
-        let mut errors = validate_row(row);
-        if !subjournal.is_empty()
-            && !voucher.is_empty()
-            && !seen.insert((subjournal.to_owned(), voucher.to_owned()))
-        {
-            errors.push("duplicate subjournal and voucher in CSV".to_owned());
-        }
         let status = if errors.is_empty() {
             "preflight_valid"
         } else {
@@ -115,6 +94,120 @@ pub fn validar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
         return Err(format!("CTMOVI62 found {invalid_rows} invalid sales row(s)").into());
     }
     Ok(())
+}
+
+pub fn preparar(
+    path: &Path,
+    general_tables_path: &Path,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar_entrada(path, general_tables_path, accounts_path)?;
+    out.write_all(&prepared.input)?;
+    Ok(())
+}
+
+pub fn registrar(
+    sources: Sources<'_>,
+    outputs: Outputs<'_>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
+    carga_csv::importar_desde_entrada(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &[],
+        &prepared.vouchers,
+        outputs,
+        out,
+    )
+}
+
+struct PreparedSales {
+    input: Vec<u8>,
+    vouchers: Vec<(String, String)>,
+}
+
+fn read_sales(path: &Path) -> Result<Vec<StringRecord>, Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new()
+        .trim(Trim::All)
+        .flexible(false)
+        .from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.len() != HEADERS.len()
+        || headers
+            .iter()
+            .zip(HEADERS)
+            .any(|(actual, expected)| actual != expected)
+    {
+        return Err("CTMOVI62 CSV header must match `contable ctmovi62 plantilla`".into());
+    }
+    let rows = reader
+        .records()
+        .take(10_001)
+        .collect::<Result<Vec<_>, _>>()?;
+    if rows.is_empty() {
+        return Err("CTMOVI62 CSV has no sales rows".into());
+    }
+    if rows.len() > 10_000 {
+        return Err("CTMOVI62 accepts at most 10000 sales vouchers per block".into());
+    }
+    Ok(rows)
+}
+
+fn validate_sales(rows: &[StringRecord]) -> Vec<Vec<String>> {
+    let mut seen = HashSet::new();
+    rows.iter()
+        .map(|row| {
+            let mut errors = validate_row(row);
+            let subjournal = cell(row, 0);
+            let voucher = cell(row, 1);
+            if !subjournal.is_empty()
+                && !voucher.is_empty()
+                && !seen.insert((subjournal.to_owned(), voucher.to_owned()))
+            {
+                errors.push("duplicate subjournal and voucher in CSV".to_owned());
+            }
+            errors
+        })
+        .collect()
+}
+
+fn preparar_entrada(
+    path: &Path,
+    general_tables_path: &Path,
+    accounts_path: &Path,
+) -> Result<PreparedSales, Box<dyn Error>> {
+    let sales = read_sales(path)?;
+    let row_errors = validate_sales(&sales);
+    let tables = TableCatalog::read(general_tables_path)?;
+    let account_data = fs::read(accounts_path)?;
+    let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
+    let config = SalesConfig::load(&tables)?;
+    let mut prepared = Writer::from_writer(Vec::new());
+    prepared.write_record(carga_csv::INPUT_HEADERS)?;
+    for (index, sale) in sales.iter().enumerate() {
+        let source_row = index + 2;
+        if !row_errors[index].is_empty() {
+            return Err(format!(
+                "CTMOVI62 row {source_row}: {}",
+                row_errors[index].join("; ")
+            )
+            .into());
+        }
+        config.validate_sale(sale, source_row, &tables, &accounts)?;
+        write_voucher_rows(&mut prepared, sale, source_row, &config, &accounts, &tables)?;
+    }
+    prepared.flush()?;
+    let vouchers = sales
+        .iter()
+        .map(|sale| (cell(sale, 0).to_owned(), cell(sale, 1).to_owned()))
+        .collect();
+    Ok(PreparedSales {
+        input: prepared.into_inner()?,
+        vouchers,
+    })
 }
 
 fn validate_row(row: &StringRecord) -> Vec<String> {
@@ -189,6 +282,9 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
     }
     if legacy_len(cell(row, 7)) > 20 {
         errors.push("Número de documento must be at most 20 characters".to_owned());
+    }
+    if legacy_len(&format!("{}-{}", cell(row, 6), cell(row, 7))) > 20 {
+        errors.push("document series and number exceed 20 characters".to_owned());
     }
     let identity_type = cell(row, 8);
     let identity_number = cell(row, 9);
@@ -276,16 +372,8 @@ fn validate_references(row: &StringRecord, errors: &mut Vec<String>) {
         .iter()
         .filter(|index| !cell(row, **index).is_empty())
         .count();
-    let document_type = cell(row, 5);
-    if matches!(document_type, "07" | "08") && present != indexes.len() {
-        errors.push(
-            "document types 07 and 08 require all modified-document reference fields".to_owned(),
-        );
-    } else if !matches!(document_type, "07" | "08") && present != 0 {
-        errors.push(
-            "modified-document references are only accepted for document types 07 and 08"
-                .to_owned(),
-        );
+    if present != 0 && present != indexes.len() {
+        errors.push("modified-document references require all four reference fields".to_owned());
     }
     validate_date(
         row,
@@ -377,4 +465,774 @@ fn legacy_len(value: &str) -> usize {
 
 fn cell(row: &StringRecord, index: usize) -> &str {
     row.get(index).unwrap_or_default().trim()
+}
+
+struct TableEntry {
+    table: String,
+    code: String,
+    description: String,
+}
+
+struct TableCatalog {
+    entries: Vec<TableEntry>,
+    by_key: HashMap<(String, String), usize>,
+}
+
+impl TableCatalog {
+    fn read(path: &Path) -> Result<Self, Box<dyn Error>> {
+        let mut reader = ReaderBuilder::new().from_path(path)?;
+        let headers = reader.headers()?.clone();
+        if headers.iter().ne(["table", "code", "name"]) {
+            return Err(
+                "general-table CSV must use table,code,name from `tablas-generales emitir`".into(),
+            );
+        }
+        let mut entries = Vec::new();
+        let mut by_key = HashMap::new();
+        for (index, record) in reader.records().enumerate() {
+            let record = record?;
+            if record.len() != 3 {
+                return Err(format!(
+                    "general-table row {} has the wrong number of columns",
+                    index + 2
+                )
+                .into());
+            }
+            let table = record[0].trim().to_owned();
+            let code = record[1].trim_end().to_owned();
+            if table.is_empty() || code.is_empty() {
+                continue;
+            }
+            let key = (table.clone(), code.clone());
+            if by_key.contains_key(&key) {
+                return Err(format!("duplicate Table {table} code {code}").into());
+            }
+            by_key.insert(key, entries.len());
+            entries.push(TableEntry {
+                table,
+                code,
+                description: record[2].trim_end().to_owned(),
+            });
+        }
+        Ok(Self { entries, by_key })
+    }
+
+    fn get(&self, table: &str, code: &str) -> Option<&str> {
+        self.by_key
+            .get(&(table.to_owned(), code.to_owned()))
+            .map(|index| self.entries[*index].description.as_str())
+    }
+
+    fn contains(&self, table: &str, code: &str) -> bool {
+        self.by_key
+            .contains_key(&(table.to_owned(), code.to_owned()))
+    }
+
+    fn entries(&self, table: &str) -> impl Iterator<Item = &TableEntry> {
+        self.entries
+            .iter()
+            .filter(move |entry| entry.table == table)
+    }
+}
+
+struct SalesConfig {
+    receivable_mn: Option<String>,
+    receivable_us: Option<String>,
+    taxable_base: Option<String>,
+    export: Option<String>,
+    exempt: Option<String>,
+    igv: Option<String>,
+    isc: Option<String>,
+    icbper: Option<String>,
+    other_tax: Option<String>,
+    voided_customer: Option<String>,
+}
+
+impl SalesConfig {
+    fn load(tables: &TableCatalog) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
+            receivable_mn: configured_account(tables, "VEN01"),
+            receivable_us: configured_account(tables, "VEN02"),
+            taxable_base: configured_account(tables, "VEN03"),
+            export: account_by_sales_type(tables, "E"),
+            exempt: account_by_sales_type(tables, "X"),
+            igv: first_prefixed_account(tables, "IGV"),
+            isc: first_prefixed_account(tables, "ISC"),
+            icbper: first_prefixed_account(tables, "ICB"),
+            other_tax: first_prefixed_account(tables, "OTR"),
+            voided_customer: tables
+                .get("56", "XANUL")
+                .map(|description| field_chars(description, 0, 12))
+                .filter(|value| !value.is_empty()),
+        })
+    }
+
+    fn validate_sale(
+        &self,
+        row: &StringRecord,
+        source_row: usize,
+        tables: &TableCatalog,
+        accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    ) -> Result<(), Box<dyn Error>> {
+        let subjournal = cell(row, 0);
+        if !tables.contains("02", subjournal) {
+            return Err(
+                format!("row {source_row}: unknown Table 02 subjournal {subjournal}").into(),
+            );
+        }
+        if !tables.entries("56").any(|entry| {
+            entry.code.starts_with("SUB")
+                && field_chars(entry.description.trim(), 0, 4) == subjournal
+        }) {
+            return Err(format!(
+                "row {source_row}: subjournal {subjournal} has no Table 56 sales mapping"
+            )
+            .into());
+        }
+
+        let document_type = cell(row, 5);
+        let document_description = tables.get("06", document_type).ok_or_else(|| {
+            format!("row {source_row}: unknown Table 06 document type {document_type}")
+        })?;
+        let document_config = tables
+            .entries("56")
+            .find(|entry| {
+                entry.code.starts_with("DOC")
+                    && field_chars(&entry.description, 0, 2) == document_type
+            })
+            .ok_or_else(|| {
+                format!(
+                    "row {source_row}: document type {document_type} has no Table 56 sales mapping"
+                )
+            })?;
+        let document_nature = field_chars(&document_config.description, 9, 1);
+        if !matches!(document_nature.as_str(), "D" | "H") {
+            return Err(format!(
+                "row {source_row}: Table 56 document type {document_type} has no D/H nature"
+            )
+            .into());
+        }
+        let sunat_document_type = field_chars(document_description, 58, 2);
+        let reference_fields = (22..=25)
+            .filter(|index| !cell(row, *index).is_empty())
+            .count();
+        if matches!(sunat_document_type.as_str(), "07" | "08") && reference_fields != 4 {
+            return Err(format!(
+                "row {source_row}: SUNAT document type {sunat_document_type} requires all modified-document reference fields"
+            )
+            .into());
+        }
+        if !matches!(sunat_document_type.as_str(), "07" | "08") && reference_fields != 0 {
+            return Err(format!(
+                "row {source_row}: modified-document references are only valid for SUNAT document types 07 and 08"
+            )
+            .into());
+        }
+        if reference_fields > 0 {
+            let reference_type = cell(row, 23);
+            if !tables.contains("06", reference_type)
+                || !tables.entries("56").any(|entry| {
+                    entry.code.starts_with("DOC")
+                        && field_chars(&entry.description, 0, 2) == reference_type
+                })
+            {
+                return Err(format!(
+                    "row {source_row}: referenced document type {reference_type} is not configured in Tables 06 and 56"
+                )
+                .into());
+            }
+            return Err(format!(
+                "row {source_row}: modified-document references need CTDOCF storage, which the CSV journal importer does not yet provide"
+            )
+            .into());
+        }
+
+        let currency = cell(row, 2);
+        if !tables.contains("03", currency) {
+            return Err(format!("row {source_row}: unknown Table 03 currency {currency}").into());
+        }
+        let receivable = match (currency, cell(row, 26)) {
+            ("MN", "") => self.receivable_mn.as_deref().unwrap_or_default(),
+            ("US", "") => self.receivable_us.as_deref().unwrap_or_default(),
+            (_, selected) => selected,
+        };
+        if receivable.is_empty() {
+            return Err(format!(
+                "row {source_row}: no Table 56 receivable account is configured for {currency}"
+            )
+            .into());
+        }
+        if !is_receivable_account(tables, receivable, currency) {
+            return Err(format!(
+                "row {source_row}: receivable account {receivable} is not a Table 56 CTA account for {currency}"
+            )
+            .into());
+        }
+        let receivable_settings =
+            require_posting_account(accounts, receivable, source_row, "receivable")?;
+        if receivable_settings.annex_type.is_empty() {
+            return Err(format!(
+                "row {source_row}: receivable account {receivable} has no customer annex type"
+            )
+            .into());
+        }
+        if !cell(row, 9).is_empty()
+            && cell(row, 30).is_empty()
+            && !receivable_settings.reference_annex_type.is_empty()
+        {
+            return Err(format!(
+                "row {source_row}: receivable account {receivable} requires a reference annex"
+            )
+            .into());
+        }
+        if !cell(row, 30).is_empty() && receivable_settings.reference_annex_type.is_empty() {
+            return Err(format!(
+                "row {source_row}: receivable account {receivable} does not accept a reference annex"
+            )
+            .into());
+        }
+
+        if self
+            .voided_customer
+            .as_deref()
+            .is_some_and(|customer| customer == cell(row, 9))
+        {
+            return Err(format!(
+                "row {source_row}: Table 56 XANUL voided-customer rows do not produce a finalized voucher in the shared importer"
+            )
+            .into());
+        }
+        if amount(row, 19)? == 0 {
+            return Err(format!(
+                "row {source_row}: zero-total sales rows cannot be finalized by the shared voucher importer"
+            )
+            .into());
+        }
+
+        let income_account = if cell(row, 27).is_empty() {
+            self.taxable_base.as_deref().unwrap_or_default()
+        } else {
+            cell(row, 27)
+        };
+        let income_amount = amount(row, 12)? + amount(row, 14)?;
+        if !cell(row, 27).is_empty() && !is_sales_account(tables, income_account) {
+            return Err(format!(
+                "row {source_row}: income account {income_account} is not configured in Table 56 VTA"
+            )
+            .into());
+        }
+        if income_amount > 0 {
+            if income_account.is_empty() {
+                return Err(format!(
+                    "row {source_row}: Table 56 VEN03 has no taxable-base account"
+                )
+                .into());
+            }
+            if !is_sales_account(tables, income_account) {
+                return Err(format!(
+                    "row {source_row}: income account {income_account} is not configured in Table 56 VTA"
+                )
+                .into());
+            }
+            require_posting_account(accounts, income_account, source_row, "income")?;
+            if amount(row, 14)? > 0
+                && !cell(row, 27).is_empty()
+                && sales_account_type(tables, income_account).as_deref() != Some("I")
+            {
+                return Err(format!(
+                    "row {source_row}: income account {income_account} is not marked inaffected in Table 56 VTA"
+                )
+                .into());
+            }
+            let settings = &accounts[income_account];
+            if amount(row, 12)? > 0 && settings.requires_cost_center && cell(row, 29).is_empty() {
+                return Err(format!(
+                    "row {source_row}: income account {income_account} requires a cost center"
+                )
+                .into());
+            }
+            if !cell(row, 29).is_empty() && !settings.requires_cost_center {
+                return Err(format!(
+                    "row {source_row}: income account {income_account} does not accept a cost center"
+                )
+                .into());
+            }
+        } else if !cell(row, 29).is_empty() {
+            return Err(
+                format!("row {source_row}: a cost center requires a taxable-base amount").into(),
+            );
+        }
+        if !cell(row, 29).is_empty() && !tables.contains("05", cell(row, 29)) {
+            return Err(format!(
+                "row {source_row}: unknown Table 05 cost center {}",
+                cell(row, 29)
+            )
+            .into());
+        }
+
+        let export = amount(row, 11)?;
+        let exempt = amount(row, 13)?;
+        for (value, account, role) in [
+            (export, self.export.as_deref(), "export"),
+            (exempt, self.exempt.as_deref(), "exempt"),
+        ] {
+            if value > 0 {
+                let account = account
+                    .filter(|account| !account.is_empty())
+                    .ok_or_else(|| {
+                        format!(
+                            "row {source_row}: Table 56 VTA has no account configured for {role}"
+                        )
+                    })?;
+                require_posting_account(accounts, account, source_row, role)?;
+            }
+        }
+
+        for (index, account, role) in [
+            (15, self.isc.as_deref(), "ISC"),
+            (16, self.igv.as_deref(), "IGV"),
+            (17, self.icbper.as_deref(), "ICBPER"),
+            (18, self.other_tax.as_deref(), "other tax"),
+        ] {
+            if amount(row, index)? > 0 {
+                let account = account
+                    .filter(|account| !account.is_empty())
+                    .ok_or_else(|| {
+                        format!("row {source_row}: Table 56 has no account configured for {role}")
+                    })?;
+                require_posting_account(accounts, account, source_row, role)?;
+            }
+        }
+
+        let area = cell(row, 28);
+        let receivable_needs_area = receivable_settings.requires_area == "S";
+        let income_needs_area = income_amount > 0
+            && accounts
+                .get(income_account)
+                .is_some_and(|settings| settings.requires_area == "S");
+        if (receivable_needs_area || income_needs_area) && area.is_empty() {
+            return Err(format!("row {source_row}: the selected accounts require an area").into());
+        }
+        if !area.is_empty() && !receivable_needs_area && !income_needs_area {
+            return Err(
+                format!("row {source_row}: selected accounts do not accept an area").into(),
+            );
+        }
+        if !area.is_empty() && !tables.contains("26", area) {
+            return Err(format!("row {source_row}: unknown Table 26 area {area}").into());
+        }
+
+        for (account, role) in active_accounts(self, row, income_account, receivable)? {
+            let settings = accounts
+                .get(account)
+                .ok_or_else(|| format!("row {source_row}: unknown {role} account {account}"))?;
+            if settings.requires_document_reference_2 == "S" {
+                return Err(format!(
+                    "row {source_row}: {role} account {account} requires a second document reference that CTMOVI62 does not supply"
+                )
+                .into());
+            }
+            if settings.requires_payment_method == "S" {
+                return Err(format!(
+                    "row {source_row}: {role} account {account} requires a payment method that CTMOVI62 does not supply"
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+}
+
+struct SalesLine<'a> {
+    account: &'a str,
+    side: &'a str,
+    amount: &'a str,
+    kind: SalesLineKind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SalesLineKind {
+    Receivable,
+    Igv,
+    Base,
+    Revenue,
+}
+
+fn write_voucher_rows(
+    writer: &mut Writer<Vec<u8>>,
+    sale: &StringRecord,
+    source_row: usize,
+    config: &SalesConfig,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    tables: &TableCatalog,
+) -> Result<(), Box<dyn Error>> {
+    let currency = cell(sale, 2);
+    let receivable_account = match (currency, cell(sale, 26)) {
+        ("MN", "") => config.receivable_mn.as_deref().unwrap_or_default(),
+        ("US", "") => config.receivable_us.as_deref().unwrap_or_default(),
+        (_, selected) => selected,
+    };
+    let receivable_settings = accounts.get(receivable_account).ok_or_else(|| {
+        format!("row {source_row}: unknown receivable account {receivable_account}")
+    })?;
+    let document_type = cell(sale, 5);
+    let document_nature = tables
+        .entries("56")
+        .find(|entry| {
+            entry.code.starts_with("DOC") && field_chars(&entry.description, 0, 2) == document_type
+        })
+        .map(|entry| field_chars(&entry.description, 9, 1))
+        .ok_or_else(|| {
+            format!("row {source_row}: missing Table 56 nature for document type {document_type}")
+        })?;
+    let receivable_side = if document_nature == "H" { "H" } else { "D" };
+    let contra_side = side_opposite(receivable_side);
+    let voucher_date = normalized_date(cell(sale, 3))?;
+    let due_date = if cell(sale, 4).is_empty() {
+        voucher_date.clone()
+    } else {
+        normalized_date(cell(sale, 4))?
+    };
+    let name = truncate_chars(cell(sale, 10), 40);
+    let income_account = if cell(sale, 27).is_empty() {
+        config.taxable_base.as_deref().unwrap_or_default()
+    } else {
+        cell(sale, 27)
+    };
+    let mut lines = Vec::new();
+    if amount(sale, 16)? > 0 {
+        lines.push(SalesLine {
+            account: config.igv.as_deref().unwrap_or_default(),
+            side: contra_side,
+            amount: cell(sale, 16),
+            kind: SalesLineKind::Igv,
+        });
+    }
+    lines.push(SalesLine {
+        account: receivable_account,
+        side: receivable_side,
+        amount: cell(sale, 19),
+        kind: SalesLineKind::Receivable,
+    });
+    if amount(sale, 12)? > 0 {
+        lines.push(SalesLine {
+            account: income_account,
+            side: contra_side,
+            amount: cell(sale, 12),
+            kind: SalesLineKind::Base,
+        });
+    }
+    if amount(sale, 11)? > 0 {
+        lines.push(SalesLine {
+            account: config.export.as_deref().unwrap_or_default(),
+            side: contra_side,
+            amount: cell(sale, 11),
+            kind: SalesLineKind::Revenue,
+        });
+    }
+    for (index, account) in [
+        (15, config.isc.as_deref()),
+        (17, config.icbper.as_deref()),
+        (18, config.other_tax.as_deref()),
+        (13, config.exempt.as_deref()),
+    ] {
+        if amount(sale, index)? > 0 {
+            lines.push(SalesLine {
+                account: account.unwrap_or_default(),
+                side: contra_side,
+                amount: cell(sale, index),
+                kind: SalesLineKind::Revenue,
+            });
+        }
+    }
+    if amount(sale, 14)? > 0 {
+        lines.push(SalesLine {
+            account: income_account,
+            side: contra_side,
+            amount: cell(sale, 14),
+            kind: SalesLineKind::Revenue,
+        });
+    }
+    for line in lines {
+        write_detail_line(
+            writer,
+            sale,
+            source_row,
+            &voucher_date,
+            &due_date,
+            &name,
+            currency,
+            &receivable_settings.annex_type,
+            &receivable_settings.reference_annex_type,
+            line,
+            accounts,
+        )?;
+    }
+    Ok(())
+}
+
+fn write_detail_line(
+    writer: &mut Writer<Vec<u8>>,
+    sale: &StringRecord,
+    source_row: usize,
+    voucher_date: &str,
+    due_date: &str,
+    name: &str,
+    currency: &str,
+    customer_annex_type: &str,
+    reference_annex_type: &str,
+    line: SalesLine<'_>,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<(), Box<dyn Error>> {
+    let settings =
+        require_posting_account(accounts, line.account, source_row, line_role(line.kind))?;
+    if !matches!(line.side, "D" | "H") {
+        return Err(format!("row {source_row}: invalid posting side {}", line.side).into());
+    }
+    let annex =
+        if settings.annex_type.is_empty() {
+            ""
+        } else if settings.annex_type == customer_annex_type {
+            cell(sale, 9)
+        } else {
+            return Err(format!(
+            "row {source_row}: {} account {} uses annex type {}, which the sales row cannot supply",
+            line_role(line.kind), line.account, settings.annex_type
+        )
+        .into());
+        };
+    let reference_annex = if settings.reference_annex_type.is_empty() {
+        ""
+    } else if settings.reference_annex_type == reference_annex_type {
+        cell(sale, 30)
+    } else {
+        return Err(format!(
+            "row {source_row}: account {} uses reference-annex type {}, which the sales row cannot supply",
+            line.account, settings.reference_annex_type
+        )
+        .into());
+    };
+    if !settings.annex_type.is_empty() && annex.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires a customer annex",
+            line.account
+        )
+        .into());
+    }
+    if !settings.reference_annex_type.is_empty() && reference_annex.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires a reference annex",
+            line.account
+        )
+        .into());
+    }
+    let cost_center = if line.kind == SalesLineKind::Base {
+        cell(sale, 29)
+    } else {
+        ""
+    };
+    let area = if settings.requires_area == "S"
+        && matches!(line.kind, SalesLineKind::Base | SalesLineKind::Receivable)
+    {
+        cell(sale, 28)
+    } else {
+        ""
+    };
+    if settings.requires_cost_center && cost_center.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires a cost center",
+            line.account
+        )
+        .into());
+    }
+    if settings.requires_area == "S" && area.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires an area",
+            line.account
+        )
+        .into());
+    }
+    if settings.requires_document_reference_2 == "S" {
+        return Err(format!(
+            "row {source_row}: account {} requires a second document reference that CTMOVI62 does not supply",
+            line.account
+        )
+        .into());
+    }
+    if settings.requires_payment_method == "S" {
+        return Err(format!(
+            "row {source_row}: account {} requires a payment method that CTMOVI62 does not supply",
+            line.account
+        )
+        .into());
+    }
+
+    let document_required =
+        line.kind == SalesLineKind::Receivable || settings.requires_document_reference == "S";
+    let due_date_required = line.kind == SalesLineKind::Receivable
+        || line.kind == SalesLineKind::Igv
+        || document_required
+        || settings.requires_due_date == "S";
+    let mut output = vec![String::new(); carga_csv::INPUT_HEADERS.len()];
+    output[0] = cell(sale, 0).to_owned();
+    output[1] = cell(sale, 1).to_owned();
+    output[2] = voucher_date.to_owned();
+    output[3] = currency.to_owned();
+    output[4] = name.to_owned();
+    if cell(sale, 20) == "C" {
+        output[5] = cell(sale, 21).to_owned();
+    }
+    output[6] = cell(sale, 20).to_owned();
+    output[7] = "S".to_owned();
+    output[9] = line.account.to_owned();
+    output[10] = annex.to_owned();
+    output[11] = cost_center.to_owned();
+    output[12] = line.side.to_owned();
+    output[13] = line.amount.to_owned();
+    if document_required {
+        output[16] = cell(sale, 5).to_owned();
+        output[17] = format!("{}-{}", cell(sale, 6), cell(sale, 7));
+        output[18] = normalized_date(cell(sale, 3))?;
+    }
+    if due_date_required {
+        output[19] = due_date.to_owned();
+    }
+    output[20] = area.to_owned();
+    output[21] = truncate_chars(name, 30);
+    output[22] = reference_annex.to_owned();
+    writer.write_record(output)?;
+    Ok(())
+}
+
+fn active_accounts<'a>(
+    config: &'a SalesConfig,
+    row: &StringRecord,
+    income_account: &'a str,
+    receivable_account: &'a str,
+) -> Result<Vec<(&'a str, &'static str)>, Box<dyn Error>> {
+    let mut selected = vec![(receivable_account, "receivable")];
+    if amount(row, 12)? > 0 || amount(row, 14)? > 0 {
+        selected.push((income_account, "income"));
+    }
+    for (index, account, role) in [
+        (11, config.export.as_deref(), "export"),
+        (13, config.exempt.as_deref(), "exempt"),
+        (15, config.isc.as_deref(), "ISC"),
+        (16, config.igv.as_deref(), "IGV"),
+        (17, config.icbper.as_deref(), "ICBPER"),
+        (18, config.other_tax.as_deref(), "other tax"),
+    ] {
+        if amount(row, index)? > 0 {
+            if let Some(account) = account {
+                selected.push((account, role));
+            }
+        }
+    }
+    Ok(selected)
+}
+
+fn configured_account(tables: &TableCatalog, key: &str) -> Option<String> {
+    tables
+        .get("56", key)
+        .map(|description| field_chars(description, 9, 12))
+        .filter(|account| !account.is_empty())
+}
+
+fn first_prefixed_account(tables: &TableCatalog, prefix: &str) -> Option<String> {
+    tables
+        .entries("56")
+        .find(|entry| entry.code.starts_with(prefix))
+        .map(|entry| field_chars(&entry.description, 9, 12))
+        .filter(|account| !account.is_empty())
+}
+
+fn account_by_sales_type(tables: &TableCatalog, account_type: &str) -> Option<String> {
+    tables
+        .entries("56")
+        .filter(|entry| {
+            entry.code.starts_with("VTA") && field_chars(&entry.description, 58, 2) == account_type
+        })
+        .map(|entry| field_chars(&entry.description, 9, 12))
+        .filter(|account| !account.is_empty())
+        .last()
+}
+
+fn is_receivable_account(tables: &TableCatalog, account: &str, currency: &str) -> bool {
+    tables.entries("56").any(|entry| {
+        entry.code.starts_with("CTA")
+            && field_chars(&entry.description, 0, 2) == currency
+            && field_chars(&entry.description, 9, 12) == account
+    })
+}
+
+fn is_sales_account(tables: &TableCatalog, account: &str) -> bool {
+    tables.entries("56").any(|entry| {
+        entry.code.starts_with("VTA") && field_chars(&entry.description, 9, 12) == account
+    })
+}
+
+fn sales_account_type(tables: &TableCatalog, account: &str) -> Option<String> {
+    tables
+        .entries("56")
+        .find(|entry| {
+            entry.code.starts_with("VTA") && field_chars(&entry.description, 9, 12) == account
+        })
+        .map(|entry| field_chars(&entry.description, 58, 2))
+}
+
+fn require_posting_account<'a>(
+    accounts: &'a HashMap<String, plan_de_cuentas::AccountSettings>,
+    account: &str,
+    source_row: usize,
+    role: &str,
+) -> Result<&'a plan_de_cuentas::AccountSettings, Box<dyn Error>> {
+    let settings = accounts
+        .get(account)
+        .ok_or_else(|| format!("row {source_row}: {role} account {account} is not in the chart"))?;
+    if settings.kind == "X" {
+        return Err(
+            format!("row {source_row}: {role} account {account} is a title account").into(),
+        );
+    }
+    Ok(settings)
+}
+
+fn field_chars(value: &str, start: usize, length: usize) -> String {
+    value
+        .chars()
+        .skip(start)
+        .take(length)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+fn amount(row: &StringRecord, index: usize) -> Result<i128, Box<dyn Error>> {
+    let value = cell(row, index);
+    if value.is_empty() {
+        return Ok(0);
+    }
+    cents(value).map_err(|error| format!("invalid amount in column {}: {error}", index + 1).into())
+}
+
+fn normalized_date(value: &str) -> Result<String, Box<dyn Error>> {
+    let date = parse_date(value).ok_or_else(|| format!("invalid date {value}"))?;
+    Ok(date.to_string())
+}
+
+fn side_opposite(side: &str) -> &'static str {
+    if side == "D" { "H" } else { "D" }
+}
+
+fn line_role(kind: SalesLineKind) -> &'static str {
+    match kind {
+        SalesLineKind::Receivable => "receivable",
+        SalesLineKind::Igv => "IGV",
+        SalesLineKind::Base => "income",
+        SalesLineKind::Revenue => "sales",
+    }
+}
+
+fn truncate_chars(value: &str, maximum: usize) -> String {
+    value.chars().take(maximum).collect()
 }
