@@ -1,5 +1,8 @@
 use super::{
-    comprobantes::carga_csv::{self, Numbering, Outputs, Sources},
+    comprobantes::{
+        carga_csv::{self, Numbering, Outputs, Sources},
+        ctdocf::{self, Reference},
+    },
     plan_de_cuentas,
 };
 use crate::vouchers::cents;
@@ -110,23 +113,50 @@ pub fn preparar(
 pub fn registrar(
     sources: Sources<'_>,
     outputs: Outputs<'_>,
+    document_references: Option<(&Path, &Path)>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
-    carga_csv::importar_desde_entrada(
-        sources,
-        Numbering::Preserve,
-        &prepared.input,
-        &[],
-        &prepared.vouchers,
-        outputs,
-        out,
-    )
+    match document_references {
+        Some((source, destination)) => {
+            if destination == Path::new("-") {
+                return Err("CTDOCF output must be a file path, not -".into());
+            }
+            let ctdocf = ctdocf::write(source, &prepared.document_references)?;
+            let inputs = if source == Path::new("-") {
+                Vec::new()
+            } else {
+                vec![source]
+            };
+            let ctdocf_output = [(destination, ctdocf.as_slice())];
+            carga_csv::importar_desde_entrada_con_salidas(
+                sources,
+                Numbering::Preserve,
+                &prepared.input,
+                &inputs,
+                &prepared.vouchers,
+                outputs,
+                &ctdocf_output,
+                out,
+            )
+        }
+        None if prepared.document_references.is_empty() => carga_csv::importar_desde_entrada(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &[],
+            &prepared.vouchers,
+            outputs,
+            out,
+        ),
+        None => Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into()),
+    }
 }
 
 struct PreparedSales {
     input: Vec<u8>,
     vouchers: Vec<(String, String)>,
+    document_references: Vec<Reference>,
 }
 
 fn read_sales(path: &Path) -> Result<Vec<StringRecord>, Box<dyn Error>> {
@@ -186,6 +216,7 @@ fn preparar_entrada(
     let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
     let config = SalesConfig::load(&tables)?;
     let mut prepared = Writer::from_writer(Vec::new());
+    let mut document_references = Vec::new();
     prepared.write_record(carga_csv::INPUT_HEADERS)?;
     for (index, sale) in sales.iter().enumerate() {
         let source_row = index + 2;
@@ -197,7 +228,19 @@ fn preparar_entrada(
             .into());
         }
         config.validate_sale(sale, source_row, &tables, &accounts)?;
-        write_voucher_rows(&mut prepared, sale, source_row, &config, &accounts, &tables)?;
+        if let Some(detail_sequence) =
+            write_voucher_rows(&mut prepared, sale, source_row, &config, &accounts, &tables)?
+        {
+            document_references.push(Reference {
+                subjournal: cell(sale, 0).to_owned(),
+                voucher: cell(sale, 1).to_owned(),
+                detail_sequence,
+                document_type: cell(sale, 23).to_owned(),
+                series: cell(sale, 24).to_owned(),
+                number: cell(sale, 25).to_owned(),
+                date: normalized_date(cell(sale, 22))?,
+            });
+        }
     }
     prepared.flush()?;
     let vouchers = sales
@@ -207,6 +250,7 @@ fn preparar_entrada(
     Ok(PreparedSales {
         input: prepared.into_inner()?,
         vouchers,
+        document_references,
     })
 }
 
@@ -562,7 +606,7 @@ impl SalesConfig {
             other_tax: first_prefixed_account(tables, "OTR"),
             voided_customer: tables
                 .get("56", "XANUL")
-                .map(|description| field_chars(description, 0, 12))
+                .map(|description| field_chars(description, 0, 8))
                 .filter(|value| !value.is_empty()),
         })
     }
@@ -574,6 +618,7 @@ impl SalesConfig {
         tables: &TableCatalog,
         accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     ) -> Result<(), Box<dyn Error>> {
+        let voided_customer = self.is_voided_customer(row);
         let subjournal = cell(row, 0);
         if !tables.contains("02", subjournal) {
             return Err(
@@ -641,10 +686,6 @@ impl SalesConfig {
                 )
                 .into());
             }
-            return Err(format!(
-                "row {source_row}: modified-document references need CTDOCF storage, which the CSV journal importer does not yet provide"
-            )
-            .into());
         }
 
         let currency = cell(row, 2);
@@ -676,7 +717,8 @@ impl SalesConfig {
             )
             .into());
         }
-        if !cell(row, 9).is_empty()
+        if !voided_customer
+            && !cell(row, 9).is_empty()
             && cell(row, 30).is_empty()
             && !receivable_settings.reference_annex_type.is_empty()
         {
@@ -685,24 +727,23 @@ impl SalesConfig {
             )
             .into());
         }
-        if !cell(row, 30).is_empty() && receivable_settings.reference_annex_type.is_empty() {
+        if !voided_customer
+            && !cell(row, 30).is_empty()
+            && receivable_settings.reference_annex_type.is_empty()
+        {
             return Err(format!(
                 "row {source_row}: receivable account {receivable} does not accept a reference annex"
             )
             .into());
         }
 
-        if self
-            .voided_customer
-            .as_deref()
-            .is_some_and(|customer| customer == cell(row, 9))
-        {
+        if voided_customer && amount(row, 19)? != 0 {
             return Err(format!(
-                "row {source_row}: Table 56 XANUL voided-customer rows do not produce a finalized voucher in the shared importer"
+                "row {source_row}: Table 56 XANUL rows require a zero total in the CSV importer"
             )
             .into());
         }
-        if amount(row, 19)? == 0 {
+        if !voided_customer && amount(row, 19)? == 0 {
             return Err(format!(
                 "row {source_row}: zero-total sales rows cannot be finalized by the shared voucher importer"
             )
@@ -715,7 +756,10 @@ impl SalesConfig {
             cell(row, 27)
         };
         let income_amount = amount(row, 12)? + amount(row, 14)?;
-        if !cell(row, 27).is_empty() && !is_sales_account(tables, income_account) {
+        if !voided_customer
+            && !cell(row, 27).is_empty()
+            && !is_sales_account(tables, income_account)
+        {
             return Err(format!(
                 "row {source_row}: income account {income_account} is not configured in Table 56 VTA"
             )
@@ -757,12 +801,12 @@ impl SalesConfig {
                 )
                 .into());
             }
-        } else if !cell(row, 29).is_empty() {
+        } else if !voided_customer && !cell(row, 29).is_empty() {
             return Err(
                 format!("row {source_row}: a cost center requires a taxable-base amount").into(),
             );
         }
-        if !cell(row, 29).is_empty() && !tables.contains("05", cell(row, 29)) {
+        if !voided_customer && !cell(row, 29).is_empty() && !tables.contains("05", cell(row, 29)) {
             return Err(format!(
                 "row {source_row}: unknown Table 05 cost center {}",
                 cell(row, 29)
@@ -810,15 +854,15 @@ impl SalesConfig {
             && accounts
                 .get(income_account)
                 .is_some_and(|settings| settings.requires_area == "S");
-        if (receivable_needs_area || income_needs_area) && area.is_empty() {
+        if !voided_customer && (receivable_needs_area || income_needs_area) && area.is_empty() {
             return Err(format!("row {source_row}: the selected accounts require an area").into());
         }
-        if !area.is_empty() && !receivable_needs_area && !income_needs_area {
+        if !voided_customer && !area.is_empty() && !receivable_needs_area && !income_needs_area {
             return Err(
                 format!("row {source_row}: selected accounts do not accept an area").into(),
             );
         }
-        if !area.is_empty() && !tables.contains("26", area) {
+        if !voided_customer && !area.is_empty() && !tables.contains("26", area) {
             return Err(format!("row {source_row}: unknown Table 26 area {area}").into());
         }
 
@@ -826,13 +870,13 @@ impl SalesConfig {
             let settings = accounts
                 .get(account)
                 .ok_or_else(|| format!("row {source_row}: unknown {role} account {account}"))?;
-            if settings.requires_document_reference_2 == "S" {
+            if !voided_customer && settings.requires_document_reference_2 == "S" {
                 return Err(format!(
                     "row {source_row}: {role} account {account} requires a second document reference that CTMOVI62 does not supply"
                 )
                 .into());
             }
-            if settings.requires_payment_method == "S" {
+            if !voided_customer && settings.requires_payment_method == "S" {
                 return Err(format!(
                     "row {source_row}: {role} account {account} requires a payment method that CTMOVI62 does not supply"
                 )
@@ -840,6 +884,12 @@ impl SalesConfig {
             }
         }
         Ok(())
+    }
+
+    fn is_voided_customer(&self, row: &StringRecord) -> bool {
+        self.voided_customer
+            .as_deref()
+            .is_some_and(|customer| customer == cell(row, 9))
     }
 }
 
@@ -865,7 +915,8 @@ fn write_voucher_rows(
     config: &SalesConfig,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     tables: &TableCatalog,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<u16>, Box<dyn Error>> {
+    let voided_customer = config.is_voided_customer(sale);
     let currency = cell(sale, 2);
     let receivable_account = match (currency, cell(sale, 26)) {
         ("MN", "") => config.receivable_mn.as_deref().unwrap_or_default(),
@@ -894,13 +945,19 @@ fn write_voucher_rows(
         normalized_date(cell(sale, 4))?
     };
     let name = truncate_chars(cell(sale, 10), 40);
+    let conversion_type = if voided_customer { "M" } else { cell(sale, 20) };
+    let exchange_rate = if conversion_type == "C" {
+        cell(sale, 21)
+    } else {
+        ""
+    };
     let income_account = if cell(sale, 27).is_empty() {
         config.taxable_base.as_deref().unwrap_or_default()
     } else {
         cell(sale, 27)
     };
     let mut lines = Vec::new();
-    if amount(sale, 16)? > 0 {
+    if !voided_customer && amount(sale, 16)? > 0 {
         lines.push(SalesLine {
             account: config.igv.as_deref().unwrap_or_default(),
             side: contra_side,
@@ -914,7 +971,7 @@ fn write_voucher_rows(
         amount: cell(sale, 19),
         kind: SalesLineKind::Receivable,
     });
-    if amount(sale, 12)? > 0 {
+    if !voided_customer && amount(sale, 12)? > 0 {
         lines.push(SalesLine {
             account: income_account,
             side: contra_side,
@@ -922,7 +979,7 @@ fn write_voucher_rows(
             kind: SalesLineKind::Base,
         });
     }
-    if amount(sale, 11)? > 0 {
+    if !voided_customer && amount(sale, 11)? > 0 {
         lines.push(SalesLine {
             account: config.export.as_deref().unwrap_or_default(),
             side: contra_side,
@@ -936,7 +993,7 @@ fn write_voucher_rows(
         (18, config.other_tax.as_deref()),
         (13, config.exempt.as_deref()),
     ] {
-        if amount(sale, index)? > 0 {
+        if !voided_customer && amount(sale, index)? > 0 {
             lines.push(SalesLine {
                 account: account.unwrap_or_default(),
                 side: contra_side,
@@ -945,7 +1002,7 @@ fn write_voucher_rows(
             });
         }
     }
-    if amount(sale, 14)? > 0 {
+    if !voided_customer && amount(sale, 14)? > 0 {
         lines.push(SalesLine {
             account: income_account,
             side: contra_side,
@@ -953,6 +1010,16 @@ fn write_voucher_rows(
             kind: SalesLineKind::Revenue,
         });
     }
+    let reference_sequence = if voided_customer || cell(sale, 22).is_empty() {
+        None
+    } else {
+        let sequence = lines
+            .iter()
+            .position(|line| line.kind == SalesLineKind::Receivable)
+            .ok_or("modified-document reference has no receivable detail")?
+            + 1;
+        Some(u16::try_from(sequence).map_err(|_| "sales detail sequence exceeds CTDOCF")?)
+    };
     for line in lines {
         write_detail_line(
             writer,
@@ -965,10 +1032,13 @@ fn write_voucher_rows(
             &receivable_settings.annex_type,
             &receivable_settings.reference_annex_type,
             line,
+            voided_customer,
+            conversion_type,
+            exchange_rate,
             accounts,
         )?;
     }
-    Ok(())
+    Ok(reference_sequence)
 }
 
 fn write_detail_line(
@@ -982,6 +1052,9 @@ fn write_detail_line(
     customer_annex_type: &str,
     reference_annex_type: &str,
     line: SalesLine<'_>,
+    voided_customer: bool,
+    conversion_type: &str,
+    exchange_rate: &str,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
 ) -> Result<(), Box<dyn Error>> {
     let settings =
@@ -1001,7 +1074,7 @@ fn write_detail_line(
         )
         .into());
         };
-    let reference_annex = if settings.reference_annex_type.is_empty() {
+    let reference_annex = if voided_customer || settings.reference_annex_type.is_empty() {
         ""
     } else if settings.reference_annex_type == reference_annex_type {
         cell(sale, 30)
@@ -1019,33 +1092,34 @@ fn write_detail_line(
         )
         .into());
     }
-    if !settings.reference_annex_type.is_empty() && reference_annex.is_empty() {
+    if !voided_customer && !settings.reference_annex_type.is_empty() && reference_annex.is_empty() {
         return Err(format!(
             "row {source_row}: account {} requires a reference annex",
             line.account
         )
         .into());
     }
-    let cost_center = if line.kind == SalesLineKind::Base {
+    let cost_center = if !voided_customer && line.kind == SalesLineKind::Base {
         cell(sale, 29)
     } else {
         ""
     };
-    let area = if settings.requires_area == "S"
+    let area = if !voided_customer
+        && settings.requires_area == "S"
         && matches!(line.kind, SalesLineKind::Base | SalesLineKind::Receivable)
     {
         cell(sale, 28)
     } else {
         ""
     };
-    if settings.requires_cost_center && cost_center.is_empty() {
+    if !voided_customer && settings.requires_cost_center && cost_center.is_empty() {
         return Err(format!(
             "row {source_row}: account {} requires a cost center",
             line.account
         )
         .into());
     }
-    if settings.requires_area == "S" && area.is_empty() {
+    if !voided_customer && settings.requires_area == "S" && area.is_empty() {
         return Err(format!(
             "row {source_row}: account {} requires an area",
             line.account
@@ -1079,10 +1153,10 @@ fn write_detail_line(
     output[2] = voucher_date.to_owned();
     output[3] = currency.to_owned();
     output[4] = name.to_owned();
-    if cell(sale, 20) == "C" {
-        output[5] = cell(sale, 21).to_owned();
+    if conversion_type == "C" {
+        output[5] = exchange_rate.to_owned();
     }
-    output[6] = cell(sale, 20).to_owned();
+    output[6] = conversion_type.to_owned();
     output[7] = "S".to_owned();
     output[9] = line.account.to_owned();
     output[10] = annex.to_owned();

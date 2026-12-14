@@ -15,6 +15,7 @@ use std::{
 pub mod bimoneda;
 pub mod carga_csv;
 pub mod conversion;
+pub(crate) mod ctdocf;
 mod detalle;
 pub mod faltantes;
 pub mod relacion;

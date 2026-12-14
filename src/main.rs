@@ -7166,7 +7166,7 @@ const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_A
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTPRXM_USAGE: &str = "contable ctprxm validar";
 const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
-const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT";
+const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
@@ -8872,7 +8872,10 @@ fn main() {
             Path::new(&args[5]),
             io::stdout().lock(),
         )
-    } else if args.len() == 17 && args[1] == "ctmovi62" && args[2] == "registrar" {
+    } else if args[1] == "ctmovi62"
+        && args[2] == "registrar"
+        && (args.len() == 17 || (args.len() == 20 && args[17] == "--ctdocf"))
+    {
         use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
 
         let sources = Sources {
@@ -8897,7 +8900,14 @@ fn main() {
             states: Path::new(&args[16]),
             numbering: None,
         };
-        contabilidad::ctmovi62::registrar(sources, outputs, io::stdout().lock())
+        let document_references =
+            (args.len() == 20).then(|| (Path::new(&args[18]), Path::new(&args[19])));
+        contabilidad::ctmovi62::registrar(
+            sources,
+            outputs,
+            document_references,
+            io::stdout().lock(),
+        )
     } else if args.len() == 13
         && args[1] == "sunat"
         && args[2] == "cpe"
