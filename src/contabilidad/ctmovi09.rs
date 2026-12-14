@@ -11,6 +11,38 @@ use std::{
     path::Path,
 };
 
+mod cartera;
+
+pub fn crear_registro_cartera(
+    headers: &Path,
+    details: &Path,
+    general_tables: &Path,
+    cartera: &Path,
+    subjournal: &str,
+    voucher: &str,
+    sunat_document_type: &str,
+    source_document_number: &str,
+    user: &str,
+    created_at: &str,
+    output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    cartera::crear_registro(
+        headers,
+        details,
+        general_tables,
+        cartera,
+        subjournal,
+        voucher,
+        sunat_document_type,
+        source_document_number,
+        user,
+        created_at,
+        output,
+        out,
+    )
+}
+
 const PURCHASE_ACCOUNTS: [&str; 2] = ["account", "currency"];
 const PURCHASE_DOCUMENTS: [&str; 3] = ["document_type", "side", "requires_due_date"];
 const PURCHASE_SUBJOURNALS: [&str; 4] = [

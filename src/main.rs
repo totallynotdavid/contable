@@ -5329,6 +5329,20 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
+        (Some(command), 14) if command == "crear-cartera" => ctmovi09::crear_registro_cartera(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            Path::new(&args[13]),
+            io::stdout().lock(),
+        ),
         (Some(command), count) if command == "generar-provision" && (16..=20).contains(&count) => {
             let options = purchase_options(args, 16)?;
             ctmovi09::generar_con_conversion(
@@ -5355,7 +5369,7 @@ fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
-const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
+const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | crear-cartera CTCOMC.csv CTCOMD.csv CTTABL.csv CPCARX.csv SUBJOURNAL VOUCHER SUNAT_TYPE SOURCE_DOCUMENT_NUMBER USER CREATED_AT CPCARX_OUT.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
 
 fn ejecutar_ctmovi07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi07;
