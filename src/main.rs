@@ -6450,19 +6450,53 @@ fn emitir_ctcobr80(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !matches!(args.len(), 8 | 9) {
-        return Err("ctbala07 needs journal, accounts, states, month, currency, mode, and optional --incluir-cuentas-orden".into());
+    if !(8..=13).contains(&args.len()) {
+        return Err("ctbala07 needs journal, accounts, states, month, currency, mode, and optional report flags".into());
     }
     let mode = match args[7].to_str() {
         Some("mensual") => contabilidad::ctbala07::Mode::Mensual,
         Some("acumulado") => contabilidad::ctbala07::Mode::Acumulado,
         _ => return Err("ctbala07 mode must be mensual or acumulado".into()),
     };
-    let include_order_accounts = match args.get(8).and_then(|value| value.to_str()) {
-        None => false,
-        Some("--incluir-cuentas-orden") => true,
-        _ => return Err("ctbala07 accepts only --incluir-cuentas-orden".into()),
-    };
+    let mut include_order_accounts = false;
+    let mut include_order_accounts_seen = false;
+    let mut balances = None;
+    let mut balances_seen = false;
+    let mut general_tables = None;
+    let mut general_tables_seen = false;
+    let mut index = 8;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--incluir-cuentas-orden" if !include_order_accounts_seen => {
+                include_order_accounts = true;
+                include_order_accounts_seen = true;
+                index += 1;
+            }
+            "--balances" if !balances_seen && index + 1 < args.len() => {
+                balances = Some(Path::new(&args[index + 1]));
+                balances_seen = true;
+                index += 2;
+            }
+            "--balances" => {
+                return Err("--balances needs a CTBALH CSV path and may appear once".into());
+            }
+            "--tables" if !general_tables_seen && index + 1 < args.len() => {
+                general_tables = Some(Path::new(&args[index + 1]));
+                general_tables_seen = true;
+                index += 2;
+            }
+            "--tables" => {
+                return Err("--tables needs a CTTABL CSV path and may appear once".into());
+            }
+            "--incluir-cuentas-orden" => {
+                return Err("--incluir-cuentas-orden may appear only once".into());
+            }
+            option => return Err(format!("unsupported ctbala07 option {option}").into()),
+        }
+    }
+    if balances.is_some() != general_tables.is_some() {
+        return Err("CTBALH input requires both --balances and --tables".into());
+    }
     contabilidad::ctbala07::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -6471,6 +6505,8 @@ fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         &args[6].to_string_lossy(),
         mode,
         include_order_accounts,
+        balances,
+        general_tables,
         io::stdout().lock(),
     )
 }
@@ -12336,7 +12372,7 @@ fn main() {
         emitir_ctbala08(&args)
     } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbaex08" {
         emitir_ctbaex08(&args)
-    } else if matches!(args.len(), 8 | 9) && args[1] == "ctbala07" {
+    } else if (8..=13).contains(&args.len()) && args[1] == "ctbala07" {
         emitir_ctbala07(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
@@ -12818,7 +12854,7 @@ fn main() {
             "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos] [--balances CTBALH.csv]"
         );
         eprintln!(
-            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden]"
+            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"
