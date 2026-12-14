@@ -1966,6 +1966,12 @@ recalculation after a formula save and legacy Excel output remain unported.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.
+[cttri08.rs](../src/contabilidad/cttri01/cttri08.rs) lists and edits the two
+CTTRI08 views over existing Table LI rows. It updates only `TDESCRI`, combining
+the read-only 30-character description with the supplied rate or value. It
+does not add or delete rows or change audit fields. The output is a staged
+`CTTABL.csv`; it does not update SQL Server. Value formatting and comparison
+with populated SQL results remain open.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix

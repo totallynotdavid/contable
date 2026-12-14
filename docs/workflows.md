@@ -10709,6 +10709,32 @@ automatic recalculation after a formula save, custom-casilla behavior, and
 comparison with a populated SQL result remain open. Treat the files as a
 partial replacement until those paths are compared.
 
+## Edit CTTRI08 rental parameters
+
+CTTRI08 edits the rate or value on an existing Table LI row. List the two
+parameter groups, then save one value at a time by its displayed ID or key:
+
+```sh
+contable cttri01 cttri08 regimenes listar CTTABL.csv > CTTRI08-regimes.csv
+contable cttri01 cttri08 otros listar CTTABL.csv > CTTRI08-other.csv
+contable cttri01 cttri08 regimenes guardar ID TASA CTTABL.csv \
+  > CTTABL-next.csv
+contable cttri01 cttri08 otros guardar TCLAVE VALOR CTTABL-next.csv \
+  > CTTABL-final.csv
+```
+
+Replace `ID` or `TCLAVE` with a key from the corresponding list, and replace
+`TASA` or `VALOR` with the new value.
+The regime list uses IDs from the `R`-prefixed Table LI keys. The other list
+uses the full Table LI key. Each save requires an existing active key and a
+nonempty value of at most 30 characters. It keeps the first 30 description
+characters after trimming it, pads that text back to 30 characters, writes the
+new value after it, and preserves every other CTTABL column and row. The form
+does not add or delete parameters or update audit fields. Import the resulting
+CSV through the deployment's SQL data workflow;
+these commands do not connect to SQL Server. The accepted value formats and
+exact SQL result parity remain unverified.
+
 ## Save the CTTRI01 company regime
 
 After a successful monthly liquidation save, CONCAR stores the selected
