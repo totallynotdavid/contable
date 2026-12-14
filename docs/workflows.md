@@ -6561,25 +6561,51 @@ conversion, posting, and numbering parity remain partial.
 
 ## Prepare a mass-sales CSV
 
-Export the CSV header, then validate a batch:
+Prepare sales rows and validate the result:
 
 ```sh
 contable ctmovi62 plantilla > ventas.csv
 contable ctmovi62 validar ventas.csv > validacion-ventas.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
+contable import-accounts CTPLAN.csv > accounts.csv
+contable ctmovi62 preparar ventas.csv general-tables.csv accounts.csv \
+  > asientos-ventas.csv
 ```
 
 The CSV follows the 31 sales fields recovered from CTMOVI62. The preflight
 accepts up to 10,000 invoice rows. It checks the header order, duplicate
 subjournal/voucher pairs within the file, invoice and due dates, identity and
 document fields, nonnegative amounts with at most two decimals, the component
-total, conversion type and custom rate, and modified-document references for
-types 07 and 08. The output has one row per input row with `source_row`,
+total, conversion type and custom rate, and complete modified-document reference
+fields. The output has one row per input row with `source_row`,
 `subjournal`, `voucher`, `status`, and `errors`. Invalid batches still write
 the full report and exit with a nonzero status.
 
-This preflight does not read company tables or dated exchange rates, check
-existing vouchers, or expand invoices into receivable, revenue, and tax journal
-lines. It remains a partial CTMOVI62 port.
+`preparar` reads Table 56 and chart settings. It selects the currency receivable
+account from `VEN01`/`VEN02`, the default taxable account from `VEN03`, sales
+accounts from `VTA`, and tax accounts from `IGV`, `ISC`, `ICB`, and `OTR` rows.
+It checks Table 02 subjournals, Table 03 currencies, Table 05 cost centers,
+Table 06 document types, and Table 26 areas when those fields are used. It
+generates receivable, taxable, export, exempt, inaffected, IGV, ISC, ICBPER, and
+other-tax lines in the shared voucher-import format. M and V conversion uses
+the dated rate catalog during registration; C uses the input rate.
+
+Register and finalize the batch into new journal and state files:
+
+```sh
+contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-ventas.csv states-ventas.csv > import-ventas.csv
+```
+
+`registrar` checks generated vouchers through the shared importer, including
+existing journal keys, open periods, catalogs, currency balances, and final
+voucher hashes. Pass `-` for unused optional catalogs. CTDOCF modified-document
+references for SUNAT types 07 and 08 remain unsupported and are rejected during
+preparation. Table 56 XANUL zero-total rows are also rejected because the shared
+importer finalizes only balanced vouchers. Populated SQL results have not been
+compared, so posting, conversion, and reference parity remain partial.
 
 ## Consolidate vouchers from common companies
 
