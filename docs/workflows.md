@@ -7152,24 +7152,51 @@ contable ctmovi02 detalle states.csv journal.csv 2025 01 01 000001 \
   > voucher-detail.csv
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos FT F001
+contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
+  todos - - --cpcarm CPCARM.csv
+contable ctmovi02 adjuntos listar CPCARM.csv ./proceso 01 000001 \
+  > attachments.csv
 ```
 
-The SQL-shaped document export uses these columns:
+The SQL-shaped document export starts with these columns:
 
 ```csv
-subjournal,voucher,annex_type,annex,document_type,document_number
-11,990001,P,PROV001,FT,F001-000123
+subjournal,voucher,date,currency,debit_total,credit_total,description,conversion,status,annex_type,annex,document_type,document_number,parity
 ```
 
-`ctmovi02 documentos` joins each voucher to its `CPCARX.csv` rows, applies the
-same period and status selections, and filters document type exactly and
-document number by case-insensitive substring. Use `-` for either document
-filter to include every value. A voucher with several document references
-produces one row per reference, matching the SQL join. A voucher with no
-reference produces a blank reference row when no document filter is active.
+`ctmovi02 documentos` joins each voucher to its `CPCARX.csv` rows and applies
+the same period and status selections. It matches document type
+case-insensitively and searches document numbers by case-insensitive substring.
+Use `-` for either document filter to include every value. A voucher with
+several document references produces one row per reference, matching the SQL
+join. A voucher with no reference produces a blank reference row when no
+document filter is active.
 The output carries annex and document fields and marks parity `partial`.
-Stored XML/PDF files, their presence indicators, and attachment actions remain
-open.
+With `--cpcarm CPCARM.csv`, it also emits `CP_FLGXML`, `CP_FLGPDF`, `CP_CXML`,
+and `CP_CPDF` from the first matching CPCARM CSV row for each voucher.
+
+`ctmovi02 adjuntos listar` emits the XML and PDF presence indicators and the
+paths under the supplied process directory. Add a PDF with:
+
+```sh
+contable ctmovi02 adjuntos agregar-pdf JOURNAL CPCARM.csv PROCESS_DIR \
+  SUBJOURNAL VOUCHER INPUT.pdf CPCARM_OUT.csv
+```
+
+The command requires a matching voucher whose `legacy_corig` is `XM`, a CPCARM
+row with an XML filename, and an empty PDF field. It copies the input PDF under
+the XML basename with a `.pdf` extension and writes the updated catalog to a
+new file. Remove a PDF with:
+
+```sh
+contable ctmovi02 adjuntos eliminar-pdf JOURNAL CPCARM.csv PROCESS_DIR \
+  SUBJOURNAL VOUCHER CPCARM_OUT.csv
+```
+
+This writes a catalog with the PDF field cleared, then removes that attachment
+from the process directory. Both commands require a new catalog output path.
+XML/PDF viewers and exact CPCARM index ordering remain unverified; the commands
+expose filenames and paths for the user's file tools.
 
 `00` selects all months in the year. The status-listing CSV contains one row
 per voucher currency with `debit_total` and `credit_total`; pending vouchers
@@ -7187,8 +7214,10 @@ CTMOVI02 voucher-status screen in manual §5.11; the generic command remains
 available for the same workflow. `ctmovi02 estado` applies the SQL screen's
 Todos, Pendiente, or Finalizado selection. The SQL document-type and
 document-number filters are available through `ctmovi02 documentos`; their
-source is a CSV projection of SQL `CPCARX`. Electronic-file indicators and
-attachment actions remain open.
+source is a CSV projection of SQL `CPCARX`. Optional SQL `CPCARM` data supplies
+XML/PDF indicators. The `adjuntos` commands list paths, add a PDF, and remove a
+PDF while writing a replacement CSV catalog. These outputs remain partial
+because viewer behavior and exact CPCARM index ordering are unverified.
 
 The `ctmovi02 detalle` command selects one voucher and emits its status,
 description, conversion flag, and complete journal detail rows. It preserves
