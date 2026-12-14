@@ -10,6 +10,8 @@ use std::{
     path::Path,
 };
 
+mod modelo;
+
 const SOURCE_HEADERS: [&str; 6] = [
     "date",
     "reference",
@@ -1013,6 +1015,24 @@ pub fn extraer_mapeo(
     }
     writer.flush()?;
     Ok(())
+}
+
+pub fn extraer_movimientos(
+    source_path: &Path,
+    format_path: &Path,
+    conditions_path: &Path,
+    format: &str,
+    max_invalid_date_rows: Option<usize>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    modelo::extraer_movimientos(
+        source_path,
+        format_path,
+        conditions_path,
+        format,
+        max_invalid_date_rows,
+        out,
+    )
 }
 
 fn parse_template_number(value: &str, row: usize, field: &str) -> Result<usize, Box<dyn Error>> {
