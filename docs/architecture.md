@@ -346,8 +346,7 @@ reference currency, cost-center and area requirements, inflation-adjustment
 flags, primary and alternate report formats, manual or automatic registration,
 payment-method and tax-rate settings, account status, and fixed debit and credit
 destinations. It maps the corresponding `CPL` fields to native columns,
-including `PESTADO` and the `PINGEGR` income/expense class used by the SQL
-CTDOCU30 grouping. The `configurar-estado` command maintains `A` and `V`; new
+including `PESTADO`. The `configurar-estado` command maintains `A` and `V`; new
 voucher lines reject annulled accounts while historical rows remain readable.
 Unmapped fields keep a `legacy_*` prefix. The `PVAREA` flag is shared by area
 and result-account cost workflows. `load_active_account_names` provides report

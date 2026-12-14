@@ -15,7 +15,7 @@ columns configure `requires_cost_center`
 `cost_format`, `alternate_income_expenses_format`, `alternate_costs_format`,
 `alternate_balance_sheet_format`, `alternate_income_function_format`,
 `alternate_income_nature_format`, `requires_payment_method`,
-`goods_services_type`, `income_expense_type`, and `tax_rate_type`. The reference switches, bank
+`goods_services_type`, and `tax_rate_type`. The reference switches, bank
 reconciliation, area, inflation adjustment, and payment-method requirement use
 `S` or `N`; tax rate type is `1` or `2`; balance level is `1`, `2`, or `3`;
 currency is `MN` or `US`. Use an empty value for an unset field. Missing
@@ -41,7 +41,7 @@ maps `PVCENCOS` to `requires_cost_center`, `PVREGCTA` to `registration_mode`,
 `debit_destination` and `credit_destination`, `PVNIVEL`, `PVANEXO`, `PVANEXO2`,
 `PVDOCREF`, `PVFECVEN`, `PVDOCRE2`, `PMONREF`, `PVCONBAN`, `PVAREA`,
 `PVCTAAJU`, `PFORBAL`, `PFORGYP`, `PFORGNA`, `PFORRE1`, `PFOR01`, `PFOR02`,
-`PFOR03`, `PFOR04`, `PFOR05`, `PINGEGR`, `PTASA`, `PVMEDPAG`, and `PESTADO` to native
+`PFOR03`, `PFOR04`, `PFOR05`, `PTASA`, `PVMEDPAG`, and `PESTADO` to native
 columns. `PESTADO` maps to `status`; blank legacy values stay blank.
 Legacy `PTASA=0` means no tax rate and imports as a blank `tax_rate_type`.
 `PFOR03`–`PFOR05` map to alternate balance, income-by-function, and
@@ -9961,9 +9961,10 @@ typst compile --input data=ctdocu30.csv \
   reports/ctdocu30.typ ctdocu30.pdf
 ```
 
-Use `-` for either catalog when its labels are unavailable. The account CSV can
-carry `income_expense_type` and `alternate_income_expenses_format` from the
-chart. `--incluir-sin-anexo` includes blank primary annexes for an annex-grouped
+Use `-` for either catalog when its labels are unavailable. CTDOCU30 reads the
+chart's `legacy_PINGEGR` value for income-type grouping and
+`alternate_income_expenses_format` for the Table 71 filter.
+`--incluir-sin-anexo` includes blank primary annexes for an annex-grouped
 query. `--anexo-referencia TYPE START END`, `--centros START END`,
 `--areas START END`, `--tipo-ingreso CODE|-`, and
 `--formato-ingreso START END` add the recovered reference-annex, cost-center,

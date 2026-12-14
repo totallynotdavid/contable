@@ -163,9 +163,9 @@ pub fn emitir(
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
     if (group_by == "tipo-ingreso" || filters.income_type.is_some())
-        && !has_column(&account_data, "income_expense_type")?
+        && !has_income_expense_type(&account_data)?
     {
-        return Err("accounts CSV needs income_expense_type for this selection".into());
+        return Err("accounts CSV needs income_expense_type or PINGEGR for this selection".into());
     }
     if (group_by == "tipo-ingreso" || filters.income_formats.is_some())
         && !has_column(&account_data, "alternate_income_expenses_format")?
@@ -350,7 +350,9 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
     let name = column(&headers, "name")?;
-    let income_type = optional_column(&headers, "income_expense_type")?;
+    let income_type = optional_column(&headers, "income_expense_type")?
+        .or(optional_column(&headers, "legacy_PINGEGR")?)
+        .or(optional_column(&headers, "PINGEGR")?);
     let income_format = optional_column(&headers, "alternate_income_expenses_format")?;
     let deleted = headers.iter().position(|header| header == "_deleted");
     let mut accounts = BTreeMap::new();
@@ -914,6 +916,14 @@ fn optional_column(
 
 fn value_at(row: &csv::StringRecord, index: Option<usize>) -> &str {
     index.map(|index| &row[index]).unwrap_or("")
+}
+
+fn has_income_expense_type(data: &[u8]) -> Result<bool, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?;
+    Ok(["income_expense_type", "legacy_PINGEGR", "PINGEGR"]
+        .iter()
+        .any(|name| headers.iter().any(|header| header == *name)))
 }
 
 fn has_column(data: &[u8], name: &str) -> Result<bool, Box<dyn Error>> {
