@@ -57,7 +57,11 @@ legacy attachment base name from CPCARX and Table 06 projections in
 [`utfrec.rs`](../src/contabilidad/ctmovi02/utfrec.rs). Other `adjuntos`
 commands operate on a separate portable filesystem catalog to list paths,
 copy a PDF into the process directory, or remove one while writing an updated
-catalog.
+catalog. Its `consulta-sql` path reads raw CTCOMC, CTTABL, CPCARX, and UTFREC
+CSV projections and emits the recovered SQL column order, subjournal filter,
+date/status filters, and XML/PDF join combinations. Its
+[`sql.rs`](../src/contabilidad/ctmovi02/sql.rs) module owns that projection;
+SQL collation and SQL NULL encoding remain unverified.
 Its `detalle` command selects one voucher and validates
 its status, balance, and finalized hash through the shared path. It then emits
 the stored journal rows with voucher metadata. Per-line conversion fields pass

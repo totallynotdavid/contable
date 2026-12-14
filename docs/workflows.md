@@ -7328,6 +7328,10 @@ contable comprobantes situacion states.csv journal.csv 2025 01
 contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
 contable ctmovi02 states.csv journal.csv 2025 01
 contable ctmovi02 estado states.csv journal.csv 2025 01 finalizado
+contable ctmovi02 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv \
+  2025 01 todos - - > ctmovi02-sql.csv
+contable ctmovi02 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv \
+  0000 00 todos - - > ctmovi02-all-periods.csv
 contable ctmovi02 detalle states.csv journal.csv 2025 01 01 000001 \
   > voucher-detail.csv
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
@@ -7373,6 +7377,29 @@ CSV uses that order and retains input order for otherwise unordered attachment
 rows. `CORIG` comes from
 `legacy_corig` in the journal and defaults to `CC` when that field is absent or
 blank.
+
+`ctmovi02 consulta-sql` projects the recovered SQL inquiry from raw CSV exports.
+Export `CTCOMC` with `CSUBDIA,CCOMPRO,CFECCOM2,CCODMON,CTOTAL,CGLOSA,CFLAG,
+CSITUA,CORIG`; export `CTTABL` with `TCOD,TCLAVE,TDESCRI`; export `CPCARX` with
+`CP_CSUBDIA,CP_CCOMPRO,CP_CVANEXO,CP_CCODIGO,CP_CTIPDOC,CP_CNUMDOC`; and export
+`UTFREC` with `UV_CSUBDIA,UV_CCOMPRO,UV_CIMATDO,UV_CIMANDO,UV_BARCHIVO_HEX`
+(or `UV_BARCHIVO`). Encode non-null binary values as hex beginning with `0x`.
+The date field accepts `DD/MM/YYYY` or `YYYY-MM-DD` text. A `YYYY 00` period
+selects the whole year; `0000 00` selects all years. The command applies the
+Table 53 `SUB` subjournal filter, status selection, and optional document type
+and number filters, then emits the legacy SELECT fields in their recovered
+order followed by `parity`. Use `XX` or `-` for no type filter, and `-` for no
+number filter. The number filter is wrapped as a SQL `LIKE` contains pattern;
+`%` and `_` remain wildcards. CSV blanks represent both SQL NULL and empty
+text, so the projection cannot distinguish those values. SQL collation, SQL
+Server `LIKE` bracket classes, and tie ordering for repeated join keys remain
+unverified.
+
+The projection header is:
+
+```csv
+CSUBDIA,CCOMPRO,CFECCOM2,CCODMON,CTOTAL,CGLOSA,CFLAG,CSITUA,CP_FLGXML,CP_FLGPDF,CP_BXML,CP_BPDF,CP_CVANEXO,CP_CCODIGO,CP_CTIPDOC,CP_CNUMDOC,CORIG,CIMATDOXML,CIMANDOXML,CIMATDOPDF,CIMANDOPDF,CLAVE,parity
+```
 
 `ctmovi02 adjuntos extraer` writes one XML or PDF BLOB to the requested file.
 It selects the UTFREC record by attachment type, subjournal, voucher, and
