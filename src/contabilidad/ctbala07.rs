@@ -178,7 +178,7 @@ pub fn emitir(
         }
         _ => return Err("CTBALH input requires both --balances and --tables".into()),
     };
-    let rows = make_account_rows(activity, &account_settings, &account_names)?;
+    let (rows, title_rows) = make_account_rows(activity, &account_settings, &account_names)?;
     if rows.is_empty() {
         return Err("no account movements match the CTBALA07 selection".into());
     }
@@ -190,6 +190,7 @@ pub fn emitir(
         mode,
         include_order_accounts,
         &rows,
+        &title_rows,
         &summaries,
     )
 }
@@ -566,105 +567,147 @@ fn make_account_rows(
     activity: BTreeMap<String, Activity>,
     settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
     names: &HashMap<String, String>,
-) -> Result<Vec<AccountRow>, Box<dyn Error>> {
-    activity
-        .into_iter()
-        .map(|(account, activity)| {
-            let settings = settings
-                .get(&account)
-                .ok_or_else(|| format!("missing account settings for {account}"))?;
-            let name = names
-                .get(&account)
-                .cloned()
-                .ok_or_else(|| format!("missing account name for {account}"))?;
-            let class = account.chars().take(1).collect::<String>();
-            let subaccount = account.chars().take(3).collect::<String>();
-            let major = account.chars().take(2).collect::<String>();
-            let debit = activity
+) -> Result<(Vec<AccountRow>, Vec<AccountRow>), Box<dyn Error>> {
+    let mut rows = Vec::with_capacity(activity.len());
+    for (account, activity) in activity {
+        let settings = settings
+            .get(&account)
+            .ok_or_else(|| format!("missing account settings for {account}"))?;
+        let debit = activity
+            .debit
+            .checked_add(activity.opening.max(0))
+            .ok_or("debit total overflow")?;
+        let credit = activity
+            .credit
+            .checked_add(
+                activity
+                    .opening
+                    .checked_neg()
+                    .ok_or("opening balance overflow")?
+                    .max(0),
+            )
+            .ok_or("credit total overflow")?;
+        let net = debit
+            .checked_sub(credit)
+            .ok_or("balance difference overflow")?;
+        let debit_balance = net.max(0);
+        let credit_balance = net
+            .checked_neg()
+            .ok_or("balance difference overflow")?
+            .max(0);
+        let mut amounts = Amounts {
+            debit,
+            credit,
+            debit_balance,
+            credit_balance,
+            ..Amounts::default()
+        };
+        classify_amounts(&mut amounts, &account);
+        rows.push(account_row(account, amounts, settings, names)?);
+    }
+    rows.sort_by(|left, right| left.account.cmp(&right.account));
+
+    let mut title_rows = Vec::new();
+    for (title, title_settings) in settings.iter().filter(|(_, settings)| settings.kind == "X") {
+        let mut amounts = Amounts::default();
+        for row in &rows {
+            if row.account.starts_with(title) {
+                amounts.debit = amounts
+                    .debit
+                    .checked_add(row.amounts.debit)
+                    .ok_or("title debit total overflow")?;
+                amounts.credit = amounts
+                    .credit
+                    .checked_add(row.amounts.credit)
+                    .ok_or("title credit total overflow")?;
+            }
+        }
+        if amounts.debit != 0 || amounts.credit != 0 {
+            let net = amounts
                 .debit
-                .checked_add(activity.opening.max(0))
-                .ok_or("debit total overflow")?;
-            let credit = activity
-                .credit
-                .checked_add(
-                    activity
-                        .opening
-                        .checked_neg()
-                        .ok_or("opening balance overflow")?
-                        .max(0),
-                )
-                .ok_or("credit total overflow")?;
-            let net = debit
-                .checked_sub(credit)
-                .ok_or("balance difference overflow")?;
-            let debit_balance = net.max(0);
-            let credit_balance = net
+                .checked_sub(amounts.credit)
+                .ok_or("title balance difference overflow")?;
+            amounts.debit_balance = net.max(0);
+            amounts.credit_balance = net
                 .checked_neg()
-                .ok_or("balance difference overflow")?
+                .ok_or("title balance difference overflow")?
                 .max(0);
-            let mut amounts = Amounts {
-                debit,
-                credit,
-                debit_balance,
-                credit_balance,
-                ..Amounts::default()
-            };
-            if major.as_str() >= "60" && major.as_str() <= "78" {
-                amounts.transfer_debit = debit_balance;
-                amounts.transfer_credit = credit_balance;
-            }
-            if major.as_str() < "60" {
-                amounts.investment_debit = debit_balance;
-                amounts.investment_credit = credit_balance;
-            }
-            if matches!(
-                major.as_str(),
-                "69" | "70"
-                    | "71"
-                    | "72"
-                    | "73"
-                    | "74"
-                    | "75"
-                    | "76"
-                    | "77"
-                    | "78"
-                    | "90"
-                    | "91"
-                    | "92"
-                    | "93"
-                    | "94"
-                    | "95"
-                    | "96"
-                    | "97"
-                    | "98"
-                    | "99"
-            ) {
-                amounts.result_debit = debit_balance;
-                amounts.result_credit = credit_balance;
-            }
-            let account_currency = match settings.reference_currency.as_str() {
-                "" => "".to_owned(),
-                "MN" => "S".to_owned(),
-                "US" => "D".to_owned(),
-                value => {
-                    return Err(format!(
-                        "account {account} has invalid reference currency {value}"
-                    )
-                    .into());
-                }
-            };
-            Ok(AccountRow {
-                class,
-                subaccount: subaccount.clone(),
-                subaccount_name: names.get(&subaccount).cloned().unwrap_or_default(),
-                major,
-                account,
-                account_currency,
-                account_name: name,
-                amounts,
-            })
-        })
-        .collect()
+            classify_amounts(&mut amounts, title);
+            title_rows.push(account_row(title.clone(), amounts, title_settings, names)?);
+        }
+    }
+    title_rows.sort_by(|left, right| left.account.cmp(&right.account));
+    Ok((rows, title_rows))
+}
+
+fn account_row(
+    account: String,
+    amounts: Amounts,
+    settings: &plan_de_cuentas::AccountSettings,
+    names: &HashMap<String, String>,
+) -> Result<AccountRow, Box<dyn Error>> {
+    let name = names
+        .get(&account)
+        .cloned()
+        .ok_or_else(|| format!("missing account name for {account}"))?;
+    let class = account.chars().take(1).collect::<String>();
+    let subaccount = account.chars().take(3).collect::<String>();
+    let major = account.chars().take(2).collect::<String>();
+    let account_currency = match settings.reference_currency.as_str() {
+        "" => "".to_owned(),
+        "MN" => "S".to_owned(),
+        "US" => "D".to_owned(),
+        value => {
+            return Err(format!("account {account} has invalid reference currency {value}").into());
+        }
+    };
+    Ok(AccountRow {
+        class,
+        subaccount: subaccount.clone(),
+        subaccount_name: names.get(&subaccount).cloned().unwrap_or_default(),
+        major,
+        account,
+        account_currency,
+        account_name: name,
+        amounts,
+    })
+}
+
+fn classify_amounts(amounts: &mut Amounts, account: &str) {
+    let major = account.chars().take(2).collect::<String>();
+    if major.as_str() >= "60" && major.as_str() <= "78" {
+        amounts.transfer_debit = amounts.debit_balance;
+        amounts.transfer_credit = amounts.credit_balance;
+    }
+    if major.as_str() < "60" {
+        amounts.investment_debit = amounts.debit_balance;
+        amounts.investment_credit = amounts.credit_balance;
+    }
+    if matches!(
+        major.as_str(),
+        "69" | "70"
+            | "71"
+            | "72"
+            | "73"
+            | "74"
+            | "75"
+            | "76"
+            | "77"
+            | "78"
+            | "90"
+            | "91"
+            | "92"
+            | "93"
+            | "94"
+            | "95"
+            | "96"
+            | "97"
+            | "98"
+            | "99"
+    ) {
+        amounts.result_debit = amounts.debit_balance;
+        amounts.result_credit = amounts.credit_balance;
+    }
 }
 
 fn summarize(rows: &[AccountRow]) -> Result<[SummaryRow; 3], Box<dyn Error>> {
@@ -743,6 +786,7 @@ fn write_workpaper(
     mode: Mode,
     include_order_accounts: bool,
     rows: &[AccountRow],
+    title_rows: &[AccountRow],
     summaries: &[SummaryRow; 3],
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
@@ -766,10 +810,21 @@ fn write_workpaper(
         include_order_accounts,
         &criteria,
     )?;
-    for row in rows {
+    let mut display_rows = rows
+        .iter()
+        .map(|row| ("account", row))
+        .chain(title_rows.iter().map(|row| ("title", row)))
+        .collect::<Vec<_>>();
+    display_rows.sort_by(|left, right| {
+        left.1
+            .account
+            .cmp(&right.1.account)
+            .then_with(|| left.0.cmp(right.0))
+    });
+    for (record_type, row) in display_rows {
         write_row(
             &mut writer,
-            "account",
+            record_type,
             month,
             currency,
             mode,
