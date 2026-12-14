@@ -4466,8 +4466,10 @@ header row as Excel row 1. The command applies `FC_CVALDEF` defaults, evaluates
 CTFESD keyword and optional second-column matches in correlation order, and
 applies source-column slices or fixed values. It maps signed sequence 05/06
 amounts, sets ITF consolidation fields from matching CTFESD rows, and writes
-the importer's standard CSV columns. `CTFESD.csv` must include
-`FD_CCOLVAL` and `FD_CPALAB2` when it contains condition rows. Pass
+the importer's standard CSV columns. When the selected format has no
+`FC_CCONDIC=S` D-block rows, pass `-` and the command does not read CTFESD.
+Otherwise, `CTFESD.csv` must include `FD_CCOLVAL` and `FD_CPALAB2` when it has
+matching condition rows. Pass
 `--max-invalid-date-rows N` to set the number of invalid-date rows allowed
 before extraction stops. Set `N` from the Table General row
 `TCOD=93,TCLAVE=CNTLINEA`, using the first five characters of `TDESCRI`; a
