@@ -1,7 +1,7 @@
 use super::estados_cuenta::{self, ImportedMovement, StatementInput};
 use crate::{
     contabilidad::{comprobantes::valid_date, cuentas_bancos, tipos_documento},
-    vouchers::{cents, money},
+    vouchers::{cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -757,6 +757,146 @@ pub fn importar(
         statements_out,
         movements_out,
     )
+}
+
+pub fn extraer_parametros(
+    source_path: &Path,
+    format_path: &Path,
+    format: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut source_reader = csv::Reader::from_path(source_path)?;
+    let source_headers = source_reader.headers()?.clone();
+    if source_headers.is_empty() {
+        return Err("workbook CSV has no columns".into());
+    }
+    let source_rows = source_reader.records().collect::<Result<Vec<_>, _>>()?;
+
+    let mut format_reader = csv::Reader::from_path(format_path)?;
+    let format_headers = format_reader.headers()?.clone();
+    let code = column(&format_headers, "FC_CCODIGO")?;
+    let block = column(&format_headers, "FC_CBLOQUE")?;
+    let sequence = column(&format_headers, "FC_CSECUEN")?;
+    let row_number = column(&format_headers, "FC_CNROFIL")?;
+    let column_name = column(&format_headers, "FC_CNROCOL")?;
+    let start_position = column(&format_headers, "FC_CPOSINI")?;
+    let end_position = column(&format_headers, "FC_CPOSFIN")?;
+    let mut account_number = String::new();
+    let mut opening_balance = String::new();
+    let mut matching_rows = 0usize;
+
+    for (index, record) in format_reader.records().enumerate() {
+        let record = record?;
+        let format_row = index + 2;
+        if record[code].trim() != format.trim() || record[block].trim() != "C" {
+            continue;
+        }
+        matching_rows += 1;
+        let excel_row = parse_template_number(&record[row_number], format_row, "FC_CNROFIL")?;
+        let excel_column = record[column_name].trim();
+        if excel_row == 0 || excel_column.is_empty() {
+            continue;
+        }
+        let column_index = excel_column_index(excel_column)
+            .map_err(|error| format!("CTFESC row {format_row}: {error}"))?;
+        let value = workbook_cell(&source_headers, &source_rows, excel_row, column_index)?;
+        let value = legacy_text(value);
+        let sequence = record[sequence].trim();
+        let start = parse_template_number(&record[start_position], format_row, "FC_CPOSINI")?;
+        let end = parse_template_number(&record[end_position], format_row, "FC_CPOSFIN")?;
+
+        if sequence == "01" && start == 0 && end == 0 {
+            account_number = legacy_number_parts(&value).1.trim().to_owned();
+        } else if sequence == "02" {
+            opening_balance = legacy_slice(&value, start, end)?;
+        } else {
+            account_number = legacy_slice(&value, start, end)?;
+        }
+    }
+
+    if matching_rows == 0 {
+        return Err(format!("CTFESC has no C block for format {format}").into());
+    }
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record([
+        "format",
+        "source_account_number",
+        "opening_balance",
+        "parity",
+    ])?;
+    writer.write_record([format, &account_number, &opening_balance, "partial"])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn parse_template_number(value: &str, row: usize, field: &str) -> Result<usize, Box<dyn Error>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(0);
+    }
+    value
+        .parse::<usize>()
+        .map_err(|_| format!("CTFESC row {row}: invalid {field} {value:?}").into())
+}
+
+fn excel_column_index(value: &str) -> Result<usize, Box<dyn Error>> {
+    if let Ok(number) = value.parse::<usize>() {
+        return number
+            .checked_sub(1)
+            .ok_or_else(|| "column number must be positive".into());
+    }
+    let mut number = 0usize;
+    for byte in value.bytes() {
+        if !byte.is_ascii_alphabetic() {
+            return Err(format!("invalid Excel column {value:?}").into());
+        }
+        number = number
+            .checked_mul(26)
+            .and_then(|number| {
+                number.checked_add(byte.to_ascii_uppercase() as usize - b'A' as usize + 1)
+            })
+            .ok_or("Excel column index overflow")?;
+    }
+    number
+        .checked_sub(1)
+        .ok_or_else(|| "Excel column must not be empty".into())
+}
+
+fn workbook_cell<'a>(
+    headers: &'a csv::StringRecord,
+    rows: &'a [csv::StringRecord],
+    excel_row: usize,
+    column: usize,
+) -> Result<&'a str, Box<dyn Error>> {
+    if column >= headers.len() {
+        return Err(format!("workbook CSV has no Excel column {}", column + 1).into());
+    }
+    let value = if excel_row == 1 {
+        headers.get(column)
+    } else {
+        rows.get(excel_row - 2)
+            .and_then(|record| record.get(column))
+    };
+    value.ok_or_else(|| format!("workbook CSV has no Excel row {excel_row}").into())
+}
+
+fn legacy_slice(value: &str, start: usize, end: usize) -> Result<String, Box<dyn Error>> {
+    let characters = value.chars().collect::<Vec<_>>();
+    let start = start.max(1);
+    let end = if end == 0 {
+        characters.len().max(1)
+    } else {
+        end
+    };
+    if start > characters.len() {
+        return Ok(String::new());
+    }
+    if end < start {
+        return Err("legacy substring end precedes its start".into());
+    }
+    Ok(characters[start - 1..end.min(characters.len())]
+        .iter()
+        .collect())
 }
 
 pub fn proyectar_tablas_sql(
