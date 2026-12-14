@@ -13,6 +13,11 @@ const DETAIL_FIELDS: [&str; 17] = [
     "DIMPORT", "DTIPDOC", "DNUMDOC", "DFECDOC", "DFECVEN", "DAREA", "DFLAG", "DXGLOSA",
 ];
 
+const MAPPED_DETAIL_FIELDS: [&str; 18] = [
+    "DSUBDIA", "DCOMPRO", "DSECUE", "DFECCOM", "DCUENTA", "DCODANE", "DCENCOS", "DCODMON", "DDH",
+    "DIMPORT", "DTIPDOC", "DNUMDOC", "DFECDOC", "DFECVEN", "DAREA", "DFLAG", "DXGLOSA", "DCTAORI",
+];
+
 struct Voucher {
     subjournal: String,
     number: String,
@@ -94,7 +99,12 @@ fn preparar(
     let (header_columns, source_headers) = read_csv(headers_path, &HEADER_FIELDS, "header")?;
     let (detail_columns, source_details) = read_csv(details_path, &DETAIL_FIELDS, "detail")?;
     reject_unmapped_values(&source_headers, &HEADER_FIELDS, &header_columns, "header")?;
-    reject_unmapped_values(&source_details, &DETAIL_FIELDS, &detail_columns, "detail")?;
+    reject_unmapped_values(
+        &source_details,
+        &MAPPED_DETAIL_FIELDS,
+        &detail_columns,
+        "detail",
+    )?;
 
     let mut vouchers = Vec::with_capacity(source_headers.len());
     let mut by_key = HashMap::<(String, String), usize>::new();
@@ -314,6 +324,12 @@ fn write_import_row(
     for (index, value) in voucher.legacy_metadata.iter().enumerate() {
         output[carga_csv::INPUT_HEADERS.len() + index] = value.clone();
     }
+    output[carga_csv::INPUT_HEADERS.len() + voucher.legacy_metadata.len()] = columns
+        .get("DCTAORI")
+        .and_then(|index| row.get(*index))
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
     writer.write_record(output)?;
     Ok(())
 }

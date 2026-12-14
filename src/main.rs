@@ -5800,6 +5800,26 @@ fn emitir_cuentas_origen_destino(
     )
 }
 
+fn emitir_ctcost12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 8 {
+        return Err(CTCOST12_USAGE.into());
+    }
+    contabilidad::ctcost12::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        contabilidad::ctcost12::Selection {
+            month: &args[4].to_string_lossy(),
+            currency: &args[5].to_string_lossy(),
+            account_start: &args[6].to_string_lossy(),
+            account_end: &args[7].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+const CTCOST12_USAGE: &str =
+    "contable ctcost12 JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT_START ACCOUNT_END";
+
 fn emitir_ctlibr101(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let output = io::stdout().lock();
     let operation = args
@@ -11924,6 +11944,8 @@ fn main() {
         ejecutar_ctmovi12(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
+    } else if args[1] == "ctcost12" {
+        emitir_ctcost12(&args)
     } else if args[1] == "ratios" {
         emitir_ratios(&args)
     } else if args[1] == "ctlibr101" {
@@ -12830,6 +12852,7 @@ fn main() {
         eprintln!(
             "       contable cuentas-origen-destino ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END"
         );
+        eprintln!("       {CTCOST12_USAGE}");
         eprintln!("       contable plan-cuentas automaticas ACCOUNTS ACCOUNT_START ACCOUNT_END");
         eprintln!(
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
