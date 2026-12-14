@@ -10789,6 +10789,35 @@ legacy grid. The command expects period-specific CTVENT or CTCOMP exports. It
 does not connect to SQL Server. SQL collation, row order, date formatting, and
 comparison with populated SQL results remain unverified.
 
+## Inspect a CTTRI07 tax calculation
+
+Write the detailed movements and grouped summary for one CTTRI01 casilla:
+
+```sh
+contable cttri01 cttri07 202503 317 CTLQFC.csv CTLQFD.csv CTCOMD.csv \
+  > CTTRI07-317.csv
+contable cttri01 cttri07 202503 301 CTLQFC.csv CTLQFD.csv CTCOMD.csv \
+  > CTTRI07-301.csv
+```
+
+The command supports casillas 127, 112, 172, 169, 182, 326, 327, 305, 328,
+306, 317, 185, 187, 319, and 301. It emits `DETALLE` and `RESUMEN` rows in a
+single CSV. Parameter formulas read their date mode, debit/credit mode, account
+filters, and subjournal filters from `CTLQFC.csv` and `CTLQFD.csv`. Pass a
+matching draft pair to use a staged formula when it contains the selected
+period and casilla:
+
+```sh
+contable cttri01 cttri07 202503 317 CTLQFC.csv CTLQFD.csv CTCOMD.csv \
+  CTLQFC-draft.csv CTLQFD-draft.csv > CTTRI07-317-draft.csv
+```
+
+When casilla 301 has no formula, the command lists current-month movements on
+accounts starting with `7` and emits an absolute rounded `TOTAL`. The `TOTAL`
+row for parameter formulas is zero in the recovered screen code. Exercise-year
+mapping, SQL ordering, amount-side behavior, and comparison with populated
+legacy results remain unverified.
+
 ## Edit CTTRI08 rental parameters
 
 CTTRI08 edits the rate or value on an existing Table LI row. List the two

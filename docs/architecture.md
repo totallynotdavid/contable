@@ -1977,6 +1977,10 @@ comparison remain open.
 read-only CTTRI05 purchase-parameter grids from Tables 53, 59, and 28 and its
 26 read-only variable/detail values from exact Table keys. Tab 09 excludes the
 `CTAIGV` key. SQL collation/order and populated-result comparison remain open.
+[cttri07.rs](../src/contabilidad/cttri01/cttri07.rs) emits detail and grouped
+movement CSVs for formula-backed tax casillas from `CTLQFC`, `CTLQFD`, and
+`CTCOMD`. When casilla 301 has no formula, it uses current-month account-7
+movements. Formula behavior and populated SQL comparison remain open.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.
