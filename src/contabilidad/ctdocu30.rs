@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 38] = [
+const HEADERS: [&str; 39] = [
     "record_type",
     "parity",
     "mode",
@@ -18,6 +18,7 @@ const HEADERS: [&str; 38] = [
     "glosa",
     "date_start",
     "date_end",
+    "date",
     "criteria",
     "group_code",
     "group_name",
@@ -594,11 +595,13 @@ fn select_movements(
             .get(&("71".to_owned(), income_format.to_owned()))
             .cloned()
             .unwrap_or_default();
+        let annex_group_name = if group_by == "anexo" && main_annex.is_empty() {
+            "SIN ANEXO".to_owned()
+        } else {
+            annex_name.clone()
+        };
         let (group_code, group_name) = match group_by {
-            "anexo" => (
-                format!("{main_annex_type}-{main_annex}"),
-                annex_name.clone(),
-            ),
+            "anexo" => (format!("{main_annex_type}-{main_annex}"), annex_group_name),
             "centro-costo" => (center.to_owned(), center_name.clone()),
             "tipo-ingreso" => (
                 format!("{income_type}-{income_format}"),
@@ -730,6 +733,7 @@ fn select_movements(
             )),
         "tipo-ingreso" => (
             &left.income_format,
+            &left.income_type,
             &left.account,
             &left.subjournal,
             &left.voucher,
@@ -743,6 +747,7 @@ fn select_movements(
         )
             .cmp(&(
                 &right.income_format,
+                &right.income_type,
                 &right.account,
                 &right.subjournal,
                 &right.voucher,
@@ -783,13 +788,18 @@ fn write_workpaper(
     writer.write_record(criteria)?;
 
     if mode == "datos" {
-        for movement in movements {
-            writer.write_record(movement_record(
-                movement, date_start, date_end, group_by, mode, glosa, filters,
-            ))?;
-        }
+        write_detail_rows(
+            &mut writer,
+            movements,
+            date_start,
+            date_end,
+            group_by,
+            glosa,
+            filters,
+        )?;
     } else {
         let mut groups = BTreeMap::<(String, String, String), Totals>::new();
+        let mut grand_total = Totals::default();
         for movement in movements {
             let order_key = match group_by {
                 "anexo" => &movement.group_code,
@@ -806,7 +816,9 @@ fn write_workpaper(
                 .entry(key)
                 .or_default()
                 .add(movement.signed_mn, movement.signed_us)?;
+            grand_total.add(movement.signed_mn, movement.signed_us)?;
         }
+        let has_groups = !groups.is_empty();
         for ((_, group_code, group_name), totals) in groups {
             let mut row = selected_record(date_start, date_end, group_by, mode, glosa, filters);
             set(&mut row, "record_type", "summary");
@@ -816,10 +828,159 @@ fn write_workpaper(
             set(&mut row, "signed_us", &money(totals.us));
             writer.write_record(row)?;
         }
+        if has_groups {
+            writer.write_record(total_record(
+                "grand_total",
+                date_start,
+                date_end,
+                group_by,
+                mode,
+                glosa,
+                filters,
+                None,
+                None,
+                grand_total,
+            ))?;
+        }
     }
     writer.flush()?;
     out.write_all(&writer.into_inner()?)?;
     Ok(())
+}
+
+fn write_detail_rows(
+    writer: &mut csv::Writer<Vec<u8>>,
+    movements: &[Movement],
+    date_start: &str,
+    date_end: &str,
+    group_by: &str,
+    glosa: &str,
+    filters: &Filters,
+) -> Result<(), Box<dyn Error>> {
+    let mut grand_total = Totals::default();
+    let mut group_start = 0;
+    while group_start < movements.len() {
+        let group = &movements[group_start];
+        let mut group_end = group_start + 1;
+        while group_end < movements.len() && movements[group_end].group_code == group.group_code {
+            group_end += 1;
+        }
+        writer.write_record(hierarchy_record(
+            "group", date_start, date_end, group_by, "datos", glosa, filters, group,
+        ))?;
+
+        let mut group_total = Totals::default();
+        let mut account_start = group_start;
+        while account_start < group_end {
+            let account = &movements[account_start];
+            let mut account_end = account_start + 1;
+            while account_end < group_end && movements[account_end].account == account.account {
+                account_end += 1;
+            }
+            writer.write_record(hierarchy_record(
+                "account", date_start, date_end, group_by, "datos", glosa, filters, account,
+            ))?;
+
+            let mut account_total = Totals::default();
+            for movement in &movements[account_start..account_end] {
+                writer.write_record(movement_record(
+                    movement, date_start, date_end, group_by, "datos", glosa, filters,
+                ))?;
+                account_total.add(movement.signed_mn, movement.signed_us)?;
+                group_total.add(movement.signed_mn, movement.signed_us)?;
+                grand_total.add(movement.signed_mn, movement.signed_us)?;
+            }
+            writer.write_record(total_record(
+                "account_total",
+                date_start,
+                date_end,
+                group_by,
+                "datos",
+                glosa,
+                filters,
+                Some(group),
+                Some(account),
+                account_total,
+            ))?;
+            account_start = account_end;
+        }
+        writer.write_record(total_record(
+            "group_total",
+            date_start,
+            date_end,
+            group_by,
+            "datos",
+            glosa,
+            filters,
+            Some(group),
+            None,
+            group_total,
+        ))?;
+        group_start = group_end;
+    }
+    if !movements.is_empty() {
+        writer.write_record(total_record(
+            "grand_total",
+            date_start,
+            date_end,
+            group_by,
+            "datos",
+            glosa,
+            filters,
+            None,
+            None,
+            grand_total,
+        ))?;
+    }
+    Ok(())
+}
+
+fn hierarchy_record(
+    record_type: &str,
+    date_start: &str,
+    date_end: &str,
+    group_by: &str,
+    mode: &str,
+    glosa: &str,
+    filters: &Filters,
+    movement: &Movement,
+) -> Vec<String> {
+    let mut row = selected_record(date_start, date_end, group_by, mode, glosa, filters);
+    set(&mut row, "record_type", record_type);
+    set(&mut row, "group_code", &movement.group_code);
+    set(&mut row, "group_name", &movement.group_name);
+    if record_type == "account" {
+        set(&mut row, "account", &movement.account);
+        set(&mut row, "account_name", &movement.account_name);
+    }
+    row
+}
+
+fn total_record(
+    record_type: &str,
+    date_start: &str,
+    date_end: &str,
+    group_by: &str,
+    mode: &str,
+    glosa: &str,
+    filters: &Filters,
+    group: Option<&Movement>,
+    account: Option<&Movement>,
+    totals: Totals,
+) -> Vec<String> {
+    let mut row = selected_record(date_start, date_end, group_by, mode, glosa, filters);
+    set(&mut row, "record_type", record_type);
+    if let Some(group) = group {
+        set(&mut row, "group_code", &group.group_code);
+        set(&mut row, "group_name", &group.group_name);
+    }
+    if let Some(account) = account {
+        set(&mut row, "account", &account.account);
+        set(&mut row, "account_name", &account.account_name);
+    }
+    set(&mut row, "signed_mn", &money(totals.mn));
+    set(&mut row, "signed_us", &money(totals.us));
+    row
 }
 
 fn selected_record(
