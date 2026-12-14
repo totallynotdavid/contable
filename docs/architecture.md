@@ -160,14 +160,18 @@ validator reports all supported row issues to CSV for Typst output.
 `extraer-parametros` reads the fixed account and opening-balance cells from a
 selected C block in a normalized CTFESC CSV model. `extraer-mapeo` converts
 fixed D-block coordinates into the bank importer's field-to-header map.
-Conditional CTFESC/CTFESD rules, signed amount columns shared by sequences 05
-and 06, and formula-driven running-balance extraction remain partial.
+`extraer-movimientos` applies recovered CTFESC defaults and CTFESD condition
+matches to worksheet CSV, then emits the importer's standard movement CSV. It
+maps shared signed sequence 05/06 amounts and the selected condition's ITF
+consolidation flag. Native Excel parsing and coercion, configured row-stop
+settings loaded from Table General, the interactive 30-row initial search,
+formula-driven running-balance extraction, and populated legacy-output
+comparison remain partial; the caller can pass the row-stop count as an option.
 Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
 routine. The normalized inputs do not retain audit user/date values, so the
-command requires those explicitly. Native Excel parsing, per-row CTFESC/CTFESD
-rules, template-specific detail transformations, legacy source-balance display,
-complete physical CTESTC schema, runtime field
+command requires those explicitly. Template-specific detail transformations,
+legacy source-balance display, complete physical CTESTC schema, runtime field
 encoding, populated SQL comparison, and exact legacy inconsistency report
 coordinates remain unported.
 

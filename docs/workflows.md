@@ -4454,8 +4454,32 @@ without a position range uses the recovered number extraction. Sequences 05 and
 import.
 
 The generated map rejects D-block rows with `FC_CCONDIC=S` or `FC_CCONSOL=S`.
-It does not read `CTFESD`, apply conditional values, split a signed amount
-column, or derive a running balance. Those template rules remain partial.
+Use `extraer-movimientos` to apply the worksheet's conditional D-block rules:
+
+```sh
+contable ctfoes02 extraer-movimientos bank-workbook.csv CTFESC.csv CTFESD.csv \
+  BANK01 > bank-source.csv
+```
+
+The workbook CSV keeps worksheet columns in their original order, including its
+header row as Excel row 1. The command applies `FC_CVALDEF` defaults, evaluates
+CTFESD keyword and optional second-column matches in correlation order, and
+applies source-column slices or fixed values. It maps signed sequence 05/06
+amounts, sets ITF consolidation fields from matching CTFESD rows, and writes
+the importer's standard CSV columns. `CTFESD.csv` must include
+`FD_CCOLVAL` and `FD_CPALAB2` when it contains condition rows. Pass
+`--max-invalid-date-rows N` to set the number of invalid-date rows allowed
+before extraction stops. Set `N` from the Table General row
+`TCOD=93,TCLAVE=CNTLINEA`, using the first five characters of `TDESCRI`; a
+missing or zero value uses the legacy default of five. Passing zero also uses
+five.
+
+Use `bank-source.csv` with `ctfoes02 validar` or `ctfoes02 importar`. The
+extractor reads worksheet CSV rather than an Excel workbook. Its initial row
+search scans the whole input without the legacy prompt after each 30-row
+window. Excel date and number coercion, locale-specific parsing, automatic
+loading of the `CNTLINEA` setting, template-specific running-balance formulas,
+and populated legacy-output comparison remain partial.
 
 Extract the fixed account and opening balance from the model's C block:
 
@@ -4519,12 +4543,12 @@ parsing, and populated SQL comparison remain open.
 
 The `importar` flow does not parse Excel workbooks. `extraer-parametros` reads
 worksheet CSV and CTFESC CSV for fixed C-block fields; `extraer-mapeo` builds a
-column map from fixed D-block entries. The import column map supports header
-matching, direct character slices, and recovered text, number, and amount
-transforms; it does not apply conditional model rules or template-specific
-balance formulas. Native Excel parsing, D-block conditions, CTFESD rules,
-running-balance formulas, legacy report display, and exact legacy report layout
-remain open. See
+column map from fixed D-block entries; `extraer-movimientos` applies the
+recovered conditional CTFESC/CTFESD rules to worksheet CSV. The import column
+map supports header matching, direct character slices, and recovered text,
+number, and amount transforms. Native Excel parsing and coercion,
+locale-specific date and number parsing, template-specific balance formulas,
+legacy report display, and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
