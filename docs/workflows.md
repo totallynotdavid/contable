@@ -7303,6 +7303,10 @@ contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos FT F001
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos - - --utfrec UTFREC.csv
+contable ctmovi02 adjuntos extraer UTFREC.csv PDF 01 000001 ATTACHMENT_NO \
+  voucher.pdf
+contable ctmovi02 adjuntos eliminar UTFREC.csv PDF 01 000001 ATTACHMENT_NO \
+  UTFREC_OUT.csv
 contable ctmovi02 adjuntos listar ATTACHMENT_CATALOG.csv ./proceso 01 000001 \
   > attachments.csv
 ```
@@ -7335,6 +7339,13 @@ rows. `CORIG` comes from
 `legacy_corig` in the journal and defaults to `CC` when that field is absent or
 blank.
 
+`ctmovi02 adjuntos extraer` writes one XML or PDF BLOB to the requested file.
+It selects the UTFREC record by attachment type, subjournal, voucher, and
+attachment number, and fails if the BLOB is SQL `NULL` or the output already
+exists. `ctmovi02 adjuntos eliminar` writes a new UTFREC CSV without that one
+row; it preserves the input catalog and reports the removed key. Both
+commands use the recovered UTFREC primary-key fields and mark output partial.
+
 The `ctmovi02 adjuntos` commands use a portable filesystem catalog with
 `CP_CXML` and `CP_CPDF` filename columns. This is a Contable convenience format;
 it is not the SQL `CPCARM` table or the `UTFREC` binary store. Listing emits
@@ -7357,7 +7368,9 @@ contable ctmovi02 adjuntos eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv PROCESS_D
 
 This writes a catalog with the PDF field cleared, then removes that attachment
 from the process directory. Both commands require a new catalog output path.
-The viewer and SQL-backed attachment add/delete behavior remain unimplemented.
+The Windows viewer is not ported; `extraer` writes the file for the user's
+platform tools. Creating new UTFREC attachment records, including the recovered
+document association and audit fields, remains unimplemented.
 
 ## Export CTMOVI03 XML and PDF attachments
 
@@ -7415,9 +7428,11 @@ Todos, Pendiente, or Finalizado selection. The SQL document-type and
 document-number filters are available through `ctmovi02 documentos`; their
 source is a CSV projection of SQL `CPCARX`. Optional SQL `UTFREC` data supplies
 XML/PDF metadata and binary content using the recovered voucher joins. The
-`adjuntos` commands operate on a separate filesystem catalog. These outputs
-remain partial because viewer behavior, SQL-backed attachment changes, full
-field ordering, and populated SQL comparisons remain unverified.
+`adjuntos extraer` and `adjuntos eliminar` consume the recovered UTFREC key and
+BLOB fields; the older `adjuntos` file catalog remains a separate convenience
+format. These outputs remain partial because the Windows viewer, new UTFREC
+record creation, full field ordering, and populated SQL comparisons remain
+unverified.
 
 The `ctmovi02 detalle` command selects one voucher and emits its status,
 description, conversion flag, and complete journal detail rows. It preserves

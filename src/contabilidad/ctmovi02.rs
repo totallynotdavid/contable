@@ -350,6 +350,30 @@ pub fn adjuntos_eliminar_pdf(
     )
 }
 
+pub fn adjuntos_utfrec_extraer(
+    catalog: &Path,
+    kind: &str,
+    subjournal: &str,
+    voucher: &str,
+    number: &str,
+    output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    utfrec::extraer(catalog, kind, subjournal, voucher, number, output, out)
+}
+
+pub fn adjuntos_utfrec_eliminar(
+    catalog: &Path,
+    kind: &str,
+    subjournal: &str,
+    voucher: &str,
+    number: &str,
+    output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    utfrec::eliminar(catalog, kind, subjournal, voucher, number, output, out)
+}
+
 pub fn detalle(
     states: &Path,
     journal: &Path,
