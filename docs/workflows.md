@@ -7155,11 +7155,13 @@ contable consolidacion ejecutar definitivo periods.csv states.csv journal.csv \
 Append `centers.csv` when the journal contains cost-center codes, then the
 annex and document type catalogs. Use `-` for a missing cost-center catalog.
 The output directory must not exist. It contains `journal.csv`, `states.csv`,
-and `periods.csv`; the command leaves the input files unchanged. The summary
-CSV on standard output has a `parity_status` field set to `partial`, plus the
-number of generated fixed-destination and cost-center transfer detail rows,
-plus the output paths.
-Continue with the three files in the output directory as the current data set.
+`periods.csv`, and `balances.csv`; the command leaves the input files
+unchanged. The summary CSV on standard output has a `parity_status` field set
+to `partial`, the number of generated fixed-destination and cost-center
+transfer detail rows, and the output paths. Continue with the new journal,
+states, and periods files as the current accounting data. The balance snapshot
+is a derived artifact; reports that accept CTANAR still require their existing
+exported balance CSV input.
 
 The command verifies the rate, voucher references, balances, and finalized
 hashes before and after posting. It copies each selected source detail to the
@@ -7169,6 +7171,14 @@ start at 8000 for each voucher. The output adds an `automatic_origin` column
 and marks generated rows `fixed_destination`; a later run replaces those rows
 before regenerating them. The command refuses a sequence collision, including
 unmarked 8000-series lines in imported legacy data.
+
+`balances.csv` groups finalized journal details by account and annex. It stores
+the prior-month and selected-month net debit-minus-credit balances in MN and
+US. The account chart supplies each row's annex type. Contable validates
+consolidated voucher history through the selected month before writing the
+snapshot. Accounts and annexes with no journal details are omitted. Opening
+balances must be present in the journal. CTANAR accumulator mapping and
+populated legacy balance parity remain unverified.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the

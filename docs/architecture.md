@@ -217,14 +217,15 @@ Reopening a month moves that boundary to the previous month, records the reopen
 time and user, and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances
 the `D` boundary; `reabrir` moves the boundary back. `consolidacion::ejecutar`
-creates a new journal, status, and period CSV bundle, and applies configured
-fixed destinations to the selected month. `ejecutar_con_transferencias` also
-applies configured cost-center transfer rows when the caller supplies the
-transfer table. It emits one pair per source detail and transfer row, applies
-the factor to the source amount, and rounds half up to cents. A nonblank
-`TT_COSDIS` value assigns its configured distribution center to the generated
-pair only when Table 93 `PUDISCOS` is enabled. Legacy aggregation, rounding,
-line order, and generated fields remain unverified.
+creates a new journal, status, period, and balance CSV bundle, and applies
+configured fixed destinations to the selected month.
+`ejecutar_con_transferencias` also applies configured cost-center transfer
+rows when the caller supplies the transfer table. It emits one pair per source
+detail and transfer row, applies the factor to the source amount, and rounds
+half up to cents. A nonblank `TT_COSDIS` value assigns its configured
+distribution center to the generated pair only when Table 93 `PUDISCOS` is
+enabled. Legacy aggregation, rounding, line order, and generated fields remain
+unverified.
 Consolidation parity is partial. The command contract and limits are in
 [Run monthly consolidation](workflows.md#run-monthly-consolidation).
 `periodos::validar_abierto` blocks voucher changes through the close boundary.
@@ -242,10 +243,12 @@ selected month; its exact record layout and PDB importer acceptance remain
 unverified.
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
 the contributing months and derives account balances from finalized journal
-rows on demand. It writes a cumulative CSV for the requested month and does not
-store a separate balance table. Account range and currency filters narrow the
-emitted rows. `emitir_monedas` pivots cumulative balances into MN and US columns
-per account and renders them through
+rows on demand. It writes a cumulative CSV for the requested month. The
+consolidation bundle also stores an account-and-annex balance snapshot.
+Existing CTANAR-based report commands still read the exported balance CSV.
+Account range and currency filters narrow the emitted rows. `emitir_monedas`
+pivots cumulative balances into MN and US columns per account and renders them
+through
 [balance-comprobacion-monedas.typ](../reports/balance-comprobacion-monedas.typ).
 The optional exchange-rate column is computed from MN and US ending balances in
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs). Fixed
