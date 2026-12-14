@@ -6,7 +6,7 @@
 #let expected = (
   "record_type", "parity", "month", "currency", "mode", "include_order_accounts",
   "class", "subaccount", "subaccount_name", "major", "account", "account_currency",
-  "account_name", "debit", "credit", "debit_balance", "credit_balance",
+  "account_name", "opening_balance", "debit", "credit", "debit_balance", "credit_balance",
   "transfer_debit", "transfer_credit", "investment_debit", "investment_credit",
   "result_debit", "result_credit",
 )
@@ -34,7 +34,7 @@
   if row.at(0) not in ("account", "title", "totals", "results", "grand_total") or row.at(2) != criteria.at(2) or row.at(3) != criteria.at(3) or row.at(4) != criteria.at(4) or row.at(5) != criteria.at(5) {
     panic("CTBALA07 row does not match the selected criteria")
   }
-  let amounts = if row.at(0) in ("results", "grand_total") { row.slice(17, 23) } else { row.slice(13, 23) }
+  let amounts = if row.at(0) in ("results", "grand_total") { row.slice(18, 24) } else { row.slice(13, 24) }
   for amount in amounts {
     if amount.match(amount-pattern) == none { panic("Invalid CTBALA07 amount " + amount) }
   }
@@ -63,6 +63,7 @@
   [#row.at(20)],
   [#row.at(21)],
   [#row.at(22)],
+  [#row.at(23)],
 )
 #let styled-cells(row) = if row.at(0) != "account" { cells(row).map(cell => strong(cell)) } else { cells(row) }
 #set document(title: "Balance de Comprobación · CTBALA07")
@@ -71,19 +72,19 @@
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de Comprobación · CTBALA07]]
 #align(center)[Periodo: #month · Moneda: #currency · Modo: #mode · Incluir cuentas de orden: #(if include-order { "Sí" } else { "No" })]
 #v(5pt)
-#text(fill: red)[Paridad parcial: los subtotales de cuentas título se calculan por prefijo desde CTBALH. La conversión entre ejercicios, las filas sintéticas de resultado, la clasificación exacta, los saldos del mayor y la presentación heredada no se han comparado. CSV y Typst reemplazan la salida Excel.]
+#text(fill: red)[Paridad parcial: el saldo inicial se conserva por separado del Debe/Haber y los subtotales de cuentas título se calculan por prefijo desde CTBALH. La conversión entre ejercicios, las filas sintéticas de resultado, la clasificación exacta, los saldos del mayor y la presentación heredada no se han comparado. CSV y Typst reemplazan la salida Excel.]
 #v(7pt)
 #if report-rows.len() == 0 {
   align(center)[No hay cuentas para los criterios seleccionados.]
 } else {
   table(
-    columns: (0.8fr, 0.5fr, 0.7fr, 2.0fr, 0.6fr, 0.8fr, 0.5fr, 2.0fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr),
-    align: (left, left, left, left, left, left, center, left, right, right, right, right, right, right, right, right, right, right),
+    columns: (0.8fr, 0.5fr, 0.7fr, 2.0fr, 0.6fr, 0.8fr, 0.5fr, 2.0fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr),
+    align: (left, left, left, left, left, left, center, left, right, right, right, right, right, right, right, right, right, right, right),
     stroke: none,
     inset: (x: 2pt, y: 2pt),
     table.header(repeat: true,
       [*Tipo*], [*Clase*], [*Subcta*], [*Nombre subcuenta*], [*Mayor*], [*Cuenta*], [*Mon.*], [*Nombre de cuenta*],
-      [*Debe*], [*Haber*], [*Deudor*], [*Acreedor*], [*Transf. D*], [*Transf. H*], [*Activo D*], [*Activo H*], [*Resultado D*], [*Resultado H*],
+      [*Saldo inicial*], [*Debe*], [*Haber*], [*Deudor*], [*Acreedor*], [*Transf. D*], [*Transf. H*], [*Activo D*], [*Activo H*], [*Resultado D*], [*Resultado H*],
     ),
     ..report-rows.map(row => styled-cells(row)).flatten(),
   )

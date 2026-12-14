@@ -2042,12 +2042,13 @@ balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and
 investment, transfer, and result balances. Its optional SQL path reads monthly
 movement accumulators from `CTBALH` and account prefixes from `CTTABL` Table CG.
-It carries prior-period net movement in monthly mode and sums period movements
-through the selected cutoff in accumulated mode. Fiscal-period mapping,
-nonzero `X` title accounts receive debit and credit prefix subtotals from the
-matching account rows, with the title balance netted after aggregation.
-Fiscal-period mapping, synthetic result rows, exact classification rules,
-legacy title-level markers, and output layout remain unverified.
+Monthly rows preserve the prior-period net as a signed opening balance (debit
+positive, credit negative) and keep selected-period debit and credit separate;
+accumulated rows sum period movements through the selected cutoff and use a
+zero opening balance. Nonzero `X` title accounts receive debit and credit
+prefix subtotals from matching account rows, with the title balance netted after
+aggregation. Fiscal-period mapping, synthetic result rows, exact classification
+rules, legacy title-level markers, and output layout remain unverified.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
