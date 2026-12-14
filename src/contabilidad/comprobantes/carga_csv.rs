@@ -218,7 +218,7 @@ pub fn importar(
 ) -> Result<(), Box<dyn Error>> {
     let input = fs::read(sources.input)?;
     let batch = build(sources, numbering, &input, &[])?;
-    write_import(batch, numbering, outputs, out)
+    write_import(batch, numbering, outputs, &[], out)
 }
 
 pub(crate) fn validar_desde_entrada(
@@ -256,6 +256,28 @@ pub(crate) fn importar_desde_entrada(
     outputs: Outputs<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    importar_desde_entrada_con_salidas(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        finalized_vouchers,
+        outputs,
+        &[],
+        out,
+    )
+}
+
+pub(crate) fn importar_desde_entrada_con_salidas(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
+    outputs: Outputs<'_>,
+    additional_outputs: &[(&Path, &[u8])],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let periods = sources.periods;
     let accounts = sources.accounts;
     let cost_centers = sources.cost_centers;
@@ -271,7 +293,7 @@ pub(crate) fn importar_desde_entrada(
         document_types,
         finalized_vouchers,
     )?;
-    write_import(batch, numbering, outputs, out)
+    write_import(batch, numbering, outputs, additional_outputs, out)
 }
 
 fn finalize_imported_vouchers(
@@ -310,6 +332,7 @@ fn write_import(
     batch: Batch,
     numbering: Numbering,
     outputs: Outputs<'_>,
+    additional_outputs: &[(&Path, &[u8])],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if outputs.journal.as_os_str() == "-" || outputs.states.as_os_str() == "-" {
@@ -333,6 +356,7 @@ fn write_import(
     } else if outputs.numbering.is_some() {
         return Err("preserved numbering does not use a numbering output".into());
     }
+    writes.extend_from_slice(additional_outputs);
     let input_paths = batch.inputs.iter().map(Path::new).collect::<Vec<_>>();
     write_new_files(&writes, &input_paths)?;
     write_summary(&batch.assignments, &mut out)

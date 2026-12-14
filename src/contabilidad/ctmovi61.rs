@@ -2,7 +2,7 @@ use super::{
     comprobantes::carga_csv::{self, Numbering, Outputs, Sources},
     plan_de_cuentas,
 };
-use crate::vouchers::cents;
+use crate::vouchers::{cents, deleted};
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
 use std::{
     collections::{HashMap, HashSet},
@@ -52,6 +52,21 @@ const HEADERS: [&str; 35] = [
 ];
 
 const MAX_VOUCHERS: usize = 20_000;
+const CTDOCF_HEADERS: [&str; 13] = [
+    "DF_CSUBDIA",
+    "DF_CCOMPRO",
+    "DF_CSECCOM",
+    "DF_CSECREF",
+    "DF_CTIPDOC",
+    "DF_CSERDOC",
+    "DF_CNUMDOC",
+    "DF_DFECDOC",
+    "DF_NBASIMN",
+    "DF_NBASIUS",
+    "DF_NIGVMN",
+    "DF_NIGVUS",
+    "DF_CMAQREG",
+];
 
 pub fn plantilla(out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = Writer::from_writer(out);
@@ -106,23 +121,190 @@ pub fn preparar(
 pub fn registrar(
     sources: Sources<'_>,
     outputs: Outputs<'_>,
+    document_references: Option<(&Path, &Path)>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
-    carga_csv::importar_desde_entrada(
-        sources,
-        Numbering::Preserve,
-        &prepared.input,
-        &[],
-        &prepared.vouchers,
-        outputs,
-        out,
-    )
+    match document_references {
+        Some((source, destination)) => {
+            if destination == Path::new("-") {
+                return Err("CTDOCF output must be a file path, not -".into());
+            }
+            let ctdocf = write_document_references(source, &prepared.document_references)?;
+            let inputs = if source == Path::new("-") {
+                Vec::new()
+            } else {
+                vec![source]
+            };
+            let ctdocf_output = [(destination, ctdocf.as_slice())];
+            carga_csv::importar_desde_entrada_con_salidas(
+                sources,
+                Numbering::Preserve,
+                &prepared.input,
+                &inputs,
+                &prepared.vouchers,
+                outputs,
+                &ctdocf_output,
+                out,
+            )
+        }
+        None if prepared.document_references.is_empty() => carga_csv::importar_desde_entrada(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &[],
+            &prepared.vouchers,
+            outputs,
+            out,
+        ),
+        None => Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into()),
+    }
 }
 
 struct PreparedPurchases {
     input: Vec<u8>,
     vouchers: Vec<(String, String)>,
+    document_references: Vec<ModifiedDocumentReference>,
+}
+
+struct ModifiedDocumentReference {
+    subjournal: String,
+    voucher: String,
+    detail_sequence: u16,
+    document_type: String,
+    series: String,
+    number: String,
+    date: String,
+}
+
+fn write_document_references(
+    source: &Path,
+    references: &[ModifiedDocumentReference],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let source_data = (source != Path::new("-"))
+        .then(|| fs::read(source))
+        .transpose()?;
+    let mut existing = Vec::new();
+    let headers = if let Some(source_data) = &source_data {
+        let mut reader = ReaderBuilder::new()
+            .flexible(false)
+            .from_reader(source_data.as_slice());
+        let headers = reader.headers()?.clone();
+        existing = reader.records().collect::<Result<Vec<_>, _>>()?;
+        headers
+    } else {
+        let mut headers = StringRecord::new();
+        for field in CTDOCF_HEADERS {
+            headers.push_field(field);
+        }
+        headers
+    };
+    let columns = CTDOCF_HEADERS
+        .iter()
+        .map(|field| ctdocf_column(&headers, field))
+        .collect::<Result<Vec<_>, _>>()?;
+    let deleted_column = headers.iter().position(|field| field == "_deleted");
+    let mut keys = HashSet::new();
+    for (index, row) in existing.iter().enumerate() {
+        if row.len() != headers.len() {
+            return Err(format!("CTDOCF row {} has the wrong number of fields", index + 2).into());
+        }
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
+        let key = ctdocf_key(row, &columns);
+        if key.iter().any(String::is_empty) {
+            return Err(format!("CTDOCF row {} has an incomplete reference key", index + 2).into());
+        }
+        if !keys.insert(key) {
+            return Err(format!("CTDOCF row {} duplicates a reference key", index + 2).into());
+        }
+    }
+
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(headers.iter())?;
+    for row in &existing {
+        writer.write_record(row.iter())?;
+    }
+    for reference in references {
+        let mut row = vec![String::new(); headers.len()];
+        let mut key_row = StringRecord::new();
+        for value in [
+            reference.subjournal.as_str(),
+            reference.voucher.as_str(),
+            &format!("{:04}", reference.detail_sequence),
+            "01",
+        ] {
+            key_row.push_field(value);
+        }
+        let key = key_row.iter().map(str::to_owned).collect::<Vec<_>>();
+        if !keys.insert(key) {
+            return Err(format!(
+                "CTDOCF already has reference 01 for voucher {}/{} detail {:04}",
+                reference.subjournal, reference.voucher, reference.detail_sequence
+            )
+            .into());
+        }
+        row[columns[0]] = reference.subjournal.clone();
+        row[columns[1]] = reference.voucher.clone();
+        row[columns[2]] = format!("{:04}", reference.detail_sequence);
+        row[columns[3]] = "01".to_owned();
+        row[columns[4]] = ctdocf_document_type(&reference.document_type).to_owned();
+        row[columns[5]] = reference.series.clone();
+        row[columns[6]] = format!("{}-{}", reference.series, ctdocf_number(&reference.number));
+        row[columns[7]] = reference.date.clone();
+        for column in &columns[8..12] {
+            row[*column] = "0.00".to_owned();
+        }
+        if let Some(column) = deleted_column {
+            row[column] = "false".to_owned();
+        }
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(writer.into_inner()?)
+}
+
+fn ctdocf_column(headers: &StringRecord, name: &str) -> Result<usize, Box<dyn Error>> {
+    let mut matches = headers
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| *field == name)
+        .map(|(index, _)| index);
+    let column = matches
+        .next()
+        .ok_or_else(|| format!("CTDOCF CSV needs a {name} column"))?;
+    if matches.next().is_some() {
+        return Err(format!("CTDOCF CSV has more than one {name} column").into());
+    }
+    Ok(column)
+}
+
+fn ctdocf_key(row: &StringRecord, columns: &[usize]) -> Vec<String> {
+    columns[..4]
+        .iter()
+        .map(|column| row[*column].trim().to_owned())
+        .collect()
+}
+
+fn ctdocf_document_type(document_type: &str) -> &str {
+    match document_type {
+        "01" => "FT",
+        "03" => "BV",
+        _ => document_type,
+    }
+}
+
+fn ctdocf_number(number: &str) -> String {
+    let characters = number.trim().chars().collect::<Vec<_>>();
+    let suffix = &characters[characters.len().saturating_sub(7)..];
+    format!(
+        "{}{}",
+        "0".repeat(7 - suffix.len()),
+        suffix.iter().copied().collect::<String>()
+    )
 }
 
 fn preparar_entrada(
@@ -137,6 +319,7 @@ fn preparar_entrada(
     let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
     let config = PurchaseConfig::load(&tables, &accounts)?;
     let mut prepared = Writer::from_writer(Vec::new());
+    let mut document_references = Vec::new();
     prepared.write_record(carga_csv::INPUT_HEADERS)?;
     for (index, purchase) in purchases.iter().enumerate() {
         let errors = &row_errors[index];
@@ -145,7 +328,7 @@ fn preparar_entrada(
         }
         let source_row = index + 2;
         config.validate_purchase(purchase, source_row, &tables, &accounts)?;
-        write_voucher_rows(
+        let reference_sequence = write_voucher_rows(
             &mut prepared,
             purchase,
             source_row,
@@ -153,6 +336,17 @@ fn preparar_entrada(
             &accounts,
             &tables,
         )?;
+        if let Some(detail_sequence) = reference_sequence {
+            document_references.push(ModifiedDocumentReference {
+                subjournal: cell(purchase, 0).to_owned(),
+                voucher: cell(purchase, 1).to_owned(),
+                detail_sequence,
+                document_type: ctdocf_document_type(cell(purchase, 26)).to_owned(),
+                series: cell(purchase, 27).to_owned(),
+                number: cell(purchase, 28).to_owned(),
+                date: normalized_date(cell(purchase, 25))?,
+            });
+        }
     }
     prepared.flush()?;
     let vouchers = purchases
@@ -162,6 +356,7 @@ fn preparar_entrada(
     Ok(PreparedPurchases {
         input: prepared.into_inner()?,
         vouchers,
+        document_references,
     })
 }
 
@@ -394,14 +589,16 @@ fn validate_reference_fields(row: &StringRecord, errors: &mut Vec<String>) {
     if cell(row, 26).len() > 2 {
         errors.push("referenced document type must be at most 2 characters".to_owned());
     }
-    if cell(row, 27).len() > 20 {
-        errors.push("referenced document series must be at most 20 characters".to_owned());
+    if cell(row, 27).len() > 10 {
+        errors.push("referenced document series must be at most 10 characters".to_owned());
     }
     if cell(row, 28).len() > 20 {
         errors.push("referenced document number must be at most 20 characters".to_owned());
     }
-    if format!("{} - {}", cell(row, 27), cell(row, 28)).len() > 20 {
-        errors.push("referenced document series and number exceed 20 characters".to_owned());
+    if format!("{}-{}", cell(row, 27), cell(row, 28)).len() > 30 {
+        errors.push(
+            "referenced document series and number exceed CTDOCF's 30-character field".to_owned(),
+        );
     }
 }
 
@@ -663,10 +860,6 @@ impl PurchaseConfig {
                 )
                 .into());
             }
-            return Err(format!(
-                "row {source_row}: modified-document references need CTDOCF storage, which the CSV journal importer does not yet provide"
-            )
-            .into());
         }
         let side = field_chars(&document_config.description, 9, 1);
         if !matches!(side.as_str(), "D" | "H") {
@@ -885,7 +1078,7 @@ fn write_voucher_rows(
     config: &PurchaseConfig,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     tables: &TableCatalog,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Option<u16>, Box<dyn Error>> {
     let currency = cell(purchase, 10);
     let document_type = cell(purchase, 5);
     let document_nature = tables
@@ -1034,10 +1227,20 @@ fn write_voucher_rows(
         };
         lines.push(posting_line(account, side, cell(purchase, index), kind));
     }
+    let reference_sequence = if cell(purchase, 25).is_empty() {
+        None
+    } else {
+        let sequence = lines
+            .iter()
+            .position(|line| line.kind == LineKind::Payable)
+            .ok_or("purchase reference has no payable detail")?
+            + 1;
+        Some(u16::try_from(sequence).map_err(|_| "purchase detail sequence exceeds CTDOCF")?)
+    };
     for line in lines {
         write_detail_line(writer, &context, line, accounts, source_row)?;
     }
-    Ok(())
+    Ok(reference_sequence)
 }
 
 struct VoucherContext<'a> {
