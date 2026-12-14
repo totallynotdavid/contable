@@ -33,6 +33,7 @@ pub fn guardar(
     output_dir: &Path,
     stage_paths: &[&Path; 6],
     overrides_path: Option<&Path>,
+    formula_paths: Option<&[&Path; 4]>,
 ) -> Result<(), Box<dyn Error>> {
     super::validate_period(period)?;
     super::validate_timestamp(timestamp)?;
@@ -55,7 +56,17 @@ pub fn guardar(
     let detail_rows = update_detail(&detail, period, &casillas)?;
     let control_csv = serialize(&control.headers, &control_rows)?;
     let detail_csv = serialize(&detail.headers, &detail_rows)?;
-    publish_tables(output_dir, &control_csv, &detail_csv)?;
+    let mut output_tables = vec![("CTLQIC.csv", control_csv), ("CTLQID.csv", detail_csv)];
+    if let Some(paths) = formula_paths {
+        let (formula_headers, formula_details) = merge_formulas(period, user, timestamp, paths)?;
+        output_tables.push(("CTLQFC.csv", formula_headers));
+        output_tables.push(("CTLQFD.csv", formula_details));
+    }
+    let output_tables = output_tables
+        .iter()
+        .map(|(name, bytes)| (*name, bytes.as_slice()))
+        .collect::<Vec<_>>();
+    publish_tables(output_dir, &output_tables)?;
     Ok(())
 }
 
@@ -238,6 +249,167 @@ fn update_detail(
     Ok(rows)
 }
 
+fn merge_formulas(
+    target_period: &str,
+    user: &str,
+    timestamp: &str,
+    paths: &[&Path; 4],
+) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
+    let current_headers = Table::read(paths[0])?;
+    let current_details = Table::read(paths[1])?;
+    let draft_headers = Table::read(paths[2])?;
+    let draft_details = Table::read(paths[3])?;
+    if current_headers
+        .headers
+        .iter()
+        .ne(draft_headers.headers.iter())
+    {
+        return Err("CTLQFC draft columns must match CTLQFC.csv".into());
+    }
+    if current_details
+        .headers
+        .iter()
+        .ne(draft_details.headers.iter())
+    {
+        return Err("CTLQFD draft columns must match CTLQFD.csv".into());
+    }
+
+    let current_header_columns = FormulaHeaderColumns::new(&current_headers)?;
+    let draft_header_columns = FormulaHeaderColumns::new(&draft_headers)?;
+    let current_detail_columns = FormulaDetailColumns::new(&current_details)?;
+    let draft_detail_columns = FormulaDetailColumns::new(&draft_details)?;
+
+    let mut replaced_formulas = HashSet::new();
+    let mut new_headers = Vec::new();
+    for (index, row) in draft_headers.rows.iter().enumerate() {
+        let key = formula_header_key(row, &draft_header_columns);
+        if key.0 != target_period {
+            return Err(format!(
+                "{} row {} has period {:?}; expected {target_period}",
+                paths[2].display(),
+                index + 2,
+                key.0
+            )
+            .into());
+        }
+        if key.1.is_empty() {
+            return Err(format!(
+                "{} row {} has no casilla code",
+                paths[2].display(),
+                index + 2
+            )
+            .into());
+        }
+        if !replaced_formulas.insert(key.clone()) {
+            return Err(format!("CTLQFC draft has duplicate key {}/{}", key.0, key.1).into());
+        }
+        let mut values = row.iter().map(str::to_owned).collect::<Vec<_>>();
+        values[draft_header_columns.created_by] = user.to_owned();
+        values[draft_header_columns.created_at] = timestamp.to_owned();
+        values[draft_header_columns.modified_by] = user.to_owned();
+        values[draft_header_columns.modified_at] = timestamp.to_owned();
+        new_headers.push(values);
+    }
+
+    let mut header_keys = HashSet::new();
+    let mut header_rows = Vec::new();
+    for row in &current_headers.rows {
+        let key = formula_header_key(row, &current_header_columns);
+        if !header_keys.insert(key.clone()) {
+            return Err(format!("CTLQFC has duplicate key {}/{}", key.0, key.1).into());
+        }
+        if !replaced_formulas.contains(&key) {
+            header_rows.push(row.iter().map(str::to_owned).collect());
+        }
+    }
+    header_rows.extend(new_headers);
+
+    let mut new_details = Vec::new();
+    let mut replaced_detail_formulas = HashSet::new();
+    let mut detail_keys = HashSet::new();
+    for (index, row) in draft_details.rows.iter().enumerate() {
+        let formula_key = formula_detail_header_key(row, &draft_detail_columns);
+        if formula_key.0 != target_period {
+            return Err(format!(
+                "{} row {} has period {:?}; expected {target_period}",
+                paths[3].display(),
+                index + 2,
+                formula_key.0
+            )
+            .into());
+        }
+        if formula_key.1.is_empty() {
+            return Err(format!(
+                "{} row {} has no casilla code",
+                paths[3].display(),
+                index + 2
+            )
+            .into());
+        }
+        replaced_detail_formulas.insert(formula_key);
+        let key = formula_detail_key(row, &draft_detail_columns);
+        if key.2.is_empty() {
+            return Err(format!("{} row {} has no sequence", paths[3].display(), index + 2).into());
+        }
+        if !detail_keys.insert(key.clone()) {
+            return Err(format!(
+                "CTLQFD draft has duplicate key {}/{}/{}",
+                key.0, key.1, key.2
+            )
+            .into());
+        }
+        let mut values = row.iter().map(str::to_owned).collect::<Vec<_>>();
+        values[draft_detail_columns.created_by] = user.to_owned();
+        values[draft_detail_columns.created_at] = timestamp.to_owned();
+        values[draft_detail_columns.modified_by] = user.to_owned();
+        values[draft_detail_columns.modified_at] = timestamp.to_owned();
+        new_details.push(values);
+    }
+
+    let mut existing_detail_keys = HashSet::new();
+    let mut detail_rows = Vec::new();
+    for row in &current_details.rows {
+        let key = formula_detail_key(row, &current_detail_columns);
+        if !existing_detail_keys.insert(key.clone()) {
+            return Err(format!("CTLQFD has duplicate key {}/{}/{}", key.0, key.1, key.2).into());
+        }
+        if !replaced_detail_formulas.contains(&(key.0.clone(), key.1.clone())) {
+            detail_rows.push(row.iter().map(str::to_owned).collect());
+        }
+    }
+    detail_rows.extend(new_details);
+
+    Ok((
+        serialize(&current_headers.headers, &header_rows)?,
+        serialize(&current_details.headers, &detail_rows)?,
+    ))
+}
+
+fn formula_header_key(row: &StringRecord, columns: &FormulaHeaderColumns) -> (String, String) {
+    (
+        row[columns.period].trim().to_owned(),
+        row[columns.code].trim().to_owned(),
+    )
+}
+
+fn formula_detail_header_key(
+    row: &StringRecord,
+    columns: &FormulaDetailColumns,
+) -> (String, String) {
+    (
+        row[columns.period].trim().to_owned(),
+        row[columns.code].trim().to_owned(),
+    )
+}
+
+fn formula_detail_key(
+    row: &StringRecord,
+    columns: &FormulaDetailColumns,
+) -> (String, String, String) {
+    let (period, code) = formula_detail_header_key(row, columns);
+    (period, code, row[columns.sequence].trim().to_owned())
+}
+
 fn serialize(headers: &StringRecord, rows: &[Vec<String>]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut bytes = Vec::new();
     {
@@ -251,7 +423,7 @@ fn serialize(headers: &StringRecord, rows: &[Vec<String>]) -> Result<Vec<u8>, Bo
     Ok(bytes)
 }
 
-fn publish_tables(output_dir: &Path, control: &[u8], detail: &[u8]) -> Result<(), Box<dyn Error>> {
+fn publish_tables(output_dir: &Path, tables: &[(&str, &[u8])]) -> Result<(), Box<dyn Error>> {
     let parent = output_dir
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -270,8 +442,9 @@ fn publish_tables(output_dir: &Path, control: &[u8], detail: &[u8]) -> Result<()
     }
     fs::create_dir(&temporary_dir)?;
     let write_result = (|| {
-        fs::write(temporary_dir.join("CTLQIC.csv"), control)?;
-        fs::write(temporary_dir.join("CTLQID.csv"), detail)?;
+        for (name, contents) in tables {
+            fs::write(temporary_dir.join(name), contents)?;
+        }
         Ok::<(), std::io::Error>(())
     })();
     if let Err(error) = write_result {
@@ -343,6 +516,52 @@ struct WorkpaperColumns {
     description: usize,
     amount: usize,
     observation: usize,
+}
+
+struct FormulaHeaderColumns {
+    period: usize,
+    code: usize,
+    created_by: usize,
+    created_at: usize,
+    modified_by: usize,
+    modified_at: usize,
+}
+
+impl FormulaHeaderColumns {
+    fn new(table: &Table) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
+            period: table.index("LF_CPERIODO")?,
+            code: table.index("LF_CCODRUB")?,
+            created_by: table.index("LF_CCUSRCRE")?,
+            created_at: table.index("LF_CDFECCRE")?,
+            modified_by: table.index("LF_CCUSRMOD")?,
+            modified_at: table.index("LF_CDFECMOD")?,
+        })
+    }
+}
+
+struct FormulaDetailColumns {
+    period: usize,
+    code: usize,
+    sequence: usize,
+    created_by: usize,
+    created_at: usize,
+    modified_by: usize,
+    modified_at: usize,
+}
+
+impl FormulaDetailColumns {
+    fn new(table: &Table) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
+            period: table.index("LF_DPERIODO")?,
+            code: table.index("LF_DCODRUB")?,
+            sequence: table.index("LF_DCSECUE")?,
+            created_by: table.index("LF_DCUSRCRE")?,
+            created_at: table.index("LF_DDFECCRE")?,
+            modified_by: table.index("LF_DCUSRMOD")?,
+            modified_at: table.index("LF_DDFECMOD")?,
+        })
+    }
 }
 
 impl WorkpaperColumns {
