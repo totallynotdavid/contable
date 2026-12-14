@@ -1909,9 +1909,13 @@ records from their respective query branches. Its
 [retenciones submodule](../src/contabilidad/cttri01/retenciones.rs) rebuilds
 the retention SQL grouping from `CTCOMC`, `CTCOMD`, `CTANEX`, `CTTABL`, and
 `CTPLAN`, then emits detail and Casilla 901. Exercise-to-calendar period
-mapping and comparison with populated SQL results remain open. SUNAT retention
-TXT output, rental, debt, full-declaration editing, and legacy Excel output
-remain unported.
+mapping and comparison with populated SQL results remain open. Its
+[rentas submodule](../src/contabilidad/cttri01/rentas.rs) reads sales casillas,
+Table LI values, and `CTFACR` factor rows to calculate rental casillas 301, 315,
+380, 902, 312, and 904; it also upserts the selected company's monthly
+`CTFACR` row.
+Debt determination, SUNAT retention TXT output, full-declaration editing, and
+legacy Excel output remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix

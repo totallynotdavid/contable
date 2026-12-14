@@ -10245,9 +10245,9 @@ a prefix, as recovered from the SQL formula query.
 
 This remains a partial CTTRI01 port. The sales output is only one stage, not a
 complete monthly declaration. The purchase workflow below handles its base,
-coefficient, and total stages. Perception calculation is documented below.
-Rental, retention, debt, and custom casilla editing remain unported. Legacy
-Excel output and comparison with populated SQL results also remain open.
+coefficient, and total stages. Rental, perception, and retention calculations
+are documented below. Debt determination, custom casilla editing, legacy Excel
+output, and comparison with populated SQL results remain open.
 
 Calculate the purchase-base stage from SQL exports:
 
@@ -10264,8 +10264,9 @@ the `CTLQID` CSV shape. It also evaluates configured formulas 172, 169, and
 
 This is the purchase-base stage, not the final purchase tax calculation. Use
 the `liquidar` command below to calculate the coefficient and totals. Rental,
-perception, retention, debt, and custom casilla editing remain unported. Legacy
-Excel output and comparison with populated SQL results remain open.
+perception, and retention calculations are separate stages. Debt determination,
+custom casilla editing, legacy Excel output, and comparison with populated SQL
+results remain open.
 
 Calculate the purchase stage, including its rolling coefficient and tax totals:
 
@@ -10349,8 +10350,32 @@ the recovered rule.
 
 The original retention and detailed-retention SUNAT TXT exports, SQL exercise
 year mapping, exact collation and row order, and comparison with populated SQL
-results remain open. Rental, debt, custom casilla editing, legacy Excel output,
-and complete declaration parity remain open.
+results remain open. Debt, custom casilla editing, legacy Excel output, and
+complete declaration parity remain open.
+
+Calculate the renta stage and save its monthly factors:
+
+```sh
+contable cttri01 rentas calcular 202503 R1 0001 CTTABL.csv \
+  CTTRI01-sales.csv CTFACR.csv > CTTRI01-renta.csv
+contable cttri01 rentas guardar 202503 0001 CTTRI01-renta.csv CTFACR.csv \
+  > CTFACR-updated.csv
+```
+
+`calcular` reads the selected month's sales casillas and Table LI values from
+`CTTABL.csv`. `REGIMEN` selects the `LI/R<REGIMEN>` row; `LI/FCT` supplies the
+coefficient factor. Casillas 3801 and 3802 use values from the company's
+`CTFACR.csv` row for the selected month, or the most recent earlier month when
+the selected month has no row. It calculates casillas 301, 315, 380, 902, 312,
+and 904 and emits the full set of renta casillas in the `CTLQID` shape.
+
+`guardar` upserts the values for casillas 3801, 3802, 3803, 380, and 315 into
+the `CTFACR.csv` row keyed by company and month. Redirect its output to a new
+file to preserve the exported table. Table LI's `TDESCRI` substrings provide
+the factor and rate values. The recovered SQL query that sums selected 7-class
+account movements does not feed any emitted casilla in the inspected method;
+its legacy purpose remains unresolved. Exercise-to-calendar mapping, debt
+determination, manual editing, and populated SQL comparison remain open.
 
 ## Emit the CTBALC01 balance consultation
 
