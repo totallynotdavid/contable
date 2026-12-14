@@ -8154,15 +8154,24 @@ typst compile --root / --input data=ctgyp70.csv \
   reports/ctgyp70.typ ctgyp70.pdf
 ```
 
-Select an inclusive month range within one year, an inclusive cost-center
-range, currency, and report title. Choose function or nature, standard or
-alternate account format, monthly or
-range-accumulated columns, and center/account sort order. The report uses the
-shared P&L workpaper and retains separate debit and credit values. It currently
-supports grouping by individual cost center; the recovered title-of-center
-option is not implemented. Range accumulation sums the selected months. The
-legacy sign rules, title grouping, exact SQL fields, report-title catalog, and
-printed layout remain unverified, so the CSV and Typst report are partial.
+Select an inclusive month range within one accounting year, an inclusive
+cost-center or title range, currency, and report title. Choose function or
+nature, standard or alternate account format, monthly or range-accumulated
+columns, and center/account sort order. The report uses the shared P&L
+workpaper and retains separate debit and credit values. In title mode, pass
+`--titles GENERAL_TABLES.csv`; the command validates both endpoints against
+Table 04 and selects Table 05 centers whose first two code characters fall in
+the inclusive title range. The CSV retains each cost center as a row. Range
+accumulation sums the selected months. The legacy sign rules, exact SQL fields,
+report-title catalog, title-mode spreadsheet grouping, and printed layout
+remain unverified, so the CSV and Typst report are partial.
+
+```sh
+contable ctgyp70 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv cost-centers.csv 2024-01 2024-03 MN \
+  "ESTADO DEL RESULTADO INTEGRAL" funcion estandar titulo 10 20 mensual \
+  centro-cuenta --titles general-tables.csv > ctgyp70-by-title.csv
+```
 
 Emit the partial CTGYP15b workpaper for one delegation:
 
