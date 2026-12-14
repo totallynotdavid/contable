@@ -1905,10 +1905,13 @@ purchase tax casillas, and liquidation total. Its [percepciones submodule](../sr
 reconstructs both SQL query branches from `CTCOMD`, `CTANEX`, `CTTABL`, and
 `CTPLAN`, emits the detail CSV and Casilla 900 workpaper, and provides a Typst
 detail report. It also emits the two recovered pipe-delimited SUNAT perception
-records from their respective query branches. Exercise-to-calendar period
-mapping and comparison with populated SQL results remain open. Rental,
-retention, debt, full-declaration editing, and legacy Excel output remain
-unported.
+records from their respective query branches. Its
+[retenciones submodule](../src/contabilidad/cttri01/retenciones.rs) rebuilds
+the retention SQL grouping from `CTCOMC`, `CTCOMD`, `CTANEX`, `CTTABL`, and
+`CTPLAN`, then emits detail and Casilla 901. Exercise-to-calendar period
+mapping and comparison with populated SQL results remain open. SUNAT retention
+TXT output, rental, debt, full-declaration editing, and legacy Excel output
+remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix

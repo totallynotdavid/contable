@@ -10323,8 +10323,34 @@ CONCAR's suggested name and Save File dialog are not part of the portable CLI.
 The selected `YYYYMM` year is used as the journal calendar year because the
 exercise-to-calendar mapping is not established. Exact SQL collation behavior,
 legacy grid layout, and comparison with a populated SQL installation remain
-open. Rental, retention, debt, custom casilla editing, legacy Excel output, and
-full declaration parity also remain open.
+open. Rental, debt, custom casilla editing, legacy Excel output, and full
+declaration parity also remain open.
+
+Calculate monthly retention detail and Casilla 901 from SQL exports:
+
+```sh
+contable cttri01 retenciones detalle 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retentions.csv
+typst compile --input data=CTTRI01-retentions.csv \
+  reports/cttri01-retenciones.typ CTTRI01-retentions.pdf
+contable cttri01 retenciones calcular 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retention-casilla.csv
+```
+
+The SQL query uses the valid `CTAR` account from Table 93 and Table 93 `SUBR`
+subjournals registered in Table 02. It filters the selected month and calendar
+year. Its signed retention total adds debit `DMNIMPOR` and subtracts other
+sides, grouped by subjournal, voucher, annex, source document number, and
+retention document number. The inner aggregate joins `CTCOMC`; the outer detail
+query does not require a matching voucher header. It sums `DIMPBMN` for the
+outer SQL grouping and joins `CTANEX` to obtain RUC. The `calcular` command
+sums absolute row retention amounts and rounds Casilla 901 to an integer using
+the recovered rule.
+
+The original retention and detailed-retention SUNAT TXT exports, SQL exercise
+year mapping, exact collation and row order, and comparison with populated SQL
+results remain open. Rental, debt, custom casilla editing, legacy Excel output,
+and complete declaration parity remain open.
 
 ## Emit the CTBALC01 balance consultation
 
