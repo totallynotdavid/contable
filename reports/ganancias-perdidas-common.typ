@@ -16,11 +16,8 @@
   panic("columns must be mes, acumulado, or ambos")
 }
 #let report-mode = sys.inputs.at("report", default: default_mode)
-#if report-mode != "mes-acumulado" and report-mode != "analisis" and report-mode != "libro-3.20" {
-  panic("report must be mes-acumulado, analisis, or libro-3.20")
-}
-#if report-mode == "libro-3.20" and format-table != "11" {
-  panic("Form 3.20 is only defined for Function/Table 11")
+#if report-mode != "mes-acumulado" and report-mode != "analisis" {
+  panic("report must be mes-acumulado or analisis")
 }
 #if report-mode == "analisis" and columns-mode != "mes" {
   panic("analysis reports only support month columns")
@@ -75,13 +72,7 @@
 })
 #let kind = if format-table == "11" or format-table == "21" { "function" } else { "nature" }
 #let format-name = if format-table == "21" or format-table == "23" { "alternate" } else { "standard" }
-#let title = if report-mode == "libro-3.20" {
-  if language == "es" {
-    "Libro de Inventarios y Balances · Estado de Ganancias y Pérdidas por Función · Formato 3.20"
-  } else {
-    "Inventory and Balance Book · Profit and Loss by Function · Form 3.20"
-  }
-} else if report-mode == "analisis" {
+#let title = if report-mode == "analisis" {
   if language == "es" { "Análisis de Ganancias y Pérdidas" } else { "Profit and Loss Analysis" }
 } else if language == "es" { "Estado de Ganancias y Pérdidas" } else { "Profit and Loss Statement" }
 #let period-label = if language == "es" { "Período" } else { "Period" }
@@ -93,13 +84,7 @@
 #let month-credit-label = if language == "es" { "Mes haber" } else { "Month credit" }
 #let accumulated-label = if language == "es" { "Acumulado debe" } else { "YTD debit" }
 #let accumulated-credit-label = if language == "es" { "Acumulado haber" } else { "YTD credit" }
-#let parity-note = if report-mode == "libro-3.20" {
-  if language == "es" {
-    "Paridad parcial: el manual identifica este reporte como formato oficial 3.20 para Función/Tabla 11; selección de cuentas, cálculos, encabezado y diseño oficial aún no se han comparado con una salida CONCAR."
-  } else {
-    "Partial parity: the manual identifies this report as official Form 3.20 for Function/Table 11; account selection, calculations, header, and official layout have not been compared with CONCAR output."
-  }
-} else if language == "es" {
+#let parity-note = if language == "es" {
   "Paridad parcial: no están verificados la selección exacta de cuentas, los subtotales ni el diseño de impresión heredados."
 } else {
   "Partial parity: the exact legacy account selection, subtotals, and print layout are unverified."

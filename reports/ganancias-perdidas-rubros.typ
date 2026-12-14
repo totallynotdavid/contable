@@ -10,6 +10,13 @@
 #if format-table != "11" and format-table != "13" and format-table != "21" and format-table != "23" {
   panic("Table must be 11, 13, 21, or 23")
 }
+#let report = sys.inputs.at("report", default: "rubros")
+#if report != "rubros" and report != "libro-3.20" {
+  panic("Report must be rubros or libro-3.20")
+}
+#if report == "libro-3.20" and format-table != "11" {
+  panic("Form 3.20 is only defined for Function/Table 11")
+}
 #let columns = sys.inputs.at("columns", default: none)
 #if columns != "mes" and columns != "acumulado" and columns != "ambos" {
   panic("Columns must be mes, acumulado, or ambos")
@@ -51,7 +58,13 @@
 })
 #let language = sys.inputs.at("language", default: "es")
 #if language != "es" and language != "en" { panic("Language must be es or en") }
-#let title = if language == "en" { "Profit and Loss by Rubric" } else { "Ganancias y Pérdidas por Rubro" }
+#let title = if report == "libro-3.20" {
+  if language == "en" {
+    "Inventory and Balance Book · Profit and Loss by Function · Form 3.20"
+  } else {
+    "Libro de Inventarios y Balances · Estado de Ganancias y Pérdidas por Función · Formato 3.20"
+  }
+} else if language == "en" { "Profit and Loss by Rubric" } else { "Ganancias y Pérdidas por Rubro" }
 #let statement-label = if statement == "funcion" {
   if language == "en" { "Function" } else { "Función" }
 } else {
@@ -98,7 +111,13 @@
 #align(center)[#text(size: 16pt, weight: "bold")[#title]]
 #align(center)[#month · #statement-label · #if language == "en" { "Table" } else { "Tabla" } #format-table (#table-label) · #if language == "en" { "Currency" } else { "Moneda" } #currency]
 #v(6pt)
-#let parity-note = if language == "en" {
+#let parity-note = if report == "libro-3.20" {
+  if language == "en" {
+    "Partial parity: the manual identifies this as official Form 3.20 for Function/Table 11; account selection, calculations, official headings, and print layout have not been compared with CONCAR output."
+  } else {
+    "Paridad parcial: el manual identifica este reporte como formato oficial 3.20 para Función/Tabla 11; selección de cuentas, cálculos, encabezado y diseño oficial aún no se han comparado con una salida CONCAR."
+  }
+} else if language == "en" {
   "Partial workpaper: it applies same-prefix xx99 subtotals and F rubric formulas to net debit-minus-credit amounts. Subtotal grouping, sign rules, account selection, and exact legacy report parity remain unverified."
 } else {
   "Trabajo parcial: aplica subtotales xx99 por prefijo y fórmulas de rubro F a importes netos de debe menos haber. La agrupación de subtotales, los signos, la selección de cuentas y la paridad exacta del reporte heredado siguen sin verificar."
