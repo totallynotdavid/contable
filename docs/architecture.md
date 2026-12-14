@@ -134,6 +134,11 @@ owns statement headers, movements, queries, lists, and detail reports. Its
 `ctcone01`–`ctcone05` module paths and CLI aliases map the sample menu's
 statement registration, consultation, relation, printing, and movement-status
 correction entries to the shared implementation.
+[ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs) imports a normalized
+bank CSV into that movement model after checking its bank account number,
+Table 15 document type and movement side. Excel template mapping,
+statement-header creation, CTESTC/CTESTD field mapping, and the legacy
+inconsistency workbook remain unported.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the

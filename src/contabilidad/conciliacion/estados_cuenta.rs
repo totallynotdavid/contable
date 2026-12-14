@@ -105,6 +105,15 @@ pub struct MovementInput {
     pub amount: String,
 }
 
+pub(super) struct ImportedMovement {
+    pub(super) row_number: usize,
+    pub(super) date: String,
+    pub(super) reference: String,
+    pub(super) document_type: String,
+    pub(super) document_number: String,
+    pub(super) amount: String,
+}
+
 pub struct StatementInput {
     pub bank: String,
     pub number: String,
@@ -967,6 +976,62 @@ pub fn agregar_movimiento(
         return Err(format!("duplicate movement item {}", key.2).into());
     }
     movements.rows.insert(key, (movement, side));
+    write_movements(&movements.rows, out)
+}
+
+pub(super) fn agregar_movimientos_importados(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    inputs: &[ImportedMovement],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if inputs.is_empty() {
+        return Err("statement import has no movements".into());
+    }
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    if !statements.contains_key(&(bank.to_owned(), statement.to_owned())) {
+        return Err(format!("bank statement {bank}/{statement} not found").into());
+    }
+    let mut next_item = movements
+        .rows
+        .keys()
+        .filter(|(existing_bank, existing_statement, _)| {
+            existing_bank == bank && existing_statement == statement
+        })
+        .map(|(_, _, item)| *item)
+        .max()
+        .unwrap_or(0);
+    for input in inputs {
+        next_item = next_item
+            .checked_add(1)
+            .filter(|item| *item <= 9999)
+            .ok_or("statement movement item limit (9999) exceeded")?;
+        let item = format!("{next_item:04}");
+        let fields = [
+            bank,
+            statement,
+            item.as_str(),
+            input.date.as_str(),
+            input.reference.as_str(),
+            input.document_type.as_str(),
+            input.document_number.as_str(),
+            input.amount.as_str(),
+        ];
+        let (key, movement, side) = parse_movement(
+            fields,
+            "P",
+            Some(input.row_number),
+            &statements,
+            &document_sides,
+        )?;
+        movements.rows.insert(key, (movement, side));
+    }
     write_movements(&movements.rows, out)
 }
 

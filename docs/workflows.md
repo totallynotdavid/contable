@@ -4315,6 +4315,49 @@ bank,statement,item,date,reference,document_type,document_number,amount,situatio
 011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00,P
 ```
 
+Import a bank CSV that has already been normalized to the statement fields:
+
+```csv
+date,reference,document_type,document_number,charge,credit,itf_key,consolidate_itf
+2025-01-03,Cheque 1234,CH,001234,50.25,,,
+2025-01-12,Depósito,EN,DEP-1,,300.00,,
+```
+
+```sh
+contable ctfoes02 importar bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv 011 000101 001234 bank-source.csv \
+  > statement-movements-imported.csv
+```
+
+The command requires an existing statement header. It compares the supplied
+source account number with the selected bank-account row, checks each date and
+Table 15 document type, and maps a charge to bank credit or a credit to bank
+debit. Exactly one amount side must be positive. Type `CH` requires a numeric
+document number with at least four digits; the importer stores its last four
+digits for reconciliation. Other types also require a document number in the
+native movement file. References and document numbers are limited to 20
+characters. ITF consolidation of `CH` rows is rejected because the native
+reconciliation format requires a four-digit cheque number. The appended rows
+receive sequential item numbers and situation `P`.
+The source CSV must start with the columns
+`date,reference,document_type,document_number,charge,credit`. Only optional
+`itf_key` and `consolidate_itf` columns may follow. Flagged rows group by key
+and document type. They use the latest date, set the reference to
+`CONSOLIDADO ITF`, and set the document number to `0`. The `itf_key` column
+must be present when a flagged row is consolidated. ITF grouping is enabled by
+default. Pass
+`--sin-consolidar-itf` to keep flagged rows separate. The command writes a full
+replacement movement CSV and leaves its inputs unchanged. It does not update
+the statement header totals. Run
+`contable conciliacion estados verificar` to compare them with the imported
+rows. The normalized input does not carry the source running balance.
+
+This command replaces the mapped movement import stage with CSV input. It does
+not parse Excel files or SQL `CTFESC`/`CTFESD` model rows. Statement-header
+creation, opening-balance handling, `CTESTC`/`CTESTD` field mapping, and the
+Excel inconsistency report remain open. See
+[ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
+
 Create, modify, or remove statement movements through the native CSV workflow:
 
 ```sh
@@ -4338,7 +4381,8 @@ within a statement. The command checks that the statement exists and is monthly,
 the movement date is inside its period, and the document type is an accepted
 Table 15 bank type. It formats amounts to two decimals and sorts by bank,
 statement, then numeric item. The input files stay unchanged. Movement changes
-do not change the header's charge or credit totals. Run `estados verificar`
+do not change the header's charge or credit totals. Run
+`contable conciliacion estados verificar`
 after editing; it reports any difference until the header totals match the
 movement sums.
 
@@ -4455,7 +4499,7 @@ The statement columns are
 Movement item numbers are positive and unique within a statement. Movement
 dates must fall inside the statement period. Only Table 15 types `EN`, `CH`,
 `NA`, `ND`, `XA`, and `XC` are accepted. `D` types add to credits and `H`
-types add to charges. Cheque document numbers contain the last four digits.
+types add to charges. Cheque document numbers contain their last four digits.
 Amounts must be positive with at most two decimal places. The check report
 shows stored opening balances, header totals, movement totals and differences.
 It exits with status 1 when a monthly total differs and status 2 for invalid
