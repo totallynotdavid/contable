@@ -36,6 +36,7 @@ enum ColumnTransform {
     LegacyText,
     ExtractNumber,
     ExtractText,
+    AbsoluteAmount,
 }
 
 struct SourceColumn {
@@ -53,7 +54,8 @@ impl SourceColumn {
             ColumnTransform::Identity => source.to_owned(),
             ColumnTransform::LegacyText
             | ColumnTransform::ExtractNumber
-            | ColumnTransform::ExtractText => legacy_text(source),
+            | ColumnTransform::ExtractText
+            | ColumnTransform::AbsoluteAmount => legacy_text(source),
         };
         let selected = match (self.start_position, self.end_position) {
             (None, None) => value,
@@ -83,6 +85,7 @@ impl ColumnTransform {
             "legacy_text" => Ok(Self::LegacyText),
             "extract_number" => Ok(Self::ExtractNumber),
             "extract_text" => Ok(Self::ExtractText),
+            "absolute_amount" => Ok(Self::AbsoluteAmount),
             value => Err(format!("column map row {row} has unknown transform {value}").into()),
         }
     }
@@ -93,6 +96,17 @@ impl ColumnTransform {
             Self::LegacyText => value.trim().to_owned(),
             Self::ExtractNumber => legacy_number_parts(value).1.trim().to_owned(),
             Self::ExtractText => legacy_number_parts(value).0.trim().to_owned(),
+            Self::AbsoluteAmount => {
+                let value = value.trim();
+                if value.is_empty() {
+                    return String::new();
+                }
+                cents(value)
+                    .ok()
+                    .and_then(i128::checked_abs)
+                    .map(money)
+                    .unwrap_or_else(|| value.to_owned())
+            }
         }
     }
 }
