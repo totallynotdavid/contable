@@ -10479,6 +10479,24 @@ New custom casillas, the interactive formula editor, and comparison with a
 populated SQL result remain open. Treat the files as a partial replacement
 until those paths are ported and compared.
 
+## Save the CTTRI01 company regime
+
+After a successful monthly liquidation save, CONCAR stores the selected
+one- or two-character regime in `CTCIAS.CT_REGSUN`. Stage the same company
+setting in a CSV copy with:
+
+```sh
+contable cttri01 regimen guardar CODCIA REGIMEN CTTABL.csv CTCIAS.csv \
+  > CTCIAS-next.csv
+```
+
+`REGIMEN` must match one of the `Rxx` values in Table LI. The command changes
+only the selected company's `CT_REGSUN` value and preserves its other columns
+and rows. If the exported `CTCIAS.csv` predates this field, the output adds
+`CT_REGSUN` with blank values for other companies, matching the legacy schema
+migration default. Import the resulting CSV through the deployment's SQL data
+workflow; this command does not connect to SQL Server.
+
 ## Emit the CTBALC01 balance consultation
 
 CTBALC01 selects one month and currency. Its optional movement setting retains

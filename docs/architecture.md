@@ -1925,6 +1925,9 @@ new directory. When given current and edited formula-table CSVs, it also
 replaces matching `CTLQFC` header rows and the `CTLQFD` detail groups present
 in the draft. This stages table updates as CSV and does not update SQL Server.
 The interactive formula editor and legacy Excel output remain unported.
+The `regimen guardar` command updates the selected company's `CT_REGSUN` value
+in a staged `CTCIAS.csv` export, adding the column when the export predates the
+legacy schema migration.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
