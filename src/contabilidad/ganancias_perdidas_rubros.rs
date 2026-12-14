@@ -1,9 +1,9 @@
 use crate::{
-    contabilidad::ganancias_perdidas::{self, Workpaper},
-    vouchers::{column, deleted, money},
+    contabilidad::ganancias_perdidas::{self, Totals, Workpaper},
+    vouchers::{deleted, money},
 };
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
@@ -113,13 +113,74 @@ pub fn emitir(
     )
 }
 
+pub(crate) fn calcular_resultado_ejercicio(
+    accounts_data: &[u8],
+    formats_data: &[u8],
+    format_table: &str,
+    totals: BTreeMap<String, Totals>,
+) -> Result<i128, Box<dyn Error>> {
+    if !matches!(format_table, "11" | "13") {
+        return Err("exercise result format table must be 11 or 13".into());
+    }
+    let workpaper = Workpaper {
+        accounts: ganancias_perdidas::load_accounts(accounts_data, format_table)?,
+        format_names: HashMap::new(),
+        totals,
+    };
+    let catalog = parse_catalog(formats_data, format_table)?;
+    let amounts =
+        calculate_with_account_filter(&workpaper, &catalog, format_table, |_, account, table| {
+            match table {
+                "11" => account.kind == "G" && !account.format_code.is_empty(),
+                "13" => account.kind != "X" && !account.format_code.is_empty(),
+                _ => false,
+            }
+        })?;
+
+    let mut result = 0;
+    for (code, rubric) in &catalog.rubrics {
+        let middle = code.as_bytes().get(2..4);
+        let result_row =
+            middle == Some(b"99") || middle == Some(b"00") || code.as_bytes().get(4) != Some(&b'F');
+        if !result_row {
+            continue;
+        }
+        let amount = amounts
+            .get(code)
+            .ok_or_else(|| format!("missing Table {format_table} rubric amount {code}"))?;
+        let sign = if rubric.name.trim_start().starts_with('-') {
+            -1
+        } else {
+            1
+        };
+        result = amount
+            .accumulated
+            .checked_mul(sign)
+            .ok_or("exercise result overflow")?;
+    }
+    Ok(result)
+}
+
 fn load_catalog(path: &Path, selected_table: &str) -> Result<Catalog, Box<dyn Error>> {
     let data = fs::read(path)?;
-    let mut reader = csv::Reader::from_reader(data.as_slice());
+    parse_catalog(&data, selected_table)
+}
+
+fn parse_catalog(data: &[u8], selected_table: &str) -> Result<Catalog, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let table = column(&headers, "table")?;
-    let code = column(&headers, "code")?;
-    let name = column(&headers, "name")?;
+    let table = headers
+        .iter()
+        .position(|header| matches!(header, "table" | "TCOD"))
+        .ok_or("missing required column table or TCOD")?;
+    let code = headers
+        .iter()
+        .position(|header| matches!(header, "code" | "TCLAVE"))
+        .ok_or("missing required column code or TCLAVE")?;
+    let name = headers
+        .iter()
+        .position(|header| matches!(header, "name" | "TDESCRI"))
+        .ok_or("missing required column name or TDESCRI")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut rubrics = BTreeMap::new();
     let mut formulas = BTreeMap::new();
@@ -146,12 +207,12 @@ fn load_catalog(path: &Path, selected_table: &str) -> Result<Catalog, Box<dyn Er
         let description = row[name].to_owned();
         let characters = description.chars().collect::<Vec<_>>();
         if let Some(target) = rubric_code.strip_suffix('F') {
-            if target.is_empty() || (target.ends_with("99") && target != "1999") {
+            if target.is_empty() {
                 return Err(format!("format row {row_number} has an invalid formula code").into());
             }
             let expression = characters
                 .iter()
-                .take(39)
+                .take(60)
                 .collect::<String>()
                 .trim()
                 .to_owned();
@@ -160,10 +221,7 @@ fn load_catalog(path: &Path, selected_table: &str) -> Result<Catalog, Box<dyn Er
                 .map(str::trim)
                 .map(str::to_owned)
                 .collect::<Vec<_>>();
-            if expression.is_empty()
-                || references.len() > 8
-                || references.iter().any(String::is_empty)
-            {
+            if expression.is_empty() || references.iter().any(String::is_empty) {
                 return Err(
                     format!("format row {row_number} has an invalid rubric formula").into(),
                 );
@@ -210,6 +268,20 @@ fn calculate(
     catalog: &Catalog,
     format_table: &str,
 ) -> Result<BTreeMap<String, Amounts>, Box<dyn Error>> {
+    calculate_with_account_filter(workpaper, catalog, format_table, |code, account, table| {
+        ganancias_perdidas::belongs_to_format(code, account, table)
+    })
+}
+
+fn calculate_with_account_filter<F>(
+    workpaper: &Workpaper,
+    catalog: &Catalog,
+    format_table: &str,
+    include_account: F,
+) -> Result<BTreeMap<String, Amounts>, Box<dyn Error>>
+where
+    F: Fn(&str, &ganancias_perdidas::Account, &str) -> bool,
+{
     let mut amounts = catalog
         .rubrics
         .keys()
@@ -218,7 +290,7 @@ fn calculate(
     let formula_targets = catalog.formulas.keys().cloned().collect::<HashSet<_>>();
 
     for (account_code, account) in &workpaper.accounts {
-        if !ganancias_perdidas::belongs_to_format(account_code, account, format_table) {
+        if !include_account(account_code, account, format_table) {
             continue;
         }
         let Some(activity) = workpaper.totals.get(account_code) else {

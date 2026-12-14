@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{comprobantes, plan_de_cuentas},
+    contabilidad::{comprobantes, ganancias_perdidas, ganancias_perdidas_rubros, plan_de_cuentas},
     vouchers::{cents, column, deleted, money},
 };
 use std::{
@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 25] = [
+const HEADERS: [&str; 26] = [
     "record_type",
     "parity",
     "month",
@@ -36,6 +36,7 @@ const HEADERS: [&str; 25] = [
     "investment_credit",
     "result_debit",
     "result_credit",
+    "result_format",
 ];
 
 #[derive(Clone, Copy)]
@@ -154,54 +155,229 @@ pub fn emitir(
     month: &str,
     currency: &str,
     mode: Mode,
+    result_format: &str,
     include_order_accounts: bool,
     balances: Option<&Path>,
     general_tables: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(month, currency)?;
+    if !matches!(result_format, "funcion" | "naturaleza") {
+        return Err("result format must be funcion or naturaleza".into());
+    }
     let account_data = fs::read(accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let account_names = plan_de_cuentas::load_active_account_names(&account_data)?;
-    let activity = match (balances, general_tables) {
-        (Some(balances), Some(general_tables)) => collect_balance_activity(
-            &fs::read(balances)?,
-            &fs::read(general_tables)?,
-            month,
-            currency,
-            mode,
-            include_order_accounts,
-            &account_settings,
-        )?,
-        (None, None) => {
-            let finalized = load_finalized_vouchers(&fs::read(states)?)?;
-            collect_activity(
-                &fs::read(journal)?,
+    let (activity, exercise_result) = match (balances, general_tables) {
+        (Some(balances), Some(general_tables)) => {
+            let balance_data = fs::read(balances)?;
+            let table_data = fs::read(general_tables)?;
+            let activity = collect_balance_activity(
+                &balance_data,
+                &table_data,
                 month,
                 currency,
                 mode,
                 include_order_accounts,
-                &finalized,
                 &account_settings,
-            )?
+            )?;
+            let exercise_result = exercise_result_row(
+                &account_data,
+                &balance_data,
+                &table_data,
+                month,
+                currency,
+                mode,
+                result_format,
+            )?;
+            (activity, exercise_result)
+        }
+        (None, None) => {
+            let finalized = load_finalized_vouchers(&fs::read(states)?)?;
+            (
+                collect_activity(
+                    &fs::read(journal)?,
+                    month,
+                    currency,
+                    mode,
+                    include_order_accounts,
+                    &finalized,
+                    &account_settings,
+                )?,
+                None,
+            )
         }
         _ => return Err("CTBALH input requires both --balances and --tables".into()),
     };
     let (rows, title_rows) = make_account_rows(activity, &account_settings, &account_names)?;
-    if rows.is_empty() {
+    if rows.is_empty() && exercise_result.is_none() {
         return Err("no account movements match the CTBALA07 selection".into());
     }
-    let summaries = summarize(&rows)?;
+    let summaries = summarize(&rows, exercise_result.as_ref())?;
+    let report_result_format = if balances.is_some() {
+        result_format
+    } else {
+        "no_aplica"
+    };
     write_workpaper(
         &mut out,
         month,
         currency,
         mode,
+        report_result_format,
         include_order_accounts,
         &rows,
         &title_rows,
+        exercise_result.as_ref(),
         &summaries,
     )
+}
+
+fn exercise_result_row(
+    account_data: &[u8],
+    balance_data: &[u8],
+    table_data: &[u8],
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    result_format: &str,
+) -> Result<Option<AccountRow>, Box<dyn Error>> {
+    let format_table = match result_format {
+        "funcion" => "11",
+        "naturaleza" => "13",
+        _ => return Err("result format must be funcion or naturaleza".into()),
+    };
+    let current_totals = collect_exercise_result_totals(balance_data, month, currency)?;
+    let current = calculate_exercise_result(
+        account_data,
+        table_data,
+        format_table,
+        currency,
+        current_totals,
+    )?;
+    let opening = match mode {
+        Mode::Acumulado => 0,
+        Mode::Mensual => {
+            let month_number = month[5..].parse::<u32>()?;
+            if month_number == 1 {
+                0
+            } else {
+                let prior_month = format!("{}-{:02}", &month[..4], month_number - 1);
+                let prior_totals =
+                    collect_exercise_result_totals(balance_data, &prior_month, currency)?;
+                calculate_exercise_result(
+                    account_data,
+                    table_data,
+                    format_table,
+                    currency,
+                    prior_totals,
+                )?
+            }
+        }
+    };
+    if current == 0 {
+        return Ok(None);
+    }
+    let mut amounts = Amounts {
+        opening_balance: opening,
+        ..Amounts::default()
+    };
+    amounts.debit_balance = current.max(0);
+    amounts.credit_balance = current
+        .checked_neg()
+        .ok_or("exercise result balance overflow")?
+        .max(0);
+    Ok(Some(AccountRow {
+        class: String::new(),
+        subaccount: String::new(),
+        subaccount_name: String::new(),
+        major: String::new(),
+        account: "X".to_owned(),
+        account_currency: String::new(),
+        account_name: "RESULTADO".to_owned(),
+        level_marker: String::new(),
+        amounts,
+    }))
+}
+
+fn calculate_exercise_result(
+    account_data: &[u8],
+    table_data: &[u8],
+    format_table: &str,
+    currency: &str,
+    totals: BTreeMap<String, ganancias_perdidas::Totals>,
+) -> Result<i128, Box<dyn Error>> {
+    let result = ganancias_perdidas_rubros::calcular_resultado_ejercicio(
+        account_data,
+        table_data,
+        format_table,
+        totals,
+    )?;
+    // The recovered US accumulator subtracts BUSDEBE from itself.
+    Ok(if currency == "US" { 0 } else { result })
+}
+
+fn collect_exercise_result_totals(
+    balance_data: &[u8],
+    cutoff: &str,
+    currency: &str,
+) -> Result<BTreeMap<String, ganancias_perdidas::Totals>, Box<dyn Error>> {
+    let selected_period = cutoff.replace('-', "");
+    let start_period = format!("{}01", &cutoff[..4]);
+    let mut reader = csv::Reader::from_reader(balance_data);
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "BCUENTA")?;
+    let period = column(&headers, "BFECPRO2")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let (debit, credit) = match currency {
+        "MN" => (column(&headers, "BMNDEBE")?, column(&headers, "BMNHABER")?),
+        "US" => (column(&headers, "BUSDEBE")?, column(&headers, "BUSHABER")?),
+        _ => return Err("currency must be MN or US".into()),
+    };
+    let mut totals = BTreeMap::<String, ganancias_perdidas::Totals>::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("CTBALH row {row_number} has the wrong number of columns").into());
+        }
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])
+                .map_err(|error| format!("CTBALH row {row_number}: {error}"))?
+        {
+            continue;
+        }
+        let period_value = row[period].trim();
+        if period_value.len() != 6
+            || !period_value.bytes().all(|byte| byte.is_ascii_digit())
+            || !comprobantes::valid_date(&format!(
+                "{}-{}-01",
+                &period_value[..4],
+                &period_value[4..]
+            ))
+        {
+            return Err(format!("CTBALH row {row_number} has invalid BFECPRO2").into());
+        }
+        if period_value < start_period.as_str() || period_value > selected_period.as_str() {
+            continue;
+        }
+        let account_code = row[account].trim();
+        let debit_value = parse_amount(&row[debit])
+            .map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let credit_value = parse_amount(&row[credit])
+            .map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let entry = totals.entry(account_code.to_owned()).or_default();
+        entry.accumulated_debit = entry
+            .accumulated_debit
+            .checked_add(debit_value)
+            .ok_or("exercise result debit overflow")?;
+        entry.accumulated_credit = entry
+            .accumulated_credit
+            .checked_add(credit_value)
+            .ok_or("exercise result credit overflow")?;
+    }
+    Ok(totals)
 }
 
 fn validate_selection(month: &str, currency: &str) -> Result<(), Box<dyn Error>> {
@@ -721,9 +897,12 @@ fn classify_amounts(amounts: &mut Amounts, account: &str) {
     }
 }
 
-fn summarize(rows: &[AccountRow]) -> Result<[SummaryRow; 3], Box<dyn Error>> {
+fn summarize(
+    rows: &[AccountRow],
+    exercise_result: Option<&AccountRow>,
+) -> Result<[SummaryRow; 3], Box<dyn Error>> {
     let mut totals = Amounts::default();
-    for row in rows {
+    for row in rows.iter().chain(exercise_result) {
         totals.add(row.amounts)?;
     }
     let mut results = Amounts::default();
@@ -795,9 +974,11 @@ fn write_workpaper(
     month: &str,
     currency: &str,
     mode: Mode,
+    result_format: &str,
     include_order_accounts: bool,
     rows: &[AccountRow],
     title_rows: &[AccountRow],
+    exercise_result: Option<&AccountRow>,
     summaries: &[SummaryRow; 3],
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
@@ -819,6 +1000,7 @@ fn write_workpaper(
         month,
         currency,
         mode,
+        result_format,
         include_order_accounts,
         &criteria,
     )?;
@@ -827,6 +1009,9 @@ fn write_workpaper(
         .map(|row| ("account", row))
         .chain(title_rows.iter().map(|row| ("title", row)))
         .collect::<Vec<_>>();
+    if let Some(row) = exercise_result {
+        display_rows.push(("exercise_result", row));
+    }
     display_rows.sort_by(|left, right| {
         left.1
             .account
@@ -840,6 +1025,7 @@ fn write_workpaper(
             month,
             currency,
             mode,
+            result_format,
             include_order_accounts,
             row,
         )?;
@@ -851,6 +1037,7 @@ fn write_workpaper(
             month,
             currency,
             mode,
+            result_format,
             include_order_accounts,
         )?;
     }
@@ -864,6 +1051,7 @@ fn write_row<W: Write>(
     month: &str,
     currency: &str,
     mode: Mode,
+    result_format: &str,
     include_order_accounts: bool,
     row: &AccountRow,
 ) -> Result<(), Box<dyn Error>> {
@@ -911,6 +1099,7 @@ fn write_row<W: Write>(
         money(row.amounts.investment_credit),
         money(row.amounts.result_debit),
         money(row.amounts.result_credit),
+        result_format.to_owned(),
     ])?;
     Ok(())
 }
@@ -921,6 +1110,7 @@ fn write_summary<W: Write>(
     month: &str,
     currency: &str,
     mode: Mode,
+    result_format: &str,
     include_order_accounts: bool,
 ) -> Result<(), Box<dyn Error>> {
     write_row(
@@ -929,6 +1119,7 @@ fn write_summary<W: Write>(
         month,
         currency,
         mode,
+        result_format,
         include_order_accounts,
         &AccountRow {
             class: String::new(),

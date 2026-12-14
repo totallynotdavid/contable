@@ -8,7 +8,7 @@
   "class", "subaccount", "subaccount_name", "major", "account", "account_currency",
   "account_name", "level_marker", "opening_balance", "debit", "credit", "debit_balance", "credit_balance",
   "transfer_debit", "transfer_credit", "investment_debit", "investment_credit",
-  "result_debit", "result_credit",
+  "result_debit", "result_credit", "result_format",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, expected)) => actual != expected) {
   panic("CSV columns do not match the CTBALA07 contract")
@@ -22,7 +22,7 @@
 #if criteria.len() != expected.len() or criteria.at(1) != "partial" {
   panic("CTBALA07 criteria row is malformed or lacks its partial marker")
 }
-#if criteria.at(2).match(regex("^[0-9]{4}-(0[1-9]|1[0-2])$")) == none or criteria.at(3) not in ("MN", "US") or criteria.at(4) not in ("mensual", "acumulado") or criteria.at(5) not in ("true", "false") {
+#if criteria.at(2).match(regex("^[0-9]{4}-(0[1-9]|1[0-2])$")) == none or criteria.at(3) not in ("MN", "US") or criteria.at(4) not in ("mensual", "acumulado") or criteria.at(5) not in ("true", "false") or criteria.at(25) not in ("funcion", "naturaleza", "no_aplica") {
   panic("CTBALA07 criteria has an invalid month, currency, mode, or order-account option")
 }
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
@@ -31,7 +31,7 @@
   if row.len() != expected.len() or row.at(1) != "partial" {
     panic("CTBALA07 row is malformed or lacks its partial marker")
   }
-  if row.at(0) not in ("account", "title", "totals", "results", "grand_total") or row.at(2) != criteria.at(2) or row.at(3) != criteria.at(3) or row.at(4) != criteria.at(4) or row.at(5) != criteria.at(5) {
+  if row.at(0) not in ("account", "title", "exercise_result", "totals", "results", "grand_total") or row.at(2) != criteria.at(2) or row.at(3) != criteria.at(3) or row.at(4) != criteria.at(4) or row.at(5) != criteria.at(5) or row.at(25) != criteria.at(25) {
     panic("CTBALA07 row does not match the selected criteria")
   }
   let amounts = if row.at(0) in ("results", "grand_total") { row.slice(19, 25) } else { row.slice(14, 25) }
@@ -43,7 +43,8 @@
 #let currency = criteria.at(3)
 #let mode = criteria.at(4)
 #let include-order = criteria.at(5) == "true"
-#let label(row) = if row.at(0) == "totals" { "TOTALES" } else if row.at(0) == "results" { "RESULTADOS" } else if row.at(0) == "grand_total" { "TOTAL GENERAL" } else if row.at(0) == "title" { "Cuenta título" } else { "Cuenta" }
+#let result-format = criteria.at(25)
+#let label(row) = if row.at(0) == "totals" { "TOTALES" } else if row.at(0) == "results" { "RESULTADOS" } else if row.at(0) == "grand_total" { "TOTAL GENERAL" } else if row.at(0) == "exercise_result" { "Resultado ejercicio" } else if row.at(0) == "title" { "Cuenta título" } else { "Cuenta" }
 #let cells(row) = (
   [#label(row)],
   [#row.at(6)],
@@ -71,9 +72,9 @@
 #set page(paper: "a3", numbering: "1", flipped: true, margin: (x: 0.8cm, y: 0.8cm))
 #set text(size: 7pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de Comprobación · CTBALA07]]
-#align(center)[Periodo: #month · Moneda: #currency · Modo: #mode · Incluir cuentas de orden: #(if include-order { "Sí" } else { "No" })]
+#align(center)[Periodo: #month · Moneda: #currency · Modo: #mode · Resultado: #(if result-format == "funcion" { "Función" } else if result-format == "naturaleza" { "Naturaleza" } else { "No aplica" }) · Incluir cuentas de orden: #(if include-order { "Sí" } else { "No" })]
 #v(5pt)
-#text(fill: red)[Paridad parcial: el nivel 2 o 3 se marca con «+», el saldo inicial se conserva por separado del Debe/Haber y los subtotales de cuentas título se calculan por prefijo desde CTBALH. La conversión entre ejercicios, las filas sintéticas de resultado, la clasificación exacta, los saldos del mayor y la presentación heredada no se han comparado. CSV y Typst reemplazan la salida Excel.]
+#text(fill: red)[Paridad parcial: el nivel 2 o 3 se marca con «+», el saldo inicial se conserva por separado del Debe/Haber, los subtotales de cuentas título se calculan por prefijo y el resultado sintético usa la Tabla 13 por defecto. En US, el cálculo actual es cero y la fila se omite; la salida heredada no se ha comparado. La conversión entre ejercicios, la clasificación exacta, los saldos del mayor y la presentación heredada tampoco se han comparado. CSV y Typst reemplazan la salida Excel.]
 #v(7pt)
 #if report-rows.len() == 0 {
   align(center)[No hay cuentas para los criterios seleccionados.]
