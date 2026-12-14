@@ -1892,8 +1892,12 @@ balance formula, or grouping; its
 analysis query to CSV and Typst. It preserves signed MN and US values, supports
 annex, cost-center, and income-type grouping, and applies the recovered date,
 account, annex, reference-annex, area, and income-format filters. The query
-does not filter voucher status; the workpaper carries status for review. Its
-SQL-to-CSV field mapping and printed grouping layout remain partial.
+joins journal details to voucher headers and accounts, with optional annex and
+general-table labels; it does not filter voucher status. Detail workpapers
+carry group and account headers, movement rows, and signed account, group, and
+grand totals. Summary workpapers carry group totals and a grand total. The
+workpaper includes voucher status for review. SQL collation, exact printed
+layout, and comparison with populated SQL results remain open.
 [cttri01.rs](../src/contabilidad/cttri01.rs) lists the SQL distribution's
 monthly tax periods, identifies months missing from an exported `CTLQIC.csv`,
 and closes one registered period while preserving the table's SQL columns. It

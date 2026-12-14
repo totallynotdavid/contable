@@ -10182,6 +10182,14 @@ present; otherwise it places `amount` in the currency named by `currency`. The
 general-table catalog supplies labels from Tables 05, 06, 26,
 and 71; the annex catalog supplies primary and reference-annex labels.
 
+The `datos` workpaper emits a group header, an account header, each movement,
+the account subtotal, and the group subtotal, followed by the grand total. The
+`resumen` workpaper emits one signed total per group and a grand total. The SQL
+query joins `CTCOMD` to `CTCOMC` by subjournal and voucher, and to `CTPLAN`
+by account. It left-joins primary and reference annexes plus Tables 05, 26,
+and 71 for descriptions. Pending and finalized vouchers both remain in the
+report.
+
 ```sh
 contable tablas importar CTG.csv - > general-tables.csv
 contable anexos importar CAN.csv annex-types.csv > annexes.csv
@@ -10207,9 +10215,11 @@ rows use the recovered group-specific ordering before account and voucher.
 
 The recovered SQL query joins detail and voucher headers without a status
 predicate, so the port does not silently exclude pending rows or claim a
-finalized-hash check. Voucher status is included in the CSV. SQL table field
-mapping, the report's hierarchical layout, and comparison with populated SQL
-results remain open.
+finalized-hash check. Voucher status is included in the CSV. The recovered
+query's group/account order and signed totals are represented in the workpaper.
+The report adds income type as a deterministic tie-break when the recovered SQL
+order leaves two income groups with the same Table 71 code. SQL collation,
+exact printed layout, and comparison with populated SQL results remain open.
 
 ## Maintain the CTTRI01 monthly tax-period registry
 
