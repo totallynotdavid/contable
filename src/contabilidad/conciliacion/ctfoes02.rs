@@ -396,6 +396,32 @@ pub fn importar(
     )
 }
 
+pub fn proyectar_tablas_sql(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    user: &str,
+    created_date: &str,
+    ctestc_out: &Path,
+    ctestd_out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    estados_cuenta::proyectar_tablas_sql(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        movements_path,
+        bank,
+        statement,
+        user,
+        created_date,
+        ctestc_out,
+        ctestd_out,
+    )
+}
+
 fn read_source(
     source_path: &Path,
     document_sides: &BTreeMap<String, String>,

@@ -66,6 +66,48 @@ pub(super) const MOVEMENT_HEADERS: [&str; 9] = [
     "amount",
     "situation",
 ];
+const CTESTC_INSERT_HEADERS: [&str; 16] = [
+    "EC_CODBAN",
+    "EC_NUMEST",
+    "EC_FECINI",
+    "EC_FECFIN",
+    "EC_FECSAL",
+    "EC_CODMON",
+    "EC_SALANT",
+    "EC_CARGOS",
+    "EC_ABONOS",
+    "EC_SIT",
+    "EC_DATE",
+    "EC_USER",
+    "EC_FECINI2",
+    "EC_FECFIN2",
+    "EC_FECSAL2",
+    "EC_TIPORI",
+];
+const CTESTD_INSERT_HEADERS: [&str; 22] = [
+    "ED_CODBAN",
+    "ED_NUMEST",
+    "ED_ITEM",
+    "ED_FECMOV",
+    "ED_GLOSA",
+    "ED_TIPDOCB",
+    "ED_NUMDOCB",
+    "ED_CA",
+    "ED_CODMON",
+    "ED_IMPORTB",
+    "ED_ESTADO",
+    "ED_ANO",
+    "ED_SUBDIA",
+    "ED_COMPRO",
+    "ED_IMPORT",
+    "ED_SECUE",
+    "ED_CONFOR",
+    "ED_CONFEC",
+    "ED_CONNRO",
+    "ED_CONPRO",
+    "ED_FECMOV2",
+    "ED_CONFEC2",
+];
 const REPORT_HEADERS: [&str; 12] = [
     "bank",
     "statement",
@@ -729,6 +771,157 @@ pub(super) fn registrar_importacion_sql(
         movements_out,
         &movements_csv,
     )
+}
+
+pub(super) fn proyectar_tablas_sql(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    number: &str,
+    user: &str,
+    created_date: &str,
+    ctestc_out: &Path,
+    ctestd_out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if ctestc_out == ctestd_out {
+        return Err("CTESTC and CTESTD output paths must be different".into());
+    }
+    if !valid_date(created_date) {
+        return Err("creation date must use YYYY-MM-DD".into());
+    }
+    if user.trim().is_empty() {
+        return Err("legacy user is required".into());
+    }
+
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let key = (bank.to_owned(), number.to_owned());
+    let statement = statements
+        .get(&key)
+        .ok_or_else(|| format!("bank statement {bank}/{number} not found"))?;
+    if number.parse::<u32>()? < 100 {
+        return Err(
+            "SQL projection requires an imported statement numbered 000100 or later".into(),
+        );
+    }
+    ensure_legacy_width(bank, 18, "EC_CODBAN")?;
+
+    let opening_balance = statement
+        .opening_balance
+        .ok_or("SQL projection requires a statement opening balance")?;
+    let charges = statement
+        .charges
+        .ok_or("SQL projection requires statement charge totals")?;
+    let credits = statement
+        .credits
+        .ok_or("SQL projection requires statement credit totals")?;
+    let movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let movement_range =
+        (bank.to_owned(), number.to_owned(), 0)..=(bank.to_owned(), number.to_owned(), u32::MAX);
+    let selected: Vec<_> = movements.rows.range(movement_range).collect();
+    if selected.is_empty() {
+        return Err("SQL projection requires at least one statement movement".into());
+    }
+
+    let mut ctestc = csv::Writer::from_writer(Vec::new());
+    ctestc.write_record(CTESTC_INSERT_HEADERS)?;
+    let start = legacy_date(&statement.start_date);
+    let end = legacy_date(&statement.end_date);
+    ctestc.write_record([
+        bank,
+        number,
+        &start,
+        &end,
+        &start,
+        &statement.currency,
+        &money(opening_balance),
+        &money(charges),
+        &money(credits),
+        "F",
+        created_date,
+        user.trim(),
+        &statement.start_date,
+        &statement.end_date,
+        &statement.start_date,
+        "A",
+    ])?;
+    ctestc.flush()?;
+    let ctestc = ctestc.into_inner()?;
+
+    let mut ctestd = csv::Writer::from_writer(Vec::new());
+    ctestd.write_record(CTESTD_INSERT_HEADERS)?;
+    for ((_, _, item_number), (movement, side)) in selected {
+        if movement.situation != "P" {
+            return Err(format!(
+                "movement {} is not pending; the recovered SQL import writes ED_ESTADO=P",
+                movement.item
+            )
+            .into());
+        }
+        if *item_number > 9999 {
+            return Err(format!(
+                "movement item {} exceeds the native four-digit field",
+                movement.item
+            )
+            .into());
+        }
+        let reference = movement.reference.trim();
+        let document_type = movement.document_type.trim();
+        let document_number = movement.document_number.trim();
+        ensure_legacy_width(reference, 20, "ED_GLOSA import value")?;
+        ensure_legacy_width(document_type, 2, "ED_TIPDOCB")?;
+        ensure_legacy_width(document_number, 20, "ED_NUMDOCB")?;
+        ensure_legacy_width(bank, 18, "ED_CODBAN")?;
+        if movement.amount > 999_999_999 {
+            return Err(format!(
+                "movement item {} exceeds the native ED_IMPORTB N(9,2) field",
+                movement.item
+            )
+            .into());
+        }
+        let item = format!("{item_number:04}");
+        let date = legacy_date(&movement.date);
+        ctestd.write_record([
+            bank,
+            number,
+            &item,
+            &date,
+            reference,
+            document_type,
+            document_number,
+            side,
+            &statement.currency,
+            &money(movement.amount),
+            "P",
+            "",
+            "",
+            "",
+            "0.00",
+            "",
+            "",
+            "",
+            "",
+            "",
+            &movement.date,
+            "",
+        ])?;
+    }
+    ctestd.flush()?;
+    let ctestd = ctestd.into_inner()?;
+    write_new_output_pair(ctestc_out, &ctestc, ctestd_out, &ctestd)
+}
+
+fn ensure_legacy_width(value: &str, width: usize, field: &str) -> Result<(), Box<dyn Error>> {
+    if value.chars().count() > width {
+        return Err(format!("{field} exceeds its recovered {width}-character field width").into());
+    }
+    Ok(())
+}
+
+fn legacy_date(value: &str) -> String {
+    format!("{}{}{}", &value[2..4], &value[5..7], &value[8..10])
 }
 
 fn write_new_output_pair(
