@@ -1713,6 +1713,40 @@ fn emitir_ctbalc13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbalc18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 10 || args[2] != "detalle" {
+        return Err(
+            "ctbalc18 detalle needs journal, accounts, month, currency, account, annex type, and annex"
+                .into(),
+        );
+    }
+    let mut annexes = None;
+    let mut annexes_seen = false;
+    let mut index = 10;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--annexes" if !annexes_seen && index + 1 < args.len() => {
+                annexes = Some(Path::new(&args[index + 1]));
+                annexes_seen = true;
+                index += 2;
+            }
+            "--annexes" => return Err("--annexes needs a path and may appear once".into()),
+            option => return Err(format!("unsupported ctbalc18 option {option}").into()),
+        }
+    }
+    contabilidad::ctbalc18::emitir_ctbalc18_saldos_documento(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        annexes,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| !matches!(index, 11 | 12)) {
@@ -12263,6 +12297,8 @@ fn main() {
         emitir_ctbalc01_anexos(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc13" {
         emitir_ctbalc13(&args)
+    } else if args.len() >= 3 && args[1] == "ctbalc18" {
+        emitir_ctbalc18(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc01" && args[2] == "detalle" {
         emitir_ctbalc01_detalle(&args)
     } else if (6..=9).contains(&args.len()) && args[1] == "ctbalc01" {
@@ -13351,6 +13387,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc13 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalc18 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv]"
         );
         eprintln!(
             "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv [--resultado funcion|naturaleza]]"
