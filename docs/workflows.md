@@ -6581,11 +6581,26 @@ contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
 checks existing journal keys and open periods, writes new journal and state
 files, and finalizes each purchase with the native voucher checks and hash.
 Pass `-` for unused optional catalogs. M and V conversion needs a rate CSV; C
-conversion uses the row's custom rate.
+conversion uses the row's custom rate. The optional `--ctdocf` flag appends
+modified-document references for types 07 and 08 to a new CTDOCF CSV. Pass the
+existing CTDOCF CSV as its input, or `-` to create a fresh file. The output
+preserves existing rows and adds each reference to the purchase's payable
+detail with reference sequence `01`, date, and zero base and tax amounts. CTDOCF
+maps document types `01` to `FT` and `03` to `BV`; it stores the series, a
+hyphen, and the rightmost seven number characters padded with zeroes. The
+CTDOCF output participates in the same new-file write as the journal and state
+outputs.
 
-Modified-document references for types 07 and 08 still need CTDOCF storage and
-are rejected by `preparar`. Populated SQL results have not been compared, so
-conversion, posting, and numbering parity remain partial.
+```sh
+contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-compras.csv states-compras.csv \
+  --ctdocf CTDOCF.csv ctdocf-compras.csv > import-compras.csv
+```
+
+Populated SQL results have not been compared, so conversion, posting, and
+numbering parity remain partial.
 
 ## Prepare a mass-sales CSV
 
