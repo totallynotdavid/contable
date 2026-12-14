@@ -1885,8 +1885,12 @@ resolves creator and closer aliases through an optional `UT0030.csv` export.
 Its [ventas submodule](../src/contabilidad/cttri01/ventas.rs) maps the monthly
 `CTVENT` export to sales casillas in the `CTLQID` shape. It reads referenced
 document dates, Table 56/93 rates, and configured account/subjournal formulas
-from CSV exports. Purchase, rental, perception, retention, debt, full-declaration
-editing, and legacy Excel output remain unported.
+from CSV exports. Its [compras submodule](../src/contabilidad/cttri01/compras.rs)
+maps the monthly `CTCOMP` export to purchase-base casillas, applies the Table 53
+subjournal classification, and evaluates purchase formula casillas against
+`CTCOMD`. The purchase coefficient and coefficient-adjusted total stages,
+rental, perception, retention, debt, full-declaration editing, and legacy Excel
+output remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
