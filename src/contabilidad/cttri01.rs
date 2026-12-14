@@ -10,13 +10,14 @@ use std::{
 use time::{Date, Month, Time};
 
 pub mod compras;
+pub mod declaracion;
 pub mod deuda;
 pub mod percepciones;
 pub mod rentas;
 pub mod retenciones;
 pub mod ventas;
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv";
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv | declaracion plantilla | declaracion guardar YYYYMM REGIMEN USER TIMESTAMP CTLQIC.csv CTLQID.csv OUT_DIR SALES.csv PURCHASES.csv PERCEPTIONS.csv RETENTIONS.csv RENTAS.csv DEBT.csv [OVERRIDES.csv|-]";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -256,6 +257,39 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                     Path::new(&args[13]),
                 ],
                 std::io::stdout().lock(),
+            )
+        }
+        Some("declaracion")
+            if args.get(3).is_some_and(|value| value == "plantilla") && args.len() == 4 =>
+        {
+            declaracion::plantilla(std::io::stdout().lock())
+        }
+        Some("declaracion")
+            if args.get(3).is_some_and(|value| value == "guardar")
+                && matches!(args.len(), 17 | 18) =>
+        {
+            let stage_paths = [
+                Path::new(&args[11]),
+                Path::new(&args[12]),
+                Path::new(&args[13]),
+                Path::new(&args[14]),
+                Path::new(&args[15]),
+                Path::new(&args[16]),
+            ];
+            let overrides = args
+                .get(17)
+                .filter(|path| path.to_string_lossy() != "-")
+                .map(Path::new);
+            declaracion::guardar(
+                &text(4),
+                &text(5),
+                &text(6),
+                &text(7),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                &stage_paths,
+                overrides,
             )
         }
         _ => Err(USAGE.into()),
