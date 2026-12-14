@@ -1960,9 +1960,12 @@ unverified. When given current and edited formula-table CSVs, it also replaces
 matching `CTLQFC` header rows and clears their `CTLQFD` detail groups before
 adding the edited detail rows. The
 [formulas submodule](../src/contabilidad/cttri01/formulas.rs) stages CTTRI03
-fixed-amount or journal-filter formulas from CSV settings. These commands stage
-table updates as CSV and do not update SQL Server. Automatic tax-stage
-recalculation after a formula save and legacy Excel output remain unported.
+fixed-amount or journal-filter formulas from CSV settings. Its
+[recalculation command](../src/contabilidad/cttri01/recalcular.rs) applies
+optional formula drafts to the sales, purchases, perceptions, retentions, renta,
+and debt workpapers in dependency order. These commands stage table updates as
+CSV and do not update SQL Server. Populated-result comparison and legacy Excel
+output remain open.
 [cttri06.rs](../src/contabilidad/cttri01/cttri06.rs) emits the CTTRI06
 calculation detail for casillas 100, 102, 105, 106, 107, 110, 113, 114, 116,
 119, 120, and 122 from monthly CTVENT/CTCOMP exports, CTDOCF references, and

@@ -10654,9 +10654,28 @@ current tables' column order. Pass those two paths after the current formula
 tables to `declaracion guardar`, as shown below. That command stamps the audit
 fields and stages the merged CSV tables. Replacing a formula header also
 replaces its entire detail group, so an `I` header clears old `CTLQFD` rows.
-The formula editor does not update SQL Server. The legacy form also recalculates
-dependent tax stages after saving; that automatic recalculation and comparison
-with populated SQL results remain open.
+The formula editor does not update SQL Server. Recalculate the dependent stages
+from the supplied exports after preparing formula drafts:
+
+```sh
+contable cttri01 formulas recalcular 202503 R1 C001 \
+  CTTABL.csv CTPLAN.csv CTVENT.csv CTDOCF.csv \
+  CTCOMP.csv CTCOMC.csv CTCOMD.csv CTANEX.csv CTFACR.csv \
+  CTLQID-202502.csv CTLQFC.csv CTLQFD.csv ./CTVENT \
+  ./CTTRI01-recalculated \
+  ./CTTRI01-formula-drafts/CTLQFC-draft.csv \
+  ./CTTRI01-formula-drafts/CTLQFD-draft.csv
+```
+
+Use `-` for the CTDOCF input when it is unavailable, and for the prior-period
+CTLQID export when recalculating January. Omit both draft paths to use the
+current formula tables. The command recalculates sales, purchases, perceptions,
+retentions, renta, and debt in dependency order and writes the six workpapers
+into a new output directory. Use those six files as inputs to declaration
+saving. With drafts, the merged formula tables are used only for calculation;
+pass the same current tables and drafts to declaration saving to persist the
+formula edits. The command does not update SQL Server. Calculation results
+still need comparison against a populated SQL database.
 
 To save these drafts with a monthly declaration, provide the current formula
 tables and the generated draft paths. Use `-` when no casilla override file is
@@ -10704,10 +10723,9 @@ Server.
 
 This saves casillas produced by the six current stages and optional value
 overrides or custom CSV casillas, and can persist `CTLQFC`/`CTLQFD` formulas
-authored through the CTTRI03 settings CSV or edited directly. The legacy form's
-automatic recalculation after a formula save, custom-casilla behavior, and
-comparison with a populated SQL result remain open. Treat the files as a
-partial replacement until those paths are compared.
+authored through the CTTRI03 settings CSV or edited directly. Custom-casilla
+behavior and comparison with populated SQL results remain open. Treat the files
+as a partial replacement until those paths are compared.
 
 ## View CTTRI04 sales parameter grids
 
