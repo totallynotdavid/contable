@@ -10,9 +10,10 @@ use std::{
 use time::{Date, Month, Time};
 
 pub mod compras;
+pub mod percepciones;
 pub mod ventas;
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR";
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -115,6 +116,57 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 Path::new(&args[9]),
                 Path::new(&args[10]),
                 Path::new(&args[11]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args.get(3).is_some_and(|value| value == "detalle") && args.len() == 9 =>
+        {
+            percepciones::detalle(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 9 =>
+        {
+            percepciones::calcular(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args.get(3).is_some_and(|value| value == "sunat-facturas") && args.len() == 9 =>
+        {
+            percepciones::sunat_facturas(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args
+                .get(3)
+                .is_some_and(|value| value == "sunat-comprobantes")
+                && args.len() == 9 =>
+        {
+            percepciones::sunat_comprobantes(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
                 std::io::stdout().lock(),
             )
         }
