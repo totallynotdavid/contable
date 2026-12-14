@@ -535,13 +535,18 @@ flag (`S` or `N`) per row. Balance General accepts annual, monthly, or daily
 periods; function and nature results accept annual or monthly periods. Account
 mode reads account codes. Rubric mode reads primary Table 10, 11, or 13 codes.
 The report shows cumulative signed balances for Balance General and signed
-period movements for function or nature. `thousands` scales displayed values;
-`line`, `bar`, and `pie` choose a sparkline, relative bar view, or one circular
-chart per period. Each pie uses absolute values for slice proportions and keeps
-the signed amount in its legend; this native treatment of negative amounts has
-not been compared with CONCAR. The manual's 3D options and interactive
-simulations are not implemented. Account signs, opening treatment, period
-formulas, and visual parity remain unverified against populated CONCAR output.
+period movements for function or nature. `thousands` scales displayed values.
+The chart selector accepts the recovered `bar-3d`, `bar-2d`, `line-3d`,
+`line-2d`, `area-3d`, `area-2d`, `step-3d`, `step-2d`, `combination-3d`,
+`combination-2d`, `pie-2d`, and `xy-2d` choices. The `line`, `bar`, and `pie`
+values remain aliases. The Typst workpaper renders static sparkline, relative
+bar, and circular views for line, bar, combination, and pie selections. The
+combination view shows both the sparkline and relative bars. Area, step, and XY
+selections preserve their type and emit the selected data as a table. The
+circular view uses absolute values for slice proportions and keeps the signed
+amount in its legend. The 3D selections do not add perspective, and interactive
+simulation is unavailable. Account signs, opening treatment, period formulas,
+and visual parity remain unverified against populated CONCAR output.
 
 Prepare the year-to-month area income-and-expense workpaper:
 
