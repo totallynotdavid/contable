@@ -1025,8 +1025,8 @@ fn validate_igv_rate(value: &str, row: usize) -> Result<(), Box<dyn Error>> {
     let rate = tipo_cambio::rate_units(value)
         .map_err(|error| format!("row {row}: invalid igv_rate: {error}"))?;
     let scale = tipo_cambio::RATE_SCALE;
-    if ![10 * scale, 105 * scale / 10, 18 * scale].contains(&rate) {
-        return Err(format!("row {row}: igv_rate must be 10, 10.5, or 18").into());
+    if ![0, 10 * scale, 105 * scale / 10, 18 * scale].contains(&rate) {
+        return Err(format!("row {row}: igv_rate must be 0, 10, 10.5, or 18").into());
     }
     Ok(())
 }

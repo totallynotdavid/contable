@@ -7079,7 +7079,7 @@ const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-aut
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTPRXM_USAGE: &str = "contable ctprxm validar";
-const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv";
+const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT";
 const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
@@ -8711,6 +8711,39 @@ fn main() {
         contabilidad::ctmovi61::plantilla(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "ctmovi61" && args[2] == "validar" {
         contabilidad::ctmovi61::validar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 6 && args[1] == "ctmovi61" && args[2] == "preparar" {
+        contabilidad::ctmovi61::preparar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 17 && args[1] == "ctmovi61" && args[2] == "registrar" {
+        use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
+
+        let sources = Sources {
+            periods: Path::new(&args[4]),
+            states: Path::new(&args[5]),
+            journal: Path::new(&args[6]),
+            input: Path::new(&args[3]),
+            accounts: Path::new(&args[7]),
+            subjournals: Path::new(&args[8]),
+            numbering: None,
+            rates: optional_path(&args, 9),
+            cost_centers: optional_path(&args, 10),
+            annexes: optional_path(&args, 11),
+            document_types: optional_path(&args, 12),
+            areas: optional_path(&args, 13),
+            general_tables: Path::new(&args[14]),
+            bank_accounts: None,
+            bank_subjournals: None,
+        };
+        let outputs = Outputs {
+            journal: Path::new(&args[15]),
+            states: Path::new(&args[16]),
+            numbering: None,
+        };
+        contabilidad::ctmovi61::registrar(sources, outputs, io::stdout().lock())
     } else if args.len() == 3 && args[1] == "ctmovi62" && args[2] == "plantilla" {
         contabilidad::ctmovi62::plantilla(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "ctmovi62" && args[2] == "validar" {
