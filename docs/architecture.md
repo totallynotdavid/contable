@@ -857,6 +857,10 @@ explicit exercise year, and preserves P/F status; F vouchers pass the native
 finalization checks and receive a native hash. It preserves raw CORIG, CFORM,
 CTIPCOM, and non-extorned CEXTOR values in `legacy_*` journal columns without
 assigning behavior to them. Extorned input records remain unsupported. The
+[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports the recovered
+mass-purchase columns as CSV and checks input shape, row count, voucher keys,
+dates, identifiers, and monetary totals. It does not yet derive or register the
+purchase posting lines. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and
