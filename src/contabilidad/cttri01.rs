@@ -1,0 +1,321 @@
+use crate::vouchers::column;
+use csv::StringRecord;
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    ffi::OsString,
+    io::Write,
+    path::Path,
+};
+use time::{Date, Month, Time};
+
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS";
+
+const REGISTRY_FIELDS: [&str; 9] = [
+    "LQ_CPERIODO",
+    "LQ_CREGIMEN",
+    "LQ_CFLAG",
+    "LQ_CFECCRE",
+    "LQ_CUSRCRE",
+    "LQ_CFECCIE",
+    "LQ_CUSRCIE",
+    "LQ_CFECMOD",
+    "LQ_CUSRMOD",
+];
+
+const LIST_FIELDS: [&str; 8] = [
+    "PERIODO",
+    "LQ_CFECCRE",
+    "USRCRE",
+    "LQ_CFECCIE",
+    "USRCIE",
+    "ESTD",
+    "LQ_CFLAG",
+    "LQ_CREGIMEN",
+];
+
+pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned())
+        .as_deref()
+    {
+        Some("periodos")
+            if args.get(3).is_some_and(|value| value == "plantilla") && args.len() == 4 =>
+        {
+            plantilla(std::io::stdout().lock())
+        }
+        Some("periodos")
+            if args.get(3).is_some_and(|value| value == "listar")
+                && matches!(args.len(), 5 | 6) =>
+        {
+            let users = args.get(5).filter(|path| path.to_string_lossy() != "-");
+            listar(
+                Path::new(&args[4]),
+                users.map(Path::new),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("periodos")
+            if args.get(3).is_some_and(|value| value == "pendientes") && args.len() == 6 =>
+        {
+            pendientes(Path::new(&args[4]), &text(5), std::io::stdout().lock())
+        }
+        Some("periodos")
+            if args.get(3).is_some_and(|value| value == "cerrar") && args.len() == 8 =>
+        {
+            cerrar(
+                Path::new(&args[4]),
+                &text(5),
+                &text(6),
+                &text(7),
+                std::io::stdout().lock(),
+            )
+        }
+        _ => Err(USAGE.into()),
+    }
+}
+
+pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(REGISTRY_FIELDS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn listar(
+    registry_path: &Path,
+    users_path: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let registry = Registry::read(registry_path)?;
+    let users = users_path.map(read_users).transpose()?.unwrap_or_default();
+    let mut rows = registry.rows.clone();
+    rows.sort_by(|left, right| left[registry.period].cmp(&right[registry.period]));
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(LIST_FIELDS)?;
+    for row in rows {
+        let period = row[registry.period].trim();
+        writer.write_record([
+            format!("{}/{}", &period[4..6], &period[..4]),
+            date_display(&row[registry.created_at]),
+            user_name(&users, &row[registry.created_by]),
+            date_display(&row[registry.closed_at]),
+            user_name(&users, &row[registry.closed_by]),
+            if row[registry.flag].trim_end() == "S" {
+                "CERRADO".to_owned()
+            } else {
+                "PROCESADO".to_owned()
+            },
+            row[registry.flag].trim().to_owned(),
+            row[registry.regime].trim().to_owned(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn pendientes(registry_path: &Path, year: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    validate_year(year)?;
+    let registry = Registry::read(registry_path)?;
+    let periods = registry
+        .rows
+        .iter()
+        .map(|row| row[registry.period].trim().to_owned())
+        .collect::<HashSet<_>>();
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["period"])?;
+    for month in 1..=12 {
+        let period = format!("{year}{month:02}");
+        if !periods.contains(&period) {
+            writer.write_record([period])?;
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn cerrar(
+    registry_path: &Path,
+    period: &str,
+    user: &str,
+    timestamp: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_period(period)?;
+    let user = user.trim();
+    if user.is_empty() || user.chars().count() > 10 || user.contains(['\n', '\r']) {
+        return Err("USER must contain 1 to 10 characters".into());
+    }
+    validate_timestamp(timestamp)?;
+
+    let mut registry = Registry::read(registry_path)?;
+    let period_column = registry.period;
+    let flag_column = registry.flag;
+    let closed_by_column = registry.closed_by;
+    let closed_at_column = registry.closed_at;
+    let row_index = registry
+        .rows
+        .iter()
+        .position(|row| row[period_column].trim() == period)
+        .ok_or_else(|| format!("tax period {period} is not registered"))?;
+    if registry.rows[row_index][flag_column].trim_end() == "S" {
+        return Err(format!("tax period {period} is already closed").into());
+    }
+    let mut fields = registry.rows[row_index]
+        .iter()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    fields[flag_column] = "S".to_owned();
+    fields[closed_by_column] = user.to_owned();
+    fields[closed_at_column] = timestamp.to_owned();
+    registry.rows[row_index] = StringRecord::from(fields);
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&registry.headers)?;
+    for row in registry.rows {
+        writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+struct Registry {
+    headers: StringRecord,
+    rows: Vec<StringRecord>,
+    period: usize,
+    regime: usize,
+    flag: usize,
+    created_at: usize,
+    created_by: usize,
+    closed_at: usize,
+    closed_by: usize,
+}
+
+impl Registry {
+    fn read(path: &Path) -> Result<Self, Box<dyn Error>> {
+        let mut reader = csv::Reader::from_path(path)?;
+        let headers = reader.headers()?.clone();
+        let indexes = REGISTRY_FIELDS
+            .iter()
+            .map(|field| column(&headers, field))
+            .collect::<Result<Vec<_>, _>>()?;
+        let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+        let mut seen = HashSet::new();
+        for (number, row) in rows.iter().enumerate() {
+            let period = row[indexes[0]].trim();
+            validate_period(period)
+                .map_err(|error| format!("registry row {}: {error}", number + 2))?;
+            if !seen.insert(period.to_owned()) {
+                return Err(format!("registry has duplicate period {period}").into());
+            }
+        }
+        Ok(Self {
+            headers,
+            rows,
+            period: indexes[0],
+            regime: indexes[1],
+            flag: indexes[2],
+            created_at: indexes[3],
+            created_by: indexes[4],
+            closed_at: indexes[5],
+            closed_by: indexes[6],
+        })
+    }
+}
+
+fn read_users(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let alias = column(&headers, "TU_ALIAS")?;
+    let name = column(&headers, "TU_NOMUSU")?;
+    let mut users = HashMap::new();
+    for (number, row) in reader.records().enumerate() {
+        let row = row?;
+        let key = row[alias].trim().to_uppercase();
+        if key.is_empty() {
+            continue;
+        }
+        if users
+            .insert(key.clone(), row[name].trim().to_owned())
+            .is_some()
+        {
+            return Err(
+                format!("user table has duplicate alias {key} at row {}", number + 2).into(),
+            );
+        }
+    }
+    Ok(users)
+}
+
+fn user_name(users: &HashMap<String, String>, alias: &str) -> String {
+    users
+        .get(&alias.trim().to_uppercase())
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn date_display(value: &str) -> String {
+    let value = value.trim();
+    let bytes = value.as_bytes();
+    if bytes.len() >= 8 && bytes[..8].iter().all(u8::is_ascii_digit) {
+        return format!("{}/{}/{}", &value[6..8], &value[4..6], &value[..4]);
+    }
+    if bytes.len() >= 10
+        && bytes[0..4].iter().all(u8::is_ascii_digit)
+        && bytes[4] == b'-'
+        && bytes[5..7].iter().all(u8::is_ascii_digit)
+        && bytes[7] == b'-'
+        && bytes[8..10].iter().all(u8::is_ascii_digit)
+    {
+        return format!("{}/{}/{}", &value[8..10], &value[5..7], &value[..4]);
+    }
+    value.to_owned()
+}
+
+fn validate_year(year: &str) -> Result<(), Box<dyn Error>> {
+    if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) || year == "0000" {
+        return Err("year must be a four-digit year from 0001 to 9999".into());
+    }
+    Ok(())
+}
+
+fn validate_period(period: &str) -> Result<(), Box<dyn Error>> {
+    if period.len() != 6 || !period.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("period must use YYYYMM format".into());
+    }
+    validate_year(&period[..4])?;
+    let month = period[4..].parse::<u8>()?;
+    if !(1..=12).contains(&month) {
+        return Err("period month must be between 01 and 12".into());
+    }
+    Ok(())
+}
+
+fn validate_timestamp(timestamp: &str) -> Result<(), Box<dyn Error>> {
+    let bytes = timestamp.as_bytes();
+    if bytes.len() != 19
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !matches!(bytes[10], b'T' | b' ')
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || [0..4, 5..7, 8..10, 11..13, 14..16, 17..19]
+            .iter()
+            .any(|range| !bytes[range.clone()].iter().all(u8::is_ascii_digit))
+    {
+        return Err("timestamp must use YYYY-MM-DDTHH:MM:SS format".into());
+    }
+    let year = timestamp[0..4].parse::<i32>()?;
+    let month = Month::try_from(timestamp[5..7].parse::<u8>()?)?;
+    let day = timestamp[8..10].parse::<u8>()?;
+    let hour = timestamp[11..13].parse::<u8>()?;
+    let minute = timestamp[14..16].parse::<u8>()?;
+    let second = timestamp[17..19].parse::<u8>()?;
+    Date::from_calendar_date(year, month, day)?;
+    Time::from_hms(hour, minute, second)?;
+    Ok(())
+}

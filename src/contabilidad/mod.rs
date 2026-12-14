@@ -259,6 +259,7 @@ pub mod ctrgnd01;
 pub mod ctrgnd02;
 pub mod cttabl01;
 pub mod cttabl03;
+pub mod cttri01;
 pub mod ctutil05;
 pub mod ctutil07;
 pub mod ctutil22;
