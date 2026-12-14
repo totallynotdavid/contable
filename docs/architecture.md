@@ -41,11 +41,13 @@ Conversion arithmetic and legacy parity remain partial.
 
 [ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
 voucher-status entry and delegates to the shared status and balance validation
-in `comprobantes.rs`. Its `detalle` command selects one voucher, validates its
+in `comprobantes.rs`. Its `estado` command applies the SQL screen's all,
+pending, or finalized status selection. Its `detalle` command selects one voucher, validates its
 status, balance, and finalized hash through that shared path, then emits the
 stored journal rows with voucher metadata. Per-line conversion fields pass
 through when present. The CSV keeps journal order; legacy detail-grid ordering
-and field presentation remain unverified. The workflow is in
+and field presentation remain unverified. SQL document-type and document-number
+filters, electronic-file indicators, and attachment actions remain open. The workflow is in
 [Voucher status and detail](workflows.md#list-voucher-status-and-details).
 
 [ctmovi90.rs](../src/contabilidad/ctmovi90.rs) maps the recovered CTMOVI90
