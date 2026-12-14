@@ -12,7 +12,7 @@ use time::{Date, Month, Time};
 pub mod compras;
 pub mod ventas;
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv";
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -100,6 +100,21 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 Path::new(&args[7]),
                 Path::new(&args[8]),
                 Path::new(&args[9]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("compras")
+            if args.get(3).is_some_and(|value| value == "liquidar") && args.len() == 12 =>
+        {
+            compras::liquidar(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                Path::new(&args[11]),
                 std::io::stdout().lock(),
             )
         }
