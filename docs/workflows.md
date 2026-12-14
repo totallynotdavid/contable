@@ -9974,6 +9974,26 @@ those views. The glosa argument selects `principal`, `movimientos`, or `ambas`;
 the CSV keeps both fields and the Typst report follows that selection. Detail
 rows use the recovered group-specific ordering before account and voucher.
 
+## Emit the CTBALC01 balance consultation
+
+CTBALC01 selects one month and currency. Its optional movement setting retains
+accounts with debit or credit activity even when the opening and closing
+balances are zero. The CSV contains posting-account rows, prefix-based title
+account totals, and the grand total; Typst renders the same workpaper.
+
+```sh
+contable ctbalc01 journal.csv accounts.csv 2025-03 MN > ctbalc01.csv
+typst compile --input data=ctbalc01.csv \
+  reports/ctbalc01.typ ctbalc01.pdf
+```
+
+Add `--incluir-movimientos` to enable the legacy checkbox. The port groups
+journal details by account and primary annex for the recovered zero-balance
+selection, then aggregates those values by account. Opening balances use rows
+from earlier months in the selected calendar year. SQL monthly accumulator
+carry-forward, fiscal-year boundaries, interactive double-click detail, and
+exact visual parity remain unverified.
+
 The recovered SQL query joins detail and voucher headers without a status
 predicate, so the port does not silently exclude pending rows or claim a
 finalized-hash check. Voucher status is included in the CSV. SQL table field

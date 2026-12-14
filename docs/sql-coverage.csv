@@ -6,7 +6,7 @@ CTMOVI62,frmCTMOVI62,Carga Masiva de Ventas,unassessed,unassessed,"Behavioral ru
 CTTABL01,frmCTTABL01,Mantenimiento de Tablas Generales,unassessed,unassessed,"SQL maintenance behavior has not been mapped"
 CTFOES02,frmCTFOES02,Carga Estado de Cuenta Bancaria,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
 CTTRI01,frmCTTRI01,Liquidación Impuestos Mensual,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
-CTBALC01,frmCTBALC01,Consulta de Balance de Comprobación,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTBALC01,frmCTBALC01,Consulta de Balance de Comprobación,partial,partial,"Month/currency inquiry, account and title-account totals, and movement-only inclusion emit as CSV/Typst. It rebuilds balances from same-year journal rows; SQL accumulator carry-forward, fiscal-boundary behavior, drill-down, and exact layout remain unverified"
 CTBALA07,frmCTBALA07,Reporte Balance Comprobación,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
 CTMAYO40,frmCTMAYO40,Reporte Mayor con Centro Costo,partial,partial,"Opening balance uses journal reconstruction; SQL accumulator and layout comparison remain open"
 CTGYP70,frmCTGYP70,Análisis Comparativo de G y P por Centro de Costos,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"

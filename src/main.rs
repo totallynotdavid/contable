@@ -1463,6 +1463,28 @@ fn emitir_ctdocu30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbalc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 6 | 7) {
+        return Err(
+            "ctbalc01 needs journal, accounts, month, currency, and optional --incluir-movimientos"
+                .into(),
+        );
+    }
+    let include_movements = match args.get(6).map(|value| value.to_string_lossy()) {
+        None => false,
+        Some(value) if value == "--incluir-movimientos" => true,
+        Some(_) => return Err("ctbalc01 accepts only --incluir-movimientos".into()),
+    };
+    contabilidad::ctbalc01::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        include_movements,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| !matches!(index, 11 | 12)) {
@@ -11451,6 +11473,8 @@ fn main() {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {
         emitir_ctdocu30(&args)
+    } else if matches!(args.len(), 6 | 7) && args[1] == "ctbalc01" {
+        emitir_ctbalc01(&args)
     } else if matches!(args.len(), 8 | 11) && args[1] == "ctmayo03" {
         emitir_ctmayo03(&args)
     } else if matches!(args.len(), 11 | 12 | 14 | 15) && args[1] == "ctmayo04" {
@@ -12510,6 +12534,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctdocu30 JOURNAL STATES ACCOUNTS GENERAL_TABLES|- ANNEXES|- YYYY-MM-DD_START YYYY-MM-DD_END anexo|centro-costo|tipo-ingreso datos|resumen principal|movimientos|ambas [--cuentas START END] [--anexo TYPE START END] [--incluir-sin-anexo] [--anexo-referencia TYPE START END] [--centros START END] [--areas START END] [--tipo-ingreso CODE|-] [--formato-ingreso START END]"
+        );
+        eprintln!(
+            "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"

@@ -1855,6 +1855,12 @@ annex, cost-center, and income-type grouping, and applies the recovered date,
 account, annex, reference-annex, area, and income-format filters. The query
 does not filter voucher status; the workpaper carries status for review. Its
 SQL-to-CSV field mapping and printed grouping layout remain partial.
+[ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
+consultation from journal and chart CSVs. It emits selected-month opening,
+debit, credit, and closing amounts for posting accounts, title-account prefix
+totals, and a grand total. The movement checkbox includes zero-ending movement
+accounts. SQL accumulator carry-forward, fiscal-year boundaries, interactive
+drill-down, and exact layout remain unverified.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
