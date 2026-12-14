@@ -9912,6 +9912,34 @@ print date. Use `-` for the report date when print date is `N`.
 This is a partial readable workpaper. It does not emit the official SUNAT 6.1
 text file, and legacy field mapping, grouping, and layout remain unverified.
 
+## Emit the CTMAYO40 cost-center ledger
+
+Select a month range, an inclusive account range, and the principal voucher
+description or movement memo. The workpaper retains MN and US amounts
+separately and includes cost-center, annex, and document details when those
+columns and catalogs are available:
+
+```sh
+contable ctmayo40 journal.csv accounts.csv states.csv cost-centers.csv \
+  subjournals.csv 2025-01 2025-06 101001 129999 principal > ctmayo40.csv
+typst compile --input data=ctmayo40.csv \
+  --input company="Company name" \
+  reports/ctmayo40.typ ctmayo40.pdf
+```
+
+Use `movimientos` to print the detail memo. The journal and status files must
+cover one accounting year. The command includes only finalized, hash-verified
+vouchers. When the selected range starts after January, earlier finalized
+movements become the account opening balance and subjournal `00` is omitted
+from the selected-period detail. When it starts in January, subjournal `00`
+remains in the detail. Append `--references ANNEXES|- DOCUMENT_TYPES|-` to
+resolve optional annex and document descriptions.
+
+This is a partial port of the SQL distribution's Reporte Mayor con Centro de
+Costos. The opening balance is reconstructed from current-year journal rows;
+comparison with CONCAR's monthly SQL accumulators and exact report layout
+remain open.
+
 ## Emit the CTMAYO02 Libro Mayor
 
 Section 7.5.2 selects one currency, an inclusive account range, and either the

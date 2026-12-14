@@ -1628,6 +1628,13 @@ year's subjournal `00` debit and credit rows, and keeps subjournal `92` as a
 movement. It requires one accounting year per journal file and includes opening
 amounts in account and general totals. The Typst report marks equivalence to
 legacy account accumulators, signs, and layout as unverified.
+
+[ctmayo40.rs](../src/contabilidad/ctmayo40.rs) emits the SQL distribution's
+cost-center ledger from finalized journal rows. It preserves MN and US
+movement totals, derives opening balances from earlier current-year entries,
+and carries available cost-center, annex, and document labels into the
+workpaper. [ctmayo40.typ](../reports/ctmayo40.typ) renders its report.
+
 [ctmayo03.rs](../src/contabilidad/ctmayo03.rs) emits the section 7.5.4
 December movement by account and annex. It groups each selected account-annex
 pair, keeps MN and US balances separate, and includes journal document fields.
