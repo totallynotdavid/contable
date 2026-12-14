@@ -52,9 +52,12 @@ normalized CPCARX and optional UTFREC CSV projections to show document
 references, XML/PDF metadata, and attachment bytes. It preserves the recovered
 SQL join multiplicity for multiple XML/PDF rows. Its `adjuntos agregar-utfrec`,
 `extraer`, and `eliminar` commands stage copy-on-write UTFREC/UTIMAV CSV edits
-from the recovered attachment records. The other `adjuntos` commands
-operate on a separate portable filesystem catalog to list paths, copy a PDF
-into the process directory, or remove one while writing an updated catalog.
+from the recovered attachment records. `adjuntos nombre-archivo` builds the
+legacy attachment base name from CPCARX and Table 06 projections in
+[`utfrec.rs`](../src/contabilidad/ctmovi02/utfrec.rs). Other `adjuntos`
+commands operate on a separate portable filesystem catalog to list paths,
+copy a PDF into the process directory, or remove one while writing an updated
+catalog.
 Its `detalle` command selects one voucher and validates
 its status, balance, and finalized hash through the shared path. It then emits
 the stored journal rows with voucher metadata. Per-line conversion fields pass

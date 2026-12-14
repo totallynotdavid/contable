@@ -7334,6 +7334,7 @@ contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos FT F001
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos - - --utfrec UTFREC.csv
+contable ctmovi02 adjuntos nombre-archivo CPCARX.csv CTTABL.csv 01 000001
 contable ctmovi02 adjuntos agregar-utfrec CPCARX.csv UTFREC.csv UTIMAV.csv \
   PDF 01 000001 2025 ADMIN "2025-01-F001" invoice.pdf \
   invoice.pdf "2025-01-31 14:30:00" UTFREC_OUT.csv UTIMAV_OUT.csv
@@ -7380,6 +7381,13 @@ exists. `ctmovi02 adjuntos eliminar` writes a new UTFREC CSV without that one
 row; it preserves the input catalog and reports the removed key. Both
 commands use the recovered UTFREC primary-key fields and mark output partial.
 
+`ctmovi02 adjuntos nombre-archivo` implements the recovered
+`RSCONTA.GeneraNombreArchivo` base name: `CP_CCODIGO`, the two-character
+SUNAT code at Table 06 description positions 59–60, and `CP_CNUMDOC`, joined
+with hyphens. It does not add an extension. It returns an empty name when no
+CPCARX row or Table 06 match exists. The SQL query has no row order, so the
+command rejects voucher rows that produce different names.
+
 `ctmovi02 adjuntos agregar-utfrec` adds one file to a uniquely matched existing
 CPCARX document. It writes replacement UTFREC and UTIMAV CSVs, keeps the input
 files unchanged, and takes the SQL user, attachment name, and creation time as
@@ -7395,8 +7403,10 @@ annex/account keys instead of choosing one. It follows the recovered
 `ExecInsertUTFREC` attachment-number query, including its `UV_CTIPDOC` filter,
 and creates UTIMAV rows from the matching UTFREC extension rows with the next
 `UV_CITEM`. This path does not create CPCARX rows when a voucher has no document
-association. SQL insert timing, missing-document posting, exact filename
-generation, and comparison against populated SQL results remain unverified.
+association. The separate `ctmovi09 crear-cartera` command creates a CPCARX
+projection row from CTCOMC, CTCOMD, and CTTABL CSVs. SQL insert timing,
+missing-document posting, and comparison against populated SQL results remain
+unverified.
 
 The `ctmovi02 adjuntos` commands use a portable filesystem catalog with
 `CP_CXML` and `CP_CPDF` filename columns. This is a Contable convenience format;
@@ -7421,9 +7431,10 @@ contable ctmovi02 adjuntos eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv PROCESS_D
 This writes a catalog with the PDF field cleared, then removes that attachment
 from the process directory. Both commands require a new catalog output path.
 The Windows viewer is not ported; `extraer` writes the file for the user's
-platform tools. `agregar-utfrec` handles only an existing, uniquely matched
-CPCARX association. The legacy path that creates a CPCARX row and its posting
-metadata remains unimplemented.
+platform tools. `agregar-utfrec` handles an existing, uniquely matched CPCARX
+association. `ctmovi09 crear-cartera` handles the recovered CPCARX projection
+fields, while the interactive posting and SQL transaction behavior remain
+unimplemented.
 
 ## Export CTMOVI03 XML and PDF attachments
 
