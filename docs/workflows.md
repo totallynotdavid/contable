@@ -11077,31 +11077,56 @@ The command requires a directory and writes a CSV with `product`, `version`,
 and `dataset_directory` rows. The version comes from the Cargo package
 metadata.
 
-## Query SUNAT for an electronic invoice
+## Configure SUNAT credentials and query an electronic invoice
 
-Validate the environment-configured REST API credentials without sending an
-invoice query:
-
-```sh
-contable ctprxm validar > sunat-credentials.csv
-```
-
-The command requires `CONTAB_SUNAT_CLIENT_ID` and
-`CONTAB_SUNAT_CLIENT_SECRET`. It uses the same optional API and token base URL
-variables as the REST query, validates both HTTPS endpoints, requests a
-short-lived OAuth token, and emits an authorization status without writing the
-token. It does not save credentials. The legacy CTSEGS SOL username/password,
-settings persistence, audit fields, and exact token-helper request remain
-unported or unverified.
-
-Set the SUNAT API credentials in the environment, then query one electronic
-invoice:
+Create or update the CTSEGS CONSUT settings row and validate its OAuth
+credentials without sending an invoice query:
 
 ```sh
+contable ctprxm plantilla > ctprxm-settings.csv
+export CONTAB_SUNAT_SOL_USER=sol-user
+read -rsp 'SUNAT SOL password: ' CONTAB_SUNAT_SOL_PASSWORD
+printf '\n'
+export CONTAB_SUNAT_SOL_PASSWORD
 export CONTAB_SUNAT_CLIENT_ID=client-id
 read -rsp 'SUNAT client secret: ' CONTAB_SUNAT_CLIENT_SECRET
-export CONTAB_SUNAT_CLIENT_SECRET
 printf '\n'
+export CONTAB_SUNAT_CLIENT_SECRET
+contable ctprxm guardar ctprxm-settings.csv ctprxm-settings-next.csv \
+  20100066603 CONTAB_SUNAT_SOL_USER CONTAB_SUNAT_SOL_PASSWORD \
+  CONTAB_SUNAT_CLIENT_ID CONTAB_SUNAT_CLIENT_SECRET - - DUBU
+contable ctprxm validar ctprxm-settings-next.csv 20100066603 \
+  > sunat-credentials.csv
+export CONTAB_SUNAT_SETTINGS_CSV=ctprxm-settings-next.csv
+export CONTAB_SUNAT_RUC=20100066603
+```
+
+`plantilla` writes the CTSEGS columns. `guardar` reads the credential columns
+as environment-variable names, checks the SOL values, validates OAuth, and
+writes or updates the CONSUT row in a new CSV. It keeps secret values out of
+CSV and preserves other rows. Rows use service code and company RUC as their
+key. `listar` displays the saved references and audit fields. `validar
+SETTINGS.csv RUC` reads the CONSUT row, requests a short-lived OAuth token,
+and emits an authorization status without writing the token. The older
+`ctprxm validar` command continues to validate environment-configured
+credentials. Pass `-` for either URL to store SUNAT's default endpoint.
+
+Select the saved settings for REST and SOAP requests with
+`CONTAB_SUNAT_SETTINGS_CSV`. Set `CONTAB_SUNAT_RUC` to the configured company
+for REST requests, and `CONTAB_SUNAT_SOAP_RUC` for SOAP requests. The existing
+REST and SOAP environment variables remain available when no settings CSV is
+selected. Blank API and token URLs use SUNAT's default endpoints. CTSEGS
+field mapping and environment-reference storage are implemented; exact
+legacy audit date formatting, helper request behavior, and populated SQL
+result parity remain unverified.
+
+`CONTAB_SUNAT_RUC` selects the company credentials. The RUC argument to
+`sunat cpe consultar` still identifies the invoice issuer.
+
+After selecting the saved settings or exporting the REST credentials, query
+one electronic invoice:
+
+```sh
 contable sunat cpe consultar 20100066603 01 F001 749 29/06/2018 236.00 \
   > cpe-result.csv
 ```
