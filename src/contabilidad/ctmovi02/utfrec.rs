@@ -13,7 +13,7 @@ use crate::vouchers::column;
 #[derive(Clone, Default)]
 pub(crate) struct Adjunto {
     pub(crate) tipo: String,
-    pub(crate) numero: String,
+    pub(crate) numero: Option<String>,
     pub(crate) archivo_hex: Option<String>,
 }
 
@@ -67,10 +67,16 @@ impl Tabla {
         if !matches!(row[self.attachment_type].trim(), "XML" | "PDF") {
             return Ok(());
         }
-        if row[self.subjournal].trim().is_empty() || row[self.voucher].trim().is_empty() {
+        if decode_sql_text(row[self.subjournal].trim())
+            .as_deref()
+            .map_or(true, |value| value.trim().is_empty())
+            || decode_sql_text(row[self.voucher].trim())
+                .as_deref()
+                .map_or(true, |value| value.trim().is_empty())
+        {
             return Err(format!("UTFREC row {row_number} has an empty attachment key").into());
         }
-        if !row[self.blob].trim().is_empty() {
+        if !row[self.blob].trim().is_empty() && row[self.blob].trim() != r"\N" {
             normalize_hex(row[self.blob].trim())
                 .map_err(|error| format!("UTFREC row {row_number}: {error}"))?;
         }
@@ -160,18 +166,24 @@ pub(crate) fn index(path: &Path) -> Result<Indice, Box<dyn Error>> {
             continue;
         }
         let key = (
-            row[table.subjournal].trim().to_owned(),
-            row[table.voucher].trim().to_owned(),
+            decode_sql_text(row[table.subjournal].trim())
+                .expect("validated non-null attachment subjournal")
+                .trim()
+                .to_owned(),
+            decode_sql_text(row[table.voucher].trim())
+                .expect("validated non-null attachment voucher")
+                .trim()
+                .to_owned(),
         );
         let encoded = row[table.blob].trim();
-        let archivo_hex = if encoded.is_empty() {
+        let archivo_hex = if encoded.is_empty() || encoded == r"\N" {
             None
         } else {
             Some(normalize_hex(encoded)?)
         };
         let attachment = Adjunto {
             tipo: kind.to_owned(),
-            numero: row[table.attachment_number].trim().to_owned(),
+            numero: decode_sql_text(row[table.attachment_number].trim()),
             archivo_hex,
         };
         let voucher_attachments = attachments.entry(key).or_default();
@@ -182,6 +194,24 @@ pub(crate) fn index(path: &Path) -> Result<Indice, Box<dyn Error>> {
         }
     }
     Ok(attachments)
+}
+
+pub(crate) fn decode_sql_text(value: &str) -> Option<String> {
+    if value == r"\N" {
+        None
+    } else if value.starts_with(r"\\") {
+        Some(value[1..].to_owned())
+    } else {
+        Some(value.to_owned())
+    }
+}
+
+pub(crate) fn encode_sql_text(value: Option<&str>) -> String {
+    match value {
+        None => r"\N".to_owned(),
+        Some(value) if value.starts_with('\\') => format!("\\{value}"),
+        Some(value) => value.to_owned(),
+    }
 }
 
 pub(crate) fn extraer(
@@ -197,7 +227,7 @@ pub(crate) fn extraer(
     validate_key(subjournal, voucher)?;
     let (table, row) = matching_record(path, kind, subjournal, voucher, number)?;
     let encoded = row[table.blob].trim();
-    if encoded.is_empty() {
+    if encoded.is_empty() || encoded == r"\N" {
         return Err(format!("UTFREC {kind} attachment has a NULL BLOB").into());
     }
     let bytes = decode_hex(encoded)?;
