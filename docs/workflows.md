@@ -9974,6 +9974,12 @@ those views. The glosa argument selects `principal`, `movimientos`, or `ambas`;
 the CSV keeps both fields and the Typst report follows that selection. Detail
 rows use the recovered group-specific ordering before account and voucher.
 
+The recovered SQL query joins detail and voucher headers without a status
+predicate, so the port does not silently exclude pending rows or claim a
+finalized-hash check. Voucher status is included in the CSV. SQL table field
+mapping, the report's hierarchical layout, and comparison with populated SQL
+results remain open.
+
 ## Emit the CTBALC01 balance consultation
 
 CTBALC01 selects one month and currency. Its optional movement setting retains
@@ -9994,11 +10000,25 @@ from earlier months in the selected calendar year. SQL monthly accumulator
 carry-forward, fiscal-year boundaries, interactive double-click detail, and
 exact visual parity remain unverified.
 
-The recovered SQL query joins detail and voucher headers without a status
-predicate, so the port does not silently exclude pending rows or claim a
-finalized-hash check. Voucher status is included in the CSV. SQL table field
-mapping, the report's hierarchical layout, and comparison with populated SQL
-results remain open.
+## Emit the CTBALA07 sums-and-balances report
+
+CTBALA07 accepts a month and currency, then emits either monthly or accumulated
+account balances. The accumulated mode uses journal `document_date` and the
+voucher state CSV to include finalized entries. The monthly mode uses voucher
+`date` and carries prior months in the selected calendar year into opening
+balances. Optional order accounts and the investment, transfer, and result
+columns follow the recovered report shape.
+
+```sh
+contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN mensual > ctbala07.csv
+contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN acumulado > ctbala07-acumulado.csv
+typst compile --input data=ctbala07.csv reports/ctbala07.typ ctbala07.pdf
+```
+
+Add `--incluir-cuentas-orden` to retain order accounts. The report reconstructs
+amounts from finalized journal rows and replaces the legacy Excel output with
+CSV and Typst. SQL `CTBALH` carry-forward, exercise boundaries, exact date and
+classification mappings, and printed layout remain unverified.
 
 ## Emit the CTMAYO02 Libro Mayor
 

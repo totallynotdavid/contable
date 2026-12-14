@@ -1,0 +1,717 @@
+use crate::{
+    contabilidad::{comprobantes, plan_de_cuentas},
+    vouchers::{cents, column, deleted, money},
+};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
+
+const HEADERS: [&str; 23] = [
+    "record_type",
+    "parity",
+    "month",
+    "currency",
+    "mode",
+    "include_order_accounts",
+    "class",
+    "subaccount",
+    "subaccount_name",
+    "major",
+    "account",
+    "account_currency",
+    "account_name",
+    "debit",
+    "credit",
+    "debit_balance",
+    "credit_balance",
+    "transfer_debit",
+    "transfer_credit",
+    "investment_debit",
+    "investment_credit",
+    "result_debit",
+    "result_credit",
+];
+
+#[derive(Clone, Copy)]
+pub enum Mode {
+    Mensual,
+    Acumulado,
+}
+
+impl Mode {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Mensual => "mensual",
+            Self::Acumulado => "acumulado",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Activity {
+    opening: i128,
+    debit: i128,
+    credit: i128,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Amounts {
+    debit: i128,
+    credit: i128,
+    debit_balance: i128,
+    credit_balance: i128,
+    transfer_debit: i128,
+    transfer_credit: i128,
+    investment_debit: i128,
+    investment_credit: i128,
+    result_debit: i128,
+    result_credit: i128,
+}
+
+impl Amounts {
+    fn add(&mut self, other: Self) -> Result<(), Box<dyn Error>> {
+        for (target, value, label) in [
+            (&mut self.debit, other.debit, "debit total"),
+            (&mut self.credit, other.credit, "credit total"),
+            (
+                &mut self.debit_balance,
+                other.debit_balance,
+                "debit balance",
+            ),
+            (
+                &mut self.credit_balance,
+                other.credit_balance,
+                "credit balance",
+            ),
+            (
+                &mut self.transfer_debit,
+                other.transfer_debit,
+                "transfer debit",
+            ),
+            (
+                &mut self.transfer_credit,
+                other.transfer_credit,
+                "transfer credit",
+            ),
+            (
+                &mut self.investment_debit,
+                other.investment_debit,
+                "investment debit",
+            ),
+            (
+                &mut self.investment_credit,
+                other.investment_credit,
+                "investment credit",
+            ),
+            (&mut self.result_debit, other.result_debit, "result debit"),
+            (
+                &mut self.result_credit,
+                other.result_credit,
+                "result credit",
+            ),
+        ] {
+            *target = target
+                .checked_add(value)
+                .ok_or_else(|| format!("{label} overflow"))?;
+        }
+        Ok(())
+    }
+}
+
+struct AccountRow {
+    class: String,
+    subaccount: String,
+    subaccount_name: String,
+    major: String,
+    account: String,
+    account_currency: String,
+    account_name: String,
+    amounts: Amounts,
+}
+
+struct SummaryRow {
+    record_type: &'static str,
+    amounts: Amounts,
+}
+
+pub fn emitir(
+    journal: &Path,
+    accounts: &Path,
+    states: &Path,
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    include_order_accounts: bool,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_selection(month, currency)?;
+    let account_data = fs::read(accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let account_names = plan_de_cuentas::load_active_account_names(&account_data)?;
+    let finalized = load_finalized_vouchers(&fs::read(states)?)?;
+    let activity = collect_activity(
+        &fs::read(journal)?,
+        month,
+        currency,
+        mode,
+        include_order_accounts,
+        &finalized,
+        &account_settings,
+    )?;
+    let rows = make_account_rows(activity, &account_settings, &account_names)?;
+    if rows.is_empty() {
+        return Err("no finalized account movements match the CTBALA07 selection".into());
+    }
+    let summaries = summarize(&rows)?;
+    write_workpaper(
+        &mut out,
+        month,
+        currency,
+        mode,
+        include_order_accounts,
+        &rows,
+        &summaries,
+    )
+}
+
+fn validate_selection(month: &str, currency: &str) -> Result<(), Box<dyn Error>> {
+    if month.len() != 7
+        || month.as_bytes().get(4) != Some(&b'-')
+        || !comprobantes::valid_date(&format!("{month}-01"))
+    {
+        return Err("month must be a valid YYYY-MM value".into());
+    }
+    if !matches!(currency, "MN" | "US") {
+        return Err("currency must be MN or US".into());
+    }
+    Ok(())
+}
+
+fn load_finalized_vouchers(data: &[u8]) -> Result<HashSet<(String, String)>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let status = column(&headers, "status")?;
+    let mut finalized = HashSet::new();
+    let mut keys = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len()
+            || row[subjournal].trim().is_empty()
+            || row[voucher].trim().is_empty()
+        {
+            return Err(format!("state row {row_number} has invalid voucher identity").into());
+        }
+        let key = (
+            row[subjournal].trim().to_owned(),
+            row[voucher].trim().to_owned(),
+        );
+        if !keys.insert(key.clone()) {
+            return Err(format!("state row {row_number} duplicates a voucher").into());
+        }
+        match row[status].trim() {
+            "F" => {
+                finalized.insert(key);
+            }
+            "P" => {}
+            _ => return Err(format!("state row {row_number} has invalid status").into()),
+        }
+    }
+    Ok(finalized)
+}
+
+fn collect_activity(
+    journal_data: &[u8],
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    include_order_accounts: bool,
+    finalized: &HashSet<(String, String)>,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<BTreeMap<String, Activity>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(journal_data);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let document_date = match mode {
+        Mode::Mensual => None,
+        Mode::Acumulado => Some(column(&headers, "document_date")?),
+    };
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let account = column(&headers, "account")?;
+    let side = column(&headers, "side")?;
+    let source_currency = optional_column(&headers, "currency")?;
+    let amount = optional_column(&headers, "amount")?;
+    let mn_amount = optional_column(&headers, "mn_amount")?;
+    let us_amount = optional_column(&headers, "us_amount")?;
+    if mn_amount.is_some() != us_amount.is_some() {
+        return Err("journal must include both mn_amount and us_amount columns".into());
+    }
+    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
+        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
+    }
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let selected_year = &month[..4];
+    let selected_month = &month[5..];
+    let mut activity = BTreeMap::<String, Activity>::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {row_number} has the wrong number of columns").into());
+        }
+        if let Some(index) = deleted_column
+            && deleted(&row[index]).map_err(|error| format!("journal row {row_number}: {error}"))?
+        {
+            continue;
+        }
+        let movement_date = row[date].trim();
+        let state_key = (
+            row[subjournal].trim().to_owned(),
+            row[voucher].trim().to_owned(),
+        );
+        if !finalized.contains(&state_key) {
+            continue;
+        }
+        let selected_date = if let Some(index) = document_date {
+            let value = row[index].trim();
+            if value.is_empty() {
+                continue;
+            }
+            if !comprobantes::valid_date(value) {
+                return Err(
+                    format!("journal row {row_number} has an invalid document date").into(),
+                );
+            }
+            value
+        } else {
+            if !comprobantes::valid_date(movement_date) {
+                return Err(format!("journal row {row_number} has an invalid voucher date").into());
+            }
+            movement_date
+        };
+        if selected_date.get(..4) != Some(selected_year)
+            || selected_date
+                .get(5..7)
+                .is_none_or(|value| value > selected_month)
+        {
+            continue;
+        }
+        let account_code = row[account].trim();
+        let settings = accounts.get(account_code).ok_or_else(|| {
+            format!("journal row {row_number} uses unknown account {account_code}")
+        })?;
+        if !include_order_accounts && settings.kind == "O" {
+            continue;
+        }
+        let value = amount_for_currency(
+            &row,
+            currency,
+            source_currency,
+            amount,
+            mn_amount,
+            us_amount,
+        )
+        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        let entry = activity.entry(account_code.to_owned()).or_default();
+        let current_period = selected_date.get(0..7) == Some(month);
+        match (mode, row[side].trim(), current_period) {
+            (Mode::Mensual, "D" | "+", false) => {
+                entry.opening = entry
+                    .opening
+                    .checked_add(value)
+                    .ok_or("opening balance overflow")?;
+            }
+            (Mode::Mensual, "H" | "-", false) => {
+                entry.opening = entry
+                    .opening
+                    .checked_sub(value)
+                    .ok_or("opening balance overflow")?;
+            }
+            (Mode::Mensual, "D" | "+", true) | (Mode::Acumulado, "D" | "+", _) => {
+                entry.debit = entry
+                    .debit
+                    .checked_add(value)
+                    .ok_or("debit total overflow")?;
+            }
+            (Mode::Mensual, "H" | "-", true) | (Mode::Acumulado, "H" | "-", _) => {
+                entry.credit = entry
+                    .credit
+                    .checked_add(value)
+                    .ok_or("credit total overflow")?;
+            }
+            _ => {
+                return Err(
+                    format!("journal row {row_number} has an invalid debit/credit side").into(),
+                );
+            }
+        }
+    }
+
+    Ok(activity)
+}
+
+fn amount_for_currency(
+    row: &csv::StringRecord,
+    currency: &str,
+    source_currency: Option<usize>,
+    amount: Option<usize>,
+    mn_amount: Option<usize>,
+    us_amount: Option<usize>,
+) -> Result<i128, Box<dyn Error>> {
+    if let (Some(mn), Some(us)) = (mn_amount, us_amount)
+        && (!row[mn].is_empty() || !row[us].is_empty())
+    {
+        return parse_amount(match currency {
+            "MN" => &row[mn],
+            "US" => &row[us],
+            _ => unreachable!(),
+        });
+    }
+    let (Some(source_currency), Some(amount)) = (source_currency, amount) else {
+        return Ok(0);
+    };
+    match row[source_currency].trim() {
+        "MN" | "US" if row[source_currency].trim() == currency => {
+            cents(&row[amount]).map_err(|error| error.into())
+        }
+        "MN" | "US" => Ok(0),
+        value => Err(format!("unsupported source currency {value}").into()),
+    }
+}
+
+fn parse_amount(value: &str) -> Result<i128, Box<dyn Error>> {
+    if value.trim().is_empty() {
+        Ok(0)
+    } else {
+        cents(value).map_err(|error| error.into())
+    }
+}
+
+fn make_account_rows(
+    activity: BTreeMap<String, Activity>,
+    settings: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    names: &HashMap<String, String>,
+) -> Result<Vec<AccountRow>, Box<dyn Error>> {
+    activity
+        .into_iter()
+        .map(|(account, activity)| {
+            let settings = settings
+                .get(&account)
+                .ok_or_else(|| format!("missing account settings for {account}"))?;
+            let name = names
+                .get(&account)
+                .cloned()
+                .ok_or_else(|| format!("missing account name for {account}"))?;
+            let class = account.chars().take(1).collect::<String>();
+            let subaccount = account.chars().take(3).collect::<String>();
+            let major = account.chars().take(2).collect::<String>();
+            let debit = activity
+                .debit
+                .checked_add(activity.opening.max(0))
+                .ok_or("debit total overflow")?;
+            let credit = activity
+                .credit
+                .checked_add(
+                    activity
+                        .opening
+                        .checked_neg()
+                        .ok_or("opening balance overflow")?
+                        .max(0),
+                )
+                .ok_or("credit total overflow")?;
+            let net = debit
+                .checked_sub(credit)
+                .ok_or("balance difference overflow")?;
+            let debit_balance = net.max(0);
+            let credit_balance = net
+                .checked_neg()
+                .ok_or("balance difference overflow")?
+                .max(0);
+            let mut amounts = Amounts {
+                debit,
+                credit,
+                debit_balance,
+                credit_balance,
+                ..Amounts::default()
+            };
+            if major.as_str() >= "60" && major.as_str() <= "78" {
+                amounts.transfer_debit = debit_balance;
+                amounts.transfer_credit = credit_balance;
+            }
+            if major.as_str() < "60" {
+                amounts.investment_debit = debit_balance;
+                amounts.investment_credit = credit_balance;
+            }
+            if matches!(
+                major.as_str(),
+                "69" | "70"
+                    | "71"
+                    | "72"
+                    | "73"
+                    | "74"
+                    | "75"
+                    | "76"
+                    | "77"
+                    | "78"
+                    | "90"
+                    | "91"
+                    | "92"
+                    | "93"
+                    | "94"
+                    | "95"
+                    | "96"
+                    | "97"
+                    | "98"
+                    | "99"
+            ) {
+                amounts.result_debit = debit_balance;
+                amounts.result_credit = credit_balance;
+            }
+            let account_currency = match settings.reference_currency.as_str() {
+                "" => "".to_owned(),
+                "MN" => "S".to_owned(),
+                "US" => "D".to_owned(),
+                value => {
+                    return Err(format!(
+                        "account {account} has invalid reference currency {value}"
+                    )
+                    .into());
+                }
+            };
+            Ok(AccountRow {
+                class,
+                subaccount: subaccount.clone(),
+                subaccount_name: names.get(&subaccount).cloned().unwrap_or_default(),
+                major,
+                account,
+                account_currency,
+                account_name: name,
+                amounts,
+            })
+        })
+        .collect()
+}
+
+fn summarize(rows: &[AccountRow]) -> Result<[SummaryRow; 3], Box<dyn Error>> {
+    let mut totals = Amounts::default();
+    for row in rows {
+        totals.add(row.amounts)?;
+    }
+    let mut results = Amounts::default();
+    (results.transfer_debit, results.transfer_credit) =
+        opposite_net(totals.transfer_debit, totals.transfer_credit)?;
+    (results.investment_debit, results.investment_credit) =
+        opposite_net(totals.investment_debit, totals.investment_credit)?;
+    (results.result_debit, results.result_credit) =
+        opposite_net(totals.result_debit, totals.result_credit)?;
+    let mut grand_total = Amounts::default();
+    grand_total.transfer_debit = totals
+        .transfer_debit
+        .checked_add(results.transfer_debit)
+        .ok_or("grand total transfer debit overflow")?;
+    grand_total.transfer_credit = totals
+        .transfer_credit
+        .checked_add(results.transfer_credit)
+        .ok_or("grand total transfer credit overflow")?;
+    grand_total.investment_debit = totals
+        .investment_debit
+        .checked_add(results.investment_debit)
+        .ok_or("grand total investment debit overflow")?;
+    grand_total.investment_credit = totals
+        .investment_credit
+        .checked_add(results.investment_credit)
+        .ok_or("grand total investment credit overflow")?;
+    grand_total.result_debit = totals
+        .result_debit
+        .checked_add(results.result_debit)
+        .ok_or("grand total result debit overflow")?;
+    grand_total.result_credit = totals
+        .result_credit
+        .checked_add(results.result_credit)
+        .ok_or("grand total result credit overflow")?;
+    Ok([
+        SummaryRow {
+            record_type: "totals",
+            amounts: totals,
+        },
+        SummaryRow {
+            record_type: "results",
+            amounts: results,
+        },
+        SummaryRow {
+            record_type: "grand_total",
+            amounts: grand_total,
+        },
+    ])
+}
+
+fn opposite_net(debit: i128, credit: i128) -> Result<(i128, i128), Box<dyn Error>> {
+    let difference = debit
+        .checked_sub(credit)
+        .ok_or("result difference overflow")?;
+    if difference > 0 {
+        Ok((0, difference))
+    } else {
+        Ok((
+            difference
+                .checked_neg()
+                .ok_or("result difference overflow")?,
+            0,
+        ))
+    }
+}
+
+fn write_workpaper(
+    out: &mut impl Write,
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    include_order_accounts: bool,
+    rows: &[AccountRow],
+    summaries: &[SummaryRow; 3],
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(HEADERS)?;
+    let criteria = AccountRow {
+        class: String::new(),
+        subaccount: String::new(),
+        subaccount_name: String::new(),
+        major: String::new(),
+        account: String::new(),
+        account_currency: String::new(),
+        account_name: String::new(),
+        amounts: Amounts::default(),
+    };
+    write_row(
+        &mut writer,
+        "criteria",
+        month,
+        currency,
+        mode,
+        include_order_accounts,
+        &criteria,
+    )?;
+    for row in rows {
+        write_row(
+            &mut writer,
+            "account",
+            month,
+            currency,
+            mode,
+            include_order_accounts,
+            row,
+        )?;
+    }
+    for summary in summaries {
+        write_summary(
+            &mut writer,
+            summary,
+            month,
+            currency,
+            mode,
+            include_order_accounts,
+        )?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    record_type: &str,
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    include_order_accounts: bool,
+    row: &AccountRow,
+) -> Result<(), Box<dyn Error>> {
+    let (debit, credit, debit_balance, credit_balance) =
+        if matches!(record_type, "results" | "grand_total") {
+            ("".to_owned(), "".to_owned(), "".to_owned(), "".to_owned())
+        } else {
+            (
+                money(row.amounts.debit),
+                money(row.amounts.credit),
+                money(row.amounts.debit_balance),
+                money(row.amounts.credit_balance),
+            )
+        };
+    writer.write_record([
+        record_type.to_owned(),
+        "partial".to_owned(),
+        month.to_owned(),
+        currency.to_owned(),
+        mode.as_str().to_owned(),
+        include_order_accounts.to_string(),
+        row.class.clone(),
+        row.subaccount.clone(),
+        row.subaccount_name.clone(),
+        row.major.clone(),
+        row.account.clone(),
+        row.account_currency.clone(),
+        row.account_name.clone(),
+        debit,
+        credit,
+        debit_balance,
+        credit_balance,
+        money(row.amounts.transfer_debit),
+        money(row.amounts.transfer_credit),
+        money(row.amounts.investment_debit),
+        money(row.amounts.investment_credit),
+        money(row.amounts.result_debit),
+        money(row.amounts.result_credit),
+    ])?;
+    Ok(())
+}
+
+fn write_summary<W: Write>(
+    writer: &mut csv::Writer<W>,
+    row: &SummaryRow,
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    include_order_accounts: bool,
+) -> Result<(), Box<dyn Error>> {
+    write_row(
+        writer,
+        row.record_type,
+        month,
+        currency,
+        mode,
+        include_order_accounts,
+        &AccountRow {
+            class: String::new(),
+            subaccount: String::new(),
+            subaccount_name: String::new(),
+            major: String::new(),
+            account: String::new(),
+            account_currency: String::new(),
+            account_name: String::new(),
+            amounts: row.amounts,
+        },
+    )
+}
+
+fn optional_column(
+    headers: &csv::StringRecord,
+    name: &str,
+) -> Result<Option<usize>, Box<dyn Error>> {
+    let mut matches = headers
+        .iter()
+        .enumerate()
+        .filter(|(_, header)| *header == name)
+        .map(|(index, _)| index);
+    let result = matches.next();
+    if matches.next().is_some() {
+        return Err(format!("CSV has more than one {name} column").into());
+    }
+    Ok(result)
+}

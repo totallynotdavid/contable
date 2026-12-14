@@ -6360,6 +6360,32 @@ fn emitir_ctcobr80(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 8 | 9) {
+        return Err("ctbala07 needs journal, accounts, states, month, currency, mode, and optional --incluir-cuentas-orden".into());
+    }
+    let mode = match args[7].to_str() {
+        Some("mensual") => contabilidad::ctbala07::Mode::Mensual,
+        Some("acumulado") => contabilidad::ctbala07::Mode::Acumulado,
+        _ => return Err("ctbala07 mode must be mensual or acumulado".into()),
+    };
+    let include_order_accounts = match args.get(8).and_then(|value| value.to_str()) {
+        None => false,
+        Some("--incluir-cuentas-orden") => true,
+        _ => return Err("ctbala07 accepts only --incluir-cuentas-orden".into()),
+    };
+    contabilidad::ctbala07::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        mode,
+        include_order_accounts,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctbala35(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctbala35::emitir(
         Path::new(&args[2]),
@@ -12068,6 +12094,8 @@ fn main() {
         emitir_ctbala08(&args)
     } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbaex08" {
         emitir_ctbaex08(&args)
+    } else if matches!(args.len(), 8 | 9) && args[1] == "ctbala07" {
+        emitir_ctbala07(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
     } else if matches!(args.len(), 8 | 9 | 11 | 12 | 14 | 15) && args[1] == "balance-comprobacion" {
@@ -12537,6 +12565,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos]"
+        );
+        eprintln!(
+            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"

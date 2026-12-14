@@ -1861,6 +1861,12 @@ debit, credit, and closing amounts for posting accounts, title-account prefix
 totals, and a grand total. The movement checkbox includes zero-ending movement
 accounts. SQL accumulator carry-forward, fiscal-year boundaries, interactive
 drill-down, and exact layout remain unverified.
+[ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
+balances report from finalized journal rows. It supports monthly and
+accumulated modes, optional order accounts, account classification, and
+investment, transfer, and result balances. The SQL `CTBALH` accumulator,
+exercise boundaries, exact date and classification rules, and output layout
+remain unverified.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
