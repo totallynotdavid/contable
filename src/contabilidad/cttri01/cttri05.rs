@@ -1,7 +1,57 @@
-use super::parametros::{self, Projection, Slice};
+use super::parametros::{self, FixedValue, Projection, Slice};
 use std::{error::Error, ffi::OsString, io::Write, path::Path};
 
-const USAGE: &str = "contable cttri01 cttri05 listar TAB CTTABL.csv (TAB: 01-06, 09-12)";
+const USAGE: &str =
+    "contable cttri01 cttri05 listar TAB CTTABL.csv (TAB: 01-06, 09-12) | parametros CTTABL.csv";
+
+const fn fixed_value(
+    section: &'static str,
+    name: &'static str,
+    table_code: &'static str,
+    key: &'static str,
+    start: usize,
+    length: usize,
+    boolean: bool,
+) -> FixedValue {
+    FixedValue {
+        section,
+        name,
+        table_code,
+        key,
+        start,
+        length,
+        boolean,
+    }
+}
+
+const FIXED_VALUES: &[FixedValue] = &[
+    fixed_value("VARIABLES", "txtCPROGEN", "53", "XGEN", 0, 18, false),
+    fixed_value("VARIABLES", "txtCPROGENDes", "53", "XGEN", 19, 35, false),
+    fixed_value("VARIABLES", "txtCCTAISC", "53", "ISC", 9, 12, false),
+    fixed_value("VARIABLES", "txtCCTAISCDes", "53", "ISC", 23, 34, false),
+    fixed_value("VARIABLES", "txtCCTAIGV", "53", "IGV", 9, 12, false),
+    fixed_value("VARIABLES", "txtCCTAIGVDes", "53", "IGV", 23, 34, false),
+    fixed_value("VARIABLES", "txtCTAIMPR", "53", "CTIR15", 9, 12, false),
+    fixed_value("VARIABLES", "txtCTAIMPRDes", "53", "CTIR15", 23, 34, false),
+    fixed_value("VARIABLES", "txtCTASIGV", "53", "TIGV", 0, 10, false),
+    fixed_value("VARIABLES", "txtCCTAIGVx", "53", "ZZIGV", 9, 12, false),
+    fixed_value("VARIABLES", "txtCCTAIGVxDes", "53", "ZZIGV", 23, 34, false),
+    fixed_value("VARIABLES", "txtCANEREFx", "59", "ANEC", 0, 1, false),
+    fixed_value("VARIABLES", "txtCANEREFxDes", "59", "ANEC", 14, 34, false),
+    fixed_value("VARIABLES", "txtCCTAPERx", "P1", "CTAPCO", 0, 12, false),
+    fixed_value("VARIABLES", "txtCCTAPERxDes", "P1", "CTAPCO", 19, 35, false),
+    fixed_value("VARIABLES", "txtCCTAORD", "53", "DCTAIGV", 9, 12, false),
+    fixed_value("VARIABLES", "txtCCTAORDDes", "53", "DCTAIGV", 19, 34, false),
+    fixed_value("VARIABLES", "txtCCTAORH", "53", "HCTAIGV", 9, 12, false),
+    fixed_value("VARIABLES", "txtCCTAORHDes", "53", "HCTAIGV", 23, 34, false),
+    fixed_value("VARIABLES", "chkCCTAORD", "53", "ORDIGV", 0, 1, true),
+    fixed_value("DETALLES", "txtCCTADET", "53", "DETCTA", 9, 12, false),
+    fixed_value("DETALLES", "txtCCTADETDes", "53", "DETCTA", 23, 34, false),
+    fixed_value("DETALLES", "txtCDOCDET", "53", "DETDOC", 0, 2, false),
+    fixed_value("DETALLES", "txtCDOCDETDes", "53", "DETDOC", 19, 38, false),
+    fixed_value("DETALLES", "txtCDEBHAB", "53", "DETDOC", 9, 1, false),
+    fixed_value("DETALLES", "txtCMONUIT", "53", "DET4UIT", 0, 10, false),
+];
 
 const CTA: &[Slice] = &[
     Slice {
@@ -270,6 +320,11 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         .map(|value| value.to_string_lossy().into_owned())
         .as_deref()
     {
+        Some("cttri05")
+            if args.get(3).is_some_and(|value| value == "parametros") && args.len() == 5 =>
+        {
+            parametros::listar_fijos(Path::new(&args[4]), FIXED_VALUES, std::io::stdout().lock())
+        }
         Some("cttri05")
             if args.get(3).is_some_and(|value| value == "listar") && args.len() == 6 =>
         {
