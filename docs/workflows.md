@@ -6516,6 +6516,27 @@ hashes are checked before import. All output paths must be new and distinct
 from every input. The recovered key replacement behavior is implemented, but
 exact legacy data and output parity remain unverified.
 
+## Prepare a mass-purchase CSV
+
+Export the CSV header, then validate a batch:
+
+```sh
+contable ctmovi61 plantilla > compras.csv
+contable ctmovi61 validar compras.csv > validacion-compras.csv
+```
+
+The CSV has the 36 columns recovered from the CTMOVI61 purchase sheet. The
+preflight accepts up to 2,000 voucher rows. It checks the column order, unique
+subjournal/voucher keys, month-prefixed voucher numbers, dates, identity types,
+currencies, nonnegative amounts with at most two decimals, purchase totals,
+detracción fields, conversion settings, and IGV rate. Its report has one row
+per input row with `source_row`, `subjournal`, `voucher`, `status`, and
+`errors`. Invalid batches still write the full report and exit with a
+nonzero status.
+
+This path does not look up company tables or accounts and does not create
+accounting journal entries. It remains a partial CTMOVI61 port.
+
 ## Consolidate vouchers from common companies
 
 Create a company manifest with paths relative to the manifest file:
