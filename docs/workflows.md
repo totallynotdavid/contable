@@ -10438,6 +10438,27 @@ contable cttri01 declaracion guardar 202503 R1 USER1 \
   CTTRI01-renta.csv CTTRI01-deuda.csv CTTRI01-overrides.csv
 ```
 
+To also persist custom formula edits, provide the current formula tables and
+edited draft tables. Use `-` when no casilla override file is needed:
+
+```sh
+contable cttri01 declaracion guardar 202503 R1 USER1 \
+  2025-04-18T16:30:00 CTLQIC.csv CTLQID.csv ./CTTRI01-202503 \
+  CTTRI01-sales.csv CTTRI01-purchases.csv \
+  CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
+  CTTRI01-renta.csv CTTRI01-deuda.csv - \
+  CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv
+```
+
+Formula drafts must use the same columns and order as their corresponding
+current tables. Draft rows must use the selected period. Header rows replace
+matching `(period, casilla)` rows in `CTLQFC`. Each `(period, casilla)` group
+represented in the detail draft replaces that entire group in `CTLQFD`, so
+include all desired detail rows for each edited formula. The command stamps
+the supplied user and timestamp into the formula rows' creator and modifier
+fields. When the formula paths are omitted, formula tables are not included in
+the output directory.
+
 The six workpapers must all use the selected period. The command rejects
 duplicate casilla codes across those files. An optional overrides CSV uses
 `LQ_DCODRUB,LQ_DIMPMN` and changes amounts for casillas already present in the
@@ -10448,13 +10469,15 @@ periods from both inputs. The new `CTLQIC` row has `LQ_CFLAG=N`, the selected
 regime, creator and modifier aliases, and the supplied creation and modification
 time. It clears the closed-by and closed-at fields. The new `CTLQID` rows retain each
 casilla's description and observation and store amounts to five decimal places.
-The command writes both files inside a new output directory and refuses to
-overwrite an existing directory. It does not connect to or update SQL Server.
+The command writes the updated files inside a new output directory and refuses
+to overwrite an existing directory. It does not connect to or update SQL
+Server.
 
-This saves only casillas produced by the six current stages and optional value
-overrides. Custom formula definitions in `CTLQFC` and `CTLQFD`, new custom
-casillas, and comparison with a populated SQL result remain open. Treat the
-files as a partial replacement until those paths are ported and compared.
+This saves casillas produced by the six current stages and optional value
+overrides, and can persist CSV-edited `CTLQFC`/`CTLQFD` formula definitions.
+New custom casillas, the interactive formula editor, and comparison with a
+populated SQL result remain open. Treat the files as a partial replacement
+until those paths are ported and compared.
 
 ## Emit the CTBALC01 balance consultation
 

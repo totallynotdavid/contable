@@ -1921,9 +1921,10 @@ combines monthly stage casillas with prior `CTLQID` values and the shared
 Casilla 905. Its [declaracion submodule](../src/contabilidad/cttri01/declaracion.rs)
 combines the six monthly workpapers, applies optional value overrides to
 generated casillas, and writes replacement `CTLQIC` and `CTLQID` CSVs into a
-new directory. It does not update SQL Server or persist custom formulas in
-`CTLQFC`/`CTLQFD`. Custom formula editing and legacy Excel output remain
-unported.
+new directory. When given current and edited formula-table CSVs, it also
+replaces matching `CTLQFC` header rows and the `CTLQFD` detail groups present
+in the draft. This stages table updates as CSV and does not update SQL Server.
+The interactive formula editor and legacy Excel output remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
