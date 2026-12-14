@@ -1531,23 +1531,44 @@ fn emitir_ctdocu30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbalc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !matches!(args.len(), 6 | 7) {
+    if !(6..=9).contains(&args.len()) {
         return Err(
-            "ctbalc01 needs journal, accounts, month, currency, and optional --incluir-movimientos"
-                .into(),
+            "ctbalc01 needs journal, accounts, month, currency, and optional report flags".into(),
         );
     }
-    let include_movements = match args.get(6).map(|value| value.to_string_lossy()) {
-        None => false,
-        Some(value) if value == "--incluir-movimientos" => true,
-        Some(_) => return Err("ctbalc01 accepts only --incluir-movimientos".into()),
-    };
+    let mut include_movements = false;
+    let mut include_movements_seen = false;
+    let mut balances = None;
+    let mut balances_seen = false;
+    let mut index = 6;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--incluir-movimientos" if !include_movements_seen => {
+                include_movements = true;
+                include_movements_seen = true;
+                index += 1;
+            }
+            "--balances" if !balances_seen && index + 1 < args.len() => {
+                balances = Some(Path::new(&args[index + 1]));
+                balances_seen = true;
+                index += 2;
+            }
+            "--balances" => {
+                return Err("--balances needs a CTBALH CSV path and may appear once".into());
+            }
+            "--incluir-movimientos" => {
+                return Err("--incluir-movimientos may appear only once".into());
+            }
+            option => return Err(format!("unsupported ctbalc01 option {option}").into()),
+        }
+    }
     contabilidad::ctbalc01::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         &args[4].to_string_lossy(),
         &args[5].to_string_lossy(),
         include_movements,
+        balances,
         io::stdout().lock(),
     )
 }
@@ -11720,7 +11741,7 @@ fn main() {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {
         emitir_ctdocu30(&args)
-    } else if matches!(args.len(), 6 | 7) && args[1] == "ctbalc01" {
+    } else if (6..=9).contains(&args.len()) && args[1] == "ctbalc01" {
         emitir_ctbalc01(&args)
     } else if matches!(args.len(), 8 | 11) && args[1] == "ctmayo03" {
         emitir_ctmayo03(&args)
@@ -12794,7 +12815,7 @@ fn main() {
             "       contable ctdocu30 JOURNAL STATES ACCOUNTS GENERAL_TABLES|- ANNEXES|- YYYY-MM-DD_START YYYY-MM-DD_END anexo|centro-costo|tipo-ingreso datos|resumen principal|movimientos|ambas [--cuentas START END] [--anexo TYPE START END] [--incluir-sin-anexo] [--anexo-referencia TYPE START END] [--centros START END] [--areas START END] [--tipo-ingreso CODE|-] [--formato-ingreso START END]"
         );
         eprintln!(
-            "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos]"
+            "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos] [--balances CTBALH.csv]"
         );
         eprintln!(
             "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden]"
