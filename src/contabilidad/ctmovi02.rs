@@ -144,8 +144,12 @@ pub fn consultar_documentos(
     }
     output_headers.push("parity".to_owned());
     writer.write_record(output_headers)?;
-    for row in summary_reader.records() {
-        let row = row?;
+    let mut summary_rows = summary_reader.records().collect::<Result<Vec<_>, _>>()?;
+    summary_rows.sort_by(|left, right| {
+        (&left[summary_subjournal], &left[summary_voucher])
+            .cmp(&(&right[summary_subjournal], &right[summary_voucher]))
+    });
+    for row in summary_rows {
         let key = (
             row[summary_subjournal].to_owned(),
             row[summary_voucher].to_owned(),
