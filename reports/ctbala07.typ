@@ -31,7 +31,7 @@
   if row.len() != expected.len() or row.at(1) != "partial" {
     panic("CTBALA07 row is malformed or lacks its partial marker")
   }
-  if row.at(0) not in ("account", "totals", "results", "grand_total") or row.at(2) != criteria.at(2) or row.at(3) != criteria.at(3) or row.at(4) != criteria.at(4) or row.at(5) != criteria.at(5) {
+  if row.at(0) not in ("account", "title", "totals", "results", "grand_total") or row.at(2) != criteria.at(2) or row.at(3) != criteria.at(3) or row.at(4) != criteria.at(4) or row.at(5) != criteria.at(5) {
     panic("CTBALA07 row does not match the selected criteria")
   }
   let amounts = if row.at(0) in ("results", "grand_total") { row.slice(17, 23) } else { row.slice(13, 23) }
@@ -43,7 +43,7 @@
 #let currency = criteria.at(3)
 #let mode = criteria.at(4)
 #let include-order = criteria.at(5) == "true"
-#let label(row) = if row.at(0) == "totals" { "TOTALES" } else if row.at(0) == "results" { "RESULTADOS" } else if row.at(0) == "grand_total" { "TOTAL GENERAL" } else { "Cuenta" }
+#let label(row) = if row.at(0) == "totals" { "TOTALES" } else if row.at(0) == "results" { "RESULTADOS" } else if row.at(0) == "grand_total" { "TOTAL GENERAL" } else if row.at(0) == "title" { "Cuenta título" } else { "Cuenta" }
 #let cells(row) = (
   [#label(row)],
   [#row.at(6)],
@@ -71,7 +71,7 @@
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de Comprobación · CTBALA07]]
 #align(center)[Periodo: #month · Moneda: #currency · Modo: #mode · Incluir cuentas de orden: #(if include-order { "Sí" } else { "No" })]
 #v(5pt)
-#text(fill: red)[Paridad parcial: el diario reconstruye el acumulador mensual SQL. La conversión entre ejercicios, la clasificación exacta de cuentas, los saldos del mayor y la presentación heredada no se han comparado. CSV y Typst reemplazan la salida Excel.]
+#text(fill: red)[Paridad parcial: los subtotales de cuentas título se calculan por prefijo desde CTBALH. La conversión entre ejercicios, las filas sintéticas de resultado, la clasificación exacta, los saldos del mayor y la presentación heredada no se han comparado. CSV y Typst reemplazan la salida Excel.]
 #v(7pt)
 #if report-rows.len() == 0 {
   align(center)[No hay cuentas para los criterios seleccionados.]
