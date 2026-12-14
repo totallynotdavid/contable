@@ -1913,9 +1913,12 @@ mapping and comparison with populated SQL results remain open. Its
 [rentas submodule](../src/contabilidad/cttri01/rentas.rs) reads sales casillas,
 Table LI values, and `CTFACR` factor rows to calculate rental casillas 301, 315,
 380, 902, 312, and 904; it also upserts the selected company's monthly
-`CTFACR` row.
-Debt determination, SUNAT retention TXT output, full-declaration editing, and
-legacy Excel output remain unported.
+`CTFACR` row. Its [deuda submodule](../src/contabilidad/cttri01/deuda.rs)
+combines monthly stage casillas with prior `CTLQID` values and the shared
+`CTLQFC`/`CTLQFD` journal-formula evaluator to calculate debt casillas and
+Casilla 905.
+SUNAT retention TXT output, manual declaration editing, and legacy Excel
+output remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix

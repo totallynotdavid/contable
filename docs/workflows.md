@@ -10374,8 +10374,31 @@ the `CTFACR.csv` row keyed by company and month. Redirect its output to a new
 file to preserve the exported table. Table LI's `TDESCRI` substrings provide
 the factor and rate values. The recovered SQL query that sums selected 7-class
 account movements does not feed any emitted casilla in the inspected method;
-its legacy purpose remains unresolved. Exercise-to-calendar mapping, debt
-determination, manual editing, and populated SQL comparison remain open.
+its legacy purpose remains unresolved. Exercise-to-calendar mapping, manual
+editing, and populated SQL comparison remain open.
+
+Calculate tax debt from the monthly stages and SQL formula exports:
+
+```sh
+contable cttri01 deuda calcular 202503 CTLQID-202502.csv CTLQFC.csv \
+  CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv \
+  CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
+  CTTRI01-renta.csv > CTTRI01-deuda.csv
+```
+
+Pass `-` for the previous-period file in January. For other months, provide
+the preceding month's `CTLQID` export. The command uses prior casillas 184,
+164, 165, and 304 to calculate the carry-forward casillas. It combines current
+casillas 131, 178, 172, 169, 900, 901, and 312 from the five stage files above.
+The `CTLQFC.csv` and `CTLQFD.csv` formulas for casillas 185, 187, 305, 328,
+306, 317, and 319 read `CTCOMD.csv` using the selected period's journal date,
+account, subjournal, and debit/credit rules. The result contains the derived
+debt and credit casillas, including total payable Casilla 905.
+
+The stage files must each contain at most one row per relevant casilla and
+period. Missing casillas contribute zero. This workflow calculates automatic
+debt values; manual casilla editing and comparison with a populated SQL result
+remain open.
 
 ## Emit the CTBALC01 balance consultation
 
