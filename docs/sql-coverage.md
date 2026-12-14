@@ -6,9 +6,11 @@ the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
 CTMOVI03's recovered XML/PDF attachment export is a separate manual-mapped
-workflow, not a thirteenth probe result. Contable accepts a normalized CSV
-projection with attachment bytes encoded as hex; SQL query filters and
-comparison with populated SQL results remain open.
+workflow, not a thirteenth probe result. Its `consulta-sql` command applies the
+recovered period, status, subjournal, document-type, and document-number
+filters to CSV exports of CTCOMC, CTTABL, CPCARX, and UTFREC, then emits rows
+for the existing attachment exporter. SQL Server collation, populated-result
+comparison, and exact output parity remain open.
 
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
