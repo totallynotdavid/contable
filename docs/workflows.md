@@ -7160,8 +7160,9 @@ unchanged. The summary CSV on standard output has a `parity_status` field set
 to `partial`, the number of generated fixed-destination and cost-center
 transfer detail rows, and the output paths. Continue with the new journal,
 states, and periods files as the current accounting data. The balance snapshot
-is a derived artifact; reports that accept CTANAR still require their existing
-exported balance CSV input.
+is a derived artifact. CTCOBR80, CTDOCU09, CTDOCU10, CTDOCU19, and CTANAC04
+accept it directly; other workflows that depend on legacy accumulator tables
+still require their exported CSV input.
 
 The command verifies the rate, voucher references, balances, and finalized
 hashes before and after posting. It copies each selected source detail to the
@@ -8058,22 +8059,23 @@ balance. CSV and Typst rows mark parity partial: the recovered handler reads
 monthly balance accumulators, but its exact month-net calculations and printed
 layout have not been compared with populated legacy output.
 
-Export CTANAR and the account/annex catalogs before producing the CTCOBR80
-balance workpaper:
+Use the consolidation snapshot and account/annex catalogs for the CTCOBR80
+balance workpaper. Exported CTANAR CSVs remain accepted for migrated datasets.
 
 ```sh
-contable export cp850 /data/CTANAR.DBF > CTANAR.csv
-contable ctcobr80 CTANAR.csv accounts.csv annexes.csv \
+contable ctcobr80 run-2024-03/balances.csv accounts.csv annexes.csv \
   2024-03 101000 479999 MN 2+3 2 > ctcobr80.csv
 typst compile --root / --input data=ctcobr80.csv \
   reports/ctcobr80.typ ctcobr80.pdf
 ```
 
 CTCOBR80 selects a month, currency, account range, subtotal option, and line
-spacing. The recovered handler scans CTANAR account/annex rows, excludes title
-accounts, and reads the current MN or US balance. CTANAR has no month field, so
-the selected month labels the snapshot and does not filter its rows. The CSV
-preserves source row numbers; prefix subtotals are native interim behavior.
+spacing. The recovered handler scans account/annex rows, excludes title
+accounts, and reads the current MN or US balance. A native snapshot must match
+the selected month; an empty native snapshot is rejected because its month
+cannot be verified. Exported CTANAR has no month field, so the selected month
+labels its snapshot without filtering rows. The CSV preserves source row
+numbers; prefix subtotals are native interim behavior.
 The manual says the workflow is not for general use and gives no TXT record
 layout. Compatibility with Cobra TXT, exact subtotal semantics, and printed
 layout remain unknown.
@@ -8085,23 +8087,27 @@ CTDOCU19 (manual §8.2.2; recovered form caption
 `Saldos por Anexo/Cta - CTDOCU19`):
 
 ```sh
-contable export cp850 /data/CTANAR.DBF > CTANAR.csv
 contable ctdocu19 listar annexes.csv annex-types.csv > ctdocu19-annexes.csv
-contable ctdocu19 saldos CTANAR.csv accounts.csv annexes.csv codigo \
+contable ctdocu19 saldos run-2024-03/balances.csv accounts.csv annexes.csv codigo \
   > ctdocu19-balances.csv
-contable ctdocu19 CTANAR.csv accounts.csv annexes.csv H H001 > annex-query.csv
+contable ctdocu19 run-2024-03/balances.csv accounts.csv annexes.csv H H001 \
+  > annex-query.csv
 ```
 
 `listar` emits annex catalog entries sorted by type and code. The query reads
-the stored `AAUSSALDO` and `AAMNSALDO` values. It returns active CTANAR rows
-for accounts whose chart balance level is `3`, including zero balances, then
-emits a bimonetary total for the selected annex. It does not recalculate
-balances from journal movements or apply a date cutoff. These commands emit
-headless CSV; legacy screen layout and comparison with a populated CONCAR
-snapshot remain unverified.
+stored current balances. It returns rows for accounts whose chart balance
+level is `3`, including rows whose net balance is zero, then emits a bimonetary
+total for the selected annex. Native `balances.csv` comes from consolidation
+and contains its month; exported CTANAR remains accepted and has no month
+field. A native snapshot includes account/annex groups with journal details,
+even if their net balance is zero; groups with no journal detail are omitted.
+The command does not recalculate balances or apply a separate date cutoff.
+These commands emit headless CSV; legacy screen layout and comparison with a
+populated CONCAR snapshot remain unverified.
 
-The `saldos` mode browses all active level-3 CTANAR rows, including zero
-balances, and writes each annex/account with its current MN and US balances.
+The `saldos` mode browses all level-3 balance rows and writes each annex/account
+with its current MN and US balances. Native snapshots include zero-net groups
+that have journal details; groups without journal details are omitted.
 Choose `codigo` or `descripcion` to order rows by annex type plus code or name;
 the default recovered form offers both orders. The output ends with a total
 across the listed rows. It reads the stored balance fields and does not
@@ -8245,11 +8251,11 @@ period-close state, but omits `_deleted=true` rows from opening and period
 balances. The manual does not define the cutoff field or exact grouping and
 layout; balance and presentation parity remain unverified.
 
-Render bimonetary account-annex balances from the exported CTANAR table:
+Render bimonetary account-annex balances from a consolidation snapshot. Exported
+CTANAR CSVs remain accepted for migrated datasets.
 
 ```sh
-contable export cp850 /data/CTANAR.DBF > CTANAR.csv
-contable ctdocu10 CTANAR.csv accounts.csv annexes.csv 3 \
+contable ctdocu10 run-2024-03/balances.csv accounts.csv annexes.csv 3 \
   101000 479999 N S > ctdocu10.csv
 typst compile --root / --input data=ctdocu10.csv \
   reports/ctdocu10.typ ctdocu10.pdf
@@ -8257,11 +8263,11 @@ typst compile --root / --input data=ctdocu10.csv \
 
 Use `annexes.csv` from the annex import workflow. Select balance level `2` or
 `3`, then an inclusive account range. The first `S|N` flag paginates by
-account; the second includes or omits the current UTC print timestamp. CTANAR
-supplies prior/current USD and MN balances and the annex type/code; the annex
-table supplies descriptions. The report sorts rows by account and annex and
-omits rows whose four balances are all zero. It reads the existing accumulator
-snapshot; it does not recalculate it from journal entries. The manual and
+account; the second includes or omits the current UTC print timestamp. The
+snapshot supplies prior/current USD and MN balances and annex identities; the
+annex table supplies descriptions. The report sorts rows by account and annex
+and omits rows whose four balances are all zero. It reads stored balances; it
+does not recalculate them. The manual and
 recovered code identify the selected levels, account filter, balance fields,
 pagination option, and timestamp option. Legacy balance formulas, snapshot
 timing, and exact page layout remain unverified.
@@ -8282,10 +8288,11 @@ This native snapshot does not reproduce the legacy accumulator files: the
 original amount formulas, date aggregation, and mapping between its generated
 tables and CTANAR remain unverified, so the output marks parity partial.
 
-Render account-annex balances in one selected currency:
+Render account-annex balances in one selected currency from a consolidation
+snapshot. Exported CTANAR CSVs remain accepted for migrated datasets.
 
 ```sh
-contable ctdocu09 CTANAR.csv accounts.csv annexes.csv MN 3 \
+contable ctdocu09 run-2024-03/balances.csv accounts.csv annexes.csv MN 3 \
   101000 479999 N S > ctdocu09.csv
 typst compile --root / --input data=ctdocu09.csv \
   reports/ctdocu09.typ ctdocu09.pdf
@@ -8294,9 +8301,10 @@ typst compile --root / --input data=ctdocu09.csv \
 Choose `MN` or `US`, balance level `2` or `3`, then an inclusive account
 range. The first `S|N` flag paginates by account; the second includes or omits
 the current UTC print timestamp. The report uses the selected currency's prior
-and current CTANAR balances, and derives monthly movement as current minus
-prior. It reads the existing accumulator snapshot and does not recalculate it
-from journal entries. The recovered handler uses the prior/current fields but
+and current snapshot balances, and derives monthly movement as current minus
+prior. It reads the supplied snapshot and does not recalculate it. Native
+snapshots are derived by consolidation from finalized journal history. The
+recovered handler uses the prior/current fields but
 does not establish the movement formula. Snapshot timing, movement arithmetic,
 and exact page layout remain unverified.
 
@@ -8545,8 +8553,7 @@ partial; those choices and the legacy layout remain unverified.
 Emit the §8.4.9 columnar annex/account balance report:
 
 ```sh
-contable export cp850 /data/CTANAR.DBF > CTANAR.csv
-contable ctanac04 CTANAR.csv accounts.csv annexes.csv \
+contable ctanac04 run-2024-03/balances.csv accounts.csv annexes.csv \
   C A000 A999 101000 129999 BIM > ctanac04.csv
 typst compile --root / --input data=ctanac04.csv \
   reports/ctanac04.typ ctanac04.pdf
@@ -8554,8 +8561,9 @@ typst compile --root / --input data=ctanac04.csv \
 
 Select an annex type, inclusive annex and account ranges, and `MN`, `US`, or
 `BIM`. The report shows each selected account as a column; `BIM` adds separate
-MN and US columns for each account. It reads current balances from the CTANAR
-snapshot and does not recalculate them from journal entries. The manual
+MN and US columns for each account. It reads current balances from the stored
+snapshot and does not recalculate them from journal entries. Exported CTANAR
+CSVs remain accepted for migrated datasets. The manual
 describes an Excel report but does not specify its accumulator cut, balance
 field mapping, or printed layout. These choices remain partial pending a
 populated legacy comparison.
