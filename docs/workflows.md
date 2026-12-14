@@ -10540,13 +10540,20 @@ columns follow the recovered report shape.
 ```sh
 contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN mensual > ctbala07.csv
 contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN acumulado > ctbala07-acumulado.csv
+contable ctbala07 - accounts.csv - 2025-03 MN mensual \
+  --balances CTBALH.csv --tables CTTABL.csv > ctbala07-sql.csv
 typst compile --input data=ctbala07.csv reports/ctbala07.typ ctbala07.pdf
 ```
 
 Add `--incluir-cuentas-orden` to retain order accounts. The report reconstructs
-amounts from finalized journal rows and replaces the legacy Excel output with
-CSV and Typst. SQL `CTBALH` carry-forward, exercise boundaries, exact date and
-classification mappings, and printed layout remain unverified.
+amounts from finalized journal rows by default and replaces the legacy Excel
+output with CSV and Typst. With `--balances` and `--tables`, it reads `CTBALH`
+movement accumulators and the `TCOD=CG` include/exclude account prefixes from
+`CTTABL`; monthly mode sums earlier period net movement and selected-month
+debit/credit, while accumulated mode sums both through the selected period.
+`JOURNAL` and `STATES` may be `-` in this mode. Fiscal-period mapping, synthetic
+result rows, title-account presentation, exact date and classification rules,
+and printed layout remain open.
 
 ## Emit the CTMAYO02 Libro Mayor
 

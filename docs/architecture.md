@@ -1945,9 +1945,12 @@ remain unverified.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and
-investment, transfer, and result balances. The SQL `CTBALH` accumulator,
-exercise boundaries, exact date and classification rules, and output layout
-remain unverified.
+investment, transfer, and result balances. Its optional SQL path reads monthly
+movement accumulators from `CTBALH` and account prefixes from `CTTABL` Table CG.
+It carries prior-period net movement in monthly mode and sums period movements
+through the selected cutoff in accumulated mode. Fiscal-period mapping,
+synthetic result rows, title-account presentation, exact classification rules,
+and output layout remain unverified.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
