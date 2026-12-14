@@ -1,7 +1,14 @@
 use super::comprobantes;
-use std::{error::Error, fs, io::Write, path::Path};
+use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 use crate::vouchers::{column, journal_row_is_deleted};
+
+struct ReferenciaDocumento {
+    tipo_anexo: String,
+    anexo: String,
+    tipo_documento: String,
+    numero_documento: String,
+}
 
 pub fn emitir(
     states: &Path,
@@ -29,6 +36,141 @@ pub fn filtrar_estado(
         _ => return Err("status selection must be todos, pendiente, or finalizado".into()),
     };
     comprobantes::situacion_con_estado(states, journal, year, month, None, wanted_status, out)
+}
+
+pub fn consultar_documentos(
+    states: &Path,
+    journal: &Path,
+    documents: &Path,
+    year: &str,
+    month: &str,
+    selection: &str,
+    document_type_filter: Option<&str>,
+    document_number_contains: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let wanted_status = match selection {
+        "todos" => None,
+        "pendiente" => Some("P"),
+        "finalizado" => Some("F"),
+        _ => return Err("status selection must be todos, pendiente, or finalizado".into()),
+    };
+    if document_type_filter.is_some_and(str::is_empty)
+        || document_number_contains.is_some_and(str::is_empty)
+    {
+        return Err("document filters must be nonempty or omitted".into());
+    }
+
+    let mut summary = Vec::new();
+    comprobantes::situacion_con_estado(
+        states,
+        journal,
+        year,
+        month,
+        None,
+        wanted_status,
+        &mut summary,
+    )?;
+    let mut summary_reader = csv::Reader::from_reader(summary.as_slice());
+    let summary_headers = summary_reader.headers()?.clone();
+    let summary_subjournal = column(&summary_headers, "subjournal")?;
+    let summary_voucher = column(&summary_headers, "voucher")?;
+
+    let mut document_reader = csv::Reader::from_path(documents)?;
+    let document_headers = document_reader.headers()?.clone();
+    let document_subjournal = column(&document_headers, "subjournal")?;
+    let document_voucher = column(&document_headers, "voucher")?;
+    let annex_type = column(&document_headers, "annex_type")?;
+    let annex = column(&document_headers, "annex")?;
+    let document_type = column(&document_headers, "document_type")?;
+    let document_number = column(&document_headers, "document_number")?;
+    let mut documents_by_voucher = BTreeMap::<(String, String), Vec<ReferenciaDocumento>>::new();
+    for (index, row) in document_reader.records().enumerate() {
+        let row = row?;
+        if row.len() != document_headers.len() {
+            return Err(
+                format!("document row {} has the wrong number of columns", index + 2).into(),
+            );
+        }
+        let key = (
+            row[document_subjournal].trim().to_owned(),
+            row[document_voucher].trim().to_owned(),
+        );
+        if key.0.is_empty() || key.1.is_empty() {
+            return Err(format!("document row {} has an empty voucher key", index + 2).into());
+        }
+        documents_by_voucher
+            .entry(key)
+            .or_default()
+            .push(ReferenciaDocumento {
+                tipo_anexo: row[annex_type].trim().to_owned(),
+                anexo: row[annex].trim().to_owned(),
+                tipo_documento: row[document_type].trim().to_owned(),
+                numero_documento: row[document_number].trim().to_owned(),
+            });
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(summary_headers.iter().chain([
+        "annex_type",
+        "annex",
+        "document_type",
+        "document_number",
+        "parity",
+    ]))?;
+    for row in summary_reader.records() {
+        let row = row?;
+        let key = (
+            row[summary_subjournal].to_owned(),
+            row[summary_voucher].to_owned(),
+        );
+        let no_filters = document_type_filter.is_none() && document_number_contains.is_none();
+        let empty = Vec::new();
+        let references = documents_by_voucher.get(&key).unwrap_or(&empty);
+        if references.is_empty() && no_filters {
+            write_document_row(&mut writer, &row, None)?;
+        }
+        for reference in references {
+            if document_type_filter
+                .is_some_and(|wanted| !reference.tipo_documento.eq_ignore_ascii_case(wanted))
+                || document_number_contains.is_some_and(|wanted| {
+                    !reference
+                        .numero_documento
+                        .to_ascii_lowercase()
+                        .contains(&wanted.to_ascii_lowercase())
+                })
+            {
+                continue;
+            }
+            write_document_row(&mut writer, &row, Some(reference))?;
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_document_row(
+    writer: &mut csv::Writer<impl Write>,
+    summary: &csv::StringRecord,
+    reference: Option<&ReferenciaDocumento>,
+) -> Result<(), Box<dyn Error>> {
+    let (annex_type, annex, document_type, document_number) =
+        reference.map_or(("", "", "", ""), |reference| {
+            (
+                reference.tipo_anexo.as_str(),
+                reference.anexo.as_str(),
+                reference.tipo_documento.as_str(),
+                reference.numero_documento.as_str(),
+            )
+        });
+    writer.write_record(summary.iter().chain([
+        annex_type,
+        annex,
+        document_type,
+        document_number,
+        "partial",
+    ]))?;
+    Ok(())
 }
 
 pub fn detalle(

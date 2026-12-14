@@ -6955,7 +6955,7 @@ const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
-const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
@@ -10833,6 +10833,20 @@ fn main() {
             search
                 .as_ref()
                 .map(|(subjournal, voucher)| (subjournal.as_str(), voucher.as_str())),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11 && args[1] == "ctmovi02" && args[2] == "documentos" {
+        let document_type = args[9].to_string_lossy().into_owned();
+        let document_number = args[10].to_string_lossy().into_owned();
+        contabilidad::ctmovi02::consultar_documentos(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            (document_type != "-").then_some(document_type.as_str()),
+            (document_number != "-").then_some(document_number.as_str()),
             io::stdout().lock(),
         )
     } else if args.len() == 8 && args[1] == "ctmovi02" && args[2] == "estado" {
