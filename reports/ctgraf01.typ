@@ -23,7 +23,12 @@
 #if not ("balance", "function", "nature").contains(criteria.at(5)) { panic("Invalid statement") }
 #if not ("account", "rubric").contains(criteria.at(6)) { panic("Invalid selection mode") }
 #if not ("annual", "monthly", "daily").contains(criteria.at(7)) { panic("Invalid period mode") }
-#if not ("line", "bar", "pie").contains(criteria.at(8)) { panic("Invalid chart type") }
+#let chart-types = (
+  "line", "bar", "pie", "bar-3d", "bar-2d", "line-3d", "line-2d",
+  "area-3d", "area-2d", "step-3d", "step-2d", "combination-3d",
+  "combination-2d", "pie-2d", "xy-2d",
+)
+#if not chart-types.contains(criteria.at(8)) { panic("Invalid chart type") }
 #if not ("none", "thousands").contains(criteria.at(9)) { panic("Invalid scale") }
 #let series-rows = records.filter(row => row.at(0) == "series")
 #let point-rows = records.filter(row => row.at(0) == "point")
@@ -51,12 +56,16 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. La fórmula, el tratamiento de apertura, el tratamiento legacy de importes negativos y la presentación deben compararse con CONCAR. No se implementan gráficos 3D ni simulación interactiva.]
+#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea y circular tienen vistas estáticas; combinación muestra ambas vistas. Área, paso y XY conservan la selección y muestran sus datos en tabla. Las variantes 3D no tienen perspectiva y la simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
   rgb("#ee9b00"), rgb("#ca6702"), rgb("#ae2012"),
 )
+#let pie-types = ("pie", "pie-2d")
+#let bar-types = ("bar", "bar-2d", "bar-3d")
+#let line-types = ("line", "line-2d", "line-3d")
+#let combination-types = ("combination-2d", "combination-3d")
 #let pie-slice(values, index, total) = {
   let start = values.slice(0, index).map(calc.abs).sum(default: 0.0) / total * 360deg
   let end = start + calc.abs(values.at(index)) / total * 360deg
@@ -67,7 +76,7 @@
   })
   polygon(fill: pie-colors.at(index), stroke: white, (50%, 50%), ..arc)
 }
-#if criteria.at(8) == "pie" {
+#if pie-types.contains(criteria.at(8)) {
   let periods = point-rows.map(row => row.at(13)).dedup()
   for period in periods {
     let selected = point-rows.filter(row => row.at(13) == period)
@@ -105,9 +114,11 @@
 } else {
   for item in series-rows {
     text(size: 11pt, weight: "bold")[#item.at(14) · #item.at(15)]
-    if criteria.at(8) == "line" { text(size: 17pt, weight: "bold")[#item.at(19)] }
+    if line-types.contains(criteria.at(8)) or combination-types.contains(criteria.at(8)) {
+      text(size: 17pt, weight: "bold")[#item.at(19)]
+    }
     let selected = point-rows.filter(row => row.at(14) == item.at(14))
-    if criteria.at(8) == "bar" {
+    if bar-types.contains(criteria.at(8)) or combination-types.contains(criteria.at(8)) {
       table(
         columns: (1.1fr, 0.9fr, 4fr),
         align: (left, right, left),

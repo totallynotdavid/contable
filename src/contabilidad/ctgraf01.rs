@@ -189,9 +189,7 @@ fn validate_selection(
     if !matches!(selection.selection_mode, "account" | "rubric") {
         return Err("selection mode must be account or rubric".into());
     }
-    if !matches!(selection.chart_type, "line" | "bar" | "pie") {
-        return Err("chart type must be line, bar, or pie".into());
-    }
+    validate_chart_type(selection.chart_type)?;
     if !matches!(selection.scale, "none" | "thousands") {
         return Err("scale must be none or thousands".into());
     }
@@ -199,6 +197,27 @@ fn validate_selection(
         return Err("daily periods are supported only for the balance statement".into());
     }
     Ok(())
+}
+
+fn validate_chart_type(value: &str) -> Result<(), Box<dyn Error>> {
+    match value {
+        "bar-3d"
+        | "bar-2d"
+        | "line-3d"
+        | "line-2d"
+        | "area-3d"
+        | "area-2d"
+        | "step-3d"
+        | "step-2d"
+        | "combination-3d"
+        | "combination-2d"
+        | "pie-2d"
+        | "xy-2d"
+        | "line"
+        | "bar"
+        | "pie" => Ok(()),
+        _ => Err("chart type must be bar-3d, bar-2d, line-3d, line-2d, area-3d, area-2d, step-3d, step-2d, combination-3d, combination-2d, pie-2d, or xy-2d (aliases: line, bar, pie)".into()),
+    }
 }
 
 fn load_accounts(
