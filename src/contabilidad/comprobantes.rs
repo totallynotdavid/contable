@@ -1983,28 +1983,65 @@ fn write_new_file(path: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
 pub(crate) fn write_new_file_with(
     path: &Path,
     inputs: &[&Path],
-    write: impl FnOnce(&mut File) -> Result<(), Box<dyn Error>>,
+    mut write: impl FnMut(&mut File) -> Result<(), Box<dyn Error>>,
 ) -> Result<(), Box<dyn Error>> {
-    if path.exists() {
-        return Err(format!("output file already exists: {}", path.display()).into());
+    let mut outputs = [(
+        path,
+        &mut write as &mut dyn FnMut(&mut File) -> Result<(), Box<dyn Error>>,
+    )];
+    write_new_files_with(&mut outputs, inputs)
+}
+
+pub(crate) fn write_new_files_with(
+    outputs: &mut [(
+        &Path,
+        &mut dyn FnMut(&mut File) -> Result<(), Box<dyn Error>>,
+    )],
+    inputs: &[&Path],
+) -> Result<(), Box<dyn Error>> {
+    let mut normalized_outputs = Vec::new();
+    for (path, _) in outputs.iter() {
+        if path.exists() {
+            return Err(format!("output file already exists: {}", path.display()).into());
+        }
+        let normalized = normalized_path(path)?;
+        if normalized_outputs.contains(&normalized) {
+            return Err("output files must be different".into());
+        }
+        normalized_outputs.push(normalized);
     }
-    let output = normalized_path(path)?;
     for input in inputs {
-        if normalized_path(input)? == output {
+        if normalized_outputs.contains(&normalized_path(input)?) {
             return Err("outputs must be different from all input files".into());
         }
     }
 
-    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    let result = (|| {
-        write(&mut file)?;
-        file.sync_all()?;
-        Ok::<_, Box<dyn Error>>(())
-    })();
-    if let Err(error) = result {
-        drop(file);
-        let _ = fs::remove_file(path);
-        return Err(error);
+    let mut written: Vec<&Path> = Vec::new();
+    for (path, write) in outputs.iter_mut() {
+        let path = *path;
+        let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
+            Ok(file) => file,
+            Err(error) => {
+                for path in written {
+                    let _ = fs::remove_file(path);
+                }
+                return Err(error.into());
+            }
+        };
+        let result = (|| {
+            (*write)(&mut file)?;
+            file.sync_all()?;
+            Ok::<_, Box<dyn Error>>(())
+        })();
+        if let Err(error) = result {
+            drop(file);
+            let _ = fs::remove_file(path);
+            for path in written {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error);
+        }
+        written.push(path);
     }
     Ok(())
 }

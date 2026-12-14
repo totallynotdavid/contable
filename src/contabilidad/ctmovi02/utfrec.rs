@@ -86,6 +86,62 @@ impl Tabla {
     }
 }
 
+struct UtfrecAlta {
+    blob: usize,
+    subjournal: usize,
+    voucher: usize,
+    annex: usize,
+    annex_code: usize,
+    document_type: usize,
+    document_number: usize,
+    name: usize,
+    origin: usize,
+    extension: usize,
+    user: usize,
+    created_at: usize,
+}
+
+impl UtfrecAlta {
+    fn new(table: &Tabla) -> Result<Self, Box<dyn Error>> {
+        let headers = &table.headers;
+        Ok(Self {
+            blob: table.blob,
+            subjournal: table.subjournal,
+            voucher: table.voucher,
+            annex: column(headers, "UV_CVANEXO")?,
+            annex_code: column(headers, "UV_CCODANE")?,
+            document_type: column(headers, "UV_CTIPDOC")?,
+            document_number: column(headers, "UV_CNUMDOC")?,
+            name: column(headers, "UV_CIMANOM")?,
+            origin: column(headers, "UV_CIMAORI")?,
+            extension: column(headers, "UV_CIMAEXT")?,
+            user: column(headers, "UV_CIMAUSU")?,
+            created_at: column(headers, "UV_DIMAFEC")?,
+        })
+    }
+}
+
+struct Timav {
+    headers: StringRecord,
+    item: usize,
+    image: usize,
+}
+
+impl Timav {
+    fn new(headers: &StringRecord) -> Result<Self, Box<dyn Error>> {
+        let image = headers
+            .iter()
+            .position(|header| header == "UV_IIMAGEN_HEX")
+            .or_else(|| headers.iter().position(|header| header == "UV_IIMAGEN"))
+            .ok_or("UTIMAV is missing required column UV_IIMAGEN_HEX or UV_IIMAGEN")?;
+        Ok(Self {
+            headers: headers.clone(),
+            item: column(headers, "UV_CITEM")?,
+            image,
+        })
+    }
+}
+
 pub(crate) fn index(path: &Path) -> Result<Indice, Box<dyn Error>> {
     let (mut reader, table) = Tabla::abrir(path)?;
     let mut attachments = Indice::new();
@@ -158,6 +214,153 @@ pub(crate) fn extraer(
         number,
         &output.display().to_string(),
         &bytes.len().to_string(),
+        "partial",
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub(crate) fn agregar(
+    cartera_path: &Path,
+    utfrec_path: &Path,
+    timav_path: &Path,
+    kind: &str,
+    subjournal: &str,
+    voucher: &str,
+    year: &str,
+    user: &str,
+    name: &str,
+    source: &Path,
+    created_at: &str,
+    utfrec_output: &Path,
+    timav_output: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let kind = attachment_type(kind)?;
+    validate_key(subjournal, voucher)?;
+    validate_year(year)?;
+    validate_timestamp(created_at)?;
+    validate_fixed_width(user, 5, "user")?;
+    validate_fixed_width(name, 100, "attachment name")?;
+    if !source.is_file() {
+        return Err(format!("attachment source is not a file: {}", source.display()).into());
+    }
+
+    let cartera_row = seleccionar_cartera(cartera_path, subjournal, voucher, year)?;
+    let (mut utfrec_reader, utfrec_table) = Tabla::abrir(utfrec_path)?;
+    let utfrec_columns = UtfrecAlta::new(&utfrec_table)?;
+    let number = siguiente_numero(
+        &mut utfrec_reader,
+        &utfrec_table,
+        &utfrec_columns,
+        &cartera_row,
+        kind,
+        subjournal,
+        voucher,
+    )?;
+    let bytes = std::fs::read(source)?;
+    let blob = encode_hex(&bytes);
+    let new_row = crear_utfrec(
+        &utfrec_table,
+        &utfrec_columns,
+        &cartera_row,
+        kind,
+        &number,
+        name,
+        user,
+        created_at,
+        &blob,
+    )?;
+    let mut item_reader = ReaderBuilder::new().flexible(false).from_path(timav_path)?;
+    let timav_headers = item_reader.headers()?.clone();
+    let timav_table = Timav::new(&timav_headers)?;
+    let item = siguiente_item(&mut item_reader, &timav_table)?;
+
+    let inputs = [cartera_path, utfrec_path, timav_path, source];
+    let mut write_utfrec = |file: &mut File| {
+        let (mut reader, table) = Tabla::abrir(utfrec_path)?;
+        let mut writer = Writer::from_writer(file);
+        writer.write_record(table.headers.iter())?;
+        let mut duplicate = false;
+        for (index, record) in reader.records().enumerate() {
+            let row = record?;
+            table.validate(&row, index + 2)?;
+            if table.matches(&row, kind, subjournal, voucher, &number) {
+                duplicate = true;
+            }
+            writer.write_record(row.iter())?;
+        }
+        if duplicate {
+            return Err(format!(
+                "UTFREC already has {kind} attachment key {subjournal}/{voucher}/{number}"
+            )
+            .into());
+        }
+        writer.write_record(&new_row)?;
+        writer.flush()?;
+        Ok(())
+    };
+    let mut write_timav = |file: &mut File| {
+        let mut reader = ReaderBuilder::new().flexible(false).from_path(timav_path)?;
+        let headers = reader.headers()?.clone();
+        let table = Timav::new(&headers)?;
+        let mut writer = Writer::from_writer(file);
+        writer.write_record(headers.iter())?;
+        for record in reader.records() {
+            writer.write_record(record?.iter())?;
+        }
+
+        let (mut reader, utfrec_table) = Tabla::abrir(utfrec_path)?;
+        let utfrec_columns = UtfrecAlta::new(&utfrec_table)?;
+        for (index, record) in reader.records().enumerate() {
+            let row = record?;
+            utfrec_table.validate(&row, index + 2)?;
+            if row[utfrec_columns.extension].trim() == kind
+                && row[utfrec_table.subjournal].trim() == subjournal
+                && row[utfrec_table.voucher].trim() == voucher
+            {
+                let audit = audit_record(&table, &utfrec_columns, &row, &item)?;
+                writer.write_record(&audit)?;
+            }
+        }
+        if new_row[utfrec_columns.extension].trim() == kind {
+            let audit = audit_record(&table, &utfrec_columns, &new_row, &item)?;
+            writer.write_record(&audit)?;
+        }
+        writer.flush()?;
+        Ok(())
+    };
+    let mut outputs = [
+        (
+            utfrec_output,
+            &mut write_utfrec as &mut dyn FnMut(&mut File) -> Result<(), Box<dyn Error>>,
+        ),
+        (
+            timav_output,
+            &mut write_timav as &mut dyn FnMut(&mut File) -> Result<(), Box<dyn Error>>,
+        ),
+    ];
+    crate::contabilidad::comprobantes::write_new_files_with(&mut outputs, &inputs)?;
+
+    let mut writer = Writer::from_writer(&mut out);
+    writer.write_record([
+        "attachment_type",
+        "subjournal",
+        "voucher",
+        "attachment_number",
+        "bytes",
+        "utfrec_output",
+        "timav_output",
+        "parity",
+    ])?;
+    writer.write_record([
+        kind,
+        subjournal,
+        voucher,
+        &number,
+        &bytes.len().to_string(),
+        &utfrec_output.display().to_string(),
+        &timav_output.display().to_string(),
         "partial",
     ])?;
     writer.flush()?;
@@ -253,6 +456,313 @@ fn matching_record(
         format!("UTFREC has no {kind} attachment {subjournal}/{voucher}/{number}")
     })?;
     Ok((table, row))
+}
+
+struct Cartera {
+    subjournal: String,
+    voucher: String,
+    annex: String,
+    annex_code: String,
+    document_type: String,
+    document_number: String,
+}
+
+fn seleccionar_cartera(
+    path: &Path,
+    subjournal: &str,
+    voucher: &str,
+    year: &str,
+) -> Result<Cartera, Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new().flexible(false).from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let sub = column(&headers, "CP_CSUBDIA")?;
+    let number = column(&headers, "CP_CCOMPRO")?;
+    let annex = column(&headers, "CP_CVANEXO")?;
+    let code = column(&headers, "CP_CCODIGO")?;
+    let document_type = column(&headers, "CP_CTIPDOC")?;
+    let document_number = column(&headers, "CP_CNUMDOC")?;
+    let date = column(&headers, "CP_DFECCOM")?;
+    let mut selected = None;
+    let mut selected_annex_code: Option<(String, String)> = None;
+    for record in reader.records() {
+        let row = record?;
+        if row.len() != headers.len() {
+            return Err("CPCARX row has the wrong number of fields".into());
+        }
+        if row[sub].trim() != subjournal || row[number].trim() != voucher {
+            continue;
+        }
+        let association = (row[annex].trim().to_owned(), row[code].trim().to_owned());
+        if let Some(previous) = &selected_annex_code {
+            if previous != &association {
+                return Err(format!(
+                    "CPCARX has ambiguous annex keys for voucher {subjournal}/{voucher}"
+                )
+                .into());
+            }
+        } else {
+            selected_annex_code = Some(association);
+        }
+        if year_of_sql_date(&row[date]) != Some(year) {
+            continue;
+        }
+        if selected.is_some() {
+            return Err(format!(
+                "CPCARX has multiple {year} document rows for voucher {subjournal}/{voucher}"
+            )
+            .into());
+        }
+        selected = Some(Cartera {
+            subjournal: row[sub].trim().to_owned(),
+            voucher: row[number].trim().to_owned(),
+            annex: row[annex].trim().to_owned(),
+            annex_code: row[code].trim().to_owned(),
+            document_type: row[document_type].trim().to_owned(),
+            document_number: row[document_number].trim().to_owned(),
+        });
+    }
+    selected.ok_or_else(|| {
+        format!("CPCARX has no {year} document row for voucher {subjournal}/{voucher}").into()
+    })
+}
+
+fn siguiente_numero(
+    reader: &mut Reader<File>,
+    table: &Tabla,
+    columns: &UtfrecAlta,
+    cartera: &Cartera,
+    kind: &str,
+    subjournal: &str,
+    voucher: &str,
+) -> Result<String, Box<dyn Error>> {
+    let mut maximum = None;
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        table.validate(&row, index + 2)?;
+        if row[table.subjournal].trim() != subjournal
+            || row[table.voucher].trim() != voucher
+            || row[columns.annex].trim() != cartera.annex
+            || row[columns.annex_code].trim() != cartera.annex_code
+            // ExecInsertUTFREC filters by UV_CTIPDOC even though CIMANDO is its output.
+            || row[columns.document_type].trim() != kind
+        {
+            continue;
+        }
+        let value = row[columns.document_number].trim();
+        if let Ok(value) = value.parse::<i32>() {
+            maximum = Some(maximum.map_or(value, |current: i32| current.max(value)));
+        } else if !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(format!("UTFREC UV_CNUMDOC exceeds SQL INT range: {value}").into());
+        }
+    }
+    let next = maximum
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or("UTFREC attachment number exceeds SQL INT range")?;
+    Ok(format!("{next:020}"))
+}
+
+fn siguiente_item(reader: &mut Reader<File>, table: &Timav) -> Result<String, Box<dyn Error>> {
+    let mut maximum = 0_u64;
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        if row.len() != table.headers.len() {
+            return Err(format!("UTIMAV row {} has the wrong number of fields", index + 2).into());
+        }
+        let value = row[table.item].trim();
+        if !value.is_empty() {
+            maximum = maximum.max(
+                value
+                    .parse::<u64>()
+                    .map_err(|_| format!("UTIMAV row {} has a non-numeric UV_CITEM", index + 2))?,
+            );
+        }
+    }
+    Ok(maximum
+        .checked_add(1)
+        .ok_or("UTIMAV UV_CITEM exceeds the supported integer range")?
+        .to_string())
+}
+
+fn crear_utfrec(
+    table: &Tabla,
+    columns: &UtfrecAlta,
+    cartera: &Cartera,
+    kind: &str,
+    number: &str,
+    name: &str,
+    user: &str,
+    created_at: &str,
+    blob: &str,
+) -> Result<StringRecord, Box<dyn Error>> {
+    let mut values = vec![String::new(); table.headers.len()];
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CSUBDIA",
+        &cartera.subjournal,
+    )?;
+    put(&table.headers, &mut values, "UV_CCOMPRO", &cartera.voucher)?;
+    put(&table.headers, &mut values, "UV_CVANEXO", &cartera.annex)?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CCODANE",
+        &cartera.annex_code,
+    )?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CTIPDOC",
+        &cartera.document_type,
+    )?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CNUMDOC",
+        &cartera.document_number,
+    )?;
+    put(&table.headers, &mut values, "UV_CIMATDO", kind)?;
+    put(&table.headers, &mut values, "UV_CIMANDO", number)?;
+    put(&table.headers, &mut values, "UV_CIMANOM", name)?;
+    put(&table.headers, &mut values, "UV_CIMAORI", "CC")?;
+    values[table.blob] = blob.to_owned();
+    values[columns.user] = user.to_owned();
+    values[columns.created_at] = created_at.to_owned();
+    values[columns.extension] = kind.to_owned();
+    Ok(StringRecord::from(values))
+}
+
+fn audit_record(
+    table: &Timav,
+    columns: &UtfrecAlta,
+    source: &StringRecord,
+    item: &str,
+) -> Result<StringRecord, Box<dyn Error>> {
+    let mut values = vec![String::new(); table.headers.len()];
+    let created_at = source[columns.created_at].trim();
+    let year = year_of_sql_date(created_at).unwrap_or("");
+    let encoded = source[columns.blob].trim();
+    let image = if encoded.is_empty() {
+        String::new()
+    } else {
+        normalize_hex(encoded)?
+    };
+    put(&table.headers, &mut values, "UV_CITEM", item)?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CSUBDIA",
+        source[columns.subjournal].trim(),
+    )?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CCOMPRO",
+        source[columns.voucher].trim(),
+    )?;
+    put(&table.headers, &mut values, "UV_CANOCOM", year)?;
+    put(&table.headers, &mut values, "UV_CVANEXO", "")?;
+    put(&table.headers, &mut values, "UV_CCODIGO", "")?;
+    put(&table.headers, &mut values, "UV_CTIPDOC", "")?;
+    put(&table.headers, &mut values, "UV_CNUMDOC", "")?;
+    put(&table.headers, &mut values, "UV_DFECDOC", created_at)?;
+    put(&table.headers, &mut values, "UV_DFECCOM", created_at)?;
+    // The recovered UTIMAV INSERT maps CIMATDO from CIMAEXT and CIMANDO from CNUMDOC.
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CIMATDO",
+        source[columns.extension].trim(),
+    )?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CIMANDO",
+        source[columns.document_number].trim(),
+    )?;
+    put(&table.headers, &mut values, "UV_CIMADES", "")?;
+    put(&table.headers, &mut values, "UV_DIMAFVE", "")?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CIMANOM",
+        source[columns.name].trim(),
+    )?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CIMAORI",
+        source[columns.origin].trim(),
+    )?;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CIMAEXT",
+        source[columns.extension].trim(),
+    )?;
+    values[table.image] = image;
+    put(
+        &table.headers,
+        &mut values,
+        "UV_CIMAUSU",
+        source[columns.user].trim(),
+    )?;
+    put(&table.headers, &mut values, "UV_DIMAFEC", created_at)?;
+    Ok(StringRecord::from(values))
+}
+
+fn put(
+    headers: &StringRecord,
+    values: &mut [String],
+    field: &str,
+    value: &str,
+) -> Result<(), Box<dyn Error>> {
+    values[column(headers, field)?] = value.to_owned();
+    Ok(())
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut encoded = String::with_capacity(bytes.len().saturating_mul(2).saturating_add(2));
+    encoded.push_str("0x");
+    for byte in bytes {
+        encoded.push(HEX[(byte >> 4) as usize] as char);
+        encoded.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    encoded
+}
+
+fn validate_year(year: &str) -> Result<(), Box<dyn Error>> {
+    if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("accounting year must be four digits".into());
+    }
+    Ok(())
+}
+
+fn validate_timestamp(value: &str) -> Result<(), Box<dyn Error>> {
+    let format = time::format_description::parse_borrowed::<3>(
+        "[year]-[month]-[day] [hour]:[minute]:[second]",
+    )?;
+    time::PrimitiveDateTime::parse(value, &format)?;
+    Ok(())
+}
+
+fn validate_fixed_width(value: &str, width: usize, name: &str) -> Result<(), Box<dyn Error>> {
+    if value.trim().is_empty() || value.len() > width {
+        return Err(format!("{name} must contain 1 to {width} bytes").into());
+    }
+    Ok(())
+}
+
+fn year_of_sql_date(value: &str) -> Option<&str> {
+    let date = value.trim();
+    let year = date.get(..4)?;
+    if year.bytes().all(|byte| byte.is_ascii_digit()) && date.as_bytes().get(4) == Some(&b'-') {
+        Some(year)
+    } else {
+        None
+    }
 }
 
 fn attachment_type(value: &str) -> Result<&str, Box<dyn Error>> {
