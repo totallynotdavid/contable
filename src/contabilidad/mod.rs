@@ -161,6 +161,7 @@ pub mod ctmayo02;
 pub mod ctmayo03;
 pub mod ctmayo04;
 pub mod ctmayo05;
+pub mod ctmayo40;
 pub mod ctmovf09;
 pub mod ctmovi01;
 pub mod ctmovi02;
