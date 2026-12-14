@@ -11251,8 +11251,31 @@ This command follows the `sTrp=01` branch of recovered
 currency amount, excludes zero selected-currency rows, and has no
 voucher-state predicate. The portable journal's `date` substitutes for the
 legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
-unverified. The level-3 CTBALC18 route, P&L `sTrp=02/03` routes, and the
-subsequent CTBALC14/16 drill-through remain open.
+unverified. The P&L `sTrp=02/03` routes and the subsequent CTBALC14/16
+drill-through remain open.
+
+## Emit the CTBALC18 level-3 document balance
+
+For one level-3 posting account and annex, export document opening balances and
+the selected month's movement with:
+
+```sh
+contable ctbalc18 detalle journal.csv accounts.csv 2025-03 MN 121001 03 00042 \
+  --annexes annexes.csv > ctbalc18.csv
+typst compile --input data=ctbalc18.csv reports/ctbalc18.typ ctbalc18.pdf
+```
+
+The command groups the account and annex's journal rows by document type and
+number. Earlier periods carry a signed opening balance; the selected month
+keeps debit and credit separate and derives the closing balance. The optional
+annex catalog adds a name. The legacy query obtains document and due dates with
+an unordered `TOP 1` lookup keyed by account, annex type, and document; this
+implementation uses the first matching row in the normalized CSV. Date
+selection and the `date` to legacy `DFECCOM` mapping remain unverified.
+
+This implements the default `sTrp=01` query path. The alternate `sOPC=SS`
+query, SQL ordering, populated SQL comparison, and exact printed layout remain
+open.
 
 ## Emit the CTBALA07 sums-and-balances report
 
