@@ -282,9 +282,9 @@ fn write_document_row(
         output.push_field(pdf.and_then(|row| row.archivo_hex.as_deref()).unwrap_or(""));
         output.push_field(legacy_origin);
         output.push_field(xml.map(|row| row.tipo.as_str()).unwrap_or(""));
-        output.push_field(xml.map(|row| row.numero.as_str()).unwrap_or(""));
+        output.push_field(xml.and_then(|row| row.numero.as_deref()).unwrap_or(""));
         output.push_field(pdf.map(|row| row.tipo.as_str()).unwrap_or(""));
-        output.push_field(pdf.map(|row| row.numero.as_str()).unwrap_or(""));
+        output.push_field(pdf.and_then(|row| row.numero.as_deref()).unwrap_or(""));
     }
     output.push_field("partial");
     writer.write_record(&output)?;

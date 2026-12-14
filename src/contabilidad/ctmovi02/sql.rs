@@ -158,10 +158,9 @@ pub(super) fn consultar(
     for (index, record) in cpcarx_reader.records().enumerate() {
         let row = record?;
         validate_width(&row, cpcarx.headers.len(), "CPCARX", index + 2)?;
-        let key = (
-            row[cpcarx.subjournal].trim_end().to_owned(),
-            row[cpcarx.voucher].trim_end().to_owned(),
-        );
+        let Some(key) = sql_join_key(&row[cpcarx.subjournal], &row[cpcarx.voucher]) else {
+            continue;
+        };
         documents.entry(key).or_default().push(row);
     }
 
@@ -170,7 +169,10 @@ pub(super) fn consultar(
     for (index, record) in ctccomc_reader.records().enumerate() {
         let row = record?;
         validate_width(&row, ctccomc.headers.len(), "CTCOMC", index + 2)?;
-        let subjournal = row[ctccomc.subjournal].trim_end();
+        let Some(subjournal) = utfrec::decode_sql_text(&row[ctccomc.subjournal]) else {
+            continue;
+        };
+        let subjournal = subjournal.trim_end();
         if !subjournals.contains(subjournal) {
             continue;
         }
@@ -180,8 +182,11 @@ pub(super) fn consultar(
         if let Some(year) = wanted_year {
             // SQL Server raises a conversion error for invalid CFECCOM2 values
             // when a date range is active.
-            let (actual_year, actual_month) = date_parts(&row[ctccomc.date])
-                .map_err(|error| format!("CTCOMC row {}: {error}", index + 2))?;
+            let Some(date) = utfrec::decode_sql_text(&row[ctccomc.date]) else {
+                continue;
+            };
+            let (actual_year, actual_month) =
+                date_parts(&date).map_err(|error| format!("CTCOMC row {}: {error}", index + 2))?;
             if actual_year != year || wanted_month.is_some_and(|month| actual_month != month) {
                 continue;
             }
@@ -197,24 +202,24 @@ pub(super) fn consultar(
     let mut writer = Writer::from_writer(out);
     writer.write_record(OUTPUT_FIELDS.into_iter().chain(["parity"]))?;
     for voucher in vouchers {
-        let key = (
-            voucher[ctccomc.subjournal].trim_end().to_owned(),
-            voucher[ctccomc.voucher].trim_end().to_owned(),
-        );
+        let key = sql_join_key(&voucher[ctccomc.subjournal], &voucher[ctccomc.voucher]);
         let no_document_filters =
             document_type_filter.is_none() && document_number_contains.is_none();
         let empty = Vec::new();
-        let references = documents.get(&key).unwrap_or(&empty);
+        let references = key
+            .as_ref()
+            .and_then(|key| documents.get(key))
+            .unwrap_or(&empty);
         let matching_references = references
             .iter()
             .filter(|row| {
                 let matches_type = document_type_filter.map_or(true, |wanted| {
-                    row[cpcarx.document_type]
-                        .trim()
-                        .eq_ignore_ascii_case(wanted)
+                    utfrec::decode_sql_text(&row[cpcarx.document_type])
+                        .is_some_and(|value| value.trim().eq_ignore_ascii_case(wanted))
                 });
                 let matches_number = document_number_pattern.as_ref().map_or(true, |pattern| {
-                    sql_like_matches(&row[cpcarx.document_number], pattern)
+                    utfrec::decode_sql_text(&row[cpcarx.document_number])
+                        .is_some_and(|value| sql_like_matches(&value, pattern))
                 });
                 matches_type && matches_number
             })
@@ -230,12 +235,12 @@ pub(super) fn consultar(
         };
         for reference in selected_references {
             let xml_rows = reference
-                .and_then(|_| attachments.get(&key))
+                .and_then(|_| key.as_ref().and_then(|key| attachments.get(key)))
                 .map(|rows| rows.xml.iter().map(Some).collect::<Vec<_>>())
                 .filter(|rows| !rows.is_empty())
                 .unwrap_or_else(|| vec![None]);
             let pdf_rows = reference
-                .and_then(|_| attachments.get(&key))
+                .and_then(|_| key.as_ref().and_then(|key| attachments.get(key)))
                 .map(|rows| rows.pdf.iter().map(Some).collect::<Vec<_>>())
                 .filter(|rows| !rows.is_empty())
                 .unwrap_or_else(|| vec![None]);
@@ -268,15 +273,20 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         validate_width(&row, headers.len(), "CTTABL", index + 2)?;
-        if row[table_code].trim() != "53"
-            || !row[key]
+        if !utfrec::decode_sql_text(&row[table_code]).is_some_and(|value| value.trim() == "53")
+            || !utfrec::decode_sql_text(&row[key])
+                .as_deref()
+                .unwrap_or_default()
                 .trim_end()
                 .get(..3)
                 .is_some_and(|prefix| prefix.eq_ignore_ascii_case("SUB"))
         {
             continue;
         }
-        let code = row[description]
+        let Some(description) = utfrec::decode_sql_text(&row[description]) else {
+            continue;
+        };
+        let code = description
             .chars()
             .take(4)
             .collect::<String>()
@@ -287,6 +297,13 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
         }
     }
     Ok(subjournals)
+}
+
+fn sql_join_key(subjournal: &str, voucher: &str) -> Option<(String, String)> {
+    Some((
+        utfrec::decode_sql_text(subjournal)?.trim_end().to_owned(),
+        utfrec::decode_sql_text(voucher)?.trim_end().to_owned(),
+    ))
 }
 
 fn write_row(
@@ -300,7 +317,9 @@ fn write_row(
 ) -> Result<(), Box<dyn Error>> {
     let mut row = StringRecord::new();
     for index in ctccomc.fields {
-        row.push_field(&voucher[index]);
+        let value = utfrec::decode_sql_text(&voucher[index]);
+        let value = utfrec::encode_sql_text(value.as_deref());
+        row.push_field(&value);
     }
     row.push_field(
         if xml.is_some_and(|attachment| attachment.archivo_hex.is_some()) {
@@ -316,40 +335,57 @@ fn write_row(
             ""
         },
     );
-    row.push_field(
-        xml.and_then(|attachment| attachment.archivo_hex.as_deref())
-            .unwrap_or(""),
-    );
-    row.push_field(
-        pdf.and_then(|attachment| attachment.archivo_hex.as_deref())
-            .unwrap_or(""),
-    );
+    let xml_blob =
+        utfrec::encode_sql_text(xml.and_then(|attachment| attachment.archivo_hex.as_deref()));
+    let pdf_blob =
+        utfrec::encode_sql_text(pdf.and_then(|attachment| attachment.archivo_hex.as_deref()));
+    row.push_field(&xml_blob);
+    row.push_field(&pdf_blob);
     for (column, trim_end) in [
         (cpcarx.annex_type, false),
         (cpcarx.annex, false),
         (cpcarx.document_type, false),
         (cpcarx.document_number, true),
     ] {
-        row.push_field(reference.map_or("", |reference| {
-            let value = &reference[column];
-            if trim_end { value.trim_end() } else { value }
-        }));
+        let value = reference.and_then(|reference| utfrec::decode_sql_text(&reference[column]));
+        let value = value.map(|value| {
+            if trim_end {
+                value.trim_end().to_owned()
+            } else {
+                value
+            }
+        });
+        let value = utfrec::encode_sql_text(value.as_deref());
+        row.push_field(&value);
     }
-    let origin = voucher[ctccomc.origin].trim_end();
-    row.push_field(if origin.is_empty() { "CC" } else { origin });
-    row.push_field(xml.map(|attachment| attachment.tipo.as_str()).unwrap_or(""));
-    row.push_field(
-        xml.map(|attachment| attachment.numero.as_str())
-            .unwrap_or(""),
-    );
-    row.push_field(pdf.map(|attachment| attachment.tipo.as_str()).unwrap_or(""));
-    row.push_field(
-        pdf.map(|attachment| attachment.numero.as_str())
-            .unwrap_or(""),
-    );
-    let mut key = String::new();
-    key.push_str(&voucher[ctccomc.subjournal]);
-    key.push_str(&voucher[ctccomc.voucher]);
+    let origin = utfrec::decode_sql_text(&voucher[ctccomc.origin]).map(|origin| {
+        let origin = origin.trim_end();
+        if origin.is_empty() {
+            "CC".to_owned()
+        } else {
+            origin.to_owned()
+        }
+    });
+    let origin = utfrec::encode_sql_text(origin.as_deref());
+    row.push_field(&origin);
+    let xml_type = utfrec::encode_sql_text(xml.map(|attachment| attachment.tipo.as_str()));
+    let xml_number =
+        utfrec::encode_sql_text(xml.and_then(|attachment| attachment.numero.as_deref()));
+    let pdf_type = utfrec::encode_sql_text(pdf.map(|attachment| attachment.tipo.as_str()));
+    let pdf_number =
+        utfrec::encode_sql_text(pdf.and_then(|attachment| attachment.numero.as_deref()));
+    row.push_field(&xml_type);
+    row.push_field(&xml_number);
+    row.push_field(&pdf_type);
+    row.push_field(&pdf_number);
+    let key = match (
+        utfrec::decode_sql_text(&voucher[ctccomc.subjournal]),
+        utfrec::decode_sql_text(&voucher[ctccomc.voucher]),
+    ) {
+        (Some(subjournal), Some(voucher)) => Some(format!("{subjournal}{voucher}")),
+        _ => None,
+    };
+    let key = utfrec::encode_sql_text(key.as_deref());
     row.push_field(&key);
     row.push_field("partial");
     writer.write_record(&row)?;
