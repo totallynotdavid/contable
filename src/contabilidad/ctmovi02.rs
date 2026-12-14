@@ -433,6 +433,191 @@ pub fn adjuntos_utfrec_agregar(
     )
 }
 
+pub fn adjuntos_importar_archivo(
+    ctccomc: &Path,
+    ctcomd: &Path,
+    general_tables: &Path,
+    cartera: &Path,
+    utfrec_catalog: &Path,
+    timav: &Path,
+    kind: &str,
+    subjournal: &str,
+    voucher: &str,
+    year: &str,
+    user: &str,
+    created_at: &str,
+    source: &Path,
+    cartera_output: &Path,
+    utfrec_output: &Path,
+    timav_output: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(kind, "XML" | "PDF") {
+        return Err("attachment type must be XML or PDF".into());
+    }
+    if !source.is_file() {
+        return Err(format!("attachment source is not a file: {}", source.display()).into());
+    }
+    let name = source
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("attachment filename must be valid UTF-8")?;
+    let (sunat_type, source_document_number) = parse_attachment_name(name, kind)?;
+    if voucher_origin(ctccomc, subjournal, voucher)? == "XM" {
+        return Err("XM-origin vouchers require an existing CPCARX association".into());
+    }
+    let current_attachments = utfrec::index(utfrec_catalog)?;
+    let key = (subjournal.to_owned(), voucher.to_owned());
+    if current_attachments.get(&key).is_some_and(|attachments| {
+        let rows = if kind == "XML" {
+            &attachments.xml
+        } else {
+            &attachments.pdf
+        };
+        rows.iter().any(|row| row.archivo_hex.is_some())
+    }) {
+        return Err(
+            format!("voucher {subjournal}/{voucher} already has a {kind} attachment").into(),
+        );
+    }
+
+    super::ctmovi09::crear_registro_cartera(
+        ctccomc,
+        ctcomd,
+        general_tables,
+        cartera,
+        subjournal,
+        voucher,
+        sunat_type,
+        source_document_number,
+        user,
+        created_at,
+        cartera_output,
+        std::io::sink(),
+    )?;
+    utfrec::agregar(
+        cartera_output,
+        utfrec_catalog,
+        timav,
+        kind,
+        subjournal,
+        voucher,
+        year,
+        user,
+        name,
+        source,
+        created_at,
+        utfrec_output,
+        timav_output,
+        std::io::sink(),
+    )?;
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record([
+        "status",
+        "attachment_type",
+        "subjournal",
+        "voucher",
+        "sunat_document_type",
+        "source_document_number",
+        "source_name",
+        "cartera_output",
+        "utfrec_output",
+        "timav_output",
+        "parity",
+    ])?;
+    writer.write_record([
+        "staged",
+        kind,
+        subjournal,
+        voucher,
+        sunat_type,
+        source_document_number,
+        name,
+        &cartera_output.display().to_string(),
+        &utfrec_output.display().to_string(),
+        &timav_output.display().to_string(),
+        "partial",
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn parse_attachment_name<'a>(
+    name: &'a str,
+    kind: &str,
+) -> Result<(&'a str, &'a str), Box<dyn Error>> {
+    let extension = Path::new(name)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .ok_or("attachment filename must end in .XML or .PDF")?;
+    if !extension.eq_ignore_ascii_case(kind) {
+        return Err(format!("attachment filename extension must match {kind}").into());
+    }
+    let first_dash = name
+        .find('-')
+        .ok_or("attachment filename must include a SUNAT type")?;
+    let type_start = first_dash + 1;
+    let type_end = type_start + 2;
+    let sunat_type = name
+        .get(type_start..type_end)
+        .ok_or("attachment filename must include a two-digit SUNAT type")?;
+    if !sunat_type.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("attachment filename must include a two-digit SUNAT type".into());
+    }
+    let second_dash = name[type_end..]
+        .find('-')
+        .map(|offset| type_end + offset)
+        .ok_or("attachment filename must include a source document number")?;
+    let number_start = second_dash + 1;
+    let number_end = name[number_start..]
+        .find('.')
+        .map(|offset| number_start + offset)
+        .ok_or("attachment filename must include an extension")?;
+    let source_document_number = &name[number_start..number_end];
+    if source_document_number.trim().is_empty() {
+        return Err("attachment filename must include a source document number".into());
+    }
+    Ok((sunat_type, source_document_number))
+}
+
+fn voucher_origin(
+    ctccomc_path: &Path,
+    subjournal: &str,
+    voucher: &str,
+) -> Result<String, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(ctccomc_path)?;
+    let headers = reader.headers()?.clone();
+    let subjournal_column = column(&headers, "CSUBDIA")?;
+    let voucher_column = column(&headers, "CCOMPRO")?;
+    let origin_column = column(&headers, "CORIG")?;
+    let mut origin: Option<String> = None;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.len() != headers.len() {
+            return Err(format!("CTCOMC row {} has the wrong number of columns", index + 2).into());
+        }
+        if row[subjournal_column].trim_end() != subjournal.trim_end()
+            || row[voucher_column].trim_end() != voucher.trim_end()
+        {
+            continue;
+        }
+        let current = row[origin_column].trim_end().to_owned();
+        if origin.as_ref().is_some_and(|previous| previous != &current) {
+            return Err(
+                format!("CTCOMC has conflicting CORIG values for {subjournal}/{voucher}").into(),
+            );
+        }
+        origin = Some(current);
+    }
+    let origin = origin.ok_or_else(|| format!("CTCOMC has no voucher {subjournal}/{voucher}"))?;
+    Ok(if origin.is_empty() {
+        "CC".to_owned()
+    } else {
+        origin
+    })
+}
+
 pub fn adjuntos_utfrec_eliminar(
     catalog: &Path,
     kind: &str,
