@@ -11197,10 +11197,32 @@ credit, document fields, area, glosa, reference annex, and an account total.
 and the `table,code,name` general-table catalog. Both lookups are optional; the
 CSV always retains the corresponding codes. The command follows the recovered
 CTBALC12 account detail query, which filters nonzero selected-currency amounts
-and has no voucher-state predicate. It supports balance level 1. Balance-level
-2 and 3 accounts open separate annex-detail forms in Concar and remain
-unimplemented. The `date` to legacy `DFECCOM2` mapping, SQL collation, and exact
-printed layout remain unverified.
+and has no voucher-state predicate. It supports balance level 1. The annex
+summary below covers the first level for balance-level 2 and 3 accounts;
+interactive double-click behavior and the subsequent CTBALC13/18 voucher views
+remain unimplemented. The `date` to legacy `DFECCOM2` mapping, SQL collation,
+and exact printed layout remain unverified.
+
+For a level-2 or level-3 posting account, export its annex balances with:
+
+```sh
+contable ctbalc01 anexos journal.csv accounts.csv 2025-03 MN 121001 \
+  --annexes annexes.csv > ctbalc01-anexos.csv
+typst compile --input data=ctbalc01-anexos.csv \
+  reports/ctbalc01-anexos.typ ctbalc01-anexos.pdf
+```
+
+The command groups the account's journal rows by annex, carries the signed
+balance from earlier months in the selected calendar year, and reports the
+selected month's debit, credit, and closing balance. `--incluir-movimientos`
+retains annexes with activity even when the closing balance is zero. The
+optional annex catalog adds names; the output keeps annex type and code either
+way. The recovered `pDetCta` code selects prior and current periods from a
+voucher-number prefix and level-specific accumulator fields. This command uses
+the normalized `date` field because those legacy fields are not represented in
+the portable journal. Its period mapping and calculated balances remain
+unverified. The subsequent voucher-detail forms, CTBALC13 and CTBALC18, remain
+unimplemented.
 
 ## Emit the CTBALA07 sums-and-balances report
 

@@ -55,6 +55,24 @@ const DETAIL_HEADERS: [&str; 26] = [
     "reference_annex_name",
 ];
 
+const ANNEX_HEADERS: [&str; 15] = [
+    "record_type",
+    "parity",
+    "month",
+    "currency",
+    "include_movements",
+    "account",
+    "account_name",
+    "balance_level",
+    "annex_type",
+    "annex",
+    "annex_name",
+    "opening_balance",
+    "debit",
+    "credit",
+    "closing_balance",
+];
+
 #[derive(Clone, Copy, Default)]
 struct Balance {
     opening: i128,
@@ -326,6 +344,221 @@ pub fn emitir_detalle(
         &movements,
         totals,
     )
+}
+
+pub fn emitir_anexos(
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    currency: &str,
+    account: &str,
+    include_movements: bool,
+    annexes: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_selection(month, currency)?;
+    let account = account.trim();
+    if account.is_empty() {
+        return Err("account must not be empty".into());
+    }
+    let account_data = fs::read(accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let settings = account_settings
+        .get(account)
+        .ok_or_else(|| format!("unknown account {account}"))?;
+    if !matches!(settings.kind.as_str(), "A" | "P") {
+        return Err(format!("account {account} is not a posting account").into());
+    }
+    if !matches!(settings.balance_level.as_str(), "2" | "3") {
+        return Err(format!(
+            "account {account} has balance level {}; annex details require level 2 or 3",
+            settings.balance_level
+        )
+        .into());
+    }
+    let balance_level = settings.balance_level.clone();
+    let account_name = plan_de_cuentas::load_active_account_names(&account_data)?
+        .remove(account)
+        .ok_or_else(|| format!("missing account name for {account}"))?;
+    let annex_names = annexes
+        .map(|path| anexos::load_report_identities(&fs::read(path)?))
+        .transpose()?
+        .unwrap_or_default();
+    let journal_data = fs::read(journal)?;
+    let balances = accumulate_annex_balances(&journal_data, month, currency, account)?;
+    write_ctbalc01_annex_workpaper(
+        &mut out,
+        month,
+        currency,
+        account,
+        &account_name,
+        &balance_level,
+        include_movements,
+        &balances,
+        &annex_names,
+    )
+}
+
+fn accumulate_annex_balances(
+    data: &[u8],
+    month: &str,
+    currency: &str,
+    account: &str,
+) -> Result<BTreeMap<(String, String), Balance>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let account_column = column(&headers, "account")?;
+    let side = column(&headers, "side")?;
+    let source_currency = optional_column(&headers, "currency")?;
+    let amount = optional_column(&headers, "amount")?;
+    let mn_amount = optional_column(&headers, "mn_amount")?;
+    let us_amount = optional_column(&headers, "us_amount")?;
+    if mn_amount.is_some() != us_amount.is_some() {
+        return Err("journal must include both mn_amount and us_amount columns".into());
+    }
+    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
+        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
+    }
+    let annex_type = optional_column(&headers, "annex_type")?;
+    let annex = optional_column(&headers, "annex")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let year = &month[..4];
+    let mut balances = BTreeMap::<(String, String), Balance>::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {row_number} has the wrong number of columns").into());
+        }
+        if let Some(index) = deleted_column
+            && deleted(&row[index]).map_err(|error| format!("journal row {row_number}: {error}"))?
+        {
+            continue;
+        }
+        let line_date = row[date].trim();
+        if !comprobantes::valid_date(line_date) {
+            return Err(format!("journal row {row_number} has an invalid date").into());
+        }
+        if row[account_column].trim() != account
+            || line_date.get(..4) != Some(year)
+            || line_date.get(..7).is_none_or(|period| period > month)
+        {
+            continue;
+        }
+        let value = amount_for_currency(
+            &row,
+            currency,
+            source_currency,
+            amount,
+            mn_amount,
+            us_amount,
+        )
+        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        if value == 0 {
+            continue;
+        }
+        let period = &line_date[..7];
+        let balance = match (row[side].trim(), period < month) {
+            ("D" | "+", true) => Balance {
+                opening: value,
+                ..Balance::default()
+            },
+            ("H" | "-", true) => Balance {
+                opening: value
+                    .checked_neg()
+                    .ok_or("annex opening balance overflow")?,
+                ..Balance::default()
+            },
+            ("D" | "+", false) => Balance {
+                debit: value,
+                ..Balance::default()
+            },
+            ("H" | "-", false) => Balance {
+                credit: value,
+                ..Balance::default()
+            },
+            _ => return Err(format!("journal row {row_number} has an invalid side").into()),
+        };
+        balances
+            .entry((
+                value_at(&row, annex_type).trim().to_owned(),
+                value_at(&row, annex).trim().to_owned(),
+            ))
+            .or_default()
+            .add(balance)?;
+    }
+    Ok(balances)
+}
+
+fn write_ctbalc01_annex_workpaper(
+    out: &mut impl Write,
+    month: &str,
+    currency: &str,
+    account: &str,
+    account_name: &str,
+    balance_level: &str,
+    include_movements: bool,
+    balances: &BTreeMap<(String, String), Balance>,
+    annex_names: &BTreeMap<(String, String), anexos::ReportIdentity>,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(ANNEX_HEADERS)?;
+    writer.write_record([
+        "criteria",
+        "partial",
+        month,
+        currency,
+        if include_movements { "true" } else { "false" },
+        account,
+        account_name,
+        balance_level,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ])?;
+    for ((annex_type, annex), balance) in balances {
+        let visible = if include_movements {
+            balance.has_any_amount()?
+        } else {
+            balance.has_opening_or_closing()?
+        };
+        if !visible {
+            continue;
+        }
+        let name = if balance_level == "2" && annex_type.is_empty() && annex.is_empty() {
+            "Genérico".to_owned()
+        } else {
+            annex_names
+                .get(&(annex_type.clone(), annex.clone()))
+                .map(|identity| identity.name.clone())
+                .unwrap_or_default()
+        };
+        writer.write_record([
+            "annex".to_owned(),
+            "partial".to_owned(),
+            month.to_owned(),
+            currency.to_owned(),
+            include_movements.to_string(),
+            account.to_owned(),
+            account_name.to_owned(),
+            balance_level.to_owned(),
+            annex_type.clone(),
+            annex.clone(),
+            name,
+            money(balance.opening),
+            money(balance.debit),
+            money(balance.credit),
+            money(balance.closing()?),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 fn collect_account_movements(

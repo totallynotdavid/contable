@@ -1628,6 +1628,48 @@ fn emitir_ctbalc01_detalle(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
     )
 }
 
+fn emitir_ctbalc01_anexos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 8 {
+        return Err("ctbalc01 anexos needs journal, accounts, month, currency, and account".into());
+    }
+    let mut annexes = None;
+    let mut include_movements = false;
+    let mut annexes_seen = false;
+    let mut include_movements_seen = false;
+    let mut index = 8;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--annexes" if !annexes_seen && index + 1 < args.len() => {
+                annexes = Some(Path::new(&args[index + 1]));
+                annexes_seen = true;
+                index += 2;
+            }
+            "--annexes" => {
+                return Err("--annexes needs an annexes CSV path and may appear once".into());
+            }
+            "--incluir-movimientos" if !include_movements_seen => {
+                include_movements = true;
+                include_movements_seen = true;
+                index += 1;
+            }
+            "--incluir-movimientos" => {
+                return Err("--incluir-movimientos may appear only once".into());
+            }
+            option => return Err(format!("unsupported ctbalc01 anexos option {option}").into()),
+        }
+    }
+    contabilidad::ctbalc01::emitir_anexos(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        include_movements,
+        annexes,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| !matches!(index, 11 | 12)) {
@@ -12174,6 +12216,8 @@ fn main() {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {
         emitir_ctdocu30(&args)
+    } else if args.len() >= 3 && args[1] == "ctbalc01" && args[2] == "anexos" {
+        emitir_ctbalc01_anexos(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc01" && args[2] == "detalle" {
         emitir_ctbalc01_detalle(&args)
     } else if (6..=9).contains(&args.len()) && args[1] == "ctbalc01" {
@@ -13256,6 +13300,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc01 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalc01 anexos JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT [--incluir-movimientos] [--annexes ANNEXES.csv]"
         );
         eprintln!(
             "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv [--resultado funcion|naturaleza]]"
