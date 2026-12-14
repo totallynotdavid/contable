@@ -10144,11 +10144,11 @@ formula definitions from `CTLQFC`/`CTLQFD` with journal detail from `CTCOMD`.
 Formula account and subjournal filters accept exact values or an `X` suffix for
 a prefix, as recovered from the SQL formula query.
 
-This remains a partial CTTRI01 port. The output is the sales stage only, not a
-complete monthly declaration. The separate purchase-base command below does
-not yet calculate the purchase coefficient or final tax totals. Rental,
-perception, retention, debt, and custom casilla editing remain unported. Legacy
-Excel output and comparison with populated SQL results also remain open.
+This remains a partial CTTRI01 port. The sales output is only one stage, not a
+complete monthly declaration. The purchase workflow below handles its base,
+coefficient, and total stages. Rental, perception, retention, debt, and custom
+casilla editing remain unported. Legacy Excel output and comparison with
+populated SQL results also remain open.
 
 Calculate the purchase-base stage from SQL exports:
 
@@ -10163,11 +10163,32 @@ column/rate rules, and writes the purchase bases from `pProcesoLiqCompras` in
 the `CTLQID` CSV shape. It also evaluates configured formulas 172, 169, and
 182 against `CTCOMD`.
 
-This is the purchase-base stage, not the final purchase tax calculation. The
-12-month coefficient calculation and coefficient-adjusted totals
-(`pProcesoLiqComprasCoeficienteN` and `pProcesoLiqComprasTotales`) remain
-unported, as do rental, perception, retention, debt, and custom casilla editing.
-Legacy Excel output and comparison with populated SQL results remain open.
+This is the purchase-base stage, not the final purchase tax calculation. Use
+the `liquidar` command below to calculate the coefficient and totals. Rental,
+perception, retention, debt, and custom casilla editing remain unported. Legacy
+Excel output and comparison with populated SQL results remain open.
+
+Calculate the purchase stage, including its rolling coefficient and tax totals:
+
+```sh
+contable cttri01 compras liquidar 202503 CTCOMP.csv CTTABL.csv \
+  CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv ./CTVENT-history \
+  > CTTRI01-purchases.csv
+```
+
+`CTTRI01-sales.csv` must be the same-period output from `ventas calcular`.
+`CTVENT-history` must contain one CSV for each of the previous 11 months, named
+`CTVENT-YYYYMM.csv`; use a header-only CSV when that month has no rows. The
+command recreates the 12 monthly coefficient casillas, rounds the coefficient
+to four decimals, calculates the Table 53/93/56 purchase totals, and applies the
+recovered coefficient formulas for casillas 111, 117, and 178. Requiring each
+month export makes an omitted export an explicit error instead of silently
+treating it as an empty SQL period.
+
+The legacy exercise-to-calendar month mapping and the calculated results have
+not been compared with a populated SQL installation. Rental, perception,
+retention, debt, custom casilla editing, legacy Excel output, and full
+declaration parity remain open.
 
 ## Emit the CTBALC01 balance consultation
 

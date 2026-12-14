@@ -1888,9 +1888,12 @@ document dates, Table 56/93 rates, and configured account/subjournal formulas
 from CSV exports. Its [compras submodule](../src/contabilidad/cttri01/compras.rs)
 maps the monthly `CTCOMP` export to purchase-base casillas, applies the Table 53
 subjournal classification, and evaluates purchase formula casillas against
-`CTCOMD`. The purchase coefficient and coefficient-adjusted total stages,
-rental, perception, retention, debt, full-declaration editing, and legacy Excel
-output remain unported.
+`CTCOMD`. Its `liquidar` workflow reads the current sales workpaper and the
+previous 11 monthly `CTVENT` exports to calculate the rolling coefficient,
+purchase tax casillas, and liquidation total. Exercise-to-calendar period
+mapping and comparison with populated SQL results remain open. Rental,
+perception, retention, debt, full-declaration editing, and legacy Excel output
+remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
