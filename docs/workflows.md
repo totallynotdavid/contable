@@ -11204,6 +11204,12 @@ output with CSV and Typst. With `--balances` and `--tables`, it reads `CTBALH`
 movement accumulators and the `TCOD=CG` include/exclude account prefixes from
 `CTTABL`; monthly mode sums earlier period net movement and selected-month
 debit/credit, while accumulated mode sums both through the selected period.
+That path also emits the synthetic `X`/`RESULTADO` row when its closing result
+is nonzero. It calculates the result from Table 13 (Nature) by default; pass
+`--resultado funcion` to use Table 11. Monthly mode carries the prior month's
+result as the opening balance. Accumulated mode uses a zero opening balance.
+The CSV records this selection in `result_format`, and the Typst heading shows
+it.
 `JOURNAL` and `STATES` may be `-` in this mode. Nonzero `X` title accounts
 receive debit and credit subtotals from matching account-code prefixes; the
 title balance is netted after those amounts are aggregated. CSV marks these as
@@ -11211,9 +11217,11 @@ title balance is netted after those amounts are aggregated. CSV marks these as
 is emitted separately from debit and credit: monthly mode carries prior-period
 net movement into that field (debit positive, credit negative), and accumulated
 mode leaves it at zero. Rows display `+` for chart levels 2 and 3, following
-the recovered `PVNIVEL` expression. Fiscal-period mapping, synthetic
-result rows, exact date and classification rules, populated SQL comparison, and
-printed layout remain open.
+the recovered `PVNIVEL` expression. The current US result calculation is zero,
+so the report emits no nonzero US result row; legacy output comparison remains
+open. Fiscal-period mapping, exact date and
+classification rules, populated SQL comparison, and printed layout remain
+open.
 
 ## Emit the CTMAYO02 Libro Mayor
 

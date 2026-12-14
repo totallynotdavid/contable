@@ -6475,7 +6475,7 @@ fn emitir_ctcobr80(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !(8..=13).contains(&args.len()) {
+    if !(8..=15).contains(&args.len()) {
         return Err("ctbala07 needs journal, accounts, states, month, currency, mode, and optional report flags".into());
     }
     let mode = match args[7].to_str() {
@@ -6483,6 +6483,8 @@ fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Some("acumulado") => contabilidad::ctbala07::Mode::Acumulado,
         _ => return Err("ctbala07 mode must be mensual or acumulado".into()),
     };
+    let mut result_format = String::from("naturaleza");
+    let mut result_format_seen = false;
     let mut include_order_accounts = false;
     let mut include_order_accounts_seen = false;
     let mut balances = None;
@@ -6496,6 +6498,17 @@ fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
                 include_order_accounts = true;
                 include_order_accounts_seen = true;
                 index += 1;
+            }
+            "--resultado" if !result_format_seen && index + 1 < args.len() => {
+                result_format = args[index + 1].to_string_lossy().into_owned();
+                if !matches!(result_format.as_str(), "funcion" | "naturaleza") {
+                    return Err("--resultado must be funcion or naturaleza".into());
+                }
+                result_format_seen = true;
+                index += 2;
+            }
+            "--resultado" => {
+                return Err("--resultado needs funcion or naturaleza and may appear once".into());
             }
             "--balances" if !balances_seen && index + 1 < args.len() => {
                 balances = Some(Path::new(&args[index + 1]));
@@ -6522,6 +6535,9 @@ fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     if balances.is_some() != general_tables.is_some() {
         return Err("CTBALH input requires both --balances and --tables".into());
     }
+    if result_format_seen && balances.is_none() {
+        return Err("--resultado requires both --balances and --tables".into());
+    }
     contabilidad::ctbala07::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -6529,6 +6545,7 @@ fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         &args[5].to_string_lossy(),
         &args[6].to_string_lossy(),
         mode,
+        &result_format,
         include_order_accounts,
         balances,
         general_tables,
@@ -12708,7 +12725,7 @@ fn main() {
         emitir_ctbala08(&args)
     } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbaex08" {
         emitir_ctbaex08(&args)
-    } else if (8..=13).contains(&args.len()) && args[1] == "ctbala07" {
+    } else if (8..=15).contains(&args.len()) && args[1] == "ctbala07" {
         emitir_ctbala07(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
@@ -13192,7 +13209,7 @@ fn main() {
             "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos] [--balances CTBALH.csv]"
         );
         eprintln!(
-            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv]"
+            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv [--resultado funcion|naturaleza]]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"

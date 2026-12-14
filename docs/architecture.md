@@ -2047,9 +2047,15 @@ positive, credit negative) and keep selected-period debit and credit separate;
 accumulated rows sum period movements through the selected cutoff and use a
 zero opening balance. Nonzero `X` title accounts receive debit and credit
 prefix subtotals from matching account rows, with the title balance netted after
-aggregation. Fiscal-period mapping, synthetic result rows, exact classification
-rules, and output layout remain unverified. The report maps chart levels 2 and 3
-to the recovered `+` marker; other levels have no marker.
+aggregation. With the CTBALH input, it calculates the synthetic `X` result row
+from Table 11 (Function) or Table 13 (Nature, the default), using the assigned
+P&L rubrics and their formulas. Monthly mode carries the prior month's result
+as the signed opening balance; accumulated mode starts at zero. The current US
+result calculation is zero, so it emits no nonzero US result row. The selected
+result format is recorded in the CSV and shown in the Typst heading. Legacy
+output comparison, fiscal-period mapping, exact classification rules, and
+output layout remain unverified. The report maps chart levels 2 and 3 to the
+recovered `+` marker; other levels have no marker.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
