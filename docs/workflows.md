@@ -4378,13 +4378,13 @@ statement CSV preserves the opening balance and both totals for this imported
 date range.
 
 Type `CH` requires a numeric document number with at least four digits; the
-importer stores its last four digits for reconciliation. Other types also
-require a document number in the native movement file. References and document
-numbers are limited to 20 characters. ITF consolidation of `CH` rows is
-rejected because the native reconciliation format requires a four-digit
-cheque number. An ITF group that combines charge and credit rows is rejected
-because one native movement cannot represent both sides. The imported rows
-receive sequential item numbers and situation `P`.
+importer stores its last four digits for reconciliation. Other types may have
+a blank document number, matching the recovered SQL bank-import rule.
+References and nonblank document numbers are limited to 20 characters. ITF
+consolidation of `CH` rows is rejected because the native reconciliation
+format requires a four-digit cheque number. An ITF group that combines charge
+and credit rows is rejected because one native movement cannot represent both
+sides. The imported rows receive sequential item numbers and situation `P`.
 The source CSV must start with the columns
 `date,reference,document_type,document_number,charge,credit`. Only optional
 `itf_key` and `consolidate_itf` columns may follow. Flagged rows group by key
@@ -4535,8 +4535,9 @@ selected statement. It validates movement rows against the statement and Table
 15 CSVs before writing output. The output columns are
 `record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount`.
 Each statement has an `ESTADO` row; its `MOVIMIENTO` rows follow in numeric
-item order. Movement `side` comes from Table 15 (`D` or `H`). Initial
-statements without movements still appear with their opening balance.
+item order. Movement `side` comes from Table 15 (`D` or `H`). A blank document
+number is valid for non-cheque types. Initial statements without movements
+still appear with their opening balance.
 
 The statement columns are
 `bank,number,start_date,end_date,balance_date,charges,credits,opening_balance`.
