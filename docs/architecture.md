@@ -860,7 +860,10 @@ assigning behavior to them. Extorned input records remain unsupported. The
 [ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports the recovered
 mass-purchase columns as CSV and checks input shape, row count, voucher keys,
 dates, identifiers, and monetary totals. It does not yet derive or register the
-purchase posting lines. The
+purchase posting lines. [ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports
+the recovered mass-sales columns and checks their row shape, voucher keys,
+dates, identifiers, amount totals, and conversion and reference fields. It does
+not yet expand a sales row into receivable, revenue, and tax journal lines. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and

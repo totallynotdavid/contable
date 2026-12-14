@@ -6537,6 +6537,28 @@ nonzero status.
 This path does not look up company tables or accounts and does not create
 accounting journal entries. It remains a partial CTMOVI61 port.
 
+## Prepare a mass-sales CSV
+
+Export the CSV header, then validate a batch:
+
+```sh
+contable ctmovi62 plantilla > ventas.csv
+contable ctmovi62 validar ventas.csv > validacion-ventas.csv
+```
+
+The CSV follows the 31 sales fields recovered from CTMOVI62. The preflight
+accepts up to 10,000 invoice rows. It checks the header order, duplicate
+subjournal/voucher pairs within the file, invoice and due dates, identity and
+document fields, nonnegative amounts with at most two decimals, the component
+total, conversion type and custom rate, and modified-document references for
+types 07 and 08. The output has one row per input row with `source_row`,
+`subjournal`, `voucher`, `status`, and `errors`. Invalid batches still write
+the full report and exit with a nonzero status.
+
+This preflight does not read company tables or dated exchange rates, check
+existing vouchers, or expand invoices into receivable, revenue, and tax journal
+lines. It remains a partial CTMOVI62 port.
+
 ## Consolidate vouchers from common companies
 
 Create a company manifest with paths relative to the manifest file:

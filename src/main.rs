@@ -7042,6 +7042,7 @@ const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_A
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTPRXM_USAGE: &str = "contable ctprxm validar";
 const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv";
+const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
@@ -8672,6 +8673,10 @@ fn main() {
         contabilidad::ctmovi61::plantilla(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "ctmovi61" && args[2] == "validar" {
         contabilidad::ctmovi61::validar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 3 && args[1] == "ctmovi62" && args[2] == "plantilla" {
+        contabilidad::ctmovi62::plantilla(io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "ctmovi62" && args[2] == "validar" {
+        contabilidad::ctmovi62::validar(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() == 13
         && args[1] == "sunat"
         && args[2] == "cpe"
@@ -13034,6 +13039,7 @@ fn main() {
         eprintln!("       {SUNAT_CPE_USAGE}");
         eprintln!("       {CTPRXM_USAGE}");
         eprintln!("       {CTMOVI61_USAGE}");
+        eprintln!("       {CTMOVI62_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGNMENTS_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGN_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_LIST_ASSIGNMENTS_USAGE}");
