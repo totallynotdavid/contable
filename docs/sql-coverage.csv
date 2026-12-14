@@ -1,6 +1,6 @@
 workflow,form,legacy_title,rust_status,parity_status,known_gaps
 CTMOVI02,frmCTMOVI02,Consulta de Comprobantes,shared,unverified,"SQL field and status parity has not been compared with populated SQL results"
-CTPRXM,frmCTPRXM,Parámetros Consulta SUNAT,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTPRXM,frmCTPRXM,Parámetros Consulta SUNAT,partial,partial,"Token-only CLI validates the environment-configured API client credentials through the existing REST OAuth flow and emits a CSV status without exposing the token. Legacy CTSEGS persistence of SOL username/password, client credentials, and endpoints; audit fields; OAuth helper request parity; and populated SQL comparison remain open"
 CTMOVI61,frmCTMOVI61,Carga Masiva de Compras,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
 CTMOVI62,frmCTMOVI62,Carga Masiva de Ventas,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
 CTTABL01,frmCTTABL01,Mantenimiento de Tablas Generales,partial,partial,"Legacy-named CSV editor lists Table 00 definitions and supports list/lookup/add/modify/delete for a selected general table; add/modify validate the selected TCOD, code width, and description width. SQL field and audit-date/time parity, table-specific validation, and populated SQL comparison remain open"

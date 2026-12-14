@@ -10567,6 +10567,21 @@ metadata.
 
 ## Query SUNAT for an electronic invoice
 
+Validate the environment-configured REST API credentials without sending an
+invoice query:
+
+```sh
+contable ctprxm validar > sunat-credentials.csv
+```
+
+The command requires `CONTAB_SUNAT_CLIENT_ID` and
+`CONTAB_SUNAT_CLIENT_SECRET`. It uses the same optional API and token base URL
+variables as the REST query, validates both HTTPS endpoints, requests a
+short-lived OAuth token, and emits an authorization status without writing the
+token. It does not save credentials. The legacy CTSEGS SOL username/password,
+settings persistence, audit fields, and exact token-helper request remain
+unported or unverified.
+
 Set the SUNAT API credentials in the environment, then query one electronic
 invoice:
 

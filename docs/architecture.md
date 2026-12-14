@@ -2471,4 +2471,7 @@ invoice viewer's OAuth-backed SUNAT REST query and the older SOAP
 from the environment, obtains a short-lived REST token or sends a WS-Security
 username token, and writes SUNAT responses as CSV. Both paths remain partial
 until their service behavior and output are compared with a configured legacy
-installation.
+installation. [ctprxm.rs](../src/contabilidad/ctprxm.rs) exposes the legacy
+API credential check through the same REST token flow and emits a status CSV;
+it does not persist credentials or claim parity with the recovered CTSEGS
+settings form.
