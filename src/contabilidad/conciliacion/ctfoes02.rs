@@ -51,6 +51,7 @@ struct SourceMovement {
     reference: String,
     document_type: String,
     document_number: String,
+    source_document_number: String,
     charge: i128,
     credit: i128,
     itf_key: String,
@@ -65,6 +66,11 @@ impl SourceMovement {
             reference: self.reference.clone(),
             document_type: self.document_type.clone(),
             document_number: self.document_number.clone(),
+            source_document_number: if self.source_document_number != self.document_number {
+                self.source_document_number.clone()
+            } else {
+                String::new()
+            },
             amount: money(if self.credit > 0 {
                 self.credit
             } else {
@@ -586,11 +592,10 @@ fn read_source(
         let side = document_sides.get(document_type_value).ok_or_else(|| {
             format!("row {row_number}: document type {document_type_value} is not in Table 15")
         })?;
-        let document_number_value = normalize_document_number(
-            field(&record, columns.document_number.index).trim(),
-            document_type_value,
-            row_number,
-        )?;
+        let source_document_number =
+            first_20_chars(field(&record, columns.document_number.index).trim());
+        let document_number_value =
+            normalize_document_number(&source_document_number, document_type_value, row_number)?;
         let charge_value =
             parse_amount(field(&record, columns.charge.index), row_number, "charge")?;
         let credit_value =
@@ -647,6 +652,7 @@ fn read_source(
             reference: first_20_chars(field(&record, columns.reference.index).trim()),
             document_type: document_type_value.to_owned(),
             document_number: document_number_value,
+            source_document_number,
             charge: charge_value,
             credit: credit_value,
             itf_key: itf_key_value.to_owned(),
@@ -726,12 +732,14 @@ fn consolidate(
             grouped.row_number = movement.row_number;
             grouped.reference = "CONSOLIDADO ITF".to_owned();
             grouped.document_number = "0".to_owned();
+            grouped.source_document_number = "0".to_owned();
         } else {
             let position = output.len();
             groups.insert(key, position);
             let mut movement = movement;
             movement.reference = "CONSOLIDADO ITF".to_owned();
             movement.document_number = "0".to_owned();
+            movement.source_document_number = "0".to_owned();
             output.push(movement);
         }
     }

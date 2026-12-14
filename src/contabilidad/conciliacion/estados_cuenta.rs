@@ -66,6 +66,7 @@ pub(super) const MOVEMENT_HEADERS: [&str; 9] = [
     "amount",
     "situation",
 ];
+const SOURCE_DOCUMENT_NUMBER_HEADER: &str = "source_document_number";
 const CTESTC_INSERT_HEADERS: [&str; 16] = [
     "EC_CODBAN",
     "EC_NUMEST",
@@ -153,6 +154,7 @@ pub(super) struct ImportedMovement {
     pub(super) reference: String,
     pub(super) document_type: String,
     pub(super) document_number: String,
+    pub(super) source_document_number: String,
     pub(super) amount: String,
 }
 
@@ -175,6 +177,7 @@ struct Movement {
     reference: String,
     document_type: String,
     document_number: String,
+    source_document_number: Option<String>,
     amount: i128,
     situation: String,
 }
@@ -751,13 +754,15 @@ pub(super) fn registrar_importacion_sql(
             input.document_number.as_str(),
             input.amount.as_str(),
         ];
-        let (movement_key, movement, side) = parse_movement(
+        let (movement_key, mut movement, side) = parse_movement(
             fields,
             "P",
             Some(input.row_number),
             &statements,
             &document_sides,
         )?;
+        movement.source_document_number = (!input.source_document_number.is_empty())
+            .then(|| input.source_document_number.clone());
         movements.rows.insert(movement_key, (movement, side));
     }
 
@@ -869,7 +874,12 @@ pub(super) fn proyectar_tablas_sql(
         }
         let reference = movement.reference.trim();
         let document_type = movement.document_type.trim();
-        let document_number = movement.document_number.trim();
+        let document_number = movement
+            .source_document_number
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .unwrap_or(&movement.document_number)
+            .trim();
         ensure_legacy_width(reference, 20, "ED_GLOSA import value")?;
         ensure_legacy_width(document_type, 2, "ED_TIPDOCB")?;
         ensure_legacy_width(document_number, 20, "ED_NUMDOCB")?;
@@ -1115,6 +1125,7 @@ fn parse_movement(
             reference: reference.to_owned(),
             document_type: document_type.to_owned(),
             document_number: document_number.to_owned(),
+            source_document_number: None,
             amount,
             situation,
         },
@@ -1129,10 +1140,18 @@ fn read_movements(
 ) -> Result<ValidatedMovements, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let has_situation = if headers.iter().eq(MOVEMENT_HEADERS) {
-        true
+    let (has_situation, source_document_number) = if headers.iter().eq(MOVEMENT_HEADERS) {
+        (true, None)
+    } else if headers
+        .iter()
+        .take(MOVEMENT_HEADERS.len())
+        .eq(MOVEMENT_HEADERS)
+        && headers.get(MOVEMENT_HEADERS.len()) == Some(SOURCE_DOCUMENT_NUMBER_HEADER)
+        && headers.len() == MOVEMENT_HEADERS.len() + 1
+    {
+        (true, Some(MOVEMENT_HEADERS.len()))
     } else if headers.iter().eq(LEGACY_MOVEMENT_HEADERS) {
-        false
+        (false, None)
     } else {
         return Err(format!(
             "statement movement columns must be {} or {}",
@@ -1147,7 +1166,13 @@ fn read_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        let expected_fields = if has_situation { 9 } else { 8 };
+        let expected_fields = if source_document_number.is_some() {
+            10
+        } else if has_situation {
+            9
+        } else {
+            8
+        };
         if row.len() != expected_fields {
             return Err(
                 format!("row {row_number}: expected {expected_fields} movement fields").into(),
@@ -1164,13 +1189,16 @@ fn read_movements(
             row.get(7).unwrap_or_default(),
         ];
         let situation = if has_situation { &row[8] } else { "P" };
-        let (key, movement, side) = parse_movement(
+        let (key, mut movement, side) = parse_movement(
             fields,
             situation,
             Some(row_number),
             statements,
             document_sides,
         )?;
+        movement.source_document_number = source_document_number
+            .map(|column| row[column].trim().to_owned())
+            .filter(|value| !value.is_empty());
         if rows.contains_key(&key) {
             return Err(format!("row {row_number}: duplicate movement item {}", key.2).into());
         }
@@ -1217,9 +1245,20 @@ fn write_movements(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(MOVEMENT_HEADERS)?;
+    let include_source_document_number = movements
+        .values()
+        .any(|(movement, _)| movement.source_document_number.is_some());
+    if include_source_document_number {
+        writer.write_record(
+            MOVEMENT_HEADERS
+                .into_iter()
+                .chain([SOURCE_DOCUMENT_NUMBER_HEADER]),
+        )?;
+    } else {
+        writer.write_record(MOVEMENT_HEADERS)?;
+    }
     for (_, (movement, _)) in movements {
-        writer.write_record([
+        let fields = [
             movement.bank.as_str(),
             movement.statement.as_str(),
             movement.item.as_str(),
@@ -1229,7 +1268,16 @@ fn write_movements(
             movement.document_number.as_str(),
             &money(movement.amount),
             movement.situation.as_str(),
-        ])?;
+        ];
+        if include_source_document_number {
+            writer.write_record(
+                fields
+                    .into_iter()
+                    .chain([movement.source_document_number.as_deref().unwrap_or("")]),
+            )?;
+        } else {
+            writer.write_record(fields)?;
+        }
     }
     writer.flush()?;
     Ok(())
@@ -1305,7 +1353,11 @@ pub fn modificar_movimiento(
         )
         .into());
     }
-    let situation = movements.rows[&key].0.situation.as_str();
+    let previous = &movements.rows[&key].0;
+    let situation = previous.situation.clone();
+    let preserve_source_document_number = previous.document_type == input.document_type
+        && previous.document_number == input.document_number;
+    let source_document_number = previous.source_document_number.clone();
     let fields = [
         input.bank.as_str(),
         input.statement.as_str(),
@@ -1316,8 +1368,11 @@ pub fn modificar_movimiento(
         input.document_number.as_str(),
         input.amount.as_str(),
     ];
-    let (updated_key, movement, side) =
-        parse_movement(fields, situation, None, &statements, &document_sides)?;
+    let (updated_key, mut movement, side) =
+        parse_movement(fields, &situation, None, &statements, &document_sides)?;
+    if preserve_source_document_number {
+        movement.source_document_number = source_document_number;
+    }
     movements.rows.insert(updated_key, (movement, side));
     write_movements(&movements.rows, out)
 }
