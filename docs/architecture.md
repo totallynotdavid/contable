@@ -1796,6 +1796,12 @@ finalized vouchers, maps the selected Table 04 sales line to Table 05 cost
 centers, and writes the period, currency, account format, and movement totals
 to CSV. Its Typst report
 [ctgyp13.typ](../reports/ctgyp13.typ) renders each center's account movements.
+The SQL menu path [ctgyp70.rs](../src/contabilidad/ctgyp70.rs) accepts a month
+range and cost-center code range, then emits monthly or range-accumulated
+account movements using the shared P&L workpaper. It supports standard and
+alternate function or nature formats and two account/center sort orders. The
+legacy title-of-center grouping and exact calculation and print rules remain
+unverified in [ctgyp70.typ](../reports/ctgyp70.typ).
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its
