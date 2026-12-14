@@ -2047,6 +2047,14 @@ credit, and closing balance. [The annex Typst report](../reports/ctbalc01-anexos
 renders those rows. It uses the normalized journal date; the recovered query's
 period prefix and level-specific accumulators remain unresolved. The deeper
 voucher views remain open.
+[ctbalc13.rs](../src/contabilidad/ctbalc13.rs) emits the selected-month
+voucher detail for one level-2 account and annex, including the
+legacy debit/credit split, document fields, cost center, area, glosa, reference
+annex, and monthly total. Its Typst report replaces the old spreadsheet output.
+The source query filters on `DFECCOM2`; its mapping to the normalized journal
+date, SQL collation, and populated result comparison remain unverified. The
+level-3 CTBALC18 route, P&L routes, and later CTBALC14/16 drill-through remain
+open.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and

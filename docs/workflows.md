@@ -11199,9 +11199,11 @@ CSV always retains the corresponding codes. The command follows the recovered
 CTBALC12 account detail query, which filters nonzero selected-currency amounts
 and has no voucher-state predicate. It supports balance level 1. The annex
 summary below covers the first level for balance-level 2 and 3 accounts;
-interactive double-click behavior and the subsequent CTBALC13/18 voucher views
-remain unimplemented. The `date` to legacy `DFECCOM2` mapping, SQL collation,
-and exact printed layout remain unverified.
+interactive double-click behavior and the later CTBALC14/16/18 drill-through
+remain unimplemented. The level-2 CTBALC13 voucher detail has a separate
+CSV/Typst command below.
+The `date` to legacy `DFECCOM2` mapping, SQL collation, and exact printed
+layout remain unverified.
 
 For a level-2 or level-3 posting account, export its annex balances with:
 
@@ -11221,8 +11223,36 @@ way. The recovered `pDetCta` code selects prior and current periods from a
 voucher-number prefix and level-specific accumulator fields. This command uses
 the normalized `date` field because those legacy fields are not represented in
 the portable journal. Its period mapping and calculated balances remain
-unverified. The subsequent voucher-detail forms, CTBALC13 and CTBALC18, remain
-unimplemented.
+unverified. The following CTBALC13 command adds the selected level-2 annex's
+monthly voucher detail; level-3 CTBALC18 and later CTBALC14/16 drill-through
+remain unimplemented.
+
+## Emit the CTBALC13 annex voucher detail
+
+For one level-2 posting account and annex, export the selected month's voucher
+lines with:
+
+```sh
+contable ctbalc13 detalle journal.csv accounts.csv 2025-03 MN 121001 03 00042 \
+  --annexes annexes.csv --tables general-tables.csv > ctbalc13.csv
+typst compile --input data=ctbalc13.csv reports/ctbalc13.typ ctbalc13.pdf
+```
+
+The CSV retains the account and annex codes, subjournal, voucher, posting date,
+cost center, selected-currency debit and credit, document dates, area, glosa,
+and reference annex. The optional annex and general-table catalogs add names
+for the annex, Table 05 cost centers, and Table 26 areas. The report displays a
+raw code when its optional name is unavailable. A final total row contains the
+selected month's debit and credit sums. The level-2 generic annex uses blank
+type and code; pass `'' ''` for those two CLI arguments.
+
+This command follows the `sTrp=01` branch of recovered
+`frmCTBALC13_Load`: it selects the exact account and annex, uses the selected
+currency amount, excludes zero selected-currency rows, and has no
+voucher-state predicate. The portable journal's `date` substitutes for the
+legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
+unverified. The level-3 CTBALC18 route, P&L `sTrp=02/03` routes, and the
+subsequent CTBALC14/16 drill-through remain open.
 
 ## Emit the CTBALA07 sums-and-balances report
 
