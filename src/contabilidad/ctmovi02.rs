@@ -362,6 +362,40 @@ pub fn adjuntos_utfrec_extraer(
     utfrec::extraer(catalog, kind, subjournal, voucher, number, output, out)
 }
 
+pub fn adjuntos_utfrec_agregar(
+    cartera: &Path,
+    utfrec: &Path,
+    timav: &Path,
+    kind: &str,
+    subjournal: &str,
+    voucher: &str,
+    year: &str,
+    user: &str,
+    name: &str,
+    source: &Path,
+    created_at: &str,
+    utfrec_output: &Path,
+    timav_output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    utfrec::agregar(
+        cartera,
+        utfrec,
+        timav,
+        kind,
+        subjournal,
+        voucher,
+        year,
+        user,
+        name,
+        source,
+        created_at,
+        utfrec_output,
+        timav_output,
+        out,
+    )
+}
+
 pub fn adjuntos_utfrec_eliminar(
     catalog: &Path,
     kind: &str,

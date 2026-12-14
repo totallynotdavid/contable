@@ -50,9 +50,9 @@ in `comprobantes.rs`. Its `estado` command applies the SQL screen's all,
 pending, or finalized status selection. Its `documentos` command joins
 normalized CPCARX and optional UTFREC CSV projections to show document
 references, XML/PDF metadata, and attachment bytes. It preserves the recovered
-SQL join multiplicity for multiple XML/PDF rows. Its `adjuntos extraer` and
-`adjuntos eliminar` commands export BLOB bytes and stage a copy-on-write
-UTFREC CSV edit by the recovered attachment key. The other `adjuntos` commands
+SQL join multiplicity for multiple XML/PDF rows. Its `adjuntos agregar-utfrec`,
+`extraer`, and `eliminar` commands stage copy-on-write UTFREC/UTIMAV CSV edits
+from the recovered attachment records. The other `adjuntos` commands
 operate on a separate portable filesystem catalog to list paths, copy a PDF
 into the process directory, or remove one while writing an updated catalog.
 Its `detalle` command selects one voucher and validates
