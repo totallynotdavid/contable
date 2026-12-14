@@ -138,8 +138,9 @@ correction entries to the shared implementation.
 bank CSV into that model after checking its bank account number, Table 15
 document type and movement side. It creates the statement header and movement
 rows as separate CSV outputs, including the opening balance and source totals.
-Native Excel parsing, source running-balance display, full CTESTC/CTESTD field
-mapping and the legacy inconsistency workbook remain unported.
+Its validator reports all supported row issues to CSV for Typst output. Native
+Excel parsing, source running-balance display, full CTESTC/CTESTD field mapping,
+and exact legacy inconsistency report coordinates remain unported.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the

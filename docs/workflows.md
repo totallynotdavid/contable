@@ -4347,6 +4347,24 @@ contable ctfoes02 importar bank-accounts.csv document-types.csv \
   bank-source.csv statements-imported.csv statement-movements-imported.csv
 ```
 
+Collect source errors before creating the statement and movement files:
+
+```sh
+contable ctfoes02 validar bank-accounts.csv document-types.csv \
+  011 001234 bank-source.csv > bank-issues.csv
+
+typst compile --root . --input data=../bank-issues.csv \
+  reports/ctfoes02-inconsistencias.typ bank-issues.pdf
+```
+
+The validator accumulates account-number mismatch, invalid date, missing or
+unregistered document type, missing document number, invalid amount sides,
+and ITF consolidation errors. ITF checks use the default consolidation mode;
+pass `--sin-consolidar-itf` to validate rows as separate movements. Its CSV
+identifies the normalized input column and row. The legacy report uses Excel
+cell coordinates; the CSV report uses portable column names instead. A
+header-only issue CSV means no supported import errors were found.
+
 The command creates a new statement header and its movement rows. The selected
 six-digit statement number must be at least `000100` and must not already exist
 for the bank. It compares the supplied source account number with the selected
@@ -4382,7 +4400,7 @@ balance.
 This command replaces statement-header and movement-row creation with a
 CSV-native flow. It does not parse Excel files or SQL `CTFESC`/`CTFESD` model
 rows. Full field mapping, the source running-balance display, and the Excel
-inconsistency report remain open. See
+cell-coordinate mapping and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
