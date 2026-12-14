@@ -7046,7 +7046,7 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
-const CTFOES02_USAGE: &str = "contable ctfoes02 validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv";
+const CTFOES02_USAGE: &str = "contable ctfoes02 validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
 const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
@@ -7363,6 +7363,35 @@ fn ejecutar_ctcone05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     movimientos_estado_cuenta(&rewritten)
 }
 
+fn opciones_ctfoes02(
+    args: &[std::ffi::OsString],
+    start: usize,
+) -> Result<(Option<PathBuf>, bool), &'static str> {
+    let mut column_map = None;
+    let mut consolidate_itf = true;
+    let mut seen_consolidation = false;
+    let mut index = start;
+    while index < args.len() {
+        match args[index].to_str() {
+            Some("--sin-consolidar-itf") if !seen_consolidation => {
+                consolidate_itf = false;
+                seen_consolidation = true;
+                index += 1;
+            }
+            Some("--column-map") if column_map.is_none() && index + 1 < args.len() => {
+                let path = &args[index + 1];
+                if path.to_string_lossy().starts_with("--") {
+                    return Err(CTFOES02_USAGE);
+                }
+                column_map = Some(PathBuf::from(path));
+                index += 2;
+            }
+            _ => return Err(CTFOES02_USAGE),
+        }
+    }
+    Ok((column_map, consolidate_itf))
+}
+
 fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.get(2).and_then(|arg| arg.to_str()) == Some("proyectar-sql") {
         if args.len() != 13 {
@@ -7382,34 +7411,28 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         );
     }
     if args.get(2).and_then(|arg| arg.to_str()) == Some("validar") {
-        if !matches!(args.len(), 8 | 9) {
+        if !(8..=11).contains(&args.len()) {
             return Err(CTFOES02_USAGE.into());
         }
-        let consolidate_itf = match args.get(8).and_then(|arg| arg.to_str()) {
-            None => true,
-            Some("--sin-consolidar-itf") => false,
-            Some(_) => return Err(CTFOES02_USAGE.into()),
-        };
+        let (column_map, consolidate_itf) =
+            opciones_ctfoes02(args, 8).map_err(|_| CTFOES02_USAGE)?;
         return contabilidad::conciliacion::ctfoes02::validar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
             Path::new(&args[7]),
+            column_map.as_deref(),
             consolidate_itf,
             io::stdout().lock(),
         );
     }
-    if !matches!(args.len(), 14 | 15)
+    if !(14..=17).contains(&args.len())
         || args.get(2).and_then(|arg| arg.to_str()) != Some("importar")
     {
         return Err(CTFOES02_USAGE.into());
     }
-    let consolidate_itf = match args.get(14).and_then(|arg| arg.to_str()) {
-        None => true,
-        Some("--sin-consolidar-itf") => false,
-        Some(_) => return Err(CTFOES02_USAGE.into()),
-    };
+    let (column_map, consolidate_itf) = opciones_ctfoes02(args, 14).map_err(|_| CTFOES02_USAGE)?;
     contabilidad::conciliacion::ctfoes02::importar(
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -7420,6 +7443,7 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         &args[9].to_string_lossy(),
         &args[10].to_string_lossy(),
         Path::new(&args[11]),
+        column_map.as_deref(),
         Path::new(&args[12]),
         Path::new(&args[13]),
         consolidate_itf,
