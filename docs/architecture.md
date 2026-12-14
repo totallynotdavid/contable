@@ -1878,6 +1878,11 @@ annex, cost-center, and income-type grouping, and applies the recovered date,
 account, annex, reference-annex, area, and income-format filters. The query
 does not filter voucher status; the workpaper carries status for review. Its
 SQL-to-CSV field mapping and printed grouping layout remain partial.
+[cttri01.rs](../src/contabilidad/cttri01.rs) lists the SQL distribution's
+monthly tax periods, identifies months missing from an exported `CTLQIC.csv`,
+and closes one registered period while preserving the table's SQL columns. It
+resolves creator and closer aliases through an optional `UT0030.csv` export.
+Tax calculations, casilla editing, and legacy Excel output remain unported.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
