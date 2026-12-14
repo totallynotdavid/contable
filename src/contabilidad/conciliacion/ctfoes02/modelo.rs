@@ -276,6 +276,15 @@ fn load_conditions(
     format: &str,
     fields: &[FieldRule],
 ) -> Result<BTreeMap<String, Vec<ConditionRule>>> {
+    let conditional_sequences = fields
+        .iter()
+        .filter(|field| field.conditional)
+        .map(|field| field.sequence.as_str())
+        .collect::<HashSet<_>>();
+    if conditional_sequences.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let code = super::column(&headers, "FD_CCODIGO")?;
@@ -291,11 +300,6 @@ fn load_conditions(
     let consolidate = super::column(&headers, "FD_CCONSOL")?;
     let second_column = headers.iter().position(|name| name == "FD_CCOLVAL");
     let second_text = headers.iter().position(|name| name == "FD_CPALAB2");
-    let conditional_sequences = fields
-        .iter()
-        .filter(|field| field.conditional)
-        .map(|field| field.sequence.as_str())
-        .collect::<HashSet<_>>();
     let mut conditions = BTreeMap::<String, Vec<(String, ConditionRule)>>::new();
     let mut has_matching_condition = false;
 
