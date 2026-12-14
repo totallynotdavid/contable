@@ -4332,9 +4332,13 @@ contable ctfoes02 importar bank-accounts.csv document-types.csv \
 The command requires an existing statement header. It compares the supplied
 source account number with the selected bank-account row, checks each date and
 Table 15 document type, and maps a charge to bank credit or a credit to bank
-debit. Exactly one amount side must be positive. Type `CH` requires a document
-number. References and document numbers are limited to 20 characters. The
-appended rows receive sequential item numbers and situation `P`.
+debit. Exactly one amount side must be positive. Type `CH` requires a numeric
+document number with at least four digits; the importer stores its last four
+digits for reconciliation. Other types also require a document number in the
+native movement file. References and document numbers are limited to 20
+characters. ITF consolidation of `CH` rows is rejected because the native
+reconciliation format requires a four-digit cheque number. The appended rows
+receive sequential item numbers and situation `P`.
 The source CSV must start with the columns
 `date,reference,document_type,document_number,charge,credit`. Only optional
 `itf_key` and `consolidate_itf` columns may follow. Flagged rows group by key
@@ -4495,8 +4499,7 @@ The statement columns are
 Movement item numbers are positive and unique within a statement. Movement
 dates must fall inside the statement period. Only Table 15 types `EN`, `CH`,
 `NA`, `ND`, `XA`, and `XC` are accepted. `D` types add to credits and `H`
-types add to charges. Cheque document numbers must contain 1 to 20 digits. The
-importer accepts the full number from a bank export.
+types add to charges. Cheque document numbers contain their last four digits.
 Amounts must be positive with at most two decimal places. The check report
 shows stored opening balances, header totals, movement totals and differences.
 It exits with status 1 when a monthly total differs and status 2 for invalid

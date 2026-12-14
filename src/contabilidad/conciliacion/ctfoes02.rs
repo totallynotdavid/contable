@@ -147,12 +147,11 @@ fn read_source(
         let side = document_sides.get(document_type_value).ok_or_else(|| {
             format!("row {row_number}: document type {document_type_value} is not in Table 15")
         })?;
-        let document_number_value = field(&record, document_number).trim();
-        if document_type_value == "CH" && document_number_value.is_empty() {
-            return Err(
-                format!("row {row_number}: document number is required for type CH").into(),
-            );
-        }
+        let document_number_value = normalize_document_number(
+            field(&record, document_number).trim(),
+            document_type_value,
+            row_number,
+        )?;
         let charge_value = parse_amount(field(&record, charge), row_number, "charge")?;
         let credit_value = parse_amount(field(&record, credit), row_number, "credit")?;
         if (charge_value == 0) == (credit_value == 0) {
@@ -178,6 +177,12 @@ fn read_source(
                 );
             }
         };
+        if consolidate_itf && consolidate_value && document_type_value == "CH" {
+            return Err(format!(
+                "row {row_number}: ITF consolidation of cheque rows is not supported"
+            )
+            .into());
+        }
         let itf_key_value = itf_key.map_or("", |column| field(&record, column).trim());
         if consolidate_itf && consolidate_value && itf_key.is_none() {
             return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
@@ -188,7 +193,7 @@ fn read_source(
             date: date_value.to_owned(),
             reference: first_20_chars(field(&record, reference).trim()),
             document_type: document_type_value.to_owned(),
-            document_number: first_20_chars(document_number_value),
+            document_number: document_number_value,
             charge: charge_value,
             credit: credit_value,
             itf_key: itf_key_value.to_owned(),
@@ -207,6 +212,27 @@ fn field(record: &csv::StringRecord, index: usize) -> &str {
 
 fn first_20_chars(value: &str) -> String {
     value.chars().take(20).collect()
+}
+
+fn normalize_document_number(
+    value: &str,
+    document_type: &str,
+    row_number: usize,
+) -> Result<String, Box<dyn Error>> {
+    let value = first_20_chars(value);
+    if value.is_empty() {
+        return Err(format!("row {row_number}: document number is required").into());
+    }
+    if document_type != "CH" {
+        return Ok(value);
+    }
+    if value.len() < 4 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!(
+            "row {row_number}: cheque document number must contain at least four digits"
+        )
+        .into());
+    }
+    Ok(value[value.len() - 4..].to_owned())
 }
 
 fn parse_amount(value: &str, row: usize, name: &str) -> Result<i128, Box<dyn Error>> {
