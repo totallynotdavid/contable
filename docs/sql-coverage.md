@@ -15,7 +15,8 @@ comparison, and exact output parity remain open.
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
-commands. Separately, CTBALC13 has a SQL-specific annex-detail command.
+commands. Separately, CTBALC13 and CTBALC18 have SQL-specific annex-detail
+commands.
 That is 100% by module presence only. These workflows remain partial, CTMOVI02
 SQL parity is unverified, and no populated SQL result has been compared. Module
 presence is not behavioral parity.
