@@ -7329,8 +7329,9 @@ means SQL `NULL`, while `0x` means an empty binary value. The output adds the
 XML/PDF presence flags, hex contents, and the `UTFREC` type and number fields.
 It joins XML and PDF records by voucher, as the recovered query does. When a
 voucher has multiple XML or PDF records, it emits their join combinations for
-each document reference. The SQL query orders only by voucher; the CSV retains
-input order for otherwise unordered attachment rows. `CORIG` comes from
+each document reference. The SQL query orders by subjournal and voucher, so the
+CSV uses that order and retains input order for otherwise unordered attachment
+rows. `CORIG` comes from
 `legacy_corig` in the journal and defaults to `CC` when that field is absent or
 blank.
 
