@@ -10506,6 +10506,7 @@ generated casillas as a paired CSV update:
 ```sh
 contable cttri01 periodos plantilla > CTLQIC.csv
 contable cttri01 declaracion plantilla > CTLQID.csv
+contable cttri01 declaracion overrides plantilla > CTTRI01-overrides.csv
 contable cttri01 declaracion guardar 202503 R1 USER1 \
   2025-04-18T16:30:00 CTLQIC.csv CTLQID.csv ./CTTRI01-202503 \
   CTTRI01-sales.csv CTTRI01-purchases.csv \
@@ -10535,9 +10536,15 @@ fields. When the formula paths are omitted, formula tables are not included in
 the output directory.
 
 The six workpapers must all use the selected period. The command rejects
-duplicate casilla codes across those files. An optional overrides CSV uses
-`LQ_DCODRUB,LQ_DIMPMN` and changes amounts for casillas already present in the
-generated workpapers; it cannot add a new casilla.
+duplicate casilla codes across those files. The optional overrides template
+contains `LQ_DCODRUB,LQ_DIMPMN,LQ_DESCRIP,LQ_DCOBSER`. Set only the code and
+amount to change an existing casilla. To add a code absent from all six
+workpapers, also provide a nonempty description; the observation is optional.
+The code must be numeric and fit six characters. The description and
+observation must fit the CTLQID fields of 250 and 100 bytes. Duplicate codes
+are rejected. Adding a custom code through this CSV is new behavior; the
+recovered legacy form does not establish whether users can add arbitrary
+casillas.
 
 The generated table files replace the selected period's rows and preserve other
 periods from both inputs. The new `CTLQIC` row has `LQ_CFLAG=N`, the selected
@@ -10549,10 +10556,10 @@ to overwrite an existing directory. It does not connect to or update SQL
 Server.
 
 This saves casillas produced by the six current stages and optional value
-overrides, and can persist CSV-edited `CTLQFC`/`CTLQFD` formula definitions.
-New custom casillas, the interactive formula editor, and comparison with a
-populated SQL result remain open. Treat the files as a partial replacement
-until those paths are ported and compared.
+overrides or custom CSV casillas, and can persist CSV-edited `CTLQFC`/`CTLQFD`
+formula definitions. The interactive formula editor, legacy custom-casilla
+behavior, and comparison with a populated SQL result remain open. Treat the
+files as a partial replacement until those paths are compared.
 
 ## Save the CTTRI01 company regime
 

@@ -1936,11 +1936,13 @@ combines monthly stage casillas with prior `CTLQID` values and the shared
 `CTLQFC`/`CTLQFD` journal-formula evaluator to calculate debt casillas and
 Casilla 905. Its [declaracion submodule](../src/contabilidad/cttri01/declaracion.rs)
 combines the six monthly workpapers, applies optional value overrides to
-generated casillas, and writes replacement `CTLQIC` and `CTLQID` CSVs into a
-new directory. When given current and edited formula-table CSVs, it also
-replaces matching `CTLQFC` header rows and the `CTLQFD` detail groups present
-in the draft. This stages table updates as CSV and does not update SQL Server.
-The interactive formula editor and legacy Excel output remain unported.
+generated casillas or adds custom casillas from an override CSV, and writes
+replacement `CTLQIC` and `CTLQID` CSVs into a new directory. Custom casilla
+addition is a CSV-native extension; arbitrary-code entry in the legacy form is
+unverified. When given current and edited formula-table CSVs, it also replaces
+matching `CTLQFC` header rows and the `CTLQFD` detail groups present in the
+draft. This stages table updates as CSV and does not update SQL Server. The
+interactive formula editor and legacy Excel output remain unported.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.
