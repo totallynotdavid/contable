@@ -157,14 +157,18 @@ CSV columns without Excel, optional 1-based character slices, and the recovered
 legacy text and number extraction rules. It applies the recovered absolute
 amount transform and preserves a mapped source running balance for review. Its
 validator reports all supported row issues to CSV for Typst output.
+`extraer-parametros` reads the fixed account and opening-balance cells from a
+selected C block in a normalized CTFESC CSV model. Detail-block mappings,
+conditional CTFESD rules, and formula-driven running-balance extraction remain
+partial.
 Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
 routine. The normalized inputs do not retain audit user/date values, so the
 command requires those explicitly. Native Excel parsing, conditional
-CTFESC/CTFESD rules, template-specific transformations, CTFESC-driven balance
-extraction, legacy source-balance display, complete physical CTESTC schema,
-runtime field encoding, populated SQL comparison, and exact legacy
-inconsistency report coordinates remain unported.
+CTFESC/CTFESD rules, template-specific detail transformations, legacy
+source-balance display, complete physical CTESTC schema, runtime field
+encoding, populated SQL comparison, and exact legacy inconsistency report
+coordinates remain unported.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the

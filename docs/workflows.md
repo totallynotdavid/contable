@@ -4435,8 +4435,28 @@ they collect from a digit through the next ASCII or nonbreaking space and return
 either the collected characters or the remaining text. Its outer loop stops at
 the penultimate character, so an otherwise unconsumed final character is
 dropped. Different slices or transforms may use the same source column.
-Conditional `CTFESC`/`CTFESD` rules and template-specific transformations
-remain unsupported.
+Extract the fixed account and opening balance from the model's C block:
+
+```sh
+contable ctfoes02 extraer-parametros bank-workbook.csv CTFESC.csv BANK01 \
+  > bank-parameters.csv
+```
+
+`CTFESC.csv` must include its legacy `FC_CCODIGO`, `FC_CBLOQUE`,
+`FC_CSECUEN`, `FC_CNROFIL`, `FC_CNROCOL`, `FC_CPOSINI`, and `FC_CPOSFIN`
+columns. The workbook CSV keeps worksheet columns in their original order;
+its header row represents Excel row 1, and CSV data rows keep their Excel row
+numbers. `FC_CNROCOL` accepts an Excel column name such as `A` or `AA`, or a
+1-based numeric column. The command reads only `FC_CBLOQUE=C`: sequence `01`
+without a position range extracts the account number with the legacy number
+routine, sequence `02` extracts the opening balance, and other configured
+sequences use the configured cell slice for the account number. The output
+contains `source_account_number` and `opening_balance`; pass those values to
+`ctfoes02 importar`.
+
+This projects the fixed C block only. It does not apply D block movement rules,
+CTFESD conditions, or running-balance formulas. Those remain open, and output
+parity is partial.
 
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
@@ -4476,12 +4496,13 @@ insert values, not a direct SQL Server or DBF writer. The complete physical
 `CTESTC` schema, database field encoding, runtime date/user formatting, Excel
 parsing, and populated SQL comparison remain open.
 
-The CSV import flow does not parse Excel files or SQL `CTFESC`/`CTFESD` model
-rows. Its column map supports header matching, direct character slices, and
-the recovered legacy text and number extraction routines; it does not apply
-conditional model rules or template-specific transformations. Native Excel
-parsing, CTFESC formula-driven balance extraction, legacy report display, Excel
-cell-coordinate mapping, and exact legacy report layout remain open. See
+The `importar` flow does not parse Excel workbooks. `extraer-parametros` reads
+worksheet CSV and CTFESC CSV for the fixed C-block fields. The import column map
+supports header matching, direct character slices, and the recovered legacy
+text and number extraction routines; it does not apply conditional model rules
+or template-specific transformations. Native Excel parsing, D-block cell
+mapping, CTFESD conditions, running-balance formulas, legacy report display,
+and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
