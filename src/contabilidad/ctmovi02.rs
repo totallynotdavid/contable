@@ -4,6 +4,7 @@ use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 use crate::vouchers::{column, journal_row_is_deleted};
 
 mod adjuntos;
+mod utfrec;
 
 struct ReferenciaDocumento {
     tipo_anexo: String,
@@ -49,7 +50,7 @@ pub fn consultar_documentos(
     selection: &str,
     document_type_filter: Option<&str>,
     document_number_contains: Option<&str>,
-    attachment_catalog: Option<&Path>,
+    utfrec_catalog: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let wanted_status = match selection {
@@ -112,10 +113,11 @@ pub fn consultar_documentos(
                 numero_documento: row[document_number].trim().to_owned(),
             });
     }
-    let attachments_by_voucher = attachment_catalog
-        .map(adjuntos::index)
+    let attachments_by_voucher = utfrec_catalog
+        .map(utfrec::index)
         .transpose()?
         .unwrap_or_default();
+    let origins_by_voucher = legacy_origins(journal)?;
 
     let mut writer = csv::Writer::from_writer(out);
     let mut output_headers = summary_headers
@@ -124,8 +126,21 @@ pub fn consultar_documentos(
         .collect::<Vec<_>>();
     output_headers
         .extend(["annex_type", "annex", "document_type", "document_number"].map(str::to_owned));
-    if attachment_catalog.is_some() {
-        output_headers.extend(["CP_FLGXML", "CP_FLGPDF", "CP_CXML", "CP_CPDF"].map(str::to_owned));
+    if utfrec_catalog.is_some() {
+        output_headers.extend(
+            [
+                "CP_FLGXML",
+                "CP_FLGPDF",
+                "CP_BXML_HEX",
+                "CP_BPDF_HEX",
+                "CORIG",
+                "CIMATDOXML",
+                "CIMANDOXML",
+                "CIMATDOPDF",
+                "CIMANDOPDF",
+            ]
+            .map(str::to_owned),
+        );
     }
     output_headers.push("parity".to_owned());
     writer.write_record(output_headers)?;
@@ -138,35 +153,55 @@ pub fn consultar_documentos(
         let no_filters = document_type_filter.is_none() && document_number_contains.is_none();
         let empty = Vec::new();
         let references = documents_by_voucher.get(&key).unwrap_or(&empty);
-        let attachment = attachments_by_voucher.get(&key);
-        if references.is_empty() && no_filters {
-            write_document_row(
-                &mut writer,
-                &row,
-                None,
-                attachment,
-                attachment_catalog.is_some(),
-            )?;
+        let matched_references = references
+            .iter()
+            .filter(|reference| {
+                !document_type_filter
+                    .is_some_and(|wanted| !reference.tipo_documento.eq_ignore_ascii_case(wanted))
+                    && !document_number_contains.is_some_and(|wanted| {
+                        !reference
+                            .numero_documento
+                            .to_ascii_lowercase()
+                            .contains(&wanted.to_ascii_lowercase())
+                    })
+            })
+            .collect::<Vec<_>>();
+        let include_blank_reference = references.is_empty() && no_filters;
+        if matched_references.is_empty() && !include_blank_reference {
+            continue;
         }
-        for reference in references {
-            if document_type_filter
-                .is_some_and(|wanted| !reference.tipo_documento.eq_ignore_ascii_case(wanted))
-                || document_number_contains.is_some_and(|wanted| {
-                    !reference
-                        .numero_documento
-                        .to_ascii_lowercase()
-                        .contains(&wanted.to_ascii_lowercase())
-                })
-            {
-                continue;
+        let selected_references = if include_blank_reference {
+            vec![None]
+        } else {
+            matched_references.into_iter().map(Some).collect()
+        };
+        let legacy_origin = origins_by_voucher
+            .get(&key)
+            .map(String::as_str)
+            .unwrap_or("CC");
+        for reference in selected_references {
+            let attachment_pair = reference.and_then(|_| attachments_by_voucher.get(&key));
+            let xml_rows = attachment_pair
+                .map(|attachments| attachments.xml.iter().map(Some).collect::<Vec<_>>())
+                .filter(|rows| !rows.is_empty())
+                .unwrap_or_else(|| vec![None]);
+            let pdf_rows = attachment_pair
+                .map(|attachments| attachments.pdf.iter().map(Some).collect::<Vec<_>>())
+                .filter(|rows| !rows.is_empty())
+                .unwrap_or_else(|| vec![None]);
+            for xml in &xml_rows {
+                for pdf in &pdf_rows {
+                    write_document_row(
+                        &mut writer,
+                        &row,
+                        reference,
+                        *xml,
+                        *pdf,
+                        legacy_origin,
+                        utfrec_catalog.is_some(),
+                    )?;
+                }
             }
-            write_document_row(
-                &mut writer,
-                &row,
-                Some(reference),
-                attachment,
-                attachment_catalog.is_some(),
-            )?;
         }
     }
     writer.flush()?;
@@ -177,8 +212,10 @@ fn write_document_row(
     writer: &mut csv::Writer<impl Write>,
     summary: &csv::StringRecord,
     reference: Option<&ReferenciaDocumento>,
-    attachment: Option<&adjuntos::Adjunto>,
-    include_attachment_fields: bool,
+    xml: Option<&utfrec::Adjunto>,
+    pdf: Option<&utfrec::Adjunto>,
+    legacy_origin: &str,
+    include_utfrec_fields: bool,
 ) -> Result<(), Box<dyn Error>> {
     let (annex_type, annex, document_type, document_number) =
         reference.map_or(("", "", "", ""), |reference| {
@@ -193,16 +230,75 @@ fn write_document_row(
     for field in [annex_type, annex, document_type, document_number] {
         output.push_field(field);
     }
-    if include_attachment_fields {
-        let attachment = attachment.cloned().unwrap_or_default();
-        output.push_field(if attachment.xml.is_empty() { "" } else { "XML" });
-        output.push_field(if attachment.pdf.is_empty() { "" } else { "PDF" });
-        output.push_field(&attachment.xml);
-        output.push_field(&attachment.pdf);
+    if include_utfrec_fields {
+        output.push_field(if xml.is_some_and(|row| row.archivo_hex.is_some()) {
+            "XML"
+        } else {
+            ""
+        });
+        output.push_field(if pdf.is_some_and(|row| row.archivo_hex.is_some()) {
+            "PDF"
+        } else {
+            ""
+        });
+        output.push_field(xml.and_then(|row| row.archivo_hex.as_deref()).unwrap_or(""));
+        output.push_field(pdf.and_then(|row| row.archivo_hex.as_deref()).unwrap_or(""));
+        output.push_field(legacy_origin);
+        output.push_field(xml.map(|row| row.tipo.as_str()).unwrap_or(""));
+        output.push_field(xml.map(|row| row.numero.as_str()).unwrap_or(""));
+        output.push_field(pdf.map(|row| row.tipo.as_str()).unwrap_or(""));
+        output.push_field(pdf.map(|row| row.numero.as_str()).unwrap_or(""));
     }
     output.push_field("partial");
     writer.write_record(&output)?;
     Ok(())
+}
+
+fn legacy_origins(journal: &Path) -> Result<BTreeMap<(String, String), String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(journal)?;
+    let headers = reader.headers()?.clone();
+    let Some(origin_column) = headers.iter().position(|header| header == "legacy_corig") else {
+        return Ok(BTreeMap::new());
+    };
+    let subjournal_column = column(&headers, "subjournal")?;
+    let voucher_column = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut origins = BTreeMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let row_number = index + 2;
+        let record = record?;
+        if record.len() != headers.len() {
+            return Err(format!("journal row {row_number} has the wrong number of columns").into());
+        }
+        if journal_row_is_deleted(&record, deleted_column, row_number)? {
+            continue;
+        }
+        let key = (
+            record[subjournal_column].trim().to_owned(),
+            record[voucher_column].trim().to_owned(),
+        );
+        if key.0.is_empty() || key.1.is_empty() {
+            continue;
+        }
+        let origin = match record[origin_column].trim() {
+            "" => "CC",
+            value => value,
+        };
+        if let Some(previous) = origins.get(&key) {
+            if previous != origin && previous != "CC" && origin != "CC" {
+                return Err(format!(
+                    "voucher {}/{} has conflicting legacy_corig values",
+                    key.0, key.1
+                )
+                .into());
+            }
+            if previous != "CC" {
+                continue;
+            }
+        }
+        origins.insert(key, origin.to_owned());
+    }
+    Ok(origins)
 }
 
 pub fn adjuntos_listar(

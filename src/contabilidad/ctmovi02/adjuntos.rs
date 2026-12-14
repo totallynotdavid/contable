@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     error::Error,
     fs::{self, File, OpenOptions},
     io::Write,
@@ -9,12 +8,6 @@ use std::{
 use csv::{ReaderBuilder, StringRecord, Writer};
 
 use crate::vouchers::{column, deleted, journal_row_is_deleted};
-
-#[derive(Clone, Default)]
-pub(crate) struct Adjunto {
-    pub(crate) xml: String,
-    pub(crate) pdf: String,
-}
 
 struct Tabla {
     headers: StringRecord,
@@ -38,9 +31,11 @@ impl Tabla {
         let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
         for (index, row) in rows.iter().enumerate() {
             if row.len() != headers.len() {
-                return Err(
-                    format!("CPCARM row {} has the wrong number of fields", index + 2).into(),
-                );
+                return Err(format!(
+                    "attachment catalog row {} has the wrong number of fields",
+                    index + 2
+                )
+                .into());
             }
             if let Some(column) = deleted_column {
                 deleted(&row[column])?;
@@ -84,25 +79,6 @@ impl Tabla {
         writer.flush()?;
         Ok(writer.into_inner()?)
     }
-}
-
-pub(crate) fn index(path: &Path) -> Result<BTreeMap<(String, String), Adjunto>, Box<dyn Error>> {
-    let table = Tabla::leer(path)?;
-    let mut attachments = BTreeMap::new();
-    for row in &table.rows {
-        if !table.not_deleted(row) {
-            continue;
-        }
-        let key = (
-            row[table.subjournal].trim().to_owned(),
-            row[table.voucher].trim().to_owned(),
-        );
-        attachments.entry(key).or_insert_with(|| Adjunto {
-            xml: row[table.xml].trim().to_owned(),
-            pdf: row[table.pdf].trim().to_owned(),
-        });
-    }
-    Ok(attachments)
 }
 
 pub(crate) fn listar(
@@ -176,10 +152,10 @@ pub(crate) fn agregar_pdf(
     let row = &table.rows[index];
     let xml = row[table.xml].trim();
     if xml.is_empty() {
-        return Err("CPCARM row has no XML filename for the PDF name".into());
+        return Err("attachment catalog row has no XML filename for the PDF name".into());
     }
     if !row[table.pdf].trim().is_empty() {
-        return Err("CPCARM row already has a PDF attachment".into());
+        return Err("attachment catalog row already has a PDF attachment".into());
     }
     let filename = pdf_name_from_xml(xml)?;
     let pdf_column = table.pdf;
@@ -233,7 +209,7 @@ pub(crate) fn eliminar_pdf(
     let index = first_matching_row(&table, subjournal, voucher)?;
     let filename = table.rows[index][table.pdf].trim().to_owned();
     if filename.is_empty() {
-        return Err("CPCARM row has no PDF attachment".into());
+        return Err("attachment catalog row has no PDF attachment".into());
     }
     validate_filename(&filename)?;
     let attachment_path = directory.join(&filename);
@@ -278,7 +254,7 @@ fn first_matching_row(
         .into_iter()
         .next()
         .ok_or_else(|| {
-            format!("CPCARM has no attachment row for voucher {subjournal}/{voucher}").into()
+            format!("attachment catalog has no row for voucher {subjournal}/{voucher}").into()
         })
 }
 
@@ -326,12 +302,12 @@ fn pdf_name_from_xml(xml: &str) -> Result<String, Box<dyn Error>> {
         .rsplit_once('.')
         .ok_or("XML attachment filename has no extension")?;
     if stem.is_empty() || !extension.eq_ignore_ascii_case("xml") {
-        return Err("CPCARM CP_CXML must name an XML file".into());
+        return Err("attachment catalog CP_CXML must name an XML file".into());
     }
     let filename = format!("{stem}.pdf");
     validate_filename(&filename)?;
     if filename.len() > 40 {
-        return Err("derived PDF filename exceeds the 40-byte CPCARM field".into());
+        return Err("derived PDF filename exceeds the 40-byte CP_CPDF field".into());
     }
     Ok(filename)
 }
@@ -345,7 +321,7 @@ fn validate_filename(filename: &str) -> Result<(), Box<dyn Error>> {
         || filename.contains(':')
         || filename.chars().any(char::is_control)
     {
-        return Err("CPCARM attachment name must be a plain filename".into());
+        return Err("attachment catalog names must be plain filenames".into());
     }
     Ok(())
 }
