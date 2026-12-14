@@ -1,6 +1,6 @@
 use crate::{
-    contabilidad::{comprobantes, periodos, tipo_cambio},
-    vouchers::{self, column},
+    contabilidad::{comprobantes, periodos, plan_de_cuentas, tipo_cambio},
+    vouchers::{self, cents, column, money},
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -493,6 +493,7 @@ pub fn ejecutar_con_transferencias_distribucion(
         let output_journal = output_dir.join("journal.csv");
         let output_states = output_dir.join("states.csv");
         let output_periods = output_dir.join("periods.csv");
+        let output_balances = output_dir.join("balances.csv");
         write_new_file(&output_journal, &journal_output)?;
         write_new_file(&output_states, &states_output)?;
         verificar_con_referencias(
@@ -519,6 +520,21 @@ pub fn ejecutar_con_transferencias_distribucion(
         periodos::registrar(periods, month, status, &snapshot_sha256, &mut period_data)?;
         write_new_file(&output_periods, &period_data)?;
 
+        let mut balances = Vec::new();
+        escribir_saldos_cuenta(
+            &output_periods,
+            &output_states,
+            &output_journal,
+            accounts,
+            rates,
+            month,
+            cost_centers,
+            annexes,
+            document_types,
+            &mut balances,
+        )?;
+        write_new_file(&output_balances, &balances)?;
+
         let mut summary = csv::Writer::from_writer(&mut out);
         summary.write_record([
             "month",
@@ -529,6 +545,7 @@ pub fn ejecutar_con_transferencias_distribucion(
             "journal_file",
             "states_file",
             "periods_file",
+            "balances_file",
         ])?;
         summary.write_record([
             month,
@@ -539,6 +556,7 @@ pub fn ejecutar_con_transferencias_distribucion(
             output_journal.to_string_lossy().as_ref(),
             output_states.to_string_lossy().as_ref(),
             output_periods.to_string_lossy().as_ref(),
+            output_balances.to_string_lossy().as_ref(),
         ])?;
         summary.flush()?;
         Ok(())
@@ -547,6 +565,152 @@ pub fn ejecutar_con_transferencias_distribucion(
         let _ = fs::remove_dir_all(output_dir);
     }
     result
+}
+
+#[allow(clippy::too_many_arguments)]
+fn escribir_saldos_cuenta(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    verificar_meses_hasta(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
+    let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
+
+    #[derive(Default)]
+    struct Balances {
+        mn_prior: i128,
+        mn_current: i128,
+        us_prior: i128,
+        us_current: i128,
+    }
+
+    let mut reader = csv::Reader::from_path(journal)?;
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let account = column(&headers, "account")?;
+    let currency = column(&headers, "currency")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let annex = headers.iter().position(|header| header == "annex");
+    let deleted = headers.iter().position(|header| header == "_deleted");
+    let mut totals = BTreeMap::<(String, String, String), Balances>::new();
+
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        if vouchers::journal_row_is_deleted(&row, deleted, index + 2)? {
+            continue;
+        }
+        let row_date = row.get(date).ok_or("journal date is missing")?;
+        if !comprobantes::valid_date(row_date) {
+            return Err(format!("journal row {}: invalid date", index + 2).into());
+        }
+        let row_month = &row_date[..7];
+        if row_month > month {
+            continue;
+        }
+        let account_code = row.get(account).ok_or("journal account is missing")?;
+        if account_code.is_empty() {
+            return Err(format!("journal row {}: account is required", index + 2).into());
+        }
+        let account_settings = account_settings
+            .get(account_code)
+            .ok_or_else(|| format!("journal row {}: unknown account {account_code}", index + 2))?;
+        let currency_index = match row.get(currency) {
+            Some("MN") => 0,
+            Some("US") => 1,
+            Some(value) => {
+                return Err(
+                    format!("journal row {}: unsupported currency {value}", index + 2).into(),
+                );
+            }
+            None => return Err(format!("journal row {}: currency is required", index + 2).into()),
+        };
+        let signed_amount = match row.get(side) {
+            Some("D" | "+") => cents(row.get(amount).ok_or("journal amount is missing")?)?,
+            Some("H" | "-") => cents(row.get(amount).ok_or("journal amount is missing")?)?
+                .checked_neg()
+                .ok_or("account balance overflow")?,
+            Some(value) => {
+                return Err(format!(
+                    "journal row {}: invalid debit/credit side {value}",
+                    index + 2
+                )
+                .into());
+            }
+            None => {
+                return Err(
+                    format!("journal row {}: debit/credit side is required", index + 2).into(),
+                );
+            }
+        };
+        let key = (
+            account_code.to_owned(),
+            account_settings.annex_type.clone(),
+            annex
+                .and_then(|column| row.get(column))
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+        );
+        let balance = totals.entry(key).or_default();
+        let (prior, current) = match currency_index {
+            0 => (&mut balance.mn_prior, &mut balance.mn_current),
+            _ => (&mut balance.us_prior, &mut balance.us_current),
+        };
+        *current = current
+            .checked_add(signed_amount)
+            .ok_or("account balance overflow")?;
+        if row_month < month {
+            *prior = prior
+                .checked_add(signed_amount)
+                .ok_or("account balance overflow")?;
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "month",
+        "account",
+        "annex_type",
+        "annex",
+        "mn_prior_balance",
+        "mn_balance",
+        "us_prior_balance",
+        "us_balance",
+        "parity_status",
+    ])?;
+    for ((account, annex_type, annex), balance) in totals {
+        writer.write_record([
+            month,
+            account.as_str(),
+            annex_type.as_str(),
+            annex.as_str(),
+            money(balance.mn_prior).as_str(),
+            money(balance.mn_current).as_str(),
+            money(balance.us_prior).as_str(),
+            money(balance.us_current).as_str(),
+            "partial",
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 fn apply_automatic_postings(
