@@ -145,9 +145,11 @@ bank CSV into that model after checking its bank account number, Table 15
 document type and movement side. It requires a document number for cheques and
 allows it to be blank for other types, matching the recovered SQL import rule.
 It creates the statement header and movement rows as separate CSV outputs,
-including the opening balance and source totals. A field-to-header map accepts
-reordered bank CSV columns without Excel. Its validator reports all supported
-row issues to CSV for Typst output. Its `proyectar-sql` command
+including the opening balance and source totals. When native cheque matching
+normalizes a full number to four digits, the movement CSV preserves the source
+number for the SQL projection. A field-to-header map accepts reordered bank
+CSV columns without Excel. Its validator reports all supported row issues to
+CSV for Typst output. Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
 routine. The normalized inputs do not retain audit user/date values, so the
 command requires those explicitly. Native Excel parsing, source running-

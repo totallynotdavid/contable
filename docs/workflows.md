@@ -4385,6 +4385,11 @@ consolidation of `CH` rows is rejected because the native reconciliation
 format requires a four-digit cheque number. An ITF group that combines charge
 and credit rows is rejected because one native movement cannot represent both
 sides. The imported rows receive sequential item numbers and situation `P`.
+When a cheque number is longer than four digits, the movement CSV also carries
+the original value in `source_document_number`. Native reconciliation uses the
+last four digits in `document_number`; `ctfoes02 proyectar-sql` uses the
+preserved source value for `ED_NUMDOCB`. Other bank workflows can ignore the
+optional column.
 The source CSV can start with the columns
 `date,reference,document_type,document_number,charge,credit`. Only optional
 `itf_key` and `consolidate_itf` columns may follow in this form. To map a bank
@@ -4444,11 +4449,12 @@ fields blank or zero. The six-character date fields use the recovered
 `YYMMDD` encoding; CSV date fields use `YYYY-MM-DD`.
 
 The projection refuses an over-width bank, reference, document type, document
-number, or movement amount. Both output files must be new paths; input files
-remain unchanged. This is a CSV projection of the insert values, not a direct
-SQL Server or DBF writer. The complete physical `CTESTC` schema, database
-field encoding, runtime date/user formatting, Excel parsing, and populated SQL
-comparison remain open.
+number, or movement amount. It uses `source_document_number` when the imported
+movement CSV preserves the full bank document number. Both output files must be
+new paths; input files remain unchanged. This is a CSV projection of the
+insert values, not a direct SQL Server or DBF writer. The complete physical
+`CTESTC` schema, database field encoding, runtime date/user formatting, Excel
+parsing, and populated SQL comparison remain open.
 
 The CSV import flow does not parse Excel files or SQL `CTFESC`/`CTFESD` model
 rows. Its column map matches field names to CSV headers; it does not apply
