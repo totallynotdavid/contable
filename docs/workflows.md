@@ -7302,8 +7302,8 @@ contable ctmovi02 detalle states.csv journal.csv 2025 01 01 000001 \
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos FT F001
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
-  todos - - --cpcarm CPCARM.csv
-contable ctmovi02 adjuntos listar CPCARM.csv ./proceso 01 000001 \
+  todos - - --utfrec UTFREC.csv
+contable ctmovi02 adjuntos listar ATTACHMENT_CATALOG.csv ./proceso 01 000001 \
   > attachments.csv
 ```
 
@@ -7321,31 +7321,42 @@ several document references produces one row per reference, matching the SQL
 join. A voucher with no reference produces a blank reference row when no
 document filter is active.
 The output carries annex and document fields and marks parity `partial`.
-With `--cpcarm CPCARM.csv`, it also emits `CP_FLGXML`, `CP_FLGPDF`, `CP_CXML`,
-and `CP_CPDF` from the first matching CPCARM CSV row for each voucher.
+Use `--utfrec UTFREC.csv` to include the electronic document fields from the
+recovered CTMOVI02 SQL joins. The projection needs `UV_CSUBDIA`, `UV_CCOMPRO`,
+`UV_CIMATDO`, `UV_CIMANDO`, and `UV_BARCHIVO_HEX` (or `UV_BARCHIVO`). Export
+the SQL `varbinary` value with `CONVERT(varchar(max), UV_BARCHIVO, 1)`; blank
+means SQL `NULL`, while `0x` means an empty binary value. The output adds the
+XML/PDF presence flags, hex contents, and the `UTFREC` type and number fields.
+It joins XML and PDF records by voucher, as the recovered query does. When a
+voucher has multiple XML or PDF records, it emits their join combinations for
+each document reference. The SQL query orders only by voucher; the CSV retains
+input order for otherwise unordered attachment rows. `CORIG` comes from
+`legacy_corig` in the journal and defaults to `CC` when that field is absent or
+blank.
 
-`ctmovi02 adjuntos listar` emits the XML and PDF presence indicators and the
+The `ctmovi02 adjuntos` commands use a portable filesystem catalog with
+`CP_CXML` and `CP_CPDF` filename columns. This is a Contable convenience format;
+it is not the SQL `CPCARM` table or the `UTFREC` binary store. Listing emits
 paths under the supplied process directory. Add a PDF with:
 
 ```sh
-contable ctmovi02 adjuntos agregar-pdf JOURNAL CPCARM.csv PROCESS_DIR \
-  SUBJOURNAL VOUCHER INPUT.pdf CPCARM_OUT.csv
+contable ctmovi02 adjuntos agregar-pdf JOURNAL ATTACHMENT_CATALOG.csv PROCESS_DIR \
+  SUBJOURNAL VOUCHER INPUT.pdf CATALOG_OUT.csv
 ```
 
-The command requires a matching voucher whose `legacy_corig` is `XM`, a CPCARM
+The command requires a matching voucher whose `legacy_corig` is `XM`, a catalog
 row with an XML filename, and an empty PDF field. It copies the input PDF under
 the XML basename with a `.pdf` extension and writes the updated catalog to a
 new file. Remove a PDF with:
 
 ```sh
-contable ctmovi02 adjuntos eliminar-pdf JOURNAL CPCARM.csv PROCESS_DIR \
-  SUBJOURNAL VOUCHER CPCARM_OUT.csv
+contable ctmovi02 adjuntos eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv PROCESS_DIR \
+  SUBJOURNAL VOUCHER CATALOG_OUT.csv
 ```
 
 This writes a catalog with the PDF field cleared, then removes that attachment
 from the process directory. Both commands require a new catalog output path.
-XML/PDF viewers and exact CPCARM index ordering remain unverified; the commands
-expose filenames and paths for the user's file tools.
+The viewer and SQL-backed attachment add/delete behavior remain unimplemented.
 
 ## Export CTMOVI03 XML and PDF attachments
 
@@ -7401,10 +7412,11 @@ CTMOVI02 voucher-status screen in manual §5.11; the generic command remains
 available for the same workflow. `ctmovi02 estado` applies the SQL screen's
 Todos, Pendiente, or Finalizado selection. The SQL document-type and
 document-number filters are available through `ctmovi02 documentos`; their
-source is a CSV projection of SQL `CPCARX`. Optional SQL `CPCARM` data supplies
-XML/PDF indicators. The `adjuntos` commands list paths, add a PDF, and remove a
-PDF while writing a replacement CSV catalog. These outputs remain partial
-because viewer behavior and exact CPCARM index ordering are unverified.
+source is a CSV projection of SQL `CPCARX`. Optional SQL `UTFREC` data supplies
+XML/PDF metadata and binary content using the recovered voucher joins. The
+`adjuntos` commands operate on a separate filesystem catalog. These outputs
+remain partial because viewer behavior, SQL-backed attachment changes, full
+field ordering, and populated SQL comparisons remain unverified.
 
 The `ctmovi02 detalle` command selects one voucher and emits its status,
 description, conversion flag, and complete journal detail rows. It preserves

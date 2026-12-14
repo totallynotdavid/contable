@@ -47,15 +47,16 @@ attachment filters, and legacy parity remain partial.
 [ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
 voucher-status entry and delegates to the shared status and balance validation
 in `comprobantes.rs`. Its `estado` command applies the SQL screen's all,
-pending, or finalized status selection. Its `documentos` command joins a
-normalized CPCARX CSV to show annex and document fields and apply the SQL
-document filters. An optional CPCARM catalog adds the first matching XML/PDF
-names and presence indicators. Its `adjuntos` commands list stored file paths,
-copy a PDF into the process directory, or remove one while writing an updated
-catalog. Its `detalle` command selects one voucher, validates its status,
-balance, and finalized hash through that shared path, then emits the stored
-journal rows with voucher metadata. Per-line conversion fields pass through
-when present. The CSV keeps journal order; legacy detail-grid ordering and
+pending, or finalized status selection. Its `documentos` command joins
+normalized CPCARX and optional UTFREC CSV projections to show document
+references, XML/PDF metadata, and attachment bytes. It preserves the recovered
+SQL join multiplicity for multiple XML/PDF rows. Its `adjuntos` commands
+operate on a separate portable filesystem catalog to list paths, copy a PDF
+into the process directory, or remove one while writing an updated catalog;
+they do not edit UTFREC. Its `detalle` command selects one voucher and validates
+its status, balance, and finalized hash through the shared path. It then emits
+the stored journal rows with voucher metadata. Per-line conversion fields pass
+through when present. The CSV keeps journal order; legacy detail-grid ordering and
 field presentation remain unverified. The workflow is in
 [Voucher status and detail](workflows.md#list-voucher-status-and-details).
 
