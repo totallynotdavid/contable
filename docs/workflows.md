@@ -4343,37 +4343,46 @@ date,reference,document_type,document_number,charge,credit,itf_key,consolidate_i
 
 ```sh
 contable ctfoes02 importar bank-accounts.csv document-types.csv \
-  statements.csv statement-movements.csv 011 000101 001234 bank-source.csv \
-  > statement-movements-imported.csv
+  statements.csv statement-movements.csv 011 000101 001234 1250.00 \
+  bank-source.csv statements-imported.csv statement-movements-imported.csv
 ```
 
-The command requires an existing statement header. It compares the supplied
-source account number with the selected bank-account row, checks each date and
-Table 15 document type, and maps a charge to bank credit or a credit to bank
-debit. Exactly one amount side must be positive. Type `CH` requires a numeric
-document number with at least four digits; the importer stores its last four
-digits for reconciliation. Other types also require a document number in the
-native movement file. References and document numbers are limited to 20
-characters. ITF consolidation of `CH` rows is rejected because the native
-reconciliation format requires a four-digit cheque number. The appended rows
+The command creates a new statement header and its movement rows. The selected
+six-digit statement number must be at least `000100` and must not already exist
+for the bank. It compares the supplied source account number with the selected
+bank-account row, checks each date and Table 15 document type, and maps a
+charge to bank credit or a credit to bank debit. Exactly one amount side must
+be positive. The statement dates are the earliest and latest movement dates;
+the opening balance comes from the command line. Header charges and credits
+sum rows with a nonempty reference, matching the legacy `CTESTC` totals. The
+statement CSV preserves the opening balance and both totals for this imported
+date range.
+
+Type `CH` requires a numeric document number with at least four digits; the
+importer stores its last four digits for reconciliation. Other types also
+require a document number in the native movement file. References and document
+numbers are limited to 20 characters. ITF consolidation of `CH` rows is
+rejected because the native reconciliation format requires a four-digit
+cheque number. An ITF group that combines charge and credit rows is rejected
+because one native movement cannot represent both sides. The imported rows
 receive sequential item numbers and situation `P`.
 The source CSV must start with the columns
 `date,reference,document_type,document_number,charge,credit`. Only optional
 `itf_key` and `consolidate_itf` columns may follow. Flagged rows group by key
 and document type. They use the latest date, set the reference to
 `CONSOLIDADO ITF`, and set the document number to `0`. The `itf_key` column
-must be present when a flagged row is consolidated. ITF grouping is enabled by
-default. Pass
-`--sin-consolidar-itf` to keep flagged rows separate. The command writes a full
-replacement movement CSV and leaves its inputs unchanged. It does not update
-the statement header totals. Run
-`contable conciliacion estados verificar` to compare them with the imported
-rows. The normalized input does not carry the source running balance.
+must be present and nonempty when a flagged row is consolidated. ITF grouping
+is enabled by default. Pass
+`--sin-consolidar-itf` to keep flagged rows separate. The command writes two
+new files: a full replacement statement CSV and a full replacement movement
+CSV. Output paths must be different and must not already exist; input files
+remain unchanged. The normalized input does not carry the source running
+balance.
 
-This command replaces the mapped movement import stage with CSV input. It does
-not parse Excel files or SQL `CTFESC`/`CTFESD` model rows. Statement-header
-creation, opening-balance handling, `CTESTC`/`CTESTD` field mapping, and the
-Excel inconsistency report remain open. See
+This command replaces statement-header and movement-row creation with a
+CSV-native flow. It does not parse Excel files or SQL `CTFESC`/`CTFESD` model
+rows. Full field mapping, the source running-balance display, and the Excel
+inconsistency report remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
