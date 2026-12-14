@@ -2034,9 +2034,14 @@ debit, credit, and closing amounts for posting accounts, title-account prefix
 totals, and a grand total. The movement checkbox includes zero-ending movement
 accounts. With a `CTBALH` export, the checkbox path carries monthly net movement
 into the selected period and applies nonzero `BMNSALI` or `BUSSALI` opening
-resets before using the selected month's debit and credit fields. Fiscal-period
-mapping, interactive drill-down, populated SQL comparison, and exact layout
-remain unverified.
+resets before using the selected month's debit and credit fields. Its account
+detail command reads the journal and chart, filters one level-1 posting account
+to the selected month and currency, and emits voucher lines with optional
+annex and general-table descriptions. The CSV keeps the raw codes when lookup
+files are absent. [The Typst report](../reports/ctbalc01-detalle.typ) renders
+the detail CSV. Fiscal-period mapping, the source mapping for the legacy detail
+date, level-2/3 annex drill-through, populated SQL comparison, legacy ordering,
+and exact layout remain unverified.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and

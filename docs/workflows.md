@@ -11178,8 +11178,29 @@ reads the exported SQL `CTBALH.csv`; rows before the selected month carry forwar
 their net debit and credit, and a nonzero `BMNSALI` or `BUSSALI` resets that
 currency's opening balance. The selected month's debit and credit come from
 `BMNDEBE`/`BMNHABER` or `BUSDEBE`/`BUSHABER`. The accumulator input requires
-`--incluir-movimientos`. Fiscal-period mapping, interactive double-click detail,
-comparison with populated SQL results, and exact visual parity remain open.
+`--incluir-movimientos`. Fiscal-period mapping, comparison with populated SQL
+results, and exact visual parity remain open.
+
+Export the voucher lines for one level-1 posting account with:
+
+```sh
+contable ctbalc01 detalle journal.csv accounts.csv 2025-03 MN 101001 \
+  --annexes annexes.csv --tables general-tables.csv > ctbalc01-detalle.csv
+typst compile --input data=ctbalc01-detalle.csv \
+  reports/ctbalc01-detalle.typ ctbalc01-detalle.pdf
+```
+
+The detail selects the exact account, selected month, and currency. It emits
+subjournal and voucher identifiers, posting date, annex, cost center, debit and
+credit, document fields, area, glosa, reference annex, and an account total.
+`--annexes` and `--tables` add descriptions from the normalized annex catalog
+and the `table,code,name` general-table catalog. Both lookups are optional; the
+CSV always retains the corresponding codes. The command follows the recovered
+CTBALC12 account detail query, which filters nonzero selected-currency amounts
+and has no voucher-state predicate. It supports balance level 1. Balance-level
+2 and 3 accounts open separate annex-detail forms in Concar and remain
+unimplemented. The `date` to legacy `DFECCOM2` mapping, SQL collation, and exact
+printed layout remain unverified.
 
 ## Emit the CTBALA07 sums-and-balances report
 

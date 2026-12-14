@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{comprobantes, plan_de_cuentas},
+    contabilidad::{anexos, comprobantes, plan_de_cuentas},
     vouchers::{cents, column, deleted, money},
 };
 use std::{
@@ -24,6 +24,35 @@ const HEADERS: [&str; 13] = [
     "debit",
     "credit",
     "closing_balance",
+];
+
+const DETAIL_HEADERS: [&str; 26] = [
+    "record_type",
+    "parity",
+    "month",
+    "currency",
+    "account",
+    "account_name",
+    "subjournal",
+    "voucher",
+    "date",
+    "annex_type",
+    "annex",
+    "annex_name",
+    "cost_center",
+    "cost_center_name",
+    "debit",
+    "credit",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "area",
+    "area_name",
+    "glosa",
+    "reference_annex_type",
+    "reference_annex",
+    "reference_annex_name",
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -73,6 +102,29 @@ struct ReportRow {
     kind: String,
     level_marker: String,
     balance: Balance,
+}
+
+struct AccountMovement {
+    subjournal: String,
+    voucher: String,
+    date: String,
+    annex_type: String,
+    annex: String,
+    annex_name: String,
+    cost_center: String,
+    cost_center_name: String,
+    debit: i128,
+    credit: i128,
+    document_type: String,
+    document_number: String,
+    document_date: String,
+    due_date: String,
+    area: String,
+    area_name: String,
+    glosa: String,
+    reference_annex_type: String,
+    reference_annex: String,
+    reference_annex_name: String,
 }
 
 pub fn emitir(
@@ -211,6 +263,331 @@ pub fn emitir(
     }
 
     write_workpaper(&mut out, month, currency, include_movements, rows)
+}
+
+pub fn emitir_detalle(
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    currency: &str,
+    account: &str,
+    annexes: Option<&Path>,
+    general_tables: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_selection(month, currency)?;
+    let account = account.trim();
+    if account.is_empty() {
+        return Err("account must not be empty".into());
+    }
+
+    let account_data = fs::read(accounts)?;
+    let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let settings = account_settings
+        .get(account)
+        .ok_or_else(|| format!("unknown account {account}"))?;
+    if !matches!(settings.kind.as_str(), "A" | "P") {
+        return Err(format!("account {account} is not a posting account").into());
+    }
+    if settings.balance_level != "1" {
+        return Err(format!(
+            "account {account} has balance level {}; this detail command supports level 1",
+            settings.balance_level
+        )
+        .into());
+    }
+    let account_name = plan_de_cuentas::load_active_account_names(&account_data)?
+        .remove(account)
+        .ok_or_else(|| format!("missing account name for {account}"))?;
+    let annex_names = annexes
+        .map(|path| anexos::load_report_identities(&fs::read(path)?))
+        .transpose()?
+        .unwrap_or_default();
+    let table_names = general_tables
+        .map(|path| load_general_table_names(&fs::read(path)?))
+        .transpose()?
+        .unwrap_or_default();
+
+    let journal_data = fs::read(journal)?;
+    let (movements, totals) = collect_account_movements(
+        &journal_data,
+        month,
+        currency,
+        account,
+        &annex_names,
+        &table_names,
+    )?;
+    write_detail_workpaper(
+        &mut out,
+        month,
+        currency,
+        account,
+        &account_name,
+        &movements,
+        totals,
+    )
+}
+
+fn collect_account_movements(
+    data: &[u8],
+    month: &str,
+    currency: &str,
+    account: &str,
+    annex_names: &BTreeMap<(String, String), anexos::ReportIdentity>,
+    table_names: &HashMap<(String, String), String>,
+) -> Result<(Vec<AccountMovement>, (i128, i128)), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let subjournal = column(&headers, "subjournal")?;
+    let voucher = column(&headers, "voucher")?;
+    let account_column = column(&headers, "account")?;
+    let side = column(&headers, "side")?;
+    let source_currency = optional_column(&headers, "currency")?;
+    let amount = optional_column(&headers, "amount")?;
+    let mn_amount = optional_column(&headers, "mn_amount")?;
+    let us_amount = optional_column(&headers, "us_amount")?;
+    if mn_amount.is_some() != us_amount.is_some() {
+        return Err("journal must include both mn_amount and us_amount columns".into());
+    }
+    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
+        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
+    }
+    let annex_type = optional_column(&headers, "annex_type")?;
+    let annex = optional_column(&headers, "annex")?;
+    let cost_center = optional_column(&headers, "cost_center")?;
+    let document_type = optional_column(&headers, "document_type")?;
+    let document_number = optional_column(&headers, "document_number")?;
+    let document_date = optional_column(&headers, "document_date")?;
+    let due_date = optional_column(&headers, "due_date")?;
+    let area = optional_column(&headers, "area")?;
+    let glosa = optional_column(&headers, "memo")?.or(optional_column(&headers, "glosa")?);
+    let reference_annex_type = optional_column(&headers, "reference_annex_type")?;
+    let reference_annex = optional_column(&headers, "reference_annex")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut movements = Vec::new();
+    let mut debit_total = 0_i128;
+    let mut credit_total = 0_i128;
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {row_number} has the wrong number of columns").into());
+        }
+        if let Some(index) = deleted_column
+            && deleted(&row[index]).map_err(|error| format!("journal row {row_number}: {error}"))?
+        {
+            continue;
+        }
+        if !comprobantes::valid_date(row[date].trim()) {
+            return Err(format!("journal row {row_number} has an invalid date").into());
+        }
+        if row[date].get(..7) != Some(month) || row[account_column].trim() != account {
+            continue;
+        }
+        let value = amount_for_currency(
+            &row,
+            currency,
+            source_currency,
+            amount,
+            mn_amount,
+            us_amount,
+        )
+        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        if value == 0 {
+            continue;
+        }
+        let (debit, credit) = match row[side].trim() {
+            "D" | "+" => (value, 0),
+            "H" | "-" => (0, value),
+            _ => return Err(format!("journal row {row_number} has an invalid side").into()),
+        };
+        debit_total = debit_total
+            .checked_add(debit)
+            .ok_or("CTBALC01 detail debit total overflow")?;
+        credit_total = credit_total
+            .checked_add(credit)
+            .ok_or("CTBALC01 detail credit total overflow")?;
+
+        let annex_type_value = value_at(&row, annex_type).trim();
+        let annex_value = value_at(&row, annex).trim();
+        let reference_type_value = value_at(&row, reference_annex_type).trim();
+        let reference_value = value_at(&row, reference_annex).trim();
+        let annex_name = annex_names
+            .get(&(annex_type_value.to_owned(), annex_value.to_owned()))
+            .map(|identity| identity.name.clone())
+            .unwrap_or_default();
+        let reference_annex_name = annex_names
+            .get(&(reference_type_value.to_owned(), reference_value.to_owned()))
+            .map(|identity| identity.name.clone())
+            .unwrap_or_default();
+        let cost_center_value = value_at(&row, cost_center).trim();
+        let area_value = value_at(&row, area).trim();
+        movements.push(AccountMovement {
+            subjournal: row[subjournal].trim().to_owned(),
+            voucher: row[voucher].trim().to_owned(),
+            date: row[date].trim().to_owned(),
+            annex_type: annex_type_value.to_owned(),
+            annex: annex_value.to_owned(),
+            annex_name,
+            cost_center: cost_center_value.to_owned(),
+            cost_center_name: table_names
+                .get(&("05".to_owned(), cost_center_value.to_owned()))
+                .cloned()
+                .unwrap_or_default(),
+            debit,
+            credit,
+            document_type: value_at(&row, document_type).trim().to_owned(),
+            document_number: value_at(&row, document_number).trim().to_owned(),
+            document_date: value_at(&row, document_date).trim().to_owned(),
+            due_date: value_at(&row, due_date).trim().to_owned(),
+            area: area_value.to_owned(),
+            area_name: table_names
+                .get(&("26".to_owned(), area_value.to_owned()))
+                .cloned()
+                .unwrap_or_default(),
+            glosa: value_at(&row, glosa).trim().to_owned(),
+            reference_annex_type: reference_type_value.to_owned(),
+            reference_annex: reference_value.to_owned(),
+            reference_annex_name,
+        });
+    }
+    movements.sort_by(|left, right| {
+        (&left.subjournal, &left.voucher).cmp(&(&right.subjournal, &right.voucher))
+    });
+    Ok((movements, (debit_total, credit_total)))
+}
+
+fn load_general_table_names(
+    data: &[u8],
+) -> Result<HashMap<(String, String), String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    if reader.headers()?.iter().ne(["table", "code", "name"]) {
+        return Err("general-table catalog columns must be table,code,name".into());
+    }
+    let mut names = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != 3 {
+            return Err(format!("general-table row {row_number} is invalid").into());
+        }
+        let table = row[0].trim();
+        if !matches!(table, "05" | "26") {
+            continue;
+        }
+        let code = row[1].trim_end();
+        if code.is_empty() {
+            continue;
+        }
+        if names
+            .insert(
+                (table.to_owned(), code.to_owned()),
+                row[2].trim_end().to_owned(),
+            )
+            .is_some()
+        {
+            return Err(format!("duplicate Table {table} code {code}").into());
+        }
+    }
+    Ok(names)
+}
+
+fn write_detail_workpaper(
+    out: &mut impl Write,
+    month: &str,
+    currency: &str,
+    account: &str,
+    account_name: &str,
+    movements: &[AccountMovement],
+    totals: (i128, i128),
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(DETAIL_HEADERS)?;
+    write_detail_row(
+        &mut writer,
+        "criteria",
+        month,
+        currency,
+        account,
+        account_name,
+        None,
+        None,
+    )?;
+    for movement in movements {
+        write_detail_row(
+            &mut writer,
+            "movement",
+            month,
+            currency,
+            account,
+            account_name,
+            Some(movement),
+            None,
+        )?;
+    }
+    write_detail_row(
+        &mut writer,
+        "total",
+        month,
+        currency,
+        account,
+        account_name,
+        None,
+        Some(totals),
+    )?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_detail_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    record_type: &str,
+    month: &str,
+    currency: &str,
+    account: &str,
+    account_name: &str,
+    movement: Option<&AccountMovement>,
+    totals: Option<(i128, i128)>,
+) -> Result<(), Box<dyn Error>> {
+    let blank = "";
+    let value =
+        |field: fn(&AccountMovement) -> &str| movement.map(field).unwrap_or(blank).to_owned();
+    let (debit, credit) = match (movement, totals) {
+        (Some(row), _) => (money(row.debit), money(row.credit)),
+        (None, Some((debit, credit))) => (money(debit), money(credit)),
+        (None, None) => (String::new(), String::new()),
+    };
+    writer.write_record([
+        record_type.to_owned(),
+        "partial".to_owned(),
+        month.to_owned(),
+        currency.to_owned(),
+        account.to_owned(),
+        account_name.to_owned(),
+        value(|row| &row.subjournal),
+        value(|row| &row.voucher),
+        value(|row| &row.date),
+        value(|row| &row.annex_type),
+        value(|row| &row.annex),
+        value(|row| &row.annex_name),
+        value(|row| &row.cost_center),
+        value(|row| &row.cost_center_name),
+        debit,
+        credit,
+        value(|row| &row.document_type),
+        value(|row| &row.document_number),
+        value(|row| &row.document_date),
+        value(|row| &row.due_date),
+        value(|row| &row.area),
+        value(|row| &row.area_name),
+        value(|row| &row.glosa),
+        value(|row| &row.reference_annex_type),
+        value(|row| &row.reference_annex),
+        value(|row| &row.reference_annex_name),
+    ])?;
+    Ok(())
 }
 
 fn validate_selection(month: &str, currency: &str) -> Result<(), Box<dyn Error>> {
