@@ -1439,6 +1439,30 @@ fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctdocu30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 12 {
+        return Err("ctdocu30 needs journal, states, accounts, table catalog, annex catalog, dates, group, mode, and glosa".into());
+    }
+    let options = args[12..]
+        .iter()
+        .map(|value| value.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    contabilidad::ctdocu30::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        optional_path(args, 5),
+        optional_path(args, 6),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &options,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| !matches!(index, 11 | 12)) {
@@ -11425,6 +11449,8 @@ fn main() {
         emitir_ctmayo02(&args)
     } else if matches!(args.len(), 12 | 15) && args[1] == "ctmayo40" {
         emitir_ctmayo40(&args)
+    } else if args.len() >= 12 && args[1] == "ctdocu30" {
+        emitir_ctdocu30(&args)
     } else if matches!(args.len(), 8 | 11) && args[1] == "ctmayo03" {
         emitir_ctmayo03(&args)
     } else if matches!(args.len(), 11 | 12 | 14 | 15) && args[1] == "ctmayo04" {
@@ -12481,6 +12507,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctmayo40 JOURNAL ACCOUNTS STATES COST_CENTERS SUBJOURNALS YYYY-MM_START YYYY-MM_END ACCOUNT_START ACCOUNT_END principal|movimientos [--references ANNEXES|- DOCUMENT_TYPES|-]"
+        );
+        eprintln!(
+            "       contable ctdocu30 JOURNAL STATES ACCOUNTS GENERAL_TABLES|- ANNEXES|- YYYY-MM-DD_START YYYY-MM-DD_END anexo|centro-costo|tipo-ingreso datos|resumen principal|movimientos|ambas [--cuentas START END] [--anexo TYPE START END] [--incluir-sin-anexo] [--anexo-referencia TYPE START END] [--centros START END] [--areas START END] [--tipo-ingreso CODE|-] [--formato-ingreso START END]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"

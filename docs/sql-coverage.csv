@@ -1,0 +1,13 @@
+workflow,form,legacy_title,rust_status,parity_status,known_gaps
+CTMOVI02,frmCTMOVI02,Consulta de Comprobantes,shared,unverified,"SQL field and status parity has not been compared with populated SQL results"
+CTPRXM,frmCTPRXM,Parámetros Consulta SUNAT,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTMOVI61,frmCTMOVI61,Carga Masiva de Compras,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTMOVI62,frmCTMOVI62,Carga Masiva de Ventas,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTTABL01,frmCTTABL01,Mantenimiento de Tablas Generales,unassessed,unassessed,"SQL maintenance behavior has not been mapped"
+CTFOES02,frmCTFOES02,Carga Estado de Cuenta Bancaria,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTTRI01,frmCTTRI01,Liquidación Impuestos Mensual,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTBALC01,frmCTBALC01,Consulta de Balance de Comprobación,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTBALA07,frmCTBALA07,Reporte Balance Comprobación,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTMAYO40,frmCTMAYO40,Reporte Mayor con Centro Costo,partial,partial,"Opening balance uses journal reconstruction; SQL accumulator and layout comparison remain open"
+CTGYP70,frmCTGYP70,Análisis Comparativo de G y P por Centro de Costos,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
+CTDOCU30,frmCTDOCU30,"Análisis de Cuentas por Anexo, Centro Costo, I/G",partial,partial,SQL data and summary modes preserve signed MN/US values and recovered group ordering; report hierarchy and exact field mapping remain open; populated-result comparison remains open

@@ -9940,6 +9940,46 @@ Costos. The opening balance is reconstructed from current-year journal rows;
 comparison with CONCAR's monthly SQL accumulators and exact report layout
 remain open.
 
+## Emit the CTDOCU30 account analysis
+
+CTDOCU30 filters journal details by an inclusive date range and can group by
+primary annex, cost center, or income type. It emits either detail rows
+(`datos`) or signed totals by the selected grouping (`resumen`). The output
+keeps MN and US amounts separately: debit is negative and credit is positive,
+matching the recovered SQL query. It reads `mn_amount` and `us_amount` when
+present; otherwise it places `amount` in the currency named by `currency`. The
+general-table catalog supplies labels from Tables 05, 06, 26,
+and 71; the annex catalog supplies primary and reference-annex labels.
+
+```sh
+contable tablas importar CTG.csv - > general-tables.csv
+contable anexos importar CAN.csv annex-types.csv > annexes.csv
+contable ctdocu30 journal.csv states.csv accounts.csv general-tables.csv \
+  annexes.csv 2025-01-01 2025-12-31 anexo datos principal \
+  --cuentas 60 - --anexo P 000001 009999 > ctdocu30.csv
+typst compile --input data=ctdocu30.csv \
+  reports/ctdocu30.typ ctdocu30.pdf
+```
+
+Use `-` for either catalog when its labels are unavailable. CTDOCU30 reads the
+chart's `legacy_PINGEGR` value for income-type grouping and
+`alternate_income_expenses_format` for the Table 71 filter.
+`--incluir-sin-anexo` includes blank primary annexes for an annex-grouped
+query. `--anexo-referencia TYPE START END`, `--centros START END`,
+`--areas START END`, `--tipo-ingreso CODE|-`, and
+`--formato-ingreso START END` add the recovered reference-annex, cost-center,
+area, income-type, and Table 71 format filters. Use `-` for an open bound.
+Choose `centro-costo` or `tipo-ingreso` as the grouping argument to produce
+those views. The glosa argument selects `principal`, `movimientos`, or `ambas`;
+the CSV keeps both fields and the Typst report follows that selection. Detail
+rows use the recovered group-specific ordering before account and voucher.
+
+The recovered SQL query joins detail and voucher headers without a status
+predicate, so the port does not silently exclude pending rows or claim a
+finalized-hash check. Voucher status is included in the CSV. SQL table field
+mapping, the report's hierarchical layout, and comparison with populated SQL
+results remain open.
+
 ## Emit the CTMAYO02 Libro Mayor
 
 Section 7.5.2 selects one currency, an inclusive account range, and either the
