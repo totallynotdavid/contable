@@ -1481,9 +1481,9 @@ accounts used in the special area-cost reports.
 [tablas_generales.rs](../src/contabilidad/tablas_generales.rs) emits a selected
 catalog and lists, looks up, adds, modifies, or removes raw CTG rows while
 preserving source order and unknown fields. Add and modify stamp `TDATE` and
-`THORA` from one local system timestamp when both columns exist. The CSV uses
-ISO dates and 24-hour times; locale-specific formatting, table-specific
-defaults, and validation remain outside the raw-row commands.
+`THORA` from the local system clock when both columns exist. The CSV uses ISO
+dates and 24-hour times; locale-specific formatting, table-specific defaults,
+and validation remain outside the raw-row commands.
 [tablas-generales.typ](../reports/tablas-generales.typ) renders the selected
 catalog as a readable PDF; print, screen, and text layout parity remain
 unverified. The sample menu names this workflow `CTTABL03`;
