@@ -66,7 +66,8 @@ pub fn guardar(
     let detail_csv = serialize(&detail.headers, &detail_rows)?;
     let mut output_tables = vec![("CTLQIC.csv", control_csv), ("CTLQID.csv", detail_csv)];
     if let Some(paths) = formula_paths {
-        let (formula_headers, formula_details) = merge_formulas(period, user, timestamp, paths)?;
+        let (formula_headers, formula_details) =
+            merge_formulas(period, Some((user, timestamp)), paths)?;
         output_tables.push(("CTLQFC.csv", formula_headers));
         output_tables.push(("CTLQFD.csv", formula_details));
     }
@@ -300,10 +301,9 @@ fn update_detail(
     Ok(rows)
 }
 
-fn merge_formulas(
+pub(super) fn merge_formulas(
     target_period: &str,
-    user: &str,
-    timestamp: &str,
+    audit: Option<(&str, &str)>,
     paths: &[&Path; 4],
 ) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     let current_headers = Table::read(paths[0])?;
@@ -355,10 +355,12 @@ fn merge_formulas(
             return Err(format!("CTLQFC draft has duplicate key {}/{}", key.0, key.1).into());
         }
         let mut values = row.iter().map(str::to_owned).collect::<Vec<_>>();
-        values[draft_header_columns.created_by] = user.to_owned();
-        values[draft_header_columns.created_at] = timestamp.to_owned();
-        values[draft_header_columns.modified_by] = user.to_owned();
-        values[draft_header_columns.modified_at] = timestamp.to_owned();
+        if let Some((user, timestamp)) = audit {
+            values[draft_header_columns.created_by] = user.to_owned();
+            values[draft_header_columns.created_at] = timestamp.to_owned();
+            values[draft_header_columns.modified_by] = user.to_owned();
+            values[draft_header_columns.modified_at] = timestamp.to_owned();
+        }
         new_headers.push(values);
     }
 
@@ -410,10 +412,12 @@ fn merge_formulas(
             .into());
         }
         let mut values = row.iter().map(str::to_owned).collect::<Vec<_>>();
-        values[draft_detail_columns.created_by] = user.to_owned();
-        values[draft_detail_columns.created_at] = timestamp.to_owned();
-        values[draft_detail_columns.modified_by] = user.to_owned();
-        values[draft_detail_columns.modified_at] = timestamp.to_owned();
+        if let Some((user, timestamp)) = audit {
+            values[draft_detail_columns.created_by] = user.to_owned();
+            values[draft_detail_columns.created_at] = timestamp.to_owned();
+            values[draft_detail_columns.modified_by] = user.to_owned();
+            values[draft_detail_columns.modified_at] = timestamp.to_owned();
+        }
         new_details.push(values);
     }
 
