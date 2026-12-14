@@ -245,7 +245,9 @@ unverified.
 the contributing months and derives account balances from finalized journal
 rows on demand. It writes a cumulative CSV for the requested month. The
 consolidation bundle also stores an account-and-annex balance snapshot.
-Existing CTANAR-based report commands still read the exported balance CSV.
+CTCOBR80, CTDOCU09, CTDOCU10, CTDOCU19, and CTANAC04 accept that native
+snapshot or an exported CTANAR CSV; other workflows that need legacy
+accumulators still require their exported input.
 Account range and currency filters narrow the emitted rows. `emitir_monedas`
 pivots cumulative balances into MN and US columns per account and renders them
 through
@@ -286,12 +288,12 @@ description. It derives selected-month movements from active journal rows and
 uses the shared consolidated trial balance for ending balances. This is a
 native adaptation of recovered CTBAEX08; month-net calculations and legacy
 layout parity remain unverified.
-[ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads CTANAR current account and
-annex balances for the recovered account range and currency selection, then
-emits a CSV workpaper and dedicated Typst report. The selected month labels the
-snapshot because CTANAR does not store a month field. Prefix subtotals are
-native interim behavior; exact legacy subtotal semantics, printed layout, and
-the undocumented Cobra TXT record layout remain open.
+[ctcobr80.rs](../src/contabilidad/ctcobr80.rs) reads current account and annex
+balances from either the native consolidation snapshot or exported CTANAR
+rows, then emits a CSV workpaper and dedicated Typst report. Native snapshots
+must match the selected month; CTANAR does not store a month field. Prefix
+subtotals are native interim behavior; exact legacy subtotal semantics,
+printed layout, and the undocumented Cobra TXT record layout remain open.
 [sumas_saldos.rs](../src/contabilidad/sumas_saldos.rs) joins register-level
 balances with each account's Balance, P&L function, P&L nature, and cost-format
 assignments. It can omit off-balance accounts. Title-level aggregation and the
@@ -1791,10 +1793,11 @@ balances remain grouped by journal currency.
 [documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
 the due-date portfolio CSV.
 [ctdocu19.rs](../src/contabilidad/ctdocu19.rs) lists annex identities and
-browses current CTANAR rows for accounts with balance level 3. The browse can
-sort by annex type/code or type/name, then query one annex and return its rows
-with MN and US balances. The query CSV includes a total row. These commands read
-the stored current balances; they do not recalculate journal movements.
+browses current balances from the native consolidation snapshot or exported
+CTANAR rows for accounts with balance level 3. The browse can sort by annex
+type/code or type/name, then query one annex and return its rows with MN and US
+balances. The query CSV includes a total row. These commands read stored
+balances; they do not recalculate them.
 Six-level navigation, screen layout, and comparison with a populated legacy
 result remain open.
 [ctdocu02.rs](../src/contabilidad/documentos_pendientes/ctdocu02.rs) implements
@@ -1872,8 +1875,10 @@ amounts and retain the signed values in the legend; negative-value parity,
 legacy presentation remain unimplemented or unverified in
 [ctgraf01.typ](../reports/ctgraf01.typ). Its account format map excludes
 deleted chart rows.
-[ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads exported
-`CTANAR` rows and joins account and annex identities.
+[ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads either the native
+`balances.csv` snapshot from consolidation or exported `CTANAR` rows. It joins
+each row to account and annex identities. The native snapshot carries its
+month; CTANAR exports do not.
 [ctdocu01.rs](../src/contabilidad/ctdocu01.rs) validates finalized vouchers
 through an inclusive voucher-date cutoff, then emits a CSV snapshot grouped by
 account, annex, and document. It preserves MN and US debit and credit amounts
@@ -1884,7 +1889,8 @@ unverified.
 account-annex balance report. [ctdocu10.rs](../src/contabilidad/ctdocu10.rs)
 renders both MN and USD balances. Both filter balance levels 2 or 3 and
 account ranges, support per-account pagination and an optional UTC print
-timestamp, and use the existing accumulator values. Their [Typst
+timestamp, and read the supplied native consolidation snapshot or CTANAR
+export. Their [Typst
 reports](../reports/ctdocu09.typ) and [CTDOCU10
 report](../reports/ctdocu10.typ) mark legacy calculation and layout parity
 partial.
@@ -1913,10 +1919,11 @@ The title-to-center-code rule, native amount mapping, subtotal behavior, and
 printed layout remain unverified against a populated legacy result.
 [ctanac02.typ](../reports/ctanac02.typ) renders the statement with its filters,
 totals, and partial-parity notice.
-[ctanac04.rs](../src/contabilidad/ctanac04.rs) reads CTANAR balances and pivots
-selected annexes into account columns for MN, US, or both currencies. It uses
-the current accumulator values; the accumulator cut and the legacy report
-layout remain unverified in [ctanac04.typ](../reports/ctanac04.typ).
+[ctanac04.rs](../src/contabilidad/ctanac04.rs) reads current balances from the
+native consolidation snapshot or exported CTANAR rows and pivots selected
+annexes into account columns for MN, US, or both currencies. The accumulator
+cut and legacy report layout remain unverified in
+[ctanac04.typ](../reports/ctanac04.typ).
 [ctanac05.rs](../src/contabilidad/ctanac05.rs) selects the chart's fixed debit
 and credit destinations for an annex type, then filters finalized movements
 through the shared annex statement reader. It adds signed running MN and US

@@ -66,6 +66,7 @@ pub fn emitir(
         annexes_path,
         account_start,
         account_end,
+        selection.month,
     )?;
     let account_names = balances
         .iter()

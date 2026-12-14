@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{anexos, plan_de_cuentas},
+    contabilidad::{anexos, comprobantes, plan_de_cuentas},
     vouchers::{cents, column, deleted},
 };
 use std::{collections::BTreeMap, error::Error, fs, path::Path};
@@ -66,6 +66,7 @@ pub(crate) fn load_for_ctcobr80(
     annexes_path: &Path,
     account_start: Option<&str>,
     account_end: Option<&str>,
+    month: &str,
 ) -> Result<Vec<Balance>, Box<dyn Error>> {
     validate_account_range(account_start, account_end)?;
     load_rows(
@@ -78,6 +79,7 @@ pub(crate) fn load_for_ctcobr80(
         account_start,
         account_end,
         false,
+        Some(month),
     )
 }
 
@@ -98,6 +100,7 @@ pub(crate) fn load_for_ctdocu19(
         None,
         None,
         true,
+        None,
     )
 }
 
@@ -116,6 +119,7 @@ pub(crate) fn load_all_for_ctdocu19(
         None,
         None,
         true,
+        None,
     )
 }
 
@@ -139,6 +143,7 @@ fn load_filtered(
         Some(account_start),
         Some(account_end),
         false,
+        None,
     )
 }
 
@@ -169,6 +174,7 @@ fn load_rows(
     account_start: Option<&str>,
     account_end: Option<&str>,
     include_zero: bool,
+    expected_month: Option<&str>,
 ) -> Result<Vec<Balance>, Box<dyn Error>> {
     let account_data = fs::read(accounts_path)?;
     let account_names = load_account_names(&account_data)?;
@@ -193,21 +199,74 @@ fn load_rows(
     let data = fs::read(balances_path)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
-    let account = column(&headers, "AACUENTA")?;
-    let annex = column(&headers, "AACODANE")?;
-    let annex_type = column(&headers, "AAVANEXO")?;
-    let usd_prior = column(&headers, "AAUSSALAN")?;
-    let usd_current = column(&headers, "AAUSSALDO")?;
-    let mn_prior = column(&headers, "AAMNSALAN")?;
-    let mn_current = column(&headers, "AAMNSALDO")?;
-    let is_deleted = column(&headers, "_deleted")?;
+    let native = [
+        "account",
+        "annex_type",
+        "mn_prior_balance",
+        "mn_balance",
+        "us_prior_balance",
+        "us_balance",
+    ]
+    .iter()
+    .any(|name| headers.iter().any(|header| header == *name));
+    let (account, annex, annex_type, usd_prior, usd_current, mn_prior, mn_current) = if native {
+        (
+            column(&headers, "account")?,
+            column(&headers, "annex")?,
+            column(&headers, "annex_type")?,
+            column(&headers, "us_prior_balance")?,
+            column(&headers, "us_balance")?,
+            column(&headers, "mn_prior_balance")?,
+            column(&headers, "mn_balance")?,
+        )
+    } else {
+        (
+            column(&headers, "AACUENTA")?,
+            column(&headers, "AACODANE")?,
+            column(&headers, "AAVANEXO")?,
+            column(&headers, "AAUSSALAN")?,
+            column(&headers, "AAUSSALDO")?,
+            column(&headers, "AAMNSALAN")?,
+            column(&headers, "AAMNSALDO")?,
+        )
+    };
+    let month = native.then(|| column(&headers, "month")).transpose()?;
+    let is_deleted = if native {
+        headers.iter().position(|header| header == "_deleted")
+    } else {
+        Some(column(&headers, "_deleted")?)
+    };
     let mut rows = Vec::new();
+    let mut snapshot_month = None;
+    let mut snapshot_rows = 0;
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let source_row = index + 2;
-        if deleted(&row[is_deleted])? {
-            continue;
+        if row.len() != headers.len() {
+            return Err(format!("balance row {source_row} has the wrong number of columns").into());
+        }
+        if let Some(is_deleted) = is_deleted {
+            if deleted(&row[is_deleted])? {
+                continue;
+            }
+        }
+        let row_month = month.map(|column| row[column].trim().to_owned());
+        if let Some(row_month) = row_month.as_deref() {
+            snapshot_rows += 1;
+            if row_month.len() != 7 || !comprobantes::valid_date(&format!("{row_month}-01")) {
+                return Err(format!("balance row {source_row} has an invalid month").into());
+            }
+            if expected_month.is_some_and(|expected| expected != row_month) {
+                return Err("balance snapshot month does not match the selected month".into());
+            }
+            if snapshot_month
+                .as_ref()
+                .is_some_and(|snapshot: &String| snapshot != row_month)
+            {
+                return Err("balance snapshot contains more than one month".into());
+            }
+            snapshot_month = Some(row_month.to_owned());
         }
         let account_code = row[account].trim();
         if account_start.is_some_and(|start| account_code < start)
@@ -232,6 +291,12 @@ fn load_rows(
 
         let annex_code = row[annex].trim();
         let annex_type = row[annex_type].trim();
+        if native && account_settings.annex_type != annex_type {
+            return Err(format!(
+                "balance row {source_row} annex type does not match account {account_code}"
+            )
+            .into());
+        }
         if selected_annex_type.is_some_and(|selected| annex_type != selected) {
             continue;
         }
@@ -265,6 +330,9 @@ fn load_rows(
         {
             rows.push(balance);
         }
+    }
+    if native && expected_month.is_some() && snapshot_rows == 0 {
+        return Err("native balance snapshot is empty; its month cannot be verified".into());
     }
     rows.sort_by(|left, right| {
         (&left.account, &left.annex, left.source_row).cmp(&(
