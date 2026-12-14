@@ -4403,8 +4403,8 @@ date,Fecha operación,,,identity
 reference,Descripción,1,40,extract_text
 document_type,Tipo,,,identity
 document_number,Número,,,extract_number
-charge,Cargo,,,identity
-credit,Abono,,,identity
+charge,Cargo,,,absolute_amount
+credit,Abono,,,absolute_amount
 running_balance,Saldo,,,identity
 ```
 
@@ -4423,14 +4423,17 @@ two-column `field,source_column` and four-column maps remain supported. In the
 four-column form, `start_position` and `end_position` select a 1-based inclusive
 character range from the source field. Blank or zero start uses the first
 character; blank or zero end uses the end of the field. The five-column form
-adds `transform`: `identity`, `legacy_text`, `extract_number`, or `extract_text`.
-The last three transforms clean source text before slicing, removing control
-and special characters filtered by the recovered `fValidaTextoExcel` routine.
-The extraction transforms then reproduce `FExtraerNumero`: they collect from a
-digit through the next ASCII or nonbreaking space and return either the
-collected characters or the remaining text. Its outer loop stops at the
-penultimate character, so an otherwise unconsumed final character is dropped.
-Different slices or transforms may use the same source column.
+adds `transform`: `identity`, `legacy_text`, `extract_number`, `extract_text`, or
+`absolute_amount`.
+All transforms except `identity` clean source text before slicing. They remove
+control and special characters filtered by the recovered `fValidaTextoExcel`
+routine.
+`absolute_amount` converts a dot-decimal amount to its absolute value, matching
+RSLIB04 sequence 07. The extraction transforms reproduce `FExtraerNumero`:
+they collect from a digit through the next ASCII or nonbreaking space and return
+either the collected characters or the remaining text. Its outer loop stops at
+the penultimate character, so an otherwise unconsumed final character is
+dropped. Different slices or transforms may use the same source column.
 Conditional `CTFESC`/`CTFESD` rules and template-specific transformations
 remain unsupported.
 

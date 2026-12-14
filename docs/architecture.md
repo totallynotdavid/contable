@@ -149,9 +149,9 @@ including the opening balance and source totals. When native cheque matching
 normalizes a full number to four digits, the movement CSV preserves the source
 number for the SQL projection. A field-to-header map accepts reordered bank
 CSV columns without Excel, optional 1-based character slices, and the recovered
-legacy text and number extraction rules. It preserves a mapped source running
-balance for review. Its validator reports all supported row issues to CSV for
-Typst output.
+legacy text and number extraction rules. It applies the recovered absolute
+amount transform and preserves a mapped source running balance for review. Its
+validator reports all supported row issues to CSV for Typst output.
 Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
 routine. The normalized inputs do not retain audit user/date values, so the
