@@ -10,4 +10,4 @@ CTBALC01,frmCTBALC01,Consulta de Balance de Comprobación,unassessed,unassessed,
 CTBALA07,frmCTBALA07,Reporte Balance Comprobación,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
 CTMAYO40,frmCTMAYO40,Reporte Mayor con Centro Costo,partial,partial,"Opening balance uses journal reconstruction; SQL accumulator and layout comparison remain open"
 CTGYP70,frmCTGYP70,Análisis Comparativo de G y P por Centro de Costos,unassessed,unassessed,"Behavioral rules and output mapping not yet recorded"
-CTDOCU30,frmCTDOCU30,"Análisis de Cuentas por Anexo, Centro Costo, I/G",partial,partial,SQL data and summary modes are implemented; report hierarchy and exact field mapping remain open; populated-result comparison remains open
+CTDOCU30,frmCTDOCU30,"Análisis de Cuentas por Anexo, Centro Costo, I/G",partial,partial,SQL data and summary modes preserve signed MN/US values and recovered group ordering; report hierarchy and exact field mapping remain open; populated-result comparison remains open

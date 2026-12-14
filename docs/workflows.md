@@ -9971,7 +9971,8 @@ query. `--anexo-referencia TYPE START END`, `--centros START END`,
 area, income-type, and Table 71 format filters. Use `-` for an open bound.
 Choose `centro-costo` or `tipo-ingreso` as the grouping argument to produce
 those views. The glosa argument selects `principal`, `movimientos`, or `ambas`;
-the CSV keeps both fields and the Typst report follows that selection.
+the CSV keeps both fields and the Typst report follows that selection. Detail
+rows use the recovered group-specific ordering before account and voucher.
 
 The recovered SQL query joins detail and voucher headers without a status
 predicate, so the port does not silently exclude pending rows or claim a

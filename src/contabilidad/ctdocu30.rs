@@ -673,33 +673,88 @@ fn select_movements(
             exchange_rate: value_at(&row, exchange_rate).to_owned(),
         });
     }
-    movements.sort_by(|left, right| {
-        (
-            &left.date,
+    movements.sort_by(|left, right| match group_by {
+        "anexo" => (
             &left.annex_type,
             &left.annex,
             &left.account,
+            &left.subjournal,
+            &left.voucher,
             &left.cost_center,
-            &left.area,
             &left.income_type,
+            &left.area,
             &left.reference_annex,
             &left.document_type,
             &left.document_number,
             left.source_row,
         )
             .cmp(&(
-                &right.date,
                 &right.annex_type,
                 &right.annex,
                 &right.account,
+                &right.subjournal,
+                &right.voucher,
                 &right.cost_center,
-                &right.area,
                 &right.income_type,
+                &right.area,
                 &right.reference_annex,
                 &right.document_type,
                 &right.document_number,
                 right.source_row,
-            ))
+            )),
+        "centro-costo" => (
+            &left.cost_center,
+            &left.account,
+            &left.subjournal,
+            &left.voucher,
+            &left.annex,
+            &left.income_type,
+            &left.area,
+            &left.reference_annex,
+            &left.document_type,
+            &left.document_number,
+            left.source_row,
+        )
+            .cmp(&(
+                &right.cost_center,
+                &right.account,
+                &right.subjournal,
+                &right.voucher,
+                &right.annex,
+                &right.income_type,
+                &right.area,
+                &right.reference_annex,
+                &right.document_type,
+                &right.document_number,
+                right.source_row,
+            )),
+        "tipo-ingreso" => (
+            &left.income_format,
+            &left.account,
+            &left.subjournal,
+            &left.voucher,
+            &left.annex,
+            &left.cost_center,
+            &left.area,
+            &left.reference_annex,
+            &left.document_type,
+            &left.document_number,
+            left.source_row,
+        )
+            .cmp(&(
+                &right.income_format,
+                &right.account,
+                &right.subjournal,
+                &right.voucher,
+                &right.annex,
+                &right.cost_center,
+                &right.area,
+                &right.reference_annex,
+                &right.document_type,
+                &right.document_number,
+                right.source_row,
+            )),
+        _ => unreachable!(),
     });
     Ok(movements)
 }
@@ -734,15 +789,25 @@ fn write_workpaper(
             ))?;
         }
     } else {
-        let mut groups = BTreeMap::<(String, String), Totals>::new();
+        let mut groups = BTreeMap::<(String, String, String), Totals>::new();
         for movement in movements {
-            let key = (movement.group_code.clone(), movement.group_name.clone());
+            let order_key = match group_by {
+                "anexo" => &movement.group_code,
+                "centro-costo" => &movement.cost_center,
+                "tipo-ingreso" => &movement.income_format,
+                _ => unreachable!(),
+            };
+            let key = (
+                order_key.clone(),
+                movement.group_code.clone(),
+                movement.group_name.clone(),
+            );
             groups
                 .entry(key)
                 .or_default()
                 .add(movement.signed_mn, movement.signed_us)?;
         }
-        for ((group_code, group_name), totals) in groups {
+        for ((_, group_code, group_name), totals) in groups {
             let mut row = selected_record(date_start, date_end, group_by, mode, glosa, filters);
             set(&mut row, "record_type", "summary");
             set(&mut row, "group_code", &group_code);
@@ -789,6 +854,7 @@ fn movement_record(
     set(&mut row, "record_type", "movement");
     set(&mut row, "group_code", &movement.group_code);
     set(&mut row, "group_name", &movement.group_name);
+    set(&mut row, "date", &movement.date);
     set(&mut row, "account", &movement.account);
     set(&mut row, "account_name", &movement.account_name);
     set(&mut row, "cost_center", &movement.cost_center);
