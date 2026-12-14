@@ -10709,6 +10709,27 @@ automatic recalculation after a formula save, custom-casilla behavior, and
 comparison with a populated SQL result remain open. Treat the files as a
 partial replacement until those paths are compared.
 
+## Inspect CTTRI06 calculation details
+
+CTTRI06 shows the source rows behind selected tax casillas. Supply the monthly
+`CTVENT.csv` and `CTCOMP.csv` exports, `CTDOCF.csv` for note and annulment
+reference dates, and `CTTABL.csv` for Table 53 subjournals:
+
+```sh
+contable cttri01 cttri06 202503 100 CTVENT-202503.csv CTDOCF.csv - - \
+  > CTTRI06-100.csv
+contable cttri01 cttri06 202503 114 - - CTCOMP-202503.csv CTTABL.csv \
+  > CTTRI06-114.csv
+```
+
+The command supports casillas 100, 102, 105, 106, 107, 110, 113, 114, 116,
+119, 120, and 122. Pass `-` for tables a selected casilla does not use. It
+outputs the seven CTTRI06 detail fields with `PERIODO`, `CASILLA`, and `FILA`
+columns. The final `FILA=TOTAL` row carries the rounded amount shown beside the
+legacy grid. The command expects period-specific CTVENT or CTCOMP exports. It
+does not connect to SQL Server. SQL collation, row order, date formatting, and
+comparison with populated SQL results remain unverified.
+
 ## Edit CTTRI08 rental parameters
 
 CTTRI08 edits the rate or value on an existing Table LI row. List the two

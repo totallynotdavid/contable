@@ -1963,6 +1963,12 @@ adding the edited detail rows. The
 fixed-amount or journal-filter formulas from CSV settings. These commands stage
 table updates as CSV and do not update SQL Server. Automatic tax-stage
 recalculation after a formula save and legacy Excel output remain unported.
+[cttri06.rs](../src/contabilidad/cttri01/cttri06.rs) emits the CTTRI06
+calculation detail for casillas 100, 102, 105, 106, 107, 110, 113, 114, 116,
+119, 120, and 122 from monthly CTVENT/CTCOMP exports, CTDOCF references, and
+Table 53 subjournal settings. It preserves the selected grid fields and adds a
+separate rounded total row. SQL collation, row order, date formatting, and
+comparison with populated SQL results remain open.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.
