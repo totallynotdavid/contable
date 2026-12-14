@@ -1969,6 +1969,10 @@ calculation detail for casillas 100, 102, 105, 106, 107, 110, 113, 114, 116,
 Table 53 subjournal settings. It preserves the selected grid fields and adds a
 separate rounded total row. SQL collation, row order, date formatting, and
 comparison with populated SQL results remain open.
+[cttri04.rs](../src/contabilidad/cttri01/cttri04.rs) projects the seven
+read-only CTTRI04 sales-parameter grids from Table 56 into their displayed
+`TCLAVE` and `DATO` columns. The separate variable panel and populated SQL
+comparison remain open.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.

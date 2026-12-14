@@ -10709,6 +10709,23 @@ automatic recalculation after a formula save, custom-casilla behavior, and
 comparison with a populated SQL result remain open. Treat the files as a
 partial replacement until those paths are compared.
 
+## View CTTRI04 sales parameter grids
+
+CTTRI04 displays seven read-only projections of Table 56. Select the tab number
+to write its `TCLAVE` and `DATO` columns to CSV:
+
+```sh
+contable cttri01 cttri04 listar 01 CTTABL.csv > CTTRI04-01.csv
+contable cttri01 cttri04 listar 03 CTTABL.csv > CTTRI04-03.csv
+contable cttri01 cttri04 listar 07 CTTABL.csv > CTTRI04-07.csv
+```
+
+Tabs `01` through `07` show account, document, subjournal, VTA, TIGV, ZIN, and
+TISC rows. The projections use the fixed character slices from each Table 56
+description. They preserve CTTABL row order. The separate variable panel is
+not included. SQL ordering and comparison with populated SQL results remain
+unverified.
+
 ## Inspect CTTRI06 calculation details
 
 CTTRI06 shows the source rows behind selected tax casillas. Supply the monthly
