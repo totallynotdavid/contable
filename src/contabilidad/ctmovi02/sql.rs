@@ -413,7 +413,7 @@ fn parse_period(year: &str, month: &str) -> Result<(Option<u16>, Option<u8>), Bo
     Ok((Some(year), (month != 0).then_some(month)))
 }
 
-fn date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
+pub(super) fn date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
     let value = value.trim();
     let parts = if value.as_bytes().get(4) == Some(&b'-') {
         let date = value.get(..10).ok_or("invalid CFECCOM2 date")?;
@@ -563,4 +563,9 @@ fn sql_like_matches(value: &str, pattern: &[LikeToken]) -> bool {
         previous = current;
     }
     previous[value.len()]
+}
+
+pub(super) fn matches_contains(value: &str, fragment: &str) -> Result<bool, IoError> {
+    let pattern = parse_like_pattern(&format!("%{}%", fragment.trim()))?;
+    Ok(sql_like_matches(value, &pattern))
 }

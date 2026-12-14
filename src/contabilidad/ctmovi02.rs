@@ -5,7 +5,15 @@ use crate::vouchers::{column, journal_row_is_deleted};
 
 mod adjuntos;
 mod sql;
-mod utfrec;
+pub(super) mod utfrec;
+
+pub(crate) fn sql_date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
+    sql::date_parts(value)
+}
+
+pub(crate) fn sql_like_contains(value: &str, fragment: &str) -> Result<bool, std::io::Error> {
+    sql::matches_contains(value, fragment)
+}
 
 struct ReferenciaDocumento {
     tipo_anexo: String,

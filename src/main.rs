@@ -7069,6 +7069,7 @@ const COMPROBANTES_SITUACION_USAGE: &str =
 const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--utfrec UTFREC.csv] | consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv YYYY|0000 MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- | adjuntos nombre-archivo CPCARX.csv CTTABL.csv SUBJOURNAL VOUCHER | importar-archivo XML|PDF CTCOMC.csv CTCOMD.csv CTTABL.csv CPCARX.csv UTFREC.csv UTIMAV.csv SUBJOURNAL VOUCHER YYYY USER CREATED_AT SOURCE_FILE CPCARX_OUT.csv UTFREC_OUT.csv UTIMAV_OUT.csv | agregar-utfrec CPCARX.csv UTFREC.csv UTIMAV.csv XML|PDF SUBJOURNAL VOUCHER YYYY USER NAME SOURCE_FILE CREATED_AT UTFREC_OUT.csv UTIMAV_OUT.csv | extraer UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO OUT_FILE | eliminar UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO UTFREC_OUT.csv | listar ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CATALOG_OUT.csv | eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CATALOG_OUT.csv | detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
 const CTMOVI03_EXPORTAR_ADJUNTOS_USAGE: &str =
     "contable ctmovi03 exportar-adjuntos XML|PDF SELECTION.csv CTTABL.csv OUT_DIR";
+const CTMOVI03_CONSULTA_SQL_USAGE: &str = "contable ctmovi03 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv YYYY|0000 MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|-";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
@@ -8908,7 +8909,28 @@ fn main() {
             }
         }
     }
-    let result = if args.len() == 7 && args[1] == "ctmovi03" && args[2] == "exportar-adjuntos" {
+    let result = if args.len() == 12 && args[1] == "ctmovi03" && args[2] == "consulta-sql" {
+        let year = args[7].to_string_lossy();
+        let month = args[8].to_string_lossy();
+        let status = args[9].to_string_lossy();
+        let document_type = (args[10] != "-").then(|| args[10].to_string_lossy().into_owned());
+        let document_number_contains =
+            (args[11] != "-").then(|| args[11].to_string_lossy().into_owned());
+        contabilidad::ctmovi03::consulta_sql(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            contabilidad::ctmovi03::ConsultaSql {
+                year: &year,
+                month: &month,
+                status: &status,
+                document_type: document_type.as_deref(),
+                document_number_contains: document_number_contains.as_deref(),
+            },
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctmovi03" && args[2] == "exportar-adjuntos" {
         contabilidad::ctmovi03::exportar_adjuntos(
             &args[3].to_string_lossy(),
             Path::new(&args[4]),
@@ -12852,6 +12874,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {CTMOVI02_USAGE}");
         eprintln!("       {CTMOVI03_EXPORTAR_ADJUNTOS_USAGE}");
+        eprintln!("       {CTMOVI03_CONSULTA_SQL_USAGE}");
         eprintln!("       {CTMOVI90_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {CTCOPI07_USAGE}");

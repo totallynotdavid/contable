@@ -7500,22 +7500,33 @@ unimplemented.
 
 The recovered CTMOVI03 SQL screen filters vouchers, marks rows for export, and
 writes the selected XML or PDF attachment bytes. Its source query only returns
-rows with an XML attachment, including when the user exports PDFs. The CLI
-exports the selected rows from a normalized CSV projection; it does not run the
-SQL query or reproduce its period, status, document-type, and document-number
-filters.
+rows with a nonempty XML attachment, including when the user exports PDFs.
+`consulta-sql` builds that selection from CSV exports of `CTCOMC`, `CTTABL`,
+`CPCARX`, and `UTFREC`; `exportar-adjuntos` writes the selected files.
 
-Create `CTMOVI03.csv` with these columns. Encode SQL `varbinary` values as
-uppercase or lowercase hex without separators, for example with SQL Server
-`CONVERT(varchar(max), UV_BARCHIVO, 2)`:
+Run the query projection for one month, or use `0000 00` for all periods:
 
-```csv
-Seleccion,CSUBDIA,CCOMPRO,CP_FLGXML,CP_FLGPDF,CP_CCODIGO,CP_CTIPDOC,CP_CNUMDOC,CP_BXML_HEX,CP_BPDF_HEX
-True,01,000001,XML,PDF,F001,01,123-456,3C3F786D6C3F3E,25504446
+```sh
+contable ctmovi03 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv \
+  2025 01 todos - - > CTMOVI03.csv
+contable ctmovi03 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv \
+  0000 00 finalizado 01 123 > CTMOVI03.csv
 ```
 
-Supply `CTTABL.csv` with `TCOD`, `TCLAVE`, and `TDESCRI`; for Table 06, the
-legacy SUNAT document code is characters 59–60 of `TDESCRI`:
+The query accepts `todos`, `pendiente`, or `finalizado`, an exact document type
+(`-` or `XX` for all types), and an optional document-number substring (`-` to
+omit it). The substring uses SQL Server `LIKE` wildcards. `CTCOMC.csv` must
+contain `CSUBDIA`, `CCOMPRO`, `CFECCOM2`, `CCODMON`, `CTOTAL`, `CGLOSA`,
+`CFLAG`, `CSITUA`, and `CORIG`. `CTTABL.csv` supplies `TCOD`, `TCLAVE`, and
+`TDESCRI`; `CPCARX.csv` supplies `CP_CSUBDIA`, `CP_CCOMPRO`, `CP_CVANEXO`,
+`CP_CCODIGO`, `CP_CTIPDOC`, and `CP_CNUMDOC`; `UTFREC.csv` supplies
+`UV_CSUBDIA`, `UV_CCOMPRO`, `UV_CIMATDO`, `UV_CIMANDO`, and
+`UV_BARCHIVO_HEX`. Encode SQL `varbinary` values in `UTFREC.csv` as hex with
+or without a `0x` prefix. The generated rows start with `Seleccion=False`;
+change that field to `True` for attachments to export.
+
+Supply `CTTABL.csv` with Table 06 rows; the legacy SUNAT document code is
+characters 59–60 of `TDESCRI`:
 
 ```sh
 contable ctmovi03 exportar-adjuntos XML CTMOVI03.csv CTTABL.csv ./xml-export
@@ -7529,10 +7540,11 @@ the requested attachment are skipped. Hex data and document-type mappings are
 required for rows that are exported. Existing destinations and duplicate
 filenames are rejected to protect prior exports.
 
-The recovered code establishes the filename pattern, the XML-only row filter,
-and the XML/PDF byte source. SQL extraction, on-screen filters, row selection,
-and file output against populated SQL data have not been compared with the
-legacy program, so parity remains partial.
+The recovered code establishes the filename pattern, period and status
+filters, subjournal selection, document filters, XML-only row filter, and
+XML/PDF join source. CSV query projection and attachment writing do not
+establish SQL Server collation, ordering for duplicate rows, or parity against
+populated SQL results, so the workflow remains partial.
 
 `00` selects all months in the year. The status-listing CSV contains one row
 per voucher currency with `debit_total` and `credit_total`; pending vouchers
