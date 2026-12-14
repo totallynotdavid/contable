@@ -2072,15 +2072,16 @@ balance. Subjournal 00 is treated as opening; period selection uses the journal
 date. Opening recognition, status filtering, signs, and exact presentation
 remain partial in [ctcuen04.typ](../reports/ctcuen04.typ).
 [ctgraf01.rs](../src/contabilidad/ctgraf01.rs) builds the manual's financial
-graph workpaper from selected accounts or primary format rubrics. It validates
-the selected closing month, then emits cumulative signed Balance General values
-or signed period movements for P&L function/nature. The Typst report renders a
-2D sparkline, relative bars, or per-period pie charts. Pie slices use absolute
-amounts and retain the signed values in the legend; negative-value parity,
-3D charts, interactive simulation, account-sign formulas, opening rules, and
-legacy presentation remain unimplemented or unverified in
-[ctgraf01.typ](../reports/ctgraf01.typ). Its account format map excludes
-deleted chart rows.
+graph workpaper from selected accounts or primary format rubrics. It accepts the
+recovered chart-type choices and validates the selected closing month. It emits
+cumulative signed Balance General values or signed period movements for P&L
+function/nature. The Typst workpaper renders
+static sparkline, relative-bar, combination, and per-period pie views. Area,
+step, and XY selections emit data tables. Pie slices use absolute amounts and
+retain signed values in the legend. Three-dimensional perspective, interactive
+simulation, account-sign formulas, opening rules, and legacy presentation
+remain unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
+Its account format map excludes deleted chart rows.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads either the native
 `balances.csv` snapshot from consolidation or exported `CTANAR` rows. It joins
 each row to account and annex identities. The native snapshot carries its
