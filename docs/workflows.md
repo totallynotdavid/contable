@@ -11210,9 +11210,10 @@ title balance is netted after those amounts are aggregated. CSV marks these as
 `title` rows and Typst labels them `Cuenta título`. The signed opening balance
 is emitted separately from debit and credit: monthly mode carries prior-period
 net movement into that field (debit positive, credit negative), and accumulated
-mode leaves it at zero. Fiscal-period mapping, synthetic result rows, legacy
-title-level markers, exact date and classification rules, populated SQL
-comparison, and printed layout remain open.
+mode leaves it at zero. Rows display `+` for chart levels 2 and 3, following
+the recovered `PVNIVEL` expression. Fiscal-period mapping, synthetic
+result rows, exact date and classification rules, populated SQL comparison, and
+printed layout remain open.
 
 ## Emit the CTMAYO02 Libro Mayor
 

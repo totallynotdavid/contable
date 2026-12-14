@@ -2048,7 +2048,8 @@ accumulated rows sum period movements through the selected cutoff and use a
 zero opening balance. Nonzero `X` title accounts receive debit and credit
 prefix subtotals from matching account rows, with the title balance netted after
 aggregation. Fiscal-period mapping, synthetic result rows, exact classification
-rules, legacy title-level markers, and output layout remain unverified.
+rules, and output layout remain unverified. The report maps chart levels 2 and 3
+to the recovered `+` marker; other levels have no marker.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
