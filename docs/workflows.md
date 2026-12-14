@@ -10106,6 +10106,33 @@ finalized-hash check. Voucher status is included in the CSV. SQL table field
 mapping, the report's hierarchical layout, and comparison with populated SQL
 results remain open.
 
+## Maintain the CTTRI01 monthly tax-period registry
+
+CTTRI01 stores one SQL control row per tax period. The native commands read and
+write that exported `CTLQIC` table as CSV. `LQ_CFLAG=S` means the period is
+closed; other stored flags display as processed, matching the recovered grid.
+The available-period command lists months absent from the table for an
+explicit year. Closing changes only the flag, closer alias, and close timestamp.
+
+```sh
+contable cttri01 periodos plantilla > CTLQIC.csv
+contable cttri01 periodos pendientes CTLQIC.csv 2025 > open-tax-periods.csv
+contable cttri01 periodos listar CTLQIC.csv UT0030.csv > tax-periods.csv
+contable cttri01 periodos cerrar CTLQIC.csv 202503 USER1 2025-04-18T16:30:00 \
+  > CTLQIC-closed.csv
+```
+
+The registry preserves the SQL columns `LQ_CPERIODO`, `LQ_CREGIMEN`,
+`LQ_CFLAG`, and the create, close, and modify audit fields. `listar` joins
+optional `UT0030.csv` aliases through `TU_ALIAS` to display `TU_NOMUSU`; pass
+`-` when user names are unavailable. Redirect a close operation to a new file
+so the input remains intact.
+
+This is a partial CTTRI01 port. It does not calculate tax casillas from the
+purchase and sales registers, maintain custom casilla formulas, or replace the
+legacy Excel output. Those rules and comparison with populated SQL results
+remain open.
+
 ## Emit the CTBALC01 balance consultation
 
 CTBALC01 selects one month and currency. Its optional movement setting retains
