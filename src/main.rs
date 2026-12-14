@@ -1230,15 +1230,25 @@ fn emitir_ctgyp03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
 }
 
 fn emitir_ctgyp70(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let references = args.iter().position(|argument| argument == "--references");
-    if references.is_none() && args.len() != 20 {
-        return Err("extra reference arguments require --references".into());
-    }
-    if references.is_some_and(|index| index != 20) {
-        return Err("--references must follow the order selection".into());
-    }
-    if references.is_some_and(|index| args.len() != index + 3) {
-        return Err("--references needs annex and document type CSV paths".into());
+    let mut general_tables = None;
+    let mut references = None;
+    let mut index = 20;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--titles" if general_tables.is_none() && index + 1 < args.len() => {
+                general_tables = Some(index + 1);
+                index += 2;
+            }
+            "--references" if references.is_none() && index + 2 < args.len() => {
+                references = Some(index + 1);
+                index += 3;
+            }
+            "--titles" => return Err("--titles needs a general-table CSV path".into()),
+            "--references" => {
+                return Err("--references needs annex and document type CSV paths".into());
+            }
+            _ => return Err("unexpected CTGYP70 arguments".into()),
+        }
     }
     contabilidad::ctgyp70::emitir(
         Path::new(&args[2]),
@@ -1248,6 +1258,7 @@ fn emitir_ctgyp70(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
         Path::new(&args[6]),
         Path::new(&args[7]),
         Path::new(&args[8]),
+        general_tables.map(|index| Path::new(&args[index])),
         contabilidad::ctgyp70::Selection {
             initial_month: &args[9].to_string_lossy(),
             final_month: &args[10].to_string_lossy(),
@@ -1261,8 +1272,8 @@ fn emitir_ctgyp70(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
             columns: &args[18].to_string_lossy(),
             order: &args[19].to_string_lossy(),
         },
+        references.and_then(|index| optional_path(args, index)),
         references.and_then(|index| optional_path(args, index + 1)),
-        references.and_then(|index| optional_path(args, index + 2)),
         io::stdout().lock(),
     )
 }
@@ -11870,7 +11881,7 @@ fn main() {
         emitir_ctgyp15b(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp13" {
         emitir_ctgyp13(&args)
-    } else if matches!(args.len(), 20 | 23) && args[1] == "ctgyp70" {
+    } else if matches!(args.len(), 20 | 22 | 23 | 25) && args[1] == "ctgyp70" {
         emitir_ctgyp70(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp08" {
         emitir_ctgyp08(&args)
@@ -12934,7 +12945,7 @@ fn main() {
             "       contable ctgyp13 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable ctgyp70 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US REPORT_TITLE funcion|naturaleza estandar|alternativo centro CENTER_START CENTER_END mensual|acumulado centro-cuenta|cuenta-centro [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable ctgyp70 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US REPORT_TITLE funcion|naturaleza estandar|alternativo centro|titulo CENTER_START CENTER_END mensual|acumulado centro-cuenta|cuenta-centro [--titles GENERAL_TABLES] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTGYP15B_USAGE}");
         eprintln!(
