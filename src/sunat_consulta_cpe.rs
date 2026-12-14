@@ -44,6 +44,34 @@ struct TokenResponse {
     access_token: String,
 }
 
+struct ApiSettings {
+    client_id: String,
+    client_secret: String,
+    api_base: String,
+    token_base: String,
+}
+
+impl ApiSettings {
+    fn from_env() -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
+            client_id: required_env("CONTAB_SUNAT_CLIENT_ID")?,
+            client_secret: required_env("CONTAB_SUNAT_CLIENT_SECRET")?,
+            api_base: env::var("CONTAB_SUNAT_API_BASE_URL")
+                .unwrap_or_else(|_| DEFAULT_API_BASE.to_owned()),
+            token_base: env::var("CONTAB_SUNAT_TOKEN_BASE_URL")
+                .unwrap_or_else(|_| DEFAULT_TOKEN_BASE.to_owned()),
+        })
+    }
+
+    fn token_url(&self) -> Result<Url, Box<dyn Error>> {
+        endpoint(&self.token_base, &[&self.client_id, "oauth2", "token"])
+    }
+
+    fn api_base_url(&self) -> Result<Url, Box<dyn Error>> {
+        endpoint(&self.api_base, &[])
+    }
+}
+
 #[derive(Deserialize)]
 struct QueryResponse {
     #[serde(default)]
@@ -85,30 +113,16 @@ pub fn consultar(
     let monto = monto.trim();
     validate_request(ruc, tipo, serie, numero, fecha, monto)?;
 
-    let client_id = required_env("CONTAB_SUNAT_CLIENT_ID")?;
-    let client_secret = required_env("CONTAB_SUNAT_CLIENT_SECRET")?;
-    let api_base =
-        env::var("CONTAB_SUNAT_API_BASE_URL").unwrap_or_else(|_| DEFAULT_API_BASE.to_owned());
-    let token_base =
-        env::var("CONTAB_SUNAT_TOKEN_BASE_URL").unwrap_or_else(|_| DEFAULT_TOKEN_BASE.to_owned());
-    let token_url = endpoint(&token_base, &[&client_id, "oauth2", "token"])?;
-    let query_url = endpoint(&api_base, &[ruc, "validarcomprobante"])?;
+    let settings = ApiSettings::from_env()?;
+    let token_url = settings.token_url()?;
+    let query_url = endpoint(&settings.api_base, &[ruc, "validarcomprobante"])?;
     let client = Client::builder().timeout(TIMEOUT).build()?;
-
-    let token: TokenResponse = client
-        .post(token_url)
-        .form(&[
-            ("grant_type", "client_credentials"),
-            ("scope", SUNAT_SCOPE),
-            ("client_id", client_id.as_str()),
-            ("client_secret", client_secret.as_str()),
-        ])
-        .send()?
-        .error_for_status()?
-        .json()?;
-    if token.access_token.is_empty() {
-        return Err("SUNAT token response has no access_token".into());
-    }
+    let access_token = request_access_token(
+        &client,
+        &settings.client_id,
+        &settings.client_secret,
+        token_url,
+    )?;
 
     let request = CpeRequest {
         num_ruc: ruc,
@@ -120,7 +134,7 @@ pub fn consultar(
     };
     let response: QueryResponse = client
         .post(query_url)
-        .bearer_auth(token.access_token)
+        .bearer_auth(access_token)
         .json(&request)
         .send()?
         .error_for_status()?
@@ -128,6 +142,52 @@ pub fn consultar(
 
     write_csv(&mut out, response, &request)?;
     Ok(())
+}
+
+pub fn validar_credenciales_api(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let settings = ApiSettings::from_env()?;
+    settings.api_base_url()?;
+    let client = Client::builder().timeout(TIMEOUT).build()?;
+    request_access_token(
+        &client,
+        &settings.client_id,
+        &settings.client_secret,
+        settings.token_url()?,
+    )?;
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["check", "status", "parity_status", "message"])?;
+    writer.write_record([
+        "sunat_api_credentials",
+        "authorized",
+        "partial",
+        "SUNAT issued an OAuth access token",
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn request_access_token(
+    client: &Client,
+    client_id: &str,
+    client_secret: &str,
+    token_url: Url,
+) -> Result<String, Box<dyn Error>> {
+    let token: TokenResponse = client
+        .post(token_url)
+        .form(&[
+            ("grant_type", "client_credentials"),
+            ("scope", SUNAT_SCOPE),
+            ("client_id", client_id),
+            ("client_secret", client_secret),
+        ])
+        .send()?
+        .error_for_status()?
+        .json()?;
+    if token.access_token.is_empty() {
+        return Err("SUNAT token response has no access_token".into());
+    }
+    Ok(token.access_token)
 }
 
 pub fn consultar_soap(

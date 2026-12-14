@@ -220,6 +220,7 @@ pub mod ctpres16;
 pub mod ctpres17;
 pub mod ctpres30;
 pub mod ctproa05;
+pub mod ctprxm;
 pub mod ctpvc01;
 pub mod ctregb01;
 pub mod ctregb02;
