@@ -7303,6 +7303,9 @@ contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos FT F001
 contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
   todos - - --utfrec UTFREC.csv
+contable ctmovi02 adjuntos agregar-utfrec CPCARX.csv UTFREC.csv UTIMAV.csv \
+  PDF 01 000001 2025 ADMIN "2025-01-F001" invoice.pdf \
+  invoice.pdf "2025-01-31 14:30:00" UTFREC_OUT.csv UTIMAV_OUT.csv
 contable ctmovi02 adjuntos extraer UTFREC.csv PDF 01 000001 ATTACHMENT_NO \
   voucher.pdf
 contable ctmovi02 adjuntos eliminar UTFREC.csv PDF 01 000001 ATTACHMENT_NO \
@@ -7346,6 +7349,24 @@ exists. `ctmovi02 adjuntos eliminar` writes a new UTFREC CSV without that one
 row; it preserves the input catalog and reports the removed key. Both
 commands use the recovered UTFREC primary-key fields and mark output partial.
 
+`ctmovi02 adjuntos agregar-utfrec` adds one file to a uniquely matched existing
+CPCARX document. It writes replacement UTFREC and UTIMAV CSVs, keeps the input
+files unchanged, and takes the SQL user, attachment name, and creation time as
+inputs. Export CPCARX with its voucher key, annex, account, document type and
+number, and `CP_DFECCOM` as an ISO date. Export full UTFREC rows, including
+`UV_CIMAEXT`, audit fields, and `UV_BARCHIVO` as hex. Export UTIMAV with its
+full audit fields and `UV_IIMAGEN` as hex. The timestamp must use
+`YYYY-MM-DD HH:MM:SS`.
+
+The recovered handler selects a CPCARX row with `TOP 1` and no ordering. The
+portable command refuses multiple matching voucher/year rows or ambiguous
+annex/account keys instead of choosing one. It follows the recovered
+`ExecInsertUTFREC` attachment-number query, including its `UV_CTIPDOC` filter,
+and creates UTIMAV rows from the matching UTFREC extension rows with the next
+`UV_CITEM`. This path does not create CPCARX rows when a voucher has no document
+association. SQL insert timing, missing-document posting, exact filename
+generation, and comparison against populated SQL results remain unverified.
+
 The `ctmovi02 adjuntos` commands use a portable filesystem catalog with
 `CP_CXML` and `CP_CPDF` filename columns. This is a Contable convenience format;
 it is not the SQL `CPCARM` table or the `UTFREC` binary store. Listing emits
@@ -7369,8 +7390,9 @@ contable ctmovi02 adjuntos eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv PROCESS_D
 This writes a catalog with the PDF field cleared, then removes that attachment
 from the process directory. Both commands require a new catalog output path.
 The Windows viewer is not ported; `extraer` writes the file for the user's
-platform tools. Creating new UTFREC attachment records, including the recovered
-document association and audit fields, remains unimplemented.
+platform tools. `agregar-utfrec` handles only an existing, uniquely matched
+CPCARX association. The legacy path that creates a CPCARX row and its posting
+metadata remains unimplemented.
 
 ## Export CTMOVI03 XML and PDF attachments
 
@@ -7428,11 +7450,11 @@ Todos, Pendiente, or Finalizado selection. The SQL document-type and
 document-number filters are available through `ctmovi02 documentos`; their
 source is a CSV projection of SQL `CPCARX`. Optional SQL `UTFREC` data supplies
 XML/PDF metadata and binary content using the recovered voucher joins. The
-`adjuntos extraer` and `adjuntos eliminar` consume the recovered UTFREC key and
-BLOB fields; the older `adjuntos` file catalog remains a separate convenience
-format. These outputs remain partial because the Windows viewer, new UTFREC
-record creation, full field ordering, and populated SQL comparisons remain
-unverified.
+`adjuntos agregar-utfrec`, `adjuntos extraer`, and `adjuntos eliminar` consume
+the recovered CPCARX/UTFREC/UTIMAV fields; the older `adjuntos` file catalog
+remains a separate convenience format. These outputs remain partial because
+the Windows viewer, CPCARX creation for missing document links, full field
+ordering, and populated SQL comparisons remain unverified.
 
 The `ctmovi02 detalle` command selects one voucher and emits its status,
 description, conversion flag, and complete journal detail rows. It preserves
