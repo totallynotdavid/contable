@@ -10245,9 +10245,9 @@ a prefix, as recovered from the SQL formula query.
 
 This remains a partial CTTRI01 port. The sales output is only one stage, not a
 complete monthly declaration. The purchase workflow below handles its base,
-coefficient, and total stages. Rental, perception, retention, debt, and custom
-casilla editing remain unported. Legacy Excel output and comparison with
-populated SQL results also remain open.
+coefficient, and total stages. Perception calculation is documented below.
+Rental, retention, debt, and custom casilla editing remain unported. Legacy
+Excel output and comparison with populated SQL results also remain open.
 
 Calculate the purchase-base stage from SQL exports:
 
@@ -10284,10 +10284,47 @@ recovered coefficient formulas for casillas 111, 117, and 178. Requiring each
 month export makes an omitted export an explicit error instead of silently
 treating it as an empty SQL period.
 
-The legacy exercise-to-calendar month mapping and the calculated results have
-not been compared with a populated SQL installation. Rental, perception,
-retention, debt, custom casilla editing, legacy Excel output, and full
-declaration parity remain open.
+Calculate perception detail and Casilla 900 from SQL exports:
+
+```sh
+contable cttri01 percepciones detalle 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-perceptions.csv
+typst compile --input data=CTTRI01-perceptions.csv \
+  reports/cttri01-percepciones.typ CTTRI01-perceptions.pdf
+contable cttri01 percepciones calcular 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-perception-casilla.csv
+contable cttri01 percepciones sunat-facturas 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-percepciones-PI.txt
+contable cttri01 percepciones sunat-comprobantes 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-percepciones-P.txt
+```
+
+The detail command rebuilds the SQL perception query from `CTCOMD`, `CTANEX`,
+`CTTABL`, and `CTPLAN` exports. It reads the validated `CTAPCO` and `CTAPCR`
+accounts and their `ZZSUB` and `SUBPCR` subjournals. The first query branch
+selects debit rows from the `CTAPCO` account and `ZZSUB` journals. The second
+selects `CTAPCR` rows in `SUBPCR` journals and sums matching debit rows by
+subjournal, voucher, account, annex, document type, and document number. Both
+branches join the annex RUC and use SQL `UNION` distinct semantics. A stable
+CSV order replaces SQL's unspecified row order. The `calcular` command sums
+the returned perception amounts, rounds Casilla 900 to an integer using the
+recovered rounding rule, and writes the standard `CTLQID` workpaper columns
+plus a `parity=partial` marker.
+
+The two SUNAT commands emit the legacy ASCII, pipe-delimited records without a
+header or dialog. `sunat-facturas` uses the CTAPCO/ZZSUB query branch and writes
+RUC, the Table 06 SUNAT document code, perception series/number/date, and the
+absolute amount with two decimals. `sunat-comprobantes` uses the CTAPCR/SUBPCR
+branch and writes RUC, perception document, amount, the source document's
+Table 06 suffix code and reference fields, and the voucher value. Both retain
+the trailing pipe on each record. The caller supplies the output filename;
+CONCAR's suggested name and Save File dialog are not part of the portable CLI.
+
+The selected `YYYYMM` year is used as the journal calendar year because the
+exercise-to-calendar mapping is not established. Exact SQL collation behavior,
+legacy grid layout, and comparison with a populated SQL installation remain
+open. Rental, retention, debt, custom casilla editing, legacy Excel output, and
+full declaration parity also remain open.
 
 ## Emit the CTBALC01 balance consultation
 
