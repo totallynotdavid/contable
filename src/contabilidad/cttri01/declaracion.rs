@@ -15,10 +15,18 @@ const DETAIL_FIELDS: [&str; 5] = [
     "LQ_DIMPMN",
     "LQ_DCOBSER",
 ];
+const OVERRIDE_FIELDS: [&str; 4] = ["LQ_DCODRUB", "LQ_DIMPMN", "LQ_DESCRIP", "LQ_DCOBSER"];
 
 pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(DETAIL_FIELDS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn overrides_plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(OVERRIDE_FIELDS)?;
     writer.flush()?;
     Ok(())
 }
@@ -169,6 +177,14 @@ fn apply_overrides(
     let table = Table::read(path)?;
     let code_column = table.index("LQ_DCODRUB")?;
     let amount_column = table.index("LQ_DIMPMN")?;
+    let description_column = table
+        .headers
+        .iter()
+        .position(|header| header == "LQ_DESCRIP");
+    let observation_column = table
+        .headers
+        .iter()
+        .position(|header| header == "LQ_DCOBSER");
     let mut seen = HashSet::new();
     for (index, row) in table.rows.iter().enumerate() {
         let raw_code = row[code_column].trim();
@@ -186,9 +202,6 @@ fn apply_overrides(
             )
             .into());
         }
-        let casilla = casillas
-            .get_mut(&code)
-            .ok_or_else(|| format!("override casilla {code} is not in the generated workpapers"))?;
         let value = row[amount_column].trim();
         if value.is_empty() {
             return Err(format!(
@@ -198,22 +211,60 @@ fn apply_overrides(
             )
             .into());
         }
-        let amount = value.parse::<f64>().map_err(|error| {
-            format!(
-                "{} row {} has an invalid amount {value:?}: {error}",
-                path.display(),
-                index + 2
-            )
-        })?;
-        if !amount.is_finite() {
+        let amount = number(
+            row,
+            amount_column,
+            &path.display().to_string(),
+            index + 2,
+            "LQ_DIMPMN",
+            0.0,
+        )?;
+        let description = description_column
+            .map(|column| row[column].trim_end().to_owned())
+            .unwrap_or_default();
+        let observation = observation_column
+            .map(|column| row[column].trim_end().to_owned())
+            .unwrap_or_default();
+        if let Some(casilla) = casillas.get_mut(&code) {
+            if !description.is_empty() || !observation.is_empty() {
+                return Err(format!(
+                    "{} row {} can only set description and observation for a new casilla",
+                    path.display(),
+                    index + 2
+                )
+                .into());
+            }
+            casilla.amount = amount;
+            continue;
+        }
+        if code.to_string().len() > 6 {
+            return Err(format!("manual casilla {code} exceeds the CTLQID key width").into());
+        }
+        if description_column.is_none() || description.trim().is_empty() {
             return Err(format!(
-                "{} row {} has a non-finite override amount",
+                "{} row {} adds casilla {code} without LQ_DESCRIP",
                 path.display(),
                 index + 2
             )
             .into());
         }
-        casilla.amount = amount;
+        if description.len() > 250 || observation.len() > 100 {
+            return Err(format!(
+                "{} row {} exceeds the CTLQID description or observation width",
+                path.display(),
+                index + 2
+            )
+            .into());
+        }
+        casillas.insert(
+            code,
+            Casilla {
+                code: code.to_string(),
+                description,
+                amount,
+                observation,
+            },
+        );
     }
     Ok(())
 }
