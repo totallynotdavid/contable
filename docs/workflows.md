@@ -4398,9 +4398,35 @@ CSV. Output paths must be different and must not already exist; input files
 remain unchanged. The normalized input does not carry the source running
 balance.
 
+Project one imported statement into the fields passed to the recovered SQL
+insert routine:
+
+```sh
+contable ctfoes02 proyectar-sql bank-accounts.csv document-types.csv \
+  statements-imported.csv statement-movements-imported.csv \
+  011 000101 operator 2025-01-31 CTESTC.csv CTESTD.csv
+```
+
+The command emits the 16 `EC_*` fields passed to the `CTESTC` insert and the
+22 `ED_*` fields passed to the `CTESTD` insert. The selected statement must be
+numbered `000100` or later and have pending movement rows. Supply the legacy
+user and creation date explicitly because the normalized CSV model does not
+store those audit values. `EC_SIT` and `ED_ESTADO` are `F` and `P`; the source
+sets `EC_TIPORI` to `A`, writes `EC_FECSAL` from the start date, maps
+`ED_CA` from the Table 15 side, and leaves the posting and reconciliation
+fields blank or zero. The six-character date fields use the recovered
+`YYMMDD` encoding; CSV date fields use `YYYY-MM-DD`.
+
+The projection refuses an over-width bank, reference, document type, document
+number, or movement amount. Both output files must be new paths; input files
+remain unchanged. This is a CSV projection of the insert values, not a direct
+SQL Server or DBF writer. The complete physical `CTESTC` schema, database
+field encoding, runtime date/user formatting, Excel parsing, and populated SQL
+comparison remain open.
+
 This command replaces statement-header and movement-row creation with a
 CSV-native flow. It does not parse Excel files or SQL `CTFESC`/`CTFESD` model
-rows. Full field mapping, the source running-balance display, and the Excel
+rows. Native Excel parsing, the source running-balance display, and the Excel
 cell-coordinate mapping and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
