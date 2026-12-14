@@ -4,6 +4,7 @@ use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 use crate::vouchers::{column, journal_row_is_deleted};
 
 mod adjuntos;
+mod sql;
 mod utfrec;
 
 struct ReferenciaDocumento {
@@ -216,6 +217,32 @@ pub fn consultar_documentos(
     }
     writer.flush()?;
     Ok(())
+}
+
+pub fn consultar_sql(
+    ctccomc: &Path,
+    cttabl: &Path,
+    cpcarx: &Path,
+    utfrec_catalog: &Path,
+    year: &str,
+    month: &str,
+    selection: &str,
+    document_type_filter: Option<&str>,
+    document_number_contains: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    sql::consultar(
+        ctccomc,
+        cttabl,
+        cpcarx,
+        utfrec_catalog,
+        year,
+        month,
+        selection,
+        document_type_filter,
+        document_number_contains,
+        out,
+    )
 }
 
 fn write_document_row(
