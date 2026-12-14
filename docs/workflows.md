@@ -10321,11 +10321,12 @@ Table 06 suffix code and reference fields, and the voucher value. Both retain
 the trailing pipe on each record. The caller supplies the output filename;
 CONCAR's suggested name and Save File dialog are not part of the portable CLI.
 
-The selected `YYYYMM` year is used as the journal calendar year because the
-exercise-to-calendar mapping is not established. Exact SQL collation behavior,
-legacy grid layout, and comparison with a populated SQL installation remain
-open. Rental, debt, custom casilla editing, legacy Excel output, and full
-declaration parity also remain open.
+The CLI takes the four-digit calendar year in `YYYYMM`. Legacy `AnoC` converts
+the first two digits of `PUEJER` with a pivot at 50: `50`–`99` become
+1950–1999, and `00`–`49` become 2000–2049. The CLI period must use that
+converted year. Exact SQL collation, legacy grid layout, and comparison with a
+populated SQL installation remain open. Rental, debt, custom casilla editing,
+legacy Excel output, and full declaration parity also remain open.
 
 Calculate monthly retention detail and Casilla 901 from SQL exports:
 
@@ -10336,6 +10337,10 @@ typst compile --input data=CTTRI01-retentions.csv \
   reports/cttri01-retenciones.typ CTTRI01-retentions.pdf
 contable cttri01 retenciones calcular 202503 CTTABL.csv CTPLAN.csv \
   CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retention-casilla.csv
+contable cttri01 retenciones sunat-pdt 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retentions-pdt.txt
+contable cttri01 retenciones sunat-declarafacil 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retentions-declarafacil.txt
 ```
 
 The SQL query uses the valid `CTAR` account from Table 93 and Table 93 `SUBR`
@@ -10348,10 +10353,29 @@ outer SQL grouping and joins `CTANEX` to obtain RUC. The `calcular` command
 sums absolute row retention amounts and rounds Casilla 901 to an integer using
 the recovered rule.
 
-The original retention and detailed-retention SUNAT TXT exports, SQL exercise
-year mapping, exact collation and row order, and comparison with populated SQL
-results remain open. Debt, custom casilla editing, legacy Excel output, and
-complete declaration parity remain open.
+The two SUNAT commands emit ten ASCII fields separated by `|`, with a trailing
+delimiter, CRLF line endings, and no header or BOM. The fields are RUC, source
+series and number, source date, absolute retention amount, retention document
+type, series and number, retention date, and voucher amount. The CLI formats
+valid dates as `dd/mm/yyyy` and leaves invalid dates blank. The recovered VB
+code writes locale-formatted date values, so exact legacy date rendering is
+unverified.
+Table 06 document codes control series and number splitting. The retention
+document type and series are truncated to 2 and 4 characters. The number is
+truncated to 8 characters, or 15 for type `99`. A missing numeric amount is
+zero.
+
+Both commands share the recovered SQL selection and record layout. The legacy
+PDT and Declara Fácil handlers call the same query builder. The separate
+Declara Fácil query builder is not called by that handler. The CLI writes to
+stdout; redirect it to a file. A period with no matching rows produces no
+records.
+
+The SQL query has no `ORDER BY`; the CLI uses a deterministic key order. The
+SQL collation and exact legacy row order remain unverified. The commands
+have not been compared with populated SQL results. Debt, custom casilla
+editing, legacy Excel output, and complete
+declaration parity remain open.
 
 Calculate the renta stage and save its monthly factors:
 
