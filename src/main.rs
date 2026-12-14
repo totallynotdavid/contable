@@ -7053,6 +7053,8 @@ const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPE
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
 const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--cpcarm CPCARM.csv] | contable ctmovi02 adjuntos listar CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CPCARM_OUT.csv | eliminar-pdf JOURNAL CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CPCARM_OUT.csv | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI03_EXPORTAR_ADJUNTOS_USAGE: &str =
+    "contable ctmovi03 exportar-adjuntos XML|PDF SELECTION.csv CTTABL.csv OUT_DIR";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
@@ -8848,7 +8850,15 @@ fn main() {
             }
         }
     }
-    let result = if args[1] == "ctplex01" {
+    let result = if args.len() == 7 && args[1] == "ctmovi03" && args[2] == "exportar-adjuntos" {
+        contabilidad::ctmovi03::exportar_adjuntos(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
+    } else if args[1] == "ctplex01" {
         ejecutar_ctplex01(&args)
     } else if args[1] == "ctplex03" {
         ejecutar_ctplex03(&args)
@@ -12683,6 +12693,7 @@ fn main() {
         eprintln!("usage:");
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {CTMOVI02_USAGE}");
+        eprintln!("       {CTMOVI03_EXPORTAR_ADJUNTOS_USAGE}");
         eprintln!("       {CTMOVI90_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {CTCOPI07_USAGE}");
