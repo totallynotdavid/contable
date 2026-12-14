@@ -22,37 +22,78 @@ const ISSUE_HEADERS: [&str; 4] = ["code", "source_column", "source_row", "descri
 const COLUMN_MAP_HEADERS: [&str; 2] = ["field", "source_column"];
 const COLUMN_MAP_SLICE_HEADERS: [&str; 4] =
     ["field", "source_column", "start_position", "end_position"];
+const COLUMN_MAP_TRANSFORM_HEADERS: [&str; 5] = [
+    "field",
+    "source_column",
+    "start_position",
+    "end_position",
+    "transform",
+];
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum ColumnTransform {
+    Identity,
+    LegacyText,
+    ExtractNumber,
+    ExtractText,
+}
 
 struct SourceColumn {
     index: usize,
     name: String,
     start_position: Option<usize>,
     end_position: Option<usize>,
+    transform: ColumnTransform,
 }
 
 impl SourceColumn {
     fn value(&self, record: &csv::StringRecord) -> String {
-        let value = field(record, self.index).trim();
-        if self.start_position.is_none() && self.end_position.is_none() {
-            return value.to_owned();
+        let source = field(record, self.index).trim();
+        let value = match self.transform {
+            ColumnTransform::Identity => source.to_owned(),
+            ColumnTransform::LegacyText
+            | ColumnTransform::ExtractNumber
+            | ColumnTransform::ExtractText => legacy_text(source),
+        };
+        let selected = match (self.start_position, self.end_position) {
+            (None, None) => value,
+            (start_position, end_position) => {
+                let characters: Vec<_> = value.chars().collect();
+                let start = start_position.unwrap_or(1);
+                if start > characters.len() {
+                    return String::new();
+                }
+                let end = end_position
+                    .unwrap_or(characters.len())
+                    .min(characters.len());
+                if end < start {
+                    return String::new();
+                }
+                characters[start - 1..end].iter().collect()
+            }
+        };
+        self.transform.apply(&selected)
+    }
+}
+
+impl ColumnTransform {
+    fn parse(value: &str, row: usize) -> Result<Self, Box<dyn Error>> {
+        match value.trim() {
+            "" | "identity" => Ok(Self::Identity),
+            "legacy_text" => Ok(Self::LegacyText),
+            "extract_number" => Ok(Self::ExtractNumber),
+            "extract_text" => Ok(Self::ExtractText),
+            value => Err(format!("column map row {row} has unknown transform {value}").into()),
         }
-        let characters: Vec<_> = value.chars().collect();
-        let start = self.start_position.unwrap_or(1);
-        if start > characters.len() {
-            return String::new();
+    }
+
+    fn apply(self, value: &str) -> String {
+        match self {
+            Self::Identity => value.trim().to_owned(),
+            Self::LegacyText => value.trim().to_owned(),
+            Self::ExtractNumber => legacy_number_parts(value).1.trim().to_owned(),
+            Self::ExtractText => legacy_number_parts(value).0.trim().to_owned(),
         }
-        let end = self
-            .end_position
-            .unwrap_or(characters.len())
-            .min(characters.len());
-        if end < start {
-            return String::new();
-        }
-        characters[start - 1..end]
-            .iter()
-            .collect::<String>()
-            .trim()
-            .to_owned()
     }
 }
 
@@ -60,6 +101,7 @@ struct ColumnMapping {
     source_name: String,
     start_position: Option<usize>,
     end_position: Option<usize>,
+    transform: ColumnTransform,
 }
 
 struct SourceColumns {
@@ -395,26 +437,25 @@ fn resolve_source_columns(
     if let Some(path) = column_map_path {
         let mut reader = csv::Reader::from_path(path)?;
         let map_headers = reader.headers()?.clone();
-        let has_positions = if map_headers.iter().eq(COLUMN_MAP_HEADERS) {
-            false
+        let (has_positions, has_transform) = if map_headers.iter().eq(COLUMN_MAP_HEADERS) {
+            (false, false)
         } else if map_headers.iter().eq(COLUMN_MAP_SLICE_HEADERS) {
-            true
+            (true, false)
+        } else if map_headers.iter().eq(COLUMN_MAP_TRANSFORM_HEADERS) {
+            (true, true)
         } else {
             return Err(format!(
-                "column map must use {} or {}",
+                "column map must use {}, {}, or {}",
                 COLUMN_MAP_HEADERS.join(","),
-                COLUMN_MAP_SLICE_HEADERS.join(",")
+                COLUMN_MAP_SLICE_HEADERS.join(","),
+                COLUMN_MAP_TRANSFORM_HEADERS.join(",")
             )
             .into());
         };
         for (index, record) in reader.records().enumerate() {
             let record = record?;
             let row = index + 2;
-            let expected_fields = if has_positions {
-                COLUMN_MAP_SLICE_HEADERS.len()
-            } else {
-                COLUMN_MAP_HEADERS.len()
-            };
+            let expected_fields = map_headers.len();
             if record.len() != expected_fields {
                 return Err(
                     format!("column map row {row} must contain {expected_fields} values").into(),
@@ -451,6 +492,11 @@ fn resolve_source_columns(
             } else {
                 None
             };
+            let transform = if has_transform {
+                ColumnTransform::parse(field(&record, 4), row)?
+            } else {
+                ColumnTransform::Identity
+            };
             if start_position
                 .zip(end_position)
                 .is_some_and(|(start, end)| end < start)
@@ -467,6 +513,7 @@ fn resolve_source_columns(
                         source_name: source_name.to_owned(),
                         start_position,
                         end_position,
+                        transform,
                     },
                 )
                 .is_some()
@@ -496,6 +543,7 @@ fn resolve_source_columns(
                     source_name: name.to_owned(),
                     start_position: None,
                     end_position: None,
+                    transform: ColumnTransform::Identity,
                 },
             );
         }
@@ -507,6 +555,7 @@ fn resolve_source_columns(
                         source_name: name.to_owned(),
                         start_position: None,
                         end_position: None,
+                        transform: ColumnTransform::Identity,
                     },
                 );
             }
@@ -528,6 +577,7 @@ fn resolve_source_columns(
             mapping.source_name.clone(),
             mapping.start_position,
             mapping.end_position,
+            mapping.transform,
         )) {
             return Err(format!(
                 "column map repeats source column {} with the same position range",
@@ -544,6 +594,7 @@ fn resolve_source_columns(
             name: mapping.source_name.clone(),
             start_position: mapping.start_position,
             end_position: mapping.end_position,
+            transform: mapping.transform,
         }))
     };
     let required = |name: &'static str, column: Option<SourceColumn>| {
@@ -574,6 +625,43 @@ fn map_position(value: &str, row: usize, name: &str) -> Result<Option<usize>, Bo
         return Ok(None);
     }
     Ok(Some(position))
+}
+
+fn legacy_text(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| {
+            let code = *character as u32;
+            code >= 32 && !matches!(code, 39 | 127 | 129 | 160 | 173)
+        })
+        .collect()
+}
+
+fn legacy_number_parts(value: &str) -> (String, String) {
+    let characters: Vec<_> = value.chars().collect();
+    let mut text = String::new();
+    let mut number = String::new();
+    let mut index = 0;
+
+    while index < characters.len().saturating_sub(1) {
+        if characters[index].is_ascii_digit() {
+            let mut token_index = index;
+            while token_index < characters.len()
+                && !matches!(characters[token_index], ' ' | '\u{00a0}')
+            {
+                number.push(characters[token_index]);
+                index = token_index;
+                if token_index == characters.len() - 1 {
+                    break;
+                }
+                token_index += 1;
+            }
+        } else {
+            text.push(characters[index]);
+        }
+        index += 1;
+    }
+    (text, number)
 }
 
 pub fn importar(
