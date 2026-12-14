@@ -10146,7 +10146,8 @@ columns and catalogs are available:
 
 ```sh
 contable ctmayo40 journal.csv accounts.csv states.csv cost-centers.csv \
-  subjournals.csv 2025-01 2025-06 101001 129999 principal > ctmayo40.csv
+  subjournals.csv 2025-01 2025-06 101001 129999 principal \
+  --balances CTBALH.csv > ctmayo40.csv
 typst compile --input data=ctmayo40.csv \
   --input company="Company name" \
   reports/ctmayo40.typ ctmayo40.pdf
@@ -10161,9 +10162,13 @@ remains in the detail. Append `--references ANNEXES|- DOCUMENT_TYPES|-` to
 resolve optional annex and document descriptions.
 
 This is a partial port of the SQL distribution's Reporte Mayor con Centro de
-Costos. The opening balance is reconstructed from current-year journal rows;
-comparison with CONCAR's monthly SQL accumulators and exact report layout
-remain open.
+Costos. When `--balances CTBALH.csv` is supplied for a range after January, the
+opening balance sums `BMNDEBE`, `BMNHABER`, `BUSDEBE`, and `BUSHABER` through the
+month before the selected start, then adds finalized January opening vouchers
+from subjournals `00` and `0000`. This follows the SQL query's accumulator path.
+Without that option, the command reconstructs opening balances from current-year
+journal rows. Comparison with populated CONCAR results, exercise-year mapping,
+and exact report layout remain open.
 
 ## Emit the CTDOCU30 account analysis
 

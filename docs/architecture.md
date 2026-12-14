@@ -1659,9 +1659,12 @@ legacy account accumulators, signs, and layout as unverified.
 
 [ctmayo40.rs](../src/contabilidad/ctmayo40.rs) emits the SQL distribution's
 cost-center ledger from finalized journal rows. It preserves MN and US
-movement totals, derives opening balances from earlier current-year entries,
-and carries available cost-center, annex, and document labels into the
-workpaper. [ctmayo40.typ](../reports/ctmayo40.typ) renders its report.
+movement totals, can sum the SQL `CTBALH` monthly accumulator export for opening
+balances, and adds finalized January opening vouchers from subjournals `00` and
+`0000`. Without an accumulator export, it derives opening balances from earlier
+current-year entries. It carries available cost-center, annex, and document
+labels into the workpaper. [ctmayo40.typ](../reports/ctmayo40.typ) renders its
+report.
 
 [ctmayo03.rs](../src/contabilidad/ctmayo03.rs) emits the section 7.5.4
 December movement by account and annex. It groups each selected account-annex
