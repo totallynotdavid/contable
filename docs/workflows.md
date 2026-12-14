@@ -620,6 +620,24 @@ typst compile --root / --input data=/path/to/general-tables.csv \
   reports/tablas-generales.typ general-tables.pdf
 ```
 
+Use CTTABL01 to maintain a selected general table through CSV:
+
+```sh
+contable cttabl01 tablas CTG.csv > table-definitions.csv
+contable cttabl01 listar CTG.csv 02 > table-02.csv
+contable cttabl01 consultar CTG.csv 02 01 > entry.csv
+contable cttabl01 agregar CTG.csv 02 entry-new.csv > CTG-new.csv
+contable cttabl01 modificar CTG-new.csv 02 01 entry-updated.csv > CTG-updated.csv
+contable cttabl01 eliminar CTG-updated.csv 02 01 > CTG-final.csv
+```
+
+`tablas` lists active Table 00 definitions. Other commands require the selected
+table code to exist in Table 00. Entry files contain one complete raw CTG row;
+the module checks that `TCOD` matches the selected table, that `TCLAVE` has 1–12
+characters, and that `TDESCRI` has 1–60 characters. Changes preserve other CTG
+columns. The legacy form also updates audit date and time and may apply
+table-specific rules; those behaviors and SQL result parity remain open.
+
 Import and maintain general-table headers from an exported CTTABE table:
 
 ```sh

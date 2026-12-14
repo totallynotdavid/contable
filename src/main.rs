@@ -5412,6 +5412,7 @@ const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | g
 const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
 const CTMOVI28_USAGE: &str = "contable ctmovi28 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const CTTABL03_USAGE: &str = "contable cttabl03 CTG.csv [TABLE_CODE|-]";
+const CTTABL01_USAGE: &str = "contable cttabl01 tablas CTG.csv | listar CTG.csv TABLE_CODE | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv TABLE_CODE ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 
 fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovf09;
@@ -12269,6 +12270,8 @@ fn main() {
         )
     } else if args.get(1).is_some_and(|value| value == "tablas-generales") {
         ejecutar_tablas_generales(&args)
+    } else if args.get(1).is_some_and(|value| value == "cttabl01") {
+        contabilidad::cttabl01::run(&args)
     } else if matches!(args.len(), 3 | 4) && args[1] == "cttabl03" {
         contabilidad::cttabl03::emitir(
             Path::new(&args[2]),
@@ -12316,6 +12319,7 @@ fn main() {
         eprintln!("       {CTMOVI08_USAGE}");
         eprintln!("       {CTMOVI28_USAGE}");
         eprintln!("       {CTTABL03_USAGE}");
+        eprintln!("       {CTTABL01_USAGE}");
         eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTMOVI07_USAGE}");
         eprintln!("       {CTMOVI31_USAGE}");

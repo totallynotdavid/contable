@@ -5,9 +5,9 @@ This list is not a complete inventory of the SQL application. It measures only
 the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
-The 12-form probe set has 6 Rust paths in this implementation: CTMOVI02 is
-shared with the existing Rust workflow, and CTMAYO40, CTDOCU30, CTBALC01,
-CTBALA07, and CTFOES02 have SQL-specific commands. That is 50% by module
+The 12-form probe set has 7 Rust paths in this implementation: CTMOVI02 and
+CTTABL01 share existing Rust workflows, and CTMAYO40, CTDOCU30, CTBALC01,
+CTBALA07, and CTFOES02 have SQL-specific commands. That is about 58% by module
 presence. These workflows remain partial, CTMOVI02 SQL parity is unverified,
 and no populated SQL result has been compared. Module presence is not
 behavioral parity.
