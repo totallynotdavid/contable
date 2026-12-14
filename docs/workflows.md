@@ -6644,11 +6644,25 @@ contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
 
 `registrar` checks generated vouchers through the shared importer, including
 existing journal keys, open periods, catalogs, currency balances, and final
-voucher hashes. Pass `-` for unused optional catalogs. CTDOCF modified-document
-references for SUNAT types 07 and 08 remain unsupported and are rejected during
-preparation. Table 56 XANUL zero-total rows are also rejected because the shared
-importer finalizes only balanced vouchers. Populated SQL results have not been
-compared, so posting, conversion, and reference parity remain partial.
+voucher hashes. Pass `-` for unused optional catalogs. Use `--ctdocf` to append
+modified-document references for SUNAT types 07 and 08. The option takes an
+existing CTDOCF CSV or `-`, followed by a new output path. Its field mapping is
+the same as the purchase import above.
+
+```sh
+contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-ventas.csv states-ventas.csv \
+  --ctdocf CTDOCF.csv ctdocf-ventas.csv > import-ventas.csv
+```
+
+When a row's identity number matches the first eight characters in Table 56
+`XANUL`, the importer writes one zero-amount receivable detail, forces M
+conversion, and omits CTDOCF output. It accepts this path only when the row's
+total is zero, so the shared ledger can finalize a balanced voucher. Other
+zero-total rows remain invalid. Populated SQL results have not been compared,
+so posting, conversion, and reference parity remain partial.
 
 ## Consolidate vouchers from common companies
 
