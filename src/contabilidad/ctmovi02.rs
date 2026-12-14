@@ -146,13 +146,19 @@ pub fn consultar_documentos(
     writer.write_record(output_headers)?;
     let mut summary_rows = summary_reader.records().collect::<Result<Vec<_>, _>>()?;
     summary_rows.sort_by(|left, right| {
-        (&left[summary_subjournal], &left[summary_voucher])
-            .cmp(&(&right[summary_subjournal], &right[summary_voucher]))
+        (
+            left[summary_subjournal].trim(),
+            left[summary_voucher].trim(),
+        )
+            .cmp(&(
+                right[summary_subjournal].trim(),
+                right[summary_voucher].trim(),
+            ))
     });
     for row in summary_rows {
         let key = (
-            row[summary_subjournal].to_owned(),
-            row[summary_voucher].to_owned(),
+            row[summary_subjournal].trim().to_owned(),
+            row[summary_voucher].trim().to_owned(),
         );
         let no_filters = document_type_filter.is_none() && document_number_contains.is_none();
         let empty = Vec::new();
