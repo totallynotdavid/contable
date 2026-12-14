@@ -17,7 +17,7 @@ pub mod rentas;
 pub mod retenciones;
 pub mod ventas;
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | regimen guardar CODCIA REGIMEN CTTABL.csv CTCIAS.csv | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv | declaracion plantilla | declaracion overrides plantilla | declaracion guardar YYYYMM REGIMEN USER TIMESTAMP CTLQIC.csv CTLQID.csv OUT_DIR SALES.csv PURCHASES.csv PERCEPTIONS.csv RETENTIONS.csv RENTAS.csv DEBT.csv [OVERRIDES.csv|-] [CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv]";
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | regimen guardar CODCIA REGIMEN CTTABL.csv CTCIAS.csv | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | compras coeficiente plantilla YYYYMM CTTRI01-purchases.csv | compras coeficiente aplicar YYYYMM CTTRI01-purchases.csv edits.csv CTTABL.csv | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv | declaracion plantilla | declaracion overrides plantilla | declaracion guardar YYYYMM REGIMEN USER TIMESTAMP CTLQIC.csv CTLQID.csv OUT_DIR SALES.csv PURCHASES.csv PERCEPTIONS.csv RETENTIONS.csv RENTAS.csv DEBT.csv [OVERRIDES.csv|-] [CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv]";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -131,6 +131,26 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 Path::new(&args[9]),
                 Path::new(&args[10]),
                 Path::new(&args[11]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("compras")
+            if args.get(3).is_some_and(|value| value == "coeficiente")
+                && args.get(4).is_some_and(|value| value == "plantilla")
+                && args.len() == 7 =>
+        {
+            compras::coeficiente_plantilla(&text(5), Path::new(&args[6]), std::io::stdout().lock())
+        }
+        Some("compras")
+            if args.get(3).is_some_and(|value| value == "coeficiente")
+                && args.get(4).is_some_and(|value| value == "aplicar")
+                && args.len() == 9 =>
+        {
+            compras::coeficiente_aplicar(
+                &text(5),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
                 std::io::stdout().lock(),
             )
         }
