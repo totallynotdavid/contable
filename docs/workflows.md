@@ -10411,8 +10411,7 @@ This remains a partial CTTRI01 port. The sales output is only one stage, not a
 complete monthly declaration. The purchase workflow below handles its base,
 coefficient, and total stages. Rental, perception, and retention calculations
 are documented below, as are debt calculation and saving the monthly tables.
-Custom formula editing, legacy Excel output, and comparison with populated SQL
-results remain open.
+Legacy Excel output and comparison with populated SQL results remain open.
 
 Calculate the purchase-base stage from SQL exports:
 
@@ -10430,8 +10429,8 @@ the `CTLQID` CSV shape. It also evaluates configured formulas 172, 169, and
 This is the purchase-base stage, not the final purchase tax calculation. Use
 the `liquidar` command below to calculate the coefficient and totals. Rental,
 perception, and retention calculations are separate stages. Debt calculation
-and declaration saving follow below. Custom formula editing, legacy Excel
-output, and comparison with populated SQL results remain open.
+and declaration saving follow below. Legacy Excel output and comparison with
+populated SQL results remain open.
 
 Calculate the purchase stage, including its rolling coefficient and tax totals:
 
@@ -10561,8 +10560,8 @@ records.
 
 The SQL query has no `ORDER BY`; the CLI uses a deterministic key order. The
 SQL collation and exact legacy row order remain unverified. The commands
-have not been compared with populated SQL results. Custom formula editing,
-legacy Excel output, and complete declaration parity remain open.
+have not been compared with populated SQL results. Legacy Excel output and
+complete declaration parity remain open.
 
 Calculate the renta stage and save its monthly factors:
 
@@ -10585,8 +10584,7 @@ the `CTFACR.csv` row keyed by company and month. Redirect its output to a new
 file to preserve the exported table. Table LI's `TDESCRI` substrings provide
 the factor and rate values. The recovered SQL query that sums selected 7-class
 account movements does not feed any emitted casilla in the inspected method;
-its legacy purpose remains unresolved. Custom formula editing and populated SQL
-comparison remain open.
+its legacy purpose remains unresolved. Populated SQL comparison remains open.
 
 Calculate tax debt from the monthly stages and SQL formula exports:
 
@@ -10626,8 +10624,43 @@ contable cttri01 declaracion guardar 202503 R1 USER1 \
   CTTRI01-renta.csv CTTRI01-deuda.csv CTTRI01-overrides.csv
 ```
 
-To also persist custom formula edits, provide the current formula tables and
-edited draft tables. Use `-` when no casilla override file is needed:
+To configure the CTTRI03 formula parameters, create a settings CSV and stage
+formula drafts using the current SQL exports:
+
+```sh
+contable cttri01 formulas plantilla > CTTRI01-formulas.csv
+contable cttri01 formulas preparar 202503 CTTABL.csv CTPLAN.csv CTLQFC.csv \
+  CTLQFD.csv CTTRI01-formulas.csv ./CTTRI01-formula-drafts
+```
+
+The settings file has these columns:
+
+```csv
+period,casilla,parameter_type,calculation_mode,amount_mode,detail_type,detail
+```
+
+Use one row with `parameter_type=I` and blank formula/detail fields for a fixed
+amount. For `parameter_type=P`, use `M` for
+the selected month's movements or `S` for the balance through the selected
+month, and use `A` for debit minus credit, `D` for debit, or `H` for credit.
+Use at least one detail row for each `P` formula. Repeat the same period,
+casilla, and formula modes on each detail row. `S`
+details select Table 56 `SUB` codes. `C` details select chart accounts, or an
+account prefix ending in `X`; casilla 301 reads exact account choices from
+Table 56 `VTA` rows. The command checks each selection against those exports.
+
+The new directory contains `CTLQFC-draft.csv` and `CTLQFD-draft.csv` with the
+current tables' column order. Pass those two paths after the current formula
+tables to `declaracion guardar`, as shown below. That command stamps the audit
+fields and stages the merged CSV tables. Replacing a formula header also
+replaces its entire detail group, so an `I` header clears old `CTLQFD` rows.
+The formula editor does not update SQL Server. The legacy form also recalculates
+dependent tax stages after saving; that automatic recalculation and comparison
+with populated SQL results remain open.
+
+To save these drafts with a monthly declaration, provide the current formula
+tables and the generated draft paths. Use `-` when no casilla override file is
+needed:
 
 ```sh
 contable cttri01 declaracion guardar 202503 R1 USER1 \
@@ -10635,17 +10668,19 @@ contable cttri01 declaracion guardar 202503 R1 USER1 \
   CTTRI01-sales.csv CTTRI01-purchases.csv \
   CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
   CTTRI01-renta.csv CTTRI01-deuda.csv - \
-  CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv
+  CTLQFC.csv CTLQFD.csv \
+  ./CTTRI01-formula-drafts/CTLQFC-draft.csv \
+  ./CTTRI01-formula-drafts/CTLQFD-draft.csv
 ```
 
 Formula drafts must use the same columns and order as their corresponding
 current tables. Draft rows must use the selected period. Header rows replace
-matching `(period, casilla)` rows in `CTLQFC`. Each `(period, casilla)` group
-represented in the detail draft replaces that entire group in `CTLQFD`, so
-include all desired detail rows for each edited formula. The command stamps
-the supplied user and timestamp into the formula rows' creator and modifier
-fields. When the formula paths are omitted, formula tables are not included in
-the output directory.
+matching `(period, casilla)` rows in `CTLQFC` and clear the corresponding
+`CTLQFD` detail group. Each `(period, casilla)` group represented in the detail
+draft also replaces that entire group, so include all desired detail rows for
+each edited formula. The command stamps the supplied user and timestamp into
+the formula rows' creator and modifier fields. When the formula paths are
+omitted, formula tables are not included in the output directory.
 
 The six workpapers must all use the selected period. The command rejects
 duplicate casilla codes across those files. The optional overrides template
@@ -10668,10 +10703,11 @@ to overwrite an existing directory. It does not connect to or update SQL
 Server.
 
 This saves casillas produced by the six current stages and optional value
-overrides or custom CSV casillas, and can persist CSV-edited `CTLQFC`/`CTLQFD`
-formula definitions. The interactive formula editor, legacy custom-casilla
-behavior, and comparison with a populated SQL result remain open. Treat the
-files as a partial replacement until those paths are compared.
+overrides or custom CSV casillas, and can persist `CTLQFC`/`CTLQFD` formulas
+authored through the CTTRI03 settings CSV or edited directly. The legacy form's
+automatic recalculation after a formula save, custom-casilla behavior, and
+comparison with a populated SQL result remain open. Treat the files as a
+partial replacement until those paths are compared.
 
 ## Save the CTTRI01 company regime
 

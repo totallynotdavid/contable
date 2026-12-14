@@ -1957,9 +1957,12 @@ generated casillas or adds custom casillas from an override CSV, and writes
 replacement `CTLQIC` and `CTLQID` CSVs into a new directory. Custom casilla
 addition is a CSV-native extension; arbitrary-code entry in the legacy form is
 unverified. When given current and edited formula-table CSVs, it also replaces
-matching `CTLQFC` header rows and the `CTLQFD` detail groups present in the
-draft. This stages table updates as CSV and does not update SQL Server. The
-interactive formula editor and legacy Excel output remain unported.
+matching `CTLQFC` header rows and clears their `CTLQFD` detail groups before
+adding the edited detail rows. The
+[formulas submodule](../src/contabilidad/cttri01/formulas.rs) stages CTTRI03
+fixed-amount or journal-filter formulas from CSV settings. These commands stage
+table updates as CSV and do not update SQL Server. Automatic tax-stage
+recalculation after a formula save and legacy Excel output remain unported.
 The `regimen guardar` command updates the selected company's `CT_REGSUN` value
 in a staged `CTCIAS.csv` export, adding the column when the export predates the
 legacy schema migration.
