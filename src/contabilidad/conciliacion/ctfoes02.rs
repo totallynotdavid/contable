@@ -168,13 +168,6 @@ pub fn validar(
                 row: row.to_string(),
                 description: "document number is required for cheque type CH".into(),
             });
-        } else if document_number.is_empty() {
-            issues.push(ValidationIssue {
-                code: "V012",
-                column: "document_number".into(),
-                row: row.to_string(),
-                description: "document number is required by the native movement CSV".into(),
-            });
         }
 
         let charge = parse_amount(field(&record, charge_column), row, "charge");
@@ -521,9 +514,6 @@ fn normalize_document_number(
     row_number: usize,
 ) -> Result<String, Box<dyn Error>> {
     let value = first_20_chars(value);
-    if value.is_empty() {
-        return Err(format!("row {row_number}: document number is required").into());
-    }
     if document_type != "CH" {
         return Ok(value);
     }

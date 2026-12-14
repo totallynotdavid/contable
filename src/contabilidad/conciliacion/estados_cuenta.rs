@@ -894,17 +894,14 @@ fn parse_movement(
             &format!("missing Table 15 document type {document_type}"),
         )
     })?;
-    if document_number.is_empty() {
-        return Err(movement_error(row_number, "document number is required"));
-    }
-    if document_type == "CH"
-        && (document_number.len() != 4
-            || !document_number.bytes().all(|byte| byte.is_ascii_digit()))
-    {
-        return Err(movement_error(
-            row_number,
-            "cheque document number must contain its last four digits",
-        ));
+    if document_type == "CH" {
+        if document_number.len() != 4 || !document_number.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(movement_error(
+                row_number,
+                "cheque document number must contain its last four digits",
+            ));
+        }
     }
     let amount = cents(amount)
         .map_err(|error| movement_error(row_number, &format!("invalid amount: {error}")))?;
