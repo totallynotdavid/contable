@@ -8289,13 +8289,28 @@ cost-center CSV after the column choice when the journal uses centers; append
 `--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
 require those catalogs. Pass `-` when no centers apply.
 
+The manual also offers the official Form 3.20 version of this report. Use
+Function/Table 11 and the same CSV workpaper, then render its Typst view:
+
+```sh
+typst compile --root / --input data=/tmp/ganancias-perdidas.csv \
+  --input month=2024-03 --input currency=MN --input table=11 \
+  --input columns=ambos --input language=es \
+  reports/ctgyp01-320.typ /tmp/ctgyp01-320.pdf
+```
+
+The manual §7.2.1 (pp.211–212) identifies Format 3.20 as the Function report
+for Table 11. The recovered CTGYP01 form offers that exact selection. The new
+Typst view keeps the existing account/rubric rows and labels parity partial
+because account selection, calculations, official headers, and printed layout
+have not been compared with a populated legacy report.
+
 The CSV keeps debit and credit activity separate. The Typst report uses
 `company` by default. Set `use_extended_company=S` with `company_extended` to
 print the full legal name; pass `N` to use the short name. These values are
 Typst inputs because the workpaper does not carry company settings. The
-rubric summary command below calculates net rubrics from this activity.
-Table 3.20 output is not implemented. Exact legacy header placement and layout
-remain unverified.
+rubric summary command below calculates net rubrics from this activity. The
+official Table 3.20 header and exact print layout remain unverified.
 
 ## Emit profit and loss by rubric
 

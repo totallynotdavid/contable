@@ -1827,7 +1827,11 @@ account names, movement references, MN/US amounts, and voucher totals. It omits
 marks the unverified currency and presentation choices as partial.
 [ganancias_perdidas_mes_acumulado.rs](../src/contabilidad/ganancias_perdidas_mes_acumulado.rs)
 emits the CTGYP01 selected-month and year-to-date report. Its shared Typst
-template accepts the short or extended company name.
+template accepts the short or extended company name. The
+[CTGYP01 Form 3.20 template](../reports/ctgyp01-320.typ) renders the same
+Function/Table 11 workpaper as the official inventory-and-balance P&L report;
+its account selection, calculations, official header, and layout remain
+unverified against CONCAR output.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
 emits the CTGYP05 account analysis for one month and applies the ACM filter;
 its shared Typst template accepts the short or extended company name.
