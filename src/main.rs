@@ -1192,7 +1192,7 @@ fn emitir_ganancias_perdidas_historico_ajustado(
     )
 }
 
-fn emitir_ctgyp03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+fn emitir_ctgyp_comparativo(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && !matches!(args.len(), 13 | 14) {
         return Err("extra reference arguments require --references".into());
@@ -1210,7 +1210,7 @@ fn emitir_ctgyp03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::ctgyp03::emitir(
+    contabilidad::ctgyp07::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -12269,8 +12269,10 @@ fn main() {
         && args[2] == "analisis"
     {
         emitir_ganancias_perdidas_analisis(&args)
-    } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctgyp03" {
-        emitir_ctgyp03(&args)
+    } else if matches!(args.len(), 13 | 14 | 16 | 17)
+        && (args[1] == "ctgyp03" || args[1] == "ctgyp07")
+    {
+        emitir_ctgyp_comparativo(&args)
     } else if matches!(args.len(), 12 | 14) && args[1] == "ctgyp15b" {
         emitir_ctgyp15b(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp13" {
@@ -13343,7 +13345,10 @@ fn main() {
             "       contable ganancias-perdidas analisis PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable ctgyp03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US funcion|naturaleza 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable ctgyp07 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US funcion|naturaleza 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctgyp03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US funcion|naturaleza 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] (compatibility alias)"
         );
         eprintln!(
             "       contable ctgyp13 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
