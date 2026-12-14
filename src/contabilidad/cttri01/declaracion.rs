@@ -376,7 +376,7 @@ fn merge_formulas(
     header_rows.extend(new_headers);
 
     let mut new_details = Vec::new();
-    let mut replaced_detail_formulas = HashSet::new();
+    let mut replaced_detail_formulas = replaced_formulas.clone();
     let mut detail_keys = HashSet::new();
     for (index, row) in draft_details.rows.iter().enumerate() {
         let formula_key = formula_detail_header_key(row, &draft_detail_columns);
@@ -474,7 +474,10 @@ fn serialize(headers: &StringRecord, rows: &[Vec<String>]) -> Result<Vec<u8>, Bo
     Ok(bytes)
 }
 
-fn publish_tables(output_dir: &Path, tables: &[(&str, &[u8])]) -> Result<(), Box<dyn Error>> {
+pub(super) fn publish_tables(
+    output_dir: &Path,
+    tables: &[(&str, &[u8])],
+) -> Result<(), Box<dyn Error>> {
     let parent = output_dir
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
