@@ -1,4 +1,4 @@
-use crate::vouchers::column;
+use crate::vouchers::{column, journal_row_is_deleted};
 use csv::StringRecord;
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
 
@@ -373,9 +373,16 @@ pub(super) fn formula_value(
     let journal_account = journal.index("DCUENTA")?;
     let journal_side = journal.index("DDH")?;
     let journal_amount = journal.index("DMNIMPOR")?;
+    let deleted_column = journal
+        .headers
+        .iter()
+        .position(|header| header == "_deleted");
     let mut debit = 0.0;
     let mut credit = 0.0;
     for (index, row) in journal.rows.iter().enumerate() {
+        if journal_row_is_deleted(row, deleted_column, index + 2)? {
+            continue;
+        }
         if !subjournals.is_empty()
             && !subjournals
                 .iter()
@@ -417,7 +424,11 @@ pub(super) fn formula_value(
     Ok(amount)
 }
 
-fn matches_formula_date(value: &str, mode: &str, period: &str) -> Result<bool, Box<dyn Error>> {
+pub(super) fn matches_formula_date(
+    value: &str,
+    mode: &str,
+    period: &str,
+) -> Result<bool, Box<dyn Error>> {
     let date = parse_yyyymm(value);
     let year = period[..4].parse::<u16>()?;
     let month = period[4..].parse::<u8>()?;
@@ -428,7 +439,7 @@ fn matches_formula_date(value: &str, mode: &str, period: &str) -> Result<bool, B
     })
 }
 
-fn matches_rule(value: &str, rule: &str) -> bool {
+pub(super) fn matches_rule(value: &str, rule: &str) -> bool {
     if let Some(prefix) = rule.strip_suffix('X') {
         value.starts_with(prefix.trim())
     } else {
