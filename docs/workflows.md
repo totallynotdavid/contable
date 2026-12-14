@@ -10144,10 +10144,30 @@ formula definitions from `CTLQFC`/`CTLQFD` with journal detail from `CTCOMD`.
 Formula account and subjournal filters accept exact values or an `X` suffix for
 a prefix, as recovered from the SQL formula query.
 
-This remains a partial CTTRI01 port. Purchase, rental, perception, retention,
-debt, and custom casilla editing stages remain unported. The output is the sales
-stage only, not a complete monthly declaration. Legacy Excel output and
-comparison with populated SQL results also remain open.
+This remains a partial CTTRI01 port. The output is the sales stage only, not a
+complete monthly declaration. The separate purchase-base command below does
+not yet calculate the purchase coefficient or final tax totals. Rental,
+perception, retention, debt, and custom casilla editing remain unported. Legacy
+Excel output and comparison with populated SQL results also remain open.
+
+Calculate the purchase-base stage from SQL exports:
+
+```sh
+contable cttri01 compras calcular 202503 CTCOMP.csv CTTABL.csv \
+  CTLQFC.csv CTLQFD.csv CTCOMD.csv > CTTRI01-purchase-bases.csv
+```
+
+`CTCOMP.csv` is the selected month's `CT{company}COMPYYMM` export. The command
+uses Table 53 `SUB` rows to classify subjournals, applies the recovered
+column/rate rules, and writes the purchase bases from `pProcesoLiqCompras` in
+the `CTLQID` CSV shape. It also evaluates configured formulas 172, 169, and
+182 against `CTCOMD`.
+
+This is the purchase-base stage, not the final purchase tax calculation. The
+12-month coefficient calculation and coefficient-adjusted totals
+(`pProcesoLiqComprasCoeficienteN` and `pProcesoLiqComprasTotales`) remain
+unported, as do rental, perception, retention, debt, and custom casilla editing.
+Legacy Excel output and comparison with populated SQL results remain open.
 
 ## Emit the CTBALC01 balance consultation
 

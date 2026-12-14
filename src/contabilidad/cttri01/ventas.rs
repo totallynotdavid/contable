@@ -323,7 +323,7 @@ fn agregar_totales(
     Ok(())
 }
 
-fn formula_value(
+pub(super) fn formula_value(
     period: &str,
     casilla: u16,
     headers: &Table,
@@ -436,11 +436,11 @@ fn matches_rule(value: &str, rule: &str) -> bool {
     }
 }
 
-fn round0(value: f64) -> f64 {
+pub(super) fn round0(value: f64) -> f64 {
     value.round_ties_even()
 }
 
-fn number(
+pub(super) fn number(
     row: &StringRecord,
     index: usize,
     table_name: &str,
@@ -630,13 +630,13 @@ impl GeneralTables {
     }
 }
 
-struct Table {
-    headers: StringRecord,
-    rows: Vec<StringRecord>,
+pub(super) struct Table {
+    pub(super) headers: StringRecord,
+    pub(super) rows: Vec<StringRecord>,
 }
 
 impl Table {
-    fn read(path: &Path) -> Result<Self, Box<dyn Error>> {
+    pub(super) fn read(path: &Path) -> Result<Self, Box<dyn Error>> {
         let contents = fs::read(path)?;
         let mut reader = csv::Reader::from_reader(contents.as_slice());
         let headers = reader.headers()?.clone();
@@ -644,7 +644,7 @@ impl Table {
         Ok(Self { headers, rows })
     }
 
-    fn index(&self, field: &str) -> Result<usize, Box<dyn Error>> {
+    pub(super) fn index(&self, field: &str) -> Result<usize, Box<dyn Error>> {
         column(&self.headers, field)
     }
 }
