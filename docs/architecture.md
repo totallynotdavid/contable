@@ -1481,8 +1481,9 @@ accounts used in the special area-cost reports.
 [tablas_generales.rs](../src/contabilidad/tablas_generales.rs) emits a selected
 catalog and lists, looks up, adds, modifies, or removes raw CTG rows while
 preserving source order and unknown fields. Add and modify stamp `TDATE` and
-`THORA` from one UTC timestamp when both columns exist; table-specific defaults
-and validation remain outside the raw-row commands.
+`THORA` from one local system timestamp when both columns exist. The CSV uses
+ISO dates and 24-hour times; locale-specific formatting, table-specific
+defaults, and validation remain outside the raw-row commands.
 [tablas-generales.typ](../reports/tablas-generales.typ) renders the selected
 catalog as a readable PDF; print, screen, and text layout parity remain
 unverified. The sample menu names this workflow `CTTABL03`;
@@ -1490,7 +1491,7 @@ unverified. The sample menu names this workflow `CTTABL03`;
 [cttabl01.rs](../src/contabilidad/cttabl01.rs) exposes the recovered two-level
 general-table editor under its legacy module name. It uses Table 00 rows to
 validate selected table codes and delegates raw CSV maintenance to
-`tablas_generales.rs`; legacy timezone and timestamp formatting, SQL-specific
+`tablas_generales.rs`; locale-specific timestamp formatting, SQL-specific
 defaults, and table-level validation remain partial.
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
