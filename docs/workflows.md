@@ -4388,12 +4388,14 @@ sides. The imported rows receive sequential item numbers and situation `P`.
 When a cheque number is longer than four digits, the movement CSV also carries
 the original value in `source_document_number`. Native reconciliation uses the
 last four digits in `document_number`; `ctfoes02 proyectar-sql` uses the
-preserved source value for `ED_NUMDOCB`. Other bank workflows can ignore the
-optional column.
+preserved source value for `ED_NUMDOCB`. Map a bank balance column as
+`running_balance` to preserve it in the movement CSV as `source_running_balance`.
+That value is informational; it is not part of the SQL insert. Other bank
+workflows can ignore these optional columns.
 The source CSV can start with the columns
-`date,reference,document_type,document_number,charge,credit`. Only optional
-`itf_key` and `consolidate_itf` columns may follow in this form. To map a bank
-CSV with different header names, pass a `--column-map` file:
+`date,reference,document_type,document_number,charge,credit`. Optional
+`itf_key`, `consolidate_itf`, and `running_balance` columns may follow in this
+form. To map a bank CSV with different header names, pass a `--column-map` file:
 
 ```csv
 field,source_column
@@ -4403,6 +4405,7 @@ document_type,Tipo
 document_number,Número
 charge,Cargo
 credit,Abono
+running_balance,Saldo
 ```
 
 ```sh
@@ -4412,12 +4415,12 @@ contable ctfoes02 importar bank-accounts.csv document-types.csv \
   --column-map bank-columns.csv
 ```
 
-Each required field appears once. Optional `itf_key` and `consolidate_itf`
-fields may also be mapped. Source headers must be unique. The map uses header
-names, so source columns may appear in any order; unmapped columns are ignored.
-`validar` and `importar` accept the same map. The map replaces simple column
-selection only; conditional `CTFESC`/`CTFESD` rules and template-specific
-transformations remain unsupported.
+Each required field appears once. Optional `itf_key`, `consolidate_itf`, and
+`running_balance` fields may also be mapped. Source headers must be unique. The
+map uses header names, so source columns may appear in any order; unmapped
+columns are ignored. `validar` and `importar` accept the same map. The map
+replaces simple column selection only; conditional `CTFESC`/`CTFESD` rules and
+template-specific transformations remain unsupported.
 
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
@@ -4426,8 +4429,9 @@ consolidated. ITF grouping is enabled by default. Pass
 `--sin-consolidar-itf` to keep flagged rows separate. The command writes two
 new files: a full replacement statement CSV and a full replacement movement
 CSV. Output paths must be different and must not already exist; input files
-remain unchanged. The normalized input does not carry the source running
-balance.
+remain unchanged. A mapped running balance is retained as
+`source_running_balance`; consolidation retains the balance of the latest-dated
+source movement in each group.
 
 Project one imported statement into the fields passed to the recovered SQL
 insert routine:
@@ -4459,8 +4463,8 @@ parsing, and populated SQL comparison remain open.
 The CSV import flow does not parse Excel files or SQL `CTFESC`/`CTFESD` model
 rows. Its column map matches field names to CSV headers; it does not apply
 conditional model rules or template-specific transformations. Native Excel
-parsing, the source running-balance display, and the Excel cell-coordinate
-mapping and exact legacy report layout remain open. See
+parsing, CTFESC formula-driven balance extraction, legacy report display, and
+Excel cell-coordinate mapping and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
