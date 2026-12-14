@@ -1,0 +1,433 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fs::File,
+    io::Write,
+    path::Path,
+};
+
+use csv::{Reader, ReaderBuilder, StringRecord, Writer};
+
+use crate::vouchers::column;
+
+use super::utfrec::{self, Adjunto};
+
+const OUTPUT_FIELDS: [&str; 22] = [
+    "CSUBDIA",
+    "CCOMPRO",
+    "CFECCOM2",
+    "CCODMON",
+    "CTOTAL",
+    "CGLOSA",
+    "CFLAG",
+    "CSITUA",
+    "CP_FLGXML",
+    "CP_FLGPDF",
+    "CP_BXML",
+    "CP_BPDF",
+    "CP_CVANEXO",
+    "CP_CCODIGO",
+    "CP_CTIPDOC",
+    "CP_CNUMDOC",
+    "CORIG",
+    "CIMATDOXML",
+    "CIMANDOXML",
+    "CIMATDOPDF",
+    "CIMANDOPDF",
+    "CLAVE",
+];
+
+struct Ctccomc {
+    headers: StringRecord,
+    subjournal: usize,
+    voucher: usize,
+    date: usize,
+    status: usize,
+    origin: usize,
+    fields: [usize; 8],
+}
+
+impl Ctccomc {
+    fn open(path: &Path) -> Result<(Reader<File>, Self), Box<dyn Error>> {
+        let mut reader = ReaderBuilder::new().from_path(path)?;
+        let headers = reader.headers()?.clone();
+        let fields: [usize; 8] = [
+            "CSUBDIA", "CCOMPRO", "CFECCOM2", "CCODMON", "CTOTAL", "CGLOSA", "CFLAG", "CSITUA",
+        ]
+        .map(|name| column(&headers, name))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?
+        .try_into()
+        .map_err(|_| "CTCOMC field list has an invalid length")?;
+        let subjournal = fields[0];
+        let voucher = fields[1];
+        let date = fields[2];
+        let status = fields[7];
+        let origin = column(&headers, "CORIG")?;
+        Ok((
+            reader,
+            Self {
+                headers,
+                subjournal,
+                voucher,
+                date,
+                status,
+                origin,
+                fields,
+            },
+        ))
+    }
+}
+
+struct Cpcarx {
+    headers: StringRecord,
+    subjournal: usize,
+    voucher: usize,
+    annex_type: usize,
+    annex: usize,
+    document_type: usize,
+    document_number: usize,
+}
+
+impl Cpcarx {
+    fn open(path: &Path) -> Result<(Reader<File>, Self), Box<dyn Error>> {
+        let mut reader = ReaderBuilder::new().from_path(path)?;
+        let headers = reader.headers()?.clone();
+        Ok((
+            reader,
+            Self {
+                subjournal: column(&headers, "CP_CSUBDIA")?,
+                voucher: column(&headers, "CP_CCOMPRO")?,
+                annex_type: column(&headers, "CP_CVANEXO")?,
+                annex: column(&headers, "CP_CCODIGO")?,
+                document_type: column(&headers, "CP_CTIPDOC")?,
+                document_number: column(&headers, "CP_CNUMDOC")?,
+                headers,
+            },
+        ))
+    }
+}
+
+pub(super) fn consultar(
+    ctccomc_path: &Path,
+    cttabl_path: &Path,
+    cpcarx_path: &Path,
+    utfrec_path: &Path,
+    year: &str,
+    month: &str,
+    selection: &str,
+    document_type_filter: Option<&str>,
+    document_number_contains: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (wanted_year, wanted_month) = parse_period(year, month)?;
+    let wanted_status = match selection {
+        "todos" => None,
+        "pendiente" => Some("P"),
+        "finalizado" => Some("F"),
+        _ => return Err("status selection must be todos, pendiente, or finalizado".into()),
+    };
+    if document_type_filter.is_some_and(str::is_empty)
+        || document_number_contains.is_some_and(str::is_empty)
+    {
+        return Err("document filters must be nonempty or omitted".into());
+    }
+
+    let subjournals = load_subjournals(cttabl_path)?;
+    let attachments = utfrec::index(utfrec_path)?;
+    let (mut cpcarx_reader, cpcarx) = Cpcarx::open(cpcarx_path)?;
+    let mut documents = BTreeMap::<(String, String), Vec<StringRecord>>::new();
+    for (index, record) in cpcarx_reader.records().enumerate() {
+        let row = record?;
+        validate_width(&row, cpcarx.headers.len(), "CPCARX", index + 2)?;
+        let key = (
+            row[cpcarx.subjournal].trim_end().to_owned(),
+            row[cpcarx.voucher].trim_end().to_owned(),
+        );
+        documents.entry(key).or_default().push(row);
+    }
+
+    let (mut ctccomc_reader, ctccomc) = Ctccomc::open(ctccomc_path)?;
+    let mut vouchers = Vec::new();
+    for (index, record) in ctccomc_reader.records().enumerate() {
+        let row = record?;
+        validate_width(&row, ctccomc.headers.len(), "CTCOMC", index + 2)?;
+        let subjournal = row[ctccomc.subjournal].trim_end();
+        if !subjournals.contains(subjournal) {
+            continue;
+        }
+        if wanted_status.is_some_and(|status| row[ctccomc.status].trim() != status) {
+            continue;
+        }
+        if let Some(year) = wanted_year {
+            // SQL Server raises a conversion error for invalid CFECCOM2 values
+            // when a date range is active.
+            let (actual_year, actual_month) = date_parts(&row[ctccomc.date])
+                .map_err(|error| format!("CTCOMC row {}: {error}", index + 2))?;
+            if actual_year != year || wanted_month.is_some_and(|month| actual_month != month) {
+                continue;
+            }
+        }
+        vouchers.push(row);
+    }
+    vouchers.sort_by(|left, right| {
+        left[ctccomc.subjournal]
+            .cmp(&right[ctccomc.subjournal])
+            .then_with(|| left[ctccomc.voucher].cmp(&right[ctccomc.voucher]))
+    });
+
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(OUTPUT_FIELDS.into_iter().chain(["parity"]))?;
+    for voucher in vouchers {
+        let key = (
+            voucher[ctccomc.subjournal].trim_end().to_owned(),
+            voucher[ctccomc.voucher].trim_end().to_owned(),
+        );
+        let no_document_filters =
+            document_type_filter.is_none() && document_number_contains.is_none();
+        let empty = Vec::new();
+        let references = documents.get(&key).unwrap_or(&empty);
+        let matching_references = references
+            .iter()
+            .filter(|row| {
+                !document_type_filter.is_some_and(|wanted| {
+                    !row[cpcarx.document_type]
+                        .trim()
+                        .eq_ignore_ascii_case(wanted)
+                }) && !document_number_contains.is_some_and(|wanted| {
+                    !sql_like_contains(&row[cpcarx.document_number], wanted.trim())
+                })
+            })
+            .collect::<Vec<_>>();
+        let include_blank_reference = references.is_empty() && no_document_filters;
+        if matching_references.is_empty() && !include_blank_reference {
+            continue;
+        }
+        let selected_references = if include_blank_reference {
+            vec![None]
+        } else {
+            matching_references.into_iter().map(Some).collect()
+        };
+        for reference in selected_references {
+            let xml_rows = reference
+                .and_then(|_| attachments.get(&key))
+                .map(|rows| rows.xml.iter().map(Some).collect::<Vec<_>>())
+                .filter(|rows| !rows.is_empty())
+                .unwrap_or_else(|| vec![None]);
+            let pdf_rows = reference
+                .and_then(|_| attachments.get(&key))
+                .map(|rows| rows.pdf.iter().map(Some).collect::<Vec<_>>())
+                .filter(|rows| !rows.is_empty())
+                .unwrap_or_else(|| vec![None]);
+            for xml in &xml_rows {
+                for pdf in &pdf_rows {
+                    write_row(
+                        &mut writer,
+                        &voucher,
+                        &ctccomc,
+                        reference,
+                        &cpcarx,
+                        *xml,
+                        *pdf,
+                    )?;
+                }
+            }
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new().from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let table_code = column(&headers, "TCOD")?;
+    let key = column(&headers, "TCLAVE")?;
+    let description = column(&headers, "TDESCRI")?;
+    let mut subjournals = BTreeSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        validate_width(&row, headers.len(), "CTTABL", index + 2)?;
+        if row[table_code].trim() != "53"
+            || !row[key]
+                .trim_end()
+                .get(..3)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("SUB"))
+        {
+            continue;
+        }
+        let code = row[description]
+            .chars()
+            .take(4)
+            .collect::<String>()
+            .trim_end()
+            .to_owned();
+        if !code.is_empty() {
+            subjournals.insert(code);
+        }
+    }
+    Ok(subjournals)
+}
+
+fn write_row(
+    writer: &mut Writer<impl Write>,
+    voucher: &StringRecord,
+    ctccomc: &Ctccomc,
+    reference: Option<&StringRecord>,
+    cpcarx: &Cpcarx,
+    xml: Option<&Adjunto>,
+    pdf: Option<&Adjunto>,
+) -> Result<(), Box<dyn Error>> {
+    let mut row = StringRecord::new();
+    for index in ctccomc.fields {
+        row.push_field(&voucher[index]);
+    }
+    row.push_field(
+        if xml.is_some_and(|attachment| attachment.archivo_hex.is_some()) {
+            "XML"
+        } else {
+            ""
+        },
+    );
+    row.push_field(
+        if pdf.is_some_and(|attachment| attachment.archivo_hex.is_some()) {
+            "PDF"
+        } else {
+            ""
+        },
+    );
+    row.push_field(
+        xml.and_then(|attachment| attachment.archivo_hex.as_deref())
+            .unwrap_or(""),
+    );
+    row.push_field(
+        pdf.and_then(|attachment| attachment.archivo_hex.as_deref())
+            .unwrap_or(""),
+    );
+    for (column, trim_end) in [
+        (cpcarx.annex_type, false),
+        (cpcarx.annex, false),
+        (cpcarx.document_type, false),
+        (cpcarx.document_number, true),
+    ] {
+        row.push_field(reference.map_or("", |reference| {
+            let value = &reference[column];
+            if trim_end { value.trim_end() } else { value }
+        }));
+    }
+    let origin = voucher[ctccomc.origin].trim_end();
+    row.push_field(if origin.is_empty() { "CC" } else { origin });
+    row.push_field(xml.map(|attachment| attachment.tipo.as_str()).unwrap_or(""));
+    row.push_field(
+        xml.map(|attachment| attachment.numero.as_str())
+            .unwrap_or(""),
+    );
+    row.push_field(pdf.map(|attachment| attachment.tipo.as_str()).unwrap_or(""));
+    row.push_field(
+        pdf.map(|attachment| attachment.numero.as_str())
+            .unwrap_or(""),
+    );
+    let mut key = String::new();
+    key.push_str(&voucher[ctccomc.subjournal]);
+    key.push_str(&voucher[ctccomc.voucher]);
+    row.push_field(&key);
+    row.push_field("partial");
+    writer.write_record(&row)?;
+    Ok(())
+}
+
+fn parse_period(year: &str, month: &str) -> Result<(Option<u16>, Option<u8>), Box<dyn Error>> {
+    if month.len() != 2 || !month.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("month must be 00 or 01 through 12".into());
+    }
+    let month = month.parse::<u8>()?;
+    if month > 12 {
+        return Err("month must be 00 or 01 through 12".into());
+    }
+    if year == "0000" && month == 0 {
+        return Ok((None, None));
+    }
+    if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("year must be YYYY or 0000 when month is 00".into());
+    }
+    let year = year.parse::<u16>()?;
+    if year == 0 || (month == 0 && year < 1) {
+        return Err("year must be between 0001 and 9999".into());
+    }
+    Ok((Some(year), (month != 0).then_some(month)))
+}
+
+fn date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
+    let value = value.trim();
+    let parts = if value.as_bytes().get(4) == Some(&b'-') {
+        let date = value.get(..10).ok_or("invalid CFECCOM2 date")?;
+        let mut parts = date.split('-');
+        let year = parts
+            .next()
+            .ok_or("invalid CFECCOM2 date")?
+            .parse::<u16>()?;
+        let month = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
+        let day = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
+        (year, month, day)
+    } else {
+        let date = value.get(..10).ok_or("invalid CFECCOM2 date")?;
+        let mut parts = date.split('/');
+        let day = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
+        let month = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
+        let year = parts
+            .next()
+            .ok_or("invalid CFECCOM2 date")?
+            .parse::<u16>()?;
+        (year, month, day)
+    };
+    let (year, month, day) = parts;
+    let last_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
+        2 => 28,
+        _ => 0,
+    };
+    if year == 0 || day == 0 || day > last_day {
+        return Err("invalid CFECCOM2 date".into());
+    }
+    Ok((year, month))
+}
+
+fn validate_width(
+    row: &StringRecord,
+    expected: usize,
+    table: &str,
+    row_number: usize,
+) -> Result<(), Box<dyn Error>> {
+    if row.len() != expected {
+        return Err(format!("{table} row {row_number} has the wrong number of columns").into());
+    }
+    Ok(())
+}
+
+fn sql_like_contains(value: &str, fragment: &str) -> bool {
+    let value = value.chars().collect::<Vec<_>>();
+    let pattern = format!("%{fragment}%");
+    let pattern = pattern.chars().collect::<Vec<_>>();
+    let mut previous = vec![false; value.len() + 1];
+    previous[0] = true;
+    for token in pattern {
+        let mut current = vec![false; value.len() + 1];
+        if token == '%' {
+            current[0] = previous[0];
+            for index in 1..=value.len() {
+                current[index] = previous[index] || current[index - 1];
+            }
+        } else {
+            for index in 1..=value.len() {
+                current[index] = previous[index - 1]
+                    && (token == '_'
+                        || value[index - 1].to_lowercase().to_string()
+                            == token.to_lowercase().to_string());
+            }
+        }
+        previous = current;
+    }
+    previous[value.len()]
+}
