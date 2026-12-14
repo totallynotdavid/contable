@@ -1449,6 +1449,11 @@ table-specific defaults or validation. [tablas-generales.typ](../reports/tablas-
 renders the selected catalog as a readable PDF; print, screen, and text layout
 parity remain unverified. The sample menu names this workflow `CTTABL03`;
 [cttabl03.rs](../src/contabilidad/cttabl03.rs) and its CLI alias use that name.
+[cttabl01.rs](../src/contabilidad/cttabl01.rs) exposes the recovered two-level
+general-table editor under its legacy module name. It uses Table 00 rows to
+validate selected table codes and delegates raw CSV maintenance to
+`tablas_generales.rs`; audit timestamps, SQL-specific defaults, and
+table-level validation remain partial.
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields.
