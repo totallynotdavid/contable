@@ -1,4 +1,10 @@
-use std::{collections::BTreeMap, error::Error, fs::File, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fs::File,
+    io::Write,
+    path::Path,
+};
 
 use csv::{Reader, ReaderBuilder, StringRecord, Writer};
 
@@ -429,6 +435,105 @@ pub(crate) fn eliminar(
     Ok(())
 }
 
+pub(crate) fn nombre_archivo(
+    cartera_path: &Path,
+    general_tables_path: &Path,
+    subjournal: &str,
+    voucher: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if subjournal.trim().is_empty() || voucher.trim().is_empty() {
+        return Err("subjournal and voucher are required".into());
+    }
+    let mut tables = ReaderBuilder::new()
+        .flexible(false)
+        .from_path(general_tables_path)?;
+    let table_headers = tables.headers()?.clone();
+    let table_code = column(&table_headers, "TCOD")?;
+    let table_key = column(&table_headers, "TCLAVE")?;
+    let table_description = column(&table_headers, "TDESCRI")?;
+    let mut sunat_types = BTreeMap::<String, BTreeSet<String>>::new();
+    for (index, record) in tables.records().enumerate() {
+        let row = record?;
+        if row.len() != table_headers.len() {
+            return Err(format!("CTTABL row {} has the wrong number of fields", index + 2).into());
+        }
+        if row[table_code].trim() != "06" {
+            continue;
+        }
+        let key = row[table_key].trim_end();
+        if !key.is_empty() {
+            sunat_types.entry(key.to_owned()).or_default().insert(
+                char_slice(&row[table_description], 58, 2)
+                    .trim_end()
+                    .to_owned(),
+            );
+        }
+    }
+
+    let mut cartera = ReaderBuilder::new()
+        .flexible(false)
+        .from_path(cartera_path)?;
+    let cartera_headers = cartera.headers()?.clone();
+    let sub = column(&cartera_headers, "CP_CSUBDIA")?;
+    let number = column(&cartera_headers, "CP_CCOMPRO")?;
+    let account_code = column(&cartera_headers, "CP_CCODIGO")?;
+    let document_type = column(&cartera_headers, "CP_CTIPDOC")?;
+    let document_number = column(&cartera_headers, "CP_CNUMDOC")?;
+    let mut names = BTreeSet::new();
+    for (index, record) in cartera.records().enumerate() {
+        let row = record?;
+        if row.len() != cartera_headers.len() {
+            return Err(format!("CPCARX row {} has the wrong number of fields", index + 2).into());
+        }
+        if row[sub].trim_end() != subjournal.trim_end()
+            || row[number].trim_end() != voucher.trim_end()
+        {
+            continue;
+        }
+        let Some(mapped_types) = sunat_types.get(row[document_type].trim_end()) else {
+            names.insert(String::new());
+            continue;
+        };
+        for sunat_type in mapped_types {
+            names.insert(
+                format!(
+                    "{}-{}-{}",
+                    row[account_code].trim_end(),
+                    sunat_type,
+                    row[document_number].trim_end()
+                )
+                .trim()
+                .to_owned(),
+            );
+        }
+    }
+
+    // The SQL ExecuteScalar query has no row order; accept only a stable result.
+    if names.len() > 1 {
+        return Err(format!(
+            "CPCARX generates ambiguous attachment names for {subjournal}/{voucher}"
+        )
+        .into());
+    }
+    let name = names.into_iter().next().unwrap_or_default();
+    let mut writer = Writer::from_writer(&mut out);
+    writer.write_record(["subjournal", "voucher", "filename_base", "status", "parity"])?;
+    writer.write_record([
+        subjournal,
+        voucher,
+        &name,
+        if name.is_empty() {
+            "empty"
+        } else {
+            "generated"
+        },
+        "partial",
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
 fn matching_record(
     path: &Path,
     kind: &str,
@@ -777,6 +882,10 @@ fn validate_key(subjournal: &str, voucher: &str) -> Result<(), Box<dyn Error>> {
         return Err("subjournal and voucher are required".into());
     }
     Ok(())
+}
+
+fn char_slice(value: &str, start: usize, count: usize) -> String {
+    value.chars().skip(start).take(count).collect()
 }
 
 fn normalize_hex(value: &str) -> Result<String, Box<dyn Error>> {

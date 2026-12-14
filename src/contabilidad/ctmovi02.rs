@@ -362,6 +362,16 @@ pub fn adjuntos_utfrec_extraer(
     utfrec::extraer(catalog, kind, subjournal, voucher, number, output, out)
 }
 
+pub fn adjuntos_utfrec_nombre_archivo(
+    cartera: &Path,
+    general_tables: &Path,
+    subjournal: &str,
+    voucher: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    utfrec::nombre_archivo(cartera, general_tables, subjournal, voucher, out)
+}
+
 pub fn adjuntos_utfrec_agregar(
     cartera: &Path,
     utfrec: &Path,

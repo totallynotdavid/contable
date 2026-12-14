@@ -7066,7 +7066,7 @@ const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
-const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--utfrec UTFREC.csv] | contable ctmovi02 adjuntos agregar-utfrec CPCARX.csv UTFREC.csv UTIMAV.csv XML|PDF SUBJOURNAL VOUCHER YYYY USER NAME SOURCE_FILE CREATED_AT UTFREC_OUT.csv UTIMAV_OUT.csv | extraer UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO OUT_FILE | eliminar UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO UTFREC_OUT.csv | listar ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CATALOG_OUT.csv | eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CATALOG_OUT.csv | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--utfrec UTFREC.csv] | contable ctmovi02 adjuntos nombre-archivo CPCARX.csv CTTABL.csv SUBJOURNAL VOUCHER | agregar-utfrec CPCARX.csv UTFREC.csv UTIMAV.csv XML|PDF SUBJOURNAL VOUCHER YYYY USER NAME SOURCE_FILE CREATED_AT UTFREC_OUT.csv UTIMAV_OUT.csv | extraer UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO OUT_FILE | eliminar UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO UTFREC_OUT.csv | listar ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CATALOG_OUT.csv | eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CATALOG_OUT.csv | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
 const CTMOVI03_EXPORTAR_ADJUNTOS_USAGE: &str =
     "contable ctmovi03 exportar-adjuntos XML|PDF SELECTION.csv CTTABL.csv OUT_DIR";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
@@ -11106,6 +11106,18 @@ fn main() {
             (document_type != "-").then_some(document_type.as_str()),
             (document_number != "-").then_some(document_number.as_str()),
             args.get(12).map(|path| Path::new(path)),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "nombre-archivo"
+    {
+        contabilidad::ctmovi02::adjuntos_utfrec_nombre_archivo(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 17
