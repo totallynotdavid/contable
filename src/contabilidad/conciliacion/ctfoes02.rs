@@ -1,7 +1,7 @@
-use super::estados_cuenta::{self, ImportedMovement};
+use super::estados_cuenta::{self, ImportedMovement, StatementInput};
 use crate::{
     contabilidad::{comprobantes::valid_date, cuentas_bancos, tipos_documento},
-    vouchers::{cents, money},
+    vouchers::{cents, column, money},
 };
 use std::{
     collections::{BTreeMap, HashSet},
@@ -18,6 +18,124 @@ const SOURCE_HEADERS: [&str; 6] = [
     "charge",
     "credit",
 ];
+const ISSUE_HEADERS: [&str; 4] = ["code", "source_column", "source_row", "description"];
+const COLUMN_MAP_HEADERS: [&str; 2] = ["field", "source_column"];
+const COLUMN_MAP_SLICE_HEADERS: [&str; 4] =
+    ["field", "source_column", "start_position", "end_position"];
+const COLUMN_MAP_TRANSFORM_HEADERS: [&str; 5] = [
+    "field",
+    "source_column",
+    "start_position",
+    "end_position",
+    "transform",
+];
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum ColumnTransform {
+    Identity,
+    LegacyText,
+    ExtractNumber,
+    ExtractText,
+    AbsoluteAmount,
+}
+
+struct SourceColumn {
+    index: usize,
+    name: String,
+    start_position: Option<usize>,
+    end_position: Option<usize>,
+    transform: ColumnTransform,
+}
+
+impl SourceColumn {
+    fn value(&self, record: &csv::StringRecord) -> String {
+        let source = field(record, self.index).trim();
+        let value = match self.transform {
+            ColumnTransform::Identity => source.to_owned(),
+            ColumnTransform::LegacyText
+            | ColumnTransform::ExtractNumber
+            | ColumnTransform::ExtractText
+            | ColumnTransform::AbsoluteAmount => legacy_text(source),
+        };
+        let selected = match (self.start_position, self.end_position) {
+            (None, None) => value,
+            (start_position, end_position) => {
+                let characters: Vec<_> = value.chars().collect();
+                let start = start_position.unwrap_or(1);
+                if start > characters.len() {
+                    return String::new();
+                }
+                let end = end_position
+                    .unwrap_or(characters.len())
+                    .min(characters.len());
+                if end < start {
+                    return String::new();
+                }
+                characters[start - 1..end].iter().collect()
+            }
+        };
+        self.transform.apply(&selected)
+    }
+}
+
+impl ColumnTransform {
+    fn parse(value: &str, row: usize) -> Result<Self, Box<dyn Error>> {
+        match value.trim() {
+            "" | "identity" => Ok(Self::Identity),
+            "legacy_text" => Ok(Self::LegacyText),
+            "extract_number" => Ok(Self::ExtractNumber),
+            "extract_text" => Ok(Self::ExtractText),
+            "absolute_amount" => Ok(Self::AbsoluteAmount),
+            value => Err(format!("column map row {row} has unknown transform {value}").into()),
+        }
+    }
+
+    fn apply(self, value: &str) -> String {
+        match self {
+            Self::Identity => value.trim().to_owned(),
+            Self::LegacyText => value.trim().to_owned(),
+            Self::ExtractNumber => legacy_number_parts(value).1.trim().to_owned(),
+            Self::ExtractText => legacy_number_parts(value).0.trim().to_owned(),
+            Self::AbsoluteAmount => {
+                let value = value.trim();
+                if value.is_empty() {
+                    return String::new();
+                }
+                cents(value)
+                    .ok()
+                    .and_then(i128::checked_abs)
+                    .map(money)
+                    .unwrap_or_else(|| value.to_owned())
+            }
+        }
+    }
+}
+
+struct ColumnMapping {
+    source_name: String,
+    start_position: Option<usize>,
+    end_position: Option<usize>,
+    transform: ColumnTransform,
+}
+
+struct SourceColumns {
+    date: SourceColumn,
+    reference: SourceColumn,
+    document_type: SourceColumn,
+    document_number: SourceColumn,
+    charge: SourceColumn,
+    credit: SourceColumn,
+    itf_key: Option<SourceColumn>,
+    consolidate_itf: Option<SourceColumn>,
+    running_balance: Option<SourceColumn>,
+}
+
+struct ValidationIssue {
+    code: &'static str,
+    column: String,
+    row: String,
+    description: String,
+}
 
 struct SourceMovement {
     row_number: usize,
@@ -26,6 +144,8 @@ struct SourceMovement {
     reference: String,
     document_type: String,
     document_number: String,
+    source_document_number: String,
+    source_running_balance: String,
     charge: i128,
     credit: i128,
     itf_key: String,
@@ -40,13 +160,522 @@ impl SourceMovement {
             reference: self.reference.clone(),
             document_type: self.document_type.clone(),
             document_number: self.document_number.clone(),
-            amount: money(if self.charge > 0 {
-                self.charge
+            source_document_number: if self.source_document_number != self.document_number {
+                self.source_document_number.clone()
             } else {
+                String::new()
+            },
+            source_running_balance: self.source_running_balance.clone(),
+            amount: money(if self.credit > 0 {
                 self.credit
+            } else {
+                self.charge
             }),
         }
     }
+}
+
+pub fn validar(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    bank: &str,
+    source_account_number: &str,
+    source_path: &Path,
+    column_map_path: Option<&Path>,
+    consolidate_itf: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let accounts = cuentas_bancos::load_report_accounts(bank_accounts_path)?;
+    let account = accounts
+        .iter()
+        .find(|account| account.code == bank)
+        .ok_or_else(|| format!("unknown bank account {bank}"))?;
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let mut reader = csv::Reader::from_path(source_path)?;
+    let headers = reader.headers()?.clone();
+    let columns = resolve_source_columns(&headers, column_map_path)?;
+    let mut issues = Vec::new();
+
+    if account.account_number.trim().is_empty()
+        || source_account_number.trim().is_empty()
+        || account.account_number.trim() != source_account_number.trim()
+    {
+        issues.push(ValidationIssue {
+            code: "V002",
+            column: "source_account_number".to_owned(),
+            row: "1".to_owned(),
+            description: format!(
+                "source account number '{}' must match bank account {} number '{}'",
+                source_account_number.trim(),
+                bank,
+                account.account_number.trim()
+            ),
+        });
+    }
+
+    let mut rows = 0usize;
+    let mut itf_groups = BTreeMap::<(String, String), (i128, i128, usize)>::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row = index + 2;
+        rows += 1;
+        if record.len() != headers.len() {
+            issues.push(ValidationIssue {
+                code: "V001",
+                column: String::new(),
+                row: row.to_string(),
+                description: "row has a different number of values than the source header".into(),
+            });
+            continue;
+        }
+
+        let date = columns.date.value(&record);
+        if !valid_date(&date) {
+            issues.push(ValidationIssue {
+                code: "V003",
+                column: columns.date.name.clone(),
+                row: row.to_string(),
+                description: format!("movement date '{date}' is invalid"),
+            });
+        }
+
+        let document_type = columns.document_type.value(&record);
+        if document_type.is_empty() {
+            issues.push(ValidationIssue {
+                code: "V004",
+                column: columns.document_type.name.clone(),
+                row: row.to_string(),
+                description: "document type is required".into(),
+            });
+        }
+        let side = document_sides.get(&document_type);
+        if side.is_none() {
+            issues.push(ValidationIssue {
+                code: "V005",
+                column: columns.document_type.name.clone(),
+                row: row.to_string(),
+                description: format!(
+                    "document type '{document_type}' is not registered in Table 15"
+                ),
+            });
+        } else if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type.as_str())
+        {
+            issues.push(ValidationIssue {
+                code: "V007",
+                column: columns.document_type.name.clone(),
+                row: row.to_string(),
+                description: format!(
+                    "document type '{document_type}' is not supported by bank reconciliation"
+                ),
+            });
+        }
+
+        let document_number = columns.document_number.value(&record);
+        if document_type == "CH" && document_number.is_empty() {
+            issues.push(ValidationIssue {
+                code: "V006",
+                column: columns.document_number.name.clone(),
+                row: row.to_string(),
+                description: "document number is required for cheque type CH".into(),
+            });
+        }
+
+        let charge_value = columns.charge.value(&record);
+        let credit_value = columns.credit.value(&record);
+        let charge = parse_amount(&charge_value, row, "charge");
+        let credit = parse_amount(&credit_value, row, "credit");
+        for (column, result) in [
+            (&columns.charge.name, &charge),
+            (&columns.credit.name, &credit),
+        ] {
+            if let Err(error) = result {
+                issues.push(ValidationIssue {
+                    code: "V008",
+                    column: column.clone(),
+                    row: row.to_string(),
+                    description: error.to_string(),
+                });
+            }
+        }
+        let amounts = charge.ok().zip(credit.ok());
+        let valid_amount_sides = amounts.is_some_and(|(charge, credit)| {
+            let valid = (charge == 0) != (credit == 0);
+            if !valid {
+                issues.push(ValidationIssue {
+                    code: "V008",
+                    column: format!("{},{}", columns.charge.name, columns.credit.name),
+                    row: row.to_string(),
+                    description: "exactly one of charge or credit must be greater than zero".into(),
+                });
+            } else if let Some(side) = side {
+                let expected = if charge > 0 { "H" } else { "D" };
+                if side != expected {
+                    issues.push(ValidationIssue {
+                        code: "V009",
+                        column: if charge > 0 {
+                            columns.charge.name.clone()
+                        } else {
+                            columns.credit.name.clone()
+                        },
+                        row: row.to_string(),
+                        description: format!(
+                            "Table 15 side {side} does not match the {expected} side of this movement"
+                        ),
+                    });
+                }
+            }
+            valid
+        });
+
+        let consolidate = columns
+            .consolidate_itf
+            .as_ref()
+            .map(|column| column.value(&record))
+            .unwrap_or_default();
+        let consolidate = match consolidate.as_str() {
+            "" | "N" => false,
+            "S" => true,
+            _ => {
+                issues.push(ValidationIssue {
+                    code: "V010",
+                    column: columns
+                        .consolidate_itf
+                        .as_ref()
+                        .map(|column| column.name.clone())
+                        .unwrap_or_else(|| "consolidate_itf".into()),
+                    row: row.to_string(),
+                    description: "consolidate_itf must be blank, S, or N".into(),
+                });
+                false
+            }
+        };
+        if consolidate && consolidate_itf {
+            let key = columns
+                .itf_key
+                .as_ref()
+                .map(|column| column.value(&record))
+                .unwrap_or_default();
+            if key.is_empty() {
+                issues.push(ValidationIssue {
+                    code: "V011",
+                    column: columns
+                        .itf_key
+                        .as_ref()
+                        .map(|column| column.name.clone())
+                        .unwrap_or_else(|| "itf_key".into()),
+                    row: row.to_string(),
+                    description: "a nonempty ITF key is required for consolidation".into(),
+                });
+            }
+            if document_type == "CH" {
+                issues.push(ValidationIssue {
+                    code: "V013",
+                    column: columns
+                        .consolidate_itf
+                        .as_ref()
+                        .map(|column| column.name.clone())
+                        .unwrap_or_else(|| "consolidate_itf".into()),
+                    row: row.to_string(),
+                    description: "ITF cheque consolidation is not supported by reconciliation"
+                        .into(),
+                });
+            }
+            if !key.is_empty() && valid_amount_sides {
+                let (charge, credit) = amounts.expect("valid sides require parsed amounts");
+                let group = itf_groups
+                    .entry((key.to_owned(), document_type.to_owned()))
+                    .or_insert((0, 0, row));
+                match (group.0.checked_add(charge), group.1.checked_add(credit)) {
+                    (Some(group_charges), Some(group_credits)) => {
+                        group.0 = group_charges;
+                        group.1 = group_credits;
+                        group.2 = row;
+                    }
+                    _ => issues.push(ValidationIssue {
+                        code: "V014",
+                        column: format!("{},{}", columns.charge.name, columns.credit.name),
+                        row: row.to_string(),
+                        description: "consolidated ITF amount overflow".into(),
+                    }),
+                }
+            }
+        }
+    }
+    for ((key, document_type), (charges, credits, row)) in itf_groups {
+        if charges > 0 && credits > 0 {
+            issues.push(ValidationIssue {
+                code: "V014",
+                column: columns
+                    .itf_key
+                    .as_ref()
+                    .map(|column| column.name.clone())
+                    .unwrap_or_else(|| "itf_key".into()),
+                row: row.to_string(),
+                description: format!(
+                    "ITF group {key} / {document_type} combines charges and credits"
+                ),
+            });
+        }
+    }
+    if rows == 0 {
+        issues.push(ValidationIssue {
+            code: "V001",
+            column: String::new(),
+            row: String::new(),
+            description: "source CSV contains no movements".into(),
+        });
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(ISSUE_HEADERS)?;
+    for issue in issues {
+        writer.write_record([issue.code, &issue.column, &issue.row, &issue.description])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn resolve_source_columns(
+    headers: &csv::StringRecord,
+    column_map_path: Option<&Path>,
+) -> Result<SourceColumns, Box<dyn Error>> {
+    let mut seen = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.trim().is_empty() || !seen.insert(header.trim().to_owned()))
+    {
+        return Err("bank import CSV has empty or duplicate columns".into());
+    }
+
+    let mut mapping = BTreeMap::<&'static str, ColumnMapping>::new();
+    if let Some(path) = column_map_path {
+        let mut reader = csv::Reader::from_path(path)?;
+        let map_headers = reader.headers()?.clone();
+        let (has_positions, has_transform) = if map_headers.iter().eq(COLUMN_MAP_HEADERS) {
+            (false, false)
+        } else if map_headers.iter().eq(COLUMN_MAP_SLICE_HEADERS) {
+            (true, false)
+        } else if map_headers.iter().eq(COLUMN_MAP_TRANSFORM_HEADERS) {
+            (true, true)
+        } else {
+            return Err(format!(
+                "column map must use {}, {}, or {}",
+                COLUMN_MAP_HEADERS.join(","),
+                COLUMN_MAP_SLICE_HEADERS.join(","),
+                COLUMN_MAP_TRANSFORM_HEADERS.join(",")
+            )
+            .into());
+        };
+        for (index, record) in reader.records().enumerate() {
+            let record = record?;
+            let row = index + 2;
+            let expected_fields = map_headers.len();
+            if record.len() != expected_fields {
+                return Err(
+                    format!("column map row {row} must contain {expected_fields} values").into(),
+                );
+            }
+            let field_name = field(&record, 0).trim();
+            let source_name = field(&record, 1).trim();
+            let field_name = match field_name {
+                "date" => "date",
+                "reference" => "reference",
+                "document_type" => "document_type",
+                "document_number" => "document_number",
+                "charge" => "charge",
+                "credit" => "credit",
+                "itf_key" => "itf_key",
+                "consolidate_itf" => "consolidate_itf",
+                "running_balance" => "running_balance",
+                _ => {
+                    return Err(
+                        format!("column map row {row} has unsupported field {field_name}").into(),
+                    );
+                }
+            };
+            if source_name.is_empty() {
+                return Err(format!("column map row {row} has a blank source column").into());
+            }
+            let start_position = if has_positions {
+                map_position(field(&record, 2), row, "start_position")?
+            } else {
+                None
+            };
+            let end_position = if has_positions {
+                map_position(field(&record, 3), row, "end_position")?
+            } else {
+                None
+            };
+            let transform = if has_transform {
+                ColumnTransform::parse(field(&record, 4), row)?
+            } else {
+                ColumnTransform::Identity
+            };
+            if start_position
+                .zip(end_position)
+                .is_some_and(|(start, end)| end < start)
+            {
+                return Err(format!(
+                    "column map row {row} end_position must be at least start_position"
+                )
+                .into());
+            }
+            if mapping
+                .insert(
+                    field_name,
+                    ColumnMapping {
+                        source_name: source_name.to_owned(),
+                        start_position,
+                        end_position,
+                        transform,
+                    },
+                )
+                .is_some()
+            {
+                return Err(format!("column map repeats field {field_name}").into());
+            }
+        }
+    } else {
+        if headers.iter().take(SOURCE_HEADERS.len()).ne(SOURCE_HEADERS) {
+            return Err(format!(
+                "bank import CSV must start with {}",
+                SOURCE_HEADERS.join(",")
+            )
+            .into());
+        }
+        if headers
+            .iter()
+            .skip(SOURCE_HEADERS.len())
+            .any(|header| !matches!(header, "itf_key" | "consolidate_itf" | "running_balance"))
+        {
+            return Err("bank import CSV has an unsupported column".into());
+        }
+        for name in SOURCE_HEADERS {
+            mapping.insert(
+                name,
+                ColumnMapping {
+                    source_name: name.to_owned(),
+                    start_position: None,
+                    end_position: None,
+                    transform: ColumnTransform::Identity,
+                },
+            );
+        }
+        for name in ["itf_key", "consolidate_itf", "running_balance"] {
+            if headers.iter().any(|header| header == name) {
+                mapping.insert(
+                    name,
+                    ColumnMapping {
+                        source_name: name.to_owned(),
+                        start_position: None,
+                        end_position: None,
+                        transform: ColumnTransform::Identity,
+                    },
+                );
+            }
+        }
+    }
+
+    for name in SOURCE_HEADERS {
+        if !mapping.contains_key(name) {
+            return Err(format!("column map is missing required field {name}").into());
+        }
+    }
+
+    let mut used = HashSet::new();
+    let mut resolve = |name: &'static str| -> Result<Option<SourceColumn>, Box<dyn Error>> {
+        let Some(mapping) = mapping.get(name) else {
+            return Ok(None);
+        };
+        if !used.insert((
+            mapping.source_name.clone(),
+            mapping.start_position,
+            mapping.end_position,
+            mapping.transform,
+        )) {
+            return Err(format!(
+                "column map repeats source column {} with the same position range",
+                mapping.source_name
+            )
+            .into());
+        }
+        let index = headers
+            .iter()
+            .position(|header| header.trim() == mapping.source_name)
+            .ok_or_else(|| format!("source CSV has no column named {}", mapping.source_name))?;
+        Ok(Some(SourceColumn {
+            index,
+            name: mapping.source_name.clone(),
+            start_position: mapping.start_position,
+            end_position: mapping.end_position,
+            transform: mapping.transform,
+        }))
+    };
+    let required = |name: &'static str, column: Option<SourceColumn>| {
+        column.ok_or_else(|| format!("column map is missing required field {name}"))
+    };
+    Ok(SourceColumns {
+        date: required("date", resolve("date")?)?,
+        reference: required("reference", resolve("reference")?)?,
+        document_type: required("document_type", resolve("document_type")?)?,
+        document_number: required("document_number", resolve("document_number")?)?,
+        charge: required("charge", resolve("charge")?)?,
+        credit: required("credit", resolve("credit")?)?,
+        itf_key: resolve("itf_key")?,
+        consolidate_itf: resolve("consolidate_itf")?,
+        running_balance: resolve("running_balance")?,
+    })
+}
+
+fn map_position(value: &str, row: usize, name: &str) -> Result<Option<usize>, Box<dyn Error>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let position = value
+        .parse::<usize>()
+        .map_err(|_| format!("column map row {row} has invalid {name} {value}"))?;
+    if position == 0 {
+        return Ok(None);
+    }
+    Ok(Some(position))
+}
+
+fn legacy_text(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| {
+            let code = *character as u32;
+            code >= 32 && !matches!(code, 39 | 127 | 129 | 160 | 173)
+        })
+        .collect()
+}
+
+fn legacy_number_parts(value: &str) -> (String, String) {
+    let characters: Vec<_> = value.chars().collect();
+    let mut text = String::new();
+    let mut number = String::new();
+    let mut index = 0;
+
+    while index < characters.len().saturating_sub(1) {
+        if characters[index].is_ascii_digit() {
+            let mut token_index = index;
+            while token_index < characters.len()
+                && !matches!(characters[token_index], ' ' | '\u{00a0}')
+            {
+                number.push(characters[token_index]);
+                index = token_index;
+                if token_index == characters.len() - 1 {
+                    break;
+                }
+                token_index += 1;
+            }
+        } else {
+            text.push(characters[index]);
+        }
+        index += 1;
+    }
+    (text, number)
 }
 
 pub fn importar(
@@ -57,9 +686,12 @@ pub fn importar(
     bank: &str,
     statement: &str,
     source_account_number: &str,
+    opening_balance: &str,
     source_path: &Path,
+    column_map_path: Option<&Path>,
+    statements_out: &Path,
+    movements_out: &Path,
     consolidate_itf: bool,
-    out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let accounts = cuentas_bancos::load_report_accounts(bank_accounts_path)?;
     let account = accounts
@@ -74,86 +706,263 @@ pub fn importar(
     }
 
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
-    let movements = read_source(source_path, &document_sides, consolidate_itf)?;
-    let imported = consolidate(movements, consolidate_itf)?;
-    estados_cuenta::agregar_movimientos_importados(
+    let movements = read_source(
+        source_path,
+        column_map_path,
+        &document_sides,
+        consolidate_itf,
+    )?;
+    let consolidated = consolidate(movements, consolidate_itf)?;
+    let start_date = consolidated
+        .iter()
+        .map(|movement| movement.date.as_str())
+        .min()
+        .ok_or("statement import has no movements")?;
+    let end_date = consolidated
+        .iter()
+        .map(|movement| movement.date.as_str())
+        .max()
+        .ok_or("statement import has no movements")?;
+    let mut charges = 0i128;
+    let mut credits = 0i128;
+    for movement in &consolidated {
+        if movement.reference.is_empty() {
+            continue;
+        }
+        charges = charges
+            .checked_add(movement.charge)
+            .ok_or("statement charge total overflow")?;
+        credits = credits
+            .checked_add(movement.credit)
+            .ok_or("statement credit total overflow")?;
+    }
+    let statement_input = StatementInput {
+        bank: bank.to_owned(),
+        number: statement.to_owned(),
+        start_date: start_date.to_owned(),
+        end_date: end_date.to_owned(),
+        balance_date: end_date.to_owned(),
+        charges: Some(money(charges)),
+        credits: Some(money(credits)),
+        opening_balance: Some(opening_balance.to_owned()),
+    };
+    let imported: Vec<_> = consolidated.iter().map(SourceMovement::imported).collect();
+    estados_cuenta::registrar_importacion_sql(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        movements_path,
+        &statement_input,
+        &imported,
+        statements_out,
+        movements_out,
+    )
+}
+
+pub fn extraer_parametros(
+    source_path: &Path,
+    format_path: &Path,
+    format: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut source_reader = csv::Reader::from_path(source_path)?;
+    let source_headers = source_reader.headers()?.clone();
+    if source_headers.is_empty() {
+        return Err("workbook CSV has no columns".into());
+    }
+    let source_rows = source_reader.records().collect::<Result<Vec<_>, _>>()?;
+
+    let mut format_reader = csv::Reader::from_path(format_path)?;
+    let format_headers = format_reader.headers()?.clone();
+    let code = column(&format_headers, "FC_CCODIGO")?;
+    let block = column(&format_headers, "FC_CBLOQUE")?;
+    let sequence = column(&format_headers, "FC_CSECUEN")?;
+    let row_number = column(&format_headers, "FC_CNROFIL")?;
+    let column_name = column(&format_headers, "FC_CNROCOL")?;
+    let start_position = column(&format_headers, "FC_CPOSINI")?;
+    let end_position = column(&format_headers, "FC_CPOSFIN")?;
+    let mut account_number = String::new();
+    let mut opening_balance = String::new();
+    let mut matching_rows = 0usize;
+
+    for (index, record) in format_reader.records().enumerate() {
+        let record = record?;
+        let format_row = index + 2;
+        if record[code].trim() != format.trim() || record[block].trim() != "C" {
+            continue;
+        }
+        matching_rows += 1;
+        let excel_row = parse_template_number(&record[row_number], format_row, "FC_CNROFIL")?;
+        let excel_column = record[column_name].trim();
+        if excel_row == 0 || excel_column.is_empty() {
+            continue;
+        }
+        let column_index = excel_column_index(excel_column)
+            .map_err(|error| format!("CTFESC row {format_row}: {error}"))?;
+        let value = workbook_cell(&source_headers, &source_rows, excel_row, column_index)?;
+        let value = legacy_text(value);
+        let sequence = record[sequence].trim();
+        let start = parse_template_number(&record[start_position], format_row, "FC_CPOSINI")?;
+        let end = parse_template_number(&record[end_position], format_row, "FC_CPOSFIN")?;
+
+        if sequence == "01" && start == 0 && end == 0 {
+            account_number = legacy_number_parts(&value).1.trim().to_owned();
+        } else if sequence == "02" {
+            opening_balance = legacy_slice(&value, start, end)?;
+        } else {
+            account_number = legacy_slice(&value, start, end)?;
+        }
+    }
+
+    if matching_rows == 0 {
+        return Err(format!("CTFESC has no C block for format {format}").into());
+    }
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record([
+        "format",
+        "source_account_number",
+        "opening_balance",
+        "parity",
+    ])?;
+    writer.write_record([format, &account_number, &opening_balance, "partial"])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn parse_template_number(value: &str, row: usize, field: &str) -> Result<usize, Box<dyn Error>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(0);
+    }
+    value
+        .parse::<usize>()
+        .map_err(|_| format!("CTFESC row {row}: invalid {field} {value:?}").into())
+}
+
+fn excel_column_index(value: &str) -> Result<usize, Box<dyn Error>> {
+    if let Ok(number) = value.parse::<usize>() {
+        return number
+            .checked_sub(1)
+            .ok_or_else(|| "column number must be positive".into());
+    }
+    let mut number = 0usize;
+    for byte in value.bytes() {
+        if !byte.is_ascii_alphabetic() {
+            return Err(format!("invalid Excel column {value:?}").into());
+        }
+        number = number
+            .checked_mul(26)
+            .and_then(|number| {
+                number.checked_add(byte.to_ascii_uppercase() as usize - b'A' as usize + 1)
+            })
+            .ok_or("Excel column index overflow")?;
+    }
+    number
+        .checked_sub(1)
+        .ok_or_else(|| "Excel column must not be empty".into())
+}
+
+fn workbook_cell<'a>(
+    headers: &'a csv::StringRecord,
+    rows: &'a [csv::StringRecord],
+    excel_row: usize,
+    column: usize,
+) -> Result<&'a str, Box<dyn Error>> {
+    if column >= headers.len() {
+        return Err(format!("workbook CSV has no Excel column {}", column + 1).into());
+    }
+    let value = if excel_row == 1 {
+        headers.get(column)
+    } else {
+        rows.get(excel_row - 2)
+            .and_then(|record| record.get(column))
+    };
+    value.ok_or_else(|| format!("workbook CSV has no Excel row {excel_row}").into())
+}
+
+fn legacy_slice(value: &str, start: usize, end: usize) -> Result<String, Box<dyn Error>> {
+    let characters = value.chars().collect::<Vec<_>>();
+    let start = start.max(1);
+    let end = if end == 0 {
+        characters.len().max(1)
+    } else {
+        end
+    };
+    if start > characters.len() {
+        return Ok(String::new());
+    }
+    if end < start {
+        return Err("legacy substring end precedes its start".into());
+    }
+    Ok(characters[start - 1..end.min(characters.len())]
+        .iter()
+        .collect())
+}
+
+pub fn proyectar_tablas_sql(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    user: &str,
+    created_date: &str,
+    ctestc_out: &Path,
+    ctestd_out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    estados_cuenta::proyectar_tablas_sql(
         bank_accounts_path,
         document_types_path,
         statements_path,
         movements_path,
         bank,
         statement,
-        &imported,
-        out,
+        user,
+        created_date,
+        ctestc_out,
+        ctestd_out,
     )
 }
 
 fn read_source(
     source_path: &Path,
+    column_map_path: Option<&Path>,
     document_sides: &BTreeMap<String, String>,
     consolidate_itf: bool,
 ) -> Result<Vec<SourceMovement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(source_path)?;
     let headers = reader.headers()?.clone();
-    let mut seen = HashSet::new();
-    if headers
-        .iter()
-        .any(|header| header.is_empty() || !seen.insert(header))
-    {
-        return Err("bank import CSV has empty or duplicate columns".into());
-    }
-    if headers.iter().take(SOURCE_HEADERS.len()).ne(SOURCE_HEADERS) {
-        return Err(format!(
-            "bank import CSV must start with {}",
-            SOURCE_HEADERS.join(",")
-        )
-        .into());
-    }
-    if headers
-        .iter()
-        .skip(SOURCE_HEADERS.len())
-        .any(|header| !matches!(header, "itf_key" | "consolidate_itf"))
-    {
-        return Err("bank import CSV has an unsupported column".into());
-    }
-    let index = |name: &str| headers.iter().position(|header| header == name);
-    let date = index("date").expect("required source header checked");
-    let reference = index("reference").expect("required source header checked");
-    let document_type = index("document_type").expect("required source header checked");
-    let document_number = index("document_number").expect("required source header checked");
-    let charge = index("charge").expect("required source header checked");
-    let credit = index("credit").expect("required source header checked");
-    let itf_key = index("itf_key");
-    let consolidate = index("consolidate_itf");
+    let columns = resolve_source_columns(&headers, column_map_path)?;
 
     let mut movements = Vec::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         let row_number = index + 2;
-        let date_value = field(&record, date).trim();
-        if !valid_date(date_value) {
+        let date_value = columns.date.value(&record);
+        if !valid_date(&date_value) {
             return Err(format!("row {row_number}: invalid movement date").into());
         }
-        let document_type_value = field(&record, document_type).trim();
+        let document_type_value = columns.document_type.value(&record);
         if document_type_value.is_empty() {
             return Err(format!("row {row_number}: document type is required").into());
         }
-        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type_value) {
+        if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type_value.as_str()) {
             return Err(format!(
                 "row {row_number}: unsupported bank document type {document_type_value}"
             )
             .into());
         }
-        let side = document_sides.get(document_type_value).ok_or_else(|| {
+        let side = document_sides.get(&document_type_value).ok_or_else(|| {
             format!("row {row_number}: document type {document_type_value} is not in Table 15")
         })?;
-        let document_number_value = normalize_document_number(
-            field(&record, document_number).trim(),
-            document_type_value,
-            row_number,
-        )?;
-        let charge_value = parse_amount(field(&record, charge), row_number, "charge")?;
-        let credit_value = parse_amount(field(&record, credit), row_number, "credit")?;
+        let source_document_number = first_20_chars(&columns.document_number.value(&record));
+        let document_number_value =
+            normalize_document_number(&source_document_number, &document_type_value, row_number)?;
+        let charge_source = columns.charge.value(&record);
+        let credit_source = columns.credit.value(&record);
+        let charge_value = parse_amount(&charge_source, row_number, "charge")?;
+        let credit_value = parse_amount(&credit_source, row_number, "credit")?;
         if (charge_value == 0) == (credit_value == 0) {
             return Err(format!(
                 "row {row_number}: exactly one of charge or credit must be greater than zero"
@@ -167,8 +976,12 @@ fn read_source(
             )
             .into());
         }
-        let consolidate_value = consolidate.map_or("", |column| field(&record, column).trim());
-        let consolidate_value = match consolidate_value {
+        let consolidate_value = columns
+            .consolidate_itf
+            .as_ref()
+            .map(|column| column.value(&record))
+            .unwrap_or_default();
+        let consolidate_value = match consolidate_value.as_str() {
             "" | "N" => false,
             "S" => true,
             _ => {
@@ -177,23 +990,39 @@ fn read_source(
                 );
             }
         };
+        let itf_key_value = columns
+            .itf_key
+            .as_ref()
+            .map(|column| column.value(&record))
+            .unwrap_or_default();
+        if consolidate_itf && consolidate_value && columns.itf_key.is_none() {
+            return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
+        }
+        if consolidate_itf && consolidate_value && itf_key_value.is_empty() {
+            return Err(format!(
+                "row {row_number}: itf_key cannot be empty when consolidating ITF rows"
+            )
+            .into());
+        }
         if consolidate_itf && consolidate_value && document_type_value == "CH" {
             return Err(format!(
                 "row {row_number}: ITF consolidation of cheque rows is not supported"
             )
             .into());
         }
-        let itf_key_value = itf_key.map_or("", |column| field(&record, column).trim());
-        if consolidate_itf && consolidate_value && itf_key.is_none() {
-            return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
-        }
         movements.push(SourceMovement {
             row_number,
             order: index,
-            date: date_value.to_owned(),
-            reference: first_20_chars(field(&record, reference).trim()),
-            document_type: document_type_value.to_owned(),
+            date: date_value,
+            reference: first_20_chars(&columns.reference.value(&record)),
+            document_type: document_type_value,
             document_number: document_number_value,
+            source_document_number,
+            source_running_balance: columns
+                .running_balance
+                .as_ref()
+                .map(|column| column.value(&record))
+                .unwrap_or_default(),
             charge: charge_value,
             credit: credit_value,
             itf_key: itf_key_value.to_owned(),
@@ -220,9 +1049,6 @@ fn normalize_document_number(
     row_number: usize,
 ) -> Result<String, Box<dyn Error>> {
     let value = first_20_chars(value);
-    if value.is_empty() {
-        return Err(format!("row {row_number}: document number is required").into());
-    }
     if document_type != "CH" {
         return Ok(value);
     }
@@ -250,7 +1076,7 @@ fn parse_amount(value: &str, row: usize, name: &str) -> Result<i128, Box<dyn Err
 fn consolidate(
     movements: Vec<SourceMovement>,
     enabled: bool,
-) -> Result<Vec<ImportedMovement>, Box<dyn Error>> {
+) -> Result<Vec<SourceMovement>, Box<dyn Error>> {
     let mut output = Vec::<SourceMovement>::new();
     let mut groups = BTreeMap::<(String, String), usize>::new();
     for movement in movements {
@@ -269,22 +1095,35 @@ fn consolidate(
                 .credit
                 .checked_add(movement.credit)
                 .ok_or("consolidated credit total overflow")?;
-            if movement.date > grouped.date {
+            if movement.date >= grouped.date {
                 grouped.date = movement.date;
+                grouped.source_running_balance = movement.source_running_balance;
             }
             grouped.order = movement.order;
             grouped.row_number = movement.row_number;
             grouped.reference = "CONSOLIDADO ITF".to_owned();
             grouped.document_number = "0".to_owned();
+            grouped.source_document_number = "0".to_owned();
         } else {
             let position = output.len();
             groups.insert(key, position);
             let mut movement = movement;
             movement.reference = "CONSOLIDADO ITF".to_owned();
             movement.document_number = "0".to_owned();
+            movement.source_document_number = "0".to_owned();
             output.push(movement);
         }
     }
     output.sort_by_key(|movement| movement.order);
-    Ok(output.iter().map(SourceMovement::imported).collect())
+    if let Some(movement) = output
+        .iter()
+        .find(|movement| movement.charge > 0 && movement.credit > 0)
+    {
+        return Err(format!(
+            "ITF group {} / {} combines charges and credits and cannot be represented by one statement movement",
+            movement.itf_key, movement.document_type
+        )
+        .into());
+    }
+    Ok(output)
 }

@@ -67,6 +67,7 @@ pub fn emitir(
     rates: &Path,
     formats: &Path,
     cost_centers_path: &Path,
+    general_tables_path: Option<&Path>,
     selection: Selection<'_>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -90,8 +91,8 @@ pub fn emitir(
             );
         }
     };
-    if selection.center_mode != "centro" {
-        return Err("CTGYP70 title-of-center grouping is not implemented".into());
+    if !matches!(selection.center_mode, "centro" | "titulo") {
+        return Err("center mode must be centro or titulo".into());
     }
     if !matches!(selection.columns, "mensual" | "acumulado") {
         return Err("columns must be mensual or acumulado".into());
@@ -101,19 +102,51 @@ pub fn emitir(
     }
 
     let centers = centros_costo::load_centers(&fs::read(cost_centers_path)?)?;
-    if !centers.contains_key(selection.center_initial) {
-        return Err(format!("unknown initial cost center {}", selection.center_initial).into());
-    }
-    if !centers.contains_key(selection.center_final) {
-        return Err(format!("unknown final cost center {}", selection.center_final).into());
-    }
-    if selection.center_initial > selection.center_final {
-        return Err("initial cost center must be on or before final cost center".into());
-    }
-    let selected_centers = centers
-        .range(selection.center_initial.to_owned()..=selection.center_final.to_owned())
-        .map(|(code, name)| (code.clone(), name.clone()))
-        .collect::<BTreeMap<_, _>>();
+    let selected_centers = match selection.center_mode {
+        "centro" => {
+            if !centers.contains_key(selection.center_initial) {
+                return Err(
+                    format!("unknown initial cost center {}", selection.center_initial).into(),
+                );
+            }
+            if !centers.contains_key(selection.center_final) {
+                return Err(format!("unknown final cost center {}", selection.center_final).into());
+            }
+            if selection.center_initial > selection.center_final {
+                return Err("initial cost center must be on or before final cost center".into());
+            }
+            centers
+                .range(selection.center_initial.to_owned()..=selection.center_final.to_owned())
+                .map(|(code, name)| (code.clone(), name.clone()))
+                .collect::<BTreeMap<_, _>>()
+        }
+        "titulo" => {
+            validate_title_code(selection.center_initial)?;
+            validate_title_code(selection.center_final)?;
+            let general_tables_path =
+                general_tables_path.ok_or("title mode requires a normalized general-table CSV")?;
+            crate::contabilidad::ctgyp13::load_line_name(
+                general_tables_path,
+                selection.center_initial,
+            )?;
+            crate::contabilidad::ctgyp13::load_line_name(
+                general_tables_path,
+                selection.center_final,
+            )?;
+            if selection.center_initial > selection.center_final {
+                return Err("initial title must be on or before final title".into());
+            }
+            centers
+                .into_iter()
+                .filter(|(code, _)| {
+                    code.get(..2).is_some_and(|prefix| {
+                        prefix >= selection.center_initial && prefix <= selection.center_final
+                    })
+                })
+                .collect::<BTreeMap<_, _>>()
+        }
+        _ => unreachable!("center mode was validated"),
+    };
     let mut details = if selection.columns == "mensual" {
         let mut details = Vec::new();
         for month in &months {
@@ -211,6 +244,13 @@ pub fn emitir(
         ])?;
     }
     writer.flush()?;
+    Ok(())
+}
+
+fn validate_title_code(code: &str) -> Result<(), Box<dyn Error>> {
+    if code.len() != 2 || !code.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("title codes must contain two digits".into());
+    }
     Ok(())
 }
 

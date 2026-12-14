@@ -16,6 +16,10 @@ const OUTPUT_FIELDS: [&str; 5] = [
     "LQ_DCOBSER",
 ];
 
+const COEFFICIENT_TOTAL_CODES: [u32; 18] = [
+    107, 401, 403, 108, 411, 413, 110, 421, 423, 114, 115, 431, 433, 116, 173, 111, 117, 178,
+];
+
 pub fn calcular(
     period: &str,
     purchases_path: &Path,
@@ -80,6 +84,295 @@ pub fn liquidar(
     agregar_totales_compras(&mut casillas, &general_tables, history.value)?;
 
     escribir_workpaper(period, &casillas, out)
+}
+
+pub fn coeficiente_plantilla(
+    period: &str,
+    purchases_workpaper_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    super::validate_period(period)?;
+    let purchases = read_workpaper(purchases_workpaper_path, period)?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["period", "casilla", "source_period", "amount"])?;
+
+    for month_slot in 1..=11 {
+        let source_period = period_before(period, 12 - month_slot)?;
+        for family in 1..=3 {
+            let code = 173_000 + family * 100 + month_slot;
+            let amount = purchases
+                .values
+                .get(&code)
+                .ok_or_else(|| format!("purchase workpaper is missing casilla {code}"))?;
+            writer.write_record([
+                period.to_owned(),
+                code.to_string(),
+                source_period.clone(),
+                format!("{:.0}", round0(*amount)),
+            ])?;
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn coeficiente_aplicar(
+    period: &str,
+    purchases_workpaper_path: &Path,
+    edits_path: &Path,
+    general_tables_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    super::validate_period(period)?;
+    let workpaper = read_workpaper(purchases_workpaper_path, period)?;
+    let edits = Table::read(edits_path)?;
+    let edit_period = edits.index("period")?;
+    let edit_code = edits.index("casilla")?;
+    let source_period = edits.index("source_period")?;
+    let edit_amount = edits.index("amount")?;
+    let mut edited = HashMap::new();
+
+    for (index, row) in edits.rows.iter().enumerate() {
+        let code_text = row[edit_code].trim();
+        let code = code_text.parse::<u32>().map_err(|error| {
+            format!(
+                "{} row {} has invalid casilla {code_text:?}: {error}",
+                edits_path.display(),
+                index + 2
+            )
+        })?;
+        let slot = editable_coefficient_slot(code).ok_or_else(|| {
+            format!(
+                "{} row {} casilla {code} is not an editable CTTRI02 prior-month value",
+                edits_path.display(),
+                index + 2
+            )
+        })?;
+        if row[edit_period].trim() != period {
+            return Err(format!(
+                "{} row {} period must be {period}",
+                edits_path.display(),
+                index + 2
+            )
+            .into());
+        }
+        let expected_source_period = period_before(period, 12 - slot)?;
+        if row[source_period].trim() != expected_source_period {
+            return Err(format!(
+                "{} row {} casilla {code} must refer to source period {expected_source_period}",
+                edits_path.display(),
+                index + 2
+            )
+            .into());
+        }
+        let value = number(
+            row,
+            edit_amount,
+            &edits_path.display().to_string(),
+            index + 2,
+            "amount",
+            0.0,
+        )?;
+        if row[edit_amount].trim().is_empty() {
+            return Err(format!("{} row {} has no amount", edits_path.display(), index + 2).into());
+        }
+        if edited.insert(code, round0(value)).is_some() {
+            return Err(format!(
+                "{} has duplicate override for casilla {code}",
+                edits_path.display()
+            )
+            .into());
+        }
+    }
+
+    for slot in 1..=11 {
+        for family in 1..=3 {
+            let code = 173_000 + family * 100 + slot;
+            if !edited.contains_key(&code) {
+                return Err(format!(
+                    "{} is missing editable casilla {code}",
+                    edits_path.display()
+                )
+                .into());
+            }
+        }
+    }
+
+    let mut monthly_values = workpaper.values.clone();
+    monthly_values.extend(edited);
+    let coefficient = coefficient_value(&monthly_values)?;
+    let mut casillas = monthly_values
+        .iter()
+        .filter(|(code, _)| !COEFFICIENT_TOTAL_CODES.contains(code))
+        .map(|(code, amount)| (*code, "", *amount))
+        .collect::<Vec<_>>();
+    let general_tables = Table::read(general_tables_path)?;
+    agregar_totales_compras(&mut casillas, &general_tables, coefficient)?;
+
+    let recalculated = casillas
+        .into_iter()
+        .filter(|(code, _, _)| COEFFICIENT_TOTAL_CODES.contains(code))
+        .map(|(code, label, amount)| (code, (label, amount)))
+        .collect::<HashMap<_, _>>();
+    write_adjusted_workpaper(period, &workpaper.rows, &monthly_values, &recalculated, out)
+}
+
+struct WorkpaperRow {
+    code: u32,
+    description: String,
+    observation: String,
+}
+
+struct PurchaseWorkpaper {
+    rows: Vec<WorkpaperRow>,
+    values: HashMap<u32, f64>,
+}
+
+fn read_workpaper(path: &Path, period: &str) -> Result<PurchaseWorkpaper, Box<dyn Error>> {
+    let table = Table::read(path)?;
+    let period_column = table.index("LQ_DPERIODO")?;
+    let code_column = table.index("LQ_DCODRUB")?;
+    let amount_column = table.index("LQ_DIMPMN")?;
+    let description_column = table.index("LQ_DESCRIP")?;
+    let observation_column = table.index("LQ_DCOBSER")?;
+    let mut values = HashMap::new();
+    let mut rows = Vec::with_capacity(table.rows.len());
+    for (index, row) in table.rows.iter().enumerate() {
+        if row[period_column].trim() != period {
+            return Err(format!(
+                "{} row {} period must be {period}",
+                path.display(),
+                index + 2
+            )
+            .into());
+        }
+        let raw_code = row[code_column].trim();
+        let code = raw_code.parse::<u32>().map_err(|error| {
+            format!(
+                "{} row {} has invalid casilla {raw_code:?}: {error}",
+                path.display(),
+                index + 2
+            )
+        })?;
+        let amount = number(
+            row,
+            amount_column,
+            &path.display().to_string(),
+            index + 2,
+            "LQ_DIMPMN",
+            0.0,
+        )?;
+        if values.insert(code, amount).is_some() {
+            return Err(format!("{} has duplicate casilla {code}", path.display()).into());
+        }
+        rows.push(WorkpaperRow {
+            code,
+            description: row[description_column].to_owned(),
+            observation: row[observation_column].to_owned(),
+        });
+    }
+    for slot in 1..=12 {
+        for family in 1..=3 {
+            let code = 173_000 + family * 100 + slot;
+            if !values.contains_key(&code) {
+                return Err(format!("{} is missing casilla {code}", path.display()).into());
+            }
+        }
+    }
+    Ok(PurchaseWorkpaper { rows, values })
+}
+
+fn editable_coefficient_slot(code: u32) -> Option<u32> {
+    let family = code / 100;
+    let slot = code % 100;
+    (1_731..=1_733)
+        .contains(&family)
+        .then_some(slot)
+        .filter(|slot| (1..=11).contains(slot))
+}
+
+fn coefficient_value(values: &HashMap<u32, f64>) -> Result<f64, Box<dyn Error>> {
+    let mut taxable_and_exported = 0.0;
+    let mut non_taxed = 0.0;
+    for slot in 1..=12 {
+        taxable_and_exported += values
+            .get(&(173_100 + slot))
+            .ok_or_else(|| format!("purchase workpaper is missing casilla {}", 173_100 + slot))?;
+        taxable_and_exported += values
+            .get(&(173_200 + slot))
+            .ok_or_else(|| format!("purchase workpaper is missing casilla {}", 173_200 + slot))?;
+        non_taxed += values
+            .get(&(173_300 + slot))
+            .ok_or_else(|| format!("purchase workpaper is missing casilla {}", 173_300 + slot))?;
+    }
+    let denominator = taxable_and_exported + non_taxed;
+    Ok(if denominator > 0.0 {
+        (taxable_and_exported / denominator * 10_000.0).round_ties_even() / 10_000.0
+    } else {
+        1.0
+    })
+}
+
+fn write_adjusted_workpaper(
+    period: &str,
+    rows: &[WorkpaperRow],
+    values: &HashMap<u32, f64>,
+    recalculated: &HashMap<u32, (&'static str, f64)>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(OUTPUT_FIELDS)?;
+    let mut seen_totals = HashSet::new();
+    for row in rows {
+        let code = row.code;
+        if COEFFICIENT_TOTAL_CODES.contains(&code) {
+            let (label, amount) = recalculated
+                .get(&code)
+                .copied()
+                .ok_or_else(|| format!("recalculation did not produce casilla {code}"))?;
+            write_workpaper_row(&mut writer, period, code, label, amount)?;
+            seen_totals.insert(code);
+        } else {
+            writer.write_record([
+                period.to_owned(),
+                format!("{code:03}"),
+                row.description.clone(),
+                format!("{:.5}", values[&code]),
+                row.observation.clone(),
+            ])?;
+        }
+    }
+    for code in COEFFICIENT_TOTAL_CODES {
+        if seen_totals.contains(&code) {
+            continue;
+        }
+        let (label, amount) = recalculated
+            .get(&code)
+            .copied()
+            .ok_or_else(|| format!("recalculation did not produce casilla {code}"))?;
+        write_workpaper_row(&mut writer, period, code, label, amount)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn write_workpaper_row(
+    writer: &mut csv::Writer<impl Write>,
+    period: &str,
+    code: u32,
+    label: &str,
+    amount: f64,
+) -> Result<(), Box<dyn Error>> {
+    let observation = label.get(..7).unwrap_or(label);
+    let description = label.get(8..).unwrap_or("");
+    writer.write_record([
+        period.to_owned(),
+        format!("{code:03}"),
+        description.to_owned(),
+        format!("{amount:.5}"),
+        observation.to_owned(),
+    ])?;
+    Ok(())
 }
 
 fn escribir_workpaper(

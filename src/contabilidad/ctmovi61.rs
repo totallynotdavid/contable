@@ -1,9 +1,22 @@
+use super::{
+    comprobantes::{
+        carga_csv::{self, Numbering, Outputs, Sources},
+        ctdocf::{self, Reference},
+    },
+    plan_de_cuentas,
+};
 use crate::vouchers::cents;
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
-use std::{collections::HashSet, error::Error, io::Write, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    error::Error,
+    fs,
+    io::Write,
+    path::Path,
+};
 use time::{Date, format_description::parse_borrowed};
 
-const HEADERS: [&str; 36] = [
+const HEADERS: [&str; 35] = [
     "SubDiario",
     "Comprobante",
     "Fecha de comprobante",
@@ -20,6 +33,7 @@ const HEADERS: [&str; 36] = [
     "ICBPER",
     "Valor de las adquisiciones no gravadas",
     "ISC",
+    "Impuesto de Retención",
     "Otros tributos y cargos",
     "Importe total",
     "Número de constancia de depósito de detracción",
@@ -35,12 +49,12 @@ const HEADERS: [&str; 36] = [
     "Número de cuenta contable por pagar",
     "Número de cuenta contable de costo o gasto",
     "Centro de costo",
-    "Número de cuenta contable Inafecta",
-    "Centro de costo Inafecta",
-    "Anexo de referencia",
+    "Anexo de referencia (Cuenta por pagar)",
     "Tasa IGV",
-    "Sin Derecho a Crédito Fiscal",
+    "Anexo Cuenta de costo o gasto",
 ];
+
+const MAX_VOUCHERS: usize = 20_000;
 
 pub fn plantilla(out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = Writer::from_writer(out);
@@ -50,43 +64,16 @@ pub fn plantilla(out: impl Write) -> Result<(), Box<dyn Error>> {
 }
 
 pub fn validar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
-    let mut reader = ReaderBuilder::new()
-        .trim(Trim::All)
-        .flexible(false)
-        .from_path(path)?;
-    let headers = reader.headers()?.clone();
-    if headers.len() != HEADERS.len()
-        || headers
-            .iter()
-            .zip(HEADERS)
-            .any(|(actual, expected)| actual != expected)
-    {
-        return Err("CTMOVI61 CSV header must match `contable ctmovi61 plantilla`".into());
-    }
-
-    let rows = reader.records().take(2001).collect::<Result<Vec<_>, _>>()?;
-    if rows.is_empty() {
-        return Err("CTMOVI61 CSV has no purchase rows".into());
-    }
-    if rows.len() > 2000 {
-        return Err("CTMOVI61 accepts at most 2000 purchase vouchers per block".into());
-    }
-
-    let mut seen = HashSet::new();
+    let rows = read_purchases(path)?;
     let mut invalid_rows = 0;
     let mut writer = Writer::from_writer(out);
     writer.write_record(["source_row", "subjournal", "voucher", "status", "errors"])?;
+    let row_errors = validate_purchases(&rows);
     for (index, row) in rows.iter().enumerate() {
         let source_row = index + 2;
         let subjournal = cell(row, 0);
         let voucher = cell(row, 1);
-        let mut errors = validate_row(row);
-        if !subjournal.is_empty()
-            && !voucher.is_empty()
-            && !seen.insert((subjournal.to_owned(), voucher.to_owned()))
-        {
-            errors.push("duplicate subjournal and voucher".to_owned());
-        }
+        let errors = &row_errors[index];
         let status = if errors.is_empty() {
             "format_valid"
         } else {
@@ -108,6 +95,160 @@ pub fn validar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub fn preparar(
+    path: &Path,
+    general_tables_path: &Path,
+    accounts_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar_entrada(path, general_tables_path, accounts_path)?;
+    out.write_all(&prepared.input)?;
+    Ok(())
+}
+
+pub fn registrar(
+    sources: Sources<'_>,
+    outputs: Outputs<'_>,
+    document_references: Option<(&Path, &Path)>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
+    match document_references {
+        Some((source, destination)) => {
+            if destination == Path::new("-") {
+                return Err("CTDOCF output must be a file path, not -".into());
+            }
+            let ctdocf = ctdocf::write(source, &prepared.document_references)?;
+            let inputs = if source == Path::new("-") {
+                Vec::new()
+            } else {
+                vec![source]
+            };
+            let ctdocf_output = [(destination, ctdocf.as_slice())];
+            carga_csv::importar_desde_entrada_con_salidas(
+                sources,
+                Numbering::Preserve,
+                &prepared.input,
+                &inputs,
+                &prepared.vouchers,
+                outputs,
+                &ctdocf_output,
+                out,
+            )
+        }
+        None if prepared.document_references.is_empty() => carga_csv::importar_desde_entrada(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &[],
+            &prepared.vouchers,
+            outputs,
+            out,
+        ),
+        None => Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into()),
+    }
+}
+
+struct PreparedPurchases {
+    input: Vec<u8>,
+    vouchers: Vec<(String, String)>,
+    document_references: Vec<Reference>,
+}
+
+fn preparar_entrada(
+    path: &Path,
+    general_tables_path: &Path,
+    accounts_path: &Path,
+) -> Result<PreparedPurchases, Box<dyn Error>> {
+    let purchases = read_purchases(path)?;
+    let row_errors = validate_purchases(&purchases);
+    let tables = TableCatalog::read(general_tables_path)?;
+    let account_data = fs::read(accounts_path)?;
+    let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
+    let config = PurchaseConfig::load(&tables, &accounts)?;
+    let mut prepared = Writer::from_writer(Vec::new());
+    let mut document_references = Vec::new();
+    prepared.write_record(carga_csv::INPUT_HEADERS)?;
+    for (index, purchase) in purchases.iter().enumerate() {
+        let errors = &row_errors[index];
+        if !errors.is_empty() {
+            return Err(format!("CTMOVI61 row {}: {}", index + 2, errors.join("; ")).into());
+        }
+        let source_row = index + 2;
+        config.validate_purchase(purchase, source_row, &tables, &accounts)?;
+        let reference_sequence = write_voucher_rows(
+            &mut prepared,
+            purchase,
+            source_row,
+            &config,
+            &accounts,
+            &tables,
+        )?;
+        if let Some(detail_sequence) = reference_sequence {
+            document_references.push(Reference {
+                subjournal: cell(purchase, 0).to_owned(),
+                voucher: cell(purchase, 1).to_owned(),
+                detail_sequence,
+                document_type: cell(purchase, 26).to_owned(),
+                series: cell(purchase, 27).to_owned(),
+                number: cell(purchase, 28).to_owned(),
+                date: normalized_date(cell(purchase, 25))?,
+            });
+        }
+    }
+    prepared.flush()?;
+    let vouchers = purchases
+        .iter()
+        .map(|purchase| (cell(purchase, 0).to_owned(), cell(purchase, 1).to_owned()))
+        .collect();
+    Ok(PreparedPurchases {
+        input: prepared.into_inner()?,
+        vouchers,
+        document_references,
+    })
+}
+
+fn read_purchases(path: &Path) -> Result<Vec<StringRecord>, Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new()
+        .trim(Trim::All)
+        .flexible(false)
+        .from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.len() != HEADERS.len()
+        || headers
+            .iter()
+            .zip(HEADERS)
+            .any(|(actual, expected)| actual != expected)
+    {
+        return Err("CTMOVI61 CSV header must match `contable ctmovi61 plantilla`".into());
+    }
+    let rows = reader
+        .records()
+        .take(MAX_VOUCHERS + 1)
+        .collect::<Result<Vec<_>, _>>()?;
+    if rows.is_empty() {
+        return Err("CTMOVI61 CSV has no purchase rows".into());
+    }
+    if rows.len() > MAX_VOUCHERS {
+        return Err("CTMOVI61 accepts at most 20000 purchase vouchers per block".into());
+    }
+    Ok(rows)
+}
+
+fn validate_purchases(rows: &[StringRecord]) -> Vec<Vec<String>> {
+    let mut seen = HashSet::new();
+    rows.iter()
+        .map(|row| {
+            let mut errors = validate_row(row);
+            let key = (cell(row, 0).to_owned(), cell(row, 1).to_owned());
+            if !key.0.is_empty() && !key.1.is_empty() && !seen.insert(key) {
+                errors.push("duplicate subjournal and voucher".to_owned());
+            }
+            errors
+        })
+        .collect()
+}
+
 fn validate_row(row: &StringRecord) -> Vec<String> {
     let mut errors = Vec::new();
     for (index, name) in [
@@ -121,9 +262,9 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
         (10, "Moneda"),
         (11, "Base imponible"),
         (12, "IGV"),
-        (17, "Importe total"),
-        (22, "Tipo de Conversión"),
-        (34, "Tasa IGV"),
+        (18, "Importe total"),
+        (23, "Tipo de Conversión"),
+        (33, "Tasa IGV"),
     ] {
         if cell(row, index).is_empty() {
             errors.push(format!("{name} is required"));
@@ -131,8 +272,8 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
     }
 
     let subjournal = cell(row, 0);
-    if !subjournal.is_empty() && subjournal.len() > 2 {
-        errors.push("SubDiario must be at most 2 characters".to_owned());
+    if !subjournal.is_empty() && subjournal.len() > 4 {
+        errors.push("SubDiario must be at most 4 characters".to_owned());
     }
 
     let voucher_date = validate_date(row, 2, "Fecha de comprobante", true, &mut errors);
@@ -200,26 +341,29 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
             &mut errors,
         ),
         parse_amount(row, 15, "ISC", false, &mut errors),
-        parse_amount(row, 16, "Otros tributos y cargos", false, &mut errors),
-        parse_amount(row, 17, "Importe total", true, &mut errors),
-        parse_amount(row, 20, "Importe detracción", false, &mut errors),
+        parse_amount(row, 17, "Otros tributos y cargos", false, &mut errors),
+        parse_amount(row, 18, "Importe total", true, &mut errors),
+        parse_amount(row, 21, "Importe detracción", false, &mut errors),
     ];
-    if amounts.iter().all(Option::is_some) {
+    let retention = parse_amount(row, 16, "Impuesto de Retención", false, &mut errors);
+    if amounts.iter().all(Option::is_some) && retention.is_some() {
         let source_total = amounts[..6]
             .iter()
             .flatten()
             .try_fold(0i128, |total, amount| total.checked_add(*amount));
         let declared_total = amounts[6].unwrap_or_default();
-        match source_total {
+        match source_total.and_then(|total| total.checked_sub(retention.unwrap_or_default())) {
             Some(source_total) if source_total != declared_total => {
-                errors.push("taxable and other amounts must sum to Importe total".to_owned());
+                errors.push(
+                    "purchase total plus retention must equal taxable and other amounts".to_owned(),
+                );
             }
             None => errors.push("purchase amounts overflow the supported range".to_owned()),
             _ => {}
         }
     }
 
-    let detraction_fields = [18, 19, 20, 21];
+    let detraction_fields = [19, 20, 21, 22];
     let detraction_count = detraction_fields
         .iter()
         .filter(|index| !cell(row, **index).is_empty())
@@ -229,24 +373,24 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
     }
     validate_date(
         row,
-        19,
+        20,
         "Fecha de emisión de constancia de depósito de detracción",
         false,
         &mut errors,
     );
-    if cell(row, 18).len() > 12 {
+    if cell(row, 19).len() > 12 {
         errors.push("detracción certificate number must be at most 12 characters".to_owned());
     }
-    if cell(row, 21).len() > 5 {
+    if cell(row, 22).len() > 5 {
         errors.push("Código detracción must be at most 5 characters".to_owned());
     }
 
-    match cell(row, 22) {
-        "M" | "V" if !cell(row, 23).is_empty() => {
+    match cell(row, 23) {
+        "M" | "V" if !cell(row, 24).is_empty() => {
             errors.push("Tipo de cambio must be blank for M or V conversion".to_owned())
         }
         "M" | "V" => {}
-        "C" => match parse_rate(cell(row, 23)) {
+        "C" => match parse_rate(cell(row, 24)) {
             Some(rate) if rate > 0 && rate <= 9_999_999_999 => {}
             _ => errors.push("C conversion requires a positive rate up to 9999.999999".to_owned()),
         },
@@ -255,19 +399,15 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
     }
 
     validate_reference_fields(row, &mut errors);
-    if !matches!(cell(row, 34), "0" | "10" | "10.5" | "18") && !cell(row, 34).is_empty() {
+    if !matches!(cell(row, 33), "0" | "10" | "10.5" | "18") && !cell(row, 33).is_empty() {
         errors.push("Tasa IGV must be 0, 10, 10.5, or 18".to_owned());
     }
-    if !cell(row, 35).is_empty() && !cell(row, 35).eq_ignore_ascii_case("S") {
-        errors.push("Sin Derecho a Crédito Fiscal must be blank or S".to_owned());
-    }
     for (index, name, max) in [
-        (28, "cuenta por pagar", 8),
-        (29, "cuenta de costo o gasto", 8),
-        (30, "centro de costo", 6),
-        (31, "cuenta inafecta", 8),
-        (32, "centro de costo inafecta", 6),
-        (33, "anexo de referencia", 18),
+        (29, "cuenta por pagar", 12),
+        (30, "cuenta de costo o gasto", 12),
+        (31, "centro de costo", 6),
+        (32, "anexo de referencia", 18),
+        (34, "anexo de cuenta de costo o gasto", 18),
     ] {
         if cell(row, index).len() > max {
             errors.push(format!("{name} must be at most {max} characters"));
@@ -277,7 +417,7 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
 }
 
 fn validate_reference_fields(row: &StringRecord, errors: &mut Vec<String>) {
-    let indexes = [24, 25, 26, 27];
+    let indexes = [25, 26, 27, 28];
     let present = indexes
         .iter()
         .filter(|index| !cell(row, **index).is_empty())
@@ -289,22 +429,24 @@ fn validate_reference_fields(row: &StringRecord, errors: &mut Vec<String>) {
     }
     validate_date(
         row,
-        24,
+        25,
         "Referencia del comprobante de pago que se modifica Fecha",
         false,
         errors,
     );
-    if cell(row, 25).len() > 2 {
+    if cell(row, 26).len() > 2 {
         errors.push("referenced document type must be at most 2 characters".to_owned());
     }
-    if cell(row, 26).len() > 20 {
-        errors.push("referenced document series must be at most 20 characters".to_owned());
+    if cell(row, 27).len() > 10 {
+        errors.push("referenced document series must be at most 10 characters".to_owned());
     }
-    if cell(row, 27).len() > 20 {
+    if cell(row, 28).len() > 20 {
         errors.push("referenced document number must be at most 20 characters".to_owned());
     }
-    if format!("{} - {}", cell(row, 26), cell(row, 27)).len() > 20 {
-        errors.push("referenced document series and number exceed 20 characters".to_owned());
+    if format!("{}-{}", cell(row, 27), cell(row, 28)).len() > 30 {
+        errors.push(
+            "referenced document series and number exceed CTDOCF's 30-character field".to_owned(),
+        );
     }
 }
 
@@ -388,6 +530,786 @@ fn parse_rate(value: &str) -> Option<u64> {
         fractional.parse::<u64>().ok()? * 10u64.pow((6 - fractional.len()) as u32)
     };
     whole.checked_mul(1_000_000)?.checked_add(fraction)
+}
+
+struct TableEntry {
+    table: String,
+    code: String,
+    description: String,
+}
+
+struct TableCatalog {
+    entries: Vec<TableEntry>,
+    by_key: HashMap<(String, String), usize>,
+}
+
+impl TableCatalog {
+    fn read(path: &Path) -> Result<Self, Box<dyn Error>> {
+        let mut reader = ReaderBuilder::new().from_path(path)?;
+        let headers = reader.headers()?.clone();
+        if headers.iter().ne(["table", "code", "name"]) {
+            return Err(
+                "general-table CSV must use table,code,name from `tablas-generales emitir`".into(),
+            );
+        }
+        let mut entries = Vec::new();
+        let mut by_key = HashMap::new();
+        for (index, record) in reader.records().enumerate() {
+            let record = record?;
+            if record.len() != 3 {
+                return Err(format!(
+                    "general-table row {} has the wrong number of columns",
+                    index + 2
+                )
+                .into());
+            }
+            let table = record[0].trim().to_owned();
+            let code = record[1].trim_end().to_owned();
+            if table.is_empty() || code.is_empty() {
+                continue;
+            }
+            let key = (table.clone(), code.clone());
+            if by_key.contains_key(&key) {
+                return Err(format!("duplicate Table {table} code {code}").into());
+            }
+            by_key.insert(key, entries.len());
+            entries.push(TableEntry {
+                table,
+                code,
+                description: record[2].trim_end().to_owned(),
+            });
+        }
+        Ok(Self { entries, by_key })
+    }
+
+    fn get(&self, table: &str, code: &str) -> Option<&str> {
+        self.by_key
+            .get(&(table.to_owned(), code.to_owned()))
+            .map(|index| self.entries[*index].description.as_str())
+    }
+
+    fn contains(&self, table: &str, code: &str) -> bool {
+        self.by_key
+            .contains_key(&(table.to_owned(), code.to_owned()))
+    }
+
+    fn entries(&self, table: &str) -> impl Iterator<Item = &TableEntry> {
+        self.entries
+            .iter()
+            .filter(move |entry| entry.table == table)
+    }
+}
+
+struct PurchaseConfig {
+    payable_mn: Option<String>,
+    payable_us: Option<String>,
+    cost_account: Option<String>,
+    igv_account: Option<String>,
+    isc_account: Option<String>,
+    icbper_account: Option<String>,
+    unaffected_account: Option<String>,
+    retention_account: Option<String>,
+    other_tax_account: Option<String>,
+    detraction_account: Option<String>,
+    detraction_document_type: Option<String>,
+    detraction_side: Option<String>,
+}
+
+impl PurchaseConfig {
+    fn load(
+        tables: &TableCatalog,
+        accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    ) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
+            payable_mn: configured_account(tables, "COM01")
+                .or_else(|| first_payable_account(tables, accounts, "MN")),
+            payable_us: configured_account(tables, "COM02")
+                .or_else(|| first_payable_account(tables, accounts, "US")),
+            cost_account: configured_account(tables, "COM03")
+                .or_else(|| first_cost_account(tables, accounts)),
+            igv_account: first_prefixed_account(tables, "IGV"),
+            isc_account: first_prefixed_account(tables, "ISC"),
+            icbper_account: first_prefixed_account(tables, "ICB"),
+            unaffected_account: first_prefixed_account(tables, "ZIN"),
+            retention_account: first_prefixed_account(tables, "CTIR15"),
+            other_tax_account: first_prefixed_account(tables, "ZZOTR"),
+            detraction_account: tables
+                .get("53", "DETCTA")
+                .map(|description| field_chars(description, 9, 12)),
+            detraction_document_type: tables
+                .get("53", "DETDOC")
+                .map(|description| field_chars(description, 0, 2)),
+            detraction_side: tables
+                .get("53", "DETDOC")
+                .map(|description| field_chars(description, 9, 1)),
+        })
+    }
+
+    fn validate_purchase(
+        &self,
+        row: &StringRecord,
+        source_row: usize,
+        tables: &TableCatalog,
+        accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    ) -> Result<(), Box<dyn Error>> {
+        let subjournal = cell(row, 0);
+        if !tables.contains("02", subjournal) {
+            return Err(
+                format!("row {source_row}: unknown Table 02 subjournal {subjournal}").into(),
+            );
+        }
+        if !tables.entries("53").any(|entry| {
+            entry.code.starts_with("SUB") && field_chars(&entry.description, 0, 4) == subjournal
+        }) {
+            return Err(format!(
+                "row {source_row}: subjournal {subjournal} has no Table 53 purchase mapping"
+            )
+            .into());
+        }
+
+        let document_type = cell(row, 5);
+        if !tables.contains("06", document_type) {
+            return Err(format!(
+                "row {source_row}: unknown Table 06 document type {document_type}"
+            )
+            .into());
+        }
+        let document_config = tables
+            .entries("53")
+            .find(|entry| {
+                entry.code.starts_with("DOC")
+                    && field_chars(&entry.description, 0, 2) == document_type
+            })
+            .ok_or_else(|| format!("row {source_row}: document type {document_type} has no Table 53 purchase mapping"))?;
+        let document_class = sunat_document_type(tables, document_type).unwrap_or_default();
+        let has_reference = (25..=28).any(|index| !cell(row, index).is_empty());
+        if matches!(document_class.as_str(), "07" | "08") && !has_reference {
+            return Err(format!("row {source_row}: document type {document_type} requires a modified-document reference").into());
+        }
+        if !matches!(document_class.as_str(), "07" | "08") && has_reference {
+            return Err(format!("row {source_row}: modified-document references are only valid for Table 06 types 07 and 08").into());
+        }
+        if has_reference {
+            let reference_type = cell(row, 26);
+            if !tables.contains("06", reference_type)
+                || !tables.entries("53").any(|entry| {
+                    entry.code.starts_with("DOC")
+                        && field_chars(&entry.description, 0, 2) == reference_type
+                })
+            {
+                return Err(format!("row {source_row}: referenced document type {reference_type} is not configured in Tables 06 and 53").into());
+            }
+            if matches!(
+                sunat_document_type(tables, reference_type).as_deref(),
+                Some("07" | "08")
+            ) {
+                return Err(format!(
+                    "row {source_row}: referenced document type cannot itself be 07 or 08"
+                )
+                .into());
+            }
+        }
+        let side = field_chars(&document_config.description, 9, 1);
+        if !matches!(side.as_str(), "D" | "H") {
+            return Err(format!(
+                "row {source_row}: Table 53 document type {document_type} has no D/H nature"
+            )
+            .into());
+        }
+
+        let currency = cell(row, 10);
+        if !tables.contains("03", currency) {
+            return Err(format!("row {source_row}: unknown Table 03 currency {currency}").into());
+        }
+        let payable = match (currency, cell(row, 29)) {
+            ("MN", "") => self.payable_mn.as_deref().unwrap_or_default(),
+            ("US", "") => self.payable_us.as_deref().unwrap_or_default(),
+            (_, selected) => selected,
+        };
+        if payable.is_empty() {
+            return Err(format!(
+                "row {source_row}: no Table 53 payable account is configured for {currency}"
+            )
+            .into());
+        }
+        if !is_table53_account(tables, payable, currency) {
+            return Err(format!("row {source_row}: payable account {payable} is not a Table 53 CTA account for {currency}").into());
+        }
+        require_posting_account(accounts, payable, source_row, "payable")?;
+
+        let base = amount(row, 11)?;
+        if base > 0 {
+            let expense = if cell(row, 30).is_empty() {
+                self.cost_account.as_deref().unwrap_or_default()
+            } else {
+                cell(row, 30)
+            };
+            if expense.is_empty() {
+                return Err(
+                    format!("row {source_row}: no Table 59 cost account is configured").into(),
+                );
+            }
+            if !is_table59_account(tables, expense) {
+                return Err(format!(
+                    "row {source_row}: cost account {expense} is not a Table 59 CTA account"
+                )
+                .into());
+            }
+            require_posting_account(accounts, expense, source_row, "cost")?;
+        }
+        if !cell(row, 31).is_empty() && !tables.contains("05", cell(row, 31)) {
+            return Err(format!(
+                "row {source_row}: unknown Table 05 cost center {}",
+                cell(row, 31)
+            )
+            .into());
+        }
+
+        for (index, account, role) in [
+            (12, self.igv_account.as_deref(), "IGV"),
+            (13, self.icbper_account.as_deref(), "ICBPER"),
+            (14, self.unaffected_account.as_deref(), "inaffected"),
+            (15, self.isc_account.as_deref(), "ISC"),
+            (16, self.retention_account.as_deref(), "retention"),
+            (17, self.other_tax_account.as_deref(), "other tax"),
+        ] {
+            if amount(row, index)? > 0 {
+                let account = account
+                    .filter(|account| !account.is_empty())
+                    .ok_or_else(|| {
+                        format!("row {source_row}: Table 53 has no account configured for {role}")
+                    })?;
+                require_posting_account(accounts, account, source_row, role)?;
+            }
+        }
+        if amount(row, 21)? > 0 {
+            let account = self.detraction_account.as_deref().unwrap_or_default();
+            if account.is_empty() {
+                return Err(format!("row {source_row}: Table 53 DETCTA is not configured").into());
+            }
+            require_posting_account(accounts, account, source_row, "detraction")?;
+            let document_type = self.detraction_document_type.as_deref().unwrap_or_default();
+            let detraction_side = self.detraction_side.as_deref().unwrap_or_default();
+            if document_type.is_empty() || !matches!(detraction_side, "D" | "H") {
+                return Err(format!(
+                    "row {source_row}: Table 53 DETDOC must define a document type and D/H side"
+                )
+                .into());
+            }
+            if !tables.contains("28", cell(row, 22)) {
+                return Err(format!(
+                    "row {source_row}: unknown Table 28 detraction code {}",
+                    cell(row, 22)
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+}
+
+fn configured_account(tables: &TableCatalog, key: &str) -> Option<String> {
+    let configured = tables.get("53", key)?;
+    Some(field_chars(configured, 9, 12))
+}
+
+fn first_payable_account(
+    tables: &TableCatalog,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    currency: &str,
+) -> Option<String> {
+    tables.entries("53").find_map(|entry| {
+        if !entry.code.starts_with("CTA") || field_chars(&entry.description, 0, 2) != currency {
+            return None;
+        }
+        let account = field_chars(&entry.description, 9, 12);
+        account_is_postable(accounts, &account).then_some(account)
+    })
+}
+
+fn first_cost_account(
+    tables: &TableCatalog,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Option<String> {
+    tables.entries("59").find_map(|entry| {
+        if !entry.code.starts_with("CTA") {
+            return None;
+        }
+        let account = field_chars(&entry.description, 0, 12);
+        account_is_postable(accounts, &account).then_some(account)
+    })
+}
+
+fn first_prefixed_account(tables: &TableCatalog, prefix: &str) -> Option<String> {
+    tables
+        .entries("53")
+        .find(|entry| entry.code.starts_with(prefix))
+        .map(|entry| field_chars(&entry.description, 9, 12))
+        .filter(|account| !account.is_empty())
+}
+
+fn is_table53_account(tables: &TableCatalog, account: &str, currency: &str) -> bool {
+    tables.entries("53").any(|entry| {
+        entry.code.starts_with("CTA")
+            && field_chars(&entry.description, 0, 2) == currency
+            && field_chars(&entry.description, 9, 12) == account
+    })
+}
+
+fn is_table59_account(tables: &TableCatalog, account: &str) -> bool {
+    tables.entries("59").any(|entry| {
+        entry.code.starts_with("CTA") && field_chars(&entry.description, 0, 12) == account
+    })
+}
+
+fn account_is_postable(
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    account: &str,
+) -> bool {
+    accounts
+        .get(account)
+        .is_some_and(|settings| settings.kind != "X")
+}
+
+fn require_posting_account(
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    account: &str,
+    source_row: usize,
+    role: &str,
+) -> Result<(), Box<dyn Error>> {
+    if !account_is_postable(accounts, account) {
+        return Err(format!(
+            "row {source_row}: {role} account {account} is missing or a title account"
+        )
+        .into());
+    }
+    Ok(())
+}
+
+fn sunat_document_type(tables: &TableCatalog, code: &str) -> Option<String> {
+    tables
+        .get("06", code)
+        .map(|description| field_chars(description, 58, 2))
+}
+
+fn field_chars(value: &str, start: usize, length: usize) -> String {
+    value
+        .chars()
+        .skip(start)
+        .take(length)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+fn amount(row: &StringRecord, index: usize) -> Result<i128, Box<dyn Error>> {
+    let value = cell(row, index);
+    if value.is_empty() {
+        return Ok(0);
+    }
+    cents(value).map_err(|error| format!("invalid amount in column {}: {error}", index + 1).into())
+}
+
+fn normalized_date(value: &str) -> Result<String, Box<dyn Error>> {
+    let date = parse_date(value).ok_or_else(|| format!("invalid date {value}"))?;
+    Ok(date.to_string())
+}
+
+fn side_opposite(side: &str) -> &'static str {
+    if side == "D" { "H" } else { "D" }
+}
+
+fn write_voucher_rows(
+    writer: &mut Writer<Vec<u8>>,
+    purchase: &StringRecord,
+    source_row: usize,
+    config: &PurchaseConfig,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    tables: &TableCatalog,
+) -> Result<Option<u16>, Box<dyn Error>> {
+    let currency = cell(purchase, 10);
+    let document_type = cell(purchase, 5);
+    let document_nature = tables
+        .entries("53")
+        .find(|entry| {
+            entry.code.starts_with("DOC") && field_chars(&entry.description, 0, 2) == document_type
+        })
+        .map(|entry| field_chars(&entry.description, 9, 1))
+        .ok_or_else(|| {
+            format!("row {source_row}: missing Table 53 nature for document type {document_type}")
+        })?;
+    let payable_account = match (currency, cell(purchase, 29)) {
+        ("MN", "") => config.payable_mn.as_deref().unwrap_or_default(),
+        ("US", "") => config.payable_us.as_deref().unwrap_or_default(),
+        (_, selected) => selected,
+    };
+    let payable_settings = accounts
+        .get(payable_account)
+        .ok_or_else(|| format!("row {source_row}: unknown payable account {payable_account}"))?;
+    if !cell(purchase, 32).is_empty() && payable_settings.reference_annex_type.is_empty() {
+        return Err(format!(
+            "row {source_row}: payable account {payable_account} does not accept a reference annex"
+        )
+        .into());
+    }
+    let payable_side = if document_nature == "H" { "H" } else { "D" };
+    let contra_side = side_opposite(payable_side);
+    let voucher_date = normalized_date(cell(purchase, 2))?;
+    let document_date = normalized_date(cell(purchase, 3))?;
+    let due_date = if cell(purchase, 4).is_empty() {
+        voucher_date.clone()
+    } else {
+        normalized_date(cell(purchase, 4))?
+    };
+    let payable_ref_type = payable_settings.reference_annex_type.as_str();
+    let payable_annex_type = payable_settings.annex_type.as_str();
+    let vendor_annex = cell(purchase, 8);
+    let reference_annex = cell(purchase, 32);
+    let center = cell(purchase, 31);
+    let name = truncate_chars(cell(purchase, 9), 40);
+    let context = VoucherContext {
+        subjournal: cell(purchase, 0),
+        voucher: cell(purchase, 1),
+        voucher_date: &voucher_date,
+        currency,
+        description: &name,
+        conversion_kind: cell(purchase, 23),
+        custom_rate: cell(purchase, 24),
+        document_type,
+        document_number: cell(purchase, 6),
+        document_date: &document_date,
+        due_date: &due_date,
+        igv_rate: cell(purchase, 33),
+        vendor_annex,
+        reference_annex,
+        center,
+        payable_annex_type,
+        payable_ref_type,
+        detraction_code: cell(purchase, 22),
+        detraction_certificate: cell(purchase, 19),
+        detraction_date: if cell(purchase, 20).is_empty() {
+            "".to_owned()
+        } else {
+            normalized_date(cell(purchase, 20))?
+        },
+        detraction_document_type: config
+            .detraction_document_type
+            .as_deref()
+            .unwrap_or_default(),
+        expense_annex: cell(purchase, 34),
+        tables,
+    };
+
+    let mut lines = Vec::new();
+    if amount(purchase, 12)? > 0 {
+        lines.push(posting_line(
+            config.igv_account.as_deref().unwrap_or_default(),
+            contra_side,
+            cell(purchase, 12),
+            LineKind::Igv,
+        ));
+    }
+    lines.push(posting_line(
+        payable_account,
+        payable_side,
+        cell(purchase, 18),
+        LineKind::Payable,
+    ));
+    if amount(purchase, 21)? > 0 {
+        lines.push(posting_line(
+            config.detraction_account.as_deref().unwrap_or_default(),
+            config.detraction_side.as_deref().unwrap_or_default(),
+            cell(purchase, 21),
+            LineKind::Detraction,
+        ));
+        lines.push(posting_line(
+            payable_account,
+            side_opposite(config.detraction_side.as_deref().unwrap_or_default()),
+            cell(purchase, 21),
+            LineKind::Payable,
+        ));
+    }
+    for (index, account, role) in [
+        (11, cell(purchase, 30), "cost"),
+        (
+            14,
+            config.unaffected_account.as_deref().unwrap_or_default(),
+            "inaffected",
+        ),
+        (15, config.isc_account.as_deref().unwrap_or_default(), "ISC"),
+        (
+            13,
+            config.icbper_account.as_deref().unwrap_or_default(),
+            "ICBPER",
+        ),
+        (
+            16,
+            config.retention_account.as_deref().unwrap_or_default(),
+            "retention",
+        ),
+        (
+            17,
+            config.other_tax_account.as_deref().unwrap_or_default(),
+            "other tax",
+        ),
+    ] {
+        if amount(purchase, index)? == 0 {
+            continue;
+        }
+        let account = if role == "cost" && account.is_empty() {
+            config.cost_account.as_deref().unwrap_or_default()
+        } else {
+            account
+        };
+        let kind = if role == "cost" {
+            LineKind::Cost
+        } else if role == "retention" {
+            LineKind::Retention
+        } else {
+            LineKind::Related
+        };
+        let side = if role == "retention" {
+            payable_side
+        } else {
+            contra_side
+        };
+        lines.push(posting_line(account, side, cell(purchase, index), kind));
+    }
+    let reference_sequence = if cell(purchase, 25).is_empty() {
+        None
+    } else {
+        let sequence = lines
+            .iter()
+            .position(|line| line.kind == LineKind::Payable)
+            .ok_or("purchase reference has no payable detail")?
+            + 1;
+        Some(u16::try_from(sequence).map_err(|_| "purchase detail sequence exceeds CTDOCF")?)
+    };
+    for line in lines {
+        write_detail_line(writer, &context, line, accounts, source_row)?;
+    }
+    Ok(reference_sequence)
+}
+
+struct VoucherContext<'a> {
+    subjournal: &'a str,
+    voucher: &'a str,
+    voucher_date: &'a str,
+    currency: &'a str,
+    description: &'a str,
+    conversion_kind: &'a str,
+    custom_rate: &'a str,
+    document_type: &'a str,
+    document_number: &'a str,
+    document_date: &'a str,
+    due_date: &'a str,
+    igv_rate: &'a str,
+    vendor_annex: &'a str,
+    reference_annex: &'a str,
+    center: &'a str,
+    payable_annex_type: &'a str,
+    payable_ref_type: &'a str,
+    detraction_code: &'a str,
+    detraction_certificate: &'a str,
+    detraction_date: String,
+    detraction_document_type: &'a str,
+    expense_annex: &'a str,
+    tables: &'a TableCatalog,
+}
+
+struct PostingLine<'a> {
+    account: &'a str,
+    side: &'a str,
+    amount: &'a str,
+    kind: LineKind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LineKind {
+    Payable,
+    Cost,
+    Igv,
+    Related,
+    Retention,
+    Detraction,
+}
+
+fn posting_line<'a>(
+    account: &'a str,
+    side: &'a str,
+    amount: &'a str,
+    kind: LineKind,
+) -> PostingLine<'a> {
+    PostingLine {
+        account,
+        side,
+        amount,
+        kind,
+    }
+}
+
+fn write_detail_line(
+    writer: &mut Writer<Vec<u8>>,
+    context: &VoucherContext<'_>,
+    line: PostingLine<'_>,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    source_row: usize,
+) -> Result<(), Box<dyn Error>> {
+    let settings = accounts.get(line.account).ok_or_else(|| {
+        format!(
+            "row {source_row}: unknown {} account {}",
+            line_role(line.kind),
+            line.account
+        )
+    })?;
+    if !matches!(line.side, "D" | "H") {
+        return Err(format!("row {source_row}: invalid posting side {}", line.side).into());
+    }
+    let annex = match line.kind {
+        LineKind::Payable => context.vendor_annex,
+        LineKind::Cost => context.expense_annex,
+        LineKind::Detraction | LineKind::Igv | LineKind::Related | LineKind::Retention => {
+            if settings.annex_type.is_empty() {
+                ""
+            } else if settings.annex_type == context.payable_annex_type {
+                context.vendor_annex
+            } else {
+                return Err(format!("row {source_row}: {} account {} uses annex type {}, which the purchase row cannot supply", line_role(line.kind), line.account, settings.annex_type).into());
+            }
+        }
+    };
+    let reference_annex = if settings.reference_annex_type.is_empty() {
+        ""
+    } else if settings.reference_annex_type == context.payable_ref_type {
+        context.reference_annex
+    } else {
+        return Err(format!("row {source_row}: account {} uses reference-annex type {}, which the purchase row cannot supply", line.account, settings.reference_annex_type).into());
+    };
+    let cost_center = if settings.requires_cost_center {
+        if context.center.is_empty() {
+            return Err(format!(
+                "row {source_row}: account {} requires a cost center",
+                line.account
+            )
+            .into());
+        }
+        context.center
+    } else {
+        ""
+    };
+    let force_document = matches!(line.kind, LineKind::Payable | LineKind::Detraction);
+    let include_due_date = force_document
+        || line.kind == LineKind::Igv
+        || settings.requires_document_reference == "S"
+        || settings.requires_due_date == "S";
+    let (document_type, document_number, document_date) =
+        if force_document || settings.requires_document_reference == "S" {
+            match line.kind {
+                LineKind::Detraction => (
+                    context.detraction_document_type,
+                    context.detraction_certificate,
+                    context.detraction_date.as_str(),
+                ),
+                _ => (
+                    context.document_type,
+                    context.document_number,
+                    context.document_date,
+                ),
+            }
+        } else {
+            ("", "", "")
+        };
+    if settings.requires_document_reference == "S" && document_type.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires a document reference",
+            line.account
+        )
+        .into());
+    }
+    if settings.requires_due_date == "S" && context.due_date.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires a due date",
+            line.account
+        )
+        .into());
+    }
+    if !settings.annex_type.is_empty() && annex.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires an annex",
+            line.account
+        )
+        .into());
+    }
+    if !settings.reference_annex_type.is_empty() && reference_annex.is_empty() {
+        return Err(format!(
+            "row {source_row}: account {} requires a reference annex",
+            line.account
+        )
+        .into());
+    }
+
+    let mut output = vec![String::new(); carga_csv::INPUT_HEADERS.len()];
+    output[0] = context.subjournal.to_owned();
+    output[1] = context.voucher.to_owned();
+    output[2] = context.voucher_date.to_owned();
+    output[3] = context.currency.to_owned();
+    output[4] = context.description.to_owned();
+    if context.conversion_kind == "C" {
+        output[5] = context.custom_rate.to_owned();
+    }
+    output[6] = context.conversion_kind.to_owned();
+    output[7] = "S".to_owned();
+    output[9] = line.account.to_owned();
+    output[10] = annex.to_owned();
+    output[11] = cost_center.to_owned();
+    output[12] = line.side.to_owned();
+    output[13] = line.amount.to_owned();
+    output[16] = document_type.to_owned();
+    output[17] = document_number.to_owned();
+    output[18] = document_date.to_owned();
+    output[19] = if include_due_date {
+        context.due_date.to_owned()
+    } else {
+        String::new()
+    };
+    output[21] = truncate_chars(context.description, 30);
+    output[22] = reference_annex.to_owned();
+    output[39] = context.igv_rate.to_owned();
+    if settings.tax_rate_type == "1" && !context.detraction_code.is_empty() {
+        output[33] = context.detraction_code.to_owned();
+        output[34] = table28_rate(context.tables, context.detraction_code)?;
+    }
+    writer.write_record(output)?;
+    Ok(())
+}
+
+fn table28_rate(tables: &TableCatalog, code: &str) -> Result<String, Box<dyn Error>> {
+    let description = tables
+        .get("28", code)
+        .ok_or_else(|| format!("unknown Table 28 detraction code {code}"))?;
+    let rate = field_chars(description, 55, 5);
+    if rate.is_empty() {
+        return Err(format!(
+            "Table 28 detraction code {code} has no rate in TDESCRI characters 56–60"
+        )
+        .into());
+    }
+    Ok(rate)
+}
+
+fn line_role(kind: LineKind) -> &'static str {
+    match kind {
+        LineKind::Payable => "payable",
+        LineKind::Cost => "cost",
+        LineKind::Igv => "IGV",
+        LineKind::Related => "tax",
+        LineKind::Retention => "retention",
+        LineKind::Detraction => "detraction",
+    }
+}
+
+fn truncate_chars(value: &str, maximum: usize) -> String {
+    value.chars().take(maximum).collect()
 }
 
 fn cell(row: &StringRecord, index: usize) -> &str {

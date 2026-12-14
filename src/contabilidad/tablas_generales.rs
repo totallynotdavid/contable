@@ -7,6 +7,7 @@ use std::{
     io::Write,
     path::Path,
 };
+use time::OffsetDateTime;
 
 #[derive(Default)]
 pub(crate) struct CodeCatalog {
@@ -168,7 +169,7 @@ pub fn consultar(
 
 pub fn agregar(path: &Path, entry_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let (headers, mut rows, columns) = read_general_table(path)?;
-    let entry = read_entry(entry_path, &headers)?;
+    let entry = stamp_audit_fields(&read_entry(entry_path, &headers)?, columns)?;
     let (table, code) = row_key(&entry, columns)?;
     if row_is_deleted(&entry, columns.deleted)? {
         return Err("new general-table entry cannot be deleted".into());
@@ -191,7 +192,7 @@ pub fn modificar(
     let table = table.trim();
     let code = code.trim_end();
     let index = find_active_row(&rows, columns, table, code)?;
-    let replacement = read_entry(entry_path, &headers)?;
+    let replacement = stamp_audit_fields(&read_entry(entry_path, &headers)?, columns)?;
     let (replacement_table, replacement_code) = row_key(&replacement, columns)?;
     if replacement_table != table || replacement_code != code {
         return Err("replacement Table General row must keep its table and code".into());
@@ -220,6 +221,37 @@ struct GeneralTableColumns {
     table: usize,
     code: usize,
     deleted: Option<usize>,
+    audit_date: Option<usize>,
+    audit_time: Option<usize>,
+}
+
+fn stamp_audit_fields(
+    row: &csv::StringRecord,
+    columns: GeneralTableColumns,
+) -> Result<csv::StringRecord, Box<dyn Error>> {
+    let (Some(date_column), Some(time_column)) = (columns.audit_date, columns.audit_time) else {
+        return Err("general-table CSV must include both TDATE and THORA columns".into());
+    };
+    let date = OffsetDateTime::now_local()?.date().to_string();
+    let time = OffsetDateTime::now_local()?.time();
+    let time = format!(
+        "{:02}:{:02}:{:02}",
+        time.hour(),
+        time.minute(),
+        time.second()
+    );
+    let mut updated = csv::StringRecord::new();
+    for (index, value) in row.iter().enumerate() {
+        let value = if index == date_column {
+            date.as_str()
+        } else if index == time_column {
+            time.as_str()
+        } else {
+            value
+        };
+        updated.push_field(value);
+    }
+    Ok(updated)
 }
 
 fn normalize_table_filter(table: &str) -> Option<String> {
@@ -250,6 +282,8 @@ fn read_general_table(
         table: column(&headers, "TCOD")?,
         code: column(&headers, "TCLAVE")?,
         deleted: headers.iter().position(|header| header == "_deleted"),
+        audit_date: headers.iter().position(|header| header == "TDATE"),
+        audit_time: headers.iter().position(|header| header == "THORA"),
     };
     column(&headers, "TDESCRI")?;
     let rows = reader.records().collect::<Result<Vec<_>, _>>()?;

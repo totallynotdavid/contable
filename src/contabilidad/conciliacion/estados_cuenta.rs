@@ -66,6 +66,50 @@ pub(super) const MOVEMENT_HEADERS: [&str; 9] = [
     "amount",
     "situation",
 ];
+const SOURCE_DOCUMENT_NUMBER_HEADER: &str = "source_document_number";
+const SOURCE_RUNNING_BALANCE_HEADER: &str = "source_running_balance";
+const CTESTC_INSERT_HEADERS: [&str; 16] = [
+    "EC_CODBAN",
+    "EC_NUMEST",
+    "EC_FECINI",
+    "EC_FECFIN",
+    "EC_FECSAL",
+    "EC_CODMON",
+    "EC_SALANT",
+    "EC_CARGOS",
+    "EC_ABONOS",
+    "EC_SIT",
+    "EC_DATE",
+    "EC_USER",
+    "EC_FECINI2",
+    "EC_FECFIN2",
+    "EC_FECSAL2",
+    "EC_TIPORI",
+];
+const CTESTD_INSERT_HEADERS: [&str; 22] = [
+    "ED_CODBAN",
+    "ED_NUMEST",
+    "ED_ITEM",
+    "ED_FECMOV",
+    "ED_GLOSA",
+    "ED_TIPDOCB",
+    "ED_NUMDOCB",
+    "ED_CA",
+    "ED_CODMON",
+    "ED_IMPORTB",
+    "ED_ESTADO",
+    "ED_ANO",
+    "ED_SUBDIA",
+    "ED_COMPRO",
+    "ED_IMPORT",
+    "ED_SECUE",
+    "ED_CONFOR",
+    "ED_CONFEC",
+    "ED_CONNRO",
+    "ED_CONPRO",
+    "ED_FECMOV2",
+    "ED_CONFEC2",
+];
 const REPORT_HEADERS: [&str; 12] = [
     "bank",
     "statement",
@@ -111,6 +155,8 @@ pub(super) struct ImportedMovement {
     pub(super) reference: String,
     pub(super) document_type: String,
     pub(super) document_number: String,
+    pub(super) source_document_number: String,
+    pub(super) source_running_balance: String,
     pub(super) amount: String,
 }
 
@@ -133,6 +179,8 @@ struct Movement {
     reference: String,
     document_type: String,
     document_number: String,
+    source_document_number: Option<String>,
+    source_running_balance: Option<String>,
     amount: i128,
     situation: String,
 }
@@ -251,27 +299,6 @@ pub(super) fn parse_statements(
                 .map_err(|error| format!("row {row_number}: invalid opening balance: {error}"))?;
             (None, None, Some(opening_balance))
         } else {
-            if !row[7].is_empty() {
-                return Err(format!(
-                    "row {row_number}: opening balance is only used by initial statements"
-                )
-                .into());
-            }
-            let start = &row[2];
-            let end = &row[3];
-            let year = start[..4].parse::<u32>()?;
-            let month = start[5..7].parse::<u32>()?;
-            let end_day = last_day(year, month)
-                .ok_or_else(|| format!("row {row_number}: invalid statement month"))?;
-            if &start[8..] != "01"
-                || &start[..7] != &end[..7]
-                || end[8..].parse::<u32>()? != end_day
-            {
-                return Err(format!(
-                    "row {row_number}: monthly statement dates must cover one full calendar month"
-                )
-                .into());
-            }
             let charges = cents(&row[5])
                 .map_err(|error| format!("row {row_number}: invalid charges: {error}"))?;
             let credits = cents(&row[6])
@@ -281,7 +308,38 @@ pub(super) fn parse_statements(
                     format!("row {row_number}: charges and credits cannot be negative").into(),
                 );
             }
-            (Some(charges), Some(credits), None)
+            let opening_balance = if row[7].is_empty() {
+                None
+            } else {
+                Some(cents(&row[7]).map_err(|error| {
+                    format!("row {row_number}: invalid opening balance: {error}")
+                })?)
+            };
+            if opening_balance.is_some() {
+                if row[2] > row[3] {
+                    return Err(format!(
+                        "row {row_number}: statement start date must not exceed its end date"
+                    )
+                    .into());
+                }
+            } else {
+                let start = &row[2];
+                let end = &row[3];
+                let year = start[..4].parse::<u32>()?;
+                let month = start[5..7].parse::<u32>()?;
+                let end_day = last_day(year, month)
+                    .ok_or_else(|| format!("row {row_number}: invalid statement month"))?;
+                if &start[8..] != "01"
+                    || &start[..7] != &end[..7]
+                    || end[8..].parse::<u32>()? != end_day
+                {
+                    return Err(format!(
+                        "row {row_number}: monthly statement dates must cover one full calendar month unless an opening balance is supplied"
+                    )
+                    .into());
+                }
+            }
+            (Some(charges), Some(credits), opening_balance)
         };
 
         let statement = Statement {
@@ -641,6 +699,273 @@ pub fn agregar_estado(
     write_statements(&statements, out)
 }
 
+pub(super) fn registrar_importacion_sql(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    input: &StatementInput,
+    inputs: &[ImportedMovement],
+    statements_out: &Path,
+    movements_out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if inputs.is_empty() {
+        return Err("statement import has no movements".into());
+    }
+    if statements_out == movements_out {
+        return Err("statement and movement output paths must be different".into());
+    }
+
+    let (mut statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
+    let statement = parse_statement_input(input, &currencies)?;
+    let key = (statement.bank.clone(), statement.number.clone());
+    if key.1.parse::<u32>()? < 100 {
+        return Err(
+            "imported statements with movements must use a number of at least 000100".into(),
+        );
+    }
+    if statements.contains_key(&key) {
+        return Err(format!("duplicate bank statement {}/{}", key.0, key.1).into());
+    }
+    statements.insert(key.clone(), statement);
+
+    let mut next_item = movements
+        .rows
+        .keys()
+        .filter(|(existing_bank, existing_statement, _)| {
+            existing_bank == &key.0 && existing_statement == &key.1
+        })
+        .map(|(_, _, item)| *item)
+        .max()
+        .unwrap_or(0);
+    for input in inputs {
+        next_item = next_item
+            .checked_add(1)
+            .filter(|item| *item <= 9999)
+            .ok_or("statement movement item limit (9999) exceeded")?;
+        let item = format!("{next_item:04}");
+        let fields = [
+            key.0.as_str(),
+            key.1.as_str(),
+            item.as_str(),
+            input.date.as_str(),
+            input.reference.as_str(),
+            input.document_type.as_str(),
+            input.document_number.as_str(),
+            input.amount.as_str(),
+        ];
+        let (movement_key, mut movement, side) = parse_movement(
+            fields,
+            "P",
+            Some(input.row_number),
+            &statements,
+            &document_sides,
+        )?;
+        movement.source_document_number = (!input.source_document_number.is_empty())
+            .then(|| input.source_document_number.clone());
+        movement.source_running_balance = (!input.source_running_balance.is_empty())
+            .then(|| input.source_running_balance.clone());
+        movements.rows.insert(movement_key, (movement, side));
+    }
+
+    let mut statements_csv = Vec::new();
+    write_statements(&statements, &mut statements_csv)?;
+    let mut movements_csv = Vec::new();
+    write_movements(&movements.rows, &mut movements_csv)?;
+    write_new_output_pair(
+        statements_out,
+        &statements_csv,
+        movements_out,
+        &movements_csv,
+    )
+}
+
+pub(super) fn proyectar_tablas_sql(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    number: &str,
+    user: &str,
+    created_date: &str,
+    ctestc_out: &Path,
+    ctestd_out: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if ctestc_out == ctestd_out {
+        return Err("CTESTC and CTESTD output paths must be different".into());
+    }
+    if !valid_date(created_date) {
+        return Err("creation date must use YYYY-MM-DD".into());
+    }
+    if user.trim().is_empty() {
+        return Err("legacy user is required".into());
+    }
+
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let key = (bank.to_owned(), number.to_owned());
+    let statement = statements
+        .get(&key)
+        .ok_or_else(|| format!("bank statement {bank}/{number} not found"))?;
+    if number.parse::<u32>()? < 100 {
+        return Err(
+            "SQL projection requires an imported statement numbered 000100 or later".into(),
+        );
+    }
+    ensure_legacy_width(bank, 18, "EC_CODBAN")?;
+
+    let opening_balance = statement
+        .opening_balance
+        .ok_or("SQL projection requires a statement opening balance")?;
+    let charges = statement
+        .charges
+        .ok_or("SQL projection requires statement charge totals")?;
+    let credits = statement
+        .credits
+        .ok_or("SQL projection requires statement credit totals")?;
+    let movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+    let movement_range =
+        (bank.to_owned(), number.to_owned(), 0)..=(bank.to_owned(), number.to_owned(), u32::MAX);
+    let selected: Vec<_> = movements.rows.range(movement_range).collect();
+    if selected.is_empty() {
+        return Err("SQL projection requires at least one statement movement".into());
+    }
+
+    let mut ctestc = csv::Writer::from_writer(Vec::new());
+    ctestc.write_record(CTESTC_INSERT_HEADERS)?;
+    let start = legacy_date(&statement.start_date);
+    let end = legacy_date(&statement.end_date);
+    ctestc.write_record([
+        bank,
+        number,
+        &start,
+        &end,
+        &start,
+        &statement.currency,
+        &money(opening_balance),
+        &money(charges),
+        &money(credits),
+        "F",
+        created_date,
+        user.trim(),
+        &statement.start_date,
+        &statement.end_date,
+        &statement.start_date,
+        "A",
+    ])?;
+    ctestc.flush()?;
+    let ctestc = ctestc.into_inner()?;
+
+    let mut ctestd = csv::Writer::from_writer(Vec::new());
+    ctestd.write_record(CTESTD_INSERT_HEADERS)?;
+    for ((_, _, item_number), (movement, side)) in selected {
+        if movement.situation != "P" {
+            return Err(format!(
+                "movement {} is not pending; the recovered SQL import writes ED_ESTADO=P",
+                movement.item
+            )
+            .into());
+        }
+        if *item_number > 9999 {
+            return Err(format!(
+                "movement item {} exceeds the native four-digit field",
+                movement.item
+            )
+            .into());
+        }
+        let reference = movement.reference.trim();
+        let document_type = movement.document_type.trim();
+        let document_number = movement
+            .source_document_number
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .unwrap_or(&movement.document_number)
+            .trim();
+        ensure_legacy_width(reference, 20, "ED_GLOSA import value")?;
+        ensure_legacy_width(document_type, 2, "ED_TIPDOCB")?;
+        ensure_legacy_width(document_number, 20, "ED_NUMDOCB")?;
+        ensure_legacy_width(bank, 18, "ED_CODBAN")?;
+        if movement.amount > 999_999_999 {
+            return Err(format!(
+                "movement item {} exceeds the native ED_IMPORTB N(9,2) field",
+                movement.item
+            )
+            .into());
+        }
+        let item = format!("{item_number:04}");
+        let date = legacy_date(&movement.date);
+        ctestd.write_record([
+            bank,
+            number,
+            &item,
+            &date,
+            reference,
+            document_type,
+            document_number,
+            side,
+            &statement.currency,
+            &money(movement.amount),
+            "P",
+            "",
+            "",
+            "",
+            "0.00",
+            "",
+            "",
+            "",
+            "",
+            "",
+            &movement.date,
+            "",
+        ])?;
+    }
+    ctestd.flush()?;
+    let ctestd = ctestd.into_inner()?;
+    write_new_output_pair(ctestc_out, &ctestc, ctestd_out, &ctestd)
+}
+
+fn ensure_legacy_width(value: &str, width: usize, field: &str) -> Result<(), Box<dyn Error>> {
+    if value.chars().count() > width {
+        return Err(format!("{field} exceeds its recovered {width}-character field width").into());
+    }
+    Ok(())
+}
+
+fn legacy_date(value: &str) -> String {
+    format!("{}{}{}", &value[2..4], &value[5..7], &value[8..10])
+}
+
+fn write_new_output_pair(
+    first_path: &Path,
+    first_data: &[u8],
+    second_path: &Path,
+    second_data: &[u8],
+) -> Result<(), Box<dyn Error>> {
+    write_new_output(first_path, first_data)?;
+    if let Err(error) = write_new_output(second_path, second_data) {
+        let _ = fs::remove_file(first_path);
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+fn write_new_output(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    use std::fs::OpenOptions;
+    use std::io::Write as _;
+
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let result = file.write_all(data).and_then(|()| file.sync_all());
+    drop(file);
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
 pub fn modificar_estado(
     bank_accounts_path: &Path,
     document_types_path: &Path,
@@ -777,17 +1102,14 @@ fn parse_movement(
             &format!("missing Table 15 document type {document_type}"),
         )
     })?;
-    if document_number.is_empty() {
-        return Err(movement_error(row_number, "document number is required"));
-    }
-    if document_type == "CH"
-        && (document_number.len() != 4
-            || !document_number.bytes().all(|byte| byte.is_ascii_digit()))
-    {
-        return Err(movement_error(
-            row_number,
-            "cheque document number must contain its last four digits",
-        ));
+    if document_type == "CH" {
+        if document_number.len() != 4 || !document_number.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(movement_error(
+                row_number,
+                "cheque document number must contain its last four digits",
+            ));
+        }
     }
     let amount = cents(amount)
         .map_err(|error| movement_error(row_number, &format!("invalid amount: {error}")))?;
@@ -808,6 +1130,8 @@ fn parse_movement(
             reference: reference.to_owned(),
             document_type: document_type.to_owned(),
             document_number: document_number.to_owned(),
+            source_document_number: None,
+            source_running_balance: None,
             amount,
             situation,
         },
@@ -822,13 +1146,35 @@ fn read_movements(
 ) -> Result<ValidatedMovements, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let has_situation = if headers.iter().eq(MOVEMENT_HEADERS) {
-        true
-    } else if headers.iter().eq(LEGACY_MOVEMENT_HEADERS) {
-        false
+    let (has_situation, source_document_number, source_running_balance) = if headers
+        .iter()
+        .eq(LEGACY_MOVEMENT_HEADERS)
+    {
+        (false, None, None)
+    } else if headers
+        .iter()
+        .take(MOVEMENT_HEADERS.len())
+        .eq(MOVEMENT_HEADERS)
+    {
+        let mut source_document_number = None;
+        let mut source_running_balance = None;
+        for (index, header) in headers.iter().enumerate().skip(MOVEMENT_HEADERS.len()) {
+            match header {
+                SOURCE_DOCUMENT_NUMBER_HEADER if source_document_number.is_none() => {
+                    source_document_number = Some(index);
+                }
+                SOURCE_RUNNING_BALANCE_HEADER if source_running_balance.is_none() => {
+                    source_running_balance = Some(index);
+                }
+                _ => {
+                    return Err(format!("unsupported statement movement column {header}").into());
+                }
+            }
+        }
+        (true, source_document_number, source_running_balance)
     } else {
         return Err(format!(
-            "statement movement columns must be {} or {}",
+            "statement movement columns must start with {} or {}",
             LEGACY_MOVEMENT_HEADERS.join(","),
             MOVEMENT_HEADERS.join(",")
         )
@@ -840,7 +1186,7 @@ fn read_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        let expected_fields = if has_situation { 9 } else { 8 };
+        let expected_fields = if has_situation { headers.len() } else { 8 };
         if row.len() != expected_fields {
             return Err(
                 format!("row {row_number}: expected {expected_fields} movement fields").into(),
@@ -857,13 +1203,19 @@ fn read_movements(
             row.get(7).unwrap_or_default(),
         ];
         let situation = if has_situation { &row[8] } else { "P" };
-        let (key, movement, side) = parse_movement(
+        let (key, mut movement, side) = parse_movement(
             fields,
             situation,
             Some(row_number),
             statements,
             document_sides,
         )?;
+        movement.source_document_number = source_document_number
+            .map(|column| row[column].trim().to_owned())
+            .filter(|value| !value.is_empty());
+        movement.source_running_balance = source_running_balance
+            .map(|column| row[column].trim().to_owned())
+            .filter(|value| !value.is_empty());
         if rows.contains_key(&key) {
             return Err(format!("row {row_number}: duplicate movement item {}", key.2).into());
         }
@@ -910,9 +1262,23 @@ fn write_movements(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(MOVEMENT_HEADERS)?;
+    let include_source_document_number = movements
+        .values()
+        .any(|(movement, _)| movement.source_document_number.is_some());
+    let include_source_running_balance = movements
+        .values()
+        .any(|(movement, _)| movement.source_running_balance.is_some());
+    let mut headers = MOVEMENT_HEADERS.to_vec();
+    if include_source_document_number {
+        headers.push(SOURCE_DOCUMENT_NUMBER_HEADER);
+    }
+    if include_source_running_balance {
+        headers.push(SOURCE_RUNNING_BALANCE_HEADER);
+    }
+    writer.write_record(&headers)?;
     for (_, (movement, _)) in movements {
-        writer.write_record([
+        let amount = money(movement.amount);
+        let mut fields = vec![
             movement.bank.as_str(),
             movement.statement.as_str(),
             movement.item.as_str(),
@@ -920,9 +1286,16 @@ fn write_movements(
             movement.reference.as_str(),
             movement.document_type.as_str(),
             movement.document_number.as_str(),
-            &money(movement.amount),
+            amount.as_str(),
             movement.situation.as_str(),
-        ])?;
+        ];
+        if include_source_document_number {
+            fields.push(movement.source_document_number.as_deref().unwrap_or(""));
+        }
+        if include_source_running_balance {
+            fields.push(movement.source_running_balance.as_deref().unwrap_or(""));
+        }
+        writer.write_record(&fields)?;
     }
     writer.flush()?;
     Ok(())
@@ -979,62 +1352,6 @@ pub fn agregar_movimiento(
     write_movements(&movements.rows, out)
 }
 
-pub(super) fn agregar_movimientos_importados(
-    bank_accounts_path: &Path,
-    document_types_path: &Path,
-    statements_path: &Path,
-    movements_path: &Path,
-    bank: &str,
-    statement: &str,
-    inputs: &[ImportedMovement],
-    out: impl Write,
-) -> Result<(), Box<dyn Error>> {
-    if inputs.is_empty() {
-        return Err("statement import has no movements".into());
-    }
-    let (statements, document_sides) =
-        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
-    let mut movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
-    if !statements.contains_key(&(bank.to_owned(), statement.to_owned())) {
-        return Err(format!("bank statement {bank}/{statement} not found").into());
-    }
-    let mut next_item = movements
-        .rows
-        .keys()
-        .filter(|(existing_bank, existing_statement, _)| {
-            existing_bank == bank && existing_statement == statement
-        })
-        .map(|(_, _, item)| *item)
-        .max()
-        .unwrap_or(0);
-    for input in inputs {
-        next_item = next_item
-            .checked_add(1)
-            .filter(|item| *item <= 9999)
-            .ok_or("statement movement item limit (9999) exceeded")?;
-        let item = format!("{next_item:04}");
-        let fields = [
-            bank,
-            statement,
-            item.as_str(),
-            input.date.as_str(),
-            input.reference.as_str(),
-            input.document_type.as_str(),
-            input.document_number.as_str(),
-            input.amount.as_str(),
-        ];
-        let (key, movement, side) = parse_movement(
-            fields,
-            "P",
-            Some(input.row_number),
-            &statements,
-            &document_sides,
-        )?;
-        movements.rows.insert(key, (movement, side));
-    }
-    write_movements(&movements.rows, out)
-}
-
 pub fn modificar_movimiento(
     bank_accounts_path: &Path,
     document_types_path: &Path,
@@ -1054,7 +1371,12 @@ pub fn modificar_movimiento(
         )
         .into());
     }
-    let situation = movements.rows[&key].0.situation.as_str();
+    let previous = &movements.rows[&key].0;
+    let situation = previous.situation.clone();
+    let preserve_source_document_number = previous.document_type == input.document_type
+        && previous.document_number == input.document_number;
+    let source_document_number = previous.source_document_number.clone();
+    let source_running_balance = previous.source_running_balance.clone();
     let fields = [
         input.bank.as_str(),
         input.statement.as_str(),
@@ -1065,8 +1387,12 @@ pub fn modificar_movimiento(
         input.document_number.as_str(),
         input.amount.as_str(),
     ];
-    let (updated_key, movement, side) =
-        parse_movement(fields, situation, None, &statements, &document_sides)?;
+    let (updated_key, mut movement, side) =
+        parse_movement(fields, &situation, None, &statements, &document_sides)?;
+    if preserve_source_document_number {
+        movement.source_document_number = source_document_number;
+    }
+    movement.source_running_balance = source_running_balance;
     movements.rows.insert(updated_key, (movement, side));
     write_movements(&movements.rows, out)
 }

@@ -10,9 +10,22 @@ use std::{
 use time::{Date, Month, Time};
 
 pub mod compras;
+pub mod cttri04;
+pub mod cttri05;
+pub mod cttri06;
+pub mod cttri07;
+pub mod cttri08;
+pub mod declaracion;
+pub mod deuda;
+pub mod formulas;
+mod parametros;
+pub mod percepciones;
+pub mod recalcular;
+pub mod rentas;
+pub mod retenciones;
 pub mod ventas;
 
-pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR";
+pub const USAGE: &str = "contable cttri01 periodos plantilla | listar CTLQIC.csv [UT0030.csv|-] | pendientes CTLQIC.csv YYYY | cerrar CTLQIC.csv YYYYMM USER YYYY-MM-DDTHH:MM:SS | regimen guardar CODCIA REGIMEN CTTABL.csv CTCIAS.csv | ventas calcular YYYYMM CTVENT.csv CTDOCF.csv|- CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras calcular YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv | compras liquidar YYYYMM CTCOMP.csv CTTABL.csv CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTVENT_DIR | compras coeficiente plantilla YYYYMM CTTRI01-purchases.csv | compras coeficiente aplicar YYYYMM CTTRI01-purchases.csv edits.csv CTTABL.csv | percepciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-facturas YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | percepciones sunat-comprobantes YYYYMM CTTABL.csv CTPLAN.csv CTCOMD.csv CTANEX.csv | retenciones detalle YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones calcular YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-pdt YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | retenciones sunat-declarafacil YYYYMM CTTABL.csv CTPLAN.csv CTCOMC.csv CTCOMD.csv CTANEX.csv | rentas calcular YYYYMM REGIMEN CODCIA CTTABL.csv CTTRI01-sales.csv CTFACR.csv | rentas guardar YYYYMM CODCIA CTTRI01-renta.csv CTFACR.csv | deuda calcular YYYYMM CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv CTTRI01-perceptions.csv CTTRI01-retentions.csv CTTRI01-renta.csv | declaracion plantilla | declaracion overrides plantilla | declaracion guardar YYYYMM REGIMEN USER TIMESTAMP CTLQIC.csv CTLQID.csv OUT_DIR SALES.csv PURCHASES.csv PERCEPTIONS.csv RETENTIONS.csv RENTAS.csv DEBT.csv [OVERRIDES.csv|-] [CTLQFC.csv CTLQFD.csv CTLQFC-draft.csv CTLQFD-draft.csv] | formulas plantilla | formulas preparar YYYYMM CTTABL.csv CTPLAN.csv CTLQFC.csv CTLQFD.csv settings.csv OUT_DIR | formulas recalcular YYYYMM REGIMEN CODCIA CTTABL.csv CTPLAN.csv CTVENT.csv CTDOCF.csv|- CTCOMP.csv CTCOMC.csv CTCOMD.csv CTANEX.csv CTFACR.csv CTLQID-previous.csv|- CTLQFC.csv CTLQFD.csv CTVENT_DIR OUT_DIR [CTLQFC-draft.csv CTLQFD-draft.csv] | cttri08 regimenes listar CTTABL.csv | cttri08 regimenes guardar ID TASA CTTABL.csv | cttri08 otros listar CTTABL.csv | cttri08 otros guardar TCLAVE VALOR CTTABL.csv | cttri06 YYYYMM CASILLA CTVENT.csv CTDOCF.csv|- CTCOMP.csv|- CTTABL.csv|- | cttri04 listar TAB CTTABL.csv | cttri05 listar TAB CTTABL.csv | cttri05 parametros CTTABL.csv | cttri07 YYYYMM CASILLA CTLQFC.csv CTLQFD.csv CTCOMD.csv [CTLQFC-draft.csv CTLQFD-draft.csv]";
 
 const REGISTRY_FIELDS: [&str; 9] = [
     "LQ_CPERIODO",
@@ -76,6 +89,17 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 std::io::stdout().lock(),
             )
         }
+        Some("regimen")
+            if args.get(3).is_some_and(|value| value == "guardar") && args.len() == 8 =>
+        {
+            guardar_regimen(
+                &text(4),
+                &text(5),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                std::io::stdout().lock(),
+            )
+        }
         Some("ventas")
             if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 11 =>
         {
@@ -116,6 +140,246 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
                 Path::new(&args[10]),
                 Path::new(&args[11]),
                 std::io::stdout().lock(),
+            )
+        }
+        Some("compras")
+            if args.get(3).is_some_and(|value| value == "coeficiente")
+                && args.get(4).is_some_and(|value| value == "plantilla")
+                && args.len() == 7 =>
+        {
+            compras::coeficiente_plantilla(&text(5), Path::new(&args[6]), std::io::stdout().lock())
+        }
+        Some("compras")
+            if args.get(3).is_some_and(|value| value == "coeficiente")
+                && args.get(4).is_some_and(|value| value == "aplicar")
+                && args.len() == 9 =>
+        {
+            compras::coeficiente_aplicar(
+                &text(5),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args.get(3).is_some_and(|value| value == "detalle") && args.len() == 9 =>
+        {
+            percepciones::detalle(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 9 =>
+        {
+            percepciones::calcular(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args.get(3).is_some_and(|value| value == "sunat-facturas") && args.len() == 9 =>
+        {
+            percepciones::sunat_facturas(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("percepciones")
+            if args
+                .get(3)
+                .is_some_and(|value| value == "sunat-comprobantes")
+                && args.len() == 9 =>
+        {
+            percepciones::sunat_comprobantes(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("retenciones")
+            if args.get(3).is_some_and(|value| value == "detalle") && args.len() == 10 =>
+        {
+            retenciones::detalle(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("retenciones")
+            if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 10 =>
+        {
+            retenciones::calcular(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("retenciones")
+            if args
+                .get(3)
+                .is_some_and(|value| value == "sunat-pdt" || value == "sunat-declarafacil")
+                && args.len() == 10 =>
+        {
+            retenciones::sunat(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("rentas")
+            if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 10 =>
+        {
+            rentas::calcular(
+                &text(4),
+                &text(5),
+                &text(6),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("rentas")
+            if args.get(3).is_some_and(|value| value == "guardar") && args.len() == 8 =>
+        {
+            rentas::guardar(
+                &text(4),
+                &text(5),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                std::io::stdout().lock(),
+            )
+        }
+        Some("deuda")
+            if args.get(3).is_some_and(|value| value == "calcular") && args.len() == 14 =>
+        {
+            deuda::calcular(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                &[
+                    Path::new(&args[9]),
+                    Path::new(&args[10]),
+                    Path::new(&args[11]),
+                    Path::new(&args[12]),
+                    Path::new(&args[13]),
+                ],
+                std::io::stdout().lock(),
+            )
+        }
+        Some("cttri04") => cttri04::run(args),
+        Some("cttri05") => cttri05::run(args),
+        Some("cttri06") => cttri06::run(args),
+        Some("cttri07") => cttri07::run(args),
+        Some("cttri08") => cttri08::run(args),
+        Some("declaracion")
+            if args.get(3).is_some_and(|value| value == "plantilla") && args.len() == 4 =>
+        {
+            declaracion::plantilla(std::io::stdout().lock())
+        }
+        Some("formulas")
+            if args.get(3).is_some_and(|value| value == "plantilla") && args.len() == 4 =>
+        {
+            formulas::plantilla(std::io::stdout().lock())
+        }
+        Some("formulas")
+            if args.get(3).is_some_and(|value| value == "preparar") && args.len() == 11 =>
+        {
+            formulas::preparar(
+                &text(4),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+            )
+        }
+        Some("formulas")
+            if args.get(3).is_some_and(|value| value == "recalcular")
+                && matches!(args.len(), 21 | 23) =>
+        {
+            recalcular::run(args)
+        }
+        Some("declaracion")
+            if args.get(3).is_some_and(|value| value == "overrides")
+                && args.get(4).is_some_and(|value| value == "plantilla")
+                && args.len() == 5 =>
+        {
+            declaracion::overrides_plantilla(std::io::stdout().lock())
+        }
+        Some("declaracion")
+            if args.get(3).is_some_and(|value| value == "guardar")
+                && matches!(args.len(), 17 | 18 | 21 | 22) =>
+        {
+            let stage_paths = [
+                Path::new(&args[11]),
+                Path::new(&args[12]),
+                Path::new(&args[13]),
+                Path::new(&args[14]),
+                Path::new(&args[15]),
+                Path::new(&args[16]),
+            ];
+            let overrides = args
+                .get(17)
+                .filter(|_| matches!(args.len(), 18 | 22))
+                .filter(|path| path.to_string_lossy() != "-")
+                .map(Path::new);
+            let formula_start = match args.len() {
+                21 => Some(17),
+                22 => Some(18),
+                _ => None,
+            };
+            let formula_paths = formula_start.map(|start| {
+                [
+                    Path::new(&args[start]),
+                    Path::new(&args[start + 1]),
+                    Path::new(&args[start + 2]),
+                    Path::new(&args[start + 3]),
+                ]
+            });
+            declaracion::guardar(
+                &text(4),
+                &text(5),
+                &text(6),
+                &text(7),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                &stage_paths,
+                overrides,
+                formula_paths.as_ref(),
             )
         }
         _ => Err(USAGE.into()),
@@ -223,6 +487,86 @@ pub fn cerrar(
     writer.write_record(&registry.headers)?;
     for row in registry.rows {
         writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn guardar_regimen(
+    company: &str,
+    regime: &str,
+    general_tables_path: &Path,
+    companies_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let company = company.trim();
+    if company.is_empty() || company.chars().any(char::is_control) {
+        return Err("CODCIA must be a non-empty single-line company code".into());
+    }
+    let regime = regime.trim();
+    if !(1..=2).contains(&regime.chars().count())
+        || !regime.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return Err("REGIMEN must be the one- or two-character value from Table LI".into());
+    }
+
+    let general_tables = ventas::Table::read(general_tables_path)?;
+    let table_code = general_tables.index("TCOD")?;
+    let table_key = general_tables.index("TCLAVE")?;
+    let valid_regime = general_tables.rows.iter().any(|row| {
+        row[table_code].trim() == "LI"
+            && row[table_key]
+                .trim()
+                .strip_prefix('R')
+                .is_some_and(|value| value.chars().take(2).collect::<String>() == regime)
+    });
+    if !valid_regime {
+        return Err(format!("REGIMEN {regime} is not listed in Table LI").into());
+    }
+
+    let companies = ventas::Table::read(companies_path)?;
+    let company_column = companies.index("CT_CIA")?;
+    let regime_columns = companies
+        .headers
+        .iter()
+        .enumerate()
+        .filter_map(|(index, field)| (field == "CT_REGSUN").then_some(index))
+        .collect::<Vec<_>>();
+    if regime_columns.len() > 1 {
+        return Err("CTCIAS contains duplicate CT_REGSUN columns".into());
+    }
+    let mut headers = companies.headers.clone();
+    let regime_column = match regime_columns.first().copied() {
+        Some(column) => column,
+        None => {
+            headers.push_field("CT_REGSUN");
+            headers.len() - 1
+        }
+    };
+    let mut matches = 0;
+    let mut rows = Vec::with_capacity(companies.rows.len());
+    for row in &companies.rows {
+        let mut fields = row.iter().map(str::to_owned).collect::<Vec<_>>();
+        if regime_column == fields.len() {
+            fields.push(String::new());
+        }
+        if row[company_column].trim() == company {
+            matches += 1;
+            fields[regime_column] = regime.to_owned();
+        }
+        rows.push(fields);
+    }
+    if matches != 1 {
+        return Err(format!(
+            "CTCIAS must contain exactly one row for company {company}; found {matches}"
+        )
+        .into());
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(row)?;
     }
     writer.flush()?;
     Ok(())

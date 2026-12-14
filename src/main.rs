@@ -1230,15 +1230,25 @@ fn emitir_ctgyp03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
 }
 
 fn emitir_ctgyp70(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let references = args.iter().position(|argument| argument == "--references");
-    if references.is_none() && args.len() != 20 {
-        return Err("extra reference arguments require --references".into());
-    }
-    if references.is_some_and(|index| index != 20) {
-        return Err("--references must follow the order selection".into());
-    }
-    if references.is_some_and(|index| args.len() != index + 3) {
-        return Err("--references needs annex and document type CSV paths".into());
+    let mut general_tables = None;
+    let mut references = None;
+    let mut index = 20;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--titles" if general_tables.is_none() && index + 1 < args.len() => {
+                general_tables = Some(index + 1);
+                index += 2;
+            }
+            "--references" if references.is_none() && index + 2 < args.len() => {
+                references = Some(index + 1);
+                index += 3;
+            }
+            "--titles" => return Err("--titles needs a general-table CSV path".into()),
+            "--references" => {
+                return Err("--references needs annex and document type CSV paths".into());
+            }
+            _ => return Err("unexpected CTGYP70 arguments".into()),
+        }
     }
     contabilidad::ctgyp70::emitir(
         Path::new(&args[2]),
@@ -1248,6 +1258,7 @@ fn emitir_ctgyp70(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
         Path::new(&args[6]),
         Path::new(&args[7]),
         Path::new(&args[8]),
+        general_tables.map(|index| Path::new(&args[index])),
         contabilidad::ctgyp70::Selection {
             initial_month: &args[9].to_string_lossy(),
             final_month: &args[10].to_string_lossy(),
@@ -1261,8 +1272,8 @@ fn emitir_ctgyp70(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
             columns: &args[18].to_string_lossy(),
             order: &args[19].to_string_lossy(),
         },
+        references.and_then(|index| optional_path(args, index)),
         references.and_then(|index| optional_path(args, index + 1)),
-        references.and_then(|index| optional_path(args, index + 2)),
         io::stdout().lock(),
     )
 }
@@ -1450,15 +1461,43 @@ fn emitir_ctmayo02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let references = args.iter().position(|argument| argument == "--references");
-    if references.is_some_and(|index| index != 12) {
-        return Err("--references must follow the CTMAYO40 selection".into());
-    }
-    if references.is_none() && args.len() != 12 {
-        return Err("extra reference arguments require --references".into());
-    }
-    if references.is_some_and(|index| args.len() != index + 3) {
-        return Err("--references needs annex and document type CSV paths".into());
+    let mut annexes = None;
+    let mut document_types = None;
+    let mut balances = None;
+    let mut references_seen = false;
+    let mut balances_seen = false;
+    let mut index = 12;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--references" if !references_seen && index + 2 < args.len() => {
+                annexes = optional_path(args, index + 1);
+                document_types = optional_path(args, index + 2);
+                references_seen = true;
+                index += 3;
+            }
+            "--balances" if !balances_seen && index + 1 < args.len() => {
+                if args[index + 1] == "-" {
+                    return Err("--balances needs a CTBALH CSV path".into());
+                }
+                balances = Some(Path::new(&args[index + 1]));
+                balances_seen = true;
+                index += 2;
+            }
+            "--references" => {
+                return Err(
+                    "--references needs annex and document type CSV paths and may appear once"
+                        .into(),
+                );
+            }
+            "--balances" => {
+                return Err("--balances needs a CTBALH CSV path and may appear once".into());
+            }
+            _ => {
+                return Err(
+                    format!("unknown CTMAYO40 option {}", args[index].to_string_lossy()).into(),
+                );
+            }
+        }
     }
     contabilidad::ctmayo40::emitir(
         Path::new(&args[2]),
@@ -1466,8 +1505,9 @@ fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
-        references.and_then(|index| optional_path(args, index + 1)),
-        references.and_then(|index| optional_path(args, index + 2)),
+        annexes,
+        document_types,
+        balances,
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         &args[9].to_string_lossy(),
@@ -1502,23 +1542,44 @@ fn emitir_ctdocu30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbalc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !matches!(args.len(), 6 | 7) {
+    if !(6..=9).contains(&args.len()) {
         return Err(
-            "ctbalc01 needs journal, accounts, month, currency, and optional --incluir-movimientos"
-                .into(),
+            "ctbalc01 needs journal, accounts, month, currency, and optional report flags".into(),
         );
     }
-    let include_movements = match args.get(6).map(|value| value.to_string_lossy()) {
-        None => false,
-        Some(value) if value == "--incluir-movimientos" => true,
-        Some(_) => return Err("ctbalc01 accepts only --incluir-movimientos".into()),
-    };
+    let mut include_movements = false;
+    let mut include_movements_seen = false;
+    let mut balances = None;
+    let mut balances_seen = false;
+    let mut index = 6;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--incluir-movimientos" if !include_movements_seen => {
+                include_movements = true;
+                include_movements_seen = true;
+                index += 1;
+            }
+            "--balances" if !balances_seen && index + 1 < args.len() => {
+                balances = Some(Path::new(&args[index + 1]));
+                balances_seen = true;
+                index += 2;
+            }
+            "--balances" => {
+                return Err("--balances needs a CTBALH CSV path and may appear once".into());
+            }
+            "--incluir-movimientos" => {
+                return Err("--incluir-movimientos may appear only once".into());
+            }
+            option => return Err(format!("unsupported ctbalc01 option {option}").into()),
+        }
+    }
     contabilidad::ctbalc01::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         &args[4].to_string_lossy(),
         &args[5].to_string_lossy(),
         include_movements,
+        balances,
         io::stdout().lock(),
     )
 }
@@ -6400,19 +6461,53 @@ fn emitir_ctcobr80(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !matches!(args.len(), 8 | 9) {
-        return Err("ctbala07 needs journal, accounts, states, month, currency, mode, and optional --incluir-cuentas-orden".into());
+    if !(8..=13).contains(&args.len()) {
+        return Err("ctbala07 needs journal, accounts, states, month, currency, mode, and optional report flags".into());
     }
     let mode = match args[7].to_str() {
         Some("mensual") => contabilidad::ctbala07::Mode::Mensual,
         Some("acumulado") => contabilidad::ctbala07::Mode::Acumulado,
         _ => return Err("ctbala07 mode must be mensual or acumulado".into()),
     };
-    let include_order_accounts = match args.get(8).and_then(|value| value.to_str()) {
-        None => false,
-        Some("--incluir-cuentas-orden") => true,
-        _ => return Err("ctbala07 accepts only --incluir-cuentas-orden".into()),
-    };
+    let mut include_order_accounts = false;
+    let mut include_order_accounts_seen = false;
+    let mut balances = None;
+    let mut balances_seen = false;
+    let mut general_tables = None;
+    let mut general_tables_seen = false;
+    let mut index = 8;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--incluir-cuentas-orden" if !include_order_accounts_seen => {
+                include_order_accounts = true;
+                include_order_accounts_seen = true;
+                index += 1;
+            }
+            "--balances" if !balances_seen && index + 1 < args.len() => {
+                balances = Some(Path::new(&args[index + 1]));
+                balances_seen = true;
+                index += 2;
+            }
+            "--balances" => {
+                return Err("--balances needs a CTBALH CSV path and may appear once".into());
+            }
+            "--tables" if !general_tables_seen && index + 1 < args.len() => {
+                general_tables = Some(Path::new(&args[index + 1]));
+                general_tables_seen = true;
+                index += 2;
+            }
+            "--tables" => {
+                return Err("--tables needs a CTTABL CSV path and may appear once".into());
+            }
+            "--incluir-cuentas-orden" => {
+                return Err("--incluir-cuentas-orden may appear only once".into());
+            }
+            option => return Err(format!("unsupported ctbala07 option {option}").into()),
+        }
+    }
+    if balances.is_some() != general_tables.is_some() {
+        return Err("CTBALH input requires both --balances and --tables".into());
+    }
     contabilidad::ctbala07::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -6421,6 +6516,8 @@ fn emitir_ctbala07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         &args[6].to_string_lossy(),
         mode,
         include_order_accounts,
+        balances,
+        general_tables,
         io::stdout().lock(),
     )
 }
@@ -6949,13 +7046,15 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
-const CTFOES02_USAGE: &str = "contable ctfoes02 importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER SOURCE.csv [--sin-consolidar-itf]";
+const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK.csv CTFESC.csv FORMAT | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
 const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
 const COMPROBANTES_SITUACION_USAGE: &str =
     "contable comprobantes situacion STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER]";
-const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | contable ctmovi02 documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--cpcarm CPCARM.csv] | contable ctmovi02 adjuntos listar CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CPCARM_OUT.csv | eliminar-pdf JOURNAL CPCARM.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CPCARM_OUT.csv | contable ctmovi02 detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
+const CTMOVI03_EXPORTAR_ADJUNTOS_USAGE: &str =
+    "contable ctmovi03 exportar-adjuntos XML|PDF SELECTION.csv CTTABL.csv OUT_DIR";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
@@ -7078,9 +7177,9 @@ const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar 
 const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | aplicar-equivalencias CONCEPTS CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
-const CTPRXM_USAGE: &str = "contable ctprxm validar";
-const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv";
-const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv";
+const CTPRXM_USAGE: &str = "contable ctprxm plantilla | listar SETTINGS.csv [RUC] | guardar SETTINGS.csv|- OUTPUT.csv RUC SOL_USER_ENV SOL_PASSWORD_ENV CLIENT_ID_ENV CLIENT_SECRET_ENV API_URL|- TOKEN_URL|- USER | validar [SETTINGS.csv RUC]";
+const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
+const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
@@ -7266,17 +7365,87 @@ fn ejecutar_ctcone05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     movimientos_estado_cuenta(&rewritten)
 }
 
+fn opciones_ctfoes02(
+    args: &[std::ffi::OsString],
+    start: usize,
+) -> Result<(Option<PathBuf>, bool), &'static str> {
+    let mut column_map = None;
+    let mut consolidate_itf = true;
+    let mut seen_consolidation = false;
+    let mut index = start;
+    while index < args.len() {
+        match args[index].to_str() {
+            Some("--sin-consolidar-itf") if !seen_consolidation => {
+                consolidate_itf = false;
+                seen_consolidation = true;
+                index += 1;
+            }
+            Some("--column-map") if column_map.is_none() && index + 1 < args.len() => {
+                let path = &args[index + 1];
+                if path.to_string_lossy().starts_with("--") {
+                    return Err(CTFOES02_USAGE);
+                }
+                column_map = Some(PathBuf::from(path));
+                index += 2;
+            }
+            _ => return Err(CTFOES02_USAGE),
+        }
+    }
+    Ok((column_map, consolidate_itf))
+}
+
 fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !matches!(args.len(), 11 | 12)
+    if args.get(2).and_then(|arg| arg.to_str()) == Some("extraer-parametros") {
+        if args.len() != 6 {
+            return Err(CTFOES02_USAGE.into());
+        }
+        return contabilidad::conciliacion::ctfoes02::extraer_parametros(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        );
+    }
+    if args.get(2).and_then(|arg| arg.to_str()) == Some("proyectar-sql") {
+        if args.len() != 13 {
+            return Err(CTFOES02_USAGE.into());
+        }
+        return contabilidad::conciliacion::ctfoes02::proyectar_tablas_sql(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+        );
+    }
+    if args.get(2).and_then(|arg| arg.to_str()) == Some("validar") {
+        if !(8..=11).contains(&args.len()) {
+            return Err(CTFOES02_USAGE.into());
+        }
+        let (column_map, consolidate_itf) =
+            opciones_ctfoes02(args, 8).map_err(|_| CTFOES02_USAGE)?;
+        return contabilidad::conciliacion::ctfoes02::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            Path::new(&args[7]),
+            column_map.as_deref(),
+            consolidate_itf,
+            io::stdout().lock(),
+        );
+    }
+    if !(14..=17).contains(&args.len())
         || args.get(2).and_then(|arg| arg.to_str()) != Some("importar")
     {
         return Err(CTFOES02_USAGE.into());
     }
-    let consolidate_itf = match args.get(11).and_then(|arg| arg.to_str()) {
-        None => true,
-        Some("--sin-consolidar-itf") => false,
-        Some(_) => return Err(CTFOES02_USAGE.into()),
-    };
+    let (column_map, consolidate_itf) = opciones_ctfoes02(args, 14).map_err(|_| CTFOES02_USAGE)?;
     contabilidad::conciliacion::ctfoes02::importar(
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -7285,9 +7454,12 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         &args[9].to_string_lossy(),
-        Path::new(&args[10]),
+        &args[10].to_string_lossy(),
+        Path::new(&args[11]),
+        column_map.as_deref(),
+        Path::new(&args[12]),
+        Path::new(&args[13]),
         consolidate_itf,
-        io::stdout().lock(),
     )
 }
 
@@ -8689,7 +8861,15 @@ fn main() {
             }
         }
     }
-    let result = if args[1] == "ctplex01" {
+    let result = if args.len() == 7 && args[1] == "ctmovi03" && args[2] == "exportar-adjuntos" {
+        contabilidad::ctmovi03::exportar_adjuntos(
+            &args[3].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
+    } else if args[1] == "ctplex01" {
         ejecutar_ctplex01(&args)
     } else if args[1] == "ctplex03" {
         ejecutar_ctplex03(&args)
@@ -8705,16 +8885,131 @@ fn main() {
             &args[9].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctprxm" && args[2] == "plantilla" {
+        contabilidad::ctprxm::plantilla(io::stdout().lock())
+    } else if (args.len() == 4 || args.len() == 5) && args[1] == "ctprxm" && args[2] == "listar" {
+        contabilidad::ctprxm::listar(
+            Path::new(&args[3]),
+            args.get(4)
+                .map(|value| value.to_string_lossy().into_owned()),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 13 && args[1] == "ctprxm" && args[2] == "guardar" {
+        contabilidad::ctprxm::guardar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            &args[10].to_string_lossy(),
+            &args[11].to_string_lossy(),
+            &args[12].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "ctprxm" && args[2] == "validar" {
+        contabilidad::ctprxm::validar_settings(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctprxm" && args[2] == "validar" {
         contabilidad::ctprxm::validar(io::stdout().lock())
     } else if args.len() == 3 && args[1] == "ctmovi61" && args[2] == "plantilla" {
         contabilidad::ctmovi61::plantilla(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "ctmovi61" && args[2] == "validar" {
         contabilidad::ctmovi61::validar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 6 && args[1] == "ctmovi61" && args[2] == "preparar" {
+        contabilidad::ctmovi61::preparar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args[1] == "ctmovi61"
+        && args[2] == "registrar"
+        && (args.len() == 17 || (args.len() == 20 && args[17] == "--ctdocf"))
+    {
+        use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
+
+        let sources = Sources {
+            periods: Path::new(&args[4]),
+            states: Path::new(&args[5]),
+            journal: Path::new(&args[6]),
+            input: Path::new(&args[3]),
+            accounts: Path::new(&args[7]),
+            subjournals: Path::new(&args[8]),
+            numbering: None,
+            rates: optional_path(&args, 9),
+            cost_centers: optional_path(&args, 10),
+            annexes: optional_path(&args, 11),
+            document_types: optional_path(&args, 12),
+            areas: optional_path(&args, 13),
+            general_tables: Path::new(&args[14]),
+            bank_accounts: None,
+            bank_subjournals: None,
+        };
+        let outputs = Outputs {
+            journal: Path::new(&args[15]),
+            states: Path::new(&args[16]),
+            numbering: None,
+        };
+        let document_references =
+            (args.len() == 20).then(|| (Path::new(&args[18]), Path::new(&args[19])));
+        contabilidad::ctmovi61::registrar(
+            sources,
+            outputs,
+            document_references,
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctmovi62" && args[2] == "plantilla" {
         contabilidad::ctmovi62::plantilla(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "ctmovi62" && args[2] == "validar" {
         contabilidad::ctmovi62::validar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 6 && args[1] == "ctmovi62" && args[2] == "preparar" {
+        contabilidad::ctmovi62::preparar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args[1] == "ctmovi62"
+        && args[2] == "registrar"
+        && (args.len() == 17 || (args.len() == 20 && args[17] == "--ctdocf"))
+    {
+        use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
+
+        let sources = Sources {
+            periods: Path::new(&args[4]),
+            states: Path::new(&args[5]),
+            journal: Path::new(&args[6]),
+            input: Path::new(&args[3]),
+            accounts: Path::new(&args[7]),
+            subjournals: Path::new(&args[8]),
+            numbering: None,
+            rates: optional_path(&args, 9),
+            cost_centers: optional_path(&args, 10),
+            annexes: optional_path(&args, 11),
+            document_types: optional_path(&args, 12),
+            areas: optional_path(&args, 13),
+            general_tables: Path::new(&args[14]),
+            bank_accounts: None,
+            bank_subjournals: None,
+        };
+        let outputs = Outputs {
+            journal: Path::new(&args[15]),
+            states: Path::new(&args[16]),
+            numbering: None,
+        };
+        let document_references =
+            (args.len() == 20).then(|| (Path::new(&args[18]), Path::new(&args[19])));
+        contabilidad::ctmovi62::registrar(
+            sources,
+            outputs,
+            document_references,
+            io::stdout().lock(),
+        )
     } else if args.len() == 13
         && args[1] == "sunat"
         && args[2] == "cpe"
@@ -10748,6 +11043,74 @@ fn main() {
                 .map(|(subjournal, voucher)| (subjournal.as_str(), voucher.as_str())),
             io::stdout().lock(),
         )
+    } else if (args.len() == 11 || (args.len() == 13 && args[11] == "--cpcarm"))
+        && args[1] == "ctmovi02"
+        && args[2] == "documentos"
+    {
+        let document_type = args[9].to_string_lossy().into_owned();
+        let document_number = args[10].to_string_lossy().into_owned();
+        contabilidad::ctmovi02::consultar_documentos(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            (document_type != "-").then_some(document_type.as_str()),
+            (document_number != "-").then_some(document_number.as_str()),
+            args.get(12).map(|path| Path::new(path)),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "listar"
+    {
+        contabilidad::ctmovi02::adjuntos_listar(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 11
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "agregar-pdf"
+    {
+        contabilidad::ctmovi02::adjuntos_agregar_pdf(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10
+        && args[1] == "ctmovi02"
+        && args[2] == "adjuntos"
+        && args[3] == "eliminar-pdf"
+    {
+        contabilidad::ctmovi02::adjuntos_eliminar_pdf(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctmovi02" && args[2] == "estado" {
+        contabilidad::ctmovi02::filtrar_estado(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 9 && args[1] == "ctmovi02" && args[2] == "detalle" {
         contabilidad::ctmovi02::detalle(
             Path::new(&args[3]),
@@ -11563,7 +11926,7 @@ fn main() {
         emitir_ctgyp15b(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp13" {
         emitir_ctgyp13(&args)
-    } else if matches!(args.len(), 20 | 23) && args[1] == "ctgyp70" {
+    } else if matches!(args.len(), 20 | 22 | 23 | 25) && args[1] == "ctgyp70" {
         emitir_ctgyp70(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp08" {
         emitir_ctgyp08(&args)
@@ -11577,11 +11940,11 @@ fn main() {
         emitir_ctcost07(&args)
     } else if matches!(args.len(), 10 | 14) && args[1] == "ctmayo02" {
         emitir_ctmayo02(&args)
-    } else if matches!(args.len(), 12 | 15) && args[1] == "ctmayo40" {
+    } else if (12..=17).contains(&args.len()) && args[1] == "ctmayo40" {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {
         emitir_ctdocu30(&args)
-    } else if matches!(args.len(), 6 | 7) && args[1] == "ctbalc01" {
+    } else if (6..=9).contains(&args.len()) && args[1] == "ctbalc01" {
         emitir_ctbalc01(&args)
     } else if matches!(args.len(), 8 | 11) && args[1] == "ctmayo03" {
         emitir_ctmayo03(&args)
@@ -12176,7 +12539,7 @@ fn main() {
         emitir_ctbala08(&args)
     } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbaex08" {
         emitir_ctbaex08(&args)
-    } else if matches!(args.len(), 8 | 9) && args[1] == "ctbala07" {
+    } else if (8..=13).contains(&args.len()) && args[1] == "ctbala07" {
         emitir_ctbala07(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
@@ -12341,6 +12704,7 @@ fn main() {
         eprintln!("usage:");
         eprintln!("       {COMPROBANTES_SITUACION_USAGE}");
         eprintln!("       {CTMOVI02_USAGE}");
+        eprintln!("       {CTMOVI03_EXPORTAR_ADJUNTOS_USAGE}");
         eprintln!("       {CTMOVI90_USAGE}");
         eprintln!("       {COMPROBANTES_COPIAR_USAGE}");
         eprintln!("       {CTCOPI07_USAGE}");
@@ -12627,7 +12991,7 @@ fn main() {
             "       contable ctgyp13 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable ctgyp70 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US REPORT_TITLE funcion|naturaleza estandar|alternativo centro CENTER_START CENTER_END mensual|acumulado centro-cuenta|cuenta-centro [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable ctgyp70 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US REPORT_TITLE funcion|naturaleza estandar|alternativo centro|titulo CENTER_START CENTER_END mensual|acumulado centro-cuenta|cuenta-centro [--titles GENERAL_TABLES] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTGYP15B_USAGE}");
         eprintln!(
@@ -12649,16 +13013,16 @@ fn main() {
             "       contable ctmayo02 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N [--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
-            "       contable ctmayo40 JOURNAL ACCOUNTS STATES COST_CENTERS SUBJOURNALS YYYY-MM_START YYYY-MM_END ACCOUNT_START ACCOUNT_END principal|movimientos [--references ANNEXES|- DOCUMENT_TYPES|-]"
+            "       contable ctmayo40 JOURNAL ACCOUNTS STATES COST_CENTERS SUBJOURNALS YYYY-MM_START YYYY-MM_END ACCOUNT_START ACCOUNT_END principal|movimientos [--balances CTBALH.csv] [--references ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable ctdocu30 JOURNAL STATES ACCOUNTS GENERAL_TABLES|- ANNEXES|- YYYY-MM-DD_START YYYY-MM-DD_END anexo|centro-costo|tipo-ingreso datos|resumen principal|movimientos|ambas [--cuentas START END] [--anexo TYPE START END] [--incluir-sin-anexo] [--anexo-referencia TYPE START END] [--centros START END] [--areas START END] [--tipo-ingreso CODE|-] [--formato-ingreso START END]"
         );
         eprintln!(
-            "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos]"
+            "       contable ctbalc01 JOURNAL ACCOUNTS YYYY-MM MN|US [--incluir-movimientos] [--balances CTBALH.csv]"
         );
         eprintln!(
-            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden]"
+            "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv]"
         );
         eprintln!(
             "       contable ctmayo03 JOURNAL ACCOUNTS ANNEXES YYYY-12 ACCOUNT_START ACCOUNT_END [--references COST_CENTERS|- DOCUMENT_TYPES|-]"

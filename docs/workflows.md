@@ -635,8 +635,10 @@ contable cttabl01 eliminar CTG-updated.csv 02 01 > CTG-final.csv
 table code to exist in Table 00. Entry files contain one complete raw CTG row;
 the module checks that `TCOD` matches the selected table, that `TCLAVE` has 1–12
 characters, and that `TDESCRI` has 1–60 characters. Changes preserve other CTG
-columns. The legacy form also updates audit date and time and may apply
-table-specific rules; those behaviors and SQL result parity remain open.
+columns. Add and modify write the local system date as ISO `YYYY-MM-DD` to
+`TDATE` and the local 24-hour time as `HH:MM:SS` to `THORA`; the input table
+must contain both columns. Legacy locale-specific formatting, table-specific
+rules, and SQL result parity remain open.
 
 Import and maintain general-table headers from an exported CTTABE table:
 
@@ -4343,37 +4345,164 @@ date,reference,document_type,document_number,charge,credit,itf_key,consolidate_i
 
 ```sh
 contable ctfoes02 importar bank-accounts.csv document-types.csv \
-  statements.csv statement-movements.csv 011 000101 001234 bank-source.csv \
-  > statement-movements-imported.csv
+  statements.csv statement-movements.csv 011 000101 001234 1250.00 \
+  bank-source.csv statements-imported.csv statement-movements-imported.csv
 ```
 
-The command requires an existing statement header. It compares the supplied
-source account number with the selected bank-account row, checks each date and
-Table 15 document type, and maps a charge to bank credit or a credit to bank
-debit. Exactly one amount side must be positive. Type `CH` requires a numeric
-document number with at least four digits; the importer stores its last four
-digits for reconciliation. Other types also require a document number in the
-native movement file. References and document numbers are limited to 20
-characters. ITF consolidation of `CH` rows is rejected because the native
-reconciliation format requires a four-digit cheque number. The appended rows
-receive sequential item numbers and situation `P`.
-The source CSV must start with the columns
-`date,reference,document_type,document_number,charge,credit`. Only optional
-`itf_key` and `consolidate_itf` columns may follow. Flagged rows group by key
-and document type. They use the latest date, set the reference to
-`CONSOLIDADO ITF`, and set the document number to `0`. The `itf_key` column
-must be present when a flagged row is consolidated. ITF grouping is enabled by
-default. Pass
-`--sin-consolidar-itf` to keep flagged rows separate. The command writes a full
-replacement movement CSV and leaves its inputs unchanged. It does not update
-the statement header totals. Run
-`contable conciliacion estados verificar` to compare them with the imported
-rows. The normalized input does not carry the source running balance.
+Collect source errors before creating the statement and movement files:
 
-This command replaces the mapped movement import stage with CSV input. It does
-not parse Excel files or SQL `CTFESC`/`CTFESD` model rows. Statement-header
-creation, opening-balance handling, `CTESTC`/`CTESTD` field mapping, and the
-Excel inconsistency report remain open. See
+```sh
+contable ctfoes02 validar bank-accounts.csv document-types.csv \
+  011 001234 bank-source.csv > bank-issues.csv
+
+typst compile --root . --input data=../bank-issues.csv \
+  reports/ctfoes02-inconsistencias.typ bank-issues.pdf
+```
+
+The validator accumulates account-number mismatch, invalid date, missing or
+unregistered document type, missing document number, invalid amount sides,
+and ITF consolidation errors. ITF checks use the default consolidation mode;
+pass `--sin-consolidar-itf` to validate rows as separate movements. Its CSV
+identifies the normalized input column and row. The legacy report uses Excel
+cell coordinates; the CSV report uses portable column names instead. A
+header-only issue CSV means no supported import errors were found.
+
+The command creates a new statement header and its movement rows. The selected
+six-digit statement number must be at least `000100` and must not already exist
+for the bank. It compares the supplied source account number with the selected
+bank-account row, checks each date and Table 15 document type, and maps a
+charge to bank credit or a credit to bank debit. Exactly one amount side must
+be positive. The statement dates are the earliest and latest movement dates;
+the opening balance comes from the command line. Header charges and credits
+sum rows with a nonempty reference, matching the legacy `CTESTC` totals. The
+statement CSV preserves the opening balance and both totals for this imported
+date range.
+
+Type `CH` requires a numeric document number with at least four digits; the
+importer stores its last four digits for reconciliation. Other types may have
+a blank document number, matching the recovered SQL bank-import rule.
+References and nonblank document numbers are limited to 20 characters. ITF
+consolidation of `CH` rows is rejected because the native reconciliation
+format requires a four-digit cheque number. An ITF group that combines charge
+and credit rows is rejected because one native movement cannot represent both
+sides. The imported rows receive sequential item numbers and situation `P`.
+When a cheque number is longer than four digits, the movement CSV also carries
+the original value in `source_document_number`. Native reconciliation uses the
+last four digits in `document_number`; `ctfoes02 proyectar-sql` uses the
+preserved source value for `ED_NUMDOCB`. Map a bank balance column as
+`running_balance` to preserve it in the movement CSV as `source_running_balance`.
+That value is informational; it is not part of the SQL insert. Other bank
+workflows can ignore these optional columns.
+The source CSV can start with the columns
+`date,reference,document_type,document_number,charge,credit`. Optional
+`itf_key`, `consolidate_itf`, and `running_balance` columns may follow in this
+form. To map a bank CSV with different header names, pass a `--column-map` file:
+
+```csv
+field,source_column,start_position,end_position,transform
+date,Fecha operación,,,identity
+reference,Descripción,1,40,extract_text
+document_type,Tipo,,,identity
+document_number,Número,,,extract_number
+charge,Cargo,,,absolute_amount
+credit,Abono,,,absolute_amount
+running_balance,Saldo,,,identity
+```
+
+```sh
+contable ctfoes02 importar bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv 011 000101 001234 1250.00 \
+  bank-source.csv statements-imported.csv statement-movements-imported.csv \
+  --column-map bank-columns.csv
+```
+
+Each required field appears once. Optional `itf_key`, `consolidate_itf`, and
+`running_balance` fields may also be mapped. Source headers must be unique. The
+map uses header names, so source columns may appear in any order; unmapped
+columns are ignored. `validar` and `importar` accept the same map. The
+two-column `field,source_column` and four-column maps remain supported. In the
+four-column form, `start_position` and `end_position` select a 1-based inclusive
+character range from the source field. Blank or zero start uses the first
+character; blank or zero end uses the end of the field. The five-column form
+adds `transform`: `identity`, `legacy_text`, `extract_number`, `extract_text`, or
+`absolute_amount`.
+All transforms except `identity` clean source text before slicing. They remove
+control and special characters filtered by the recovered `fValidaTextoExcel`
+routine.
+`absolute_amount` converts a dot-decimal amount to its absolute value, matching
+RSLIB04 sequence 07. The extraction transforms reproduce `FExtraerNumero`:
+they collect from a digit through the next ASCII or nonbreaking space and return
+either the collected characters or the remaining text. Its outer loop stops at
+the penultimate character, so an otherwise unconsumed final character is
+dropped. Different slices or transforms may use the same source column.
+Extract the fixed account and opening balance from the model's C block:
+
+```sh
+contable ctfoes02 extraer-parametros bank-workbook.csv CTFESC.csv BANK01 \
+  > bank-parameters.csv
+```
+
+`CTFESC.csv` must include its legacy `FC_CCODIGO`, `FC_CBLOQUE`,
+`FC_CSECUEN`, `FC_CNROFIL`, `FC_CNROCOL`, `FC_CPOSINI`, and `FC_CPOSFIN`
+columns. The workbook CSV keeps worksheet columns in their original order;
+its header row represents Excel row 1, and CSV data rows keep their Excel row
+numbers. `FC_CNROCOL` accepts an Excel column name such as `A` or `AA`, or a
+1-based numeric column. The command reads only `FC_CBLOQUE=C`: sequence `01`
+without a position range extracts the account number with the legacy number
+routine, sequence `02` extracts the opening balance, and other configured
+sequences use the configured cell slice for the account number. The output
+contains `source_account_number` and `opening_balance`; pass those values to
+`ctfoes02 importar`.
+
+This projects the fixed C block only. It does not apply D block movement rules,
+CTFESD conditions, or running-balance formulas. Those remain open, and output
+parity is partial.
+
+Flagged rows group by key and document type. They use the latest date, set the
+reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
+`itf_key` column must be present and nonempty when a flagged row is
+consolidated. ITF grouping is enabled by default. Pass
+`--sin-consolidar-itf` to keep flagged rows separate. The command writes two
+new files: a full replacement statement CSV and a full replacement movement
+CSV. Output paths must be different and must not already exist; input files
+remain unchanged. A mapped running balance is retained as
+`source_running_balance`; consolidation retains the balance of the latest-dated
+source movement in each group.
+
+Project one imported statement into the fields passed to the recovered SQL
+insert routine:
+
+```sh
+contable ctfoes02 proyectar-sql bank-accounts.csv document-types.csv \
+  statements-imported.csv statement-movements-imported.csv \
+  011 000101 operator 2025-01-31 CTESTC.csv CTESTD.csv
+```
+
+The command emits the 16 `EC_*` fields passed to the `CTESTC` insert and the
+22 `ED_*` fields passed to the `CTESTD` insert. The selected statement must be
+numbered `000100` or later and have pending movement rows. Supply the legacy
+user and creation date explicitly because the normalized CSV model does not
+store those audit values. `EC_SIT` and `ED_ESTADO` are `F` and `P`; the source
+sets `EC_TIPORI` to `A`, writes `EC_FECSAL` from the start date, maps
+`ED_CA` from the Table 15 side, and leaves the posting and reconciliation
+fields blank or zero. The six-character date fields use the recovered
+`YYMMDD` encoding; CSV date fields use `YYYY-MM-DD`.
+
+The projection refuses an over-width bank, reference, document type, document
+number, or movement amount. It uses `source_document_number` when the imported
+movement CSV preserves the full bank document number. Both output files must be
+new paths; input files remain unchanged. This is a CSV projection of the
+insert values, not a direct SQL Server or DBF writer. The complete physical
+`CTESTC` schema, database field encoding, runtime date/user formatting, Excel
+parsing, and populated SQL comparison remain open.
+
+The `importar` flow does not parse Excel workbooks. `extraer-parametros` reads
+worksheet CSV and CTFESC CSV for the fixed C-block fields. The import column map
+supports header matching, direct character slices, and the recovered legacy
+text and number extraction routines; it does not apply conditional model rules
+or template-specific transformations. Native Excel parsing, D-block cell
+mapping, CTFESD conditions, running-balance formulas, legacy report display,
+and exact legacy report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:
@@ -4507,8 +4636,9 @@ selected statement. It validates movement rows against the statement and Table
 15 CSVs before writing output. The output columns are
 `record_type,bank,statement,currency,start_date,end_date,balance_date,opening_balance,charges,credits,item,date,reference,document_type,document_number,side,amount`.
 Each statement has an `ESTADO` row; its `MOVIMIENTO` rows follow in numeric
-item order. Movement `side` comes from Table 15 (`D` or `H`). Initial
-statements without movements still appear with their opening balance.
+item order. Movement `side` comes from Table 15 (`D` or `H`). A blank document
+number is valid for non-cheque types. Initial statements without movements
+still appear with their opening balance.
 
 The statement columns are
 `bank,number,start_date,end_date,balance_date,charges,credits,opening_balance`.
@@ -6516,48 +6646,125 @@ hashes are checked before import. All output paths must be new and distinct
 from every input. The recovered key replacement behavior is implemented, but
 exact legacy data and output parity remain unverified.
 
-## Prepare a mass-purchase CSV
+## Import mass purchases
 
-Export the CSV header, then validate a batch:
+Prepare the recovered purchase sheet and export the company catalogs:
 
 ```sh
 contable ctmovi61 plantilla > compras.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
+contable import-accounts CTPLAN.csv > accounts.csv
 contable ctmovi61 validar compras.csv > validacion-compras.csv
+contable ctmovi61 preparar compras.csv general-tables.csv accounts.csv \
+  > asientos-compras.csv
 ```
 
-The CSV has the 36 columns recovered from the CTMOVI61 purchase sheet. The
-preflight accepts up to 2,000 voucher rows. It checks the column order, unique
-subjournal/voucher keys, month-prefixed voucher numbers, dates, identity types,
-currencies, nonnegative amounts with at most two decimals, purchase totals,
-detracción fields, conversion settings, and IGV rate. Its report has one row
-per input row with `source_row`, `subjournal`, `voucher`, `status`, and
-`errors`. Invalid batches still write the full report and exit with a
-nonzero status.
+The sheet has 35 columns and accepts up to 20,000 purchase rows per block.
+`validar` checks the header, duplicate voucher keys, month-prefixed voucher
+numbers, dates, identity types, currencies, nonnegative amounts, purchase
+totals, detracción fields, conversion settings, and IGV rate. It writes one row
+per source row with `source_row`, `subjournal`, `voucher`, `status`, and
+`errors`. `preparar` also checks Table 53, Table 59, Tables 02, 03, 05, 06, and
+28 against the chart and general-table catalog. It expands each purchase into
+payable, tax, detracción, cost, and expense lines in the shared voucher-import
+format. A blank due or payment date defaults to the voucher date. It preserves
+fixed-width Table 53 descriptions when reading account and flag positions.
 
-This path does not look up company tables or accounts and does not create
-accounting journal entries. It remains a partial CTMOVI61 port.
+Register and finalize the batch into new journal and state files:
+
+```sh
+contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-compras.csv states-compras.csv > import-compras.csv
+```
+
+`registrar` validates generated vouchers through the shared CSV importer,
+checks existing journal keys and open periods, writes new journal and state
+files, and finalizes each purchase with the native voucher checks and hash.
+Pass `-` for unused optional catalogs. M and V conversion needs a rate CSV; C
+conversion uses the row's custom rate. The optional `--ctdocf` flag appends
+modified-document references for types 07 and 08 to a new CTDOCF CSV. Pass the
+existing CTDOCF CSV as its input, or `-` to create a fresh file. The output
+preserves existing rows and adds each reference to the purchase's payable
+detail with reference sequence `01`, date, and zero base and tax amounts. CTDOCF
+maps document types `01` to `FT` and `03` to `BV`; it stores the series, a
+hyphen, and the rightmost seven number characters padded with zeroes. The
+CTDOCF output participates in the same new-file write as the journal and state
+outputs.
+
+```sh
+contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-compras.csv states-compras.csv \
+  --ctdocf CTDOCF.csv ctdocf-compras.csv > import-compras.csv
+```
+
+Populated SQL results have not been compared, so conversion, posting, and
+numbering parity remain partial.
 
 ## Prepare a mass-sales CSV
 
-Export the CSV header, then validate a batch:
+Prepare sales rows and validate the result:
 
 ```sh
 contable ctmovi62 plantilla > ventas.csv
 contable ctmovi62 validar ventas.csv > validacion-ventas.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
+contable import-accounts CTPLAN.csv > accounts.csv
+contable ctmovi62 preparar ventas.csv general-tables.csv accounts.csv \
+  > asientos-ventas.csv
 ```
 
 The CSV follows the 31 sales fields recovered from CTMOVI62. The preflight
 accepts up to 10,000 invoice rows. It checks the header order, duplicate
 subjournal/voucher pairs within the file, invoice and due dates, identity and
 document fields, nonnegative amounts with at most two decimals, the component
-total, conversion type and custom rate, and modified-document references for
-types 07 and 08. The output has one row per input row with `source_row`,
+total, conversion type and custom rate, and complete modified-document reference
+fields. The output has one row per input row with `source_row`,
 `subjournal`, `voucher`, `status`, and `errors`. Invalid batches still write
 the full report and exit with a nonzero status.
 
-This preflight does not read company tables or dated exchange rates, check
-existing vouchers, or expand invoices into receivable, revenue, and tax journal
-lines. It remains a partial CTMOVI62 port.
+`preparar` reads Table 56 and chart settings. It selects the currency receivable
+account from `VEN01`/`VEN02`, the default taxable account from `VEN03`, sales
+accounts from `VTA`, and tax accounts from `IGV`, `ISC`, `ICB`, and `OTR` rows.
+It checks Table 02 subjournals, Table 03 currencies, Table 05 cost centers,
+Table 06 document types, and Table 26 areas when those fields are used. It
+generates receivable, taxable, export, exempt, inaffected, IGV, ISC, ICBPER, and
+other-tax lines in the shared voucher-import format. M and V conversion uses
+the dated rate catalog during registration; C uses the input rate.
+
+Register and finalize the batch into new journal and state files:
+
+```sh
+contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-ventas.csv states-ventas.csv > import-ventas.csv
+```
+
+`registrar` checks generated vouchers through the shared importer, including
+existing journal keys, open periods, catalogs, currency balances, and final
+voucher hashes. Pass `-` for unused optional catalogs. Use `--ctdocf` to append
+modified-document references for SUNAT types 07 and 08. The option takes an
+existing CTDOCF CSV or `-`, followed by a new output path. Its field mapping is
+the same as the purchase import above.
+
+```sh
+contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-ventas.csv states-ventas.csv \
+  --ctdocf CTDOCF.csv ctdocf-ventas.csv > import-ventas.csv
+```
+
+When a row's identity number matches the first eight characters in Table 56
+`XANUL`, the importer writes one zero-amount receivable detail, forces M
+conversion, and omits CTDOCF output. It accepts this path only when the row's
+total is zero, so the shared ledger can finalize a balanced voucher. Other
+zero-total rows remain invalid. Populated SQL results have not been compared,
+so posting, conversion, and reference parity remain partial.
 
 ## Consolidate vouchers from common companies
 
@@ -7041,9 +7248,94 @@ and voucher:
 contable comprobantes situacion states.csv journal.csv 2025 01
 contable comprobantes situacion states.csv journal.csv 2025 00 01 000001
 contable ctmovi02 states.csv journal.csv 2025 01
+contable ctmovi02 estado states.csv journal.csv 2025 01 finalizado
 contable ctmovi02 detalle states.csv journal.csv 2025 01 01 000001 \
   > voucher-detail.csv
+contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
+  todos FT F001
+contable ctmovi02 documentos states.csv journal.csv CPCARX.csv 2025 01 \
+  todos - - --cpcarm CPCARM.csv
+contable ctmovi02 adjuntos listar CPCARM.csv ./proceso 01 000001 \
+  > attachments.csv
 ```
+
+The SQL-shaped document export starts with these columns:
+
+```csv
+subjournal,voucher,date,currency,debit_total,credit_total,description,conversion,status,annex_type,annex,document_type,document_number,parity
+```
+
+`ctmovi02 documentos` joins each voucher to its `CPCARX.csv` rows and applies
+the same period and status selections. It matches document type
+case-insensitively and searches document numbers by case-insensitive substring.
+Use `-` for either document filter to include every value. A voucher with
+several document references produces one row per reference, matching the SQL
+join. A voucher with no reference produces a blank reference row when no
+document filter is active.
+The output carries annex and document fields and marks parity `partial`.
+With `--cpcarm CPCARM.csv`, it also emits `CP_FLGXML`, `CP_FLGPDF`, `CP_CXML`,
+and `CP_CPDF` from the first matching CPCARM CSV row for each voucher.
+
+`ctmovi02 adjuntos listar` emits the XML and PDF presence indicators and the
+paths under the supplied process directory. Add a PDF with:
+
+```sh
+contable ctmovi02 adjuntos agregar-pdf JOURNAL CPCARM.csv PROCESS_DIR \
+  SUBJOURNAL VOUCHER INPUT.pdf CPCARM_OUT.csv
+```
+
+The command requires a matching voucher whose `legacy_corig` is `XM`, a CPCARM
+row with an XML filename, and an empty PDF field. It copies the input PDF under
+the XML basename with a `.pdf` extension and writes the updated catalog to a
+new file. Remove a PDF with:
+
+```sh
+contable ctmovi02 adjuntos eliminar-pdf JOURNAL CPCARM.csv PROCESS_DIR \
+  SUBJOURNAL VOUCHER CPCARM_OUT.csv
+```
+
+This writes a catalog with the PDF field cleared, then removes that attachment
+from the process directory. Both commands require a new catalog output path.
+XML/PDF viewers and exact CPCARM index ordering remain unverified; the commands
+expose filenames and paths for the user's file tools.
+
+## Export CTMOVI03 XML and PDF attachments
+
+The recovered CTMOVI03 SQL screen filters vouchers, marks rows for export, and
+writes the selected XML or PDF attachment bytes. Its source query only returns
+rows with an XML attachment, including when the user exports PDFs. The CLI
+exports the selected rows from a normalized CSV projection; it does not run the
+SQL query or reproduce its period, status, document-type, and document-number
+filters.
+
+Create `CTMOVI03.csv` with these columns. Encode SQL `varbinary` values as
+uppercase or lowercase hex without separators, for example with SQL Server
+`CONVERT(varchar(max), UV_BARCHIVO, 2)`:
+
+```csv
+Seleccion,CSUBDIA,CCOMPRO,CP_FLGXML,CP_FLGPDF,CP_CCODIGO,CP_CTIPDOC,CP_CNUMDOC,CP_BXML_HEX,CP_BPDF_HEX
+True,01,000001,XML,PDF,F001,01,123-456,3C3F786D6C3F3E,25504446
+```
+
+Supply `CTTABL.csv` with `TCOD`, `TCLAVE`, and `TDESCRI`; for Table 06, the
+legacy SUNAT document code is characters 59–60 of `TDESCRI`:
+
+```sh
+contable ctmovi03 exportar-adjuntos XML CTMOVI03.csv CTTABL.csv ./xml-export
+contable ctmovi03 exportar-adjuntos PDF CTMOVI03.csv CTTABL.csv ./pdf-export
+```
+
+The command writes files named `CP_CCODIGO-TSUNAT-CP_CNUMDOC.XML` or `.PDF`,
+plus `manifest.csv`, into a new output directory. It also prints the manifest
+to standard output. `Seleccion` must be `True` or `False`; selected rows without
+the requested attachment are skipped. Hex data and document-type mappings are
+required for rows that are exported. Existing destinations and duplicate
+filenames are rejected to protect prior exports.
+
+The recovered code establishes the filename pattern, the XML-only row filter,
+and the XML/PDF byte source. SQL extraction, on-screen filters, row selection,
+and file output against populated SQL data have not been compared with the
+legacy program, so parity remains partial.
 
 `00` selects all months in the year. The status-listing CSV contains one row
 per voucher currency with `debit_total` and `credit_total`; pending vouchers
@@ -7056,9 +7348,15 @@ blank conversion state displays `N`. The status listing omits rate and per-line
 conversion fields; the detail command below preserves those journal columns
 when present. Finalized vouchers must match their stored detail hash and
 balance by currency. This checks native CSV integrity and does not establish
-screen-level parity with Concar. The `ctmovi02` command maps to
-the named CTMOVI02 voucher-status screen in manual §5.11; the generic command
-remains available for the same workflow.
+screen-level parity with Concar. The `ctmovi02` command maps to the named
+CTMOVI02 voucher-status screen in manual §5.11; the generic command remains
+available for the same workflow. `ctmovi02 estado` applies the SQL screen's
+Todos, Pendiente, or Finalizado selection. The SQL document-type and
+document-number filters are available through `ctmovi02 documentos`; their
+source is a CSV projection of SQL `CPCARX`. Optional SQL `CPCARM` data supplies
+XML/PDF indicators. The `adjuntos` commands list paths, add a PDF, and remove a
+PDF while writing a replacement CSV catalog. These outputs remain partial
+because viewer behavior and exact CPCARM index ordering are unverified.
 
 The `ctmovi02 detalle` command selects one voucher and emits its status,
 description, conversion flag, and complete journal detail rows. It preserves
@@ -7969,15 +8267,24 @@ typst compile --root / --input data=ctgyp70.csv \
   reports/ctgyp70.typ ctgyp70.pdf
 ```
 
-Select an inclusive month range within one year, an inclusive cost-center
-range, currency, and report title. Choose function or nature, standard or
-alternate account format, monthly or
-range-accumulated columns, and center/account sort order. The report uses the
-shared P&L workpaper and retains separate debit and credit values. It currently
-supports grouping by individual cost center; the recovered title-of-center
-option is not implemented. Range accumulation sums the selected months. The
-legacy sign rules, title grouping, exact SQL fields, report-title catalog, and
-printed layout remain unverified, so the CSV and Typst report are partial.
+Select an inclusive month range within one accounting year, an inclusive
+cost-center or title range, currency, and report title. Choose function or
+nature, standard or alternate account format, monthly or range-accumulated
+columns, and center/account sort order. The report uses the shared P&L
+workpaper and retains separate debit and credit values. In title mode, pass
+`--titles GENERAL_TABLES.csv`; the command validates both endpoints against
+Table 04 and selects Table 05 centers whose first two code characters fall in
+the inclusive title range. The CSV retains each cost center as a row. Range
+accumulation sums the selected months. The legacy sign rules, exact SQL fields,
+report-title catalog, title-mode spreadsheet grouping, and printed layout
+remain unverified, so the CSV and Typst report are partial.
+
+```sh
+contable ctgyp70 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv cost-centers.csv 2024-01 2024-03 MN \
+  "ESTADO DEL RESULTADO INTEGRAL" funcion estandar titulo 10 20 mensual \
+  centro-cuenta --titles general-tables.csv > ctgyp70-by-title.csv
+```
 
 Emit the partial CTGYP15b workpaper for one delegation:
 
@@ -10047,7 +10354,8 @@ columns and catalogs are available:
 
 ```sh
 contable ctmayo40 journal.csv accounts.csv states.csv cost-centers.csv \
-  subjournals.csv 2025-01 2025-06 101001 129999 principal > ctmayo40.csv
+  subjournals.csv 2025-01 2025-06 101001 129999 principal \
+  --balances CTBALH.csv > ctmayo40.csv
 typst compile --input data=ctmayo40.csv \
   --input company="Company name" \
   reports/ctmayo40.typ ctmayo40.pdf
@@ -10062,9 +10370,13 @@ remains in the detail. Append `--references ANNEXES|- DOCUMENT_TYPES|-` to
 resolve optional annex and document descriptions.
 
 This is a partial port of the SQL distribution's Reporte Mayor con Centro de
-Costos. The opening balance is reconstructed from current-year journal rows;
-comparison with CONCAR's monthly SQL accumulators and exact report layout
-remain open.
+Costos. When `--balances CTBALH.csv` is supplied for a range after January, the
+opening balance sums `BMNDEBE`, `BMNHABER`, `BUSDEBE`, and `BUSHABER` through the
+month before the selected start, then adds finalized January opening vouchers
+from subjournals `00` and `0000`. This follows the SQL query's accumulator path.
+Without that option, the command reconstructs opening balances from current-year
+journal rows. Comparison with populated CONCAR results, exercise-year mapping,
+and exact report layout remain open.
 
 ## Emit the CTDOCU30 account analysis
 
@@ -10076,6 +10388,14 @@ matching the recovered SQL query. It reads `mn_amount` and `us_amount` when
 present; otherwise it places `amount` in the currency named by `currency`. The
 general-table catalog supplies labels from Tables 05, 06, 26,
 and 71; the annex catalog supplies primary and reference-annex labels.
+
+The `datos` workpaper emits a group header, an account header, each movement,
+the account subtotal, and the group subtotal, followed by the grand total. The
+`resumen` workpaper emits one signed total per group and a grand total. The SQL
+query joins `CTCOMD` to `CTCOMC` by subjournal and voucher, and to `CTPLAN`
+by account. It left-joins primary and reference annexes plus Tables 05, 26,
+and 71 for descriptions. Pending and finalized vouchers both remain in the
+report.
 
 ```sh
 contable tablas importar CTG.csv - > general-tables.csv
@@ -10102,9 +10422,11 @@ rows use the recovered group-specific ordering before account and voucher.
 
 The recovered SQL query joins detail and voucher headers without a status
 predicate, so the port does not silently exclude pending rows or claim a
-finalized-hash check. Voucher status is included in the CSV. SQL table field
-mapping, the report's hierarchical layout, and comparison with populated SQL
-results remain open.
+finalized-hash check. Voucher status is included in the CSV. The recovered
+query's group/account order and signed totals are represented in the workpaper.
+The report adds income type as a deterministic tie-break when the recovered SQL
+order leaves two income groups with the same Table 71 code. SQL collation,
+exact printed layout, and comparison with populated SQL results remain open.
 
 ## Maintain the CTTRI01 monthly tax-period registry
 
@@ -10146,9 +10468,9 @@ a prefix, as recovered from the SQL formula query.
 
 This remains a partial CTTRI01 port. The sales output is only one stage, not a
 complete monthly declaration. The purchase workflow below handles its base,
-coefficient, and total stages. Rental, perception, retention, debt, and custom
-casilla editing remain unported. Legacy Excel output and comparison with
-populated SQL results also remain open.
+coefficient, and total stages. Rental, perception, and retention calculations
+are documented below, as are debt calculation and saving the monthly tables.
+Legacy Excel output and comparison with populated SQL results remain open.
 
 Calculate the purchase-base stage from SQL exports:
 
@@ -10165,8 +10487,9 @@ the `CTLQID` CSV shape. It also evaluates configured formulas 172, 169, and
 
 This is the purchase-base stage, not the final purchase tax calculation. Use
 the `liquidar` command below to calculate the coefficient and totals. Rental,
-perception, retention, debt, and custom casilla editing remain unported. Legacy
-Excel output and comparison with populated SQL results remain open.
+perception, and retention calculations are separate stages. Debt calculation
+and declaration saving follow below. Legacy Excel output and comparison with
+populated SQL results remain open.
 
 Calculate the purchase stage, including its rolling coefficient and tax totals:
 
@@ -10185,10 +10508,441 @@ recovered coefficient formulas for casillas 111, 117, and 178. Requiring each
 month export makes an omitted export an explicit error instead of silently
 treating it as an empty SQL period.
 
-The legacy exercise-to-calendar month mapping and the calculated results have
-not been compared with a populated SQL installation. Rental, perception,
-retention, debt, custom casilla editing, legacy Excel output, and full
-declaration parity remain open.
+CTTRI02 lets the operator adjust the prior eleven months used by that
+coefficient. The current month is read-only in the legacy form. Create the
+editable CSV from a completed purchase workpaper, edit its `amount` values, and
+apply it to recalculate the coefficient and dependent purchase totals:
+
+```sh
+contable cttri01 compras coeficiente plantilla 202503 CTTRI01-purchases.csv \
+  > CTTRI01-coefficient-edits.csv
+# Edit the 33 prior-month rows in CTTRI01-coefficient-edits.csv.
+contable cttri01 compras coeficiente aplicar 202503 CTTRI01-purchases.csv \
+  CTTRI01-coefficient-edits.csv CTTABL.csv > CTTRI01-purchases-adjusted.csv
+```
+
+The template identifies each source month and each editable casilla: 1731x is
+taxable domestic sales, 1732x exports, and 1733x non-taxed sales. `aplicar`
+requires all 33 prior-month values once, keeps the current-month values from
+the workpaper, and rounds edited amounts to whole units as the form does when a
+field loses focus. It calculates casilla 173 from the 12-month totals, using 1
+when the denominator is zero, then rebuilds the purchase totals including 111,
+117, and 178. The command writes a new CSV and does not update SQL tables.
+Legacy numeric display formatting and comparison against a populated SQL
+result remain open.
+
+Calculate perception detail and Casilla 900 from SQL exports:
+
+```sh
+contable cttri01 percepciones detalle 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-perceptions.csv
+typst compile --input data=CTTRI01-perceptions.csv \
+  reports/cttri01-percepciones.typ CTTRI01-perceptions.pdf
+contable cttri01 percepciones calcular 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-perception-casilla.csv
+contable cttri01 percepciones sunat-facturas 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-percepciones-PI.txt
+contable cttri01 percepciones sunat-comprobantes 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMD.csv CTANEX.csv > CTTRI01-percepciones-P.txt
+```
+
+The detail command rebuilds the SQL perception query from `CTCOMD`, `CTANEX`,
+`CTTABL`, and `CTPLAN` exports. It reads the validated `CTAPCO` and `CTAPCR`
+accounts and their `ZZSUB` and `SUBPCR` subjournals. The first query branch
+selects debit rows from the `CTAPCO` account and `ZZSUB` journals. The second
+selects `CTAPCR` rows in `SUBPCR` journals and sums matching debit rows by
+subjournal, voucher, account, annex, document type, and document number. Both
+branches join the annex RUC and use SQL `UNION` distinct semantics. A stable
+CSV order replaces SQL's unspecified row order. The `calcular` command sums
+the returned perception amounts, rounds Casilla 900 to an integer using the
+recovered rounding rule, and writes the standard `CTLQID` workpaper columns
+plus a `parity=partial` marker.
+
+The two SUNAT commands emit the legacy ASCII, pipe-delimited records without a
+header or dialog. `sunat-facturas` uses the CTAPCO/ZZSUB query branch and writes
+RUC, the Table 06 SUNAT document code, perception series/number/date, and the
+absolute amount with two decimals. `sunat-comprobantes` uses the CTAPCR/SUBPCR
+branch and writes RUC, perception document, amount, the source document's
+Table 06 suffix code and reference fields, and the voucher value. Both retain
+the trailing pipe on each record. The caller supplies the output filename;
+CONCAR's suggested name and Save File dialog are not part of the portable CLI.
+
+The CLI takes the four-digit calendar year in `YYYYMM`. Legacy `AnoC` converts
+the first two digits of `PUEJER` with a pivot at 50: `50`–`99` become
+1950–1999, and `00`–`49` become 2000–2049. The CLI period must use that
+converted year. Exact SQL collation, legacy grid layout, and comparison with a
+populated SQL installation remain open. Renta and debt parity, custom formula
+editing, legacy Excel output, and full declaration parity also remain open.
+
+Calculate monthly retention detail and Casilla 901 from SQL exports:
+
+```sh
+contable cttri01 retenciones detalle 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retentions.csv
+typst compile --input data=CTTRI01-retentions.csv \
+  reports/cttri01-retenciones.typ CTTRI01-retentions.pdf
+contable cttri01 retenciones calcular 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retention-casilla.csv
+contable cttri01 retenciones sunat-pdt 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retentions-pdt.txt
+contable cttri01 retenciones sunat-declarafacil 202503 CTTABL.csv CTPLAN.csv \
+  CTCOMC.csv CTCOMD.csv CTANEX.csv > CTTRI01-retentions-declarafacil.txt
+```
+
+The SQL query uses the valid `CTAR` account from Table 93 and Table 93 `SUBR`
+subjournals registered in Table 02. It filters the selected month and calendar
+year. Its signed retention total adds debit `DMNIMPOR` and subtracts other
+sides, grouped by subjournal, voucher, annex, source document number, and
+retention document number. The inner aggregate joins `CTCOMC`; the outer detail
+query does not require a matching voucher header. It sums `DIMPBMN` for the
+outer SQL grouping and joins `CTANEX` to obtain RUC. The `calcular` command
+sums absolute row retention amounts and rounds Casilla 901 to an integer using
+the recovered rule.
+
+The two SUNAT commands emit ten ASCII fields separated by `|`, with a trailing
+delimiter, CRLF line endings, and no header or BOM. The fields are RUC, source
+series and number, source date, absolute retention amount, retention document
+type, series and number, retention date, and voucher amount. The CLI formats
+valid dates as `dd/mm/yyyy` and leaves invalid dates blank. The recovered VB
+code writes locale-formatted date values, so exact legacy date rendering is
+unverified.
+Table 06 document codes control series and number splitting. The retention
+document type and series are truncated to 2 and 4 characters. The number is
+truncated to 8 characters, or 15 for type `99`. A missing numeric amount is
+zero.
+
+Both commands share the recovered SQL selection and record layout. The legacy
+PDT and Declara Fácil handlers call the same query builder. The separate
+Declara Fácil query builder is not called by that handler. The CLI writes to
+stdout; redirect it to a file. A period with no matching rows produces no
+records.
+
+The SQL query has no `ORDER BY`; the CLI uses a deterministic key order. The
+SQL collation and exact legacy row order remain unverified. The commands
+have not been compared with populated SQL results. Legacy Excel output and
+complete declaration parity remain open.
+
+Calculate the renta stage and save its monthly factors:
+
+```sh
+contable cttri01 rentas calcular 202503 R1 0001 CTTABL.csv \
+  CTTRI01-sales.csv CTFACR.csv > CTTRI01-renta.csv
+contable cttri01 rentas guardar 202503 0001 CTTRI01-renta.csv CTFACR.csv \
+  > CTFACR-updated.csv
+```
+
+`calcular` reads the selected month's sales casillas and Table LI values from
+`CTTABL.csv`. `REGIMEN` selects the `LI/R<REGIMEN>` row; `LI/FCT` supplies the
+coefficient factor. Casillas 3801 and 3802 use values from the company's
+`CTFACR.csv` row for the selected month, or the most recent earlier month when
+the selected month has no row. It calculates casillas 301, 315, 380, 902, 312,
+and 904 and emits the full set of renta casillas in the `CTLQID` shape.
+
+`guardar` upserts the values for casillas 3801, 3802, 3803, 380, and 315 into
+the `CTFACR.csv` row keyed by company and month. Redirect its output to a new
+file to preserve the exported table. Table LI's `TDESCRI` substrings provide
+the factor and rate values. The recovered SQL query that sums selected 7-class
+account movements does not feed any emitted casilla in the inspected method;
+its legacy purpose remains unresolved. Populated SQL comparison remains open.
+
+Calculate tax debt from the monthly stages and SQL formula exports:
+
+```sh
+contable cttri01 deuda calcular 202503 CTLQID-202502.csv CTLQFC.csv \
+  CTLQFD.csv CTCOMD.csv CTTRI01-sales.csv CTTRI01-purchases.csv \
+  CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
+  CTTRI01-renta.csv > CTTRI01-deuda.csv
+```
+
+Pass `-` for the previous-period file in January. For other months, provide
+the preceding month's `CTLQID` export. The command uses prior casillas 184,
+164, 165, and 304 to calculate the carry-forward casillas. It combines current
+casillas 131, 178, 172, 169, 900, 901, and 312 from the five stage files above.
+The `CTLQFC.csv` and `CTLQFD.csv` formulas for casillas 185, 187, 305, 328,
+306, 317, and 319 read `CTCOMD.csv` using the selected period's journal date,
+account, subjournal, and debit/credit rules. The result contains the derived
+debt and credit casillas, including total payable Casilla 905.
+
+The stage files must each contain at most one row per relevant casilla and
+period. Missing casillas contribute zero. The workflow calculates automatic
+debt values; declaration saving and value overrides are covered below.
+
+## Save a CTTRI01 declaration to CSV
+
+Create a CTLQID table template, then save the monthly control row and all
+generated casillas as a paired CSV update:
+
+```sh
+contable cttri01 periodos plantilla > CTLQIC.csv
+contable cttri01 declaracion plantilla > CTLQID.csv
+contable cttri01 declaracion overrides plantilla > CTTRI01-overrides.csv
+contable cttri01 declaracion guardar 202503 R1 USER1 \
+  2025-04-18T16:30:00 CTLQIC.csv CTLQID.csv ./CTTRI01-202503 \
+  CTTRI01-sales.csv CTTRI01-purchases.csv \
+  CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
+  CTTRI01-renta.csv CTTRI01-deuda.csv CTTRI01-overrides.csv
+```
+
+To configure the CTTRI03 formula parameters, create a settings CSV and stage
+formula drafts using the current SQL exports:
+
+```sh
+contable cttri01 formulas plantilla > CTTRI01-formulas.csv
+contable cttri01 formulas preparar 202503 CTTABL.csv CTPLAN.csv CTLQFC.csv \
+  CTLQFD.csv CTTRI01-formulas.csv ./CTTRI01-formula-drafts
+```
+
+The settings file has these columns:
+
+```csv
+period,casilla,parameter_type,calculation_mode,amount_mode,detail_type,detail
+```
+
+Use one row with `parameter_type=I` and blank formula/detail fields for a fixed
+amount. For `parameter_type=P`, use `M` for
+the selected month's movements or `S` for the balance through the selected
+month, and use `A` for debit minus credit, `D` for debit, or `H` for credit.
+Use at least one detail row for each `P` formula. Repeat the same period,
+casilla, and formula modes on each detail row. `S`
+details select Table 56 `SUB` codes. `C` details select chart accounts, or an
+account prefix ending in `X`; casilla 301 reads exact account choices from
+Table 56 `VTA` rows. The command checks each selection against those exports.
+
+The new directory contains `CTLQFC-draft.csv` and `CTLQFD-draft.csv` with the
+current tables' column order. Pass those two paths after the current formula
+tables to `declaracion guardar`, as shown below. That command stamps the audit
+fields and stages the merged CSV tables. Replacing a formula header also
+replaces its entire detail group, so an `I` header clears old `CTLQFD` rows.
+The formula editor does not update SQL Server. Recalculate the dependent stages
+from the supplied exports after preparing formula drafts:
+
+```sh
+contable cttri01 formulas recalcular 202503 R1 C001 \
+  CTTABL.csv CTPLAN.csv CTVENT.csv CTDOCF.csv \
+  CTCOMP.csv CTCOMC.csv CTCOMD.csv CTANEX.csv CTFACR.csv \
+  CTLQID-202502.csv CTLQFC.csv CTLQFD.csv ./CTVENT \
+  ./CTTRI01-recalculated \
+  ./CTTRI01-formula-drafts/CTLQFC-draft.csv \
+  ./CTTRI01-formula-drafts/CTLQFD-draft.csv
+```
+
+Use `-` for the CTDOCF input when it is unavailable, and for the prior-period
+CTLQID export when recalculating January. Omit both draft paths to use the
+current formula tables. The command recalculates sales, purchases, perceptions,
+retentions, renta, and debt in dependency order and writes the six workpapers
+into a new output directory. Use those six files as inputs to declaration
+saving. With drafts, the merged formula tables are used only for calculation;
+pass the same current tables and drafts to declaration saving to persist the
+formula edits. The command does not update SQL Server. Calculation results
+still need comparison against a populated SQL database.
+
+To save these drafts with a monthly declaration, provide the current formula
+tables and the generated draft paths. Use `-` when no casilla override file is
+needed:
+
+```sh
+contable cttri01 declaracion guardar 202503 R1 USER1 \
+  2025-04-18T16:30:00 CTLQIC.csv CTLQID.csv ./CTTRI01-202503 \
+  CTTRI01-sales.csv CTTRI01-purchases.csv \
+  CTTRI01-perception-casilla.csv CTTRI01-retention-casilla.csv \
+  CTTRI01-renta.csv CTTRI01-deuda.csv - \
+  CTLQFC.csv CTLQFD.csv \
+  ./CTTRI01-formula-drafts/CTLQFC-draft.csv \
+  ./CTTRI01-formula-drafts/CTLQFD-draft.csv
+```
+
+Formula drafts must use the same columns and order as their corresponding
+current tables. Draft rows must use the selected period. Header rows replace
+matching `(period, casilla)` rows in `CTLQFC` and clear the corresponding
+`CTLQFD` detail group. Each `(period, casilla)` group represented in the detail
+draft also replaces that entire group, so include all desired detail rows for
+each edited formula. The command stamps the supplied user and timestamp into
+the formula rows' creator and modifier fields. When the formula paths are
+omitted, formula tables are not included in the output directory.
+
+The six workpapers must all use the selected period. The command rejects
+duplicate casilla codes across those files. The optional overrides template
+contains `LQ_DCODRUB,LQ_DIMPMN,LQ_DESCRIP,LQ_DCOBSER`. Set only the code and
+amount to change an existing casilla. To add a code absent from all six
+workpapers, also provide a nonempty description; the observation is optional.
+The code must be numeric and fit six characters. The description and
+observation must fit the CTLQID fields of 250 and 100 bytes. Duplicate codes
+are rejected. Adding a custom code through this CSV is new behavior; the
+recovered legacy form does not establish whether users can add arbitrary
+casillas.
+
+The generated table files replace the selected period's rows and preserve other
+periods from both inputs. The new `CTLQIC` row has `LQ_CFLAG=N`, the selected
+regime, creator and modifier aliases, and the supplied creation and modification
+time. It clears the closed-by and closed-at fields. The new `CTLQID` rows retain each
+casilla's description and observation and store amounts to five decimal places.
+The command writes the updated files inside a new output directory and refuses
+to overwrite an existing directory. It does not connect to or update SQL
+Server.
+
+This saves casillas produced by the six current stages and optional value
+overrides or custom CSV casillas, and can persist `CTLQFC`/`CTLQFD` formulas
+authored through the CTTRI03 settings CSV or edited directly. Custom-casilla
+behavior and comparison with populated SQL results remain open. Treat the files
+as a partial replacement until those paths are compared.
+
+## View CTTRI04 sales parameter grids
+
+CTTRI04 displays seven read-only projections of Table 56. Select the tab number
+to write its `TCLAVE` and `DATO` columns to CSV:
+
+```sh
+contable cttri01 cttri04 listar 01 CTTABL.csv > CTTRI04-01.csv
+contable cttri01 cttri04 listar 03 CTTABL.csv > CTTRI04-03.csv
+contable cttri01 cttri04 listar 07 CTTABL.csv > CTTRI04-07.csv
+contable cttri01 cttri04 parametros CTTABL.csv > CTTRI04-parameters.csv
+```
+
+Tabs `01` through `07` show account, document, subjournal, VTA, TIGV, ZIN, and
+TISC rows. The projections use the fixed character slices from each Table 56
+description. They preserve CTTABL row order. The `parametros` command writes
+the 16 read-only variable-panel values in form order as
+`SECCION,CAMPO,TCOD,TCLAVE,TIPO,VALOR`; absent keys produce empty text values.
+The recovered query for `txtCCTAIGVDes` has a malformed key predicate. This
+port uses the canonical `IGV` key shared by its neighboring account fields;
+that one value needs runtime comparison. SQL ordering and comparison with
+populated SQL results remain unverified.
+
+## View CTTRI05 purchase parameter grids
+
+Write one read-only CTTRI05 purchase-parameter grid to CSV by tab number:
+
+```sh
+contable cttri01 cttri05 listar 01 CTTABL.csv > CTTRI05-01.csv
+contable cttri01 cttri05 listar 06 CTTABL.csv > CTTRI05-06.csv
+contable cttri01 cttri05 listar 09 CTTABL.csv > CTTRI05-09.csv
+contable cttri01 cttri05 listar 11 CTTABL.csv > CTTRI05-11.csv
+contable cttri01 cttri05 listar 12 CTTABL.csv > CTTRI05-12.csv
+```
+
+Export the fixed variable and detail panels with:
+
+```sh
+contable cttri01 cttri05 parametros CTTABL.csv > CTTRI05-parameters.csv
+```
+
+The command supports tabs `01` through `06` and `09` through `12`. It emits
+`TCLAVE` and the selected `DATO` columns from each row's `TDESCRI` value:
+
+| Tab | Table | Key selection |
+| --- | --- | --- |
+| 01 | 53 | `CTA` prefix |
+| 02 | 53 | `DOC` prefix |
+| 03 | 53 | `SUB` prefix |
+| 04 | 53 | `ZIN` prefix |
+| 05 | 53 | `ZZOTR` prefix |
+| 06 | 53 | `ZZSUB` prefix |
+| 09 | 59 | `CTA` prefix, excluding `CTAIGV` |
+| 10 | 59 | `DOC` prefix |
+| 11 | 28 | all rows |
+| 12 | 53 | `DUA` prefix |
+
+The grid projections retain CTTABL row order and omit deleted rows. The
+`parametros` command emits the form's fixed variable and detail controls in
+display order as `SECCION,CAMPO,TCOD,TCLAVE,TIPO,VALOR`. Text values are empty
+when a selected key is absent. The `chkCCTAORD` value is `true` only when the
+first character of Table 53 key `ORDIGV` is `S`; otherwise it is `false`. The
+other values remain text. These commands do not change CTTABL. SQL collation,
+ordering, and comparison with populated SQL results remain unverified.
+
+## Inspect CTTRI06 calculation details
+
+CTTRI06 shows the source rows behind selected tax casillas. Supply the monthly
+`CTVENT.csv` and `CTCOMP.csv` exports, `CTDOCF.csv` for note and annulment
+reference dates, and `CTTABL.csv` for Table 53 subjournals:
+
+```sh
+contable cttri01 cttri06 202503 100 CTVENT-202503.csv CTDOCF.csv - - \
+  > CTTRI06-100.csv
+contable cttri01 cttri06 202503 114 - - CTCOMP-202503.csv CTTABL.csv \
+  > CTTRI06-114.csv
+```
+
+The command supports casillas 100, 102, 105, 106, 107, 110, 113, 114, 116,
+119, 120, and 122. Pass `-` for tables a selected casilla does not use. It
+outputs the seven CTTRI06 detail fields with `PERIODO`, `CASILLA`, and `FILA`
+columns. The final `FILA=TOTAL` row carries the rounded amount shown beside the
+legacy grid. The command expects period-specific CTVENT or CTCOMP exports. It
+does not connect to SQL Server. SQL collation, row order, date formatting, and
+comparison with populated SQL results remain unverified.
+
+## Inspect a CTTRI07 tax calculation
+
+Write the detailed movements and grouped summary for one CTTRI01 casilla:
+
+```sh
+contable cttri01 cttri07 202503 317 CTLQFC.csv CTLQFD.csv CTCOMD.csv \
+  > CTTRI07-317.csv
+contable cttri01 cttri07 202503 301 CTLQFC.csv CTLQFD.csv CTCOMD.csv \
+  > CTTRI07-301.csv
+```
+
+The command supports casillas 127, 112, 172, 169, 182, 326, 327, 305, 328,
+306, 317, 185, 187, 319, and 301. It emits `DETALLE` and `RESUMEN` rows in a
+single CSV. Parameter formulas read their date mode, debit/credit mode, account
+filters, and subjournal filters from `CTLQFC.csv` and `CTLQFD.csv`. Pass a
+matching draft pair to use a staged formula when it contains the selected
+period and casilla:
+
+```sh
+contable cttri01 cttri07 202503 317 CTLQFC.csv CTLQFD.csv CTCOMD.csv \
+  CTLQFC-draft.csv CTLQFD-draft.csv > CTTRI07-317-draft.csv
+```
+
+When casilla 301 has no formula, the command lists current-month movements on
+accounts starting with `7` and emits an absolute rounded `TOTAL`. The `TOTAL`
+row for parameter formulas is zero in the recovered screen code. Exercise-year
+mapping, SQL ordering, amount-side behavior, and comparison with populated
+legacy results remain unverified.
+
+## Edit CTTRI08 rental parameters
+
+CTTRI08 edits the rate or value on an existing Table LI row. List the two
+parameter groups, then save one value at a time by its displayed ID or key:
+
+```sh
+contable cttri01 cttri08 regimenes listar CTTABL.csv > CTTRI08-regimes.csv
+contable cttri01 cttri08 otros listar CTTABL.csv > CTTRI08-other.csv
+contable cttri01 cttri08 regimenes guardar ID TASA CTTABL.csv \
+  > CTTABL-next.csv
+contable cttri01 cttri08 otros guardar TCLAVE VALOR CTTABL-next.csv \
+  > CTTABL-final.csv
+```
+
+Replace `ID` or `TCLAVE` with a key from the corresponding list, and replace
+`TASA` or `VALOR` with the new value.
+The regime list uses IDs from the `R`-prefixed Table LI keys. The other list
+uses the full Table LI key. Each save requires an existing active key and a
+nonempty value of at most 30 characters. It keeps the first 30 description
+characters after trimming it, pads that text back to 30 characters, writes the
+new value after it, and preserves every other CTTABL column and row. The form
+does not add or delete parameters or update audit fields. Import the resulting
+CSV through the deployment's SQL data workflow;
+these commands do not connect to SQL Server. The accepted value formats and
+exact SQL result parity remain unverified.
+
+## Save the CTTRI01 company regime
+
+After a successful monthly liquidation save, CONCAR stores the selected
+one- or two-character regime in `CTCIAS.CT_REGSUN`. Stage the same company
+setting in a CSV copy with:
+
+```sh
+contable cttri01 regimen guardar CODCIA REGIMEN CTTABL.csv CTCIAS.csv \
+  > CTCIAS-next.csv
+```
+
+`REGIMEN` must match one of the `Rxx` values in Table LI. The command changes
+only the selected company's `CT_REGSUN` value and preserves its other columns
+and rows. If the exported `CTCIAS.csv` predates this field, the output adds
+`CT_REGSUN` with blank values for other companies, matching the legacy schema
+migration default. Import the resulting CSV through the deployment's SQL data
+workflow; this command does not connect to SQL Server.
 
 ## Emit the CTBALC01 balance consultation
 
@@ -10199,16 +10953,21 @@ account totals, and the grand total; Typst renders the same workpaper.
 
 ```sh
 contable ctbalc01 journal.csv accounts.csv 2025-03 MN > ctbalc01.csv
+contable ctbalc01 journal.csv accounts.csv 2025-03 MN \
+  --incluir-movimientos --balances CTBALH.csv > ctbalc01-movements.csv
 typst compile --input data=ctbalc01.csv \
   reports/ctbalc01.typ ctbalc01.pdf
 ```
 
-Add `--incluir-movimientos` to enable the legacy checkbox. The port groups
-journal details by account and primary annex for the recovered zero-balance
-selection, then aggregates those values by account. Opening balances use rows
-from earlier months in the selected calendar year. SQL monthly accumulator
-carry-forward, fiscal-year boundaries, interactive double-click detail, and
-exact visual parity remain unverified.
+Add `--incluir-movimientos` to enable the legacy checkbox. Without `--balances`,
+the command reconstructs balances from journal rows and groups details by
+account and primary annex for the zero-balance selection. With `--balances`, it
+reads the exported SQL `CTBALH.csv`; rows before the selected month carry forward
+their net debit and credit, and a nonzero `BMNSALI` or `BUSSALI` resets that
+currency's opening balance. The selected month's debit and credit come from
+`BMNDEBE`/`BMNHABER` or `BUSDEBE`/`BUSHABER`. The accumulator input requires
+`--incluir-movimientos`. Fiscal-period mapping, interactive double-click detail,
+comparison with populated SQL results, and exact visual parity remain open.
 
 ## Emit the CTBALA07 sums-and-balances report
 
@@ -10222,13 +10981,20 @@ columns follow the recovered report shape.
 ```sh
 contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN mensual > ctbala07.csv
 contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN acumulado > ctbala07-acumulado.csv
+contable ctbala07 - accounts.csv - 2025-03 MN mensual \
+  --balances CTBALH.csv --tables CTTABL.csv > ctbala07-sql.csv
 typst compile --input data=ctbala07.csv reports/ctbala07.typ ctbala07.pdf
 ```
 
 Add `--incluir-cuentas-orden` to retain order accounts. The report reconstructs
-amounts from finalized journal rows and replaces the legacy Excel output with
-CSV and Typst. SQL `CTBALH` carry-forward, exercise boundaries, exact date and
-classification mappings, and printed layout remain unverified.
+amounts from finalized journal rows by default and replaces the legacy Excel
+output with CSV and Typst. With `--balances` and `--tables`, it reads `CTBALH`
+movement accumulators and the `TCOD=CG` include/exclude account prefixes from
+`CTTABL`; monthly mode sums earlier period net movement and selected-month
+debit/credit, while accumulated mode sums both through the selected period.
+`JOURNAL` and `STATES` may be `-` in this mode. Fiscal-period mapping, synthetic
+result rows, title-account presentation, exact date and classification rules,
+and printed layout remain open.
 
 ## Emit the CTMAYO02 Libro Mayor
 
@@ -10713,31 +11479,56 @@ The command requires a directory and writes a CSV with `product`, `version`,
 and `dataset_directory` rows. The version comes from the Cargo package
 metadata.
 
-## Query SUNAT for an electronic invoice
+## Configure SUNAT credentials and query an electronic invoice
 
-Validate the environment-configured REST API credentials without sending an
-invoice query:
-
-```sh
-contable ctprxm validar > sunat-credentials.csv
-```
-
-The command requires `CONTAB_SUNAT_CLIENT_ID` and
-`CONTAB_SUNAT_CLIENT_SECRET`. It uses the same optional API and token base URL
-variables as the REST query, validates both HTTPS endpoints, requests a
-short-lived OAuth token, and emits an authorization status without writing the
-token. It does not save credentials. The legacy CTSEGS SOL username/password,
-settings persistence, audit fields, and exact token-helper request remain
-unported or unverified.
-
-Set the SUNAT API credentials in the environment, then query one electronic
-invoice:
+Create or update the CTSEGS CONSUT settings row and validate its OAuth
+credentials without sending an invoice query:
 
 ```sh
+contable ctprxm plantilla > ctprxm-settings.csv
+export CONTAB_SUNAT_SOL_USER=sol-user
+read -rsp 'SUNAT SOL password: ' CONTAB_SUNAT_SOL_PASSWORD
+printf '\n'
+export CONTAB_SUNAT_SOL_PASSWORD
 export CONTAB_SUNAT_CLIENT_ID=client-id
 read -rsp 'SUNAT client secret: ' CONTAB_SUNAT_CLIENT_SECRET
-export CONTAB_SUNAT_CLIENT_SECRET
 printf '\n'
+export CONTAB_SUNAT_CLIENT_SECRET
+contable ctprxm guardar ctprxm-settings.csv ctprxm-settings-next.csv \
+  20100066603 CONTAB_SUNAT_SOL_USER CONTAB_SUNAT_SOL_PASSWORD \
+  CONTAB_SUNAT_CLIENT_ID CONTAB_SUNAT_CLIENT_SECRET - - DUBU
+contable ctprxm validar ctprxm-settings-next.csv 20100066603 \
+  > sunat-credentials.csv
+export CONTAB_SUNAT_SETTINGS_CSV=ctprxm-settings-next.csv
+export CONTAB_SUNAT_RUC=20100066603
+```
+
+`plantilla` writes the CTSEGS columns. `guardar` reads the credential columns
+as environment-variable names, checks the SOL values, validates OAuth, and
+writes or updates the CONSUT row in a new CSV. It keeps secret values out of
+CSV and preserves other rows. Rows use service code and company RUC as their
+key. `listar` displays the saved references and audit fields. `validar
+SETTINGS.csv RUC` reads the CONSUT row, requests a short-lived OAuth token,
+and emits an authorization status without writing the token. The older
+`ctprxm validar` command continues to validate environment-configured
+credentials. Pass `-` for either URL to store SUNAT's default endpoint.
+
+Select the saved settings for REST and SOAP requests with
+`CONTAB_SUNAT_SETTINGS_CSV`. Set `CONTAB_SUNAT_RUC` to the configured company
+for REST requests, and `CONTAB_SUNAT_SOAP_RUC` for SOAP requests. The existing
+REST and SOAP environment variables remain available when no settings CSV is
+selected. Blank API and token URLs use SUNAT's default endpoints. CTSEGS
+field mapping and environment-reference storage are implemented; exact
+legacy audit date formatting, helper request behavior, and populated SQL
+result parity remain unverified.
+
+`CONTAB_SUNAT_RUC` selects the company credentials. The RUC argument to
+`sunat cpe consultar` still identifies the invoice issuer.
+
+After selecting the saved settings or exporting the REST credentials, query
+one electronic invoice:
+
+```sh
 contable sunat cpe consultar 20100066603 01 F001 749 29/06/2018 236.00 \
   > cpe-result.csv
 ```

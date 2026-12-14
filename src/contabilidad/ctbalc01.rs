@@ -81,15 +81,26 @@ pub fn emitir(
     month: &str,
     currency: &str,
     include_movements: bool,
+    balances: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(month, currency)?;
-    let journal_data = fs::read(journal)?;
     let account_data = fs::read(accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let account_names = plan_de_cuentas::load_active_account_names(&account_data)?;
-    let (all_accounts, annex_accounts) =
-        accumulate(&journal_data, month, currency, &account_settings)?;
+    let (all_accounts, annex_accounts) = if let Some(balances) = balances {
+        if !include_movements {
+            return Err("CTBALH input requires --incluir-movimientos".into());
+        }
+        let balance_data = fs::read(balances)?;
+        (
+            accumulate_balance_export(&balance_data, month, currency, &account_settings)?,
+            BTreeMap::new(),
+        )
+    } else {
+        let journal_data = fs::read(journal)?;
+        accumulate(&journal_data, month, currency, &account_settings)?
+    };
 
     let mut account_source = BTreeMap::<String, Balance>::new();
     if include_movements {
@@ -314,6 +325,107 @@ fn accumulate(
     }
 
     Ok((all_accounts, annex_accounts))
+}
+
+#[derive(Clone, Copy, Default)]
+struct MonthlyBalance {
+    opening_adjustment: i128,
+    debit: i128,
+    credit: i128,
+}
+
+fn accumulate_balance_export(
+    data: &[u8],
+    month: &str,
+    currency: &str,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<BTreeMap<String, Balance>, Box<dyn Error>> {
+    let selected_period = month.replace('-', "");
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "BCUENTA")?;
+    let period = column(&headers, "BFECPRO2")?;
+    let mn_opening = column(&headers, "BMNSALI")?;
+    let mn_debit = column(&headers, "BMNDEBE")?;
+    let mn_credit = column(&headers, "BMNHABER")?;
+    let us_opening = column(&headers, "BUSSALI")?;
+    let us_debit = column(&headers, "BUSDEBE")?;
+    let us_credit = column(&headers, "BUSHABER")?;
+    let (opening, debit, credit) = match currency {
+        "MN" => (mn_opening, mn_debit, mn_credit),
+        "US" => (us_opening, us_debit, us_credit),
+        _ => unreachable!(),
+    };
+    let mut monthly = BTreeMap::<(String, String), MonthlyBalance>::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("CTBALH row {row_number} has the wrong number of columns").into());
+        }
+        let account_code = row[account].trim();
+        if account_code.is_empty() {
+            return Err(format!("CTBALH row {row_number} has an empty BCUENTA").into());
+        }
+        let period_value = row[period].trim();
+        if period_value.len() != 6
+            || !period_value.bytes().all(|byte| byte.is_ascii_digit())
+            || !comprobantes::valid_date(&format!(
+                "{}-{}-01",
+                &period_value[..4],
+                &period_value[4..]
+            ))
+        {
+            return Err(format!("CTBALH row {row_number} has invalid BFECPRO2").into());
+        }
+        if period_value > selected_period.as_str() {
+            continue;
+        }
+        let Some(settings) = accounts.get(account_code) else {
+            continue;
+        };
+        if !matches!(settings.kind.as_str(), "A" | "P") {
+            continue;
+        }
+        let amount =
+            |index| cents(&row[index]).map_err(|error| format!("CTBALH row {row_number}: {error}"));
+        let key = (account_code.to_owned(), period_value.to_owned());
+        if monthly.contains_key(&key) {
+            return Err(format!(
+                "CTBALH has duplicate account-period rows for {} {}",
+                key.0, key.1
+            )
+            .into());
+        }
+        monthly.insert(
+            key,
+            MonthlyBalance {
+                opening_adjustment: amount(opening)?,
+                debit: amount(debit)?,
+                credit: amount(credit)?,
+            },
+        );
+    }
+
+    let mut balances = BTreeMap::<String, Balance>::new();
+    for ((account_code, period), monthly_balance) in monthly {
+        let balance = balances.entry(account_code).or_default();
+        if monthly_balance.opening_adjustment != 0 {
+            balance.opening = monthly_balance.opening_adjustment;
+        }
+        if period == selected_period {
+            balance.debit = monthly_balance.debit;
+            balance.credit = monthly_balance.credit;
+        } else {
+            balance.opening = balance
+                .opening
+                .checked_add(monthly_balance.debit)
+                .and_then(|value| value.checked_sub(monthly_balance.credit))
+                .ok_or("CTBALC01 CTBALH opening balance overflow")?;
+        }
+    }
+    Ok(balances)
 }
 
 fn amount_for_currency(

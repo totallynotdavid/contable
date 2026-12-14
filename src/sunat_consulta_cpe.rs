@@ -5,8 +5,10 @@ use reqwest::{Url, blocking::Client};
 use serde::{Deserialize, Serialize};
 use time::{Date, format_description};
 
-const DEFAULT_API_BASE: &str = "https://api.sunat.gob.pe/v1/contribuyente/contribuyentes";
-const DEFAULT_TOKEN_BASE: &str = "https://api-seguridad.sunat.gob.pe/v1/clientesextranet";
+pub(crate) const DEFAULT_API_BASE: &str =
+    "https://api.sunat.gob.pe/v1/contribuyente/contribuyentes";
+pub(crate) const DEFAULT_TOKEN_BASE: &str =
+    "https://api-seguridad.sunat.gob.pe/v1/clientesextranet";
 const DEFAULT_SOAP_URL: &str =
     "https://e-factura.sunat.gob.pe/ol-it-wsconsvalidcpe/billValidService";
 const SUNAT_SCOPE: &str = "https://api.sunat.gob.pe/v1/contribuyente/contribuyentes";
@@ -63,6 +65,38 @@ impl ApiSettings {
         })
     }
 
+    fn for_current_company() -> Result<Self, Box<dyn Error>> {
+        let company_ruc = match env::var("CONTAB_SUNAT_RUC") {
+            Ok(ruc) => ruc,
+            Err(_) if env::var_os("CONTAB_SUNAT_SETTINGS_CSV").is_none() => {
+                return Self::from_env();
+            }
+            Err(_) => {
+                return Err("set CONTAB_SUNAT_RUC to select the company SUNAT settings".into());
+            }
+        };
+        let settings =
+            crate::contabilidad::ctprxm::service_from_environment("CONSUT", &company_ruc)?
+                .ok_or("CONTAB_SUNAT_SETTINGS_CSV is not configured")?;
+        let client_id = crate::contabilidad::ctprxm::required_env_value(&settings.client_id_env)?;
+        let client_secret =
+            crate::contabilidad::ctprxm::required_env_value(&settings.client_secret_env)?;
+        Ok(Self {
+            client_id,
+            client_secret,
+            api_base: if settings.api_url.is_empty() {
+                DEFAULT_API_BASE.to_owned()
+            } else {
+                settings.api_url
+            },
+            token_base: if settings.token_url.is_empty() {
+                DEFAULT_TOKEN_BASE.to_owned()
+            } else {
+                settings.token_url
+            },
+        })
+    }
+
     fn token_url(&self) -> Result<Url, Box<dyn Error>> {
         endpoint(&self.token_base, &[&self.client_id, "oauth2", "token"])
     }
@@ -113,7 +147,7 @@ pub fn consultar(
     let monto = monto.trim();
     validate_request(ruc, tipo, serie, numero, fecha, monto)?;
 
-    let settings = ApiSettings::from_env()?;
+    let settings = ApiSettings::for_current_company()?;
     let token_url = settings.token_url()?;
     let query_url = endpoint(&settings.api_base, &[ruc, "validarcomprobante"])?;
     let client = Client::builder().timeout(TIMEOUT).build()?;
@@ -146,6 +180,26 @@ pub fn consultar(
 
 pub fn validar_credenciales_api(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let settings = ApiSettings::from_env()?;
+    validar_settings(&settings, &mut out)
+}
+
+pub(crate) fn validar_credenciales_api_con(
+    client_id: &str,
+    client_secret: &str,
+    api_base: Option<&str>,
+    token_base: Option<&str>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let settings = ApiSettings {
+        client_id: client_id.to_owned(),
+        client_secret: client_secret.to_owned(),
+        api_base: api_base.unwrap_or(DEFAULT_API_BASE).to_owned(),
+        token_base: token_base.unwrap_or(DEFAULT_TOKEN_BASE).to_owned(),
+    };
+    validar_settings(&settings, &mut out)
+}
+
+fn validar_settings(settings: &ApiSettings, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
     settings.api_base_url()?;
     let client = Client::builder().timeout(TIMEOUT).build()?;
     request_access_token(
@@ -155,7 +209,7 @@ pub fn validar_credenciales_api(mut out: impl Write) -> Result<(), Box<dyn Error
         settings.token_url()?,
     )?;
 
-    let mut writer = csv::Writer::from_writer(&mut out);
+    let mut writer = csv::Writer::from_writer(out);
     writer.write_record(["check", "status", "parity_status", "message"])?;
     writer.write_record([
         "sunat_api_credentials",
@@ -215,12 +269,23 @@ pub fn consultar_soap(
         return Err("recipient document type and number are required".into());
     }
 
-    let username = required_env("CONTAB_SUNAT_SOAP_USERNAME")?;
-    let password = required_env("CONTAB_SUNAT_SOAP_PASSWORD")?;
     let soap_ruc = required_env("CONTAB_SUNAT_SOAP_RUC")?;
     if soap_ruc.len() != 11 || !soap_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("CONTAB_SUNAT_SOAP_RUC must contain 11 digits".into());
     }
+    let (username, password) = if env::var_os("CONTAB_SUNAT_SETTINGS_CSV").is_some() {
+        let settings = crate::contabilidad::ctprxm::service_from_environment("CONAPI", &soap_ruc)?
+            .ok_or("CONTAB_SUNAT_SETTINGS_CSV is not configured")?;
+        (
+            crate::contabilidad::ctprxm::required_env_value(&settings.sol_username_env)?,
+            crate::contabilidad::ctprxm::required_env_value(&settings.sol_password_env)?,
+        )
+    } else {
+        (
+            required_env("CONTAB_SUNAT_SOAP_USERNAME")?,
+            required_env("CONTAB_SUNAT_SOAP_PASSWORD")?,
+        )
+    };
     let soap_username = format!("{soap_ruc}{username}");
     let service = env::var("CONTAB_SUNAT_SOAP_URL").unwrap_or_else(|_| DEFAULT_SOAP_URL.to_owned());
     let service_url = endpoint(&service, &[])?;

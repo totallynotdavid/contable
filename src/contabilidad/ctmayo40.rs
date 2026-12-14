@@ -165,6 +165,7 @@ pub fn emitir(
     subjournals: &Path,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    balance_accumulators: Option<&Path>,
     period_start: &str,
     period_end: &str,
     account_start: &str,
@@ -188,6 +189,9 @@ pub fn emitir(
     if !matches!(glosa, "principal" | "movimientos") {
         return Err("glosa must be principal or movimientos".into());
     }
+    if balance_accumulators.is_some() && start.month == 1 {
+        return Err("CTBALH accumulators apply only when the range starts after January".into());
+    }
 
     let journal_data = fs::read(journal)?;
     let account_data = fs::read(accounts)?;
@@ -195,6 +199,18 @@ pub fn emitir(
     let center_data = fs::read(cost_centers)?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let account_names = plan_de_cuentas::load_active_account_names(&account_data)?;
+    let selection = Selection {
+        start,
+        end,
+        account_start,
+        account_end,
+        glosa,
+    };
+    let opening_balances = balance_accumulators
+        .map(fs::read)
+        .transpose()?
+        .map(|data| load_opening_balances(&data, selection, &account_names))
+        .transpose()?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     for code in [account_start, account_end] {
         let account = account_settings
@@ -221,14 +237,13 @@ pub fn emitir(
         annex_names: annex_names.as_ref(),
         document_names: document_names.as_ref(),
     };
-    let selection = Selection {
-        start,
-        end,
-        account_start,
-        account_end,
-        glosa,
-    };
-    let mut movements = select_movements(&journal_data, &states, &catalogs, selection)?;
+    let mut movements = select_movements(
+        &journal_data,
+        &states,
+        &catalogs,
+        selection,
+        opening_balances.is_some(),
+    )?;
     movements.sort_by(|left, right| {
         (
             &left.account,
@@ -245,7 +260,13 @@ pub fn emitir(
                 right.source_row,
             ))
     });
-    write_workpaper(&movements, selection, out)
+    write_workpaper(
+        &movements,
+        selection,
+        opening_balances.as_ref(),
+        &account_names,
+        out,
+    )
 }
 
 fn parse_period(value: &str) -> Result<Period, Box<dyn Error>> {
@@ -310,6 +331,7 @@ fn select_movements(
     states: &BTreeMap<(String, String), State>,
     catalogs: &Catalogs<'_>,
     selection: Selection<'_>,
+    use_balance_accumulators: bool,
 ) -> Result<Vec<Movement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -330,8 +352,6 @@ fn select_movements(
     let document_date = optional_column(&headers, "document_date")?;
     let due_date = optional_column(&headers, "due_date")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let start_month = format!("{:02}", selection.start.month);
-    let end_month = format!("{:02}", selection.end.month);
     let mut vouchers = BTreeMap::<(String, String), Vec<(usize, csv::StringRecord)>>::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -368,8 +388,7 @@ fn select_movements(
                 subjournal,
                 account,
                 selection,
-                &start_month,
-                &end_month,
+                use_balance_accumulators,
             )
         }) {
             continue;
@@ -422,12 +441,12 @@ fn select_movements(
                 .and_then(|catalog| catalog.get(&(annex_kind.to_owned(), annex_code.to_owned())));
             let doc_code = value_at(&row, document_type).trim();
             let month = row[date][5..7].parse::<u32>()?;
-            let in_period = month >= selection.start.month && month <= selection.end.month;
-            let is_opening = selection.start.month > 1 && month < selection.start.month;
-            if !in_period && !is_opening {
-                continue;
-            }
-            if in_period && selection.start.month > 1 && row[subjournal].trim() == "00" {
+            if !selected_month_or_opening(
+                month,
+                row[subjournal].trim(),
+                selection,
+                use_balance_accumulators,
+            ) {
                 continue;
             }
             let description = match selection.glosa {
@@ -479,23 +498,103 @@ fn selected_row(
     subjournal: usize,
     account: usize,
     selection: Selection<'_>,
-    start_month: &str,
-    end_month: &str,
+    use_balance_accumulators: bool,
 ) -> bool {
     let account_code = row[account].trim();
     if account_code < selection.account_start || account_code > selection.account_end {
         return false;
     }
-    let month = &row[date][5..7];
-    let in_period = month >= start_month && month <= end_month;
-    let is_opening = selection.start.month > 1 && month < start_month;
-    (in_period || is_opening)
-        && !(in_period && selection.start.month > 1 && row[subjournal].trim() == "00")
+    let Ok(month) = row[date][5..7].parse::<u32>() else {
+        return false;
+    };
+    selected_month_or_opening(
+        month,
+        row[subjournal].trim(),
+        selection,
+        use_balance_accumulators,
+    )
+}
+
+fn selected_month_or_opening(
+    month: u32,
+    subjournal: &str,
+    selection: Selection<'_>,
+    use_balance_accumulators: bool,
+) -> bool {
+    let in_period = month >= selection.start.month && month <= selection.end.month;
+    let is_opening = if use_balance_accumulators {
+        selection.start.month > 1 && month == 1 && matches!(subjournal, "00" | "0000")
+    } else {
+        selection.start.month > 1 && month < selection.start.month
+    };
+    (in_period || is_opening) && !(in_period && selection.start.month > 1 && subjournal == "00")
+}
+
+fn load_opening_balances(
+    data: &[u8],
+    selection: Selection<'_>,
+    account_names: &HashMap<String, String>,
+) -> Result<BTreeMap<String, Totals>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "BCUENTA")?;
+    let period = column(&headers, "BFECPRO2")?;
+    let mn_debit = column(&headers, "BMNDEBE")?;
+    let mn_credit = column(&headers, "BMNHABER")?;
+    let us_debit = column(&headers, "BUSDEBE")?;
+    let us_credit = column(&headers, "BUSHABER")?;
+    let cutoff = format!(
+        "{:04}{:02}",
+        selection.start.year,
+        selection.start.month - 1
+    );
+    let mut totals = BTreeMap::<String, Totals>::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("CTBALH row {row_number} has the wrong number of fields").into());
+        }
+        let account_code = row[account].trim();
+        if account_code < selection.account_start || account_code > selection.account_end {
+            continue;
+        }
+        let period_value = row[period].trim();
+        if period_value.len() != 6 || !period_value.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(format!("CTBALH row {row_number} has invalid BFECPRO2").into());
+        }
+        let month = period_value[4..6]
+            .parse::<u32>()
+            .map_err(|_| format!("CTBALH row {row_number} has invalid BFECPRO2"))?;
+        if !(1..=12).contains(&month) {
+            return Err(format!("CTBALH row {row_number} has invalid BFECPRO2").into());
+        }
+        if period_value > cutoff.as_str() {
+            continue;
+        }
+        let mn_debit =
+            cents(&row[mn_debit]).map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let mn_credit =
+            cents(&row[mn_credit]).map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let us_debit =
+            cents(&row[us_debit]).map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let us_credit =
+            cents(&row[us_credit]).map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        if !account_names.contains_key(account_code) {
+            continue;
+        }
+        let account_totals = totals.entry(account_code.to_owned()).or_default();
+        account_totals.mn.add(mn_debit, mn_credit)?;
+        account_totals.us.add(us_debit, us_credit)?;
+    }
+    Ok(totals)
 }
 
 fn write_workpaper(
     movements: &[Movement],
     selection: Selection<'_>,
+    opening_balances: Option<&BTreeMap<String, Totals>>,
+    account_names: &HashMap<String, String>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(Vec::new());
@@ -513,28 +612,61 @@ fn write_workpaper(
     let start_key = format!("{:04}-{:02}", selection.start.year, selection.start.month);
     let mut grouped = BTreeMap::<String, Vec<&Movement>>::new();
     for movement in movements {
+        if opening_balances.is_some() && &movement.date[..7] < start_key.as_str() {
+            continue;
+        }
         grouped
             .entry(movement.account.clone())
             .or_default()
             .push(movement);
     }
-    let mut general = Totals::default();
-    for (account, account_movements) in grouped {
-        let account_name = &account_movements[0].account_name;
-        if account_movements
-            .iter()
-            .any(|movement| movement.account_name != *account_name)
-        {
-            return Err(format!("account {account} has conflicting names").into());
-        }
-        let mut opening = Totals::default();
-        let mut has_opening = false;
-        for movement in account_movements
+    let mut opening_vouchers = BTreeMap::<String, Totals>::new();
+    if opening_balances.is_some() {
+        for movement in movements
             .iter()
             .filter(|movement| &movement.date[..7] < start_key.as_str())
         {
-            opening.add_movement(&movement.currency, movement.debit, movement.credit)?;
-            has_opening = true;
+            let totals = opening_vouchers
+                .entry(movement.account.clone())
+                .or_default();
+            totals.add_movement(&movement.currency, movement.debit, movement.credit)?;
+        }
+        if let Some(opening_balances) = opening_balances {
+            for account in opening_balances.keys() {
+                grouped.entry(account.clone()).or_default();
+            }
+        }
+    }
+    let mut general = Totals::default();
+    for (account, account_movements) in grouped {
+        let account_name = account_movements
+            .first()
+            .map(|movement| movement.account_name.clone())
+            .or_else(|| account_names.get(&account).cloned())
+            .ok_or_else(|| format!("unknown account {account}"))?;
+        if account_movements
+            .iter()
+            .any(|movement| movement.account_name != account_name)
+        {
+            return Err(format!("account {account} has conflicting names").into());
+        }
+        let mut opening = opening_balances
+            .and_then(|balances| balances.get(&account).copied())
+            .unwrap_or_default();
+        let mut has_opening =
+            opening_balances.is_some_and(|balances| balances.contains_key(&account));
+        if has_opening {
+            if let Some(initial) = opening_vouchers.get(&account) {
+                opening.add_totals(*initial)?;
+            }
+        } else if opening_balances.is_none() {
+            for movement in account_movements
+                .iter()
+                .filter(|movement| &movement.date[..7] < start_key.as_str())
+            {
+                opening.add_movement(&movement.currency, movement.debit, movement.credit)?;
+                has_opening = true;
+            }
         }
         let mut totals = opening;
         let mut balances = BTreeMap::from([
@@ -542,14 +674,27 @@ fn write_workpaper(
             ("US".to_owned(), opening.us.balance),
         ]);
         if has_opening {
-            writer.write_record(summary_row(
+            let memo = if opening_balances.is_some() {
+                "Saldo inicial de CTBALH y subdiario 00"
+            } else {
+                "Saldo inicial derivado de movimientos finalizados del ejercicio"
+            };
+            let mut row = summary_row(
                 "opening_balance",
                 &account,
-                account_name,
-                "Saldo inicial derivado de movimientos finalizados del ejercicio",
+                &account_name,
+                memo,
                 selection,
                 opening,
-            ))?;
+            );
+            if opening_balances.is_some() {
+                row[11] = format!(
+                    "{:04}-{:02}-01",
+                    selection.start.year, selection.start.month
+                );
+                row[33] = "CTBALH+CTCOMD".to_owned();
+            }
+            writer.write_record(row)?;
         }
         for movement in account_movements
             .iter()
@@ -590,7 +735,7 @@ fn write_workpaper(
         writer.write_record(summary_row(
             "account_total",
             &account,
-            account_name,
+            &account_name,
             "",
             selection,
             totals,

@@ -146,25 +146,41 @@ pub fn emitir(
     currency: &str,
     mode: Mode,
     include_order_accounts: bool,
+    balances: Option<&Path>,
+    general_tables: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(month, currency)?;
     let account_data = fs::read(accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let account_names = plan_de_cuentas::load_active_account_names(&account_data)?;
-    let finalized = load_finalized_vouchers(&fs::read(states)?)?;
-    let activity = collect_activity(
-        &fs::read(journal)?,
-        month,
-        currency,
-        mode,
-        include_order_accounts,
-        &finalized,
-        &account_settings,
-    )?;
+    let activity = match (balances, general_tables) {
+        (Some(balances), Some(general_tables)) => collect_balance_activity(
+            &fs::read(balances)?,
+            &fs::read(general_tables)?,
+            month,
+            currency,
+            mode,
+            include_order_accounts,
+            &account_settings,
+        )?,
+        (None, None) => {
+            let finalized = load_finalized_vouchers(&fs::read(states)?)?;
+            collect_activity(
+                &fs::read(journal)?,
+                month,
+                currency,
+                mode,
+                include_order_accounts,
+                &finalized,
+                &account_settings,
+            )?
+        }
+        _ => return Err("CTBALH input requires both --balances and --tables".into()),
+    };
     let rows = make_account_rows(activity, &account_settings, &account_names)?;
     if rows.is_empty() {
-        return Err("no finalized account movements match the CTBALA07 selection".into());
+        return Err("no account movements match the CTBALA07 selection".into());
     }
     let summaries = summarize(&rows)?;
     write_workpaper(
@@ -356,6 +372,157 @@ fn collect_activity(
     }
 
     Ok(activity)
+}
+
+fn collect_balance_activity(
+    balance_data: &[u8],
+    general_table_data: &[u8],
+    month: &str,
+    currency: &str,
+    mode: Mode,
+    include_order_accounts: bool,
+    accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+) -> Result<BTreeMap<String, Activity>, Box<dyn Error>> {
+    let prefixes = load_balance_prefixes(general_table_data)?;
+    let selected_period = month.replace('-', "");
+    let mut reader = csv::Reader::from_reader(balance_data);
+    let headers = reader.headers()?.clone();
+    let account = column(&headers, "BCUENTA")?;
+    let period = column(&headers, "BFECPRO2")?;
+    let (debit, credit) = match currency {
+        "MN" => (column(&headers, "BMNDEBE")?, column(&headers, "BMNHABER")?),
+        "US" => (column(&headers, "BUSDEBE")?, column(&headers, "BUSHABER")?),
+        _ => unreachable!(),
+    };
+    let mut activity = BTreeMap::<String, Activity>::new();
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("CTBALH row {row_number} has the wrong number of columns").into());
+        }
+        let account_code = row[account].trim();
+        let period_value = row[period].trim();
+        if period_value.len() != 6
+            || !period_value.bytes().all(|byte| byte.is_ascii_digit())
+            || !comprobantes::valid_date(&format!(
+                "{}-{}-01",
+                &period_value[..4],
+                &period_value[4..]
+            ))
+        {
+            return Err(format!("CTBALH row {row_number} has invalid BFECPRO2").into());
+        }
+        if period_value > selected_period.as_str() {
+            continue;
+        }
+        if !prefixes.includes(account_code) {
+            continue;
+        }
+        let Some(settings) = accounts.get(account_code) else {
+            continue;
+        };
+        if settings.kind == "X" {
+            continue;
+        }
+        if !include_order_accounts && settings.kind == "O" {
+            continue;
+        }
+        let debit_value =
+            cents(&row[debit]).map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let credit_value =
+            cents(&row[credit]).map_err(|error| format!("CTBALH row {row_number}: {error}"))?;
+        let entry = activity.entry(account_code.to_owned()).or_default();
+        match mode {
+            Mode::Mensual if period_value < selected_period.as_str() => {
+                entry.opening = entry
+                    .opening
+                    .checked_add(debit_value)
+                    .and_then(|value| value.checked_sub(credit_value))
+                    .ok_or("opening balance overflow")?;
+            }
+            Mode::Mensual => {
+                entry.debit = entry
+                    .debit
+                    .checked_add(debit_value)
+                    .ok_or("debit total overflow")?;
+                entry.credit = entry
+                    .credit
+                    .checked_add(credit_value)
+                    .ok_or("credit total overflow")?;
+            }
+            Mode::Acumulado => {
+                entry.debit = entry
+                    .debit
+                    .checked_add(debit_value)
+                    .ok_or("debit total overflow")?;
+                entry.credit = entry
+                    .credit
+                    .checked_add(credit_value)
+                    .ok_or("credit total overflow")?;
+            }
+        }
+    }
+    activity.retain(|_, amounts| amounts.opening != 0 || amounts.debit != 0 || amounts.credit != 0);
+    Ok(activity)
+}
+
+struct BalancePrefixes {
+    include: Vec<String>,
+    exclude: Vec<String>,
+}
+
+impl BalancePrefixes {
+    fn includes(&self, account: &str) -> bool {
+        self.include
+            .iter()
+            .any(|prefix| account.starts_with(prefix))
+            && !self
+                .exclude
+                .iter()
+                .any(|prefix| account.starts_with(prefix))
+    }
+}
+
+fn load_balance_prefixes(data: &[u8]) -> Result<BalancePrefixes, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let table = column(&headers, "TCOD")?;
+    let code = column(&headers, "TCLAVE")?;
+    let description = column(&headers, "TDESCRI")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut prefixes = BalancePrefixes {
+        include: Vec::new(),
+        exclude: Vec::new(),
+    };
+
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("CTTABL row {row_number} has the wrong number of columns").into());
+        }
+        if let Some(deleted_column) = deleted_column
+            && deleted(&row[deleted_column])
+                .map_err(|error| format!("CTTABL row {row_number}: {error}"))?
+        {
+            continue;
+        }
+        if row[table].trim() != "CG" {
+            continue;
+        }
+        let prefix = row[description].trim().to_owned();
+        if row[code].trim_end().starts_with('I') {
+            prefixes.include.push(prefix);
+        } else {
+            prefixes.exclude.push(prefix);
+        }
+    }
+    if prefixes.include.is_empty() {
+        return Err("CTTABL Table CG must include at least one I-prefixed account rule".into());
+    }
+    Ok(prefixes)
 }
 
 fn amount_for_currency(

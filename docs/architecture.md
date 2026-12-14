@@ -35,17 +35,28 @@ output.
 5.2 under their legacy menu names. Both route voucher-entry and maintenance
 operations to the shared journal and voucher-state implementation in
 `comprobantes.rs`. CTMOVI01 also routes `convertir` to the whole-voucher
-converter; CTMOVI03 routes `convertir-detalle` to the per-detail converter.
-The shared entry path keeps one journal schema and one set of balance rules.
-Conversion arithmetic and legacy parity remain partial.
+converter; CTMOVI03 routes `convertir-detalle` to the per-detail converter
+and exports selected XML/PDF attachments from a normalized SQL result through
+[`ctmovi03/exportar_adjuntos.rs`](../src/contabilidad/ctmovi03/exportar_adjuntos.rs).
+The exporter decodes the attachment bytes from hex CSV, derives document
+filenames from Table 06, and writes a manifest with the files to a new output
+directory. It does not query SQL Server. The shared entry path keeps one
+journal schema and one set of balance rules. Conversion arithmetic,
+attachment filters, and legacy parity remain partial.
 
 [ctmovi02.rs](../src/contabilidad/ctmovi02.rs) owns the menu-mapped CTMOVI02
 voucher-status entry and delegates to the shared status and balance validation
-in `comprobantes.rs`. Its `detalle` command selects one voucher, validates its
-status, balance, and finalized hash through that shared path, then emits the
-stored journal rows with voucher metadata. Per-line conversion fields pass
-through when present. The CSV keeps journal order; legacy detail-grid ordering
-and field presentation remain unverified. The workflow is in
+in `comprobantes.rs`. Its `estado` command applies the SQL screen's all,
+pending, or finalized status selection. Its `documentos` command joins a
+normalized CPCARX CSV to show annex and document fields and apply the SQL
+document filters. An optional CPCARM catalog adds the first matching XML/PDF
+names and presence indicators. Its `adjuntos` commands list stored file paths,
+copy a PDF into the process directory, or remove one while writing an updated
+catalog. Its `detalle` command selects one voucher, validates its status,
+balance, and finalized hash through that shared path, then emits the stored
+journal rows with voucher metadata. Per-line conversion fields pass through
+when present. The CSV keeps journal order; legacy detail-grid ordering and
+field presentation remain unverified. The workflow is in
 [Voucher status and detail](workflows.md#list-voucher-status-and-details).
 
 [ctmovi90.rs](../src/contabilidad/ctmovi90.rs) maps the recovered CTMOVI90
@@ -135,10 +146,29 @@ owns statement headers, movements, queries, lists, and detail reports. Its
 statement registration, consultation, relation, printing, and movement-status
 correction entries to the shared implementation.
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs) imports a normalized
-bank CSV into that movement model after checking its bank account number,
-Table 15 document type and movement side. Excel template mapping,
-statement-header creation, CTESTC/CTESTD field mapping, and the legacy
-inconsistency workbook remain unported.
+bank CSV into that model after checking its bank account number, Table 15
+document type and movement side. It requires a document number for cheques and
+allows it to be blank for other types, matching the recovered SQL import rule.
+It creates the statement header and movement rows as separate CSV outputs,
+including the opening balance and source totals. When native cheque matching
+normalizes a full number to four digits, the movement CSV preserves the source
+number for the SQL projection. A field-to-header map accepts reordered bank
+CSV columns without Excel, optional 1-based character slices, and the recovered
+legacy text and number extraction rules. It applies the recovered absolute
+amount transform and preserves a mapped source running balance for review. Its
+validator reports all supported row issues to CSV for Typst output.
+`extraer-parametros` reads the fixed account and opening-balance cells from a
+selected C block in a normalized CTFESC CSV model. Detail-block mappings,
+conditional CTFESD rules, and formula-driven running-balance extraction remain
+partial.
+Its `proyectar-sql` command
+emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
+routine. The normalized inputs do not retain audit user/date values, so the
+command requires those explicitly. Native Excel parsing, conditional
+CTFESC/CTFESD rules, template-specific detail transformations, legacy
+source-balance display, complete physical CTESTC schema, runtime field
+encoding, populated SQL comparison, and exact legacy inconsistency report
+coordinates remain unported.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the
@@ -857,13 +887,21 @@ explicit exercise year, and preserves P/F status; F vouchers pass the native
 finalization checks and receive a native hash. It preserves raw CORIG, CFORM,
 CTIPCOM, and non-extorned CEXTOR values in `legacy_*` journal columns without
 assigning behavior to them. Extorned input records remain unsupported. The
-[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports the recovered
-mass-purchase columns as CSV and checks input shape, row count, voucher keys,
-dates, identifiers, and monetary totals. It does not yet derive or register the
-purchase posting lines. [ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports
-the recovered mass-sales columns and checks their row shape, voucher keys,
-dates, identifiers, amount totals, and conversion and reference fields. It does
-not yet expand a sales row into receivable, revenue, and tax journal lines. The
+[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports and validates the
+35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
+payable, tax, detracción, cost, and expense lines, then sends those lines
+through the shared CSV voucher importer. The importer validates periods and
+catalogs, writes new journal and state files, and finalizes the generated
+vouchers. Its optional CTDOCF sidecar stores modified-document references for
+purchase types 07 and 08 in the same output batch.
+[ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports and validates the 31
+recovered mass-sales columns, then maps Table 56 account settings and chart
+requirements into receivable, revenue, and tax detail rows. Its registration
+path sends those rows through the shared CSV voucher importer, which checks
+periods, catalogs, balances, and existing voucher keys before finalizing them.
+[ctdocf.rs](../src/contabilidad/comprobantes/ctdocf.rs) writes the CTDOCF
+sidecar for both imports. CTMOVI62 also handles zero-total Table 56 XANUL rows
+with the recovered receivable-detail and conversion rules. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and
@@ -1451,16 +1489,19 @@ column and renders through [ctcost41.typ](../reports/ctcost41.typ). The shared
 accounts used in the special area-cost reports.
 [tablas_generales.rs](../src/contabilidad/tablas_generales.rs) emits a selected
 catalog and lists, looks up, adds, modifies, or removes raw CTG rows while
-preserving source order and unknown fields. The raw-row commands do not apply
-table-specific defaults or validation. [tablas-generales.typ](../reports/tablas-generales.typ)
-renders the selected catalog as a readable PDF; print, screen, and text layout
-parity remain unverified. The sample menu names this workflow `CTTABL03`;
+preserving source order and unknown fields. Add and modify stamp `TDATE` and
+`THORA` from the local system clock when both columns exist. The CSV uses ISO
+dates and 24-hour times; locale-specific formatting, table-specific defaults,
+and validation remain outside the raw-row commands.
+[tablas-generales.typ](../reports/tablas-generales.typ) renders the selected
+catalog as a readable PDF; print, screen, and text layout parity remain
+unverified. The sample menu names this workflow `CTTABL03`;
 [cttabl03.rs](../src/contabilidad/cttabl03.rs) and its CLI alias use that name.
 [cttabl01.rs](../src/contabilidad/cttabl01.rs) exposes the recovered two-level
 general-table editor under its legacy module name. It uses Table 00 rows to
 validate selected table codes and delegates raw CSV maintenance to
-`tablas_generales.rs`; audit timestamps, SQL-specific defaults, and
-table-level validation remain partial.
+`tablas_generales.rs`; locale-specific timestamp formatting, SQL-specific
+defaults, and table-level validation remain partial.
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields.
@@ -1648,9 +1689,12 @@ legacy account accumulators, signs, and layout as unverified.
 
 [ctmayo40.rs](../src/contabilidad/ctmayo40.rs) emits the SQL distribution's
 cost-center ledger from finalized journal rows. It preserves MN and US
-movement totals, derives opening balances from earlier current-year entries,
-and carries available cost-center, annex, and document labels into the
-workpaper. [ctmayo40.typ](../reports/ctmayo40.typ) renders its report.
+movement totals, can sum the SQL `CTBALH` monthly accumulator export for opening
+balances, and adds finalized January opening vouchers from subjournals `00` and
+`0000`. Without an accumulator export, it derives opening balances from earlier
+current-year entries. It carries available cost-center, annex, and document
+labels into the workpaper. [ctmayo40.typ](../reports/ctmayo40.typ) renders its
+report.
 
 [ctmayo03.rs](../src/contabilidad/ctmayo03.rs) emits the section 7.5.4
 December movement by account and annex. It groups each selected account-annex
@@ -1876,8 +1920,12 @@ balance formula, or grouping; its
 analysis query to CSV and Typst. It preserves signed MN and US values, supports
 annex, cost-center, and income-type grouping, and applies the recovered date,
 account, annex, reference-annex, area, and income-format filters. The query
-does not filter voucher status; the workpaper carries status for review. Its
-SQL-to-CSV field mapping and printed grouping layout remain partial.
+joins journal details to voucher headers and accounts, with optional annex and
+general-table labels; it does not filter voucher status. Detail workpapers
+carry group and account headers, movement rows, and signed account, group, and
+grand totals. Summary workpapers carry group totals and a grand total. The
+workpaper includes voucher status for review. SQL collation, exact printed
+layout, and comparison with populated SQL results remain open.
 [cttri01.rs](../src/contabilidad/cttri01.rs) lists the SQL distribution's
 monthly tax periods, identifies months missing from an exported `CTLQIC.csv`,
 and closes one registered period while preserving the table's SQL columns. It
@@ -1890,22 +1938,89 @@ maps the monthly `CTCOMP` export to purchase-base casillas, applies the Table 53
 subjournal classification, and evaluates purchase formula casillas against
 `CTCOMD`. Its `liquidar` workflow reads the current sales workpaper and the
 previous 11 monthly `CTVENT` exports to calculate the rolling coefficient,
-purchase tax casillas, and liquidation total. Exercise-to-calendar period
-mapping and comparison with populated SQL results remain open. Rental,
-perception, retention, debt, full-declaration editing, and legacy Excel output
-remain unported.
+purchase tax casillas, and liquidation total. The module also provides a
+CTTRI02-style CSV template/apply path for editing the 33 prior-month
+coefficient inputs; it keeps the current month fixed, rounds edited values to
+whole units, and recalculates the coefficient and purchase totals. The SQL
+dialog's display formatting and populated-result parity remain unverified. Its
+[percepciones submodule](../src/contabilidad/cttri01/percepciones.rs)
+reconstructs both SQL query branches from `CTCOMD`, `CTANEX`, `CTTABL`, and
+`CTPLAN`, emits the detail CSV and Casilla 900 workpaper, and provides a Typst
+detail report. It also emits the two recovered pipe-delimited SUNAT perception
+records from their respective query branches. Its
+[retenciones submodule](../src/contabilidad/cttri01/retenciones.rs) rebuilds
+the retention SQL grouping from `CTCOMC`, `CTCOMD`, `CTANEX`, `CTTABL`, and
+`CTPLAN`, then emits detail and Casilla 901. SQL collation, result ordering,
+and comparison with populated SQL results remain open. It also emits
+the legacy PDT and Declara Fácil ten-field ASCII records. Both entry points use
+the recovered shared SQL selection; the old Declara Fácil-specific query
+builder is not called. Its [rentas submodule](../src/contabilidad/cttri01/rentas.rs)
+reads sales casillas, Table LI values, and `CTFACR` factor rows to calculate
+rental casillas 301, 315, 380, 902, 312, and 904; it also upserts the selected
+company's monthly `CTFACR` row. Its [deuda submodule](../src/contabilidad/cttri01/deuda.rs)
+combines monthly stage casillas with prior `CTLQID` values and the shared
+`CTLQFC`/`CTLQFD` journal-formula evaluator to calculate debt casillas and
+Casilla 905. Its [declaracion submodule](../src/contabilidad/cttri01/declaracion.rs)
+combines the six monthly workpapers, applies optional value overrides to
+generated casillas or adds custom casillas from an override CSV, and writes
+replacement `CTLQIC` and `CTLQID` CSVs into a new directory. Custom casilla
+addition is a CSV-native extension; arbitrary-code entry in the legacy form is
+unverified. When given current and edited formula-table CSVs, it also replaces
+matching `CTLQFC` header rows and clears their `CTLQFD` detail groups before
+adding the edited detail rows. The
+[formulas submodule](../src/contabilidad/cttri01/formulas.rs) stages CTTRI03
+fixed-amount or journal-filter formulas from CSV settings. Its
+[recalculation command](../src/contabilidad/cttri01/recalcular.rs) applies
+optional formula drafts to the sales, purchases, perceptions, retentions, renta,
+and debt workpapers in dependency order. These commands stage table updates as
+CSV and do not update SQL Server. Populated-result comparison and legacy Excel
+output remain open.
+[cttri06.rs](../src/contabilidad/cttri01/cttri06.rs) emits the CTTRI06
+calculation detail for casillas 100, 102, 105, 106, 107, 110, 113, 114, 116,
+119, 120, and 122 from monthly CTVENT/CTCOMP exports, CTDOCF references, and
+Table 53 subjournal settings. It preserves the selected grid fields and adds a
+separate rounded total row. SQL collation, row order, date formatting, and
+comparison with populated SQL results remain open.
+[cttri04.rs](../src/contabilidad/cttri01/cttri04.rs) projects the seven
+read-only CTTRI04 sales-parameter grids from Table 56 into their displayed
+`TCLAVE` and `DATO` columns and emits the 16 read-only variable-panel values.
+The recovered `txtCCTAIGVDes` key predicate is malformed; the projection uses
+the canonical `IGV` key, pending runtime comparison.
+[cttri05.rs](../src/contabilidad/cttri01/cttri05.rs) projects the ten
+read-only CTTRI05 purchase-parameter grids from Tables 53, 59, and 28 and its
+26 read-only variable/detail values from exact Table keys. Tab 09 excludes the
+`CTAIGV` key. SQL collation/order and populated-result comparison remain open.
+[cttri07.rs](../src/contabilidad/cttri01/cttri07.rs) emits detail and grouped
+movement CSVs for formula-backed tax casillas from `CTLQFC`, `CTLQFD`, and
+`CTCOMD`. When casilla 301 has no formula, it uses current-month account-7
+movements. Formula behavior and populated SQL comparison remain open.
+The `regimen guardar` command updates the selected company's `CT_REGSUN` value
+in a staged `CTCIAS.csv` export, adding the column when the export predates the
+legacy schema migration.
+[cttri08.rs](../src/contabilidad/cttri01/cttri08.rs) lists and edits the two
+CTTRI08 views over existing Table LI rows. It updates only `TDESCRI`, combining
+the read-only 30-character description with the supplied rate or value. It
+does not add or delete rows or change audit fields. The output is a staged
+`CTTABL.csv`; it does not update SQL Server. Value formatting and comparison
+with populated SQL results remain open.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
 totals, and a grand total. The movement checkbox includes zero-ending movement
-accounts. SQL accumulator carry-forward, fiscal-year boundaries, interactive
-drill-down, and exact layout remain unverified.
+accounts. With a `CTBALH` export, the checkbox path carries monthly net movement
+into the selected period and applies nonzero `BMNSALI` or `BUSSALI` opening
+resets before using the selected month's debit and credit fields. Fiscal-period
+mapping, interactive drill-down, populated SQL comparison, and exact layout
+remain unverified.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and
-investment, transfer, and result balances. The SQL `CTBALH` accumulator,
-exercise boundaries, exact date and classification rules, and output layout
-remain unverified.
+investment, transfer, and result balances. Its optional SQL path reads monthly
+movement accumulators from `CTBALH` and account prefixes from `CTTABL` Table CG.
+It carries prior-period net movement in monthly mode and sums period movements
+through the selected cutoff in accumulated mode. Fiscal-period mapping,
+synthetic result rows, title-account presentation, exact classification rules,
+and output layout remain unverified.
 [ctdocu21.rs](../src/contabilidad/ctdocu21.rs) emits the CTDOCU21 account,
 annex, and document statement. It selects one account, optionally filters an
 inclusive annex range, carries finalized balances before the date range into
@@ -2496,11 +2611,11 @@ workflow; legacy DBF group selection and archive naming remain unported.
 
 [sunat_consulta_cpe.rs](../src/sunat_consulta_cpe.rs) handles the e-CONCAR
 invoice viewer's OAuth-backed SUNAT REST query and the older SOAP
-`validaCDPcriterios` checker. It reads credentials and optional endpoint URLs
-from the environment, obtains a short-lived REST token or sends a WS-Security
-username token, and writes SUNAT responses as CSV. Both paths remain partial
-until their service behavior and output are compared with a configured legacy
-installation. [ctprxm.rs](../src/contabilidad/ctprxm.rs) exposes the legacy
-API credential check through the same REST token flow and emits a status CSV;
-it does not persist credentials or claim parity with the recovered CTSEGS
-settings form.
+`validaCDPcriterios` checker. It reads either environment credentials or a
+company-specific CTSEGS CSV selection, obtains a short-lived REST token or
+sends a WS-Security username token, and writes SUNAT responses as CSV. Both
+paths remain partial until their service behavior and output are compared
+with a configured legacy installation. [ctprxm.rs](../src/contabilidad/ctprxm.rs)
+creates and lists CTSEGS-shaped settings rows, stores secret environment
+variable names rather than values, preserves creation and modification audit
+fields, and validates the CONSUT OAuth credentials.

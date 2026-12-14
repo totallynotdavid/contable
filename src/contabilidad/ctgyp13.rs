@@ -98,7 +98,7 @@ fn validate_month(month: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn load_line_name(path: &Path, selected_code: &str) -> Result<String, Box<dyn Error>> {
+pub(crate) fn load_line_name(path: &Path, selected_code: &str) -> Result<String, Box<dyn Error>> {
     let data = fs::read(path)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();

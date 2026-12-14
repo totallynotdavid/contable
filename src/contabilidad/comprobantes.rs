@@ -15,6 +15,7 @@ use std::{
 pub mod bimoneda;
 pub mod carga_csv;
 pub mod conversion;
+pub(crate) mod ctdocf;
 mod detalle;
 pub mod faltantes;
 pub mod relacion;
@@ -2147,6 +2148,18 @@ pub fn situacion(
     search: Option<(&str, &str)>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    situacion_con_estado(states, journal, year, month, search, None, out)
+}
+
+pub fn situacion_con_estado(
+    states: &Path,
+    journal: &Path,
+    year: &str,
+    month: &str,
+    search: Option<(&str, &str)>,
+    status_filter: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     if year.len() != 4
         || !year.bytes().all(|byte| byte.is_ascii_digit())
         || !valid_date(&format!("{year}-01-01"))
@@ -2161,6 +2174,9 @@ pub fn situacion(
     }
     if search.is_some_and(|(subjournal, voucher)| subjournal.is_empty() || voucher.is_empty()) {
         return Err("subjournal and voucher are required together".into());
+    }
+    if status_filter.is_some_and(|status| !matches!(status, "P" | "F")) {
+        return Err("status filter must be pending (P) or finalized (F)".into());
     }
 
     let state_data = fs::read(states)?;
@@ -2224,6 +2240,7 @@ pub fn situacion(
         .filter(|((subjournal, voucher), estado)| {
             estado.date.starts_with(&format!("{year}-"))
                 && (month == "00" || estado.date.starts_with(&format!("{year}-{month}-")))
+                && status_filter.is_none_or(|status| estado.status == status)
                 && search.is_none_or(|(wanted_subjournal, wanted_voucher)| {
                     subjournal == wanted_subjournal && voucher == wanted_voucher
                 })
