@@ -7,7 +7,7 @@ use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     ffi::OsString,
-    fs::{self, OpenOptions},
+    fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
 };
@@ -1974,11 +1974,37 @@ fn normalized_path(path: &Path) -> Result<PathBuf, Box<dyn Error>> {
 }
 
 fn write_new_file(path: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
+    write_new_file_with(path, &[], |file| {
+        file.write_all(data)?;
+        Ok(())
+    })
+}
+
+pub(crate) fn write_new_file_with(
+    path: &Path,
+    inputs: &[&Path],
+    write: impl FnOnce(&mut File) -> Result<(), Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    if path.exists() {
+        return Err(format!("output file already exists: {}", path.display()).into());
+    }
+    let output = normalized_path(path)?;
+    for input in inputs {
+        if normalized_path(input)? == output {
+            return Err("outputs must be different from all input files".into());
+        }
+    }
+
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    if let Err(error) = file.write_all(data).and_then(|()| file.sync_all()) {
+    let result = (|| {
+        write(&mut file)?;
+        file.sync_all()?;
+        Ok::<_, Box<dyn Error>>(())
+    })();
+    if let Err(error) = result {
         drop(file);
         let _ = fs::remove_file(path);
-        return Err(error.into());
+        return Err(error);
     }
     Ok(())
 }

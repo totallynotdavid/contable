@@ -1,6 +1,6 @@
-use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
+use std::{collections::BTreeMap, error::Error, fs::File, io::Write, path::Path};
 
-use csv::{ReaderBuilder, StringRecord, Writer};
+use csv::{Reader, ReaderBuilder, StringRecord, Writer};
 
 use crate::vouchers::column;
 
@@ -21,7 +21,6 @@ pub(crate) type Indice = BTreeMap<(String, String), PorComprobante>;
 
 struct Tabla {
     headers: StringRecord,
-    rows: Vec<StringRecord>,
     subjournal: usize,
     voucher: usize,
     attachment_type: usize,
@@ -30,7 +29,7 @@ struct Tabla {
 }
 
 impl Tabla {
-    fn leer(path: &Path) -> Result<Self, Box<dyn Error>> {
+    fn abrir(path: &Path) -> Result<(Reader<File>, Self), Box<dyn Error>> {
         let mut reader = ReaderBuilder::new().flexible(false).from_path(path)?;
         let headers = reader.headers()?.clone();
         let subjournal = column(&headers, "UV_CSUBDIA")?;
@@ -42,34 +41,34 @@ impl Tabla {
             .position(|header| header == "UV_BARCHIVO_HEX")
             .or_else(|| headers.iter().position(|header| header == "UV_BARCHIVO"))
             .ok_or("UTFREC is missing required column UV_BARCHIVO_HEX or UV_BARCHIVO")?;
-        let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
-        for (index, row) in rows.iter().enumerate() {
-            let row_number = index + 2;
-            if row.len() != headers.len() {
-                return Err(
-                    format!("UTFREC row {row_number} has the wrong number of fields").into(),
-                );
-            }
-            if !matches!(row[attachment_type].trim(), "XML" | "PDF") {
-                continue;
-            }
-            if row[subjournal].trim().is_empty() || row[voucher].trim().is_empty() {
-                return Err(format!("UTFREC row {row_number} has an empty attachment key").into());
-            }
-            if !row[blob].trim().is_empty() {
-                normalize_hex(row[blob].trim())
-                    .map_err(|error| format!("UTFREC row {row_number}: {error}"))?;
-            }
+        Ok((
+            reader,
+            Self {
+                headers,
+                subjournal,
+                voucher,
+                attachment_type,
+                attachment_number,
+                blob,
+            },
+        ))
+    }
+
+    fn validate(&self, row: &StringRecord, row_number: usize) -> Result<(), Box<dyn Error>> {
+        if row.len() != self.headers.len() {
+            return Err(format!("UTFREC row {row_number} has the wrong number of fields").into());
         }
-        Ok(Self {
-            headers,
-            rows,
-            subjournal,
-            voucher,
-            attachment_type,
-            attachment_number,
-            blob,
-        })
+        if !matches!(row[self.attachment_type].trim(), "XML" | "PDF") {
+            return Ok(());
+        }
+        if row[self.subjournal].trim().is_empty() || row[self.voucher].trim().is_empty() {
+            return Err(format!("UTFREC row {row_number} has an empty attachment key").into());
+        }
+        if !row[self.blob].trim().is_empty() {
+            normalize_hex(row[self.blob].trim())
+                .map_err(|error| format!("UTFREC row {row_number}: {error}"))?;
+        }
+        Ok(())
     }
 
     fn matches(
@@ -85,24 +84,15 @@ impl Tabla {
             && row[self.voucher].trim() == voucher
             && row[self.attachment_number].trim() == number
     }
-
-    fn encode_without(&self, excluded: usize) -> Result<Vec<u8>, Box<dyn Error>> {
-        let mut writer = Writer::from_writer(Vec::new());
-        writer.write_record(self.headers.iter())?;
-        for (index, row) in self.rows.iter().enumerate() {
-            if index != excluded {
-                writer.write_record(row.iter())?;
-            }
-        }
-        writer.flush()?;
-        Ok(writer.into_inner()?)
-    }
 }
 
 pub(crate) fn index(path: &Path) -> Result<Indice, Box<dyn Error>> {
-    let table = Tabla::leer(path)?;
+    let (mut reader, table) = Tabla::abrir(path)?;
     let mut attachments = Indice::new();
-    for row in &table.rows {
+    for (index, record) in reader.records().enumerate() {
+        let row_number = index + 2;
+        let row = record?;
+        table.validate(&row, row_number)?;
         let kind = row[table.attachment_type].trim();
         if !matches!(kind, "XML" | "PDF") {
             continue;
@@ -143,9 +133,8 @@ pub(crate) fn extraer(
 ) -> Result<(), Box<dyn Error>> {
     let kind = attachment_type(kind)?;
     validate_key(subjournal, voucher)?;
-    let table = Tabla::leer(path)?;
-    let index = matching_row(&table, kind, subjournal, voucher, number)?;
-    let encoded = table.rows[index][table.blob].trim();
+    let (table, row) = matching_record(path, kind, subjournal, voucher, number)?;
+    let encoded = row[table.blob].trim();
     if encoded.is_empty() {
         return Err(format!("UTFREC {kind} attachment has a NULL BLOB").into());
     }
@@ -186,10 +175,35 @@ pub(crate) fn eliminar(
 ) -> Result<(), Box<dyn Error>> {
     let kind = attachment_type(kind)?;
     validate_key(subjournal, voucher)?;
-    let table = Tabla::leer(path)?;
-    let index = matching_row(&table, kind, subjournal, voucher, number)?;
-    let encoded = table.encode_without(index)?;
-    crate::contabilidad::comprobantes::write_new_files(&[(output, &encoded)], &[path])?;
+    let mut removed = false;
+    crate::contabilidad::comprobantes::write_new_file_with(output, &[path], |file| {
+        let (mut reader, table) = Tabla::abrir(path)?;
+        let mut writer = Writer::from_writer(file);
+        writer.write_record(table.headers.iter())?;
+        for (index, record) in reader.records().enumerate() {
+            let row_number = index + 2;
+            let row = record?;
+            table.validate(&row, row_number)?;
+            if table.matches(&row, kind, subjournal, voucher, number) {
+                if removed {
+                    return Err(format!(
+                        "UTFREC has duplicate {kind} attachment key {subjournal}/{voucher}/{number}"
+                    )
+                    .into());
+                }
+                removed = true;
+                continue;
+            }
+            writer.write_record(row.iter())?;
+        }
+        if !removed {
+            return Err(
+                format!("UTFREC has no {kind} attachment {subjournal}/{voucher}/{number}").into(),
+            );
+        }
+        writer.flush()?;
+        Ok(())
+    })?;
 
     let mut writer = Writer::from_writer(&mut out);
     writer.write_record([
@@ -212,30 +226,33 @@ pub(crate) fn eliminar(
     Ok(())
 }
 
-fn matching_row(
-    table: &Tabla,
+fn matching_record(
+    path: &Path,
     kind: &str,
     subjournal: &str,
     voucher: &str,
     number: &str,
-) -> Result<usize, Box<dyn Error>> {
-    let matches = table
-        .rows
-        .iter()
-        .enumerate()
-        .filter(|(_, row)| table.matches(row, kind, subjournal, voucher, number))
-        .map(|(index, _)| index)
-        .collect::<Vec<_>>();
-    match matches.as_slice() {
-        [index] => Ok(*index),
-        [] => {
-            Err(format!("UTFREC has no {kind} attachment {subjournal}/{voucher}/{number}").into())
+) -> Result<(Tabla, StringRecord), Box<dyn Error>> {
+    let (mut reader, table) = Tabla::abrir(path)?;
+    let mut selected = None;
+    for (index, record) in reader.records().enumerate() {
+        let row_number = index + 2;
+        let row = record?;
+        table.validate(&row, row_number)?;
+        if table.matches(&row, kind, subjournal, voucher, number) {
+            if selected.is_some() {
+                return Err(format!(
+                    "UTFREC has duplicate {kind} attachment key {subjournal}/{voucher}/{number}"
+                )
+                .into());
+            }
+            selected = Some(row);
         }
-        _ => Err(format!(
-            "UTFREC has duplicate {kind} attachment key {subjournal}/{voucher}/{number}"
-        )
-        .into()),
     }
+    let row = selected.ok_or_else(|| {
+        format!("UTFREC has no {kind} attachment {subjournal}/{voucher}/{number}")
+    })?;
+    Ok((table, row))
 }
 
 fn attachment_type(value: &str) -> Result<&str, Box<dyn Error>> {
