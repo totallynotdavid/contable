@@ -430,7 +430,7 @@ fn collect_ctbalc13_movements_for_period(
             cost_center_name: table_names
                 .get(&("05".to_owned(), center_code.to_owned()))
                 .cloned()
-                .unwrap_or_default(),
+                .unwrap_or_else(|| "\\N".to_owned()),
             debit,
             credit,
             document_type: ctbalc13_value_at(&row, document_type).trim().to_owned(),
@@ -441,7 +441,7 @@ fn collect_ctbalc13_movements_for_period(
             area_name: table_names
                 .get(&("26".to_owned(), area_code.to_owned()))
                 .cloned()
-                .unwrap_or_default(),
+                .unwrap_or_else(|| "\\N".to_owned()),
             glosa: ctbalc13_value_at(&row, glosa).trim().to_owned(),
             reference_annex_type: ctbalc13_value_at(&row, reference_annex_type)
                 .trim()

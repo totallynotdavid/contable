@@ -47,7 +47,7 @@
 }
 #let company = sys.inputs.at("company", default: "")
 #let annex-label = if criteria.at(7) == "" { criteria.at(8) } else if criteria.at(8) == "" { criteria.at(6) + "-" + criteria.at(7) } else { criteria.at(6) + "-" + criteria.at(7) + ": " + criteria.at(8) }
-#let label(code, name) = if code == "" { name } else if name == "" { code } else { code + ": " + name }
+#let label(code, name) = if name == "\\N" { "" } else { code + ":" + name }
 #let document(row) = if row.at(16) == "" and row.at(17) == "" { "" } else if row.at(16) == "" { row.at(17) } else if row.at(17) == "" { row.at(16) } else { row.at(16) + "-" + row.at(17) }
 #let reference-annex(row) = row.at(23) + "-" + row.at(24)
 #let cells(row) = (

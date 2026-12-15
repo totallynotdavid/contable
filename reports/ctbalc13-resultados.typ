@@ -53,7 +53,7 @@
 #let company = sys.inputs.at("company", default: "")
 #let route-title = if criteria.at(2) == "02" { "Estado de Ganancias y Pérdidas" } else { "Ganancias y Pérdidas por Centro de Costo" }
 #let annex-label = if criteria.at(7) == "" { criteria.at(10) } else if criteria.at(10) == "" { criteria.at(8) + "-" + criteria.at(9) } else { criteria.at(8) + "-" + criteria.at(9) + ": " + criteria.at(10) }
-#let label(code, name) = if code == "" { name } else if name == "" { code } else { code + ": " + name }
+#let label(code, name) = if name == "\\N" { "" } else { code + ":" + name }
 #let document(row) = if row.at(19) == "" and row.at(20) == "" { "" } else if row.at(19) == "" { row.at(20) } else if row.at(20) == "" { row.at(19) } else { row.at(19) + "-" + row.at(20) }
 #let reference-annex(row) = row.at(26) + "-" + row.at(27)
 #let cells(row) = (
