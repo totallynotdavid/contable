@@ -6826,6 +6826,8 @@ CSV exports of the SQL temporary tables:
 ```sh
 contable ctmovi40 previsualizar 2016 CC000116.csv CD000116.csv year-map.csv \
   --subjournal 01 > vouchers-preview.csv
+typst compile --root . --input data=vouchers-preview.csv \
+  reports/ctmovi40.typ vouchers-preview.pdf
 contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
   periods.csv states.csv journal.csv accounts.csv subjournals.csv centers.csv \
   annexes.csv document-types.csv areas.csv general-tables.csv --subjournal 01
@@ -6845,8 +6847,10 @@ contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
 
 `previsualizar` emits the normalized import rows as CSV before catalog and
 period validation. It accepts the same optional subjournal filter and makes no
-dataset changes. Use `validar` for the shared voucher checks. The CSV replaces
-the legacy consultation data path; screen and printed-layout parity remain
+dataset changes. `reports/ctmovi40.typ` formats the preview as a landscape
+voucher report and labels parity as partial. It displays the source `CTOTAL`
+without comparing it to detail amounts. Use `validar` for the shared voucher
+checks. The legacy screen, total formulas, and exact print layout remain
 unverified.
 
 The CC export columns are `CSUBDIA,CCOMPRO,CFECCOM,CCODMON,CSITUA,CTIPCAM,

@@ -20,10 +20,12 @@ explicit century map for SQL's two-digit dates. It can also import the
 vouchers against the merged annex catalog. It preserves 15 unmapped CD fields
 in `legacy_*` metadata without assigning them accounting behavior.
 `previsualizar` emits the normalized batch as CSV before catalog validation or
-dataset writes. The optional `--subjournal` selects one exact `CSUBDIA` code for
-preview, validation, and import, matching the legacy form's selector. Known
-gaps include duplicate-key handling, legacy conversion behavior, `CTOTAL`
-comparison, print layout, and populated-result parity.
+dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape
+voucher report with a visible partial-parity notice. The optional `--subjournal`
+selects one exact `CSUBDIA` code for preview, validation, and import, matching
+the legacy form's selector. Known gaps include duplicate-key handling, legacy
+conversion behavior, `CTOTAL` comparison, exact print layout, and comparison
+with populated SQL results.
 
 The SQL FAQ `CTMOVI54` documents cash-purchase voucher loading from a 42-column
 Excel sheet. `ctmovi54` replaces the workbook dependency with a CSV template and
