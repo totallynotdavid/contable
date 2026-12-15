@@ -31,6 +31,59 @@ const HEADERS: [&str; 25] = [
     "reference_annex_type",
     "reference_annex",
 ];
+const RESULTS_HEADERS: [&str; 28] = [
+    "record_type",
+    "parity",
+    "route",
+    "scope",
+    "month",
+    "currency",
+    "account",
+    "account_name",
+    "annex_type",
+    "annex",
+    "annex_name",
+    "cost_center_filter",
+    "subjournal",
+    "voucher",
+    "date",
+    "cost_center",
+    "cost_center_name",
+    "debit",
+    "credit",
+    "document_type",
+    "document_number",
+    "document_date",
+    "due_date",
+    "area",
+    "area_name",
+    "glosa",
+    "reference_annex_type",
+    "reference_annex",
+];
+
+#[derive(Clone, Copy)]
+enum ResultScope {
+    YearToCutoff,
+    SelectedMonth,
+}
+
+impl ResultScope {
+    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+        match value {
+            "acumulado" => Ok(Self::YearToCutoff),
+            "mensual" => Ok(Self::SelectedMonth),
+            _ => Err("scope must be acumulado or mensual".into()),
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::YearToCutoff => "acumulado",
+            Self::SelectedMonth => "mensual",
+        }
+    }
+}
 
 struct Movement {
     subjournal: String,
@@ -135,6 +188,108 @@ pub fn emitir_ctbalc13_detalle(
     )
 }
 
+pub fn emitir_ctbalc13_resultados(
+    journal: &Path,
+    accounts: &Path,
+    month: &str,
+    currency: &str,
+    route: &str,
+    scope: &str,
+    account: &str,
+    annex_type: &str,
+    annex: &str,
+    cost_center: Option<&str>,
+    annexes: Option<&Path>,
+    tables: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_ctbalc13_selection(month, currency)?;
+    let scope = ResultScope::parse(scope)?;
+    if !matches!(route, "02" | "03") {
+        return Err("route must be 02 or 03".into());
+    }
+    let account = account.trim();
+    let annex_type = annex_type.trim();
+    let annex = annex.trim();
+    if account.is_empty() {
+        return Err("account must not be empty".into());
+    }
+    if annex_type.is_empty() && !annex.is_empty() {
+        return Err("annex type is required when an annex code is supplied".into());
+    }
+    let selected_center = match (route, cost_center) {
+        ("02", None) => None,
+        ("02", Some(_)) => return Err("route 02 does not accept a cost center".into()),
+        ("03", Some(center)) if !center.trim().is_empty() => Some(center.trim()),
+        ("03", _) => return Err("route 03 requires a nonempty cost center".into()),
+        _ => unreachable!("route was validated above"),
+    };
+
+    let account_data = fs::read(accounts)?;
+    let settings = plan_de_cuentas::load_account_settings(&account_data)?;
+    let account_settings = settings
+        .get(account)
+        .ok_or_else(|| format!("unknown account {account}"))?;
+    if !matches!(account_settings.kind.as_str(), "A" | "P") || account_settings.balance_level != "2"
+    {
+        return Err(format!("account {account} must be a level-2 posting account").into());
+    }
+    if !annex_type.is_empty() && annex_type != account_settings.annex_type {
+        return Err(format!(
+            "account {account} uses annex type {}, not {annex_type}",
+            account_settings.annex_type
+        )
+        .into());
+    }
+    let account_names = plan_de_cuentas::load_active_account_names(&account_data)?;
+    let account_name = account_names
+        .get(account)
+        .ok_or_else(|| format!("missing account name for {account}"))?;
+    let annex_names = annexes
+        .map(|path| anexos::load_report_identities(&fs::read(path)?))
+        .transpose()?
+        .unwrap_or_default();
+    let table_names = tables
+        .map(|path| load_ctbalc13_general_table_names(&fs::read(path)?))
+        .transpose()?
+        .unwrap_or_default();
+    let annex_name = if account_settings.balance_level == "2" && annex_type.is_empty() {
+        "Genérico"
+    } else {
+        annex_names
+            .get(&(annex_type.to_owned(), annex.to_owned()))
+            .map(|identity| identity.name.as_str())
+            .unwrap_or_default()
+    };
+
+    let (movements, totals) = collect_ctbalc13_movements_for_period(
+        &fs::read(journal)?,
+        month,
+        currency,
+        account,
+        annex_type,
+        annex,
+        selected_center,
+        scope,
+        &table_names,
+    )?;
+    write_ctbalc13_results_workpaper(
+        &mut out,
+        route,
+        scope,
+        month,
+        currency,
+        account,
+        account_name,
+        annex_type,
+        annex,
+        annex_name,
+        selected_center.unwrap_or_default(),
+        &movements,
+        totals,
+    )
+}
+
 fn collect_ctbalc13_movements(
     data: &[u8],
     month: &str,
@@ -142,6 +297,30 @@ fn collect_ctbalc13_movements(
     selected_account: &str,
     selected_annex_type: &str,
     selected_annex: &str,
+    table_names: &HashMap<(String, String), String>,
+) -> Result<(Vec<Movement>, (i128, i128)), Box<dyn Error>> {
+    collect_ctbalc13_movements_for_period(
+        data,
+        month,
+        currency,
+        selected_account,
+        selected_annex_type,
+        selected_annex,
+        None,
+        ResultScope::SelectedMonth,
+        table_names,
+    )
+}
+
+fn collect_ctbalc13_movements_for_period(
+    data: &[u8],
+    month: &str,
+    currency: &str,
+    selected_account: &str,
+    selected_annex_type: &str,
+    selected_annex: &str,
+    selected_center: Option<&str>,
+    scope: ResultScope,
     table_names: &HashMap<(String, String), String>,
 ) -> Result<(Vec<Movement>, (i128, i128)), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
@@ -173,6 +352,9 @@ fn collect_ctbalc13_movements(
     let reference_annex_type = optional_ctbalc13_column(&headers, "reference_annex_type")?;
     let reference_annex = optional_ctbalc13_column(&headers, "reference_annex")?;
     let deleted_column = optional_ctbalc13_column(&headers, "_deleted")?;
+    if selected_center.is_some() && cost_center.is_none() {
+        return Err("journal needs a cost_center column for CTBALC13 route 03".into());
+    }
     let mut movements = Vec::new();
     let mut debit_total = 0_i128;
     let mut credit_total = 0_i128;
@@ -192,10 +374,22 @@ fn collect_ctbalc13_movements(
         if !comprobantes::valid_date(line_date) {
             return Err(format!("journal row {row_number} has an invalid date").into());
         }
+        let selected_period = match scope {
+            ResultScope::SelectedMonth => line_date.get(..7) == Some(month),
+            ResultScope::YearToCutoff => {
+                line_date.get(..4) == month.get(..4)
+                    && line_date
+                        .get(5..7)
+                        .zip(month.get(5..7))
+                        .is_some_and(|(line_month, cutoff_month)| line_month <= cutoff_month)
+            }
+        };
         if row[account].trim() != selected_account
             || row[annex_type].trim() != selected_annex_type
             || row[annex].trim() != selected_annex
-            || line_date.get(..7) != Some(month)
+            || !selected_period
+            || selected_center
+                .is_some_and(|center| ctbalc13_value_at(&row, cost_center).trim() != center)
         {
             continue;
         }
@@ -224,9 +418,7 @@ fn collect_ctbalc13_movements(
                     .ok_or("CTBALC13 credit total overflow")?;
                 (0, value)
             }
-            value => {
-                return Err(format!("journal row {row_number} has invalid side {value}").into());
-            }
+            _ => (0, 0),
         };
         let center_code = ctbalc13_value_at(&row, cost_center).trim();
         let area_code = ctbalc13_value_at(&row, area).trim();
@@ -343,6 +535,106 @@ fn write_ctbalc13_workpaper(
         "",
         "",
         "",
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_ctbalc13_results_workpaper(
+    out: &mut impl Write,
+    route: &str,
+    scope: ResultScope,
+    month: &str,
+    currency: &str,
+    account: &str,
+    account_name: &str,
+    annex_type: &str,
+    annex: &str,
+    annex_name: &str,
+    cost_center_filter: &str,
+    movements: &[Movement],
+    totals: (i128, i128),
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(RESULTS_HEADERS)?;
+    let mut criteria = vec![String::new(); RESULTS_HEADERS.len()];
+    criteria[0] = "criteria".to_owned();
+    criteria[1] = "partial".to_owned();
+    criteria[2] = route.to_owned();
+    criteria[3] = scope.key().to_owned();
+    criteria[4] = month.to_owned();
+    criteria[5] = currency.to_owned();
+    criteria[6] = account.to_owned();
+    criteria[7] = account_name.to_owned();
+    criteria[8] = annex_type.to_owned();
+    criteria[9] = annex.to_owned();
+    criteria[10] = annex_name.to_owned();
+    criteria[11] = cost_center_filter.to_owned();
+    writer.write_record(criteria)?;
+
+    for movement in movements {
+        writer.write_record([
+            "movement".to_owned(),
+            "partial".to_owned(),
+            route.to_owned(),
+            scope.key().to_owned(),
+            month.to_owned(),
+            currency.to_owned(),
+            account.to_owned(),
+            account_name.to_owned(),
+            annex_type.to_owned(),
+            annex.to_owned(),
+            annex_name.to_owned(),
+            cost_center_filter.to_owned(),
+            movement.subjournal.clone(),
+            movement.voucher.clone(),
+            movement.date.clone(),
+            movement.cost_center.clone(),
+            movement.cost_center_name.clone(),
+            money(movement.debit),
+            money(movement.credit),
+            movement.document_type.clone(),
+            movement.document_number.clone(),
+            movement.document_date.clone(),
+            movement.due_date.clone(),
+            movement.area.clone(),
+            movement.area_name.clone(),
+            movement.glosa.clone(),
+            movement.reference_annex_type.clone(),
+            movement.reference_annex.clone(),
+        ])?;
+    }
+
+    writer.write_record([
+        "total".to_owned(),
+        "partial".to_owned(),
+        route.to_owned(),
+        scope.key().to_owned(),
+        month.to_owned(),
+        currency.to_owned(),
+        account.to_owned(),
+        account_name.to_owned(),
+        annex_type.to_owned(),
+        annex.to_owned(),
+        annex_name.to_owned(),
+        cost_center_filter.to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
+        "TOTAL".to_owned(),
+        String::new(),
+        money(totals.0),
+        money(totals.1),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
     ])?;
     writer.flush()?;
     Ok(())
