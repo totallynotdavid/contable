@@ -209,12 +209,13 @@ fn preparar_entrada(
     general_tables_path: &Path,
     accounts_path: &Path,
 ) -> Result<PreparedSales, Box<dyn Error>> {
-    let sales = read_sales(path)?;
-    let row_errors = validate_sales(&sales);
     let tables = TableCatalog::read(general_tables_path)?;
     let account_data = fs::read(accounts_path)?;
     let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
     let config = SalesConfig::load(&tables)?;
+    config.validate_required_accounts(&tables)?;
+    let sales = read_sales(path)?;
+    let row_errors = validate_sales(&sales);
     let mut prepared = Writer::from_writer(Vec::new());
     let mut document_references = Vec::new();
     prepared.write_record(carga_csv::INPUT_HEADERS)?;
@@ -595,9 +596,19 @@ struct SalesConfig {
 impl SalesConfig {
     fn load(tables: &TableCatalog) -> Result<Self, Box<dyn Error>> {
         Ok(Self {
-            receivable_mn: configured_account(tables, "VEN01"),
-            receivable_us: configured_account(tables, "VEN02"),
-            taxable_base: configured_account(tables, "VEN03"),
+            receivable_mn: configured_or_default(tables, "VEN01", || {
+                first_receivable_account(tables, "MN")
+            }),
+            receivable_us: configured_or_default(tables, "VEN02", || {
+                if tables.contains("53", "VEN02") {
+                    None
+                } else {
+                    first_receivable_account(tables, "US")
+                }
+            }),
+            taxable_base: configured_or_default(tables, "VEN03", || {
+                first_taxable_base_account(tables)
+            }),
             export: account_by_sales_type(tables, "E"),
             exempt: account_by_sales_type(tables, "X"),
             igv: first_prefixed_account(tables, "IGV"),
@@ -609,6 +620,30 @@ impl SalesConfig {
                 .map(|description| field_chars(description, 0, 8))
                 .filter(|value| !value.is_empty()),
         })
+    }
+
+    fn validate_required_accounts(&self, tables: &TableCatalog) -> Result<(), Box<dyn Error>> {
+        for (key, account) in [
+            ("VEN01", self.receivable_mn.as_deref()),
+            ("VEN02", self.receivable_us.as_deref()),
+            ("VEN03", self.taxable_base.as_deref()),
+        ] {
+            if account.is_none() {
+                let remedy = match key {
+                    "VEN01" => "add a nonempty mapping or remove the key to use the MN CTA default",
+                    "VEN02" if tables.contains("53", "VEN02") => {
+                        "add a nonempty mapping or remove Table 53 VEN02 to use the US CTA default"
+                    }
+                    "VEN02" => {
+                        "add a nonempty mapping or provide a US CTA default when the key is absent"
+                    }
+                    "VEN03" => "add a nonempty mapping or remove the key to use the VTA default",
+                    _ => unreachable!(),
+                };
+                return Err(format!("CTMOVI62 cannot resolve Table 56 {key}; {remedy}").into());
+            }
+        }
+        Ok(())
     }
 
     fn validate_sale(
@@ -1210,6 +1245,34 @@ fn configured_account(tables: &TableCatalog, key: &str) -> Option<String> {
         .get("56", key)
         .map(|description| field_chars(description, 9, 12))
         .filter(|account| !account.is_empty())
+}
+
+fn configured_or_default(
+    tables: &TableCatalog,
+    key: &str,
+    default: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    if tables.contains("56", key) {
+        configured_account(tables, key)
+    } else {
+        default()
+    }
+}
+
+fn first_receivable_account(tables: &TableCatalog, currency: &str) -> Option<String> {
+    let entry = tables.entries("56").find(|entry| {
+        entry.code.starts_with("CTA") && field_chars(&entry.description, 0, 2) == currency
+    })?;
+    let account = field_chars(&entry.description, 9, 8);
+    (!account.is_empty()).then_some(account)
+}
+
+fn first_taxable_base_account(tables: &TableCatalog) -> Option<String> {
+    tables
+        .entries("56")
+        .filter(|entry| entry.code.starts_with("VTA"))
+        .map(|entry| field_chars(&entry.description, 0, 8))
+        .find(|account| !account.is_empty())
 }
 
 fn first_prefixed_account(tables: &TableCatalog, prefix: &str) -> Option<String> {
