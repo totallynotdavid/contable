@@ -54,6 +54,25 @@ struct PreparedImport {
     finalized_vouchers: Vec<(String, String)>,
 }
 
+pub fn previsualizar(
+    exercise: &str,
+    headers_path: &Path,
+    details_path: &Path,
+    year_map_path: &Path,
+    subjournal: Option<&str>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar(
+        exercise,
+        headers_path,
+        details_path,
+        year_map_path,
+        subjournal,
+    )?;
+    out.write_all(&prepared.input)?;
+    Ok(())
+}
+
 pub fn validar(
     exercise: &str,
     headers_path: &Path,
