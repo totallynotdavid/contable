@@ -1149,8 +1149,25 @@ Fill `purchase-entry.csv` from the purchase document and its service (`S`) or
 goods (`B`) details. The recovered PLE handler checks `ND_TIPREG` for service
 records; `ND_CTIPORG` is retained in the key, but its values are not mapped in
 the manual. The input uses ISO `YYYY-MM-DD` dates and decimal points.
-Prepare the balanced accounting lines in the standard voucher template. Then
-register both together:
+
+Add the purchase-line role column to the standard voucher template:
+
+```sh
+contable ctrgnd01 plantilla-comprobante voucher-template.csv \
+  > purchase-voucher.csv
+```
+
+Set `ctgnd_account_role` to `acquisition`, `other_concept`, or `income_tax` on
+the corresponding purchase lines. Acquisition accounts must appear in the
+CTCOND01 expense catalog. Other-concept accounts must appear in its other-tax
+catalog. The income-tax role must use the configured income-tax account and is
+valid only for service records (Manual PLE 5.0, pp.7, 10–14). Leave the role
+blank on lines whose account is outside these catalogs. Use `non_purchase` for
+other voucher lines that use a configured role account. A configured role
+account cannot have a blank role. The role column is entry metadata and is
+removed before the shared journal registration. The legacy CTGND record does
+not preserve this line category, so the input cannot verify that an untagged
+account outside these catalogs is not a purchase line.
 
 For the optional IGV payment document, derive the eligible Table 06 list from
 the `table,code,name` export produced by `tablas-generales emitir`:
@@ -1165,9 +1182,12 @@ populated. The field remains optional. A raw exported CTG CSV with
 `_deleted,TCOD,TCLAVE,TDESCRI` columns is also accepted.
 
 ```sh
-contable ctrgnd01 registrar periods.csv states.csv journal.csv voucher.csv \
+contable ctrgnd01 registrar periods.csv states.csv journal.csv \
+  purchase-voucher.csv \
   accounts.csv subjournals.csv cost-centers.csv annexes.csv document-types.csv \
-  non-domiciled-documents.csv reference-currencies.csv CTGND.csv \
+  non-domiciled-documents.csv reference-currencies.csv \
+  non-domiciled-other-taxes.csv non-domiciled-expenses.csv \
+  non-domiciled-settings.csv CTGND.csv \
   purchase-entry.csv journal-next.csv states-next.csv CTGND-next.csv \
   igv-payment-documents.csv
 ```
@@ -1178,11 +1198,11 @@ identity number and nationality in its annex profile, and both values must
 match `ND_CNUMIDP` and `ND_CNACIOP`. The profile must also explicitly set
 `tax_residency_status` to `non_domiciled`; annex import does not map legacy
 residence fields to this status. See the annex person details below. The
-command checks that the CTGND
-subjournal, voucher number, and date match the voucher template, checks the
-configured non-domiciled document, subjournal, and reference currency, and
-delegates account and balance checks to the shared voucher registrar. All
-three outputs must be new paths; the source files stay unchanged.
+command checks that the CTGND subjournal, voucher number, and date match the
+voucher template, checks the configured document, subjournal, reference
+currency, and tagged account roles, then delegates account and balance checks
+to the shared voucher registrar. All three outputs must be new paths; the
+source files stay unchanged.
 `ctrgnd01 validar` checks an existing CTGND file against the parameter
 catalogs and, when supplied, the eligible Table 06 IGV payment documents.
 `listar` and `consultar` select the stored rows.
@@ -1194,7 +1214,9 @@ contable ctrgnd02 comprobante CTGND-next.csv journal-next.csv ZN 000123
 ```
 
 This records the purchase metadata and journal voucher in one command, but it
-does not derive the legacy tax or posting formulas. The PLE 5.0 guide says that
+does not derive the legacy tax or posting formulas. Role checks cover tagged
+purchase lines; an untagged line with an account outside the CTCOND01 role
+catalogs cannot be identified as a purchase line. The PLE 5.0 guide says that
 deleting a non-domiciled voucher also deletes its purchase record and removes
 it from a later PLE 8.2 export (pp. 26–27). Run the deletion against the
 current CSVs:

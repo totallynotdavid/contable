@@ -593,7 +593,8 @@ purchase parameter catalogs. It stores Table 06 document types and debit or
 credit sides, Table 02 purchase subjournals, the income-tax account and
 beneficiary annex type, other-tax accounts, reference currencies, and expense
 accounts. Its validator joins those rows to the chart, document-type,
-subjournal, and annex-type catalogs.
+subjournal, and annex-type catalogs. Its account-role reader supplies the
+acquisition, other-concept, and service income-tax checks used by CTGND entry.
 The recovered VB6 menu identifies CTMOVI09 as
 Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; recovered form
 strings identify CTMOVF09 for §5.5; see
@@ -2393,21 +2394,24 @@ period. Its month reader supplies validated rows to the CTLIBR82 prefill.
 CTGND record as CSV. Its registration command links one entry row to the
 generic voucher template by subjournal, number, and date, validates the
 configured non-domiciled document, subjournal, and reference currency, and
-checks that the selected provider annex has matching identity-number and
-nationality fields and requires `tax_residency_status=non_domiciled`. Annex
-import does not map legacy residence fields to this status. It then delegates
-journal posting checks to `comprobantes`. It stages the journal, status, and
-CTGND outputs before publishing new files. The voucher template supplies
-posting lines and amounts. The manual and recovered source do not establish
-enough tax arithmetic to calculate them here. Current-month record edits and
-automatic PLE 8.2 field mapping remain open. `eliminar-comprobante` uses the
-shared voucher deletion validator to remove a voucher and every CTGND row with
-the same subjournal and voucher number. It writes new journal, status, and
-CTGND files together and leaves the inputs unchanged. The module does not
-enforce CTCOND01 account roles or derive provider tax residency from legacy
-data. `documentos-igv` extracts active Table 06 documents whose description
-characters 59–60 are `46` from normalized general-table CSV or raw CTG exports;
-registration and validation check a populated `ND_DCBPIGV` against that list.
+checks the CTCOND01 account roles tagged in the voucher input. It removes the
+entry-only `ctgnd_account_role` field before passing posting lines to
+`comprobantes`, so the journal keeps its existing schema. It also checks that
+the selected provider annex has matching identity-number and nationality
+fields and requires `tax_residency_status=non_domiciled`. Annex import does not
+map legacy residence fields to this status. The command stages the journal,
+status, and CTGND outputs before publishing new files. The voucher template
+supplies posting lines and amounts. The manual and recovered source do not
+establish enough tax arithmetic to calculate them here. An untagged account
+outside the CTCOND01 role catalogs cannot be identified as a purchase line.
+Current-month record edits and automatic PLE 8.2 field mapping remain open.
+`eliminar-comprobante` uses the shared voucher deletion validator to remove a
+voucher and every CTGND row with the same subjournal and voucher number. It
+writes new journal, status, and CTGND files together and leaves the inputs
+unchanged. `documentos-igv` extracts active Table 06 documents whose
+description characters 59–60 are `46` from normalized general-table CSV or raw
+CTG exports; registration and validation check a populated `ND_DCBPIGV` against
+that list.
 [ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) only returns journal details
 when the CTGND table contains the requested voucher. Legacy field presentation
 and layout remain unverified.
