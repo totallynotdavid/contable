@@ -162,6 +162,18 @@ fn validate_sources(rows: &[Row]) -> Result<(), Box<dyn Error>> {
             )
             .into());
         }
+        if row[9] == "shared" {
+            let source = company_row(rows, &row[10])?;
+            if row[2] != source[2] {
+                return Err(format!(
+                    "row {}: shared chart source company {} must use the same exercise as company {}",
+                    index + 2,
+                    row[10],
+                    row[0]
+                )
+                .into());
+            }
+        }
     }
     Ok(())
 }
@@ -544,17 +556,23 @@ pub(crate) fn dataset_location(
             .ok_or_else(|| format!("unsupported company dataset {dataset}"))?,
     };
     let company = company_row(rows, code)?;
-    if dataset != "annexes" {
-        let exercise_file = data_root.join(code).join(&company[2]).join(filename);
-        if exercise_file.is_file() {
-            return Ok((code.to_owned(), exercise_file));
-        }
-    }
-    let owner = if company[9] == "shared" {
+    let shared_chart_dataset =
+        company[9] == "shared" && matches!(dataset, "accounts" | "general-tables");
+    let owner = if shared_chart_dataset {
         shared_owner(rows, code)?
     } else {
         code.to_owned()
     };
+    let owner_company = company_row(rows, &owner)?;
+    if dataset != "annexes" {
+        let exercise_file = data_root
+            .join(&owner)
+            .join(&owner_company[2])
+            .join(filename);
+        if exercise_file.is_file() {
+            return Ok((owner, exercise_file));
+        }
+    }
     let path = data_root.join(&owner).join(filename);
     Ok((owner, path))
 }
