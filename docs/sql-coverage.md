@@ -12,6 +12,12 @@ filters to CSV exports of CTCOMC, CTTABL, CPCARX, and UTFREC, then emits rows
 for the existing attachment exporter. SQL Server collation, populated-result
 comparison, and exact output parity remain open.
 
+CTMOVI40's `Carga de Comprobantes de Tabla SQL` is another manual-mapped
+workflow outside the probe set. Its `ctmovi40` command imports normalized CC/CD
+interface-table CSVs through the shared voucher registrar and requires an
+explicit century map for SQL's two-digit dates. The optional CAN annex table,
+unmapped nondefault detail fields, and populated-result parity remain open.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
@@ -22,7 +28,8 @@ That is 100% by module presence only. These workflows remain partial, CTMOVI02
 SQL parity is unverified, and no populated SQL result has been compared. Module
 presence is not behavioral parity.
 
-`sql-coverage.csv` tracks the probe set. Its evidence is in the supplied Concar
-folder under `verification/step10-sql-workflows/`; those screenshots and logs
-are not copied into this repository. A SQL Server backup or populated SQL
-dataset was not supplied, so result comparison remains open.
+`sql-coverage.csv` tracks the probe set and these separately recovered
+workflows. Probe evidence is in the supplied Concar folder under
+`verification/step10-sql-workflows/`; those screenshots and logs are not copied
+into this repository. The supplied SQL backup has no populated CTMOVI40
+interface rows suitable for a result comparison.

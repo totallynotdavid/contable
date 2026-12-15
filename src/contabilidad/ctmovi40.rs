@@ -1,0 +1,561 @@
+use super::comprobantes::carga_csv::{self, Numbering, Outputs, Sources};
+use crate::{contabilidad::comprobantes, vouchers::cents};
+use csv::{ReaderBuilder, StringRecord, Writer};
+use std::{collections::HashMap, error::Error, io::Write, path::Path};
+
+const HEADER_FIELDS: [&str; 15] = [
+    "CSUBDIA", "CCOMPRO", "CFECCOM", "CCODMON", "CSITUA", "CTIPCAM", "CGLOSA", "CTOTAL", "CTIPO",
+    "CFLAG", "CFECCAM", "CORIG", "CFORM", "CTIPCOM", "CEXTOR",
+];
+
+const DETAIL_FIELDS: [&str; 41] = [
+    "DSUBDIA", "DCOMPRO", "DSECUE", "DFECCOM", "DCUENTA", "DCODANE", "DCENCOS", "DCODMON", "DDH",
+    "DIMPORT", "DTIPDOC", "DNUMDOC", "DFECDOC", "DFECVEN", "DAREA", "DFLAG", "DXGLOSA", "DUSIMPOR",
+    "DMNIMPOR", "DCODARC", "DCODANE2", "DTIPCAM", "DMONCOM", "DCOLCOM", "DBASCOM", "DINACOM",
+    "DIGVCOM", "DTPCONV", "DFLGCOM", "DANECOM", "DTIPACO", "DMEDPAG", "DTIDREF", "DNDOREF",
+    "DFECREF", "DBIMREF", "DIGVREF", "DTIPDOR", "DNUMDOR", "DFECDO2", "DMAQREF",
+];
+
+const UNMAPPED_DETAIL_FIELDS: [&str; 15] = [
+    "DCODARC", "DTIPCAM", "DMONCOM", "DCOLCOM", "DBASCOM", "DINACOM", "DIGVCOM", "DTPCONV",
+    "DFLGCOM", "DANECOM", "DTIPACO", "DTIDREF", "DNDOREF", "DFECREF", "DMAQREF",
+];
+
+const ZERO_DEFAULT_DETAIL_FIELDS: [&str; 4] = ["DTIPCAM", "DBASCOM", "DINACOM", "DIGVCOM"];
+
+struct Voucher {
+    subjournal: String,
+    number: String,
+    source_status: String,
+    date: String,
+    currency: String,
+    description: String,
+    source_conversion_type: String,
+    source_conversion_rate: String,
+    source_conversion_flag: String,
+    source_conversion_date: String,
+    source_total: String,
+    legacy_metadata: [String; 4],
+    line: usize,
+}
+
+struct Detail {
+    sequence: u32,
+    row: StringRecord,
+    line: usize,
+}
+
+struct PreparedImport {
+    input: Vec<u8>,
+    finalized_vouchers: Vec<(String, String)>,
+}
+
+pub fn validar(
+    exercise: &str,
+    headers_path: &Path,
+    details_path: &Path,
+    year_map_path: &Path,
+    sources: Sources<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar(exercise, headers_path, details_path, year_map_path)?;
+    carga_csv::validar_desde_entrada(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &[details_path, year_map_path],
+        &prepared.finalized_vouchers,
+        &mut out,
+    )
+}
+
+pub fn importar(
+    exercise: &str,
+    headers_path: &Path,
+    details_path: &Path,
+    year_map_path: &Path,
+    sources: Sources<'_>,
+    outputs: Outputs<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar(exercise, headers_path, details_path, year_map_path)?;
+    carga_csv::importar_desde_entrada(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &[details_path, year_map_path],
+        &prepared.finalized_vouchers,
+        outputs,
+        &mut out,
+    )
+}
+
+fn preparar(
+    exercise: &str,
+    headers_path: &Path,
+    details_path: &Path,
+    year_map_path: &Path,
+) -> Result<PreparedImport, Box<dyn Error>> {
+    let exercise = parse_exercise(exercise)?;
+    let year_map = load_year_map(year_map_path)?;
+    let (header_columns, source_headers) = read_csv(headers_path, &HEADER_FIELDS, "header")?;
+    let (detail_columns, source_details) = read_csv(details_path, &DETAIL_FIELDS, "detail")?;
+
+    let mut vouchers = Vec::with_capacity(source_headers.len());
+    let mut by_key = HashMap::<(String, String), usize>::new();
+    for (index, row) in source_headers.iter().enumerate() {
+        let line = index + 2;
+        let subjournal = field(row, &header_columns, "CSUBDIA")?.to_owned();
+        let number = field(row, &header_columns, "CCOMPRO")?.to_owned();
+        if subjournal.is_empty() || number.is_empty() {
+            return Err(format!("header row {line}: subjournal and voucher are required").into());
+        }
+        if by_key
+            .insert((subjournal.clone(), number.clone()), vouchers.len())
+            .is_some()
+        {
+            return Err(format!("header row {line}: duplicate subjournal and voucher").into());
+        }
+
+        let date = legacy_date(
+            field(row, &header_columns, "CFECCOM")?,
+            &year_map,
+            line,
+            "CFECCOM",
+            false,
+        )?;
+        if date.get(..4) != Some(format!("{exercise:04}").as_str()) {
+            return Err(format!(
+                "header row {line}: CFECCOM does not belong to exercise {exercise}"
+            )
+            .into());
+        }
+        let currency = field(row, &header_columns, "CCODMON")?.to_owned();
+        if !matches!(currency.as_str(), "MN" | "US") {
+            return Err(format!("header row {line}: CCODMON must be MN or US").into());
+        }
+        let source_status = field(row, &header_columns, "CSITUA")?.to_owned();
+        if !matches!(source_status.as_str(), "P" | "F") {
+            return Err(format!("header row {line}: CSITUA must be P or F").into());
+        }
+
+        let extorno = field(row, &header_columns, "CEXTOR")?.to_owned();
+        if !matches!(extorno.as_str(), "" | "N") {
+            return Err(format!("header row {line}: extorned vouchers are not supported").into());
+        }
+        let source_conversion_flag = field(row, &header_columns, "CFLAG")?.to_owned();
+        if !matches!(source_conversion_flag.as_str(), "S" | "N") {
+            return Err(format!("header row {line}: CFLAG must be S or N").into());
+        }
+        let source_conversion_type = field(row, &header_columns, "CTIPO")?.to_owned();
+        if !source_conversion_type.is_empty()
+            && !matches!(source_conversion_type.as_str(), "M" | "V" | "C" | "F")
+        {
+            return Err(format!("header row {line}: CTIPO must be M, V, C, or F").into());
+        }
+        if source_conversion_flag == "S" && source_conversion_type.is_empty() {
+            return Err(format!("header row {line}: CTIPO is required when CFLAG is S").into());
+        }
+        let source_conversion_rate = field(row, &header_columns, "CTIPCAM")?.to_owned();
+        let source_conversion_date = field(row, &header_columns, "CFECCAM")?.to_owned();
+        if !source_conversion_date.is_empty() {
+            legacy_date(&source_conversion_date, &year_map, line, "CFECCAM", true)?;
+        }
+        if source_conversion_flag == "S" && source_conversion_type == "F" {
+            legacy_date(&source_conversion_date, &year_map, line, "CFECCAM", false)?;
+        }
+        if source_conversion_flag == "S"
+            && source_conversion_type == "C"
+            && source_conversion_rate.is_empty()
+        {
+            return Err(format!("header row {line}: CTIPCAM is required for C conversion").into());
+        }
+
+        let source_total = field(row, &header_columns, "CTOTAL")?.to_owned();
+        nonnegative_amount(&source_total, line, "CTOTAL", false)?;
+        vouchers.push(Voucher {
+            subjournal,
+            number,
+            source_status,
+            date,
+            currency,
+            description: field(row, &header_columns, "CGLOSA")?.to_owned(),
+            source_conversion_type,
+            source_conversion_rate,
+            source_conversion_flag,
+            source_conversion_date,
+            source_total,
+            legacy_metadata: [
+                field(row, &header_columns, "CORIG")?.to_owned(),
+                field(row, &header_columns, "CFORM")?.to_owned(),
+                field(row, &header_columns, "CTIPCOM")?.to_owned(),
+                extorno,
+            ],
+            line,
+        });
+    }
+
+    let mut grouped = (0..vouchers.len())
+        .map(|_| Vec::<Detail>::new())
+        .collect::<Vec<_>>();
+    for (index, row) in source_details.into_iter().enumerate() {
+        let line = index + 2;
+        reject_unmapped_values(&row, &detail_columns, line)?;
+        let subjournal = field(&row, &detail_columns, "DSUBDIA")?;
+        let number = field(&row, &detail_columns, "DCOMPRO")?;
+        let position = by_key
+            .get(&(subjournal.to_owned(), number.to_owned()))
+            .copied()
+            .ok_or_else(|| format!("detail row {line}: no matching header voucher"))?;
+        let sequence = field(&row, &detail_columns, "DSECUE")?
+            .parse::<u32>()
+            .map_err(|_| format!("detail row {line}: DSECUE must be a positive integer"))?;
+        if sequence == 0 {
+            return Err(format!("detail row {line}: DSECUE must be positive").into());
+        }
+        grouped[position].push(Detail {
+            sequence,
+            row,
+            line,
+        });
+    }
+
+    let mut writer = Writer::from_writer(Vec::new());
+    let mut output_headers = carga_csv::INPUT_HEADERS.to_vec();
+    output_headers.extend(carga_csv::CTMOVI32_METADATA_HEADERS);
+    output_headers.extend(carga_csv::CTMOVI40_METADATA_HEADERS);
+    output_headers.extend(carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS);
+    writer.write_record(output_headers)?;
+
+    for (voucher, mut details) in vouchers.iter().zip(grouped) {
+        if details.is_empty() {
+            return Err(format!("header row {}: voucher has no detail rows", voucher.line).into());
+        }
+        details.sort_by_key(|detail| detail.sequence);
+        for (index, detail) in details.iter().enumerate() {
+            if detail.sequence != (index + 1) as u32 {
+                return Err(format!(
+                    "detail row {}: DSECUE must be contiguous from 0001 within each voucher",
+                    detail.line
+                )
+                .into());
+            }
+        }
+        for detail in details {
+            write_import_row(&mut writer, voucher, &detail, &detail_columns, &year_map)?;
+        }
+    }
+
+    let finalized_vouchers = vouchers
+        .iter()
+        .filter(|voucher| voucher.source_status == "F")
+        .map(|voucher| (voucher.subjournal.clone(), voucher.number.clone()))
+        .collect();
+    Ok(PreparedImport {
+        input: writer.into_inner()?,
+        finalized_vouchers,
+    })
+}
+
+fn write_import_row(
+    writer: &mut Writer<Vec<u8>>,
+    voucher: &Voucher,
+    detail: &Detail,
+    columns: &HashMap<String, usize>,
+    year_map: &HashMap<String, u16>,
+) -> Result<(), Box<dyn Error>> {
+    let row = &detail.row;
+    let line = detail.line;
+    let date = legacy_date(
+        field(row, columns, "DFECCOM")?,
+        year_map,
+        line,
+        "DFECCOM",
+        false,
+    )?;
+    if date != voucher.date {
+        return Err(format!("detail row {line}: DFECCOM does not match header CFECCOM").into());
+    }
+    let flag = field(row, columns, "DFLAG")?;
+    if flag != voucher.source_conversion_flag {
+        return Err(format!("detail row {line}: DFLAG does not match header CFLAG").into());
+    }
+    let detail_currency = field(row, columns, "DCODMON")?;
+    if !matches!(detail_currency, "MN" | "US") {
+        return Err(format!("detail row {line}: DCODMON must be MN or US").into());
+    }
+    if voucher.source_conversion_flag == "S" && detail_currency != voucher.currency {
+        return Err(
+            format!("detail row {line}: converted detail currency must match CCODMON").into(),
+        );
+    }
+
+    let original_amount = field(row, columns, "DIMPORT")?;
+    nonnegative_amount(original_amount, line, "DIMPORT", false)?;
+    let us_amount = field(row, columns, "DUSIMPOR")?;
+    nonnegative_amount(us_amount, line, "DUSIMPOR", true)?;
+    let mn_amount = field(row, columns, "DMNIMPOR")?;
+    nonnegative_amount(mn_amount, line, "DMNIMPOR", true)?;
+
+    let document_date = legacy_date(
+        field(row, columns, "DFECDOC")?,
+        year_map,
+        line,
+        "DFECDOC",
+        true,
+    )?;
+    let due_date = legacy_date(
+        field(row, columns, "DFECVEN")?,
+        year_map,
+        line,
+        "DFECVEN",
+        true,
+    )?;
+    let reference_date = legacy_date(
+        field(row, columns, "DFECDO2")?,
+        year_map,
+        line,
+        "DFECDO2",
+        true,
+    )?;
+
+    let mut output = vec![
+        String::new();
+        carga_csv::INPUT_HEADERS.len()
+            + carga_csv::CTMOVI32_METADATA_HEADERS.len()
+            + carga_csv::CTMOVI40_METADATA_HEADERS.len()
+            + carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS.len()
+    ];
+    output[0] = voucher.subjournal.clone();
+    output[1] = voucher.number.clone();
+    output[2] = voucher.date.clone();
+    output[3] = voucher.currency.clone();
+    output[4] = voucher.description.clone();
+    output[5] = String::new();
+    output[6] = "M".to_owned();
+    output[7] = "N".to_owned();
+    output[9] = field(row, columns, "DCUENTA")?.to_owned();
+    output[10] = field(row, columns, "DCODANE")?.to_owned();
+    output[11] = field(row, columns, "DCENCOS")?.to_owned();
+    output[12] = field(row, columns, "DDH")?.to_owned();
+    output[13] = original_amount.to_owned();
+    output[14] = us_amount.to_owned();
+    output[15] = mn_amount.to_owned();
+    output[16] = field(row, columns, "DTIPDOC")?.to_owned();
+    output[17] = field(row, columns, "DNUMDOC")?.to_owned();
+    output[18] = document_date;
+    output[19] = due_date;
+    output[20] = field(row, columns, "DAREA")?.to_owned();
+    output[21] = field(row, columns, "DXGLOSA")?.to_owned();
+    output[22] = field(row, columns, "DCODANE2")?.to_owned();
+    output[23] = field(row, columns, "DMEDPAG")?.to_owned();
+    output[24] = field(row, columns, "DTIPDOR")?.to_owned();
+    output[25] = field(row, columns, "DNUMDOR")?.to_owned();
+    output[26] = reference_date;
+    output[28] = field(row, columns, "DBIMREF")?.to_owned();
+    output[29] = field(row, columns, "DIGVREF")?.to_owned();
+
+    for (index, value) in voucher.legacy_metadata.iter().enumerate() {
+        output[carga_csv::INPUT_HEADERS.len() + index] = value.clone();
+    }
+    let metadata_start =
+        carga_csv::INPUT_HEADERS.len() + carga_csv::CTMOVI32_METADATA_HEADERS.len();
+    output[metadata_start] = voucher.source_conversion_type.clone();
+    output[metadata_start + 1] = voucher.source_conversion_rate.clone();
+    output[metadata_start + 2] = voucher.source_conversion_flag.clone();
+    output[metadata_start + 3] = voucher.source_conversion_date.clone();
+    output[metadata_start + 4] = voucher.source_total.clone();
+    output[metadata_start + 5] = field(row, columns, "DCODMON")?.to_owned();
+    writer.write_record(output)?;
+    Ok(())
+}
+
+fn load_year_map(path: &Path) -> Result<HashMap<String, u16>, Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new().trim(csv::Trim::All).from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.len() != 2
+        || headers.get(0).unwrap_or_default() != "year_suffix"
+        || headers.get(1).unwrap_or_default() != "year"
+    {
+        return Err("year map columns must be year_suffix,year in that order".into());
+    }
+    let mut years = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != 2 {
+            return Err(format!("year map row {}: expected two columns", index + 2).into());
+        }
+        let suffix = record.get(0).unwrap_or_default();
+        let year_text = record.get(1).unwrap_or_default();
+        if suffix.len() != 2 || !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(format!("year map row {}: suffix must be two digits", index + 2).into());
+        }
+        if year_text.len() != 4 || !year_text.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(format!("year map row {}: year must be four digits", index + 2).into());
+        }
+        let year = year_text.parse::<u16>()?;
+        if year == 0 || year % 100 != suffix.parse::<u16>()? {
+            return Err(format!(
+                "year map row {}: suffix must match the final two year digits",
+                index + 2
+            )
+            .into());
+        }
+        if years.insert(suffix.to_owned(), year).is_some() {
+            return Err(format!("year map row {}: duplicate year suffix", index + 2).into());
+        }
+    }
+    if years.is_empty() {
+        return Err("year map has no year rows".into());
+    }
+    Ok(years)
+}
+
+fn read_csv(
+    path: &Path,
+    expected_fields: &[&str],
+    label: &str,
+) -> Result<(HashMap<String, usize>, Vec<StringRecord>), Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new().trim(csv::Trim::All).from_path(path)?;
+    let headers = reader.headers()?.clone();
+    if headers.len() != expected_fields.len() {
+        return Err(format!(
+            "{label} CSV must contain exactly {} columns",
+            expected_fields.len()
+        )
+        .into());
+    }
+    let expected = expected_fields
+        .iter()
+        .map(|field| field.to_ascii_uppercase())
+        .collect::<Vec<_>>();
+    let mut columns = HashMap::new();
+    for (index, header) in headers.iter().enumerate() {
+        let header = header.trim().to_ascii_uppercase();
+        if header.is_empty() || columns.insert(header.clone(), index).is_some() {
+            return Err(format!("{label} CSV has an empty or duplicate column name").into());
+        }
+        if !expected.contains(&header) {
+            return Err(format!("{label} CSV has unsupported column {header}").into());
+        }
+    }
+    for field in expected_fields {
+        if !columns.contains_key(*field) {
+            return Err(format!("{label} CSV is missing required column {field}").into());
+        }
+    }
+    let records = reader.records().collect::<Result<Vec<_>, _>>()?;
+    Ok((columns, records))
+}
+
+fn reject_unmapped_values(
+    row: &StringRecord,
+    columns: &HashMap<String, usize>,
+    line: usize,
+) -> Result<(), Box<dyn Error>> {
+    for field in UNMAPPED_DETAIL_FIELDS {
+        let value = field_value(row, columns, field)?;
+        if is_null(value) || (ZERO_DEFAULT_DETAIL_FIELDS.contains(&field) && is_zero(value)) {
+            continue;
+        }
+        return Err(format!(
+            "detail row {line}: nondefault field {field} has no mapped Contable field"
+        )
+        .into());
+    }
+    Ok(())
+}
+
+fn field<'a>(
+    row: &'a StringRecord,
+    columns: &HashMap<String, usize>,
+    name: &str,
+) -> Result<&'a str, Box<dyn Error>> {
+    let value = field_value(row, columns, name)?;
+    if is_null(value) { Ok("") } else { Ok(value) }
+}
+
+fn field_value<'a>(
+    row: &'a StringRecord,
+    columns: &HashMap<String, usize>,
+    name: &str,
+) -> Result<&'a str, Box<dyn Error>> {
+    let index = columns
+        .get(name)
+        .ok_or_else(|| format!("missing source field {name}"))?;
+    Ok(row.get(*index).unwrap_or_default().trim())
+}
+
+fn is_null(value: &str) -> bool {
+    value.is_empty() || value == "\\N"
+}
+
+fn is_zero(value: &str) -> bool {
+    let value = value.trim().strip_prefix('+').unwrap_or(value.trim());
+    let mut parts = value.split('.');
+    let integer = parts.next().unwrap_or_default();
+    let fraction = parts.next().unwrap_or_default();
+    parts.next().is_none()
+        && !integer.is_empty()
+        && integer.bytes().all(|byte| byte == b'0')
+        && fraction.bytes().all(|byte| byte == b'0')
+}
+
+fn nonnegative_amount(
+    value: &str,
+    row: usize,
+    name: &str,
+    optional: bool,
+) -> Result<(), Box<dyn Error>> {
+    if is_null(value) {
+        if optional {
+            return Ok(());
+        }
+        return Err(format!("row {row}: {name} is required").into());
+    }
+    let amount = cents(value).map_err(|error| format!("row {row}: invalid {name}: {error}"))?;
+    if amount < 0 {
+        return Err(format!("row {row}: {name} cannot be negative").into());
+    }
+    Ok(())
+}
+
+fn parse_exercise(value: &str) -> Result<u16, Box<dyn Error>> {
+    if value.len() != 4 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("exercise must be a four-digit year".into());
+    }
+    let year = value.parse::<u16>()?;
+    if year == 0 {
+        return Err("exercise must be greater than zero".into());
+    }
+    Ok(year)
+}
+
+fn legacy_date(
+    value: &str,
+    year_map: &HashMap<String, u16>,
+    row: usize,
+    field_name: &str,
+    optional: bool,
+) -> Result<String, Box<dyn Error>> {
+    if is_null(value) || value == "000000" {
+        if optional {
+            return Ok(String::new());
+        }
+        return Err(format!("row {row}: {field_name} is required").into());
+    }
+    if value.len() != 6 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!("row {row}: {field_name} must use DDMMYY format").into());
+    }
+    let suffix = &value[4..6];
+    let year = year_map
+        .get(suffix)
+        .ok_or_else(|| format!("row {row}: year suffix {suffix} is missing from the year map"))?;
+    let month = &value[2..4];
+    let day = &value[0..2];
+    let date = format!("{year:04}-{month}-{day}");
+    if !comprobantes::valid_date(&date) {
+        return Err(format!("row {row}: invalid {field_name} date").into());
+    }
+    Ok(date)
+}

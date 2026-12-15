@@ -6702,6 +6702,44 @@ different sides. Other `CTIPO` values use the shared M/V/C conversion rules.
 totals. Exact legacy import behavior and parity with populated CC/CD files
 remain open.
 
+Import the SQL distribution's voucher interface with CTMOVI40 from normalized
+CSV exports of the SQL temporary tables:
+
+```sh
+contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
+  periods.csv states.csv journal.csv accounts.csv subjournals.csv centers.csv \
+  annexes.csv document-types.csv areas.csv general-tables.csv
+contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
+  periods.csv states.csv journal.csv accounts.csv subjournals.csv journal-new.csv \
+  states-new.csv centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+```
+
+The CC export columns are `CSUBDIA,CCOMPRO,CFECCOM,CCODMON,CSITUA,CTIPCAM,
+CGLOSA,CTOTAL,CTIPO,CFLAG,CFECCAM,CORIG,CFORM,CTIPCOM,CEXTOR`. The CD export
+columns are `DSUBDIA,DCOMPRO,DSECUE,DFECCOM,DCUENTA,DCODANE,DCENCOS,DCODMON,
+DDH,DIMPORT,DTIPDOC,DNUMDOC,DFECDOC,DFECVEN,DAREA,DFLAG,DXGLOSA,DUSIMPOR,
+DMNIMPOR,DCODARC,DCODANE2,DTIPCAM,DMONCOM,DCOLCOM,DBASCOM,DINACOM,DIGVCOM,
+DTPCONV,DFLGCOM,DANECOM,DTIPACO,DMEDPAG,DTIDREF,DNDOREF,DFECREF,DBIMREF,
+DIGVREF,DTIPDOR,DNUMDOR,DFECDO2,DMAQREF`. Column order may vary; the exact
+column sets are required. The importer joins the voucher key, sorts `DSECUE`,
+requires contiguous detail sequences, and checks that detail dates and
+conversion flags agree with the header. SQL character dates use `DDMMYY`;
+`year-map.csv` must have `year_suffix,year` rows so a century is never guessed.
+For example, suffix `16` maps to `2016`. The selected exercise must match every
+header voucher date. Export SQL `NULL` values as `\N` so they remain distinct
+from literal values.
+
+The importer preserves `DUSIMPOR` and `DMNIMPOR` as stored, routes rows through
+the shared voucher checks, and finalizes source `CSITUA=F` vouchers with a new
+native hash. It preserves `CORIG`, `CFORM`, `CTIPCOM`, `CEXTOR`, `CTIPO`,
+`CTIPCAM`, `CFLAG`, `CFECCAM`, and `CTOTAL` in `legacy_*` fields. `CEXTOR` is
+accepted only when blank or `N`. The import does not recalculate converted
+amounts or compare `CTOTAL` with detail totals. Populated SQL result parity,
+the optional `CANXXXX` annex-table import, and nondefault CD columns that do
+not map to Contable fields remain open. The line's `DCODMON` is retained in
+`legacy_dcodmon` because the native journal stores monetary amounts by currency
+instead of carrying a line-currency code. This is partial coverage.
+
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
 
