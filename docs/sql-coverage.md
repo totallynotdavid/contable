@@ -50,6 +50,13 @@ name. Import requires an explicit century prefix for the `YYMMDD` rate date.
 The normalized catalog omits `XMNIMP`, `XMNIMP2`, and `XDATE`; SQL storage and
 comparison with populated SQL results remain open.
 
+The SQL menu's `CTCAMB02` route applies a selected currency across an inclusive
+day range within one month. It upserts one row per calendar date, using an exact rate when
+available and otherwise carrying forward the most recent earlier catalog rate,
+matching the recovered helper's missing-day behavior. The legacy form excludes
+`UZ`; live SUNAT fetches, SQL storage, service messages, and comparison with
+populated SQL results remain unported.
+
 The SQL menu's `CTCAMB03` report selects the shared rates for a requested date,
 and can filter by the recovered currency selector before it emits a Typst PDF.
 Manual §4.4.2, p.67, documents a date-specific report with print, screen, and

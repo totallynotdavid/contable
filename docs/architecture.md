@@ -299,6 +299,11 @@ into the shared rate catalog using an explicit two-digit century prefix and
 exposes maintenance under the legacy module name. The normalized catalog omits
 the source's `XMNIMP`, `XMNIMP2`, and `XDATE` fields; SQL storage remains
 unported.
+[ctcamb02.rs](../src/contabilidad/ctcamb02.rs) applies a selected currency's
+effective rate across an inclusive one-month date range in the shared catalog. It uses
+the latest rate on or before each date, matching the recovered helper's
+previous-rate fallback for days without a published rate. It does not contact
+SUNAT; live service requests and SQL persistence remain unported.
 [ctcamb03.rs](../src/contabilidad/ctcamb03.rs) exposes date-specific rate
 emission with an optional currency filter under the legacy report name. Its
 CSV output uses
