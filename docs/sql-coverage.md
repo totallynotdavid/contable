@@ -20,6 +20,14 @@ explicit century map for SQL's two-digit dates. It can also import the
 vouchers against the merged annex catalog. Duplicate-key handling,
 unmapped nondefault detail fields, and populated-result parity remain open.
 
+The SQL FAQ `CTMOVI54` documents cash-purchase voucher loading from a 42-column
+Excel sheet. `ctmovi54` replaces the workbook dependency with a CSV template and
+the shared voucher registrar. It preserves the purchase-register choices and
+source amounts, and verifies included supplier codes against type-P annexes.
+The manual does not define the amount formulas, F-rate source meaning, or
+finalization behavior; imports remain pending, and parity stays partial until
+populated SQL and legacy results can be compared.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

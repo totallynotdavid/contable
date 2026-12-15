@@ -927,6 +927,15 @@ into the current annex CSV, and passes that merged data to validation and
 finalization before writing it in the same output batch as journal and state. It
 rejects populated source columns without a known native mapping. Duplicate-key
 updates, nondefault CD columns, and populated-result parity remain open.
+[ctmovi54.rs](../src/contabilidad/ctmovi54.rs) replaces the SQL FAQ's Excel
+cash-purchase loader with a 42-column CSV template. It maps voucher rows through
+the shared registrar, verifies included supplier codes against type-P annexes,
+and stores purchase-register choices and the three source amount fields as
+detail metadata. Converted rows use the shared rate engine; nonconverted rows
+retain MN and US amounts. The manual does not define amount calculation,
+conversion-rate-source mapping, or import finalization, so those rules remain
+partial. The source's `Tipo Cambio para F` value is preserved without assigning
+it meaning; an explicit `buy` or `sell` selection is required for F conversion.
 [ctmovi61.rs](../src/contabilidad/ctmovi61.rs) exports and validates the
 35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
 payable, tax, detracción, cost, and expense lines, then sends those lines
