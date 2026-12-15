@@ -454,6 +454,9 @@ NIIF adjustments because the corresponding legacy rules are not established.
 The review workpaper retains zero-value accounts, while the PDT export omits
 rows without information and skips SUNAT account `89`, matching its import
 instructions and the recovered handler at `decompiled.vb:521877–521959`.
+[ctbals03.rs](../src/contabilidad/ctbals03.rs) exposes the SQL menu's §11.5.2
+SUNAT account assignment under its legacy module name and delegates to the
+same CSV mapping implementation.
 [formatos_cuenta.rs](../src/contabilidad/formatos_cuenta.rs)
 imports active Table 10–13 and 20, 21, 23, 71, and 72 account-format codes. The
 primary and alternate format commands check each code against its table and

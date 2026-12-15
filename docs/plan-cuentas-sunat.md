@@ -55,6 +55,14 @@ both codes against their chart files. It replaces the existing mapping for a
 company account or appends a new one; several company accounts may map to one
 SUNAT account. `eliminar` removes one company's mapping. `listar` joins account
 codes to names and emits `company_account,company_name,sunat_account,sunat_name`.
+The SQL menu module CTBALS03 has the same operations under its legacy name:
+
+```sh
+contable ctbals03 inicializar > sunat-assignments.csv
+contable ctbals03 asignar accounts.csv sunat-accounts.csv sunat-assignments.csv \
+  4011 401 > sunat-assignments-new.csv
+contable ctbals03 listar accounts.csv sunat-accounts.csv sunat-assignments-new.csv
+```
 
 The manual says used company accounts need SUNAT equivalents. These commands
 maintain the mappings but do not identify used accounts. The December
