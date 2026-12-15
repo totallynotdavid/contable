@@ -8770,8 +8770,9 @@ typst compile --root / --input data=ctgyp30.csv \
 ```
 
 The command reads a normalized CTCOST export with `CT_FECPRO2`, `CT_CUENTA`,
-`CT_CENCOS`, and the MN/US debit and credit fields. It takes one inclusive
-month range in `YYYYMM` form, currency `MN` or `US`, P&L format table `11`,
+`CT_CENCOS`, and the debit and credit fields for the selected currency. It takes
+one inclusive month range in `YYYYMM` form, currency `MN`, `US`, or `TERMINAL`,
+P&L format table `11`,
 `13`, `21`, or `23`, account prefix length `2`, `3`, `5`, or `12`, and ACM
 selection. `SIN_ACM` includes only accounts explicitly marked
 `inflation_adjustment=N`; `ACM` includes both. The selection can include all
@@ -8781,9 +8782,11 @@ range. Title mode also requires its prefix length from 1 through 6.
 The CSV groups signed monthly net movements by center, format, and account
 prefix, then emits format, group, center, and grand totals. A trailing `-` in
 the selected format description reverses the sign. The Typst report marks this
-port partial. The recovered form also supports terminal currency and emits an
-Excel workbook. Terminal-currency source columns, comparison with populated SQL
-results, and exact legacy workbook layout remain unverified.
+port partial. `TERMINAL` reads `CT_TEDEBE` and `CT_TEHABER`; the supplied DBF
+CTCOST schema does not contain those SQL fields, so this option requires a
+normalized export that includes them. The recovered form emits an Excel
+workbook. Exact currency labeling, comparison with populated SQL results, and
+legacy workbook layout remain unverified.
 Pass `company` to Typst to print the company name in the report heading.
 
 Emit the partial CTGYP15b workpaper for one delegation:
