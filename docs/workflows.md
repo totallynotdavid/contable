@@ -4583,6 +4583,15 @@ sets `EC_TIPORI` to `A`, writes `EC_FECSAL` from the start date, maps
 fields blank or zero. The six-character date fields use the recovered
 `YYMMDD` encoding; CSV date fields use `YYYY-MM-DD`.
 
+The statement CSV is also the registry for sequence and duplicate-period
+checks. If another bank already uses the selected six-digit statement number,
+the projection assigns one greater than the highest existing number to both
+output files. If the same bank already has the selected start and end dates,
+the command stops at the legacy confirmation prompt; pass
+`--allow-duplicate-period` to confirm and continue. The selected number in the
+input CSV is still used to find the source rows, while the output records carry
+the assigned number.
+
 The projection refuses an over-width bank, reference, document type, document
 number, or movement amount. It uses `source_document_number` when the imported
 movement CSV preserves the full bank document number. Both output files must be
