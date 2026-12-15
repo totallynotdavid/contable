@@ -10064,7 +10064,7 @@ fn main() {
             &args[12].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 15
+    } else if args.len() == 16
         && args[1] == "anexos"
         && args[2] == "personas"
         && args[3] == "modificar"
@@ -10081,6 +10081,7 @@ fn main() {
             &args[12].to_string_lossy(),
             &args[13].to_string_lossy(),
             &args[14].to_string_lossy(),
+            &args[15].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "subdiarios" && args[2] == "crear" {
@@ -14040,6 +14041,10 @@ fn main() {
             "       contable ctanex07 cargar SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
         );
         eprintln!("       contable ctanex01 prestadores listar|modificar ...");
+        eprintln!("       contable ctanex01 personas listar ANNEXES.csv");
+        eprintln!(
+            "       contable ctanex01 personas modificar ANNEXES.csv TYPE CODE PERSON_TYPE PATERNAL_SURNAME MATERNAL_SURNAME GIVEN_NAMES DOCUMENT_TYPE DOCUMENT_NUMBER NATIONALITY NATIONAL_FOREIGN_TYPE_CODE TAX_RESIDENCY_STATUS"
+        );
         eprintln!(
             "       contable ctanex06 ANNEXES.csv ANNEX_TYPES.csv TYPE|- codigo|nombre 1|2 S|N"
         );

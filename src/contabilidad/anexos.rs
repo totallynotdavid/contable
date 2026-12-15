@@ -17,7 +17,7 @@ const HEADERS: [&str; 7] = [
     "status",
 ];
 const TYPE_HEADERS: [&str; 2] = ["code", "name"];
-const PERSON_HEADERS: [&str; 8] = [
+const PERSON_HEADERS: [&str; 9] = [
     "person_type",
     "paternal_surname",
     "maternal_surname",
@@ -25,6 +25,7 @@ const PERSON_HEADERS: [&str; 8] = [
     "identity_document_type",
     "identity_document_number",
     "nationality",
+    "national_foreign_type_code",
     "tax_residency_status",
 ];
 const CONTACT_HEADERS: [&str; 6] = [
@@ -78,7 +79,7 @@ const LEGACY_CAO_PENSION_FIELDS: [(&str, &str); 4] = [
     ("commission_type", "ATCOMAFP"),
     ("cuspp", "ACUSPP"),
 ];
-const CAO_PERSON_FIELDS: [(&str, &str); 7] = [
+const CAO_PERSON_FIELDS: [(&str, &str); 8] = [
     ("person_type", "ATIPTRA"),
     ("paternal_surname", "APATERNO"),
     ("maternal_surname", "AMATERNO"),
@@ -86,6 +87,7 @@ const CAO_PERSON_FIELDS: [(&str, &str); 7] = [
     ("identity_document_type", "ADOCIDE"),
     ("identity_document_number", "ANUMIDE"),
     ("nationality", "ANACIO"),
+    ("national_foreign_type_code", "ATIPPRO"),
 ];
 const CAO_CONTACT_FIELDS: [(&str, &str); 6] = [
     ("phone", "ATELEFO"),
@@ -1497,6 +1499,7 @@ pub fn modificar_persona(
     identity_document_type: &str,
     identity_document_number: &str,
     nationality: &str,
+    national_foreign_type_code: &str,
     tax_residency_status: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -1508,6 +1511,7 @@ pub fn modificar_persona(
         optional(identity_document_type),
         optional(identity_document_number),
         optional(nationality),
+        optional(national_foreign_type_code),
         optional(tax_residency_status),
     ];
     for (index, (field, _, max)) in [
@@ -1518,13 +1522,18 @@ pub fn modificar_persona(
         ("identity document type", "identity_document_type", 2),
         ("identity document number", "identity_document_number", 15),
         ("nationality", "nationality", 4),
+        (
+            "national/foreign type code",
+            "national_foreign_type_code",
+            1,
+        ),
     ]
     .iter()
     .enumerate()
     {
         validate_text(&values[index], field, *max, false)?;
     }
-    if !matches!(values[7].as_str(), "" | "domiciled" | "non_domiciled") {
+    if !matches!(values[8].as_str(), "" | "domiciled" | "non_domiciled") {
         return Err("tax residency status must be domiciled, non_domiciled, or empty".into());
     }
     if matches!(kind, "C" | "P" | "H")
