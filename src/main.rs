@@ -1756,6 +1756,23 @@ fn emitir_ctbalc14(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbalc16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 8 || args[2] != "detalle" {
+        return Err(
+            "ctbalc16 detalle needs CTCOMC, CTCOMD, UTFREC|- and a subjournal/voucher key".into(),
+        );
+    }
+    let utfrec = (args[5] != "-").then(|| Path::new(&args[5]));
+    contabilidad::ctbalc16::emitir_detalle(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        utfrec,
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctbalc18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() < 10 || args[2] != "detalle" {
         return Err(
@@ -12344,6 +12361,8 @@ fn main() {
         emitir_ctbalc13(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc14" {
         emitir_ctbalc14(&args)
+    } else if args.len() >= 3 && args[1] == "ctbalc16" {
+        emitir_ctbalc16(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc18" {
         emitir_ctbalc18(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc01" && args[2] == "detalle" {
@@ -13440,6 +13459,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc14 detalle JOURNAL ACCOUNTS YYYY-MM MN|US balance|results|results-by-center ACCOUNT ANNEX_TYPE ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalc16 detalle CTCOMC.csv CTCOMD.csv UTFREC.csv|- SUBJOURNAL VOUCHER"
         );
         eprintln!(
             "       contable ctbalc18 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv]"
