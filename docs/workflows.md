@@ -7030,6 +7030,24 @@ contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
   --ctdocf CTDOCF.csv ctdocf-compras.csv > import-compras.csv
 ```
 
+`--general-tables-out` writes a new three-column catalog with the recovered
+purchase defaults, and the current import uses the same catalog to resolve its
+account mappings. It leaves the source catalog unchanged. CTMOVI61 adds
+Table 53 `COM01` from the first MN `CTA` row and `COM02` from the first US
+`CTA` row when those keys are absent. It adds `COM03` from the first Table 59
+`CTA` row with a nonempty first eight-character account prefix. Use the output
+catalog on later imports:
+
+```sh
+contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv \
+  journal-compras.csv states-compras.csv \
+  --general-tables-out general-tables-compras.csv > import-compras.csv
+```
+
+The three-column CSV projection does not preserve the legacy audit timestamps.
+
 Populated SQL results have not been compared, so conversion, posting, and
 numbering parity remain partial.
 
