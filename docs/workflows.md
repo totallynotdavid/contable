@@ -9615,6 +9615,20 @@ CSV does not retain `XMNIMP`, `XMNIMP2`, or `XDATE`; keep the raw export for
 those fields. The SQL menu's CTCAMB01 path also supports the same create,
 add, modify, delete, lookup, and date report commands as `tipo-cambio`.
 
+Emit the CTCAMB03 report for one date as CSV and PDF:
+
+```sh
+contable ctcamb03 rates.csv 2024-02-29 > rates-on-date.csv
+typst compile --root . --input data=rates-on-date.csv \
+  reports/ctcamb03.typ rates-on-date.pdf
+```
+
+The command selects the rates for the exact date and sorts them by currency.
+The Typst report shows currency and buy/sell rates. The manual describes a
+date-specific report with print, screen, and save-as destinations (§4.4.2,
+p.67). The PDF replaces those destinations; exact columns, sort order, and
+printed layout remain unverified.
+
 `crear` writes the empty catalog header. Rates are positive decimals with up
 to seven fractional digits. Each date and currency pair is unique. The commands
 add, modify, delete, or look up one pair and write CSV to standard output. Keep

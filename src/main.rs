@@ -7546,6 +7546,7 @@ const CTBANC03_USAGE: &str = "contable ctbanc03 JOURNAL ACCOUNTS BANK_ACCOUNTS Y
 const CTBANC04_USAGE: &str = "contable ctbanc04 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE | resolver M|V RATES.csv DATE CURRENCY | resolver F RATES.csv DATE CURRENCY RATE_DATE buy|sell | resolver C DATE CURRENCY RATE";
 const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREFIX | crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE";
+const CTCAMB03_USAGE: &str = "contable ctcamb03 RATES.csv DATE";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
@@ -9970,6 +9971,12 @@ fn main() {
         contabilidad::ctcamb01::emitir(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 4 && args[1] == "ctcamb03" {
+        contabilidad::ctcamb03::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 3 && args[1] == "tipo-cambio" && args[2] == "crear" {
@@ -14358,6 +14365,7 @@ fn main() {
         eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
         eprintln!("       {TIPO_CAMBIO_USAGE}");
         eprintln!("       {CTCAMB01_USAGE}");
+        eprintln!("       {CTCAMB03_USAGE}");
         eprintln!("       {CTTABE01_USAGE}");
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       {TABLAS_GENERALES_USAGE}");

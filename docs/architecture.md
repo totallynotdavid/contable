@@ -299,6 +299,10 @@ into the shared rate catalog using an explicit two-digit century prefix and
 exposes maintenance under the legacy module name. The normalized catalog omits
 the source's `XMNIMP`, `XMNIMP2`, and `XDATE` fields; SQL storage remains
 unported.
+[ctcamb03.rs](../src/contabilidad/ctcamb03.rs) exposes date-specific rate
+emission under the legacy report name. Its CSV output uses
+[ctcamb03.typ](../reports/ctcamb03.typ) for a printable PDF. Legacy column and
+sort-order parity remain unverified.
 [ctpdb04.rs](../src/contabilidad/ctpdb04.rs) selects monthly US rates through
 that module and writes a partial PDB review workpaper. The
 [CTPDB04 Typst report](../reports/ctpdb04.typ) renders the rates and records
