@@ -5493,13 +5493,17 @@ List and maintain these person details:
 ```sh
 contable ctanex01 personas listar annexes.csv
 contable ctanex01 personas modificar annexes.csv P PROV001 N "Pérez" "Rojas" \
-  "Ana María" DNI 12345678 PERU non_domiciled > annexes-updated.csv
+  "Ana María" DNI 12345678 PERU NATIONAL_FOREIGN_CODE non_domiciled \
+  > annexes-updated.csv
 ```
 
 Pass the exact person-type code from `CAO.ATIPTRA`; `-` clears a value.
 Surname and given-name fields are limited to 20 characters, person type to 1,
-identity-document type to 2, document number to 15, and nationality to 4,
-matching the source fields used by the PLE 8.2 workflow. For a natural person
+identity-document type to 2, document number to 15, nationality to 4, and the
+national/foreign type code to 1. `national_foreign_type_code` maps CAO `ATIPPRO`;
+the manual distinguishes national and foreign but does not document the stored
+code values, so the field retains the raw code. `nationality` maps `ANACIO`.
+For a natural person
 (`N`) in annex types C, P, or H, the manual requires both surnames and given
 names. Set `tax_residency_status` to `domiciled` or `non_domiciled`; `-` clears
 it to unknown. CAO import leaves this native field blank; imported CAO fields
