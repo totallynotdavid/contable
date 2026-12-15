@@ -56,7 +56,7 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área y paso 2D tienen vistas estáticas; combinación muestra las vistas de línea y barra. XY conserva la selección y muestra sus datos en tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
+#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área y paso 2D tienen vistas estáticas; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
@@ -118,23 +118,28 @@
     ]
   }
 }
+#let chart-points(rows, maximum) = {
+  let first-x = if rows.len() == 1 { 50% } else { 5% }
+  let x-step = if rows.len() == 1 { 0% } else { 90% / (rows.len() - 1) }
+  rows.enumerate().map(((index, row)) => {
+    let amount = float(row.at(17))
+    (first-x + index * x-step, 50% - amount / maximum * 40%)
+  })
+}
 #let area-chart(rows) = {
   let values = rows.map(row => float(row.at(17)))
   let maximum = calc.max(..values.map(value => calc.abs(value)))
   if maximum == 0.0 {
     text[Sin valores en este periodo.]
   } else {
-    let x-step = 90% / calc.max(rows.len() - 1, 1)
-    let points = rows.enumerate().map(((index, row)) => {
-      let amount = float(row.at(17))
-      (5% + index * x-step, 50% - amount / maximum * 40%)
-    })
-    let last-x = 5% + calc.max(rows.len() - 1, 0) * x-step
+    let points = chart-points(rows, maximum)
+    let first-x = if rows.len() == 1 { 49% } else { 5% }
+    let last-x = if rows.len() == 1 { 51% } else { 95% }
     box(width: 100%, height: 6cm)[
       #polygon(
         fill: rgb("#94d2bd"),
         stroke: rgb("#0a9396"),
-        (5%, 50%),
+        (first-x, 50%),
         ..points,
         (last-x, 50%),
       )
@@ -148,15 +153,11 @@
   if maximum == 0.0 {
     text[Sin valores en este periodo.]
   } else {
-    let x-step = 90% / calc.max(rows.len() - 1, 1)
-    let points = rows.enumerate().map(((index, row)) => {
-      let amount = float(row.at(17))
-      (5% + index * x-step, 50% - amount / maximum * 40%)
-    })
+    let points = chart-points(rows, maximum)
     box(width: 100%, height: 6cm)[
       #line(start: (4%, 50%), end: (97%, 50%), stroke: 0.6pt + gray)
       #if points.len() == 1 {
-        line(start: (5%, 50%), end: points.first(), stroke: 1.2pt + rgb("#005f73"))
+        line(start: (points.first().at(0), 50%), end: points.first(), stroke: 1.2pt + rgb("#005f73"))
       } else {
         for index in range(points.len() - 1) {
           let current = points.at(index)
@@ -165,6 +166,28 @@
           line(start: current, end: corner, stroke: 1.2pt + rgb("#005f73"))
           line(start: corner, end: next, stroke: 1.2pt + rgb("#005f73"))
         }
+      }
+    ]
+  }
+}
+#let xy-chart(rows) = {
+  let values = rows.map(row => float(row.at(17)))
+  let maximum = calc.max(..values.map(value => calc.abs(value)))
+  if maximum == 0.0 {
+    text[Sin valores en este periodo.]
+  } else {
+    let points = chart-points(rows, maximum)
+    box(width: 100%, height: 6cm)[
+      #line(start: (4%, 50%), end: (97%, 50%), stroke: 0.6pt + gray)
+      #for (x, y) in points {
+        polygon(
+          fill: rgb("#ca6702"),
+          stroke: white,
+          (x - 0.6%, y - 1.2%),
+          (x + 0.6%, y - 1.2%),
+          (x + 0.6%, y + 1.2%),
+          (x - 0.6%, y + 1.2%),
+        )
       }
     ]
   }
@@ -237,6 +260,16 @@
       } else {
         step-chart(selected)
       }
+      table(
+        columns: (1.1fr, 0.9fr),
+        align: (left, right),
+        stroke: none,
+        inset: (x: 3pt, y: 2.5pt),
+        table.header([#criteria.at(11)], [#criteria.at(12)]),
+        ..selected.map(row => (row.at(13), row.at(17))).flatten(),
+      )
+    } else if criteria.at(8) == "xy-2d" {
+      xy-chart(selected)
       table(
         columns: (1.1fr, 0.9fr),
         align: (left, right),
