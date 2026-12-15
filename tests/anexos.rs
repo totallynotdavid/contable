@@ -151,8 +151,8 @@ fn imports_and_maintains_annexes_against_table_07() {
     assert_eq!(
         stdout(listed),
         concat!(
-            "type,code,name,reference,ruc,currency,status,legacy_adate,legacy_ahora,legacy_avrete,legacy_aporre,person_type,paternal_surname,maternal_surname,given_names,identity_document_type,identity_document_number,nationality,tax_residency_status,phone,address,province,department,country,postal_code,row\n",
-            "P,EXT0001,PROVEEDOR EXTRANJERO,REFERENCIA,EXT001,,V,20231126,03:57,N,0.000,,,,,,,,,,,,,,,3\n"
+            "type,code,name,reference,ruc,currency,status,legacy_adate,legacy_ahora,legacy_avrete,legacy_aporre,person_type,paternal_surname,maternal_surname,given_names,identity_document_type,identity_document_number,nationality,tax_residency_status,phone,address,province,department,country,postal_code,provider_sex,provider_email,provider_essalud_vida,provider_domicile_code,provider_road_type,provider_road_name,provider_road_number,provider_interior,provider_zone_type,provider_zone_name,provider_reference,provider_ubigeo,provider_situation,provider_double_tax_treaty,row\n",
+            "P,EXT0001,PROVEEDOR EXTRANJERO,REFERENCIA,EXT001,,V,20231126,03:57,N,0.000,,,,,,,,,,,,,,,,,,,,,,,,,,,,,3\n"
         )
     );
 

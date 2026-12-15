@@ -614,6 +614,9 @@ fn parse(data: &[u8]) -> Result<AnnexTable, Box<dyn Error>> {
             && !PERSON_HEADERS.contains(&header.as_str())
             && !CONTACT_HEADERS.contains(&header.as_str())
             && !PENSION_PROFILE_HEADERS.contains(&header.as_str())
+            && !CAO_PROVIDER_FIELDS
+                .iter()
+                .any(|(field, _)| *field == header.as_str())
     }) {
         return Err("extra annex columns must use legacy_ or a recognized profile field".into());
     }
