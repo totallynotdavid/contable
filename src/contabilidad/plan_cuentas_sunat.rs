@@ -31,10 +31,10 @@ struct Account {
 }
 
 fn validate(account: &Account) -> Result<(), Box<dyn Error>> {
-    if !(2..=4).contains(&account.code.len())
+    if !(2..=5).contains(&account.code.len())
         || !account.code.bytes().all(|byte| byte.is_ascii_digit())
     {
-        return Err("SUNAT account code must contain two to four digits".into());
+        return Err("SUNAT account code must contain two to five digits".into());
     }
     if account.name.trim().is_empty() || account.name.contains(['\n', '\r']) {
         return Err("SUNAT account name must be a non-empty single line".into());

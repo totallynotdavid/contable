@@ -134,7 +134,7 @@ fn rejects_invalid_codes_indicators_and_duplicate_accounts() {
         "1",
     ]);
     assert!(!invalid_code.status.success());
-    assert!(error(&invalid_code).contains("two to four digits"));
+    assert!(error(&invalid_code).contains("two to five digits"));
 
     let invalid_indicator = cli(&[
         "plan-cuentas-sunat",
