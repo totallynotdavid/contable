@@ -47,6 +47,11 @@ name. Import requires an explicit century prefix for the `YYMMDD` rate date.
 The normalized catalog omits `XMNIMP`, `XMNIMP2`, and `XDATE`; SQL storage and
 comparison with populated SQL results remain open.
 
+The SQL menu's `CTCAMB03` report selects the shared rates for a requested date,
+then emits a Typst PDF. Manual §4.4.2, p.67, documents a date-specific report
+with print, screen, and save-as destinations. Exact SQL output columns, ordering,
+and printed layout remain unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
