@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{anexos, ctregc22, pdb},
+    contabilidad::{anexos, comprobantes::conversion::convert_amount, ctregc22, pdb, tipo_cambio},
     vouchers::{cents, money},
 };
 use std::{
@@ -95,7 +95,78 @@ const IDENTITY_STATUS: usize = 31;
 const REVIEW_STATUS: usize = 32;
 const OUT_OTHER_TAXES: usize = 33;
 
+const SOLES_HEADERS: [&str; 40] = [
+    "record_type",
+    "parity",
+    "period",
+    "company_ruc",
+    "pdb_filename",
+    "provider",
+    "provider_name",
+    "ruc",
+    "currency",
+    "pdb_destination",
+    "external_purchase",
+    "sunat_document_type",
+    "document_number",
+    "document_date",
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "rate_date",
+    "rate_selection",
+    "rate",
+    "source_taxable_base",
+    "source_unaffected_base",
+    "source_igv_amount",
+    "source_isc_amount",
+    "source_perception_amount",
+    "source_other_taxes_amount",
+    "source_total_amount",
+    "soles_taxable_base",
+    "soles_unaffected_base",
+    "soles_igv_amount",
+    "soles_isc_amount",
+    "soles_perception_amount",
+    "soles_other_taxes_amount",
+    "soles_total_amount",
+    "document_count",
+    "PJSR",
+    "PNSN",
+    "PNSDOC",
+    "identity_status",
+    "review_status",
+];
+
+const SOLES_PERIOD: usize = 2;
+const SOLES_COMPANY_RUC: usize = 3;
+const SOLES_FILENAME: usize = 4;
+const SOLES_PROVIDER: usize = 5;
+const SOLES_PROVIDER_NAME: usize = 6;
+const SOLES_RUC: usize = 7;
+const SOLES_CURRENCY: usize = 8;
+const SOLES_DESTINATION: usize = 9;
+const SOLES_EXTERNAL: usize = 10;
+const SOLES_SUNAT_TYPE: usize = 11;
+const SOLES_DOCUMENT_NUMBER: usize = 12;
+const SOLES_DOCUMENT_DATE: usize = 13;
+const SOLES_VOUCHER_DATE: usize = 14;
+const SOLES_SUBJOURNAL: usize = 15;
+const SOLES_VOUCHER: usize = 16;
+const SOLES_RATE_DATE: usize = 17;
+const SOLES_RATE_SELECTION: usize = 18;
+const SOLES_RATE: usize = 19;
+const SOLES_SOURCE_AMOUNTS: [usize; 7] = [20, 21, 22, 23, 24, 25, 26];
+const SOLES_AMOUNTS: [usize; 7] = [27, 28, 29, 30, 31, 32, 33];
+const SOLES_DOCUMENT_COUNT: usize = 34;
+const SOLES_PJSR: usize = 35;
+const SOLES_PNSN: usize = 36;
+const SOLES_PNSDOC: usize = 37;
+const SOLES_IDENTITY_STATUS: usize = 38;
+const SOLES_REVIEW_STATUS: usize = 39;
+
 type GroupKey = (String, String, String, String);
+type SolesGroupKey = (String, String, String);
 
 #[derive(Clone, Copy)]
 enum View<'a> {
@@ -242,6 +313,235 @@ pub fn buscar(
         View::Search(query),
         out,
     )
+}
+
+pub fn convertir_soles(
+    rates_path: &Path,
+    review_path: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(review_path)?;
+    if reader.headers()?.iter().ne(HEADERS.iter().copied()) {
+        return Err("input must use the CTPDB01 review CSV schema".into());
+    }
+
+    let mut summaries = BTreeMap::<SolesGroupKey, SolesGroup>::new();
+    let mut details = Vec::new();
+    let mut criteria = None;
+    let mut resolved_rates = BTreeMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.len() != HEADERS.len() {
+            return Err(format!("review row {row_number} has the wrong number of fields").into());
+        }
+        let source = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        match source[0].as_str() {
+            "criteria" => {
+                if criteria.replace(source.clone()).is_some() {
+                    return Err("review CSV must contain one criteria row".into());
+                }
+            }
+            "detail" | "excluded_detail" | "unclassified_detail" => {
+                let row =
+                    convertir_detalle_soles(&source, rates_path, row_number, &mut resolved_rates)?;
+                if row[0] == "detail" {
+                    acumular_resumen_soles(&mut summaries, &row)?;
+                }
+                details.push(row);
+            }
+            record_type => {
+                return Err(format!(
+                    "review row {row_number}: unsupported record type {record_type}"
+                )
+                .into());
+            }
+        }
+    }
+
+    let criteria = criteria.ok_or("review CSV must contain one criteria row")?;
+    if criteria[1] != "partial" || details.is_empty() {
+        return Err("review CSV must contain document detail rows".into());
+    }
+    pdb::validar_seleccion(&criteria[PERIOD], &criteria[COMPANY_RUC])?;
+    if details.iter().any(|row| {
+        row[SOLES_PERIOD] != criteria[PERIOD] || row[SOLES_COMPANY_RUC] != criteria[COMPANY_RUC]
+    }) {
+        return Err("review detail rows must match the criteria period and company RUC".into());
+    }
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(SOLES_HEADERS)?;
+    let mut criteria_row = vec![String::new(); SOLES_HEADERS.len()];
+    criteria_row[0] = "criteria".into();
+    criteria_row[1] = "partial".into();
+    criteria_row[SOLES_PERIOD] = criteria[PERIOD].clone();
+    criteria_row[SOLES_COMPANY_RUC] = criteria[COMPANY_RUC].clone();
+    criteria_row[SOLES_FILENAME] = criteria[FILENAME].clone();
+    criteria_row[SOLES_RATE_SELECTION] = "document_date/sell".into();
+    criteria_row[SOLES_REVIEW_STATUS] =
+        "USD uses the document-date sell rate from RATES.csv; legacy parity is unverified".into();
+    writer.write_record(criteria_row)?;
+    for mut group in summaries.into_values() {
+        for (index, amount_column) in SOLES_AMOUNTS.iter().enumerate() {
+            group.row[*amount_column] = money(group.totals[index]);
+        }
+        group.row[SOLES_DOCUMENT_COUNT] = group.documents.to_string();
+        writer.write_record(group.row)?;
+    }
+    for detail in details {
+        writer.write_record(detail)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn convertir_detalle_soles(
+    source: &[String],
+    rates_path: &Path,
+    row_number: usize,
+    resolved_rates: &mut BTreeMap<String, (String, i128)>,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let currency = source[CURRENCY].as_str();
+    let (rate_date, rate_selection, rate_text, rate) = match currency {
+        "MN" => (
+            String::new(),
+            "identity",
+            "1".to_owned(),
+            tipo_cambio::RATE_SCALE,
+        ),
+        "US" => {
+            let date = source[OUT_DOCUMENT_DATE].as_str();
+            let (value, units) = if let Some(rate) = resolved_rates.get(date) {
+                rate.clone()
+            } else {
+                let value = tipo_cambio::resolver_tasa(rates_path, date, "US", "sell")
+                    .map_err(|error| {
+                        format!(
+                            "review row {row_number}: no sale rate for document date {date}: {error}"
+                        )
+                    })?;
+                let units = tipo_cambio::rate_units(&value)?;
+                resolved_rates.insert(date.to_owned(), (value.clone(), units));
+                (value, units)
+            };
+            (date.to_owned(), "sell", value, units)
+        }
+        _ => {
+            return Err(format!("review row {row_number}: currency must be MN or US").into());
+        }
+    };
+    let mut row = vec![String::new(); SOLES_HEADERS.len()];
+    row[0] = source[0].clone();
+    row[1] = "partial".into();
+    for (input, output) in [
+        (PERIOD, SOLES_PERIOD),
+        (COMPANY_RUC, SOLES_COMPANY_RUC),
+        (FILENAME, SOLES_FILENAME),
+        (OUT_PROVIDER, SOLES_PROVIDER),
+        (OUT_PROVIDER_NAME, SOLES_PROVIDER_NAME),
+        (OUT_RUC, SOLES_RUC),
+        (CURRENCY, SOLES_CURRENCY),
+        (OUT_DESTINATION, SOLES_DESTINATION),
+        (OUT_EXTERNAL, SOLES_EXTERNAL),
+        (SUNAT_DOCUMENT_TYPE, SOLES_SUNAT_TYPE),
+        (OUT_DOCUMENT_NUMBER, SOLES_DOCUMENT_NUMBER),
+        (OUT_DOCUMENT_DATE, SOLES_DOCUMENT_DATE),
+        (OUT_VOUCHER_DATE, SOLES_VOUCHER_DATE),
+        (OUT_SUBJOURNAL, SOLES_SUBJOURNAL),
+        (OUT_VOUCHER, SOLES_VOUCHER),
+        (PJSR, SOLES_PJSR),
+        (PNSN, SOLES_PNSN),
+        (PNSDOC, SOLES_PNSDOC),
+        (IDENTITY_STATUS, SOLES_IDENTITY_STATUS),
+        (REVIEW_STATUS, SOLES_REVIEW_STATUS),
+    ] {
+        row[output] = source[input].clone();
+    }
+    row[SOLES_RATE_DATE] = rate_date;
+    row[SOLES_RATE_SELECTION] = rate_selection.into();
+    row[SOLES_RATE] = rate_text;
+    for (input, source_output, soles_output) in [
+        (OUT_TAXABLE_BASE, SOLES_SOURCE_AMOUNTS[0], SOLES_AMOUNTS[0]),
+        (
+            OUT_UNAFFECTED_BASE,
+            SOLES_SOURCE_AMOUNTS[1],
+            SOLES_AMOUNTS[1],
+        ),
+        (OUT_IGV, SOLES_SOURCE_AMOUNTS[2], SOLES_AMOUNTS[2]),
+        (OUT_ISC, SOLES_SOURCE_AMOUNTS[3], SOLES_AMOUNTS[3]),
+        (OUT_PERCEPTION, SOLES_SOURCE_AMOUNTS[4], SOLES_AMOUNTS[4]),
+        (OUT_OTHER_TAXES, SOLES_SOURCE_AMOUNTS[5], SOLES_AMOUNTS[5]),
+        (OUT_TOTAL, SOLES_SOURCE_AMOUNTS[6], SOLES_AMOUNTS[6]),
+    ] {
+        let amount = cents(&source[input])
+            .map_err(|error| format!("review row {row_number}: amount: {error}"))?;
+        let converted = convert_amount(amount, rate, currency)
+            .map_err(|error| format!("review row {row_number}: conversion: {error}"))?;
+        row[source_output] = money(amount);
+        row[soles_output] = money(converted);
+    }
+    Ok(row)
+}
+
+fn acumular_resumen_soles(
+    summaries: &mut BTreeMap<SolesGroupKey, SolesGroup>,
+    row: &[String],
+) -> Result<(), Box<dyn Error>> {
+    let key = (
+        row[SOLES_PROVIDER].clone(),
+        row[SOLES_DESTINATION].clone(),
+        row[SOLES_EXTERNAL].clone(),
+    );
+    let group = summaries.entry(key).or_insert_with(|| {
+        let mut summary = row.to_vec();
+        summary[0] = "supplier_summary".into();
+        summary[SOLES_CURRENCY] = "MN".into();
+        for field in [
+            SOLES_DOCUMENT_NUMBER,
+            SOLES_DOCUMENT_DATE,
+            SOLES_VOUCHER_DATE,
+            SOLES_SUBJOURNAL,
+            SOLES_VOUCHER,
+            SOLES_RATE_DATE,
+            SOLES_RATE_SELECTION,
+            SOLES_RATE,
+        ]
+        .into_iter()
+        .chain(SOLES_SOURCE_AMOUNTS)
+        .chain(SOLES_AMOUNTS)
+        {
+            summary[field].clear();
+        }
+        SolesGroup {
+            row: summary,
+            totals: [0; 7],
+            documents: 0,
+        }
+    });
+    for (index, amount_column) in SOLES_AMOUNTS.iter().enumerate() {
+        group.totals[index] = group.totals[index]
+            .checked_add(cents(&row[*amount_column])?)
+            .ok_or("PDB soles total overflows")?;
+    }
+    group.documents = group
+        .documents
+        .checked_add(1)
+        .ok_or("PDB soles document count overflows")?;
+    for column in [SOLES_PJSR, SOLES_PNSN, SOLES_PNSDOC] {
+        if row[column] == "S" {
+            group.row[column] = "S".into();
+        }
+    }
+    if row[SOLES_REVIEW_STATUS] == "review" {
+        group.row[SOLES_REVIEW_STATUS] = "review".into();
+    }
+    Ok(())
+}
+
+struct SolesGroup {
+    row: Vec<String>,
+    totals: [i128; 7],
+    documents: u64,
 }
 
 fn emitir_vista(
