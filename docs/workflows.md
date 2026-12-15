@@ -540,13 +540,14 @@ The chart selector accepts the recovered `bar-3d`, `bar-2d`, `line-3d`,
 `line-2d`, `area-3d`, `area-2d`, `step-3d`, `step-2d`, `combination-3d`,
 `combination-2d`, `pie-2d`, and `xy-2d` choices. The `line`, `bar`, and `pie`
 values remain aliases. The Typst workpaper renders static sparkline, relative
-bar, and circular views for line, bar, combination, and pie selections. The
+bar, oblique 3D bar, and circular views for line, bar, and pie selections. The
 combination view shows both the sparkline and relative bars. Area, step, and XY
 selections preserve their type and emit the selected data as a table. The
 circular view uses absolute values for slice proportions and keeps the signed
-amount in its legend. The 3D selections do not add perspective, and interactive
-simulation is unavailable. Account signs, opening treatment, period formulas,
-and visual parity remain unverified against populated CONCAR output.
+amount in its legend. Three-dimensional line, area, step, and combination views
+still lack perspective; interactive simulation is unavailable. Account signs,
+opening treatment, period formulas, and visual parity remain unverified against
+populated CONCAR output.
 
 Prepare the year-to-month area income-and-expense workpaper:
 
