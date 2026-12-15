@@ -1221,9 +1221,10 @@ the bank account registry from `PCU`, preserving unmapped fields under
 chart. Its CTUTIL50 adapter applies `bank_accounts` plan rows to `ledger_account`
 by bank code after validating the source account and CTUTIL22 equivalence.
 [ctcheq07.rs](../src/contabilidad/ctcheq07.rs) exposes the same CSV operations
-under the legacy bank-account module name. The manual requires this maintenance
-to update the type-0 bank annexes at the same time; that linked write and SQL
-storage remain unimplemented.
+under the legacy bank-account module name. Its `sincronizar` path updates
+type-0 annex codes, names, and currencies from the bank registry. It is an
+explicit follow-up to bank maintenance, does not process deletions, and does
+not replace SQL storage.
 [anexos.rs](../src/contabilidad/anexos.rs) imports Table 07 and the `CAN`
 annex table from exported CSV, owns the native annex-type and identity files,
 and preserves unmapped legacy columns. It maps `CAO` person type, surnames,
