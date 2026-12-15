@@ -6824,6 +6824,8 @@ Import the SQL distribution's voucher interface with CTMOVI40 from normalized
 CSV exports of the SQL temporary tables:
 
 ```sh
+contable ctmovi40 previsualizar 2016 CC000116.csv CD000116.csv year-map.csv \
+  --subjournal 01 > vouchers-preview.csv
 contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
   periods.csv states.csv journal.csv accounts.csv subjournals.csv centers.csv \
   annexes.csv document-types.csv areas.csv general-tables.csv --subjournal 01
@@ -6840,6 +6842,12 @@ contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
   states-new.csv centers.csv annexes.csv document-types.csv areas.csv \
   general-tables.csv --anexos CAN0001.csv annex-types.csv annexes-new.csv
 ```
+
+`previsualizar` emits the normalized import rows as CSV before catalog and
+period validation. It accepts the same optional subjournal filter and makes no
+dataset changes. Use `validar` for the shared voucher checks. The CSV replaces
+the legacy consultation data path; screen and printed-layout parity remain
+unverified.
 
 The CC export columns are `CSUBDIA,CCOMPRO,CFECCOM,CCODMON,CSITUA,CTIPCAM,
 CGLOSA,CTOTAL,CTIPO,CFLAG,CFECCAM,CORIG,CFORM,CTIPCOM,CEXTOR`. The CD export

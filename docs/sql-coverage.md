@@ -18,10 +18,12 @@ interface-table CSVs through the shared voucher registrar and requires an
 explicit century map for SQL's two-digit dates. It can also import the
 22-column CAN annex table, preserve its unmapped attributes, and validate
 vouchers against the merged annex catalog. It preserves 15 unmapped CD fields
-in `legacy_*` metadata without assigning them accounting behavior. The optional
-`--subjournal` selects one exact `CSUBDIA` code for validation and import,
-matching the legacy form's selector. Duplicate-key handling, legacy conversion
-behavior, `CTOTAL` comparison, and populated-result parity remain open.
+in `legacy_*` metadata without assigning them accounting behavior.
+`previsualizar` emits the normalized batch as CSV before catalog validation or
+dataset writes. The optional `--subjournal` selects one exact `CSUBDIA` code for
+preview, validation, and import, matching the legacy form's selector. Known
+gaps include duplicate-key handling, legacy conversion behavior, `CTOTAL`
+comparison, print layout, and populated-result parity.
 
 The SQL FAQ `CTMOVI54` documents cash-purchase voucher loading from a 42-column
 Excel sheet. `ctmovi54` replaces the workbook dependency with a CSV template and
