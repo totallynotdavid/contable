@@ -10,6 +10,13 @@ use std::{
 };
 
 const HEADERS: [&str; 3] = ["month", "subjournal", "last_number"];
+const REAL_VOUCHER_HEADERS: [&str; 5] = [
+    "month",
+    "subjournal",
+    "real_last_voucher",
+    "message",
+    "parity",
+];
 
 type Key = (String, String);
 type Counters = BTreeMap<Key, u16>;
@@ -146,6 +153,59 @@ pub fn consultar(path: &Path, query: &str, out: impl Write) -> Result<(), Box<dy
         })
         .collect();
     write(filtered, out)
+}
+
+pub fn ultimo_real(
+    path: &Path,
+    month: &str,
+    subjournal: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_month(month)?;
+    validate_subjournal(subjournal)?;
+    let (year, wanted_month) = (month[..4].parse::<u16>()?, month[5..].parse::<u8>()?);
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "CFECCOM2")?;
+    let row_subjournal = column(&headers, "CSUBDIA")?;
+    let voucher = column(&headers, "CCOMPRO")?;
+    let mut real_last = None::<String>;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let date_value = row[date].trim();
+        if date_value.is_empty() || date_value == r"\N" {
+            continue;
+        }
+        let (row_year, row_month) = comprobantes::date_parts(date_value)?;
+        let matches_period = row_year == year && row_month == wanted_month;
+        let matches_subjournal = row[row_subjournal].trim() == subjournal;
+        if !matches_period || !matches_subjournal {
+            continue;
+        }
+        let value = row[voucher].trim();
+        if value.is_empty() {
+            return Err(format!("CTCOMC row {} has an empty CCOMPRO", index + 2).into());
+        }
+        if real_last.as_deref().is_none_or(|current| value > current) {
+            real_last = Some(value.to_owned());
+        }
+    }
+
+    let (real_last, message) = match real_last {
+        Some(value) => (value, String::new()),
+        None => (String::new(), "No Hay Comprobantes".to_owned()),
+    };
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(REAL_VOUCHER_HEADERS)?;
+    writer.write_record([
+        month.to_owned(),
+        subjournal.to_owned(),
+        real_last,
+        message,
+        "partial".to_owned(),
+    ])?;
+    writer.flush()?;
+    Ok(())
 }
 
 pub fn agregar(
