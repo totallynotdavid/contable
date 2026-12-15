@@ -58,6 +58,12 @@ currencies into type-0 annexes (pp.76–77). The synchronization is not part of
 each CRUD command, does not process deletions, and does not provide SQL
 persistence. Legacy interaction parity remains unverified.
 
+The SQL menu's `CTTRAN01` route exposes transfer-table import and CSV
+maintenance under the legacy module name. Manual §4.5, p.68, describes the
+center, debit account, credit account, and factor fields. SQL persistence and
+interactive form parity remain unported; posting and rounding parity remain
+partial.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

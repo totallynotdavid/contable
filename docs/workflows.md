@@ -6493,6 +6493,18 @@ accounts to begin with 79. It skips other groups and leaves the input unchanged.
 This updates the normalized transfer CSV; legacy Table 29 selection parity
 remains unverified.
 
+The SQL menu's CTTRAN01 path accepts the same CSV workflow under its legacy
+name:
+
+```sh
+contable cttran01 importar CTRUTR.csv > transfers.csv
+contable cttran01 listar transfers.csv centers.csv accounts.csv
+```
+
+It also accepts `agregar`, `modificar`, `eliminar`, and
+`aplicar-equivalencias` with the arguments shown above. SQL persistence and
+interactive form parity remain unported.
+
 Fixed destinations configured on each account are applied by
 `consolidacion ejecutar` below.
 
