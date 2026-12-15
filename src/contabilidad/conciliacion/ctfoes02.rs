@@ -6,7 +6,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
-    io::Write,
+    io::{Cursor, Read, Write},
     path::Path,
 };
 
@@ -745,6 +745,94 @@ pub fn importar(
     movements_out: &Path,
     consolidate_itf: bool,
 ) -> Result<(), Box<dyn Error>> {
+    validar_cuenta_origen(bank_accounts_path, bank, source_account_number)?;
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let movements = read_source(
+        std::fs::File::open(source_path)?,
+        column_map_path,
+        &document_sides,
+        consolidate_itf,
+    )?;
+    registrar_importacion(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        movements_path,
+        bank,
+        statement,
+        opening_balance,
+        movements,
+        statements_out,
+        movements_out,
+        consolidate_itf,
+    )
+}
+
+pub fn importar_workbook(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    workbook_path: &Path,
+    format_path: &Path,
+    conditions_path: &Path,
+    format: &str,
+    max_invalid_date_rows: Option<usize>,
+    table_general_path: Option<&Path>,
+    selected_sheet: Option<&str>,
+    statements_out: &Path,
+    movements_out: &Path,
+    consolidate_itf: bool,
+) -> Result<(), Box<dyn Error>> {
+    let parameters = read_template_parameters(workbook_path, format_path, format, selected_sheet)?;
+    if parameters.source_account_number.trim().is_empty() {
+        return Err("CTFESC C block did not provide a bank account number".into());
+    }
+    if parameters.opening_balance.trim().is_empty() {
+        return Err("CTFESC C block did not provide an opening balance".into());
+    }
+    validar_cuenta_origen(bank_accounts_path, bank, &parameters.source_account_number)?;
+
+    let mut source_csv = Vec::new();
+    extraer_movimientos(
+        workbook_path,
+        format_path,
+        conditions_path,
+        format,
+        max_invalid_date_rows,
+        table_general_path,
+        selected_sheet,
+        &mut source_csv,
+    )?;
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let movements = read_source(
+        Cursor::new(source_csv),
+        None,
+        &document_sides,
+        consolidate_itf,
+    )?;
+    registrar_importacion(
+        bank_accounts_path,
+        document_types_path,
+        statements_path,
+        movements_path,
+        bank,
+        statement,
+        &parameters.opening_balance,
+        movements,
+        statements_out,
+        movements_out,
+        consolidate_itf,
+    )
+}
+
+fn validar_cuenta_origen(
+    bank_accounts_path: &Path,
+    bank: &str,
+    source_account_number: &str,
+) -> Result<(), Box<dyn Error>> {
     let accounts = cuentas_bancos::load_report_accounts(bank_accounts_path)?;
     let account = accounts
         .iter()
@@ -756,14 +844,22 @@ pub fn importar(
     {
         return Err(format!("source account number does not match bank account {bank}").into());
     }
+    Ok(())
+}
 
-    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
-    let movements = read_source(
-        source_path,
-        column_map_path,
-        &document_sides,
-        consolidate_itf,
-    )?;
+fn registrar_importacion(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    statement: &str,
+    opening_balance: &str,
+    movements: Vec<SourceMovement>,
+    statements_out: &Path,
+    movements_out: &Path,
+    consolidate_itf: bool,
+) -> Result<(), Box<dyn Error>> {
     let consolidated = consolidate(movements, consolidate_itf)?;
     let start_date = consolidated
         .iter()
@@ -818,6 +914,35 @@ pub fn extraer_parametros(
     selected_sheet: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let parameters = read_template_parameters(source_path, format_path, format, selected_sheet)?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record([
+        "format",
+        "source_account_number",
+        "opening_balance",
+        "parity",
+    ])?;
+    writer.write_record([
+        format,
+        &parameters.source_account_number,
+        &parameters.opening_balance,
+        "partial",
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
+struct TemplateParameters {
+    source_account_number: String,
+    opening_balance: String,
+}
+
+fn read_template_parameters(
+    source_path: &Path,
+    format_path: &Path,
+    format: &str,
+    selected_sheet: Option<&str>,
+) -> Result<TemplateParameters, Box<dyn Error>> {
     let source = Worksheet::open(source_path, selected_sheet)?;
     if source.is_csv() && source.header_row().is_empty() {
         return Err("workbook CSV has no columns".into());
@@ -871,16 +996,10 @@ pub fn extraer_parametros(
     if matching_rows == 0 {
         return Err(format!("CTFESC has no C block for format {format}").into());
     }
-    let mut writer = csv::Writer::from_writer(&mut out);
-    writer.write_record([
-        "format",
-        "source_account_number",
-        "opening_balance",
-        "parity",
-    ])?;
-    writer.write_record([format, &account_number, &opening_balance, "partial"])?;
-    writer.flush()?;
-    Ok(())
+    Ok(TemplateParameters {
+        source_account_number: account_number,
+        opening_balance,
+    })
 }
 
 pub fn extraer_mapeo(
@@ -1176,12 +1295,12 @@ pub fn proyectar_tablas_sql(
 }
 
 fn read_source(
-    source_path: &Path,
+    source: impl Read,
     column_map_path: Option<&Path>,
     document_sides: &BTreeMap<String, String>,
     consolidate_itf: bool,
 ) -> Result<Vec<SourceMovement>, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(source_path)?;
+    let mut reader = csv::Reader::from_reader(source);
     let headers = reader.headers()?.clone();
     let columns = resolve_source_columns(&headers, column_map_path)?;
 
