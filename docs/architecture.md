@@ -980,7 +980,9 @@ path sends those rows through the shared CSV voucher importer, which checks
 periods, catalogs, balances, and existing voucher keys before finalizing them.
 [ctdocf.rs](../src/contabilidad/comprobantes/ctdocf.rs) writes the CTDOCF
 sidecar for both imports. CTMOVI62 also handles zero-total Table 56 XANUL rows
-with the recovered receivable-detail and conversion rules. The
+with the recovered receivable-detail and conversion rules. Its registration
+can emit a new general-table CSV with recovered VEN01/VEN02/VEN03 defaults,
+preserving the source catalog. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and
