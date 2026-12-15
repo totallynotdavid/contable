@@ -273,6 +273,7 @@ pub mod ctutil07;
 pub mod ctutil22;
 pub mod ctutil30;
 pub mod ctutil50;
+pub mod ctutil60;
 pub mod ctvari06;
 pub mod cuentas_bancos;
 pub mod cuentas_origen_destino;

@@ -10871,6 +10871,37 @@ fn main() {
             &args[9].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctutil60" && args[2] == "plantilla" {
+        contabilidad::ctutil60::plantilla(io::stdout().lock())
+    } else if args.len() == 7 && args[1] == "ctutil60" && args[2] == "extraer-csv" {
+        let source_table = args[4].to_string_lossy();
+        let key_columns = args[5]
+            .to_string_lossy()
+            .split(',')
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let account_fields = args[6]
+            .to_string_lossy()
+            .split(',')
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        contabilidad::ctutil60::extraer_csv(
+            Path::new(&args[3]),
+            &source_table,
+            &key_columns,
+            &account_fields,
+            io::stdout().lock(),
+        )
+    } else if args.len() >= 5 && args[1] == "ctutil60" && args[2] == "verificar" {
+        let references_paths = args[3..args.len() - 1]
+            .iter()
+            .map(|path| Path::new(path))
+            .collect::<Vec<_>>();
+        contabilidad::ctutil60::verificar(
+            &references_paths,
+            Path::new(&args[args.len() - 1]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil30" && args[2] == "plantilla" {
         contabilidad::ctutil30::plantilla(io::stdout().lock())
     } else if args.len() == 16 && args[1] == "ctutil30" && args[2] == "validar" {
@@ -13688,6 +13719,13 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil50 aplicar-csv PARAMETER.csv UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv GROUP KEY_COLUMN|-"
+        );
+        eprintln!("       contable ctutil60 plantilla");
+        eprintln!(
+            "       contable ctutil60 extraer-csv SOURCE.csv SOURCE_TABLE KEY_COLUMN[,KEY_COLUMN...]|- ACCOUNT_FIELD[,ACCOUNT_FIELD...]"
+        );
+        eprintln!(
+            "       contable ctutil60 verificar REFERENCES.csv [REFERENCES.csv...] PCGE2026_ACCOUNTS.csv"
         );
         eprintln!(
             "       contable cuentas-bancos aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv"

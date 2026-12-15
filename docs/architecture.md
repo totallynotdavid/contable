@@ -1304,6 +1304,13 @@ normalized CSV when the caller supplies the key column and the update field
 matches a CSV column. The command writes a new CSV to standard output and does
 not modify input files. These commands do not infer the legacy table or field
 mapping.
+[ctutil60.rs](../src/contabilidad/ctutil60.rs) extracts account references from
+normalized CSV exports and compares them with the supplied PCGE account CSV.
+It writes only references whose account code is absent from the chart, with a
+partial parity marker, for [ctutil60.typ](../reports/ctutil60.typ). Source
+table, record key, and account field remain attached to each finding. The
+legacy screen checks more tables and also creates or homologates accounts;
+those paths remain unimplemented.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.

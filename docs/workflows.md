@@ -10324,6 +10324,42 @@ CTUTIL22 equivalences, and skips the other groups. This normalized adapter does
 not verify the legacy Table 56 field mapping or update the other parameter
 groups.
 
+## Verify account references with CTUTIL60
+
+Create a template for manually prepared references. Extract selected account
+fields from each normalized table export with the same CSV contract:
+
+```sh
+contable ctutil60 plantilla > account-references.csv
+contable ctutil60 extraer-csv SOURCE.csv SOURCE_TABLE KEY_COLUMN[,KEY_COLUMN...]|- \
+  ACCOUNT_FIELD[,ACCOUNT_FIELD...] > source-references.csv
+```
+
+Each reference row uses `source_table,record_key,account_field,account_code`.
+The key columns must identify each source row. The extractor stores their
+ordered names and values as a JSON array in `record_key`. Use `-` only for a
+one-row settings file. `SOURCE_TABLE` records the table name. The extractor
+omits blank account fields and leaves the source file unchanged. Pass each
+extracted file to `verificar`; the command accepts multiple reference CSVs.
+
+Compare one or more extracted reference files with the PCGE chart and render
+the findings:
+
+```sh
+contable ctutil60 verificar bank-references.csv transfer-references.csv \
+  pcge2026-accounts.csv \
+  > ctutil60.csv
+typst compile --input data=ctutil60.csv reports/ctutil60.typ ctutil60.pdf
+```
+
+The command emits every supplied reference whose code is absent from the
+chart. The Typst report marks this result partial. It checks the normalized
+references and chart supplied by the caller; it does not discover the legacy
+screen's full set of DBF fields or perform account creation and homologation.
+The recovered form caption names PCGE 2026, while its verification tooltip
+names PCGE 2027, so the target version needs confirmation from a populated
+legacy run.
+
 ## Prepare electronic book workpapers
 
 Select the electronic books and chart details for the latest processed month:
