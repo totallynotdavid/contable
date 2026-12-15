@@ -56,6 +56,11 @@ fn yes_no(value: &std::ffi::OsStr, option: &str) -> Result<bool, Box<dyn std::er
     }
 }
 
+fn is_bank_accounts_command(args: &[std::ffi::OsString]) -> bool {
+    args.get(1)
+        .is_some_and(|command| command == "cuentas-bancos" || command == "ctcheq07")
+}
+
 fn payment_program_context(
     args: &[std::ffi::OsString],
     marker: usize,
@@ -7547,6 +7552,7 @@ const CTBANC04_USAGE: &str = "contable ctbanc04 JOURNAL ACCOUNTS BANK_ACCOUNTS Y
 const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE | resolver M|V RATES.csv DATE CURRENCY | resolver F RATES.csv DATE CURRENCY RATE_DATE buy|sell | resolver C DATE CURRENCY RATE";
 const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREFIX | crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE";
 const CTCAMB03_USAGE: &str = "contable ctcamb03 RATES.csv DATE";
+const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
@@ -10659,17 +10665,20 @@ fn main() {
         && args[3] == "importar"
     {
         contabilidad::conciliacion::importar_rubros(Path::new(&args[4]), io::stdout().lock())
-    } else if args.len() == 3 && args[1] == "cuentas-bancos" && args[2] == "crear" {
-        contabilidad::cuentas_bancos::crear(io::stdout().lock())
-    } else if args.len() == 4 && args[1] == "cuentas-bancos" && args[2] == "importar" {
-        contabilidad::cuentas_bancos::importar(Path::new(&args[3]), io::stdout().lock())
-    } else if args.len() == 8 && args[1] == "cuentas-bancos" && args[2] == "aplicar-equivalencias" {
+    } else if args.len() == 3 && is_bank_accounts_command(&args) && args[2] == "crear" {
+        contabilidad::ctcheq07::crear(io::stdout().lock())
+    } else if args.len() == 4 && is_bank_accounts_command(&args) && args[2] == "importar" {
+        contabilidad::ctcheq07::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 8
+        && is_bank_accounts_command(&args)
+        && args[2] == "aplicar-equivalencias"
+    {
         ejecutar_equivalencias_cuentas_bancos(&args)
     } else if (args.len() == 4 || args.len() == 5)
-        && args[1] == "cuentas-bancos"
+        && is_bank_accounts_command(&args)
         && args[2] == "listar"
     {
-        contabilidad::cuentas_bancos::listar(
+        contabilidad::ctcheq07::listar(
             Path::new(&args[3]),
             &args
                 .get(4)
@@ -10677,8 +10686,8 @@ fn main() {
                 .unwrap_or_default(),
             io::stdout().lock(),
         )
-    } else if args.len() == 14 && args[1] == "cuentas-bancos" && args[2] == "agregar" {
-        contabilidad::cuentas_bancos::agregar(
+    } else if args.len() == 14 && is_bank_accounts_command(&args) && args[2] == "agregar" {
+        contabilidad::ctcheq07::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -10692,8 +10701,8 @@ fn main() {
             &args[13].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 14 && args[1] == "cuentas-bancos" && args[2] == "modificar" {
-        contabilidad::cuentas_bancos::modificar(
+    } else if args.len() == 14 && is_bank_accounts_command(&args) && args[2] == "modificar" {
+        contabilidad::ctcheq07::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -10707,8 +10716,8 @@ fn main() {
             &args[13].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 5 && args[1] == "cuentas-bancos" && args[2] == "eliminar" {
-        contabilidad::cuentas_bancos::eliminar(
+    } else if args.len() == 5 && is_bank_accounts_command(&args) && args[2] == "eliminar" {
+        contabilidad::ctcheq07::eliminar(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
             io::stdout().lock(),
@@ -14366,6 +14375,7 @@ fn main() {
         eprintln!("       {TIPO_CAMBIO_USAGE}");
         eprintln!("       {CTCAMB01_USAGE}");
         eprintln!("       {CTCAMB03_USAGE}");
+        eprintln!("       {CTCHEQ07_USAGE}");
         eprintln!("       {CTTABE01_USAGE}");
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       {TABLAS_GENERALES_USAGE}");
