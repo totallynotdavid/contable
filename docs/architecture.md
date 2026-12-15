@@ -920,8 +920,13 @@ assigning behavior to them. Extorned input records remain unsupported. The
 [ctmovi40.rs](../src/contabilidad/ctmovi40.rs) SQL-interface adapter requires
 a DDMMYY century map, preserves SQL's stored MN/US amounts and source
 conversion fields plus per-line `DCODMON`, and passes each voucher through the
-shared registrar. It rejects populated source columns without a known native
-mapping; the optional SQL annex import and populated-result parity remain open.
+shared registrar. Its optional CAN path maps the seven base annex fields and
+the CAN person/contact fields with native mappings, preserves source values as
+`legacy_*`, merges missing `(type,code)` keys
+into the current annex CSV, and passes that merged data to validation and
+finalization before writing it in the same output batch as journal and state. It
+rejects populated source columns without a known native mapping. Duplicate-key
+updates, nondefault CD columns, and populated-result parity remain open.
 [ctmovi61.rs](../src/contabilidad/ctmovi61.rs) exports and validates the
 35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
 payable, tax, detracción, cost, and expense lines, then sends those lines

@@ -6712,6 +6712,14 @@ contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
 contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
   periods.csv states.csv journal.csv accounts.csv subjournals.csv journal-new.csv \
   states-new.csv centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
+  periods.csv states.csv journal.csv accounts.csv subjournals.csv centers.csv \
+  annexes.csv document-types.csv areas.csv general-tables.csv \
+  --anexos CAN0001.csv annex-types.csv
+contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
+  periods.csv states.csv journal.csv accounts.csv subjournals.csv journal-new.csv \
+  states-new.csv centers.csv annexes.csv document-types.csv areas.csv \
+  general-tables.csv --anexos CAN0001.csv annex-types.csv annexes-new.csv
 ```
 
 The CC export columns are `CSUBDIA,CCOMPRO,CFECCOM,CCODMON,CSITUA,CTIPCAM,
@@ -6734,11 +6742,24 @@ the shared voucher checks, and finalizes source `CSITUA=F` vouchers with a new
 native hash. It preserves `CORIG`, `CFORM`, `CTIPCOM`, `CEXTOR`, `CTIPO`,
 `CTIPCAM`, `CFLAG`, `CFECCAM`, and `CTOTAL` in `legacy_*` fields. `CEXTOR` is
 accepted only when blank or `N`. The import does not recalculate converted
-amounts or compare `CTOTAL` with detail totals. Populated SQL result parity,
-the optional `CANXXXX` annex-table import, and nondefault CD columns that do
-not map to Contable fields remain open. The line's `DCODMON` is retained in
-`legacy_dcodmon` because the native journal stores monetary amounts by currency
-instead of carrying a line-currency code. This is partial coverage.
+amounts or compare `CTOTAL` with detail totals. The optional `--anexos` input
+accepts the 22-column CAN export and an annex-type catalog with `code,name`
+columns. CAN columns are `AVANEXO,ACODANE,ADESANE,AREFANE,ARUC,ACODMON,AESTADO,
+ATIPTRA,APATERNO,AMATERNO,ANOMBRE,AFORMSUS,ATELEFO,APROVIN,ADEPART,APAIS,
+AEMAIL,AHOST,ADOCIDE,ANUMIDE,AVRETE,APORRE`. Column-name case and surrounding
+whitespace do not matter. It requires the current `ANNEXES` CSV. The importer
+maps the seven base annex fields and mapped person/contact profile fields. It
+preserves other CAN fields in `legacy_*` columns and maps SQL `NULL` (`\N`)
+values to empty CSV fields. It preserves existing annex rows and appends source
+`(type,code)` keys that are absent. It keeps current columns
+first and adds source-only columns to the end. Validation uses the merged
+catalog in memory; importing writes the new annex CSV with journal and state
+outputs. The manual does not define duplicate-key update behavior, so existing
+rows remain unchanged. The supplied CAN table is empty, so this choice has no
+populated legacy comparison. Populated SQL result parity and nondefault CD
+columns that do not map to Contable fields remain open. The line's `DCODMON` is
+retained in `legacy_dcodmon` because the native journal stores monetary amounts
+by currency instead of carrying a line-currency code. This is partial coverage.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
