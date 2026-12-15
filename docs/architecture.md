@@ -844,6 +844,9 @@ exchange rates and exact legacy layout remain unavailable.
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog
 when it assigns numbers during automatic registration.
+[ctnume01.rs](../src/contabilidad/ctnume01.rs) exposes the SQL edition's
+CTNUME01 module name over that CSV counter workflow. SQL table storage and the
+form's displayed real-last-voucher value remain unverified.
 [parametros_ventas.rs](../src/contabilidad/parametros_ventas.rs) maintains
 manual §7.6.1 sales catalogs as CSV, including receivable accounts, document
 types, subjournals, sales accounts, tax settings, and IGV/ISC rates. The manual's

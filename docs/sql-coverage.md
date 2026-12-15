@@ -35,6 +35,12 @@ account-to-SUNAT account assignment. The `ctbals03` Rust route uses the shared
 CSV mapping workflow. SQL storage, interactive grid behavior, and comparison
 with populated legacy assignments remain unverified.
 
+The SQL menu's `CTNUME01` route uses the shared §4.6 voucher-number counter
+workflow through `ctnume01`. It operates on the native CSV counter file and
+keeps automatic voucher registration on the same numbering implementation.
+The SQL table schema and the form's displayed real-last-voucher lookup remain
+unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

@@ -3830,16 +3830,18 @@ legacy mapping and output parity remain unverified. The Typst report shows the
 supported reference fields, labels this slice partial, and does not alter the
 official PLE file.
 
-Maintain voucher-number counters against the same catalog:
+Maintain voucher-number counters against the same catalog. The SQL edition's
+CTNUME01 module name provides the same CSV workflow. The original
+`numeracion-comprobantes` command remains available with identical arguments:
 
 ```sh
-contable numeracion-comprobantes agregar numbering.csv subjournals.csv \
+contable ctnume01 agregar numbering.csv subjournals.csv \
   2026-03 A1 0000 > numbering-new.csv
-contable numeracion-comprobantes modificar numbering-new.csv subjournals.csv \
+contable ctnume01 modificar numbering-new.csv subjournals.csv \
   2026-03 A1 0012 > numbering-updated.csv
-contable numeracion-comprobantes eliminar numbering-updated.csv subjournals.csv \
+contable ctnume01 eliminar numbering-updated.csv subjournals.csv \
   2026-03 A1 > numbering-deleted.csv
-contable numeracion-comprobantes listar numbering-deleted.csv
+contable ctnume01 listar numbering-deleted.csv
 ```
 
 Numbering rows must reference an imported or maintained subjournal code, or one
@@ -3848,6 +3850,8 @@ existing counter against the catalog before writing output. Listing remains
 available without the catalog so an invalid file can still be inspected.
 Automatic voucher registration validates the existing counters and the assigned
 subjournal against the same catalog before producing output.
+The recovered CTNUME01 form also shows an “Ult. Comprob. Real” field; its query
+and SQL table storage are not yet reproduced.
 
 Import the reconciliation categories from Table 16 in the same `CTG` export:
 

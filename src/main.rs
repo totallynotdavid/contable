@@ -12500,10 +12500,10 @@ fn main() {
     } else if args.len() == 4 && args[1] == "transferencias" && args[2] == "importar" {
         contabilidad::transferencias::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5)
-        && args[1] == "numeracion-comprobantes"
+        && (args[1] == "numeracion-comprobantes" || args[1] == "ctnume01")
         && args[2] == "listar"
     {
-        contabilidad::numeracion_comprobantes::consultar(
+        contabilidad::ctnume01::listar(
             Path::new(&args[3]),
             &args
                 .get(4)
@@ -12511,8 +12511,11 @@ fn main() {
                 .unwrap_or_default(),
             io::stdout().lock(),
         )
-    } else if args.len() == 8 && args[1] == "numeracion-comprobantes" && args[2] == "agregar" {
-        contabilidad::numeracion_comprobantes::agregar(
+    } else if args.len() == 8
+        && (args[1] == "numeracion-comprobantes" || args[1] == "ctnume01")
+        && args[2] == "agregar"
+    {
+        contabilidad::ctnume01::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -12520,8 +12523,11 @@ fn main() {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 8 && args[1] == "numeracion-comprobantes" && args[2] == "modificar" {
-        contabilidad::numeracion_comprobantes::modificar(
+    } else if args.len() == 8
+        && (args[1] == "numeracion-comprobantes" || args[1] == "ctnume01")
+        && args[2] == "modificar"
+    {
+        contabilidad::ctnume01::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -12529,8 +12535,11 @@ fn main() {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 7 && args[1] == "numeracion-comprobantes" && args[2] == "eliminar" {
-        contabilidad::numeracion_comprobantes::eliminar(
+    } else if args.len() == 7
+        && (args[1] == "numeracion-comprobantes" || args[1] == "ctnume01")
+        && args[2] == "eliminar"
+    {
+        contabilidad::ctnume01::eliminar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -13792,6 +13801,9 @@ fn main() {
             "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTFACT_USAGE}");
+        eprintln!(
+            "       contable ctnume01|numeracion-comprobantes listar NUMBERING.csv [QUERY] | agregar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | modificar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | eliminar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL"
+        );
         eprintln!(
             "       contable asientos-diferencia-cambio aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
         );
