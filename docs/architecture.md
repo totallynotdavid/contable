@@ -2142,8 +2142,9 @@ recovered chart-type choices and validates the selected closing month. It emits
 cumulative signed Balance General values or signed period movements for P&L
 function/nature. The Typst workpaper renders
 static sparkline, relative-bar, area, step, XY, combination, and per-period pie
-views. Area, step, and XY views include a period/value table; XY plots period
-against amount. Pie slices use absolute amounts and retain signed values in the
+views. Line views overlay selected series on common period and amount axes.
+Area, step, and XY views include a period/value table; XY plots period against
+amount. Pie slices use absolute amounts and retain signed values in the
 legend. The bar-3d selection renders a static oblique column projection. Other
 3D chart types, interactive simulation, account-sign formulas, opening rules,
 and legacy presentation remain unimplemented or unverified in
