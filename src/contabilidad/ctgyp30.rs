@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-pub const USAGE: &str = "contable ctgyp30 emitir CTCOST.csv ACCOUNTS.csv FORMATS.csv TABLES.csv START_YYYYMM END_YYYYMM MN|US 11|13|21|23 2|3|5|12 ACM|SIN_ACM all|center|title CENTER_START CENTER_END CENTER_LEVEL|-";
+pub const USAGE: &str = "contable ctgyp30 emitir CTCOST.csv ACCOUNTS.csv FORMATS.csv TABLES.csv START_YYYYMM END_YYYYMM MN|US|TERMINAL 11|13|21|23 2|3|5|12 ACM|SIN_ACM all|center|title CENTER_START CENTER_END CENTER_LEVEL|-";
 
 type AccountRows = BTreeMap<String, Vec<i128>>;
 type FormatRows = BTreeMap<String, AccountRows>;
@@ -60,8 +60,8 @@ pub fn emitir(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let periods = period_range(initial_period, final_period)?;
-    if !matches!(currency, "MN" | "US") {
-        return Err("currency must be MN or US".into());
+    if !matches!(currency, "MN" | "US" | "TERMINAL") {
+        return Err("currency must be MN, US, or TERMINAL".into());
     }
     if !matches!(format_table, "11" | "13" | "21" | "23") {
         return Err("format table must be 11, 13, 21, or 23".into());
@@ -254,13 +254,26 @@ fn read_costs(
     let period = column(&headers, "CT_FECPRO2")?;
     let account = column(&headers, "CT_CUENTA")?;
     let center = column(&headers, "CT_CENCOS")?;
-    let (debit_name, credit_name) = if currency == "MN" {
-        ("CT_MNDEBE", "CT_MNHABER")
-    } else {
-        ("CT_USDEBE", "CT_USHABER")
+    let (debit_name, credit_name) = match currency {
+        "MN" => ("CT_MNDEBE", "CT_MNHABER"),
+        "US" => ("CT_USDEBE", "CT_USHABER"),
+        "TERMINAL" => ("CT_TEDEBE", "CT_TEHABER"),
+        _ => return Err("currency must be MN, US, or TERMINAL".into()),
     };
-    let debit = column(&headers, debit_name)?;
-    let credit = column(&headers, credit_name)?;
+    let debit = column(&headers, debit_name).map_err(|error| {
+        if currency == "TERMINAL" {
+            format!("TERMINAL currency requires CTCOST column {debit_name}: {error}")
+        } else {
+            error.to_string()
+        }
+    })?;
+    let credit = column(&headers, credit_name).map_err(|error| {
+        if currency == "TERMINAL" {
+            format!("TERMINAL currency requires CTCOST column {credit_name}: {error}")
+        } else {
+            error.to_string()
+        }
+    })?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let month_indexes = periods
         .iter()
