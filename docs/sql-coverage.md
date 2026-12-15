@@ -68,6 +68,12 @@ Manual §4.4.2, p.67, documents a date-specific report with print, screen, and
 save-as destinations. Omitted currency returns all matching rates. Exact SQL
 selection, output columns, ordering, and printed layout remain unverified.
 
+The recovered e-CONCAR PRO `CTGYP30` form groups CTCOST monthly net movements
+by cost center or Table 04 title prefix, P&L format, and account prefix. The
+`ctgyp30` command emits signed CSV subtotals and a Typst report for the
+supported MN/US columns. Terminal-currency fields, comparison with populated
+SQL results, and exact Excel output parity remain open.
+
 The SQL menu's `CTCHEQ07` route exposes CSV bank-account maintenance from §4.8
 and an explicit command to synchronize active bank codes, descriptions, and
 currencies into type-0 annexes (pp.76–77). The synchronization is not part of

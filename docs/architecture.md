@@ -1955,6 +1955,12 @@ account movements using the shared P&L workpaper. It supports standard and
 alternate function or nature formats and two account/center sort orders. The
 legacy title-of-center grouping and exact calculation and print rules remain
 unverified in [ctgyp70.typ](../reports/ctgyp70.typ).
+The recovered SQL form [ctgyp30.rs](../src/contabilidad/ctgyp30.rs) groups
+CTCOST movements by month, cost center or Table 04 title prefix, P&L format,
+and selected account digits. It applies the trailing sign marker from the
+format description and writes subtotals to CSV for
+[ctgyp30.typ](../reports/ctgyp30.typ). Terminal currency and exact SQL result
+and Excel layout parity remain unverified.
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its

@@ -8759,6 +8759,33 @@ contable ctgyp70 periods.csv states.csv journal.csv accounts.csv rates.csv \
   centro-cuenta --titles general-tables.csv > ctgyp70-by-title.csv
 ```
 
+## Emit the SQL cost-center profit-and-loss analysis
+
+```sh
+contable ctgyp30 emitir CTCOST.csv accounts.csv formats.csv general-tables.csv \
+  202401 202403 MN 11 5 ACM center 100000 200000 - > ctgyp30.csv
+typst compile --root / --input data=ctgyp30.csv \
+  --input company="Contable S.A.C." \
+  reports/ctgyp30.typ ctgyp30.pdf
+```
+
+The command reads a normalized CTCOST export with `CT_FECPRO2`, `CT_CUENTA`,
+`CT_CENCOS`, and the MN/US debit and credit fields. It takes one inclusive
+month range in `YYYYMM` form, currency `MN` or `US`, P&L format table `11`,
+`13`, `21`, or `23`, account prefix length `2`, `3`, `5`, or `12`, and ACM
+selection. `SIN_ACM` includes only accounts explicitly marked
+`inflation_adjustment=N`; `ACM` includes both. The selection can include all
+centers, an inclusive Table 05 center range, or an inclusive Table 04 title
+range. Title mode also requires its prefix length from 1 through 6.
+
+The CSV groups signed monthly net movements by center, format, and account
+prefix, then emits format, group, center, and grand totals. A trailing `-` in
+the selected format description reverses the sign. The Typst report marks this
+port partial. The recovered form also supports terminal currency and emits an
+Excel workbook. Terminal-currency source columns, comparison with populated SQL
+results, and exact legacy workbook layout remain unverified.
+Pass `company` to Typst to print the company name in the report heading.
+
 Emit the partial CTGYP15b workpaper for one delegation:
 
 ```sh
