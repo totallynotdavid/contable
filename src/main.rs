@@ -61,6 +61,11 @@ fn is_bank_accounts_command(args: &[std::ffi::OsString]) -> bool {
         .is_some_and(|command| command == "cuentas-bancos" || command == "ctcheq07")
 }
 
+fn is_transfer_table_command(args: &[std::ffi::OsString]) -> bool {
+    args.get(1)
+        .is_some_and(|command| command == "transferencias" || command == "cttran01")
+}
+
 fn payment_program_context(
     args: &[std::ffi::OsString],
     marker: usize,
@@ -7553,6 +7558,7 @@ const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv 
 const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREFIX | crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE";
 const CTCAMB03_USAGE: &str = "contable ctcamb03 RATES.csv DATE";
 const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | sincronizar BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv";
+const CTTRAN01_USAGE: &str = "contable cttran01 (alias transferencias) importar RAW_EXPORT.csv | aplicar-equivalencias TRANSFERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
@@ -12513,13 +12519,16 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 8 && args[1] == "transferencias" && args[2] == "aplicar-equivalencias" {
+    } else if args.len() == 8
+        && is_transfer_table_command(&args)
+        && args[2] == "aplicar-equivalencias"
+    {
         ejecutar_equivalencias_transferencias(&args)
     } else if (args.len() == 6 || args.len() == 7)
-        && args[1] == "transferencias"
+        && is_transfer_table_command(&args)
         && args[2] == "listar"
     {
-        contabilidad::transferencias::consultar(
+        contabilidad::cttran01::consultar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -12530,11 +12539,11 @@ fn main() {
             io::stdout().lock(),
         )
     } else if (args.len() == 10 || args.len() == 11)
-        && args[1] == "transferencias"
+        && is_transfer_table_command(&args)
         && args[2] == "agregar"
     {
         let distribution_center = args.get(10).map(|value| value.to_string_lossy());
-        contabilidad::transferencias::agregar(
+        contabilidad::cttran01::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -12546,11 +12555,11 @@ fn main() {
             io::stdout().lock(),
         )
     } else if (args.len() == 11 || args.len() == 12)
-        && args[1] == "transferencias"
+        && is_transfer_table_command(&args)
         && args[2] == "modificar"
     {
         let distribution_center = args.get(11).map(|value| value.to_string_lossy());
-        contabilidad::transferencias::modificar(
+        contabilidad::cttran01::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -12562,14 +12571,14 @@ fn main() {
             distribution_center.as_deref(),
             io::stdout().lock(),
         )
-    } else if args.len() == 5 && args[1] == "transferencias" && args[2] == "eliminar" {
-        contabilidad::transferencias::eliminar(
+    } else if args.len() == 5 && is_transfer_table_command(&args) && args[2] == "eliminar" {
+        contabilidad::cttran01::eliminar(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 4 && args[1] == "transferencias" && args[2] == "importar" {
-        contabilidad::transferencias::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 4 && is_transfer_table_command(&args) && args[2] == "importar" {
+        contabilidad::cttran01::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 4 || args.len() == 5)
         && (args[1] == "numeracion-comprobantes" || args[1] == "ctnume01")
         && args[2] == "listar"
@@ -14485,9 +14494,7 @@ fn main() {
             "       contable ctcons01 previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] | ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
         );
         eprintln!("       contable ctcons02 reabrir PERIODS YYYY-MM");
-        eprintln!(
-            "       contable transferencias importar RAW_EXPORT.csv | aplicar-equivalencias TRANSFERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW"
-        );
+        eprintln!("       {CTTRAN01_USAGE}");
         std::process::exit(2);
     };
     if let Err(error) = result {
