@@ -792,6 +792,7 @@ pub(super) fn proyectar_tablas_sql(
     number: &str,
     user: &str,
     created_date: &str,
+    allow_duplicate_period: bool,
     ctestc_out: &Path,
     ctestd_out: &Path,
 ) -> Result<(), Box<dyn Error>> {
@@ -811,6 +812,7 @@ pub(super) fn proyectar_tablas_sql(
     let statement = statements
         .get(&key)
         .ok_or_else(|| format!("bank statement {bank}/{number} not found"))?;
+    let projected_number = projected_statement_number(&statements, &key, allow_duplicate_period)?;
     if number.parse::<u32>()? < 100 {
         return Err(
             "SQL projection requires an imported statement numbered 000100 or later".into(),
@@ -841,7 +843,7 @@ pub(super) fn proyectar_tablas_sql(
     let end = legacy_date(&statement.end_date);
     ctestc.write_record([
         bank,
-        number,
+        projected_number.as_str(),
         &start,
         &end,
         &start,
@@ -900,7 +902,7 @@ pub(super) fn proyectar_tablas_sql(
         let date = legacy_date(&movement.date);
         ctestd.write_record([
             bank,
-            number,
+            projected_number.as_str(),
             &item,
             &date,
             reference,
@@ -926,6 +928,43 @@ pub(super) fn proyectar_tablas_sql(
     ctestd.flush()?;
     let ctestd = ctestd.into_inner()?;
     write_new_output_pair(ctestc_out, &ctestc, ctestd_out, &ctestd)
+}
+
+fn projected_statement_number(
+    statements: &BTreeMap<(String, String), Statement>,
+    selected_key: &(String, String),
+    allow_duplicate_period: bool,
+) -> Result<String, Box<dyn Error>> {
+    let selected = statements
+        .get(selected_key)
+        .ok_or("selected statement is missing")?;
+    let mut number_exists = false;
+    let mut maximum_number = 0u32;
+    for (key, statement) in statements {
+        if key == selected_key {
+            continue;
+        }
+        if statement.bank == selected.bank
+            && statement.start_date == selected.start_date
+            && statement.end_date == selected.end_date
+            && !allow_duplicate_period
+        {
+            return Err(
+                "an existing statement has the same bank and date range; pass --allow-duplicate-period to confirm the legacy prompt".into(),
+            );
+        }
+        let existing_number = statement_number(&statement.number)?;
+        number_exists |= statement.number == selected.number;
+        maximum_number = maximum_number.max(existing_number);
+    }
+    if !number_exists {
+        return Ok(selected.number.clone());
+    }
+    let next_number = maximum_number
+        .checked_add(1)
+        .filter(|number| *number <= 999_999)
+        .ok_or("no six-digit statement number remains")?;
+    Ok(format!("{next_number:06}"))
 }
 
 fn ensure_legacy_width(value: &str, width: usize, field: &str) -> Result<(), Box<dyn Error>> {

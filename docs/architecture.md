@@ -187,10 +187,12 @@ comparison remain partial; the caller can pass the row-stop count as an option.
 Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
 routine. The normalized inputs do not retain audit user/date values, so the
-command requires those explicitly. Template-specific detail transformations,
-legacy source-balance display, complete physical CTESTC schema, runtime field
-encoding, populated SQL comparison, and exact legacy inconsistency report
-coordinates remain unported.
+command requires those explicitly. It assigns the next global statement number
+when the selected number already exists and requires an explicit option to
+continue after the recovered duplicate-period prompt. Template-specific detail
+transformations, legacy source-balance display, complete physical CTESTC schema,
+runtime field encoding, populated SQL comparison, and exact legacy
+inconsistency report coordinates remain unported.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the

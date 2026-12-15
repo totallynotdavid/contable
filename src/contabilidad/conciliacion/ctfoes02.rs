@@ -1156,6 +1156,7 @@ pub fn proyectar_tablas_sql(
     statement: &str,
     user: &str,
     created_date: &str,
+    allow_duplicate_period: bool,
     ctestc_out: &Path,
     ctestd_out: &Path,
 ) -> Result<(), Box<dyn Error>> {
@@ -1168,6 +1169,7 @@ pub fn proyectar_tablas_sql(
         statement,
         user,
         created_date,
+        allow_duplicate_period,
         ctestc_out,
         ctestd_out,
     )
