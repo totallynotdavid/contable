@@ -438,7 +438,9 @@ account lookup to [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs).
 [ctplan07.rs](../src/contabilidad/ctplan07.rs) select automatic and
 format-assigned listings from
 [plan_de_cuentas_reportes.rs](../src/contabilidad/plan_de_cuentas_reportes.rs).
-The [CTPLAN06 Typst entry](../reports/ctplan06.typ) includes the shared
+[ctplan06.rs](../src/contabilidad/ctplan06.rs) selects active accounts by an
+inclusive account range for the section 4.1.3 report. The [CTPLAN06 Typst
+entry](../reports/ctplan06.typ) includes the shared
 [chart report](../reports/plan-de-cuentas.typ).
 [ctplex01.rs](../src/contabilidad/ctplex01.rs) imports and maintains the
 external-account catalog in `code,description,account_type` CSV files. The
