@@ -70,6 +70,16 @@ pub(crate) const CTMOVI32_METADATA_HEADERS: [&str; 5] = [
     "legacy_dctaori",
 ];
 
+pub(crate) const CTMOVI40_METADATA_HEADERS: [&str; 5] = [
+    "legacy_ctipo",
+    "legacy_ctipcam",
+    "legacy_cflag",
+    "legacy_cfeccam",
+    "legacy_ctotal",
+];
+
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 1] = ["legacy_dcodmon"];
+
 const EXTENSION_FIELDS: [&str; 26] = [
     "annex",
     "cost_center",
@@ -122,7 +132,7 @@ const EXTRA_FIELDS: [(&str, usize); 20] = [
     ("cash_register_number", 31),
 ];
 
-const OTHER_EXTRA_FIELDS: [(&str, usize); 11] = [
+const OTHER_EXTRA_FIELDS: [(&str, usize); 18] = [
     ("operation_date", 32),
     ("tax_rate_type", 33),
     ("tax_rate", 34),
@@ -134,6 +144,13 @@ const OTHER_EXTRA_FIELDS: [(&str, usize); 11] = [
     ("legacy_cform", 41),
     ("legacy_ctipcom", 42),
     ("legacy_cextor", 43),
+    ("legacy_dctaori", 44),
+    ("legacy_ctipo", 45),
+    ("legacy_ctipcam", 46),
+    ("legacy_cflag", 47),
+    ("legacy_cfeccam", 48),
+    ("legacy_ctotal", 49),
+    ("legacy_dcodmon", 50),
 ];
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
@@ -372,10 +389,12 @@ fn build(
         return Err("preserved numbering uses - and does not read a numbering file".into());
     }
     let groups = read_groups(input)?;
-    let preserve_ctmovi32_metadata = groups
+    let metadata_headers = groups
         .first()
-        .is_some_and(|group| group.first.len() > INPUT_HEADERS.len());
-    let mut journal = extend_journal(&fs::read(sources.journal)?, preserve_ctmovi32_metadata)?;
+        .map(|group| metadata_headers_for_len(group.first.len()))
+        .transpose()?
+        .unwrap_or_default();
+    let mut journal = extend_journal(&fs::read(sources.journal)?, &metadata_headers)?;
     let mut states = fs::read(sources.states)?;
     let accounts = fs::read(sources.accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&accounts)?;
@@ -417,7 +436,7 @@ fn build(
         validate_currency_codes(&group, &general_table_codes)?;
         validate_payment_methods(&group, &general_table_codes)?;
         validate_tax_rate_fields(&group, &account_settings, &general_table_codes)?;
-        let journal_with_extensions = extend_journal(&journal, preserve_ctmovi32_metadata)?;
+        let journal_with_extensions = extend_journal(&journal, &metadata_headers)?;
         let raw = render_group(&group, &journal_with_extensions, numbering)?;
         let converted = convert_group(&group, &raw, sources.rates)?;
         let (metadata, detail) = split_voucher_metadata(&journal_with_extensions, &converted)?;
@@ -797,17 +816,27 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let base_headers_match = headers.iter().take(INPUT_HEADERS.len()).eq(INPUT_HEADERS);
-    let metadata_headers_match = headers
+    if !base_headers_match {
+        return Err("CSV columns must match the exported voucher-import template in order".into());
+    }
+    let metadata_headers = metadata_headers_for_len(headers.len())?;
+    if !headers
         .iter()
         .skip(INPUT_HEADERS.len())
-        .eq(CTMOVI32_METADATA_HEADERS);
-    let supported_headers = headers.len() == INPUT_HEADERS.len()
-        || (headers.len() == INPUT_HEADERS.len() + CTMOVI32_METADATA_HEADERS.len()
-            && metadata_headers_match);
-    if !base_headers_match || !supported_headers {
-        return Err("CSV columns must match the exported voucher-import template in order, optionally followed by CTMOVI32 metadata".into());
+        .eq(metadata_headers.iter().copied())
+    {
+        return Err(
+            "voucher-import metadata columns must match the supported CTMOVI32/CTMOVI40 layout"
+                .into(),
+        );
+    }
+    let mut seen = HashSet::new();
+    if headers.iter().any(|header| !seen.insert(header)) {
+        return Err("voucher-import CSV has duplicate columns".into());
     }
     let mut groups: Vec<Group> = Vec::new();
+    let detail_metadata_len = detail_metadata_len(headers.len());
+    let header_metadata_end = headers.len() - detail_metadata_len;
     let mut positions = HashMap::new();
     let mut closed = HashSet::new();
     let mut current = None;
@@ -846,7 +875,7 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
             let group: &mut Group = &mut groups[position];
             for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 37]
                 .into_iter()
-                .chain(INPUT_HEADERS.len()..headers.len())
+                .chain(INPUT_HEADERS.len()..header_metadata_end)
             {
                 if group.first[column] != row[column] {
                     return Err(format!(
@@ -1270,10 +1299,7 @@ fn complete_bimonetary(journal: &[u8], detail: &[u8]) -> Result<Vec<u8>, Box<dyn
     Ok(writer.into_inner()?)
 }
 
-fn extend_journal(
-    data: &[u8],
-    preserve_ctmovi32_metadata: bool,
-) -> Result<Vec<u8>, Box<dyn Error>> {
+fn extend_journal(data: &[u8], metadata_headers: &[&str]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let mut headers = reader.headers()?.clone();
     let columns = unique_columns(&headers, "journal")?;
@@ -1282,11 +1308,9 @@ fn extend_journal(
             headers.push_field(field);
         }
     }
-    if preserve_ctmovi32_metadata {
-        for field in CTMOVI32_METADATA_HEADERS {
-            if !columns.contains_key(field) {
-                headers.push_field(field);
-            }
+    for field in metadata_headers {
+        if !columns.contains_key(*field) {
+            headers.push_field(field);
         }
     }
     let mut writer = csv::Writer::from_writer(Vec::new());
@@ -1299,6 +1323,53 @@ fn extend_journal(
         writer.write_record(&record)?;
     }
     Ok(writer.into_inner()?)
+}
+
+fn metadata_headers_for_len(length: usize) -> Result<Vec<&'static str>, Box<dyn Error>> {
+    match length {
+        value if value == INPUT_HEADERS.len() => Ok(Vec::new()),
+        value if value == INPUT_HEADERS.len() + CTMOVI32_METADATA_HEADERS.len() => {
+            Ok(CTMOVI32_METADATA_HEADERS.to_vec())
+        }
+        value
+            if value
+                == INPUT_HEADERS.len()
+                    + CTMOVI32_METADATA_HEADERS.len()
+                    + CTMOVI40_METADATA_HEADERS.len() =>
+        {
+            Ok(CTMOVI32_METADATA_HEADERS
+                .into_iter()
+                .chain(CTMOVI40_METADATA_HEADERS)
+                .collect())
+        }
+        value
+            if value
+                == INPUT_HEADERS.len()
+                    + CTMOVI32_METADATA_HEADERS.len()
+                    + CTMOVI40_METADATA_HEADERS.len()
+                    + CTMOVI40_DETAIL_METADATA_HEADERS.len() =>
+        {
+            Ok(CTMOVI32_METADATA_HEADERS
+                .into_iter()
+                .chain(CTMOVI40_METADATA_HEADERS)
+                .chain(CTMOVI40_DETAIL_METADATA_HEADERS)
+                .collect())
+        }
+        _ => Err("CSV columns must match the exported voucher-import template, optionally followed by CTMOVI32 and CTMOVI40 metadata".into()),
+    }
+}
+
+fn detail_metadata_len(input_length: usize) -> usize {
+    if input_length
+        == INPUT_HEADERS.len()
+            + CTMOVI32_METADATA_HEADERS.len()
+            + CTMOVI40_METADATA_HEADERS.len()
+            + CTMOVI40_DETAIL_METADATA_HEADERS.len()
+    {
+        CTMOVI40_DETAIL_METADATA_HEADERS.len()
+    } else {
+        0
+    }
 }
 
 fn write_summary(assignments: &[Assignment], out: &mut impl Write) -> Result<(), Box<dyn Error>> {
