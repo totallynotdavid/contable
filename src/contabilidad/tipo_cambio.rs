@@ -275,6 +275,82 @@ pub fn emitir_filtrado(
     write_rates(out, found)
 }
 
+pub fn aplicar_rango(
+    path: &Path,
+    currency: &str,
+    start_date: &str,
+    end_date: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if currency == "UZ" {
+        return Err("CTCAMB02 does not support UZ closing rates".into());
+    }
+    validate_key(start_date, currency)?;
+    validate_key(end_date, currency)?;
+    if start_date > end_date {
+        return Err("start date must be on or before end date".into());
+    }
+    if start_date[..7] != end_date[..7] {
+        return Err("date range must stay within one month".into());
+    }
+
+    let mut values = rates(path)?;
+    let mut source: Vec<_> = values
+        .iter()
+        .filter(|rate| rate.1 == currency && rate.0.as_str() <= end_date)
+        .cloned()
+        .collect();
+    source.sort_by(|left, right| left.0.cmp(&right.0));
+
+    let mut source_index = 0;
+    let mut effective: Option<Rate> = None;
+    let mut date = start_date.to_owned();
+    loop {
+        while source_index < source.len() && source[source_index].0 <= date {
+            effective = Some(source[source_index].clone());
+            source_index += 1;
+        }
+        let rate = effective
+            .as_ref()
+            .ok_or("no exchange rate exists on or before the start date")?;
+        let daily = (
+            date.clone(),
+            currency.to_owned(),
+            rate.2.clone(),
+            rate.3.clone(),
+        );
+        if let Some(existing) = values
+            .iter_mut()
+            .find(|value| value.0 == date && value.1 == currency)
+        {
+            *existing = daily;
+        } else {
+            values.push(daily);
+        }
+
+        if date == end_date {
+            break;
+        }
+        date = next_date(&date)?;
+    }
+
+    values.sort_by(|left, right| (&left.0, &left.1).cmp(&(&right.0, &right.1)));
+    write_rates(out, values)
+}
+
+fn next_date(date: &str) -> Result<String, Box<dyn Error>> {
+    let year = date[..4].parse::<u32>()?;
+    let month = date[5..7].parse::<u32>()?;
+    let day = date[8..10].parse::<u32>()?;
+    if !is_month_end(date) {
+        Ok(format!("{year:04}-{month:02}-{:02}", day + 1))
+    } else if month < 12 {
+        Ok(format!("{year:04}-{:02}-01", month + 1))
+    } else {
+        Ok(format!("{:04}-01-01", year + 1))
+    }
+}
+
 pub fn agregar(
     path: &Path,
     date: &str,
