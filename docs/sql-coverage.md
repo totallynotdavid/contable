@@ -30,6 +30,11 @@ The manual does not define the amount formulas, F-rate source meaning, or
 finalization behavior; imports remain pending, and parity stays partial until
 populated SQL and legacy results can be compared.
 
+The e-CONCAR PRO `CTTRI02` form exposes the prior-month coefficient editor as
+`cttri02 plantilla` and `cttri02 aplicar`. It delegates the 33 editable inputs
+to CTTRI01's purchase workpaper calculation. SQL dialog formatting and
+populated-result comparison remain unverified.
+
 The recovered SQL menu also maps CTBALS03 (§11.5.2, `frmCTBALS03`) to company
 account-to-SUNAT account assignment. The `ctbals03` Rust route uses the shared
 CSV mapping workflow. SQL storage, interactive grid behavior, and comparison

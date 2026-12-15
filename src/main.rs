@@ -13745,6 +13745,8 @@ fn main() {
         contabilidad::cttabl01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri01") {
         contabilidad::cttri01::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "cttri02") {
+        contabilidad::cttri02::run(&args)
     } else if matches!(args.len(), 3 | 4) && args[1] == "cttabl03" {
         contabilidad::cttabl03::emitir(
             Path::new(&args[2]),
@@ -13798,6 +13800,7 @@ fn main() {
         eprintln!("       {CTTABL03_USAGE}");
         eprintln!("       {CTTABL01_USAGE}");
         eprintln!("       {}", contabilidad::cttri01::USAGE);
+        eprintln!("       {}", contabilidad::cttri02::USAGE);
         eprintln!("       {CTMOVI09_USAGE}");
         eprintln!("       {CTMOVI07_USAGE}");
         eprintln!("       {CTMOVI31_USAGE}");
