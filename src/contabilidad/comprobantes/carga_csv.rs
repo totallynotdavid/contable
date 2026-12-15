@@ -223,7 +223,7 @@ pub fn validar(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let input = fs::read(sources.input)?;
-    let batch = build(sources, numbering, &input, &[])?;
+    let batch = build(sources, numbering, &input, &[], None)?;
     write_summary(&batch.assignments, &mut out)
 }
 
@@ -234,7 +234,7 @@ pub fn importar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let input = fs::read(sources.input)?;
-    let batch = build(sources, numbering, &input, &[])?;
+    let batch = build(sources, numbering, &input, &[], None)?;
     write_import(batch, numbering, outputs, &[], out)
 }
 
@@ -244,6 +244,46 @@ pub(crate) fn validar_desde_entrada(
     input: &[u8],
     additional_inputs: &[&Path],
     finalized_vouchers: &[(String, String)],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_desde_entrada_interno(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        finalized_vouchers,
+        None,
+        out,
+    )
+}
+
+pub(crate) fn validar_desde_entrada_con_anexos(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
+    annexes_override: &[u8],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_desde_entrada_interno(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        finalized_vouchers,
+        Some(annexes_override),
+        out,
+    )
+}
+
+fn validar_desde_entrada_interno(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
+    annexes_override: Option<&[u8]>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let periods = sources.periods;
@@ -251,13 +291,20 @@ pub(crate) fn validar_desde_entrada(
     let cost_centers = sources.cost_centers;
     let annexes = sources.annexes;
     let document_types = sources.document_types;
-    let batch = build(sources, numbering, input, additional_inputs)?;
+    let batch = build(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        annexes_override,
+    )?;
     let batch = finalize_imported_vouchers(
         batch,
         periods,
         accounts,
         cost_centers,
         annexes,
+        annexes_override,
         document_types,
         finalized_vouchers,
     )?;
@@ -295,18 +342,73 @@ pub(crate) fn importar_desde_entrada_con_salidas(
     additional_outputs: &[(&Path, &[u8])],
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    importar_desde_entrada_interno(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        finalized_vouchers,
+        outputs,
+        additional_outputs,
+        None,
+        out,
+    )
+}
+
+pub(crate) fn importar_desde_entrada_con_salidas_y_anexos(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
+    outputs: Outputs<'_>,
+    additional_outputs: &[(&Path, &[u8])],
+    annexes_override: &[u8],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    importar_desde_entrada_interno(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        finalized_vouchers,
+        outputs,
+        additional_outputs,
+        Some(annexes_override),
+        out,
+    )
+}
+
+fn importar_desde_entrada_interno(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
+    outputs: Outputs<'_>,
+    additional_outputs: &[(&Path, &[u8])],
+    annexes_override: Option<&[u8]>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let periods = sources.periods;
     let accounts = sources.accounts;
     let cost_centers = sources.cost_centers;
     let annexes = sources.annexes;
     let document_types = sources.document_types;
-    let batch = build(sources, numbering, input, additional_inputs)?;
+    let batch = build(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        annexes_override,
+    )?;
     let batch = finalize_imported_vouchers(
         batch,
         periods,
         accounts,
         cost_centers,
         annexes,
+        annexes_override,
         document_types,
         finalized_vouchers,
     )?;
@@ -319,6 +421,7 @@ fn finalize_imported_vouchers(
     accounts: &Path,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
+    annexes_override: Option<&[u8]>,
     document_types: Option<&Path>,
     vouchers: &[(String, String)],
 ) -> Result<Batch, Box<dyn Error>> {
@@ -327,7 +430,10 @@ fn finalize_imported_vouchers(
     }
     let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
-    let annex_data = annexes.map(fs::read).transpose()?;
+    let annex_data = match annexes_override {
+        Some(data) => Some(data.to_vec()),
+        None => annexes.map(fs::read).transpose()?,
+    };
     let document_type_data = document_types.map(fs::read).transpose()?;
     for (subjournal, voucher) in vouchers {
         batch.states = comprobantes::finalizar_desde_datos(
@@ -384,6 +490,7 @@ fn build(
     numbering: Numbering,
     input: &[u8],
     additional_inputs: &[&Path],
+    annexes_override: Option<&[u8]>,
 ) -> Result<Batch, Box<dyn Error>> {
     if numbering == Numbering::Preserve && sources.numbering.is_some() {
         return Err("preserved numbering uses - and does not read a numbering file".into());
@@ -400,7 +507,10 @@ fn build(
     let account_settings = plan_de_cuentas::load_account_settings(&accounts)?;
     let subjournals = fs::read(sources.subjournals)?;
     let cost_centers = sources.cost_centers.map(fs::read).transpose()?;
-    let annexes = sources.annexes.map(fs::read).transpose()?;
+    let annexes = match annexes_override {
+        Some(data) => Some(data.to_vec()),
+        None => sources.annexes.map(fs::read).transpose()?,
+    };
     let document_types = sources.document_types.map(fs::read).transpose()?;
     let area_data = sources.areas.map(fs::read).transpose()?;
     let area_catalog = area_data.as_deref().map(areas::load).transpose()?;

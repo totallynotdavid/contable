@@ -1,6 +1,6 @@
 use crate::vouchers::{column, deleted};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
@@ -47,6 +47,11 @@ const AFFILIATION_PROFILE_HEADERS: [&str; 4] = [
     "pension_institution",
     "commission_type",
     "cuspp",
+];
+const SQL_CAN_HEADERS: [&str; 22] = [
+    "AVANEXO", "ACODANE", "ADESANE", "AREFANE", "ARUC", "ACODMON", "AESTADO", "ATIPTRA",
+    "APATERNO", "AMATERNO", "ANOMBRE", "AFORMSUS", "ATELEFO", "APROVIN", "ADEPART", "APAIS",
+    "AEMAIL", "AHOST", "ADOCIDE", "ANUMIDE", "AVRETE", "APORRE",
 ];
 const AFP_SOURCE_FIELDS: [&str; 3] = ["ACODAFP", "ATCOMAFP", "ACUSPP"];
 const LEGACY_CAO_PENSION_FIELDS: [(&str, &str); 4] = [
@@ -1019,6 +1024,132 @@ pub fn importar(
         },
         out,
     )
+}
+
+pub(crate) fn importar_sql_can(data: &[u8], types_data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let types = parse_types(types_data)?;
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let mut columns = HashMap::new();
+    for (index, header) in headers.iter().enumerate() {
+        let normalized = header.trim().to_ascii_uppercase();
+        if normalized.is_empty() || columns.insert(normalized, index).is_some() {
+            return Err("SQL CAN has empty or duplicate columns".into());
+        }
+    }
+    if columns.len() != SQL_CAN_HEADERS.len()
+        || SQL_CAN_HEADERS
+            .iter()
+            .any(|header| !columns.contains_key(*header))
+    {
+        return Err(format!(
+            "SQL CAN columns must contain exactly {}",
+            SQL_CAN_HEADERS.join(",")
+        )
+        .into());
+    }
+
+    let mapped = [
+        "AVANEXO", "ACODANE", "ADESANE", "AREFANE", "ARUC", "ACODMON", "AESTADO",
+    ];
+    let mut legacy_headers = headers
+        .iter()
+        .map(|header| header.trim().to_ascii_uppercase())
+        .filter(|header| !mapped.contains(&header.as_str()))
+        .map(|header| format!("legacy_{}", header.to_ascii_lowercase()))
+        .collect::<Vec<_>>();
+    legacy_headers.extend(PERSON_HEADERS.iter().map(|header| (*header).to_owned()));
+    legacy_headers.extend(CONTACT_HEADERS.iter().map(|header| (*header).to_owned()));
+
+    let mut records = BTreeMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "SQL CAN row {row_number}: expected {} fields, found {}",
+                headers.len(),
+                row.len()
+            )
+            .into());
+        }
+        let get = |name: &str| -> Result<String, Box<dyn Error>> {
+            let index = columns.get(name).copied().ok_or("missing SQL CAN column")?;
+            let value = row.get(index).ok_or("missing SQL CAN value")?;
+            Ok(if value == r"\N" {
+                String::new()
+            } else {
+                value.to_owned()
+            })
+        };
+        let mut legacy = Vec::new();
+        for (index, header) in headers.iter().enumerate() {
+            if mapped.contains(&header.trim().to_ascii_uppercase().as_str()) {
+                continue;
+            }
+            let value = row.get(index).ok_or("missing SQL CAN value")?;
+            legacy.push(if value == r"\N" {
+                String::new()
+            } else {
+                value.to_owned()
+            });
+        }
+        let mut profile = vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()];
+        for (native_field, source_field) in CAO_PERSON_FIELDS {
+            if columns.contains_key(source_field)
+                && let Some(index) = PERSON_HEADERS
+                    .iter()
+                    .position(|field| *field == native_field)
+            {
+                profile[index] = get(source_field)?;
+            }
+        }
+        for (native_field, source_field) in CAO_CONTACT_FIELDS {
+            if columns.contains_key(source_field)
+                && let Some(index) = CONTACT_HEADERS
+                    .iter()
+                    .position(|field| *field == native_field)
+            {
+                profile[PERSON_HEADERS.len() + index] = get(source_field)?;
+            }
+        }
+        legacy.extend(profile);
+        let annex = Annex {
+            kind: get("AVANEXO")?,
+            code: get("ACODANE")?,
+            name: get("ADESANE")?,
+            reference: get("AREFANE")?,
+            ruc: get("ARUC")?,
+            currency: get("ACODMON")?,
+            status: get("AESTADO")?,
+            legacy,
+        };
+        validate_shape(&annex).map_err(|error| format!("SQL CAN row {row_number}: {error}"))?;
+        if !types.contains_key(&annex.kind) {
+            return Err(format!(
+                "SQL CAN row {row_number}: unknown annex type {}",
+                annex.kind
+            )
+            .into());
+        }
+        let key = (annex.kind.clone(), annex.code.clone());
+        if records.insert(key.clone(), annex).is_some() {
+            return Err(format!(
+                "SQL CAN row {row_number}: duplicate annex {}/{}",
+                key.0, key.1
+            )
+            .into());
+        }
+    }
+    let mut output = Vec::new();
+    write(
+        AnnexTable {
+            legacy_headers,
+            records,
+        },
+        &mut output,
+    )?;
+    Ok(output)
 }
 
 fn row_key(table: &AnnexTable, row: &str) -> Result<(String, String), Box<dyn Error>> {
