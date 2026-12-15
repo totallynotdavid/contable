@@ -4460,15 +4460,19 @@ two-column `field,source_column` and four-column maps remain supported. In the
 four-column form, `start_position` and `end_position` select a 1-based inclusive
 character range from the source field. Blank or zero start uses the first
 character; blank or zero end uses the end of the field. The five-column form
-adds `transform`: `identity`, `legacy_text`, `extract_number`, `extract_text`, or
-`absolute_amount`, or `absolute_amount_legacy`.
+adds `transform`: `identity`, `legacy_text`, `extract_number`, `extract_text`,
+`absolute_amount`, `absolute_amount_legacy`, `signed_charge`, or
+`signed_credit`.
 All transforms except `identity` clean source text before slicing. They remove
 control and special characters filtered by the recovered `fValidaTextoExcel`
 routine.
 `absolute_amount` converts a dot-decimal amount to its absolute value, matching
 RSLIB04 sequence 07. `absolute_amount_legacy` removes commas before taking the
 absolute amount, matching the recovered sequence 05 and 06 handling for
-separate amount columns. The extraction transforms reproduce `FExtraerNumero`:
+separate amount columns. When both sequences share one source column,
+`signed_charge` maps negative amounts to charge and `signed_credit` maps
+nonnegative amounts to credit. The extraction transforms reproduce
+`FExtraerNumero`:
 they collect from a digit through the next ASCII or nonbreaking space and return
 either the collected characters or the remaining text. Its outer loop stops at
 the penultimate character, so an otherwise unconsumed final character is
@@ -4484,8 +4488,10 @@ The workbook's first CSV row supplies the source headers. The command maps
 `Fecha`, `Referencia`, `Tipo Documento`, `Numero Documento`, `Monto cargo (-)`,
 `Monto abono (+)`, and optional `Saldo` to the bank import fields. Sequence 04
 without a position range uses the recovered number extraction. Sequences 05 and
-06 require separate source columns and use `absolute_amount_legacy`; sequence
-07 uses `absolute_amount`. Use the same workbook CSV as the import source with
+06 use `absolute_amount_legacy` when they have separate source columns. When
+they share a column, the map uses `signed_charge` and `signed_credit`, routing
+negative values to charge and nonnegative values to credit. Sequence 07 uses
+`absolute_amount`. Use the same workbook CSV as the import source with
 `--column-map bank-columns.csv`. Normalize date cells to `YYYY-MM-DD` before
 import.
 

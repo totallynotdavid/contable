@@ -40,6 +40,8 @@ enum ColumnTransform {
     ExtractText,
     AbsoluteAmount,
     AbsoluteAmountLegacy,
+    SignedCharge,
+    SignedCredit,
 }
 
 struct SourceColumn {
@@ -59,7 +61,9 @@ impl SourceColumn {
             | ColumnTransform::ExtractNumber
             | ColumnTransform::ExtractText
             | ColumnTransform::AbsoluteAmount
-            | ColumnTransform::AbsoluteAmountLegacy => legacy_text(source),
+            | ColumnTransform::AbsoluteAmountLegacy
+            | ColumnTransform::SignedCharge
+            | ColumnTransform::SignedCredit => legacy_text(source),
         };
         let selected = match (self.start_position, self.end_position) {
             (None, None) => value,
@@ -91,6 +95,8 @@ impl ColumnTransform {
             "extract_text" => Ok(Self::ExtractText),
             "absolute_amount" => Ok(Self::AbsoluteAmount),
             "absolute_amount_legacy" => Ok(Self::AbsoluteAmountLegacy),
+            "signed_charge" => Ok(Self::SignedCharge),
+            "signed_credit" => Ok(Self::SignedCredit),
             value => Err(format!("column map row {row} has unknown transform {value}").into()),
         }
     }
@@ -123,8 +129,35 @@ impl ColumnTransform {
                     .map(money)
                     .unwrap_or(value)
             }
+            Self::SignedCharge => signed_amount(value, true),
+            Self::SignedCredit => signed_amount(value, false),
         }
     }
+}
+
+fn signed_amount(value: &str, charge: bool) -> String {
+    let value = value.trim().replace(',', "");
+    if value.is_empty() {
+        return String::new();
+    }
+    let Ok(amount) = cents(&value) else {
+        return value;
+    };
+    let amount = if charge {
+        if amount < 0 {
+            let Some(amount) = amount.checked_neg() else {
+                return value;
+            };
+            amount
+        } else {
+            0
+        }
+    } else if amount < 0 {
+        0
+    } else {
+        amount
+    };
+    money(amount)
 }
 
 struct ColumnMapping {
@@ -969,11 +1002,7 @@ pub fn extraer_mapeo(
     }
     match (amount_columns.get("05"), amount_columns.get("06")) {
         (Some(charge), Some(credit)) if charge != credit => {}
-        (Some(_), Some(_)) => {
-            return Err(
-                "CTFESC uses one signed amount column for sequences 05 and 06; conditional amount splitting remains unsupported".into(),
-            );
-        }
+        (Some(_), Some(_)) => {}
         (Some(_), None) | (None, Some(_)) => {
             return Err("CTFESC must configure both amount sequences 05 and 06".into());
         }
@@ -993,10 +1022,16 @@ pub fn extraer_mapeo(
         }
     }
     rows.sort_by(|left, right| left.0.cmp(&right.0));
+    let shared_amount_column = amount_columns.get("05") == amount_columns.get("06");
 
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(COLUMN_MAP_TRANSFORM_HEADERS)?;
-    for (_, field_name, source_name, start, end, transform) in rows {
+    for (sequence, field_name, source_name, start, end, transform) in rows {
+        let transform = match (shared_amount_column, sequence.as_str()) {
+            (true, "05") => "signed_charge",
+            (true, "06") => "signed_credit",
+            _ => transform,
+        };
         writer.write_record([
             field_name.to_owned(),
             source_name,
