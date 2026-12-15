@@ -11285,8 +11285,7 @@ This command follows the `sTrp=01` branch of recovered
 currency amount, excludes zero selected-currency rows, and has no
 voucher-state predicate. The portable journal's `date` substitutes for the
 legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
-unverified. The CTBALC13 P&L `sTrp=02/03` routes and CTBALC17 line drill-through
-remain open.
+unverified. The CTBALC13 P&L `sTrp=02/03` routes remain open.
 
 ## Emit the CTBALC14 document drill-down
 
@@ -11351,7 +11350,36 @@ contable ctmovi02 adjuntos extraer UTFREC.csv XML 01 000001 01 voucher.xml
 
 SQL collation, `DSECUE` ordering, header formatting, duplicate attachment
 ordering, exact layout, and comparison with populated legacy results remain
-unverified. CTBALC17 line-detail navigation remains open.
+unverified. Use CTBALC17 below to inspect one selected detail line.
+
+## Emit the CTBALC17 voucher line detail
+
+When the voucher detail selection identifies a line sequence, export its
+recovered fields and catalog labels with:
+
+```sh
+contable ctbalc17 detalle CTCOMD.csv CTPLAN.csv CTANEX.csv CTTABL.csv \
+  01 000001 0003 > ctbalc17.csv
+typst compile --input data=ctbalc17.csv reports/ctbalc17.typ ctbalc17.pdf
+```
+
+The CTCOMD SQL projection must include `DSECUE`, `DSUBDIA`, `DCOMPRO`,
+`DCUENTA`, `DVANEXO`, `DCODANE`, `DCENCOS`, `DMEDPAG`, `DDH`, `DUSIMPOR`,
+`DMNIMPOR`, `DTIPDOC`, `DNUMDOC`, `DFECDOC2`, `DFECVEN2`, `DXGLOSA`, `DAREA`,
+`DVANEXO2`, `DCODANE2`, `DTIPDOR`, `DNUMDOR`, `DFECDO2`, `DTIPTAS`, `DIMPTAS`,
+`DIMPBUS`, and `DIMPBMN`. The related SQL projections need `PCUENTA`, `PDESCRI`,
+and `PTASA` from CTPLAN; `AVANEXO`, `ACODANE`, and `ADESANE` from CTANEX; and
+`TCOD`, `TCLAVE`, and `TDESCRI` from CTTABL. Use `\N` for SQL NULL text
+values.
+
+The command selects the exact subjournal, voucher, and `DSECUE` sequence. It
+resolves account and annex names, cost-center/payment/area labels, and the
+exchange-rate description through Table 28 or 29 according to `PTASA`. The
+recovered query has no status or date filter and no ordering. A duplicate
+selected line is rejected because the decompiled screen does not establish
+which duplicate the SQL reader would display. Exact SQL text/date formatting,
+query collation, layout, and comparison with populated SQL results remain
+unverified.
 
 ## Emit the CTBALC18 level-3 document balance
 
