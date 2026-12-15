@@ -11430,8 +11430,33 @@ implementation uses the first matching row in the normalized CSV. Date
 selection and the `date` to legacy `DFECCOM` mapping remain unverified.
 
 This implements the default `sTrp=01` query path. The alternate `sOPC=SS`
-query, SQL ordering, populated SQL comparison, and exact printed layout remain
-open.
+selection for `sTrp=02/03` is available with the P&L command below. SQL ordering,
+populated SQL comparison, and exact printed layout remain open.
+
+## Emit CTBALC18 profit-and-loss document balances
+
+The P&L routes group one account and annex by document type and number. Route
+`02` reports the account and annex. Route `03` adds one exact cost-center
+filter. `acumulado` includes matching entries through the selected calendar
+year with a zero opening balance. `con-saldo-inicial` separates earlier years
+into a signed opening balance and the selected year into debit and credit.
+The selected month identifies the year; the recovered SQL filters only on the
+year portion of `DFECCOM`.
+
+```sh
+contable ctbalc18 resultados journal.csv accounts.csv 2025-03 MN 02 acumulado \
+  701001 03 00042 --annexes annexes.csv > ctbalc18-pyg.csv
+contable ctbalc18 resultados journal.csv accounts.csv 2025-03 MN 03 con-saldo-inicial \
+  701001 03 00042 CC001 --annexes annexes.csv > ctbalc18-pyg-center.csv
+typst compile --input data=ctbalc18-pyg.csv reports/ctbalc18-resultados.typ \
+  ctbalc18-pyg.pdf
+```
+
+The CSV records the selected month and the year cutoff separately. The route
+has no voucher-state predicate. The portable collector uses normalized
+journal `date` for the recovered `DFECCOM` year filter and the first matching
+CSV row for the unordered document-date lookup. Those mappings, SQL collation,
+populated SQL comparison, and printed layout remain unverified.
 
 ## Emit the CTBALA07 sums-and-balances report
 

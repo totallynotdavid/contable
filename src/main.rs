@@ -1851,6 +1851,9 @@ fn emitir_ctbalc17(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbalc18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() >= 3 && args[2] == "resultados" {
+        return emitir_ctbalc18_resultados(args);
+    }
     if args.len() < 10 || args[2] != "detalle" {
         return Err(
             "ctbalc18 detalle needs journal, accounts, month, currency, account, annex type, and annex"
@@ -1879,6 +1882,53 @@ fn emitir_ctbalc18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         &args[9].to_string_lossy(),
+        annexes,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctbalc18_resultados(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 12 {
+        return Err(
+            "ctbalc18 resultados needs journal, accounts, month, currency, route, scope, account, annex type, and annex"
+                .into(),
+        );
+    }
+    let route = args[7].to_string_lossy();
+    let (cost_center, options_start) = match route.as_ref() {
+        "02" if args.len() >= 12 => (None, 12),
+        "03" if args.len() >= 13 => (Some(args[12].to_string_lossy()), 13),
+        "02" => return Err("ctbalc18 route 02 is missing selection arguments".into()),
+        "03" => return Err("ctbalc18 route 03 needs a cost center".into()),
+        _ => return Err("ctbalc18 route must be 02 or 03".into()),
+    };
+    let mut annexes = None;
+    let mut annexes_seen = false;
+    let mut index = options_start;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--annexes" if !annexes_seen && index + 1 < args.len() => {
+                annexes = Some(Path::new(&args[index + 1]));
+                annexes_seen = true;
+                index += 2;
+            }
+            "--annexes" => return Err("--annexes needs a path and may appear once".into()),
+            option => return Err(format!("unsupported ctbalc18 option {option}").into()),
+        }
+    }
+    contabilidad::ctbalc18::emitir_ctbalc18_resultados(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &route,
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        cost_center.as_deref(),
         annexes,
         io::stdout().lock(),
     )
@@ -13550,6 +13600,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc18 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalc18 resultados JOURNAL ACCOUNTS YYYY-MM MN|US 02|03 acumulado|con-saldo-inicial ACCOUNT ANNEX_TYPE ANNEX [COST_CENTER for route 03] [--annexes ANNEXES.csv]"
         );
         eprintln!(
             "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv [--resultado funcion|naturaleza]]"
