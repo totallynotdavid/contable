@@ -11105,10 +11105,10 @@ editable CSV from a completed purchase workpaper, edit its `amount` values, and
 apply it to recalculate the coefficient and dependent purchase totals:
 
 ```sh
-contable cttri01 compras coeficiente plantilla 202503 CTTRI01-purchases.csv \
+contable cttri02 plantilla 202503 CTTRI01-purchases.csv \
   > CTTRI01-coefficient-edits.csv
 # Edit the 33 prior-month rows in CTTRI01-coefficient-edits.csv.
-contable cttri01 compras coeficiente aplicar 202503 CTTRI01-purchases.csv \
+contable cttri02 aplicar 202503 CTTRI01-purchases.csv \
   CTTRI01-coefficient-edits.csv CTTABL.csv > CTTRI01-purchases-adjusted.csv
 ```
 
