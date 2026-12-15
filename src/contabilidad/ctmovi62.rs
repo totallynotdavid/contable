@@ -114,49 +114,53 @@ pub fn registrar(
     sources: Sources<'_>,
     outputs: Outputs<'_>,
     document_references: Option<(&Path, &Path)>,
+    general_tables_output: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
-    match document_references {
-        Some((source, destination)) => {
+    if general_tables_output.is_some_and(|path| path == Path::new("-")) {
+        return Err("general-table output must be a file path, not -".into());
+    }
+    if document_references.is_none() && !prepared.document_references.is_empty() {
+        return Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into());
+    }
+
+    let mut additional_inputs = Vec::new();
+    let mut additional_outputs = Vec::new();
+    let ctdocf = document_references
+        .map(|(source, destination)| {
             if destination == Path::new("-") {
                 return Err("CTDOCF output must be a file path, not -".into());
             }
-            let ctdocf = ctdocf::write(source, &prepared.document_references)?;
-            let inputs = if source == Path::new("-") {
-                Vec::new()
-            } else {
-                vec![source]
-            };
-            let ctdocf_output = [(destination, ctdocf.as_slice())];
-            carga_csv::importar_desde_entrada_con_salidas(
-                sources,
-                Numbering::Preserve,
-                &prepared.input,
-                &inputs,
-                &prepared.vouchers,
-                outputs,
-                &ctdocf_output,
-                out,
-            )
-        }
-        None if prepared.document_references.is_empty() => carga_csv::importar_desde_entrada(
-            sources,
-            Numbering::Preserve,
-            &prepared.input,
-            &[],
-            &prepared.vouchers,
-            outputs,
-            out,
-        ),
-        None => Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into()),
+            if source != Path::new("-") {
+                additional_inputs.push(source);
+            }
+            ctdocf::write(source, &prepared.document_references).map(|data| (destination, data))
+        })
+        .transpose()?;
+    if let Some((destination, data)) = &ctdocf {
+        additional_outputs.push((*destination, data.as_slice()));
     }
+    if let Some(destination) = general_tables_output {
+        additional_outputs.push((destination, prepared.general_tables.as_slice()));
+    }
+    carga_csv::importar_desde_entrada_con_salidas(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &additional_inputs,
+        &prepared.vouchers,
+        outputs,
+        &additional_outputs,
+        out,
+    )
 }
 
 struct PreparedSales {
     input: Vec<u8>,
     vouchers: Vec<(String, String)>,
     document_references: Vec<Reference>,
+    general_tables: Vec<u8>,
 }
 
 fn read_sales(path: &Path) -> Result<Vec<StringRecord>, Box<dyn Error>> {
@@ -210,6 +214,7 @@ fn preparar_entrada(
     accounts_path: &Path,
 ) -> Result<PreparedSales, Box<dyn Error>> {
     let tables = TableCatalog::read(general_tables_path)?;
+    let general_tables = general_tables_with_sales_defaults(&tables)?;
     let account_data = fs::read(accounts_path)?;
     let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
     let config = SalesConfig::load(&tables)?;
@@ -252,6 +257,7 @@ fn preparar_entrada(
         input: prepared.into_inner()?,
         vouchers,
         document_references,
+        general_tables,
     })
 }
 
@@ -578,6 +584,39 @@ impl TableCatalog {
             .iter()
             .filter(move |entry| entry.table == table)
     }
+}
+
+fn general_tables_with_sales_defaults(tables: &TableCatalog) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut defaults = Vec::new();
+    for (code, currency, description) in [
+        ("VEN01", Some("MN"), "Cuentas por Cobrar Soles"),
+        ("VEN02", Some("US"), "Cuentas por Cobrar Dolares"),
+        ("VEN03", None, "Cuenta de Ingresos Ventas"),
+    ] {
+        let should_add = match code {
+            "VEN02" => !tables.contains("53", code) && !tables.contains("56", code),
+            _ => !tables.contains("56", code),
+        };
+        if !should_add {
+            continue;
+        }
+        let account = match currency {
+            Some(currency) => first_receivable_account(tables, currency).unwrap_or_default(),
+            None => first_taxable_base_account(tables).unwrap_or_default(),
+        };
+        defaults.push((code, format!("         {account:<14}{description}")));
+    }
+
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(["table", "code", "name"])?;
+    for entry in &tables.entries {
+        writer.write_record([&entry.table, &entry.code, &entry.description])?;
+    }
+    for (code, description) in defaults {
+        writer.write_record(["56", code, description.as_str()])?;
+    }
+    writer.flush()?;
+    Ok(writer.into_inner()?)
 }
 
 struct SalesConfig {

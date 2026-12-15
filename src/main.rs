@@ -48,6 +48,31 @@ fn optional_path(args: &[std::ffi::OsString], index: usize) -> Option<&Path> {
         .map(Path::new)
 }
 
+fn ctmovi62_registration_options(
+    args: &[std::ffi::OsString],
+) -> Result<(Option<(&Path, &Path)>, Option<&Path>), Box<dyn std::error::Error>> {
+    match args.get(17..).unwrap_or_default() {
+        [] => Ok((None, None)),
+        [flag, source, destination] if flag == "--ctdocf" => {
+            Ok((Some((Path::new(source), Path::new(destination))), None))
+        }
+        [flag, destination] if flag == "--general-tables-out" => {
+            Ok((None, Some(Path::new(destination))))
+        }
+        [
+            document_flag,
+            source,
+            destination,
+            tables_flag,
+            tables_output,
+        ] if document_flag == "--ctdocf" && tables_flag == "--general-tables-out" => Ok((
+            Some((Path::new(source), Path::new(destination))),
+            Some(Path::new(tables_output)),
+        )),
+        _ => Err(CTMOVI62_USAGE.into()),
+    }
+}
+
 fn yes_no(value: &std::ffi::OsStr, option: &str) -> Result<bool, Box<dyn std::error::Error>> {
     match value.to_str() {
         Some("S") => Ok(true),
@@ -7590,7 +7615,7 @@ const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion definitivo BANK_A
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTPRXM_USAGE: &str = "contable ctprxm plantilla | listar SETTINGS.csv [RUC] | guardar SETTINGS.csv|- OUTPUT.csv RUC SOL_USER_ENV SOL_PASSWORD_ENV CLIENT_ID_ENV CLIENT_SECRET_ENV API_URL|- TOKEN_URL|- USER | validar [SETTINGS.csv RUC]";
 const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
-const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv]";
+const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv]";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
@@ -9735,41 +9760,41 @@ fn main() {
             Path::new(&args[5]),
             io::stdout().lock(),
         )
-    } else if args[1] == "ctmovi62"
-        && args[2] == "registrar"
-        && (args.len() == 17 || (args.len() == 20 && args[17] == "--ctdocf"))
-    {
+    } else if args.len() >= 17 && args[1] == "ctmovi62" && args[2] == "registrar" {
         use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
 
-        let sources = Sources {
-            periods: Path::new(&args[4]),
-            states: Path::new(&args[5]),
-            journal: Path::new(&args[6]),
-            input: Path::new(&args[3]),
-            accounts: Path::new(&args[7]),
-            subjournals: Path::new(&args[8]),
-            numbering: None,
-            rates: optional_path(&args, 9),
-            cost_centers: optional_path(&args, 10),
-            annexes: optional_path(&args, 11),
-            document_types: optional_path(&args, 12),
-            areas: optional_path(&args, 13),
-            general_tables: Path::new(&args[14]),
-            bank_accounts: None,
-            bank_subjournals: None,
-        };
-        let outputs = Outputs {
-            journal: Path::new(&args[15]),
-            states: Path::new(&args[16]),
-            numbering: None,
-        };
-        let document_references =
-            (args.len() == 20).then(|| (Path::new(&args[18]), Path::new(&args[19])));
-        contabilidad::ctmovi62::registrar(
-            sources,
-            outputs,
-            document_references,
-            io::stdout().lock(),
+        ctmovi62_registration_options(&args).and_then(
+            |(document_references, general_tables_output)| {
+                let sources = Sources {
+                    periods: Path::new(&args[4]),
+                    states: Path::new(&args[5]),
+                    journal: Path::new(&args[6]),
+                    input: Path::new(&args[3]),
+                    accounts: Path::new(&args[7]),
+                    subjournals: Path::new(&args[8]),
+                    numbering: None,
+                    rates: optional_path(&args, 9),
+                    cost_centers: optional_path(&args, 10),
+                    annexes: optional_path(&args, 11),
+                    document_types: optional_path(&args, 12),
+                    areas: optional_path(&args, 13),
+                    general_tables: Path::new(&args[14]),
+                    bank_accounts: None,
+                    bank_subjournals: None,
+                };
+                let outputs = Outputs {
+                    journal: Path::new(&args[15]),
+                    states: Path::new(&args[16]),
+                    numbering: None,
+                };
+                contabilidad::ctmovi62::registrar(
+                    sources,
+                    outputs,
+                    document_references,
+                    general_tables_output,
+                    io::stdout().lock(),
+                )
+            },
         )
     } else if args.len() == 13
         && args[1] == "sunat"
