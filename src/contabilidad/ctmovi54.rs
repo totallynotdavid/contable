@@ -281,14 +281,14 @@ fn map_row(
     let due_date = optional_date(row, 20, "Fecha de Vencimiento", row_number)?;
     let reference_date = optional_date(row, 27, "Fecha Documento de Referencia", row_number)?;
     let operation_date = optional_date(row, 33, "Fecha de Operación", row_number)?;
-    let tax_rate = optional_amount(row, 35, "Tasa Detracción/Percepción", row_number, 99_999)?;
-    let tax_base_usd = parse_amount(
+    let _tax_rate = optional_amount(row, 35, "Tasa Detracción/Percepción", row_number, 99_999)?;
+    let _tax_base_usd = parse_amount(
         row,
         36,
         "Importe Base Detracción/Percepción dólares",
         row_number,
     )?;
-    let tax_base_mn = parse_amount(
+    let _tax_base_mn = parse_amount(
         row,
         37,
         "Importe Base Detracción/Percepción Soles",
@@ -298,9 +298,9 @@ fn map_row(
     if !matches!(igv_rate, 0 | 1_000 | 1_800) {
         return Err(format!("row {row_number}: Tasa IGV must be 0, 10, or 18").into());
     }
-    let document_reference_base =
+    let _document_reference_base =
         parse_amount(row, 29, "Base Imponible Documento Referencia", row_number)?;
-    let document_reference_igv = parse_amount(row, 30, "IGV Documento Provisión", row_number)?;
+    let _document_reference_igv = parse_amount(row, 30, "IGV Documento Provisión", row_number)?;
     let selected_rate = if conversion_flag == "S" && conversion_kind == "F" {
         rate_selection.unwrap_or_default()
     } else {
@@ -338,22 +338,18 @@ fn map_row(
     output[25] = cell(row, 26).to_owned();
     output[26] = reference_date;
     output[27] = cell(row, 28).to_owned();
-    output[28] = money(document_reference_base);
-    output[29] = money(document_reference_igv);
+    output[28] = cell(row, 29).to_owned();
+    output[29] = cell(row, 30).to_owned();
     output[30] = cell(row, 31).to_owned();
     output[31] = cell(row, 32).to_owned();
     output[32] = operation_date;
     output[33] = cell(row, 34).to_owned();
-    output[34] = money(tax_rate);
-    output[35] = money(tax_base_usd);
-    output[36] = money(tax_base_mn);
+    output[34] = cell(row, 35).to_owned();
+    output[35] = cell(row, 36).to_owned();
+    output[36] = cell(row, 37).to_owned();
     output[37] = selected_rate.to_owned();
     output[38] = String::new();
-    output[39] = if cell(row, 39).is_empty() {
-        String::new()
-    } else {
-        money(igv_rate)
-    };
+    output[39] = cell(row, 39).to_owned();
 
     let metadata_start = carga_csv::INPUT_HEADERS.len();
     output[metadata_start] = "XL".to_owned();
@@ -366,9 +362,9 @@ fn map_row(
     output[detail_start + 1] = cell(row, 40).to_owned();
     output[detail_start + 2] = cell(row, 41).to_owned();
     output[detail_start + 3] = cell(row, 38).to_owned();
-    output[detail_start + 4] = money(taxed_mn);
-    output[detail_start + 5] = money(taxed_us);
-    output[detail_start + 6] = money(untaxed);
+    output[detail_start + 4] = cell(row, 14).to_owned();
+    output[detail_start + 5] = cell(row, 15).to_owned();
+    output[detail_start + 6] = cell(row, 16).to_owned();
     validate_text(cell(row, 9), "Código de proveedor", 18, false, row_number)?;
     validate_text(cell(row, 11), "Código de Anexo", 18, false, row_number)?;
     validate_text(
