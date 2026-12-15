@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{anexos, comprobantes},
+    contabilidad::{anexos, comprobantes, ctcond01},
     vouchers::deleted,
 };
 use std::{
@@ -322,6 +322,7 @@ pub(crate) const COLUMNS: [Column; 73] = [
 
 type Key = (String, String, String, String);
 type Records = BTreeMap<Key, Vec<String>>;
+const ACCOUNT_ROLE_COLUMN: &str = "ctgnd_account_role";
 
 pub(crate) fn headers() -> impl Iterator<Item = &'static str> {
     COLUMNS.iter().map(|column| column.name)
@@ -480,6 +481,31 @@ pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(headers())?;
     writer.write_record(std::iter::repeat_n("", COLUMNS.len()))?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn plantilla_comprobante(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let columns = comprobantes::unique_columns(&headers, "voucher")?;
+    if !columns.contains_key("account") {
+        return Err("voucher template requires an account column".into());
+    }
+    if columns.contains_key(ACCOUNT_ROLE_COLUMN) {
+        return Err(format!("voucher template already has {ACCOUNT_ROLE_COLUMN}").into());
+    }
+
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(headers.iter().chain([ACCOUNT_ROLE_COLUMN]))?;
+    for (index, record) in reader.records().enumerate() {
+        let mut row = record?;
+        if row.len() != headers.len() {
+            return Err(format!("voucher row {} has the wrong number of fields", index + 2).into());
+        }
+        row.push_field("");
+        writer.write_record(&row)?;
+    }
     writer.flush()?;
     Ok(())
 }
@@ -752,6 +778,9 @@ pub fn registrar(
     entry: &Path,
     documents: &Path,
     currencies: &Path,
+    other_taxes: &Path,
+    expenses: &Path,
+    settings: &Path,
     records_out: &Path,
     igv_documents: Option<&Path>,
     mut out: impl Write,
@@ -778,6 +807,8 @@ pub fn registrar(
         &row[field("ND_CNACIOP")],
     )?;
     validate_voucher_link(&row, voucher)?;
+    let roles = ctcond01::AccountRoles::load(expenses, other_taxes, settings)?;
+    let voucher_without_role = validate_and_strip_account_roles(&fs::read(voucher)?, &row, &roles)?;
     existing.insert(record_key, row);
 
     let final_paths = [journal_out, states_out, records_out];
@@ -792,6 +823,9 @@ pub fn registrar(
         entry,
         documents,
         currencies,
+        other_taxes,
+        expenses,
+        settings,
     ];
     input_paths.extend(cost_centers);
     input_paths.push(annexes);
@@ -822,8 +856,19 @@ pub fn registrar(
         temporary_sibling(states_out),
         temporary_sibling(records_out),
     ];
+    let voucher_without_role_path = temporary_sibling(voucher);
+    let mut voucher_without_role_created = false;
     let mut published = Vec::new();
     let result = (|| -> Result<(), Box<dyn Error>> {
+        let mut role_voucher = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&voucher_without_role_path)?;
+        voucher_without_role_created = true;
+        role_voucher.write_all(&voucher_without_role)?;
+        role_voucher.flush()?;
+        drop(role_voucher);
+
         let mut records_bytes = Vec::new();
         write(&existing, &mut records_bytes)?;
         fs::write(&staged[2], records_bytes)?;
@@ -832,7 +877,7 @@ pub fn registrar(
             periods,
             states,
             journal,
-            voucher,
+            &voucher_without_role_path,
             accounts,
             &staged[0],
             &staged[1],
@@ -843,12 +888,17 @@ pub fn registrar(
             None,
             &mut sink,
         )?;
+        fs::remove_file(&voucher_without_role_path)?;
+        voucher_without_role_created = false;
         for (index, destination) in final_paths.iter().enumerate() {
             publish_new_file(&staged[index], destination, &mut published)?;
         }
         Ok(())
     })();
     if result.is_err() {
+        if voucher_without_role_created {
+            let _ = fs::remove_file(&voucher_without_role_path);
+        }
         for path in &staged {
             let _ = fs::remove_file(path);
         }
@@ -863,6 +913,45 @@ pub fn registrar(
     writeln!(out, "{}", states_out.display())?;
     writeln!(out, "{}", records_out.display())?;
     Ok(())
+}
+
+fn validate_and_strip_account_roles(
+    voucher: &[u8],
+    entry: &[String],
+    roles: &ctcond01::AccountRoles,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(voucher);
+    let headers = reader.headers()?.clone();
+    let columns = comprobantes::unique_columns(&headers, "voucher")?;
+    let account = *columns
+        .get("account")
+        .ok_or("voucher template requires an account column")?;
+    let role = *columns
+        .get(ACCOUNT_ROLE_COLUMN)
+        .ok_or("voucher template requires a ctgnd_account_role column")?;
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    writer.write_record(
+        headers
+            .iter()
+            .enumerate()
+            .filter_map(|(index, header)| (index != role).then_some(header)),
+    )?;
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("voucher row {line} has the wrong number of fields").into());
+        }
+        roles
+            .validate_role(&row[role], &row[account], &entry[field("ND_TIPREG")])
+            .map_err(|error| format!("voucher row {line}: {error}"))?;
+        writer.write_record(
+            row.iter()
+                .enumerate()
+                .filter_map(|(index, value)| (index != role).then_some(value)),
+        )?;
+    }
+    Ok(writer.into_inner()?)
 }
 
 pub fn eliminar_comprobante(

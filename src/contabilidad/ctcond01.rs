@@ -59,6 +59,73 @@ impl Catalogo {
     }
 }
 
+pub(crate) struct AccountRoles {
+    expenses: HashSet<String>,
+    other_taxes: HashSet<String>,
+    income_tax: Option<String>,
+}
+
+impl AccountRoles {
+    pub(crate) fn load(
+        expenses_path: &Path,
+        other_taxes_path: &Path,
+        settings_path: &Path,
+    ) -> Result<Self, Box<dyn Error>> {
+        let expenses = read(Catalogo::CuentasGasto, expenses_path)?
+            .into_iter()
+            .map(|row| row[0].clone())
+            .collect();
+        let other_taxes = read(Catalogo::OtrosImpuestos, other_taxes_path)?
+            .into_iter()
+            .map(|row| row[0].clone())
+            .collect();
+        let settings = read(Catalogo::Parametros, settings_path)?;
+        if settings.len() != 1 {
+            return Err("non-domiciled purchase settings CSV must contain one row".into());
+        }
+        let income_tax = (!settings[0][0].is_empty()).then(|| settings[0][0].clone());
+
+        Ok(Self {
+            expenses,
+            other_taxes,
+            income_tax,
+        })
+    }
+
+    pub(crate) fn validate_role(
+        &self,
+        role: &str,
+        account: &str,
+        register_type: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        match role {
+            "" if self.is_role_account(account) => {
+                Err("account is configured for a CTCOND01 role and needs ctgnd_account_role".into())
+            }
+            "" => Ok(()),
+            "non_purchase" => Ok(()),
+            "acquisition" if self.expenses.contains(account) => Ok(()),
+            "acquisition" => Err("account is not configured for acquisitions".into()),
+            "other_concept" if self.other_taxes.contains(account) => Ok(()),
+            "other_concept" => Err("account is not configured for other concepts".into()),
+            "income_tax" if register_type != "S" => {
+                Err("income-tax account role requires a service record".into())
+            }
+            "income_tax" if self.income_tax.as_deref() == Some(account) => Ok(()),
+            "income_tax" => Err("account is not the configured income-tax account".into()),
+            _ => Err(
+                "ctgnd_account_role must be blank, non_purchase, acquisition, other_concept, or income_tax".into(),
+            ),
+        }
+    }
+
+    fn is_role_account(&self, account: &str) -> bool {
+        self.expenses.contains(account)
+            || self.other_taxes.contains(account)
+            || self.income_tax.as_deref() == Some(account)
+    }
+}
+
 fn validate_row(kind: Catalogo, fields: &[String], row: usize) -> Result<(), Box<dyn Error>> {
     if fields.len() != kind.headers().len() {
         return Err(format!("row {row}: expected {} fields", kind.headers().len()).into());

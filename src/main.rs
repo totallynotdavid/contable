@@ -4310,6 +4310,9 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     match (command.as_deref(), args.len()) {
         (Some("inicializar"), 3) => ctrgnd01::inicializar(io::stdout().lock()),
         (Some("plantilla"), 3) => ctrgnd01::plantilla(io::stdout().lock()),
+        (Some("plantilla-comprobante"), 4) => {
+            ctrgnd01::plantilla_comprobante(Path::new(&args[3]), io::stdout().lock())
+        }
         (Some("documentos-igv"), 4) => {
             ctrgnd01::importar_documentos_igv(Path::new(&args[3]), io::stdout().lock())
         }
@@ -4353,12 +4356,14 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[10]),
             Path::new(&args[11]),
         ),
-        (Some("registrar"), 19 | 20) => {
+        (Some("registrar"), 22 | 23) => {
             if args[10].to_string_lossy() == "-" {
                 return Err("ANNEXES.csv is required for CTGND registration".into());
             }
             let optional_path = |index: usize| {
-                (args[index].to_string_lossy() != "-").then(|| Path::new(&args[index]))
+                args.get(index)
+                    .filter(|value| value.to_string_lossy() != "-")
+                    .map(|value| Path::new(value))
             };
             ctrgnd01::registrar(
                 Path::new(&args[3]),
@@ -4366,18 +4371,21 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[5]),
                 Path::new(&args[6]),
                 Path::new(&args[7]),
-                Path::new(&args[16]),
-                Path::new(&args[17]),
+                Path::new(&args[19]),
+                Path::new(&args[20]),
                 Path::new(&args[8]),
                 optional_path(9),
                 Path::new(&args[10]),
                 optional_path(11),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
+                Path::new(&args[17]),
+                Path::new(&args[18]),
                 Path::new(&args[12]),
                 Path::new(&args[13]),
-                Path::new(&args[18]),
-                optional_path(19),
+                Path::new(&args[14]),
+                Path::new(&args[15]),
+                Path::new(&args[16]),
+                Path::new(&args[21]),
+                optional_path(22),
                 io::stdout().lock(),
             )
         }
@@ -5425,7 +5433,7 @@ fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTCOND01_USAGE: &str = "contable ctcond01 inicializar documentos|subdiarios|parametros|otros-impuestos|monedas-referencia|cuentas-gasto | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv INCOME_TAX_ACCOUNT BENEFICIARY_ANNEX_TYPE | validar DOCUMENTS SUBJOURNALS SETTINGS OTHER_TAXES REFERENCE_CURRENCIES EXPENSES ACCOUNTS ANNEX_TYPES DOCUMENT_TYPES SUBJOURNAL_CATALOG";
-const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | documentos-igv GENERAL_TABLES.csv | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv [IGV_DOCUMENTS.csv|-] | eliminar-comprobante PERIODS STATES JOURNAL CTGND.csv SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT CTGND_OUT | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES.csv DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT [IGV_DOCUMENTS.csv|-]";
+const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | plantilla-comprobante VOUCHER_TEMPLATE.csv | documentos-igv GENERAL_TABLES.csv | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv [IGV_DOCUMENTS.csv|-] | eliminar-comprobante PERIODS STATES JOURNAL CTGND.csv SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT CTGND_OUT | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES.csv DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES NONDOM_OTHER_TAXES NONDOM_EXPENSES NONDOM_SETTINGS CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT [IGV_DOCUMENTS.csv|-]";
 const CTRGND02_USAGE: &str =
     "contable ctrgnd02 comprobante CTGND.csv JOURNAL.csv SUBJOURNAL VOUCHER";
 
