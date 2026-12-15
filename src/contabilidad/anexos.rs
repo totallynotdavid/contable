@@ -694,6 +694,48 @@ fn write(table: AnnexTable, out: impl Write) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub(crate) fn sincronizar_bancos(
+    annexes_data: &[u8],
+    types_data: &[u8],
+    bank_accounts: &[super::cuentas_bancos::BankAccountDetails],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut table = parse(annexes_data)?;
+    let types = parse_types(types_data)?;
+    if !types.contains_key("0") {
+        return Err("annex type catalog must contain bank type 0".into());
+    }
+    validate_types(&table, &types)?;
+
+    for bank in bank_accounts {
+        if !matches!(bank.status.as_str(), "" | "V") {
+            return Err(format!(
+                "bank account {} has unsupported legacy status {}; only active accounts can be synchronized",
+                bank.code, bank.status
+            )
+            .into());
+        }
+        let key = ("0".to_owned(), bank.code.clone());
+        let legacy_count = table.legacy_headers.len();
+        let annex = table.records.entry(key).or_insert_with(|| Annex {
+            kind: "0".to_owned(),
+            code: bank.code.clone(),
+            name: String::new(),
+            reference: String::new(),
+            ruc: String::new(),
+            currency: String::new(),
+            status: "V".to_owned(),
+            legacy: vec![String::new(); legacy_count],
+        });
+        annex.name = bank.description.clone();
+        annex.currency = bank.currency.clone();
+        annex.status = "V".to_owned();
+        validate_entry(annex).map_err(|error| format!("bank account {}: {error}", bank.code))?;
+    }
+
+    write(table, out)
+}
+
 fn legacy_values(
     headers: &csv::StringRecord,
     row: &csv::StringRecord,

@@ -50,6 +50,7 @@ pub(crate) struct BankAccountDetails {
     pub(crate) currency: String,
     pub(crate) financial_entity: String,
     pub(crate) ledger_account: String,
+    pub(crate) status: String,
 }
 
 pub(crate) struct BankAccountEquivalenceUpdate {
@@ -127,7 +128,12 @@ pub(crate) fn load_currencies(path: &Path) -> Result<BTreeMap<String, String>, B
 }
 
 pub(crate) fn load_report_accounts(path: &Path) -> Result<Vec<BankAccountDetails>, Box<dyn Error>> {
-    Ok(read(path)?
+    let accounts = read(path)?;
+    let status_index = accounts
+        .legacy_headers
+        .iter()
+        .position(|header| header == "legacy_CT_CESTADO");
+    Ok(accounts
         .rows
         .into_values()
         .map(|account| BankAccountDetails {
@@ -138,6 +144,10 @@ pub(crate) fn load_report_accounts(path: &Path) -> Result<Vec<BankAccountDetails
             currency: account.values[4].clone(),
             financial_entity: account.values[5].clone(),
             ledger_account: account.values[8].clone(),
+            status: status_index
+                .and_then(|index| account.legacy.get(index))
+                .cloned()
+                .unwrap_or_default(),
         })
         .collect())
 }
