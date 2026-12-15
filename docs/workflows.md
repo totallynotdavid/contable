@@ -2237,6 +2237,21 @@ identity-document number and returns that customer's summary and document rows.
 identity field or PJSR/PNSN/PNSDOC flag; its Typst output hides the totals and
 document tables. It remains a partial review report, not an official PDB file.
 
+Emit a soles-focused PDB Ventas review from the full CTPDB02 workpaper:
+
+```sh
+contable ctpdb02 soles pdb-ventas-review.csv > pdb-ventas-soles.csv
+typst compile --root . --input data=pdb-ventas-soles.csv \
+  reports/ctpdb02-soles.typ pdb-ventas-soles.pdf
+```
+
+The command selects the stored `*_mn` amounts from each sales-register row and
+keeps supplier summaries grouped by customer, PDB destination, and external-sale
+flag. It does not convert the `*_us` amounts. The manual does not map these
+fields to PDB columns, so the CSV and
+[Typst report](../reports/ctpdb02-soles.typ) label the work partial. The output
+is not an official PDB text file.
+
 Prepare the monthly PDB exchange-rate review for CTPDB04:
 
 ```sh
