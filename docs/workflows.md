@@ -804,11 +804,12 @@ The CSV stores the two-character company code, screen and report names,
 exercise, optional extended report name, currency, start period, RUC, electronic
 book plan type, and the selected chart-plan setup. Exercise and start period use
 `YYYY` and `YYYY-MM`. The chart-plan modes are `shared`, `new`, `copy`,
-`pcge2011`, and `pcge2020_csv`; `shared` and `copy` name an existing source
-company, and annex migration applies only to `copy`. `preparar-plan` writes an
-empty `code,name,type` chart for `new`, validates and copies the source
-company's native account CSV for `copy`, imports the exported `CPL01.csv` chart
-for `pcge2011`, or validates and copies a native CSV chart for `pcge2020_csv`:
+`pcge2011`, `pcge2020_csv`, and `pcge2020_model`; `shared`, `copy`, and
+`pcge2020_model` name an existing source company. Annex migration applies to
+`copy` and `pcge2020_model`. `preparar-plan` writes an empty `code,name,type`
+chart for `new`, validates and copies the source company's native account CSV
+for `copy`, imports the exported `CPL01.csv` chart for `pcge2011`, or validates
+and copies a native PCGE 2020 chart for either PCGE 2020 mode:
 
 ```sh
 mkdir -p ./data/AB ./data/AC
@@ -957,6 +958,29 @@ closing rules, general-table export shape, and transfer rows. It does not
 generate official template values or infer missing rows. The destination must
 not already exist. The command prints a `file,bytes` manifest after all five
 files are written.
+
+The SQL CTUTIL05 company-creation manual adds option 4: start with the PCGE
+2020 template and recover general tables from a model company, with optional
+annex migration (CTUTIL0501, §§1.1.4 and 1.1.6, pp.18–23). Use the
+`pcge2020_model` mode and name the model company in `chart_plan_source`:
+
+```sh
+contable ctcias agregar companies.csv AF "Empresa Nueva" 2025 \
+  "Empresa Nueva S.A.C." - MN 2025-01 20123456789 01 pcge2020_model AC S \
+  > companies-pcge2020-model.csv
+contable ctutil05 crear-compania-pcge2020-modelo \
+  companies-pcge2020-model.csv AF ./templates ./data > AF-files.csv
+contable ctcias rutas companies-pcge2020-model.csv AF ./data > AF-routes.csv
+```
+
+The bundle takes accounts, annexes, closing rules, general tables, and transfer
+rules from `PCGE2020/` in the template. It replaces template rows for Tables
+02, 06, 07, 26, 42, 55, 58, and 93 with the model company's rows, and copies
+available purchase, sales, and honorarios parameter CSVs from that company.
+`migrate_annexes=S` uses the model's annex catalog; `N` keeps the template
+catalog. The output directory must be new. The manual does not enumerate every
+table meant by “and others”; model tables outside the recovered list, bank
+accounts, exact SQL-created table set, and populated SQL parity remain open.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
 the account, annex, general-table, closing-rule, cost-center-transfer,

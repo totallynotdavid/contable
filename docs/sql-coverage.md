@@ -93,6 +93,15 @@ center, debit account, credit account, and factor fields. SQL persistence and
 interactive form parity remain unported; posting and rounding parity remain
 partial.
 
+The SQL CTUTIL05 company-creation manual's option 4 uses the PCGE 2020 template
+and recovers selected general tables from a model company, with optional annex
+migration (CTUTIL0501, §§1.1.4 and 1.1.6, pp.18–23). `pcge2020_model` builds
+that CSV workspace, overlays the recovered Table 02/06/07/26/42/55/58/93 rows,
+copies available purchase/sales/honorarios catalogs, and optionally replaces
+the template annex catalog with the model's. The manual's “and others” list is
+not exhaustive; other table selections, bank-account creation, the exact SQL
+table set, and populated SQL comparison remain open.
+
 The SQL menu's `CTTABE01` create and delete commands update the CTTABE header
 and its Table 00 name row in a new output directory. Create preserves an
 existing Table 00 row; delete removes it when present. The recovered form writes
