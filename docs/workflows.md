@@ -653,13 +653,14 @@ columns. Add and modify write the local system date as ISO `YYYY-MM-DD` to
 must contain both columns. Legacy locale-specific formatting, table-specific
 rules, and SQL result parity remain open.
 
-Import and maintain general-table headers from an exported CTTABE table:
+Import and maintain general-table headers from an exported CTTABE table with
+the legacy `CTTABE01` module name:
 
 ```sh
 contable export cp1252 /data/CTTABE.DBF > CTTABE.csv
-contable tablas-generales cabeceras importar CTTABE.csv > table-headers.csv
-contable tablas-generales cabeceras consultar table-headers.csv 02
-contable tablas-generales cabeceras modificar-descripcion \
+contable cttabe01 importar CTTABE.csv > table-headers.csv
+contable cttabe01 consultar table-headers.csv 02
+contable cttabe01 modificar-descripcion \
   table-headers.csv 02 "Updated table description" > table-headers-new.csv
 ```
 
@@ -667,7 +668,11 @@ Import keeps active rows, maps `TCLAVE`, `TDESDET`, `TLONGUI`, and `TTIPO` to
 the native header fields, and preserves other source columns with a `legacy_`
 prefix. Query one table by code or change its description; both commands keep
 the remaining rows and legacy metadata. The manual documents table lookup and
-description entry, but not the exact screen layout.
+description entry, but not the exact screen layout. The recovered form also
+includes create and delete actions. Those actions and their linked-table
+effects are not implemented. SQL storage and comparison with populated SQL
+results remain open. The `tablas-generales cabeceras` command remains available
+with the same arguments.
 
 The CSV columns are `table,code,name`. An omitted table code or `-` selects all
 tables; otherwise the command selects that exact `TCOD`. It excludes deleted
