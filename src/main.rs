@@ -7550,6 +7550,7 @@ const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";
 const TABLAS_GENERALES_CABECERAS_USAGE: &str = "contable tablas-generales cabeceras importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
+const CTTABE01_USAGE: &str = "contable cttabe01 importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
 const TABLAS_GENERALES_USAGE: &str = "contable tablas-generales emitir CTG.csv [TABLE_CODE|-] | listar CTG.csv [TABLE_CODE|-] | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 const CTCHEQ10_USAGE: &str = "contable ctcheq10 PCH_CSV BANK_ACCOUNTS BANK_ACCOUNT";
 const CTCHEQ04_USAGE: &str = "contable ctcheq04 importar FORMATC.csv | listar FORMAT.csv [QUERY] | consultar FORMAT.csv CONTROL | agregar FORMAT.csv CONTROL ROW COLUMN VALUE_TYPE DISPLAY_FORMAT WIDTH FIELD_STATE FIELD_KIND LABEL | modificar FORMAT.csv CONTROL FIELD VALUE | eliminar FORMAT.csv CONTROL";
@@ -13549,6 +13550,21 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "cttabe01" && args[2] == "importar" {
+        contabilidad::cttabe01::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 5 && args[1] == "cttabe01" && args[2] == "consultar" {
+        contabilidad::cttabe01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "cttabe01" && args[2] == "modificar-descripcion" {
+        contabilidad::cttabe01::modificar_descripcion(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.get(1).is_some_and(|value| value == "tablas-generales") {
         ejecutar_tablas_generales(&args)
     } else if args.get(1).is_some_and(|value| value == "cttabl01") {
@@ -14294,6 +14310,7 @@ fn main() {
         );
         eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
         eprintln!("       {TIPO_CAMBIO_USAGE}");
+        eprintln!("       {CTTABE01_USAGE}");
         eprintln!("       {TABLAS_GENERALES_CABECERAS_USAGE}");
         eprintln!("       {TABLAS_GENERALES_USAGE}");
         eprintln!("       {PARAMETROS_GENERALES_USAGE}");
