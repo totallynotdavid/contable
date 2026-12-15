@@ -12,8 +12,9 @@ contable plan-cuentas-sunat inicializar > sunat-accounts.csv
 contable plan-cuentas-sunat importar downloaded-plan.csv > sunat-accounts.csv
 ```
 
-The columns are `code,name,indicator`. Codes contain two to four digits, and
-indicators are `1`, `2`, or `3`. Indicator 1 stores REI debit and credit;
+The columns are `code,name,indicator`. Codes contain two to five digits, and
+indicators are `1`, `2`, or `3`. SUNAT's [2025 Formulario Virtual 710 help](https://renta.sunat.gob.pe/sites/default/files/inline-files/COMPL2025_Ayuda%20FV_710_completo_2025_V22122025_0.pdf)
+lists PCGE accounts with up to five digits. Indicator 1 stores REI debit and credit;
 indicator 2 stores general-ledger sums and transfer/cancellation debit and
 credit; indicator 3 also stores additions and deductions. Use the current
 SUNAT plan as the input source. The manual does not specify its download file
