@@ -4502,7 +4502,7 @@ Use `extraer-movimientos` to apply the worksheet's conditional D-block rules:
 
 ```sh
 contable ctfoes02 extraer-movimientos bank-workbook.xlsx CTFESC.csv CTFESD.csv \
-  BANK01 --sheet Movimientos > bank-source.csv
+  BANK01 --sheet Movimientos --tables CTTABL.csv > bank-source.csv
 ```
 
 The command accepts worksheet CSV exports and Excel/OpenDocument workbooks.
@@ -4518,17 +4518,17 @@ the importer's standard CSV columns. When the selected format has no
 `FC_CCONDIC=S` D-block rows, pass `-` and the command does not read CTFESD.
 Otherwise, `CTFESD.csv` must include `FD_CCOLVAL` and `FD_CPALAB2` when it has
 matching condition rows. Pass
-`--max-invalid-date-rows N` to set the number of invalid-date rows allowed
-before extraction stops. Set `N` from the Table General row
-`TCOD=93,TCLAVE=CNTLINEA`, using the first five characters of `TDESCRI`; a
-missing or zero value uses the legacy default of five. Passing zero also uses
-five.
+`--tables CTTABL.csv` loads the row with `TCOD=93,TCLAVE=CNTLINEA`. The
+extractor parses `TDESCRI`'s first five characters with the recovered `Val`
+conversion and rounds to an integer. A missing or zero value uses five. Without
+the file, the default is five. Pass `--max-invalid-date-rows N` to override the
+table value. Passing zero uses five.
 
 Use `bank-source.csv` with `ctfoes02 validar` or `ctfoes02 importar`. The
 extractor scans the whole input without the legacy prompt after each 30-row
-window. Locale-specific number display, formula recalculation, automatic
-loading of the `CNTLINEA` setting, template-specific running-balance formulas,
-and populated legacy-output comparison remain partial.
+window. Locale-specific number display, formula recalculation, the interactive
+30-row search, template-specific running-balance formulas, and populated
+legacy-output comparison remain partial.
 
 Extract the fixed account and opening balance from the model's C block:
 

@@ -167,6 +167,20 @@ pub fn consultar(
     Ok(())
 }
 
+pub(crate) fn lookup_description(
+    path: &Path,
+    table: &str,
+    code: &str,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let (_, rows, columns) = read_general_table(path)?;
+    let table = table.trim();
+    let code = code.trim_end();
+    let Some(index) = find_optional_active_row(&rows, columns, table, code)? else {
+        return Ok(None);
+    };
+    Ok(Some(rows[index][columns.description].trim_end().to_owned()))
+}
+
 pub fn agregar(path: &Path, entry_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let (headers, mut rows, columns) = read_general_table(path)?;
     let entry = stamp_audit_fields(&read_entry(entry_path, &headers)?, columns)?;
@@ -220,6 +234,7 @@ pub fn eliminar(
 struct GeneralTableColumns {
     table: usize,
     code: usize,
+    description: usize,
     deleted: Option<usize>,
     audit_date: Option<usize>,
     audit_time: Option<usize>,
@@ -281,11 +296,11 @@ fn read_general_table(
     let columns = GeneralTableColumns {
         table: column(&headers, "TCOD")?,
         code: column(&headers, "TCLAVE")?,
+        description: column(&headers, "TDESCRI")?,
         deleted: headers.iter().position(|header| header == "_deleted"),
         audit_date: headers.iter().position(|header| header == "TDATE"),
         audit_time: headers.iter().position(|header| header == "THORA"),
     };
-    column(&headers, "TDESCRI")?;
     let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
     for (index, row) in rows.iter().enumerate() {
         if row.len() != headers.len() {

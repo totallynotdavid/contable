@@ -180,8 +180,8 @@ selected CTFESC C block. `extraer-mapeo` converts fixed D-block coordinates into
 the bank importer's field-to-header map. `extraer-movimientos` applies recovered
 CTFESC defaults and CTFESD condition matches, then emits the standard movement
 CSV. It maps shared signed sequence 05/06 amounts and the selected condition's
-ITF consolidation flag. Locale-specific number display, automatic row-stop
-settings from Table General, the interactive 30-row initial search,
+ITF consolidation flag. The row-stop count can come from Table 93 `CNTLINEA`.
+Locale-specific number display, the interactive 30-row initial search,
 formula-driven running-balance extraction, and populated legacy-output
 comparison remain partial; the caller can pass the row-stop count as an option.
 Its `proyectar-sql` command

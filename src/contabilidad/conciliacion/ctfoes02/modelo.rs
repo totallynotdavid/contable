@@ -1,7 +1,7 @@
 use super::fuente::Worksheet;
 use super::{excel_column_index, legacy_number_parts, legacy_slice, legacy_text};
 use crate::{
-    contabilidad::comprobantes::valid_date,
+    contabilidad::{comprobantes::valid_date, tablas_generales},
     vouchers::{cents, money},
 };
 use std::{
@@ -43,6 +43,7 @@ pub(super) fn extraer_movimientos(
     conditions_path: &Path,
     format: &str,
     max_invalid_date_rows: Option<usize>,
+    table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
     mut out: impl Write,
 ) -> Result<()> {
@@ -147,8 +148,12 @@ pub(super) fn extraer_movimientos(
     let first_data_row =
         first_data_row.ok_or("workbook has no date row matching the selected CTFESC format")?;
     let max_invalid_date_rows = match max_invalid_date_rows {
-        Some(0) | None => 5,
-        Some(value) => value,
+        Some(0) => 5,
+        Some(value) => i64::try_from(value).unwrap_or(i64::MAX),
+        None => match table_general_path {
+            Some(path) => configured_invalid_date_rows(path)?,
+            None => 5,
+        },
     };
 
     let mut writer = csv::Writer::from_writer(&mut out);
@@ -164,7 +169,7 @@ pub(super) fn extraer_movimientos(
         "running_balance",
     ])?;
 
-    let mut invalid_date_rows = 0;
+    let mut invalid_date_rows = 0i64;
     for excel_row in first_data_row..=workbook.last_row() {
         let raw_date = legacy_text(
             workbook
@@ -451,6 +456,75 @@ fn parse_fixed_position(value: &[char]) -> Option<usize> {
         .trim()
         .parse::<usize>()
         .ok()
+}
+
+fn configured_invalid_date_rows(path: &Path) -> Result<i64> {
+    let Some(description) = tablas_generales::lookup_description(path, "93", "CNTLINEA")? else {
+        return Ok(5);
+    };
+    let prefix = description.chars().take(5).collect::<String>();
+    let rounded = visual_basic_val(&prefix).round_ties_even();
+    if !rounded.is_finite() || rounded < i32::MIN as f64 || rounded > i32::MAX as f64 {
+        return Err("Table 93 CNTLINEA does not fit a 32-bit integer".into());
+    }
+    let value = rounded as i32;
+    Ok(if value == 0 { 5 } else { i64::from(value) })
+}
+
+fn visual_basic_val(value: &str) -> f64 {
+    let bytes = value.as_bytes();
+    let mut start = 0;
+    while bytes
+        .get(start)
+        .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c))
+    {
+        start += 1;
+    }
+    let mut index = start;
+    if bytes
+        .get(index)
+        .is_some_and(|byte| matches!(byte, b'+' | b'-'))
+    {
+        index += 1;
+    }
+    let mut digits = 0;
+    while bytes.get(index).is_some_and(u8::is_ascii_digit) {
+        digits += 1;
+        index += 1;
+    }
+    if bytes.get(index) == Some(&b'.') {
+        index += 1;
+        while bytes.get(index).is_some_and(u8::is_ascii_digit) {
+            digits += 1;
+            index += 1;
+        }
+    }
+    if digits == 0 {
+        return 0.0;
+    }
+    let mantissa_end = index;
+    if bytes
+        .get(index)
+        .is_some_and(|byte| matches!(byte, b'e' | b'E'))
+    {
+        let mut exponent_end = index + 1;
+        if bytes
+            .get(exponent_end)
+            .is_some_and(|byte| matches!(byte, b'+' | b'-'))
+        {
+            exponent_end += 1;
+        }
+        let exponent_start = exponent_end;
+        while bytes.get(exponent_end).is_some_and(u8::is_ascii_digit) {
+            exponent_end += 1;
+        }
+        if exponent_end > exponent_start {
+            index = exponent_end;
+        } else {
+            index = mantissa_end;
+        }
+    }
+    value[start..index].parse().unwrap_or(0.0)
 }
 
 fn field_for_concept(concept: &str) -> Option<&'static str> {
