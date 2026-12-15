@@ -12626,6 +12626,16 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6
+        && (args[1] == "numeracion-comprobantes" || args[1] == "ctnume01")
+        && args[2] == "ultimo-real"
+    {
+        contabilidad::ctnume01::ultimo_real(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "import-accounts" {
         contabilidad::plan_de_cuentas::import_accounts(Path::new(&args[2]), io::stdout().lock())
     } else if args.len() == 4 && args[1] == "account-totals" {
@@ -13915,7 +13925,7 @@ fn main() {
         );
         eprintln!("       {CTFACT_USAGE}");
         eprintln!(
-            "       contable ctnume01|numeracion-comprobantes listar NUMBERING.csv [QUERY] | agregar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | modificar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | eliminar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL"
+            "       contable ctnume01|numeracion-comprobantes listar NUMBERING.csv [QUERY] | agregar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | modificar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | eliminar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL | ultimo-real CTCOMC.csv YYYY-MM SUBJOURNAL"
         );
         eprintln!(
             "       contable asientos-diferencia-cambio aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"

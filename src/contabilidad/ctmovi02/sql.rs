@@ -185,8 +185,8 @@ pub(super) fn consultar(
             let Some(date) = utfrec::decode_sql_text(&row[ctccomc.date]) else {
                 continue;
             };
-            let (actual_year, actual_month) =
-                date_parts(&date).map_err(|error| format!("CTCOMC row {}: {error}", index + 2))?;
+            let (actual_year, actual_month) = crate::contabilidad::comprobantes::date_parts(&date)
+                .map_err(|error| format!("CTCOMC row {}: {error}", index + 2))?;
             if actual_year != year || wanted_month.is_some_and(|month| actual_month != month) {
                 continue;
             }
@@ -411,43 +411,6 @@ fn parse_period(year: &str, month: &str) -> Result<(Option<u16>, Option<u8>), Bo
         return Err("year must be between 0001 and 9999".into());
     }
     Ok((Some(year), (month != 0).then_some(month)))
-}
-
-pub(super) fn date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
-    let value = value.trim();
-    let parts = if value.as_bytes().get(4) == Some(&b'-') {
-        let date = value.get(..10).ok_or("invalid CFECCOM2 date")?;
-        let mut parts = date.split('-');
-        let year = parts
-            .next()
-            .ok_or("invalid CFECCOM2 date")?
-            .parse::<u16>()?;
-        let month = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        let day = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        (year, month, day)
-    } else {
-        let date = value.get(..10).ok_or("invalid CFECCOM2 date")?;
-        let mut parts = date.split('/');
-        let day = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        let month = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        let year = parts
-            .next()
-            .ok_or("invalid CFECCOM2 date")?
-            .parse::<u16>()?;
-        (year, month, day)
-    };
-    let (year, month, day) = parts;
-    let last_day = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        _ => 0,
-    };
-    if year == 0 || day == 0 || day > last_day {
-        return Err("invalid CFECCOM2 date".into());
-    }
-    Ok((year, month))
 }
 
 fn validate_width(

@@ -8,7 +8,7 @@ mod sql;
 pub(super) mod utfrec;
 
 pub(crate) fn sql_date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
-    sql::date_parts(value)
+    comprobantes::date_parts(value)
 }
 
 pub(crate) fn sql_like_contains(value: &str, fragment: &str) -> Result<bool, std::io::Error> {

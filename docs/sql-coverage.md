@@ -38,8 +38,11 @@ with populated legacy assignments remain unverified.
 The SQL menu's `CTNUME01` route uses the shared §4.6 voucher-number counter
 workflow through `ctnume01`. It operates on the native CSV counter file and
 keeps automatic voucher registration on the same numbering implementation.
-The SQL table schema and the form's displayed real-last-voucher lookup remain
-unverified.
+`ultimo-real` reads `CFECCOM2`, `CSUBDIA`, and `CCOMPRO` from a CTCOMC export,
+filters the selected month and subjournal, and reports the greatest voucher
+code or the recovered empty-result label. The command marks output partial.
+SQL table storage, exact query ordering and state filters, and comparison with
+populated SQL results remain unverified.
 
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module

@@ -852,10 +852,12 @@ exchange rates and exact legacy layout remain unavailable.
 [numeracion_comprobantes.rs](../src/contabilidad/numeracion_comprobantes.rs)
 validates maintained and existing counters against that catalog, and
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) passes the same catalog
-when it assigns numbers during automatic registration.
+when it assigns numbers during automatic registration. The CTNUME01
+`ultimo-real` command reads a CTCOMC export and emits the selected month's
+greatest voucher code for one subjournal as a partial result.
 [ctnume01.rs](../src/contabilidad/ctnume01.rs) exposes the SQL edition's
-CTNUME01 module name over that CSV counter workflow. SQL table storage and the
-form's displayed real-last-voucher value remain unverified.
+CTNUME01 module name over that CSV counter workflow. SQL table storage and exact
+real-last-voucher query behavior remain unverified.
 [parametros_ventas.rs](../src/contabilidad/parametros_ventas.rs) maintains
 manual §7.6.1 sales catalogs as CSV, including receivable accounts, document
 types, subjournals, sales accounts, tax settings, and IGV/ISC rates. The manual's

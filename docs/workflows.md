@@ -3864,8 +3864,20 @@ existing counter against the catalog before writing output. Listing remains
 available without the catalog so an invalid file can still be inspected.
 Automatic voucher registration validates the existing counters and the assigned
 subjournal against the same catalog before producing output.
-The recovered CTNUME01 form also shows an “Ult. Comprob. Real” field; its query
-and SQL table storage are not yet reproduced.
+Read the real last voucher shown for a month and subjournal from a `CTCOMC`
+CSV export:
+
+```sh
+contable ctnume01 ultimo-real CTCOMC.csv 2026-03 A1
+```
+
+The export needs `CFECCOM2`, `CSUBDIA`, and `CCOMPRO` columns. The command
+filters by the date month and subjournal, then reports the greatest voucher
+code. If no row matches, `message` is `No Hay Comprobantes`. Output includes a
+`parity` value of `partial`. The recovered CTNUME01 handler uses these same
+fields and an index grouped by date month, subjournal, and voucher. Exact query
+ordering, voucher-state filtering, SQL table storage, and comparison with a
+populated SQL result remain unverified.
 
 Import the reconciliation categories from Table 16 in the same `CTG` export:
 
