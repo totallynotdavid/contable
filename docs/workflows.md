@@ -11275,10 +11275,12 @@ typst compile --input data=ctbalc13.csv reports/ctbalc13.typ ctbalc13.pdf
 The CSV retains the account and annex codes, subjournal, voucher, posting date,
 cost center, selected-currency debit and credit, document dates, area, glosa,
 and reference annex. The optional annex and general-table catalogs add names
-for the annex, Table 05 cost centers, and Table 26 areas. The report displays a
-raw code when its optional name is unavailable. A final total row contains the
-selected month's debit and credit sums. The level-2 generic annex uses blank
-type and code; pass `'' ''` for those two CLI arguments.
+for the annex, Table 05 cost centers, and Table 26 areas. A missing Table 05 or
+26 join is `\N` in its name field and displays as blank, matching the recovered
+SQL's `ISNULL(RTRIM(code) + ':' + description, '')`. A present row with an empty
+description displays `code:`. A final total row contains the selected month's
+debit and credit sums. The level-2 generic annex uses blank type and code; pass
+`'' ''` for those two CLI arguments.
 
 This command follows the `sTrp=01` branch of recovered
 `frmCTBALC13_Load`: it selects the exact account and annex, uses the selected
@@ -11309,10 +11311,11 @@ typst compile --input data=ctbalc13-results-center.csv \
 Both routes select the account and annex, split the selected currency into
 debit and credit, omit zero-amount movement rows, and include a total row. Route
 `03` also selects `DCENCOS` exactly. Neither route filters voucher status. The
-optional catalogs add annex, cost-center, and area labels; missing labels leave
-the raw code visible. The recovered SQL join returns empty for missing Table
-05/26 labels, so that fallback differs. The portable journal's `date` substitutes
-for `DFECCOM2`; SQL date mapping,
+optional catalogs add annex, cost-center, and area labels. Missing Table 05/26
+joins use `\N` in the separate name fields and render blank; a present empty
+description renders `code:`. This follows the recovered SQL's
+`ISNULL(RTRIM(code) + ':' + description, '')`. The portable journal's `date`
+substitutes for `DFECCOM2`; SQL date mapping,
 collation/order, populated result comparison, and exact layout remain
 unverified.
 
