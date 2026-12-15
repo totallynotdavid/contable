@@ -74,13 +74,13 @@ fn validate(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
     if row[4].chars().any(char::is_control) {
         return Err(format!("row {line}: extended_report_name must be a single line").into());
     }
-    let source_required = matches!(row[9].as_str(), "shared" | "copy");
+    let source_required = matches!(row[9].as_str(), "shared" | "copy" | "pcge2020_model");
     if !matches!(
         row[9].as_str(),
-        "shared" | "new" | "copy" | "pcge2011" | "pcge2020_csv"
+        "shared" | "new" | "copy" | "pcge2011" | "pcge2020_csv" | "pcge2020_model"
     ) {
         return Err(format!(
-            "row {line}: chart_plan_mode must be shared, new, copy, pcge2011, or pcge2020_csv"
+            "row {line}: chart_plan_mode must be shared, new, copy, pcge2011, pcge2020_csv, or pcge2020_model"
         )
         .into());
     }
@@ -95,15 +95,19 @@ fn validate(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
             .into());
         }
     } else if !row[10].is_empty() {
-        return Err(
-            format!("row {line}: chart_plan_source is only used by shared or copy mode").into(),
-        );
+        return Err(format!(
+            "row {line}: chart_plan_source is only used by shared, copy, or pcge2020_model mode"
+        )
+        .into());
     }
     if !matches!(row[11].as_str(), "S" | "N") {
         return Err(format!("row {line}: migrate_annexes must be S or N").into());
     }
-    if row[9] != "copy" && row[11] != "N" {
-        return Err(format!("row {line}: migrate_annexes is only used by copy mode").into());
+    if !matches!(row[9].as_str(), "copy" | "pcge2020_model") && row[11] != "N" {
+        return Err(format!(
+            "row {line}: migrate_annexes is only used by copy or pcge2020_model mode"
+        )
+        .into());
     }
     Ok(())
 }
@@ -386,7 +390,7 @@ pub fn preparar_plan(
             validate_account_csv(&accounts)?;
             out.write_all(&accounts)?;
         }
-        "pcge2020_csv" => {
+        "pcge2020_csv" | "pcge2020_model" => {
             let data_root = data_root.ok_or("PCGE 2020 CSV chart setup requires TEMPLATE_ROOT")?;
             let source = data_root.join("PCGE2020").join("accounts.csv");
             let data = fs::read(source)?;

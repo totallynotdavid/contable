@@ -141,6 +141,135 @@ pub fn crear_desde_plantilla(
     create_exercise(&mut companies, code, exercise, data_root, &files, out)
 }
 
+pub fn crear_compania_pcge2020_modelo(
+    companies_path: &Path,
+    code: &str,
+    template_root: &Path,
+    data_root: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if template_root.as_os_str().is_empty() || data_root.as_os_str().is_empty() {
+        return Err("template and data roots are required".into());
+    }
+    let companies = ctcias::read(companies_path)?;
+    let company = ctcias::company_row(&companies, code)?;
+    if company[9] != "pcge2020_model" {
+        return Err("PCGE 2020 model setup requires pcge2020_model mode".into());
+    }
+    let model_code = company[10].as_str();
+    if model_code.is_empty() || model_code == code {
+        return Err("PCGE 2020 model setup requires a different model company".into());
+    }
+    ctcias::company_row(&companies, model_code)?;
+    let template_dir = template_root.join("PCGE2020");
+    let mut files = Vec::new();
+    for filename in [
+        "accounts.csv",
+        "annexes.csv",
+        "closing.csv",
+        "CTG.csv",
+        "transferencias.csv",
+    ] {
+        files.push((filename, fs::read(template_dir.join(filename))?));
+    }
+
+    ctcias::validate_account_csv(&files[0].1)?;
+    if crate::contabilidad::plan_de_cuentas::load_active_account_names(&files[0].1)?.is_empty() {
+        return Err("PCGE 2020 chart template contains no active accounts".into());
+    }
+
+    let (_, model_general_path) =
+        ctcias::dataset_location(&companies, model_code, "general-tables", data_root)?;
+    let model_general = fs::read(&model_general_path).map_err(|error| {
+        format!(
+            "could not read model general tables at {}: {error}",
+            model_general_path.display()
+        )
+    })?;
+    let general = preserve_company_tables(&files[3].1, &model_general)?;
+    files[3].1 = general;
+
+    if company[11] == "S" {
+        let (_, model_annexes_path) =
+            ctcias::dataset_location(&companies, model_code, "annexes", data_root)?;
+        let model_annexes = fs::read(&model_annexes_path).map_err(|error| {
+            format!(
+                "could not read model annexes at {}: {error}",
+                model_annexes_path.display()
+            )
+        })?;
+        crate::contabilidad::anexos::load_keys(&model_annexes)?;
+        files[1].1 = model_annexes;
+    } else {
+        crate::contabilidad::anexos::load_keys(&files[1].1)?;
+    }
+    crate::contabilidad::ctcier01::validate_template(&files[2].1, &files[0].1)?;
+    ctcias::validate_general_table(&files[3].1)?;
+    transferencias::validate_template(&files[4].1)?;
+
+    for (dataset, filename) in ctcias::PARAMETER_DATASETS {
+        let (_, source) = ctcias::dataset_location(&companies, model_code, dataset, data_root)?;
+        if source.exists() {
+            if !source.is_file() {
+                return Err(
+                    format!("model parameter path {} is not a file", source.display()).into(),
+                );
+            }
+            let data = fs::read(&source)
+                .map_err(|error| format!("could not read {}: {error}", source.display()))?;
+            validate_parameter_csv(filename, &data).map_err(|error| {
+                format!("invalid {} at {}: {error}", filename, source.display())
+            })?;
+            files.push((filename, data));
+        }
+    }
+
+    let mut manifest_writer = csv::Writer::from_writer(Vec::new());
+    manifest_writer.write_record(["file", "bytes"])?;
+    for (filename, data) in &files {
+        manifest_writer.write_record([*filename, data.len().to_string().as_str()])?;
+    }
+    manifest_writer.flush()?;
+    let manifest = manifest_writer.into_inner()?;
+
+    fs::create_dir_all(data_root)?;
+    let destination = data_root.join(code);
+    if destination.exists() {
+        return Err(format!(
+            "PCGE 2020 destination {} already exists",
+            destination.display()
+        )
+        .into());
+    }
+    fs::create_dir(&destination)?;
+    let write_result: Result<(), Box<dyn Error>> = (|| {
+        for (filename, data) in &files {
+            fs::write(destination.join(filename), data)?;
+        }
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        if fs::remove_dir_all(&destination).is_err() {
+            return Err(format!(
+                "failed to write PCGE 2020 model dataset ({error}); incomplete directory could not be removed"
+            )
+            .into());
+        }
+        return Err(error);
+    }
+
+    if let Err(error) = out.write_all(&manifest).and_then(|()| out.flush()) {
+        if fs::remove_dir_all(&destination).is_err() {
+            return Err(format!(
+                "failed to write PCGE 2020 model manifest ({error}); incomplete directory could not be removed"
+            )
+            .into());
+        }
+        return Err(error.into());
+    }
+    Ok(())
+}
+
 fn crear_desde_compania(
     companies: &mut [ctcias::Row],
     code: &str,
@@ -288,8 +417,17 @@ fn validate_parameter_csv(filename: &str, data: &[u8]) -> Result<(), Box<dyn Err
     {
         return Err(format!("{filename} has empty or duplicate columns").into());
     }
-    for row in reader.records() {
-        row?;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "{filename} row {} has {} columns; expected {}",
+                index + 2,
+                row.len(),
+                headers.len()
+            )
+            .into());
+        }
     }
     Ok(())
 }

@@ -5517,7 +5517,7 @@ fn ejecutar_ctcias(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     }
 }
 
-const CTCIAS_USAGE: &str = "contable ctcias inicializar | listar COMPANIES.csv [QUERY] | consultar COMPANIES.csv CODE | agregar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv SOURCE_CODE|- S|N | modificar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv SOURCE_CODE|- S|N | nuevo-ejercicio COMPANIES.csv CODE YYYY | preparar-plan COMPANIES.csv CODE DATA_ROOT|- (DATA_ROOT required by copy, pcge2011, and pcge2020_csv) | preparar-pcge2020 COMPANIES.csv CODE TEMPLATE_ROOT DATA_ROOT | migrar-anexos COMPANIES.csv CODE DATA_ROOT | migrar-tabla-general COMPANIES.csv CODE DATA_ROOT | rutas COMPANIES.csv CODE DATA_ROOT";
+const CTCIAS_USAGE: &str = "contable ctcias inicializar | listar COMPANIES.csv [QUERY] | consultar COMPANIES.csv CODE | agregar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv|pcge2020_model SOURCE_CODE|- S|N | modificar COMPANIES.csv CODE DISPLAY_NAME EXERCISE REPORT_NAME EXTENDED_NAME|- MN|US START_PERIOD RUC PLAN_TYPE shared|new|copy|pcge2011|pcge2020_csv|pcge2020_model SOURCE_CODE|- S|N | nuevo-ejercicio COMPANIES.csv CODE YYYY | preparar-plan COMPANIES.csv CODE DATA_ROOT|- (DATA_ROOT required by copy, PCGE 2011 or PCGE 2020 modes) | preparar-pcge2020 COMPANIES.csv CODE TEMPLATE_ROOT DATA_ROOT | migrar-anexos COMPANIES.csv CODE DATA_ROOT | migrar-tabla-general COMPANIES.csv CODE DATA_ROOT | rutas COMPANIES.csv CODE DATA_ROOT";
 
 fn ejecutar_parametros_ventas(
     args: &[std::ffi::OsString],
@@ -13391,6 +13391,17 @@ fn main() {
             account_csv,
             io::stdout().lock(),
         )
+    } else if args.len() == 7
+        && args[1] == "ctutil05"
+        && args[2] == "crear-compania-pcge2020-modelo"
+    {
+        contabilidad::ctutil05::crear_compania_pcge2020_modelo(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if args.len() >= 3 && args[1] == "ctcias" {
         ejecutar_ctcias(&args)
     } else if args.len() >= 3 && args[1] == "ctcomp01" {
@@ -14123,6 +14134,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil05 crear-desde-plantilla COMPANIES.csv CODE YYYY TEMPLATE_ROOT DATA_ROOT ACCOUNT_CSV|-"
+        );
+        eprintln!(
+            "       contable ctutil05 crear-compania-pcge2020-modelo COMPANIES.csv CODE TEMPLATE_ROOT DATA_ROOT"
         );
         eprintln!(
             "       contable ctutil07 preparar STATES.csv JOURNAL.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv SOURCE_ANNEXES.csv TARGET_ANNEXES.csv YYYY-MM JOURNAL_OUT.csv STATES_OUT.csv ANNEXES_OUT.csv"
