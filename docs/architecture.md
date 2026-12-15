@@ -1963,6 +1963,10 @@ format description and writes subtotals to CSV for
 `CT_TEDEBE` and `CT_TEHABER` fields when present; the supplied DBF schema lacks
 them. Exact currency labeling, SQL result comparison, and Excel layout parity
 remain unverified.
+The recovered CTGYP09 form's [movement workpaper](../src/contabilidad/ctgyp09.rs)
+filters CTCOST by line and month, then writes monthly and January-to-month
+debit/credit totals by account for the [Typst report](../reports/ctgyp09.typ).
+Table 62/64 rubric mapping and report formulas remain outside this workpaper.
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its
