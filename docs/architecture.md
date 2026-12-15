@@ -1308,9 +1308,14 @@ mapping.
 normalized CSV exports and compares them with the supplied PCGE account CSV.
 It writes only references whose account code is absent from the chart, with a
 partial parity marker, for [ctutil60.typ](../reports/ctutil60.typ). Source
-table, record key, and account field remain attached to each finding. The
-legacy screen checks more tables and also creates or homologates accounts;
-those paths remain unimplemented.
+table, record key, and account field remain attached to each finding. Its
+`homologar` command applies explicit source/target mappings to account fields
+listed in a table manifest, copies the supplied target chart into the chosen
+dataset path, and publishes a copied dataset with an auditable change report.
+Inputs stay unchanged. The legacy form's account creation,
+complete DBF field discovery, title-account rules, target chart version, and
+runtime behavior remain unverified; the normalized adapter does not claim those
+semantics.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.
