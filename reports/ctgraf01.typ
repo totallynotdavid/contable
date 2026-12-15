@@ -56,7 +56,7 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área y paso 2D tienen vistas estáticas; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
+#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área, paso y XY 2D tienen vistas estáticas. La línea superpone las series seleccionadas en ejes comunes; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
@@ -124,6 +124,14 @@
   rows.enumerate().map(((index, row)) => {
     let amount = float(row.at(17))
     (first-x + index * x-step, 50% - amount / maximum * 40%)
+  })
+}
+#let line-points(rows, lower, upper) = {
+  let first-x = if rows.len() == 1 { 50% } else { 5% }
+  let x-step = if rows.len() == 1 { 0% } else { 90% / (rows.len() - 1) }
+  rows.enumerate().map(((index, row)) => {
+    let amount = float(row.at(17))
+    (first-x + index * x-step, 90% - (amount - lower) / (upper - lower) * 80%)
   })
 }
 #let area-chart(rows) = {
@@ -202,6 +210,43 @@
   })
   polygon(fill: pie-colors.at(index), stroke: white, (50%, 50%), ..arc)
 }
+#let line-chart(series, records) = {
+  let amounts = records.map(row => float(row.at(17)))
+  let lower = calc.min(0.0, ..amounts)
+  let upper = calc.max(0.0, ..amounts)
+  if lower == upper {
+    text[Sin valores en este periodo.]
+  } else {
+    box(width: 100%, height: 6cm)[
+      #let zero-y = 90% - (0.0 - lower) / (upper - lower) * 80%
+      #line(start: (4%, zero-y), end: (97%, zero-y), stroke: 0.6pt + gray)
+      #for (series-index, item) in series.enumerate() {
+        let selected = records.filter(row => row.at(14) == item.at(14))
+        let points = line-points(selected, lower, upper)
+        let color = pie-colors.at(series-index)
+        if points.len() == 1 {
+          let (x, y) = points.first()
+          polygon(
+            fill: color,
+            stroke: white,
+            (x - 0.6%, y - 1.2%),
+            (x + 0.6%, y - 1.2%),
+            (x + 0.6%, y + 1.2%),
+            (x - 0.6%, y + 1.2%),
+          )
+        } else {
+          for index in range(points.len() - 1) {
+            line(
+              start: points.at(index),
+              end: points.at(index + 1),
+              stroke: 1.5pt + color,
+            )
+          }
+        }
+      }
+    ]
+  }
+}
 #if pie-types.contains(criteria.at(8)) {
   let periods = point-rows.map(row => row.at(13)).dedup()
   for period in periods {
@@ -236,6 +281,31 @@
       )
     }
     v(8pt)
+  }
+} else if line-types.contains(criteria.at(8)) {
+  line-chart(series-rows, point-rows)
+  table(
+    columns: (0.35fr, 1.65fr),
+    align: (center, left),
+    stroke: none,
+    inset: (x: 3pt, y: 2.5pt),
+    ..series-rows.enumerate().map(((index, row)) => (
+      text(fill: pie-colors.at(index))[■],
+      row.at(15),
+    )).flatten(),
+  )
+  for item in series-rows {
+    text(size: 10pt, weight: "bold")[#item.at(14) · #item.at(15)]
+    let selected = point-rows.filter(row => row.at(14) == item.at(14))
+    table(
+      columns: (1.1fr, 0.9fr),
+      align: (left, right),
+      stroke: none,
+      inset: (x: 3pt, y: 2.5pt),
+      table.header([#criteria.at(11)], [#criteria.at(12)]),
+      ..selected.map(row => (row.at(13), row.at(17))).flatten(),
+    )
+    v(6pt)
   }
 } else {
   for item in series-rows {
