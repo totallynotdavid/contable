@@ -239,24 +239,37 @@
           #text(size: 5.5pt)[#str(calc.round(amount, digits: 2))]
         ]
       }
-      #let label-step = calc.max(1, calc.ceil(periods.len() / 12))
-      #for (period-index, period) in periods.enumerate() {
-        if period-index % label-step == 0 or period-index == periods.len() - 1 {
-          let x = if periods.len() == 1 {
-            50%
-          } else {
-            chart-left + period-index * (chart-right - chart-left) / (periods.len() - 1)
-          }
-          line(
-            start: (x, chart-top),
-            end: (x, chart-bottom),
-            stroke: 0.35pt + rgb("#e4e4e4"),
-          )
-          place(top + center, dx: x, dy: chart-bottom + 3%)[
-            #text(size: 5pt)[#period]
-          ]
+      #let label-step = calc.max(1, calc.ceil((periods.len() - 1) / 11))
+      #for period-index in range(0, periods.len() - 1, label-step) {
+        let period = periods.at(period-index)
+        let x = if periods.len() == 1 {
+          50%
+        } else {
+          chart-left + period-index * (chart-right - chart-left) / (periods.len() - 1)
         }
+        line(
+          start: (x, chart-top),
+          end: (x, chart-bottom),
+          stroke: 0.35pt + rgb("#e4e4e4"),
+        )
+        place(top + center, dx: x, dy: chart-bottom + 3%)[
+          #text(size: 5pt)[#period]
+        ]
       }
+      #let last-index = periods.len() - 1
+      #let last-x = if periods.len() == 1 {
+        50%
+      } else {
+        chart-left + last-index * (chart-right - chart-left) / (periods.len() - 1)
+      }
+      #line(
+        start: (last-x, chart-top),
+        end: (last-x, chart-bottom),
+        stroke: 0.35pt + rgb("#e4e4e4"),
+      )
+      #place(top + center, dx: last-x, dy: chart-bottom + 3%)[
+        #text(size: 5pt)[#periods.at(last-index)]
+      ]
       #let zero-y = chart-bottom - (0.0 - lower) / (upper - lower) * (chart-bottom - chart-top)
       #line(start: (chart-left, zero-y), end: (chart-right, zero-y), stroke: 0.8pt + gray)
       #for (series-index, item) in series.enumerate() {
@@ -292,7 +305,7 @@
         }
       }
     ]
-    #align(center)[#text(size: 6pt)[#criteria.at(11)]]
+    align(center)[text(size: 6pt)[#criteria.at(11)]]
   }
 }
 #if pie-types.contains(criteria.at(8)) {
