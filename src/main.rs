@@ -6076,7 +6076,8 @@ const CTPDB01_USAGE: &str = concat!(
     "contable ctpdb01 PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC\n",
     "       contable ctpdb01 ordenar PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC\n",
     "       contable ctpdb01 consistencia PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC\n",
-    "       contable ctpdb01 buscar PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC RUC_OR_ID",
+    "       contable ctpdb01 buscar PURCHASES.csv ANNEXES.csv CTG.csv YYYY-MM COMPANY_RUC RUC_OR_ID\n",
+    "       contable ctpdb01 soles RATES.csv PURCHASE_REVIEW.csv",
 );
 const CTPDB02_USAGE: &str = concat!(
     "contable ctpdb02 SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC\n",
@@ -13510,6 +13511,12 @@ fn main() {
         emitir_daot_ventas(&args)
     } else if args.get(1).is_some_and(|command| command == "ctpd3550") {
         emitir_ctpd3550(&args)
+    } else if args.len() == 5 && args[1] == "ctpdb01" && args[2] == "soles" {
+        contabilidad::ctpdb01::convertir_soles(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 8 && args[1] == "ctpdb01" && args[2] == "consistencia" {
         contabilidad::ctpdb01::consistencia(
             Path::new(&args[3]),
