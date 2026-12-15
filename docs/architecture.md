@@ -300,7 +300,8 @@ exposes maintenance under the legacy module name. The normalized catalog omits
 the source's `XMNIMP`, `XMNIMP2`, and `XDATE` fields; SQL storage remains
 unported.
 [ctcamb03.rs](../src/contabilidad/ctcamb03.rs) exposes date-specific rate
-emission under the legacy report name. Its CSV output uses
+emission with an optional currency filter under the legacy report name. Its
+CSV output uses
 [ctcamb03.typ](../reports/ctcamb03.typ) for a printable PDF. Legacy column and
 sort-order parity remain unverified.
 [ctpdb04.rs](../src/contabilidad/ctpdb04.rs) selects monthly US rates through
