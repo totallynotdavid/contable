@@ -6756,10 +6756,12 @@ first and adds source-only columns to the end. Validation uses the merged
 catalog in memory; importing writes the new annex CSV with journal and state
 outputs. The manual does not define duplicate-key update behavior, so existing
 rows remain unchanged. The supplied CAN table is empty, so this choice has no
-populated legacy comparison. Populated SQL result parity and nondefault CD
-columns that do not map to Contable fields remain open. The line's `DCODMON` is
-retained in `legacy_dcodmon` because the native journal stores monetary amounts
-by currency instead of carrying a line-currency code. This is partial coverage.
+populated legacy comparison. The importer preserves all 15 CD columns that do
+not map to native fields in `legacy_*` metadata without assigning them
+accounting behavior. The line's `DCODMON` is retained in `legacy_dcodmon`
+because the native journal stores monetary amounts by currency instead of
+carrying a line-currency code. Populated SQL result parity, conversion behavior,
+and `CTOTAL` comparison remain open. This is partial coverage.
 
 Replace the SQL FAQ's Excel cash-purchase sheet with a UTF-8 CSV using CTMOVI54:
 

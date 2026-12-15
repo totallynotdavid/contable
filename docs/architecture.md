@@ -925,8 +925,9 @@ the CAN person/contact fields with native mappings, preserves source values as
 `legacy_*`, merges missing `(type,code)` keys
 into the current annex CSV, and passes that merged data to validation and
 finalization before writing it in the same output batch as journal and state. It
-rejects populated source columns without a known native mapping. Duplicate-key
-updates, nondefault CD columns, and populated-result parity remain open.
+preserves all 15 SQL detail columns without a native accounting mapping in
+`legacy_*` fields. Duplicate-key updates, legacy conversion behavior, `CTOTAL`
+comparison, and populated-result parity remain open.
 [ctmovi54.rs](../src/contabilidad/ctmovi54.rs) replaces the SQL FAQ's Excel
 cash-purchase loader with a 42-column CSV template. It maps voucher rows through
 the shared registrar, verifies included supplier codes against type-P annexes,

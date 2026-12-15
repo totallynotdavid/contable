@@ -22,12 +22,10 @@ const DETAIL_FIELDS: [&str; 41] = [
     "DFECREF", "DBIMREF", "DIGVREF", "DTIPDOR", "DNUMDOR", "DFECDO2", "DMAQREF",
 ];
 
-const UNMAPPED_DETAIL_FIELDS: [&str; 15] = [
+const PRESERVED_DETAIL_FIELDS: [&str; 15] = [
     "DCODARC", "DTIPCAM", "DMONCOM", "DCOLCOM", "DBASCOM", "DINACOM", "DIGVCOM", "DTPCONV",
     "DFLGCOM", "DANECOM", "DTIPACO", "DTIDREF", "DNDOREF", "DFECREF", "DMAQREF",
 ];
-
-const ZERO_DEFAULT_DETAIL_FIELDS: [&str; 4] = ["DTIPCAM", "DBASCOM", "DINACOM", "DIGVCOM"];
 
 struct Voucher {
     subjournal: String,
@@ -269,7 +267,6 @@ fn preparar(
         .collect::<Vec<_>>();
     for (index, row) in source_details.into_iter().enumerate() {
         let line = index + 2;
-        reject_unmapped_values(&row, &detail_columns, line)?;
         let subjournal = field(&row, &detail_columns, "DSUBDIA")?;
         let number = field(&row, &detail_columns, "DCOMPRO")?;
         let position = by_key
@@ -434,7 +431,11 @@ fn write_import_row(
     output[metadata_start + 2] = voucher.source_conversion_flag.clone();
     output[metadata_start + 3] = voucher.source_conversion_date.clone();
     output[metadata_start + 4] = voucher.source_total.clone();
-    output[metadata_start + 5] = field(row, columns, "DCODMON")?.to_owned();
+    let detail_metadata_start = metadata_start + carga_csv::CTMOVI40_METADATA_HEADERS.len();
+    output[detail_metadata_start] = field(row, columns, "DCODMON")?.to_owned();
+    for (index, name) in PRESERVED_DETAIL_FIELDS.iter().enumerate() {
+        output[detail_metadata_start + index + 1] = field_value(row, columns, name)?.to_owned();
+    }
     writer.write_record(output)?;
     Ok(())
 }
@@ -517,24 +518,6 @@ fn read_csv(
     Ok((columns, records))
 }
 
-fn reject_unmapped_values(
-    row: &StringRecord,
-    columns: &HashMap<String, usize>,
-    line: usize,
-) -> Result<(), Box<dyn Error>> {
-    for field in UNMAPPED_DETAIL_FIELDS {
-        let value = field_value(row, columns, field)?;
-        if is_null(value) || (ZERO_DEFAULT_DETAIL_FIELDS.contains(&field) && is_zero(value)) {
-            continue;
-        }
-        return Err(format!(
-            "detail row {line}: nondefault field {field} has no mapped Contable field"
-        )
-        .into());
-    }
-    Ok(())
-}
-
 fn field<'a>(
     row: &'a StringRecord,
     columns: &HashMap<String, usize>,
@@ -557,17 +540,6 @@ fn field_value<'a>(
 
 fn is_null(value: &str) -> bool {
     value.is_empty() || value == "\\N"
-}
-
-fn is_zero(value: &str) -> bool {
-    let value = value.trim().strip_prefix('+').unwrap_or(value.trim());
-    let mut parts = value.split('.');
-    let integer = parts.next().unwrap_or_default();
-    let fraction = parts.next().unwrap_or_default();
-    parts.next().is_none()
-        && !integer.is_empty()
-        && integer.bytes().all(|byte| byte == b'0')
-        && fraction.bytes().all(|byte| byte == b'0')
 }
 
 fn nonnegative_amount(

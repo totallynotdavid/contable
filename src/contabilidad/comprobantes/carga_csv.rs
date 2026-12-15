@@ -78,7 +78,26 @@ pub(crate) const CTMOVI40_METADATA_HEADERS: [&str; 5] = [
     "legacy_ctotal",
 ];
 
-pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 1] = ["legacy_dcodmon"];
+const CTMOVI40_DETAIL_METADATA_HEADERS_V1: [&str; 1] = ["legacy_dcodmon"];
+
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 16] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+];
 
 pub(crate) const CTMOVI54_DETAIL_METADATA_HEADERS: [&str; 7] = [
     "legacy_ctmovi54_supplier_annex",
@@ -142,7 +161,7 @@ const EXTRA_FIELDS: [(&str, usize); 20] = [
     ("cash_register_number", 31),
 ];
 
-const OTHER_EXTRA_FIELDS: [(&str, usize); 18] = [
+const OTHER_EXTRA_FIELDS: [(&str, usize); 33] = [
     ("operation_date", 32),
     ("tax_rate_type", 33),
     ("tax_rate", 34),
@@ -161,6 +180,21 @@ const OTHER_EXTRA_FIELDS: [(&str, usize); 18] = [
     ("legacy_cfeccam", 48),
     ("legacy_ctotal", 49),
     ("legacy_dcodmon", 50),
+    ("legacy_dcodarc", 51),
+    ("legacy_dtipcam", 52),
+    ("legacy_dmoncom", 53),
+    ("legacy_dcolcom", 54),
+    ("legacy_dbascom", 55),
+    ("legacy_dinacom", 56),
+    ("legacy_digvcom", 57),
+    ("legacy_dtpconv", 58),
+    ("legacy_dflgcom", 59),
+    ("legacy_danecom", 60),
+    ("legacy_dtipaco", 61),
+    ("legacy_dtidref", 62),
+    ("legacy_dndoref", 63),
+    ("legacy_dfecref", 64),
+    ("legacy_dmaqref", 65),
 ];
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
@@ -1467,6 +1501,19 @@ fn metadata_headers_for_len(length: usize) -> Result<Vec<&'static str>, Box<dyn 
                 == INPUT_HEADERS.len()
                     + CTMOVI32_METADATA_HEADERS.len()
                     + CTMOVI40_METADATA_HEADERS.len()
+                    + CTMOVI40_DETAIL_METADATA_HEADERS_V1.len() =>
+        {
+            Ok(CTMOVI32_METADATA_HEADERS
+                .into_iter()
+                .chain(CTMOVI40_METADATA_HEADERS)
+                .chain(CTMOVI40_DETAIL_METADATA_HEADERS_V1)
+                .collect())
+        }
+        value
+            if value
+                == INPUT_HEADERS.len()
+                    + CTMOVI32_METADATA_HEADERS.len()
+                    + CTMOVI40_METADATA_HEADERS.len()
                     + CTMOVI40_DETAIL_METADATA_HEADERS.len() =>
         {
             Ok(CTMOVI32_METADATA_HEADERS
@@ -1492,6 +1539,13 @@ fn metadata_headers_for_len(length: usize) -> Result<Vec<&'static str>, Box<dyn 
 
 fn detail_metadata_len(input_length: usize) -> usize {
     if input_length
+        == INPUT_HEADERS.len()
+            + CTMOVI32_METADATA_HEADERS.len()
+            + CTMOVI40_METADATA_HEADERS.len()
+            + CTMOVI40_DETAIL_METADATA_HEADERS_V1.len()
+    {
+        CTMOVI40_DETAIL_METADATA_HEADERS_V1.len()
+    } else if input_length
         == INPUT_HEADERS.len()
             + CTMOVI32_METADATA_HEADERS.len()
             + CTMOVI40_METADATA_HEADERS.len()
