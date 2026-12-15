@@ -9597,6 +9597,24 @@ contable tipo-cambio resolver F rates-new.csv 2024-02-29 US 2024-02-28 sell
 contable tipo-cambio resolver C 2024-02-29 US 3.74
 ```
 
+Import the legacy CTCAMB table and use its maintenance module name:
+
+```sh
+contable export cp1252 /data/CTCAMB.DBF > CTCAMB.csv
+contable ctcamb01 importar CTCAMB.csv 20 > rates.csv
+contable ctcamb01 agregar rates.csv 2024-02-29 US 3.7123456 3.7600000 \
+  > rates-new.csv
+```
+
+The importer maps active `XCODMON`, `XFECCAM`, `XMEIMP`, and `XMEIMP2` fields
+to `currency`, `date`, `buy`, and `sell`. It parses `XFECCAM` as `YYMMDD` and
+requires a two-digit century prefix such as `20`; it does not infer the
+century. It skips deleted rows, rejects duplicate date/currency keys, and
+validates the mapped values using the shared rate rules. The normalized rate
+CSV does not retain `XMNIMP`, `XMNIMP2`, or `XDATE`; keep the raw export for
+those fields. The SQL menu's CTCAMB01 path also supports the same create,
+add, modify, delete, lookup, and date report commands as `tipo-cambio`.
+
 `crear` writes the empty catalog header. Rates are positive decimals with up
 to seven fractional digits. Each date and currency pair is unique. The commands
 add, modify, delete, or look up one pair and write CSV to standard output. Keep

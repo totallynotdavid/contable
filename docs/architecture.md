@@ -294,6 +294,11 @@ to `unknown`; exact legacy audit semantics remain unverified. The consolidation
 path checks the rate table through
 [tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs) before it writes period
 state. That module owns rate lookup and daily rate reporting.
+[ctcamb01.rs](../src/contabilidad/ctcamb01.rs) maps active CTCAMB CSV exports
+into the shared rate catalog using an explicit two-digit century prefix and
+exposes maintenance under the legacy module name. The normalized catalog omits
+the source's `XMNIMP`, `XMNIMP2`, and `XDATE` fields; SQL storage remains
+unported.
 [ctpdb04.rs](../src/contabilidad/ctpdb04.rs) selects monthly US rates through
 that module and writes a partial PDB review workpaper. The
 [CTPDB04 Typst report](../reports/ctpdb04.typ) renders the rates and records
