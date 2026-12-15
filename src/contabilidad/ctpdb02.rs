@@ -88,6 +88,68 @@ const PNSDOC: usize = 43;
 const IDENTITY_STATUS: usize = 44;
 const REVIEW_STATUS: usize = 45;
 
+const SOLES_HEADERS: [&str; 34] = [
+    "record_type",
+    "parity",
+    "period",
+    "company_ruc",
+    "pdb_filename",
+    "customer",
+    "customer_name",
+    "ruc",
+    "currency_basis",
+    "pdb_destination",
+    "external_sale",
+    "document_type",
+    "sunat_document_type",
+    "series",
+    "document_number",
+    "document_date",
+    "voucher_date",
+    "subjournal",
+    "voucher",
+    "taxable_base",
+    "unaffected_base",
+    "exports",
+    "igv",
+    "isc",
+    "other_taxes",
+    "discount",
+    "icbper",
+    "total",
+    "document_count",
+    "PJSR",
+    "PNSN",
+    "PNSDOC",
+    "identity_status",
+    "review_status",
+];
+
+const SOLES_PERIOD: usize = 2;
+const SOLES_COMPANY_RUC: usize = 3;
+const SOLES_FILENAME: usize = 4;
+const SOLES_CUSTOMER: usize = 5;
+const SOLES_CUSTOMER_NAME: usize = 6;
+const SOLES_RUC: usize = 7;
+const SOLES_CURRENCY_BASIS: usize = 8;
+const SOLES_DESTINATION: usize = 9;
+const SOLES_EXTERNAL_SALE: usize = 10;
+const SOLES_DOCUMENT_TYPE: usize = 11;
+const SOLES_SUNAT_DOCUMENT_TYPE: usize = 12;
+const SOLES_SERIES: usize = 13;
+const SOLES_DOCUMENT_NUMBER: usize = 14;
+const SOLES_DOCUMENT_DATE: usize = 15;
+const SOLES_VOUCHER_DATE: usize = 16;
+const SOLES_SUBJOURNAL: usize = 17;
+const SOLES_VOUCHER: usize = 18;
+const SOLES_AMOUNT_COLUMNS: [usize; 9] = [19, 20, 21, 22, 23, 24, 25, 26, 27];
+const SOLES_DOCUMENT_COUNT: usize = 28;
+const SOLES_PJSR: usize = 29;
+const SOLES_PNSN: usize = 30;
+const SOLES_PNSDOC: usize = 31;
+const SOLES_IDENTITY_STATUS: usize = 32;
+const SOLES_REVIEW_STATUS: usize = 33;
+
 const MN_AMOUNT_FIELDS: [&str; 9] = [
     "VT_MNAFEC",
     "VT_MNINAF",
@@ -344,6 +406,107 @@ pub fn buscar(
         View::Search(query),
         out,
     )
+}
+
+pub fn emitir_soles(review_path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(review_path)?;
+    if reader.headers()?.iter().ne(HEADERS.iter().copied()) {
+        return Err("input must use the CTPDB02 review CSV schema".into());
+    }
+
+    let mut criteria = None;
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.len() != HEADERS.len() {
+            return Err(format!("review row {row_number} has the wrong number of fields").into());
+        }
+        let source = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        let mut row = vec![String::new(); SOLES_HEADERS.len()];
+        match source[0].as_str() {
+            "criteria" => {
+                if criteria.replace(source.clone()).is_some() {
+                    return Err("review CSV must contain one criteria row".into());
+                }
+                row[0] = "criteria".into();
+                row[1] = "partial".into();
+                row[SOLES_PERIOD] = source[PERIOD].clone();
+                row[SOLES_COMPANY_RUC] = source[COMPANY_RUC].clone();
+                row[SOLES_FILENAME] = source[FILENAME].clone();
+                row[SOLES_CURRENCY_BASIS] = "MN".into();
+                row[SOLES_REVIEW_STATUS] =
+                    "selects stored MN amounts; official PDB text and legacy field parity remain open"
+                        .into();
+            }
+            "customer_summary"
+            | "detail"
+            | "excluded_zero_total"
+            | "unclassified_detail"
+            | "consistency" => {
+                row[0] = source[0].clone();
+                row[1] = "partial".into();
+                for (input, output) in [
+                    (PERIOD, SOLES_PERIOD),
+                    (COMPANY_RUC, SOLES_COMPANY_RUC),
+                    (FILENAME, SOLES_FILENAME),
+                    (CUSTOMER, SOLES_CUSTOMER),
+                    (CUSTOMER_NAME, SOLES_CUSTOMER_NAME),
+                    (RUC, SOLES_RUC),
+                    (DESTINATION, SOLES_DESTINATION),
+                    (EXTERNAL_SALE, SOLES_EXTERNAL_SALE),
+                    (DOCUMENT_TYPE, SOLES_DOCUMENT_TYPE),
+                    (SUNAT_DOCUMENT_TYPE, SOLES_SUNAT_DOCUMENT_TYPE),
+                    (SERIES, SOLES_SERIES),
+                    (DOCUMENT_NUMBER, SOLES_DOCUMENT_NUMBER),
+                    (DOCUMENT_DATE, SOLES_DOCUMENT_DATE),
+                    (VOUCHER_DATE, SOLES_VOUCHER_DATE),
+                    (SUBJOURNAL, SOLES_SUBJOURNAL),
+                    (VOUCHER, SOLES_VOUCHER),
+                    (DOCUMENT_COUNT, SOLES_DOCUMENT_COUNT),
+                    (PJSR, SOLES_PJSR),
+                    (PNSN, SOLES_PNSN),
+                    (PNSDOC, SOLES_PNSDOC),
+                    (IDENTITY_STATUS, SOLES_IDENTITY_STATUS),
+                    (REVIEW_STATUS, SOLES_REVIEW_STATUS),
+                ] {
+                    row[output] = source[input].clone();
+                }
+                row[SOLES_CURRENCY_BASIS] = "MN".into();
+                for (input, output) in MN_AMOUNTS.iter().zip(SOLES_AMOUNT_COLUMNS) {
+                    row[output] = source[*input].clone();
+                }
+            }
+            record_type => {
+                return Err(format!(
+                    "review row {row_number}: unsupported record type {record_type}"
+                )
+                .into());
+            }
+        }
+        rows.push(row);
+    }
+
+    let criteria = criteria.ok_or("review CSV must contain one criteria row")?;
+    if criteria[1] != "partial" {
+        return Err("CTPDB02 review row must be marked partial".into());
+    }
+    pdb::validar_seleccion(&criteria[PERIOD], &criteria[COMPANY_RUC])?;
+    if rows.iter().any(|row| {
+        row[0] != "criteria"
+            && (row[SOLES_PERIOD] != criteria[PERIOD]
+                || row[SOLES_COMPANY_RUC] != criteria[COMPANY_RUC])
+    }) {
+        return Err("review rows must match the criteria period and company RUC".into());
+    }
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(SOLES_HEADERS)?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 fn emitir_vista(

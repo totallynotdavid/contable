@@ -6083,7 +6083,8 @@ const CTPDB02_USAGE: &str = concat!(
     "contable ctpdb02 SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC\n",
     "       contable ctpdb02 ordenar SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC\n",
     "       contable ctpdb02 consistencia SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC\n",
-    "       contable ctpdb02 buscar SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC RUC_OR_ID",
+    "       contable ctpdb02 buscar SALES.csv ANNEXES.csv CTG.csv SALES_SUBJOURNALS.csv YYYY-MM COMPANY_RUC RUC_OR_ID\n",
+    "       contable ctpdb02 soles SALES_REVIEW.csv",
 );
 const CTPDB04_USAGE: &str = "contable ctpdb04 RATES.csv YYYY-MM COMPANY_RUC\n       contable ctpdb04 exportar RATES.csv YYYY-MM COMPANY_RUC OUTPUT_DIR";
 const CTREGC23_USAGE: &str =
@@ -13554,6 +13555,8 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "ctpdb02" && args[2] == "soles" {
+        contabilidad::ctpdb02::emitir_soles(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() == 9 && args[1] == "ctpdb02" && args[2] == "consistencia" {
         contabilidad::ctpdb02::consistencia(
             Path::new(&args[3]),

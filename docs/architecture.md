@@ -741,8 +741,10 @@ sales currency/subjournal fields (`decompiled.vb:546339–546916`), but its text
 serialization remains unclear. Its CLI supports exact customer RUC or
 identity-document lookup, alphabetical ordering, and a consistency-only view
 with one row per summarized customer that has missing identity data. The
-official PDB text file, soles conversion, exact grouping/order, external-sale
-archive generation, and legacy print parity remain open;
+official PDB text file, mapping of stored MN/US values to PDB fields, exact
+grouping/order, external-sale archive generation, and legacy print parity
+remain open. `ctpdb02 soles` projects the stored MN fields into a soles-focused
+CSV and Typst review; it does not calculate an exchange conversion.
 [ctpdb02.typ](../reports/ctpdb02.typ) marks that boundary.
 [ctregc23.rs](../src/contabilidad/ctregc23.rs) filters that archive by month and
 currency, applies the six recovered register orders, and writes a partial CSV
