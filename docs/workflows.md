@@ -4595,6 +4595,25 @@ window. Locale-specific number display, formula recalculation, the interactive
 30-row search, template-specific running-balance formulas, and populated
 legacy-output comparison remain partial.
 
+Import a supported bank workbook directly into the native statement CSVs:
+
+```sh
+contable ctfoes02 importar-workbook bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv 011 000101 bank-workbook.xlsx \
+  CTFESC.csv CTFESD.csv BANK01 \
+  statements-imported.csv statement-movements-imported.csv \
+  --sheet Movimientos --tables CTTABL.csv
+```
+
+The command reads the source account number and opening balance from the
+selected format's C block. It extracts movement rows through the same D-block,
+condition, and `CNTLINEA` rules as `extraer-movimientos`, then validates and
+imports them through the same bank account and Table 15 checks as `importar`.
+Pass `-` for `CTFESD.csv` when the selected format has no conditional rows.
+`--max-invalid-date-rows` overrides the Table 93 value, and
+`--sin-consolidar-itf` keeps flagged ITF rows separate. The command writes two
+new CSV files and does not leave an intermediate movement CSV.
+
 Extract the fixed account and opening balance from the model's C block:
 
 ```sh

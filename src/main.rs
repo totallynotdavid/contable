@@ -7447,7 +7447,7 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
-const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
+const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
 const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
@@ -7864,6 +7864,53 @@ fn opciones_extraer_movimientos_ctfoes02(
     Ok((sheet, tables, max_invalid_date_rows))
 }
 
+fn opciones_importar_workbook_ctfoes02(
+    args: &[std::ffi::OsString],
+    start: usize,
+) -> Result<(Option<String>, Option<PathBuf>, Option<usize>, bool), Box<dyn std::error::Error>> {
+    let mut sheet = None;
+    let mut tables = None;
+    let mut max_invalid_date_rows = None;
+    let mut consolidate_itf = true;
+    let mut index = start;
+    while index < args.len() {
+        match args[index].to_str() {
+            Some("--sheet") if sheet.is_none() && index + 1 < args.len() => {
+                let value = args[index + 1].to_string_lossy().into_owned();
+                if value.is_empty() || value.starts_with("--") {
+                    return Err(CTFOES02_USAGE.into());
+                }
+                sheet = Some(value);
+                index += 2;
+            }
+            Some("--tables") if tables.is_none() && index + 1 < args.len() => {
+                let value = &args[index + 1];
+                if value.to_string_lossy().is_empty() || value.to_string_lossy().starts_with("--") {
+                    return Err(CTFOES02_USAGE.into());
+                }
+                tables = Some(PathBuf::from(value));
+                index += 2;
+            }
+            Some("--max-invalid-date-rows")
+                if max_invalid_date_rows.is_none() && index + 1 < args.len() =>
+            {
+                let value = args[index + 1]
+                    .to_string_lossy()
+                    .parse::<usize>()
+                    .map_err(|_| "maximum invalid date rows must be a nonnegative integer")?;
+                max_invalid_date_rows = Some(value);
+                index += 2;
+            }
+            Some("--sin-consolidar-itf") if consolidate_itf => {
+                consolidate_itf = false;
+                index += 1;
+            }
+            _ => return Err(CTFOES02_USAGE.into()),
+        }
+    }
+    Ok((sheet, tables, max_invalid_date_rows, consolidate_itf))
+}
+
 fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.get(2).and_then(|arg| arg.to_str()) == Some("extraer-parametros") {
         if args.len() < 6 {
@@ -7906,6 +7953,31 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             tables.as_deref(),
             sheet.as_deref(),
             io::stdout().lock(),
+        );
+    }
+    if args.get(2).and_then(|arg| arg.to_str()) == Some("importar-workbook") {
+        if args.len() < 15 {
+            return Err(CTFOES02_USAGE.into());
+        }
+        let (sheet, tables, max_invalid_date_rows, consolidate_itf) =
+            opciones_importar_workbook_ctfoes02(args, 15)?;
+        return contabilidad::conciliacion::ctfoes02::importar_workbook(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            &args[12].to_string_lossy(),
+            max_invalid_date_rows,
+            tables.as_deref(),
+            sheet.as_deref(),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            consolidate_itf,
         );
     }
     if args.get(2).and_then(|arg| arg.to_str()) == Some("proyectar-sql") {
