@@ -2054,10 +2054,12 @@ voucher views remain open.
 [ctbalc13.rs](../src/contabilidad/ctbalc13.rs) emits the selected-month
 voucher detail for one level-2 account and annex, including the
 legacy debit/credit split, document fields, cost center, area, glosa, reference
-annex, and monthly total. Its Typst report replaces the old spreadsheet output.
-The source query filters on `DFECCOM2`; its mapping to the normalized journal
-date, SQL collation, and populated result comparison remain unverified. The
-CTBALC13 P&L routes remain open.
+annex, and monthly total. The balance and P&L routes render through Typst.
+The P&L routes emit January-to-cutoff or selected-month workpapers; route 03
+also filters an exact cost center. Both routes retain debit/credit totals and
+the recovered no-status-filter behavior. The source query filters on
+`DFECCOM2`; its mapping to the normalized journal date, SQL collation, and
+populated result comparison remain unverified.
 [ctbalc14.rs](../src/contabilidad/ctbalc14.rs) emits the account, annex, and
 document detail for balance and P&L routes. It filters exact months for balance
 and calendar-year-to-cutoff for P&L, then reports selected-currency debit and
