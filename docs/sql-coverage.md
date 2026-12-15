@@ -41,6 +41,12 @@ keeps automatic voucher registration on the same numbering implementation.
 The SQL table schema and the form's displayed real-last-voucher lookup remain
 unverified.
 
+The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
+shared rate catalog and exposes its maintenance commands under the legacy module
+name. Import requires an explicit century prefix for the `YYMMDD` rate date.
+The normalized catalog omits `XMNIMP`, `XMNIMP2`, and `XDATE`; SQL storage and
+comparison with populated SQL results remain open.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

@@ -47,7 +47,12 @@ pub(crate) fn rates_for_month(path: &Path, month: &str) -> Result<Vec<Rate>, Box
     Ok(selected)
 }
 
-fn validate(date: &str, currency: &str, buy: &str, sell: &str) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validate(
+    date: &str,
+    currency: &str,
+    buy: &str,
+    sell: &str,
+) -> Result<(), Box<dyn Error>> {
     validate_key(date, currency)?;
     if !positive_decimal(buy) || !positive_decimal(sell) {
         return Err("rates must be positive decimals with at most seven fractional digits".into());
