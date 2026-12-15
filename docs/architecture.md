@@ -949,7 +949,8 @@ assigning behavior to them. Extorned input records remain unsupported. The
 [ctmovi40.rs](../src/contabilidad/ctmovi40.rs) SQL-interface adapter requires
 a DDMMYY century map, preserves SQL's stored MN/US amounts and source
 conversion fields plus per-line `DCODMON`, and passes each voucher through the
-shared registrar. Its optional CAN path maps the seven base annex fields and
+shared registrar. `--subjournal` limits the batch to one exact subjournal and
+its detail rows. Its optional CAN path maps the seven base annex fields and
 the CAN person/contact fields with native mappings, preserves source values as
 `legacy_*`, merges missing `(type,code)` keys
 into the current annex CSV, and passes that merged data to validation and

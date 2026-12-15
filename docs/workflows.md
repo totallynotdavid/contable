@@ -6826,10 +6826,11 @@ CSV exports of the SQL temporary tables:
 ```sh
 contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
   periods.csv states.csv journal.csv accounts.csv subjournals.csv centers.csv \
-  annexes.csv document-types.csv areas.csv general-tables.csv
+  annexes.csv document-types.csv areas.csv general-tables.csv --subjournal 01
 contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
   periods.csv states.csv journal.csv accounts.csv subjournals.csv journal-new.csv \
-  states-new.csv centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+  states-new.csv centers.csv annexes.csv document-types.csv areas.csv general-tables.csv \
+  --subjournal 01
 contable ctmovi40 validar 2016 CC000116.csv CD000116.csv year-map.csv \
   periods.csv states.csv journal.csv accounts.csv subjournals.csv centers.csv \
   annexes.csv document-types.csv areas.csv general-tables.csv \
@@ -6852,8 +6853,12 @@ requires contiguous detail sequences, and checks that detail dates and
 conversion flags agree with the header. SQL character dates use `DDMMYY`;
 `year-map.csv` must have `year_suffix,year` rows so a century is never guessed.
 For example, suffix `16` maps to `2016`. The selected exercise must match every
-header voucher date. Export SQL `NULL` values as `\N` so they remain distinct
-from literal values.
+header voucher date. Use `--subjournal CODE` to select one exact `CSUBDIA`
+value, as in the legacy form. The importer skips detail rows from other
+subjournals and still rejects an unmatched detail within the selected
+subjournal. Without the option, it processes every subjournal in the exports.
+An unmatched selected code returns an error. Export SQL `NULL` values as `\N`
+so they remain distinct from literal values.
 
 The importer preserves `DUSIMPOR` and `DMNIMPOR` as stored, routes rows through
 the shared voucher checks, and finalizes source `CSITUA=F` vouchers with a new

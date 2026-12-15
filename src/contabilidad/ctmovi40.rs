@@ -61,9 +61,16 @@ pub fn validar(
     year_map_path: &Path,
     sources: Sources<'_>,
     annex_import: Option<SqlAnnexImport<'_>>,
+    subjournal: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let prepared = preparar(exercise, headers_path, details_path, year_map_path)?;
+    let prepared = preparar(
+        exercise,
+        headers_path,
+        details_path,
+        year_map_path,
+        subjournal,
+    )?;
     let annexes_override = preparar_anexos_sql(sources.annexes, annex_import.as_ref())?;
     let mut additional_inputs = vec![headers_path, details_path, year_map_path];
     if let Some(annex_import) = &annex_import {
@@ -98,9 +105,16 @@ pub fn importar(
     sources: Sources<'_>,
     outputs: Outputs<'_>,
     annex_import: Option<SqlAnnexImport<'_>>,
+    subjournal: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let prepared = preparar(exercise, headers_path, details_path, year_map_path)?;
+    let prepared = preparar(
+        exercise,
+        headers_path,
+        details_path,
+        year_map_path,
+        subjournal,
+    )?;
     let annexes_override = preparar_anexos_sql(sources.annexes, annex_import.as_ref())?;
     let mut additional_inputs = vec![headers_path, details_path, year_map_path];
     if let Some(annex_import) = &annex_import {
@@ -162,15 +176,29 @@ fn preparar(
     headers_path: &Path,
     details_path: &Path,
     year_map_path: &Path,
+    subjournal_filter: Option<&str>,
 ) -> Result<PreparedImport, Box<dyn Error>> {
     let exercise = parse_exercise(exercise)?;
     let year_map = load_year_map(year_map_path)?;
     let (header_columns, source_headers) = read_csv(headers_path, &HEADER_FIELDS, "header")?;
     let (detail_columns, source_details) = read_csv(details_path, &DETAIL_FIELDS, "detail")?;
 
-    let mut vouchers = Vec::with_capacity(source_headers.len());
-    let mut by_key = HashMap::<(String, String), usize>::new();
+    let mut selected_headers = Vec::with_capacity(source_headers.len());
     for (index, row) in source_headers.iter().enumerate() {
+        let subjournal = field(row, &header_columns, "CSUBDIA")?;
+        if subjournal_filter.is_none_or(|selected| selected == subjournal) {
+            selected_headers.push((index, row));
+        }
+    }
+    if let Some(selected) = subjournal_filter
+        && selected_headers.is_empty()
+    {
+        return Err(format!("no SQL voucher headers match subjournal {selected}").into());
+    }
+
+    let mut vouchers = Vec::with_capacity(selected_headers.len());
+    let mut by_key = HashMap::<(String, String), usize>::new();
+    for (index, row) in selected_headers {
         let line = index + 2;
         let subjournal = field(row, &header_columns, "CSUBDIA")?.to_owned();
         let number = field(row, &header_columns, "CCOMPRO")?.to_owned();
@@ -269,6 +297,9 @@ fn preparar(
         let line = index + 2;
         let subjournal = field(&row, &detail_columns, "DSUBDIA")?;
         let number = field(&row, &detail_columns, "DCOMPRO")?;
+        if subjournal_filter.is_some_and(|selected| selected != subjournal) {
+            continue;
+        }
         let position = by_key
             .get(&(subjournal.to_owned(), number.to_owned()))
             .copied()
