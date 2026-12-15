@@ -1627,6 +1627,9 @@ center only when Table 93 `PUDISCOS` is enabled. Grouping and rounding parity
 remain unverified. Its CTUTIL50 adapter applies `transfers` plan rows by
 one-based row number to the debit or credit account after validating the source
 value and target account prefix.
+[cttran01.rs](../src/contabilidad/cttran01.rs) exposes this CSV maintenance
+under the legacy SQL menu name. SQL table storage and exact form behavior remain
+unported.
 [consolidacion::ejecutar](../src/contabilidad/consolidacion.rs)
 applies fixed destinations configured on chart accounts and can apply transfer
 table postings when supplied. It reads Table 93 when transfer distribution is
