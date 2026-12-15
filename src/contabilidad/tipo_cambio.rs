@@ -245,15 +245,31 @@ pub fn consultar(
 }
 
 pub fn emitir(path: &Path, date: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
-    if !valid_date(date) {
+    emitir_filtrado(path, date, None, out)
+}
+
+pub fn emitir_filtrado(
+    path: &Path,
+    date: &str,
+    currency: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if let Some(currency) = currency {
+        validate_key(date, currency)?;
+    } else if !valid_date(date) {
         return Err("invalid date".into());
     }
     let mut found: Vec<_> = rates(path)?
         .into_iter()
-        .filter(|rate| rate.0 == date)
+        .filter(|rate| rate.0 == date && currency.is_none_or(|code| rate.1 == code))
         .collect();
     if found.is_empty() {
-        return Err("exchange rates not found for date".into());
+        return Err(if currency.is_some() {
+            "exchange rate not found for date and currency"
+        } else {
+            "exchange rates not found for date"
+        }
+        .into());
     }
     found.sort_by(|left, right| left.1.cmp(&right.1));
     write_rates(out, found)
