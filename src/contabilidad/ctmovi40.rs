@@ -3,6 +3,12 @@ use crate::{contabilidad::comprobantes, vouchers::cents};
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{collections::HashMap, error::Error, io::Write, path::Path};
 
+pub struct SqlAnnexImport<'a> {
+    pub can: &'a Path,
+    pub types: &'a Path,
+    pub output: Option<&'a Path>,
+}
+
 const HEADER_FIELDS: [&str; 15] = [
     "CSUBDIA", "CCOMPRO", "CFECCOM", "CCODMON", "CSITUA", "CTIPCAM", "CGLOSA", "CTOTAL", "CTIPO",
     "CFLAG", "CFECCAM", "CORIG", "CFORM", "CTIPCOM", "CEXTOR",
@@ -56,17 +62,34 @@ pub fn validar(
     details_path: &Path,
     year_map_path: &Path,
     sources: Sources<'_>,
+    annex_import: Option<SqlAnnexImport<'_>>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(exercise, headers_path, details_path, year_map_path)?;
-    carga_csv::validar_desde_entrada(
-        sources,
-        Numbering::Preserve,
-        &prepared.input,
-        &[details_path, year_map_path],
-        &prepared.finalized_vouchers,
-        &mut out,
-    )
+    let annexes_override = preparar_anexos_sql(sources.annexes, annex_import.as_ref())?;
+    let mut additional_inputs = vec![headers_path, details_path, year_map_path];
+    if let Some(annex_import) = &annex_import {
+        additional_inputs.extend([annex_import.can, annex_import.types]);
+    }
+    match annexes_override {
+        Some(annexes) => carga_csv::validar_desde_entrada_con_anexos(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &additional_inputs,
+            &prepared.finalized_vouchers,
+            &annexes,
+            &mut out,
+        ),
+        None => carga_csv::validar_desde_entrada(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &additional_inputs,
+            &prepared.finalized_vouchers,
+            &mut out,
+        ),
+    }
 }
 
 pub fn importar(
@@ -76,18 +99,64 @@ pub fn importar(
     year_map_path: &Path,
     sources: Sources<'_>,
     outputs: Outputs<'_>,
+    annex_import: Option<SqlAnnexImport<'_>>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(exercise, headers_path, details_path, year_map_path)?;
-    carga_csv::importar_desde_entrada(
-        sources,
-        Numbering::Preserve,
-        &prepared.input,
-        &[details_path, year_map_path],
-        &prepared.finalized_vouchers,
-        outputs,
-        &mut out,
-    )
+    let annexes_override = preparar_anexos_sql(sources.annexes, annex_import.as_ref())?;
+    let mut additional_inputs = vec![headers_path, details_path, year_map_path];
+    if let Some(annex_import) = &annex_import {
+        additional_inputs.extend([annex_import.can, annex_import.types]);
+    }
+    if let Some(annexes) = annexes_override {
+        let annex_output = annex_import
+            .as_ref()
+            .and_then(|annex_import| annex_import.output)
+            .ok_or("SQL annex import needs an annex output path")?;
+        if annex_output == Path::new("-") {
+            return Err("SQL annex output must be a file path, not -".into());
+        }
+        let additional_outputs = [(annex_output, annexes.as_slice())];
+        carga_csv::importar_desde_entrada_con_salidas_y_anexos(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &additional_inputs,
+            &prepared.finalized_vouchers,
+            outputs,
+            &additional_outputs,
+            &annexes,
+            &mut out,
+        )
+    } else {
+        carga_csv::importar_desde_entrada(
+            sources,
+            Numbering::Preserve,
+            &prepared.input,
+            &additional_inputs,
+            &prepared.finalized_vouchers,
+            outputs,
+            &mut out,
+        )
+    }
+}
+
+fn preparar_anexos_sql(
+    current_annexes: Option<&Path>,
+    annex_import: Option<&SqlAnnexImport<'_>>,
+) -> Result<Option<Vec<u8>>, Box<dyn Error>> {
+    let Some(annex_import) = annex_import else {
+        return Ok(None);
+    };
+    let current_annexes = current_annexes
+        .ok_or("SQL annex import needs the current ANNEXES CSV in the CTMOVI40 arguments")?;
+    let sql_can = std::fs::read(annex_import.can)?;
+    let types = std::fs::read(annex_import.types)?;
+    let source = super::anexos::importar_sql_can(&sql_can, &types)?;
+    let current = std::fs::read(current_annexes)?;
+    Ok(Some(
+        super::ctanex07::merge_data_union(&source, &current)?.data,
+    ))
 }
 
 fn preparar(

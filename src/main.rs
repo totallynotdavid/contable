@@ -7535,7 +7535,7 @@ const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plan
 const CTMOVI35_USAGE: &str = "contable ctmovi35 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY";
 const CTMOVI49_USAGE: &str = "contable ctmovi49 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY";
 const CTMOVI32_USAGE: &str = "contable ctmovi32 validar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-] | importar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-]";
-const CTMOVI40_USAGE: &str = "contable ctmovi40 validar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv | importar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv";
+const CTMOVI40_USAGE: &str = "contable ctmovi40 validar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--anexos CAN.csv ANNEX_TYPES.csv] | importar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--anexos CAN.csv ANNEX_TYPES.csv ANNEXES_OUT.csv]";
 const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
@@ -8888,7 +8888,10 @@ fn cargar_comprobantes_concar(
 }
 
 fn cargar_comprobantes_sql(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
+    use contabilidad::{
+        comprobantes::carga_csv::{Outputs, Sources},
+        ctmovi40::SqlAnnexImport,
+    };
 
     let import = args[2] == "importar";
     let (cost_center_index, annex_index, document_type_index, area_index, general_table_index) =
@@ -8920,6 +8923,29 @@ fn cargar_comprobantes_sql(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
     let headers = Path::new(&args[4]);
     let details = Path::new(&args[5]);
     let year_map = Path::new(&args[6]);
+    let annex_import = match (import, args.len()) {
+        (false, 20) => {
+            if args[17] != "--anexos" {
+                return Err("expected --anexos before SQL CAN paths".into());
+            }
+            Some(SqlAnnexImport {
+                can: Path::new(&args[18]),
+                types: Path::new(&args[19]),
+                output: None,
+            })
+        }
+        (true, 23) => {
+            if args[19] != "--anexos" {
+                return Err("expected --anexos before SQL CAN paths".into());
+            }
+            Some(SqlAnnexImport {
+                can: Path::new(&args[20]),
+                types: Path::new(&args[21]),
+                output: Some(Path::new(&args[22])),
+            })
+        }
+        _ => None,
+    };
     if !import {
         return contabilidad::ctmovi40::validar(
             exercise,
@@ -8927,6 +8953,7 @@ fn cargar_comprobantes_sql(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
             details,
             year_map,
             sources,
+            annex_import,
             io::stdout().lock(),
         );
     }
@@ -8942,6 +8969,7 @@ fn cargar_comprobantes_sql(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
         year_map,
         sources,
         outputs,
+        annex_import,
         io::stdout().lock(),
     )
 }
@@ -9612,9 +9640,9 @@ fn main() {
         cargar_comprobantes_concar(&args)
     } else if matches!(args.len(), 19 | 20) && args[1] == "ctmovi32" && args[2] == "importar" {
         cargar_comprobantes_concar(&args)
-    } else if args.len() == 17 && args[1] == "ctmovi40" && args[2] == "validar" {
+    } else if matches!(args.len(), 17 | 20) && args[1] == "ctmovi40" && args[2] == "validar" {
         cargar_comprobantes_sql(&args)
-    } else if args.len() == 19 && args[1] == "ctmovi40" && args[2] == "importar" {
+    } else if matches!(args.len(), 19 | 23) && args[1] == "ctmovi40" && args[2] == "importar" {
         cargar_comprobantes_sql(&args)
     } else if args.len() == 9
         && args[1] == "comprobantes"

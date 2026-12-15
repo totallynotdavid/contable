@@ -114,6 +114,102 @@ pub(crate) fn merge_data(
     })
 }
 
+pub(crate) fn merge_data_union(
+    source_data: &[u8],
+    current_data: &[u8],
+) -> Result<MergeOutput, Box<dyn Error>> {
+    let source_table = parse_table(source_data, "source")?;
+    let current_table = parse_table(current_data, "current")?;
+    let mut headers = current_table.headers.clone();
+    let mut columns = current_table.columns.clone();
+    for header in &source_table.headers {
+        if !columns.contains_key(header) {
+            columns.insert(header.to_owned(), headers.len());
+            headers.push_field(header);
+        }
+    }
+    let current_positions = headers
+        .iter()
+        .map(|header| current_table.columns.get(header).copied())
+        .collect::<Vec<_>>();
+    let source_positions = headers
+        .iter()
+        .map(|header| source_table.columns.get(header).copied())
+        .collect::<Vec<_>>();
+    let type_column = columns["type"];
+    let code_column = columns["code"];
+
+    let mut keys = HashSet::new();
+    let mut rows = Vec::new();
+    for (index, row) in current_table.rows.iter().enumerate() {
+        let key = annex_key(row, type_column, code_column, index + 2)?;
+        if !keys.insert(key.clone()) {
+            return Err(format!(
+                "current annex CSV row {}: duplicate annex {}/{}",
+                index + 2,
+                key.0,
+                key.1
+            )
+            .into());
+        }
+        rows.push(StringRecord::from(
+            current_positions
+                .iter()
+                .map(|position| {
+                    position
+                        .and_then(|column| row.get(column))
+                        .unwrap_or_default()
+                        .to_owned()
+                })
+                .collect::<Vec<_>>(),
+        ));
+    }
+
+    let source_type_column = source_table.columns["type"];
+    let source_code_column = source_table.columns["code"];
+    let mut source_keys = HashSet::new();
+    let mut added = 0usize;
+    let mut already_present = 0usize;
+    for (index, row) in source_table.rows.iter().enumerate() {
+        let row_number = index + 2;
+        let key = annex_key(row, source_type_column, source_code_column, row_number)?;
+        if !source_keys.insert(key.clone()) {
+            return Err(format!(
+                "source annex CSV row {row_number}: duplicate annex {}/{}",
+                key.0, key.1
+            )
+            .into());
+        }
+        if !keys.insert(key) {
+            already_present += 1;
+            continue;
+        }
+        rows.push(StringRecord::from(
+            source_positions
+                .iter()
+                .map(|position| {
+                    position
+                        .and_then(|column| row.get(column))
+                        .unwrap_or_default()
+                        .to_owned()
+                })
+                .collect::<Vec<_>>(),
+        ));
+        added += 1;
+    }
+
+    let mut writer = WriterBuilder::new().from_writer(Vec::new());
+    writer.write_record(&headers)?;
+    for row in rows {
+        writer.write_record(&row)?;
+    }
+    Ok(MergeOutput {
+        data: writer.into_inner()?,
+        added,
+        already_present,
+    })
+}
+
 fn validate_paths(source: &Path, current: &Path, output_dir: &Path) -> Result<(), Box<dyn Error>> {
     match fs::symlink_metadata(output_dir) {
         Ok(_) => {
