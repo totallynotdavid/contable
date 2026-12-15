@@ -1671,6 +1671,9 @@ fn emitir_ctbalc01_anexos(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std
 }
 
 fn emitir_ctbalc13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() >= 3 && args[2] == "resultados" {
+        return emitir_ctbalc13_resultados(args);
+    }
     if args.len() < 10 || args[2] != "detalle" {
         return Err(
             "ctbalc13 detalle needs journal, accounts, month, currency, account, annex type, and annex"
@@ -1707,6 +1710,61 @@ fn emitir_ctbalc13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         &args[9].to_string_lossy(),
+        annexes,
+        tables,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctbalc13_resultados(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 12 || args[2] != "resultados" {
+        return Err(
+            "ctbalc13 resultados needs journal, accounts, month, currency, route, scope, account, annex type, and annex"
+                .into(),
+        );
+    }
+    let route = args[7].to_string_lossy();
+    let cost_center = match route.as_ref() {
+        "02" => None,
+        "03" if args.len() >= 13 => Some(args[12].to_string_lossy()),
+        "03" => return Err("ctbalc13 route 03 needs a cost center".into()),
+        _ => return Err("ctbalc13 route must be 02 or 03".into()),
+    };
+    let mut annexes = None;
+    let mut tables = None;
+    let mut annexes_seen = false;
+    let mut tables_seen = false;
+    let mut index = if cost_center.is_some() { 13 } else { 12 };
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--annexes" if !annexes_seen && index + 1 < args.len() => {
+                annexes = Some(Path::new(&args[index + 1]));
+                annexes_seen = true;
+                index += 2;
+            }
+            "--annexes" => return Err("--annexes needs a path and may appear once".into()),
+            "--tables" if !tables_seen && index + 1 < args.len() => {
+                tables = Some(Path::new(&args[index + 1]));
+                tables_seen = true;
+                index += 2;
+            }
+            "--tables" => return Err("--tables needs a path and may appear once".into()),
+            option => return Err(format!("unsupported ctbalc13 option {option}").into()),
+        }
+    }
+    contabilidad::ctbalc13::emitir_ctbalc13_resultados(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        route.as_ref(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        cost_center.as_deref(),
         annexes,
         tables,
         io::stdout().lock(),
@@ -13477,6 +13535,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc13 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalc13 resultados JOURNAL ACCOUNTS YYYY-MM MN|US 02|03 acumulado|mensual ACCOUNT ANNEX_TYPE ANNEX [COST_CENTER for route 03] [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
         );
         eprintln!(
             "       contable ctbalc14 detalle JOURNAL ACCOUNTS YYYY-MM MN|US balance|results|results-by-center ACCOUNT ANNEX_TYPE ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"

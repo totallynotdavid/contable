@@ -11258,8 +11258,8 @@ voucher-number prefix and level-specific accumulator fields. This command uses
 the normalized `date` field because those legacy fields are not represented in
 the portable journal. Its period mapping and calculated balances remain
 unverified. The following CTBALC13 command adds the selected level-2 annex's
-monthly voucher detail; level-3 CTBALC18 and later CTBALC14/16 drill-through
-remain unimplemented.
+monthly voucher detail. CTBALC18 level-3, CTBALC14 document, and CTBALC16/17
+voucher drill-throughs have separate commands below.
 
 ## Emit the CTBALC13 annex voucher detail
 
@@ -11285,7 +11285,36 @@ This command follows the `sTrp=01` branch of recovered
 currency amount, excludes zero selected-currency rows, and has no
 voucher-state predicate. The portable journal's `date` substitutes for the
 legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
-unverified. The CTBALC13 P&L `sTrp=02/03` routes remain open.
+unverified. The CTBALC13 P&L routes follow below.
+
+## Emit the CTBALC13 profit-and-loss detail
+
+Use route `02` for the selected account and annex, or route `03` to add an
+exact cost-center filter. `acumulado` covers January through the selected month;
+`mensual` selects only the selected month, matching the recovered `sOPC` branch:
+
+```sh
+contable ctbalc13 resultados journal.csv accounts.csv 2025-03 MN \
+  02 acumulado 701101 03 00042 --annexes annexes.csv \
+  --tables general-tables.csv > ctbalc13-results.csv
+contable ctbalc13 resultados journal.csv accounts.csv 2025-03 MN \
+  03 mensual 701101 03 00042 0101 --annexes annexes.csv \
+  --tables general-tables.csv > ctbalc13-results-center.csv
+typst compile --input data=ctbalc13-results.csv \
+  reports/ctbalc13-resultados.typ ctbalc13-results.pdf
+typst compile --input data=ctbalc13-results-center.csv \
+  reports/ctbalc13-resultados.typ ctbalc13-results-center.pdf
+```
+
+Both routes select the account and annex, split the selected currency into
+debit and credit, omit zero-amount movement rows, and include a total row. Route
+`03` also selects `DCENCOS` exactly. Neither route filters voucher status. The
+optional catalogs add annex, cost-center, and area labels; missing labels leave
+the raw code visible. The recovered SQL join returns empty for missing Table
+05/26 labels, so that fallback differs. The portable journal's `date` substitutes
+for `DFECCOM2`; SQL date mapping,
+collation/order, populated result comparison, and exact layout remain
+unverified.
 
 ## Emit the CTBALC14 document drill-down
 
