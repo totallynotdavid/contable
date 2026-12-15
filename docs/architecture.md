@@ -1844,13 +1844,13 @@ name. The adjustment calculation, net rubric formula, exact account selection,
 and legacy layout remain unverified; the
 workflow and CSV contract are in
 [workflows](workflows.md#emit-the-historical-and-adjusted-profit-and-loss-report).
-[ctgyp03.rs](../src/contabilidad/ctgyp03.rs) validates the selected final
-month, selects the CTGYP03 Function or Nature account assignments, and emits
-monthly debit/credit columns for the inclusive month range. Its
-[Typst report](../reports/ctgyp03.typ) groups months for the 80-column form and
-shows the selected range together for 132 columns. Its account assignments
-come from active chart rows. The report accepts the short or extended company
-name.
+[ctgyp07.rs](../src/contabilidad/ctgyp07.rs) implements the recovered CTGYP07
+menu entry. It validates the selected month range, selects Function or Nature
+account assignments, and emits monthly debit/credit columns. Its
+[Typst report](../reports/ctgyp07.typ) groups months for the 80-column form and
+shows the selected range together for 132 columns. Account assignments come
+from active chart rows. The report accepts the short or extended company name.
+The `ctgyp03` command and report path remain compatibility aliases.
 The
 [month/acumulado](../reports/ganancias-perdidas-mes-acumulado.typ) and
 [analysis](../reports/ganancias-perdidas-analisis.typ) entrypoints use the
@@ -1888,7 +1888,7 @@ end, `DVANEXO` eligibility, grouping, analysis formulas, and spreadsheet layout
 remain unverified in the [Typst report](../reports/ctgyp15b.typ).
 Optional cost-center and document-type catalogs let consolidation validation
 check journal references when the source rows require them.
-The CTGYP03 workflow and CSV contract are in
+The CTGYP07 workflow and CSV contract are in
 [workflows](workflows.md#compare-profit-and-loss-by-month).
 [documentos-pendientes.typ](../reports/documentos-pendientes.typ),
 [saldo-anexo.typ](../reports/saldo-anexo.typ), and

@@ -254,7 +254,7 @@ combined gross debit and credit totals for activities P, V, and F.
 Table 10 format `1101`. `2101G` reads selected-period movements from Table 11
 function-format `1625` accounts of type `G`; `mes` uses the selected month and
 `acumulado` uses January through that month. The REI calculation excludes the
-January 1 opening-subjournal row, matching the CTGYP03 function-report path.
+January 1 opening-subjournal row, matching the CTGYP07 function-report path.
 The report keeps debit and credit separate. Net-cash signs, the recovered
 `2201G` alias, and the specific CONASEV/3.18 layouts remain unverified. The
 Typst output marks these limits and does not claim full legacy calculation or
@@ -8423,16 +8423,19 @@ separate and does not claim legacy arithmetic or presentation parity.
 ## Compare profit and loss by month
 
 ```sh
-contable ctgyp03 periods.csv states.csv journal.csv accounts.csv rates.csv \
-  formats.csv 2024-01 2024-12 MN funcion 80 > ctgyp03.csv
-typst compile --root / --input data=/path/to/ctgyp03.csv \
+contable ctgyp07 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-01 2024-12 MN funcion 80 > ctgyp07.csv
+typst compile --root / --input data=/path/to/ctgyp07.csv \
   --input from=2024-01 --input to=2024-12 --input currency=MN \
   --input statement=funcion --input form=80 \
   --input company="Contable S.A.C." \
   --input company_extended="Contable Sociedad Anónima Cerrada" \
   --input use_extended_company=S \
-  reports/ctgyp03.typ ctgyp03.pdf
+  reports/ctgyp07.typ ctgyp07.pdf
 ```
+
+The previous `ctgyp03` command and `reports/ctgyp03.typ` path remain
+compatibility aliases for this workflow.
 
 Example CSV for a two-month selection:
 
