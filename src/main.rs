@@ -12023,6 +12023,8 @@ fn main() {
         )
     } else if args.len() >= 4 && args[1] == "ctbals02" {
         contabilidad::ctbals02::run(&args[2..], io::stdout().lock())
+    } else if args.len() >= 3 && args[1] == "ctbals03" {
+        contabilidad::ctbals03::run(&args[2..], io::stdout().lock())
     } else if args.len() == 14 && args[1] == "plan-cuentas-sunat" && args[2] == "pendientes" {
         contabilidad::plan_cuentas_sunat::previo::pendientes(
             Path::new(&args[3]),
@@ -14276,6 +14278,9 @@ fn main() {
         eprintln!("       {PLAN_CUENTAS_SUNAT_ASSIGN_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_LIST_ASSIGNMENTS_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_DELETE_ASSIGNMENT_USAGE}");
+        eprintln!(
+            "       contable ctbals03 inicializar | asignar COMPANY_ACCOUNTS SUNAT_ACCOUNTS ASSIGNMENTS COMPANY_CODE SUNAT_CODE | listar COMPANY_ACCOUNTS SUNAT_ACCOUNTS ASSIGNMENTS | eliminar ASSIGNMENTS COMPANY_CODE"
+        );
         eprintln!("       {PLAN_CUENTAS_SUNAT_PENDING_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_PREVIEW_USAGE}");
         eprintln!(
