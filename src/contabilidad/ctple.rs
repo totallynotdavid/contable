@@ -34,6 +34,10 @@ impl FormatoDiario {
             Self::Formato51 | Self::Formato52 => None,
         }
     }
+
+    fn supports_structured_cuo(self) -> bool {
+        matches!(self, Self::Formato51 | Self::Formato52)
+    }
 }
 
 #[derive(Clone)]
@@ -43,6 +47,7 @@ pub(crate) struct VoucherReference {
     sales_reference: String,
     purchase_reference: String,
     consignment_reference: String,
+    structured_cuo: Option<String>,
 }
 
 struct Movement {
@@ -161,6 +166,19 @@ pub(crate) fn emitir_formato(
             reference.consignment_reference.clone(),
             "1".to_owned(),
         ];
+        let mut fields = fields.to_vec();
+        if let Some(structured_cuo) = &reference.structured_cuo {
+            if !formato.supports_structured_cuo() {
+                if !structured_cuo.is_empty() {
+                    return Err(
+                        "structured_cuo is supported only for PLE formats 5.1 and 5.2".into(),
+                    );
+                }
+            } else {
+                fields.extend((0..6).map(|_| String::new()));
+                fields.push(structured_cuo.clone());
+            }
+        }
         for (index, field) in fields.iter().enumerate() {
             validate_text(field, "PLE field")?;
             if matches!(index, 1 | 2 | 6 | 9 | 10 | 11) {
@@ -269,6 +287,14 @@ pub(crate) fn load_voucher_references(
     let sales_reference = column(&headers, "sales_reference")?;
     let purchase_reference = column(&headers, "purchase_reference")?;
     let consignment_reference = column(&headers, "consignment_reference")?;
+    let structured_cuo_count = headers
+        .iter()
+        .filter(|header| *header == "structured_cuo")
+        .count();
+    if structured_cuo_count > 1 {
+        return Err("voucher mapping has duplicate structured_cuo columns".into());
+    }
+    let structured_cuo = headers.iter().position(|header| header == "structured_cuo");
     let mut references = BTreeMap::new();
     let mut cuos = HashSet::new();
     for (index, row) in reader.records().enumerate() {
@@ -305,6 +331,8 @@ pub(crate) fn load_voucher_references(
             sales_reference: row[sales_reference].to_owned(),
             purchase_reference: row[purchase_reference].to_owned(),
             consignment_reference: row[consignment_reference].to_owned(),
+            structured_cuo: structured_cuo
+                .map(|column| row.get(column).unwrap_or_default().to_owned()),
         };
         for value in [
             &reference.sales_reference,
@@ -317,6 +345,15 @@ pub(crate) fn load_voucher_references(
                 )
                 .into());
             }
+        }
+        if let Some(value) = &reference.structured_cuo {
+            if value.len() > 27 || !value.is_ascii() {
+                return Err(format!(
+                    "voucher mapping row {row_number} has an invalid structured_cuo"
+                )
+                .into());
+            }
+            validate_text(value, "structured_cuo")?;
         }
         if references.insert(key, reference).is_some() {
             return Err(format!("duplicate voucher mapping row {row_number}").into());

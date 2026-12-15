@@ -10713,8 +10713,8 @@ its path. For the sample arguments, the output is:
 Create a voucher mapping file with one CUO and entry number per voucher:
 
 ```csv
-subjournal,voucher,cuo,entry_number,sales_reference,purchase_reference,consignment_reference
-01,000001,202503-01,M001,,,
+subjournal,voucher,cuo,entry_number,sales_reference,purchase_reference,consignment_reference,structured_cuo
+01,000001,202503-01,M001,,,,
 ```
 The command refuses to overwrite an existing file. `accounts.csv` uses the
 normalized `code,name,type` chart. The chart code is the two-digit Table 17
@@ -10723,6 +10723,12 @@ value. The RUC has eleven digits.
 The mapping CSV requires `subjournal`, `voucher`, `cuo`, and `entry_number`.
 CUO values must be unique. The entry number starts with `A`, `M`, or `C` and
 has up to ten characters. The three book-reference columns may be empty. The
+optional `structured_cuo` column supplies SUNAT field 20 for formats 5.1 and
+5.2. It accepts up to 27 characters, such as a CAR copied from RVIE or another
+structured reference. Contable writes fields 14–19 as empty values when the
+column is present. It does not derive the CAR. Omit the column to keep the
+historical 13-field output. Format 6.1 rejects nonempty `structured_cuo` values.
+The field follows [SUNAT Resolution 112-2021][sunat-ple-car]. The
 command checks the selected month is closed, verifies finalized voucher hashes
 and balances, and requires every emitted voucher to have a mapping. `principal`
 uses the voucher description when the state CSV has one; `movimientos` uses the
@@ -10732,15 +10738,19 @@ account lines within each voucher and nets debit against credit because format
 account and does not allow both amount fields to be nonzero. Different line
 memos on repeated account rows cause an error.
 
-The output has thirteen fields separated by `|` and follows the 2014 SUNAT
-format 5.1 structure named by the supplied manual for PLE 4.0 and 5.0. It uses
-the selected `MN` or `US` amount and corresponding filename currency flag.
-Current-schema parity, character encoding, and legacy identifier mapping remain
-unverified. The file uses UTF-8 without a BOM; PLE
-encoding acceptance is unverified. The [SUNAT format specification]
-[sunat-ple-2014] defines the record separators, fields, and filename structure.
+Without `structured_cuo`, the output has thirteen fields separated by `|` and
+follows the 2014 SUNAT format 5.1 structure named by the supplied manual for
+PLE 4.0 and 5.0. When the map has that column, the output has 20 fields, with
+fields 14–19 empty and its value in field 20. The exporter accepts field 20
+from the mapping but does not build a CAR or other structured reference. It
+uses the selected `MN` or `US` amount and corresponding filename currency flag.
+Other current-schema fields, character encoding, and legacy identifier mapping
+remain unverified. The file uses UTF-8 without a BOM; PLE encoding acceptance
+is unverified. The [SUNAT format specification][sunat-ple-2014] defines the
+historical record separators, fields, and filename structure.
 
 [sunat-ple-2014]: <https://www.sunat.gob.pe/legislacion/superin/2014/anexo-121-2014.pdf>
+[sunat-ple-car]: <https://www.sunat.gob.pe/legislacion/superin/2021/112-2021.pdf>
 
 ## Generate the PLE format 5.2 Diario Simplificado file
 
@@ -10759,11 +10769,11 @@ prints its path. With the sample arguments, the name is:
 ./ple/LE2012345678920250300050200001111.TXT
 ```
 
-The command uses the same thirteen-field Diario record structure, selected
-currency, chart code, glosa, voucher references, and validation rules as
-format 5.1. Its file name identifies book 050200. The 5.2 implementation uses
-the 2014 SUNAT schema; current-schema acceptance and legacy identifier mapping
-remain unverified.
+The command uses the same Diario record structure, selected currency, chart
+code, glosa, voucher references, and validation rules as format 5.1. When the
+voucher map contains `structured_cuo`, the report includes field 20 and emits
+20 fields per row. Its file name identifies book 050200. Remaining current
+schema fields and legacy identifier mapping remain unverified.
 
 ## Generate the PLE format 6.1 Libro Mayor file
 

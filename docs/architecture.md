@@ -2567,9 +2567,12 @@ The shared writer checks finalized voucher hashes and balances and requires a
 separate voucher map for CUO, entry-number, and cross-book references. It
 aggregates repeated account lines within each 5.1/5.2 voucher and nets the
 debit and credit sides; 6.1 preserves journal detail rows and supports the
-manual's optional order-account selection. The 2014 SUNAT schemas are used;
-current-schema acceptance, legacy identifier mapping, prior-period 6.1 states,
-and exact output parity remain open.
+manual's optional order-account selection. The voucher map may provide the
+optional SUNAT structured CUO value for field 20 in 5.1/5.2; it accepts a CAR
+or other structured reference without deriving it. The historical 2014 record
+shape remains the default when that column is absent. Other current-schema
+fields, legacy identifier mapping, prior-period 6.1 states, and exact output
+parity remain open.
 
 [ctlibr61.rs](../src/contabilidad/ctlibr61.rs) emits cumulative monthly ledger
 movements through the latest processed month for a currency and inclusive
