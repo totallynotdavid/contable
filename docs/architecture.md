@@ -951,14 +951,16 @@ a DDMMYY century map, preserves SQL's stored MN/US amounts and source
 conversion fields plus per-line `DCODMON`, and passes each voucher through the
 shared registrar. `--subjournal` limits the batch to one exact subjournal and
 its detail rows. `previsualizar` emits the same normalized batch as CSV before
-catalog validation or writes. Its optional CAN path maps the seven base annex
-fields and the CAN person/contact fields with native mappings, preserves source
-values as `legacy_*`, merges missing `(type,code)` keys into the current annex
-CSV, and passes that merged data to validation and
-finalization before writing it in the same output batch as journal and state. It
-preserves all 15 SQL detail columns without a native accounting mapping in
-`legacy_*` fields. Duplicate-key updates, legacy conversion behavior, `CTOTAL`
-comparison, and populated-result parity remain open.
+catalog validation or writes. [ctmovi40.typ](../reports/ctmovi40.typ) formats
+that preview as a Typst voucher report with a visible partial-parity notice. Its
+optional CAN path maps the seven base annex fields and the CAN person/contact
+fields with native mappings, preserves source values as `legacy_*`, merges
+missing `(type,code)` keys into the current annex CSV, and passes that merged
+data to validation and finalization before writing it in the same output batch
+as journal and state. It preserves the 15 SQL detail columns without native
+accounting mappings in `legacy_*` fields. Duplicate-key updates, legacy
+conversion behavior, `CTOTAL` comparison, and populated-result parity remain
+open.
 [ctmovi54.rs](../src/contabilidad/ctmovi54.rs) replaces the SQL FAQ's Excel
 cash-purchase loader with a 42-column CSV template. It maps voucher rows through
 the shared registrar, verifies included supplier codes against type-P annexes,
