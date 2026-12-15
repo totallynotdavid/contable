@@ -56,7 +56,7 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea y circular tienen vistas estáticas; combinación muestra ambas vistas. Área, paso y XY conservan la selección y muestran sus datos en tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
+#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área y paso 2D tienen vistas estáticas; combinación muestra las vistas de línea y barra. XY conserva la selección y muestra sus datos en tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
@@ -118,6 +118,57 @@
     ]
   }
 }
+#let area-chart(rows) = {
+  let values = rows.map(row => float(row.at(17)))
+  let maximum = calc.max(..values.map(value => calc.abs(value)))
+  if maximum == 0.0 {
+    text[Sin valores en este periodo.]
+  } else {
+    let x-step = 90% / calc.max(rows.len() - 1, 1)
+    let points = rows.enumerate().map(((index, row)) => {
+      let amount = float(row.at(17))
+      (5% + index * x-step, 50% - amount / maximum * 40%)
+    })
+    let last-x = 5% + calc.max(rows.len() - 1, 0) * x-step
+    box(width: 100%, height: 6cm)[
+      #polygon(
+        fill: rgb("#94d2bd"),
+        stroke: rgb("#0a9396"),
+        (5%, 50%),
+        ..points,
+        (last-x, 50%),
+      )
+      #line(start: (4%, 50%), end: (97%, 50%), stroke: 0.6pt + gray)
+    ]
+  }
+}
+#let step-chart(rows) = {
+  let values = rows.map(row => float(row.at(17)))
+  let maximum = calc.max(..values.map(value => calc.abs(value)))
+  if maximum == 0.0 {
+    text[Sin valores en este periodo.]
+  } else {
+    let x-step = 90% / calc.max(rows.len() - 1, 1)
+    let points = rows.enumerate().map(((index, row)) => {
+      let amount = float(row.at(17))
+      (5% + index * x-step, 50% - amount / maximum * 40%)
+    })
+    box(width: 100%, height: 6cm)[
+      #line(start: (4%, 50%), end: (97%, 50%), stroke: 0.6pt + gray)
+      #if points.len() == 1 {
+        line(start: (5%, 50%), end: points.first(), stroke: 1.2pt + rgb("#005f73"))
+      } else {
+        for index in range(points.len() - 1) {
+          let current = points.at(index)
+          let next = points.at(index + 1)
+          let corner = (next.at(0), current.at(1))
+          line(start: current, end: corner, stroke: 1.2pt + rgb("#005f73"))
+          line(start: corner, end: next, stroke: 1.2pt + rgb("#005f73"))
+        }
+      }
+    ]
+  }
+}
 #let pie-slice(values, index, total) = {
   let start = values.slice(0, index).map(calc.abs).sum(default: 0.0) / total * 360deg
   let end = start + calc.abs(values.at(index)) / total * 360deg
@@ -172,6 +223,20 @@
     let selected = point-rows.filter(row => row.at(14) == item.at(14))
     if criteria.at(8) == "bar-3d" {
       oblique-bars(selected)
+      table(
+        columns: (1.1fr, 0.9fr),
+        align: (left, right),
+        stroke: none,
+        inset: (x: 3pt, y: 2.5pt),
+        table.header([#criteria.at(11)], [#criteria.at(12)]),
+        ..selected.map(row => (row.at(13), row.at(17))).flatten(),
+      )
+    } else if criteria.at(8) == "area-2d" or criteria.at(8) == "step-2d" {
+      if criteria.at(8) == "area-2d" {
+        area-chart(selected)
+      } else {
+        step-chart(selected)
+      }
       table(
         columns: (1.1fr, 0.9fr),
         align: (left, right),
