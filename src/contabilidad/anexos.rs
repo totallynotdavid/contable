@@ -35,6 +35,24 @@ const CONTACT_HEADERS: [&str; 6] = [
     "country",
     "postal_code",
 ];
+const PROVIDER_PROFILE_HEADERS: [&str; 16] = [
+    "provider_sex",
+    "provider_birth_date",
+    "nationality",
+    "provider_email",
+    "provider_essalud_vida",
+    "provider_domicile_code",
+    "provider_road_type",
+    "provider_road_name",
+    "provider_road_number",
+    "provider_interior",
+    "provider_zone_type",
+    "provider_zone_name",
+    "provider_reference",
+    "provider_ubigeo",
+    "provider_situation",
+    "provider_double_tax_treaty",
+];
 const PENSION_PROFILE_HEADERS: [&str; 5] = [
     "provider_birth_date",
     "pension_system",
@@ -76,6 +94,22 @@ const CAO_CONTACT_FIELDS: [(&str, &str); 6] = [
     ("department", "ADEPART"),
     ("country", "APAIS"),
     ("postal_code", "AZONPOS"),
+];
+const CAO_PROVIDER_FIELDS: [(&str, &str); 14] = [
+    ("provider_sex", "ASEXO"),
+    ("provider_email", "AEMAIL"),
+    ("provider_essalud_vida", "AESSAL"),
+    ("provider_domicile_code", "ADOMIC"),
+    ("provider_road_type", "ATIPVIA"),
+    ("provider_road_name", "ANVVIA"),
+    ("provider_road_number", "ANUMER"),
+    ("provider_interior", "AINTER"),
+    ("provider_zone_type", "ATZONA"),
+    ("provider_zone_name", "ANZONA"),
+    ("provider_reference", "AREFER"),
+    ("provider_ubigeo", "AUBIGU"),
+    ("provider_situation", "ASITUA"),
+    ("provider_double_tax_treaty", "ATICONV"),
 ];
 
 #[derive(Clone)]
@@ -580,6 +614,9 @@ fn parse(data: &[u8]) -> Result<AnnexTable, Box<dyn Error>> {
             && !PERSON_HEADERS.contains(&header.as_str())
             && !CONTACT_HEADERS.contains(&header.as_str())
             && !PENSION_PROFILE_HEADERS.contains(&header.as_str())
+            && !CAO_PROVIDER_FIELDS
+                .iter()
+                .any(|(field, _)| *field == header.as_str())
     }) {
         return Err("extra annex columns must use legacy_ or a recognized profile field".into());
     }
@@ -772,6 +809,15 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
                 String::new(),
                 AFFILIATION_PROFILE_HEADERS.len(),
             ))
+            .chain(CAO_PROVIDER_FIELDS.iter().map(|(_, source)| {
+                headers
+                    .iter()
+                    .position(|header| header == *source)
+                    .and_then(|index| row.get(index))
+                    .unwrap_or_default()
+                    .trim_end()
+                    .to_owned()
+            }))
             .collect();
         if records.insert(key.clone(), values).is_some() {
             return Err(format!(
@@ -939,6 +985,11 @@ pub fn importar(
                 .map(|header| (*header).to_owned()),
         );
     }
+    legacy_headers.extend(
+        CAO_PROVIDER_FIELDS
+            .iter()
+            .map(|(header, _)| (*header).to_owned()),
+    );
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -976,11 +1027,17 @@ pub fn importar(
                 .unwrap_or_else(|| {
                     vec![
                         String::new();
-                        PERSON_HEADERS.len() + CONTACT_HEADERS.len() + PENSION_PROFILE_HEADERS.len()
+                        PERSON_HEADERS.len()
+                            + CONTACT_HEADERS.len()
+                            + PENSION_PROFILE_HEADERS.len()
+                            + CAO_PROVIDER_FIELDS.len()
                     ]
                 })
         } else {
-            vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()]
+            vec![
+                String::new();
+                PERSON_HEADERS.len() + CONTACT_HEADERS.len() + CAO_PROVIDER_FIELDS.len()
+            ]
         };
         if let Some(pension_profiles) = &pension_profiles
             && let Some(profile_row) = pension_profiles.records.get(&key)
@@ -1060,6 +1117,11 @@ pub(crate) fn importar_sql_can(data: &[u8], types_data: &[u8]) -> Result<Vec<u8>
         .collect::<Vec<_>>();
     legacy_headers.extend(PERSON_HEADERS.iter().map(|header| (*header).to_owned()));
     legacy_headers.extend(CONTACT_HEADERS.iter().map(|header| (*header).to_owned()));
+    legacy_headers.extend(
+        CAO_PROVIDER_FIELDS
+            .iter()
+            .map(|(header, _)| (*header).to_owned()),
+    );
 
     let mut records = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
@@ -1094,7 +1156,11 @@ pub(crate) fn importar_sql_can(data: &[u8], types_data: &[u8]) -> Result<Vec<u8>
                 value.to_owned()
             });
         }
-        let mut profile = vec![String::new(); PERSON_HEADERS.len() + CONTACT_HEADERS.len()];
+        let mut profile =
+            vec![
+                String::new();
+                PERSON_HEADERS.len() + CONTACT_HEADERS.len() + CAO_PROVIDER_FIELDS.len()
+            ];
         for (native_field, source_field) in CAO_PERSON_FIELDS {
             if columns.contains_key(source_field)
                 && let Some(index) = PERSON_HEADERS
@@ -1111,6 +1177,15 @@ pub(crate) fn importar_sql_can(data: &[u8], types_data: &[u8]) -> Result<Vec<u8>
                     .position(|field| *field == native_field)
             {
                 profile[PERSON_HEADERS.len() + index] = get(source_field)?;
+            }
+        }
+        for (native_field, source_field) in CAO_PROVIDER_FIELDS {
+            if columns.contains_key(source_field)
+                && let Some(index) = CAO_PROVIDER_FIELDS
+                    .iter()
+                    .position(|(field, _)| *field == native_field)
+            {
+                profile[PERSON_HEADERS.len() + CONTACT_HEADERS.len() + index] = get(source_field)?;
             }
         }
         legacy.extend(profile);
@@ -1336,6 +1411,7 @@ fn profile_field<'a>(table: &'a AnnexTable, annex: &'a Annex, field: &str) -> &'
     let legacy = CAO_PERSON_FIELDS
         .iter()
         .chain(CAO_CONTACT_FIELDS.iter())
+        .chain(CAO_PROVIDER_FIELDS.iter())
         .chain(LEGACY_CAO_PENSION_FIELDS.iter())
         .find(|(native, _)| *native == field)
         .map(|(_, source)| format!("legacy_cao_{}", source.to_ascii_lowercase()))
@@ -1500,6 +1576,81 @@ pub fn listar_contacto(path: &Path, mut out: impl Write) -> Result<(), Box<dyn E
     }
     writer.flush()?;
     Ok(())
+}
+
+pub fn listar_prestadores(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let table = read(path)?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["type", "code"].into_iter().chain(PROVIDER_PROFILE_HEADERS))?;
+    for annex in table.records.values() {
+        let birth_date = normalize_dbf_date(profile_field(&table, annex, "provider_birth_date"))?;
+        let row = [annex.kind.as_str(), annex.code.as_str()]
+            .into_iter()
+            .chain(PROVIDER_PROFILE_HEADERS.iter().map(|header| {
+                if *header == "provider_birth_date" {
+                    birth_date.as_str()
+                } else {
+                    profile_field(&table, annex, header)
+                }
+            }));
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn modificar_prestador(
+    path: &Path,
+    kind: &str,
+    code: &str,
+    fields: &[String; 16],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let values: [String; 16] = std::array::from_fn(|index| optional(&fields[index]));
+    let limits = [6, 10, 4, 60, 2, 2, 2, 20, 4, 4, 2, 20, 40, 6, 2, 2];
+    for (index, (header, value)) in PROVIDER_PROFILE_HEADERS.iter().zip(&values).enumerate() {
+        if index == 1 {
+            if !value.is_empty() && !super::comprobantes::valid_date(value) {
+                return Err("provider birth date must be a valid YYYY-MM-DD date".into());
+            }
+        } else {
+            validate_text(value, header, limits[index], false)?;
+        }
+    }
+    if kind == "H"
+        && [0, 1, 2, 4, 14]
+            .iter()
+            .any(|index| values[*index].trim().is_empty())
+    {
+        return Err(
+            "service providers require sex, birth date, nationality, EsSalud Vida, and situation"
+                .into(),
+        );
+    }
+
+    let mut table = read(path)?;
+    let key = (kind.to_owned(), code.to_owned());
+    if !table.records.contains_key(&key) {
+        return Err(format!("unknown annex {kind}/{code}").into());
+    }
+    ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
+    ensure_profile_columns(&mut table, &LEGACY_CAO_PENSION_FIELDS)?;
+    ensure_profile_columns(&mut table, &CAO_PROVIDER_FIELDS)?;
+    let positions: Vec<_> = PROVIDER_PROFILE_HEADERS
+        .iter()
+        .map(|header| {
+            table
+                .legacy_headers
+                .iter()
+                .position(|candidate| candidate == header)
+                .ok_or_else(|| format!("missing provider field {header}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let annex = table.records.get_mut(&key).ok_or("annex not found")?;
+    for (position, value) in positions.into_iter().zip(values) {
+        annex.legacy[position] = value;
+    }
+    write(table, out)
 }
 
 pub fn modificar_contacto(
