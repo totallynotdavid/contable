@@ -541,8 +541,10 @@ The chart selector accepts the recovered `bar-3d`, `bar-2d`, `line-3d`,
 `combination-2d`, `pie-2d`, and `xy-2d` choices. The `line`, `bar`, and `pie`
 values remain aliases. The Typst workpaper renders static sparkline, relative
 bar, oblique 3D bar, and circular views for line, bar, and pie selections. The
-combination view shows both the sparkline and relative bars. Area, step, and XY
-selections preserve their type and emit the selected data as a table. The
+combination view shows both the sparkline and relative bars. `area-2d` draws a
+filled area and `step-2d` draws horizontal and vertical steps; both include the
+period/value table. The remaining area, step, and XY selections preserve their
+type and emit the selected data as a table. The
 circular view uses absolute values for slice proportions and keeps the signed
 amount in its legend. Three-dimensional line, area, step, and combination views
 still lack perspective; interactive simulation is unavailable. Account signs,
