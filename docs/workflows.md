@@ -6761,6 +6761,42 @@ columns that do not map to Contable fields remain open. The line's `DCODMON` is
 retained in `legacy_dcodmon` because the native journal stores monetary amounts
 by currency instead of carrying a line-currency code. This is partial coverage.
 
+Replace the SQL FAQ's Excel cash-purchase sheet with a UTF-8 CSV using CTMOVI54:
+
+```sh
+contable ctmovi54 plantilla > cash-purchases.csv
+contable ctmovi54 validar cash-purchases.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv keep - rates.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv -
+contable ctmovi54 importar cash-purchases.csv periods.csv states.csv journal.csv \
+  accounts.csv subjournals.csv keep - rates.csv journal-new.csv states-new.csv \
+  - centers.csv annexes.csv document-types.csv areas.csv general-tables.csv -
+```
+
+The template has the 42 worksheet data columns B–AQ; the worksheet's column A
+contains descriptions and is not data. Repeat the first nine voucher-header
+values on every detail row, and keep each voucher's rows contiguous. `keep`
+retains the entered voucher number and checks it against existing keys. `auto`
+uses the entered number only as a grouping control and generates the saved
+number; give the commands a numbering CSV input or `-`, and give `importar` a
+new numbering output path.
+
+Dates use `DD/MM/YYYY`. The account, subjournal, period, currency, cost-center,
+annex, document, area, and general-table fields pass through the shared voucher
+validator. For rows included in the purchase register, the supplier code must
+exist as a type-P annex. Rows marked `S` in `Excluir del Registro de Compras`
+must leave the supplier code blank. Column `Columna Registro Compras` accepts
+1 or 2 and both source choices are retained in detail metadata. For converted
+rows, the selected currency amount is the taxable amount plus the untaxed
+amount; `buy` or `sell` supplies the shared rate selection for F conversion.
+For nonconverted rows, the importer carries the MN and US taxable amounts and
+adds the untaxed amount to the selected currency. The three source amount
+columns remain in metadata. The FAQ does not describe these amount formulas or
+the meaning of `Tipo Cambio para F`; those values and calculations remain
+unverified. The CLI preserves that F field without interpreting it and imports
+all vouchers as pending because the FAQ does not specify finalization behavior.
+The exact SQL import result and legacy Excel output have not been compared.
+
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
 

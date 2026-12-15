@@ -7536,6 +7536,7 @@ const CTMOVI35_USAGE: &str = "contable ctmovi35 carga-csv plantilla | validar PE
 const CTMOVI49_USAGE: &str = "contable ctmovi49 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY";
 const CTMOVI32_USAGE: &str = "contable ctmovi32 validar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-] | importar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-]";
 const CTMOVI40_USAGE: &str = "contable ctmovi40 validar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--anexos CAN.csv ANNEX_TYPES.csv] | importar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--anexos CAN.csv ANNEX_TYPES.csv ANNEXES_OUT.csv]";
+const CTMOVI54_USAGE: &str = "contable ctmovi54 plantilla | validar INPUT.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS keep|auto NUMBERING|- RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv buy|sell|- | importar INPUT.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS keep|auto NUMBERING|- RATES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv buy|sell|-";
 const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
@@ -8974,6 +8975,81 @@ fn cargar_comprobantes_sql(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
     )
 }
 
+fn cargar_comprobantes_ctmovi54(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::comprobantes::carga_csv::{Numbering, Outputs, Sources};
+
+    let import = args[2] == "importar";
+    let (rate_index, general_tables_index) = if import { (20, 19) } else { (17, 16) };
+    let mode = args[9]
+        .to_str()
+        .ok_or("numbering mode must be keep or auto")?;
+    let numbering = match mode {
+        "keep" => {
+            if args[10] != "-" {
+                return Err("keep numbering uses - instead of a numbering input".into());
+            }
+            Numbering::Preserve
+        }
+        "auto" => Numbering::Generate,
+        _ => return Err("numbering mode must be keep or auto".into()),
+    };
+    let rate_selection = match args[rate_index].to_str() {
+        Some("-") => None,
+        Some(selection @ ("buy" | "sell")) => Some(selection),
+        _ => return Err("F conversion rate selection must be buy, sell, or -".into()),
+    };
+    let sources = Sources {
+        periods: Path::new(&args[4]),
+        states: Path::new(&args[5]),
+        journal: Path::new(&args[6]),
+        input: Path::new(&args[3]),
+        accounts: Path::new(&args[7]),
+        subjournals: Path::new(&args[8]),
+        numbering: if numbering == Numbering::Generate {
+            optional_path(args, 10)
+        } else {
+            None
+        },
+        rates: optional_path(args, 11),
+        cost_centers: optional_path(args, if import { 15 } else { 12 }),
+        annexes: optional_path(args, if import { 16 } else { 13 }),
+        document_types: optional_path(args, if import { 17 } else { 14 }),
+        areas: optional_path(args, if import { 18 } else { 15 }),
+        general_tables: Path::new(&args[general_tables_index]),
+        bank_accounts: None,
+        bank_subjournals: None,
+    };
+    let input_path = Path::new(&args[3]);
+    if !import {
+        return contabilidad::ctmovi54::validar(
+            input_path,
+            numbering,
+            rate_selection,
+            sources,
+            io::stdout().lock(),
+        );
+    }
+    let numbering_output = optional_path(args, 14);
+    if numbering == Numbering::Preserve && numbering_output.is_some() {
+        return Err("keep numbering uses - instead of a numbering output".into());
+    }
+    let outputs = Outputs {
+        journal: Path::new(&args[12]),
+        states: Path::new(&args[13]),
+        numbering: numbering_output,
+    };
+    contabilidad::ctmovi54::importar(
+        input_path,
+        numbering,
+        rate_selection,
+        sources,
+        outputs,
+        io::stdout().lock(),
+    )
+}
+
 fn transferir_comprobantes_csv(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -9644,6 +9720,12 @@ fn main() {
         cargar_comprobantes_sql(&args)
     } else if matches!(args.len(), 19 | 23) && args[1] == "ctmovi40" && args[2] == "importar" {
         cargar_comprobantes_sql(&args)
+    } else if args.len() == 3 && args[1] == "ctmovi54" && args[2] == "plantilla" {
+        contabilidad::ctmovi54::plantilla(io::stdout().lock())
+    } else if args.len() == 18 && args[1] == "ctmovi54" && args[2] == "validar" {
+        cargar_comprobantes_ctmovi54(&args)
+    } else if args.len() == 21 && args[1] == "ctmovi54" && args[2] == "importar" {
+        cargar_comprobantes_ctmovi54(&args)
     } else if args.len() == 9
         && args[1] == "comprobantes"
         && args[2] == "transferir-csv"
@@ -13431,6 +13513,7 @@ fn main() {
         eprintln!("       {CTMOVI35_USAGE}");
         eprintln!("       {CTMOVI32_USAGE}");
         eprintln!("       {CTMOVI40_USAGE}");
+        eprintln!("       {CTMOVI54_USAGE}");
         eprintln!("       {COMPROBANTES_TRANSFERIR_CSV_USAGE}");
         eprintln!("       {COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
@@ -13452,6 +13535,7 @@ fn main() {
         eprintln!("       {CTMOVI31_USAGE}");
         eprintln!("       {CTMOVI32_USAGE}");
         eprintln!("       {CTMOVI40_USAGE}");
+        eprintln!("       {CTMOVI54_USAGE}");
         eprintln!("       {CTMOVI36_USAGE}");
         eprintln!("       {CTMOVF09_USAGE}");
         eprintln!("       {CTMOVI43_USAGE}");
