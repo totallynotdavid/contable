@@ -51,9 +51,10 @@ The normalized catalog omits `XMNIMP`, `XMNIMP2`, and `XDATE`; SQL storage and
 comparison with populated SQL results remain open.
 
 The SQL menu's `CTCAMB03` report selects the shared rates for a requested date,
-then emits a Typst PDF. Manual §4.4.2, p.67, documents a date-specific report
-with print, screen, and save-as destinations. Exact SQL output columns, ordering,
-and printed layout remain unverified.
+and can filter by the recovered currency selector before it emits a Typst PDF.
+Manual §4.4.2, p.67, documents a date-specific report with print, screen, and
+save-as destinations. Omitted currency returns all matching rates. Exact SQL
+selection, output columns, ordering, and printed layout remain unverified.
 
 The SQL menu's `CTCHEQ07` route exposes CSV bank-account maintenance from §4.8
 and an explicit command to synchronize active bank codes, descriptions, and

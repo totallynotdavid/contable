@@ -38,5 +38,5 @@
 )
 #v(8pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Paridad parcial.* La selección se filtra por fecha. No se ha comparado el orden ni la presentación impresa con CONCAR.
+  *Paridad parcial.* La selección usa fecha y, si se indicó, moneda. No se ha comparado el orden ni la presentación impresa con CONCAR.
 ]

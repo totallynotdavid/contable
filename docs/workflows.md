@@ -9675,19 +9675,24 @@ CSV does not retain `XMNIMP`, `XMNIMP2`, or `XDATE`; keep the raw export for
 those fields. The SQL menu's CTCAMB01 path also supports the same create,
 add, modify, delete, lookup, and date report commands as `tipo-cambio`.
 
-Emit the CTCAMB03 report for one date as CSV and PDF:
+Emit the CTCAMB03 report for one date as CSV and PDF. Add a currency code to
+filter the report to that currency:
 
 ```sh
 contable ctcamb03 rates.csv 2024-02-29 > rates-on-date.csv
+contable ctcamb03 rates.csv 2024-02-29 US > rates-us-on-date.csv
 typst compile --root . --input data=rates-on-date.csv \
   reports/ctcamb03.typ rates-on-date.pdf
+typst compile --root . --input data=rates-us-on-date.csv \
+  reports/ctcamb03.typ rates-us-on-date.pdf
 ```
 
-The command selects the rates for the exact date and sorts them by currency.
-The Typst report shows currency and buy/sell rates. The manual describes a
-date-specific report with print, screen, and save-as destinations (§4.4.2,
-p.67). The PDF replaces those destinations; exact columns, sort order, and
-printed layout remain unverified.
+The command selects rates for the exact date and sorts them by currency. The
+recovered form also has a currency selector. If `CURRENCY` is omitted, the
+command returns all currencies. The Typst report shows currency and buy/sell
+rates. The manual describes a date-specific report with print, screen, and
+save-as destinations (§4.4.2, p.67). The PDF replaces those destinations;
+exact columns, SQL selection, sort order, and printed layout remain unverified.
 
 `crear` writes the empty catalog header. Rates are positive decimals with up
 to seven fractional digits. Each date and currency pair is unique. The commands
@@ -9699,8 +9704,8 @@ month-end close, and consolidation checks for it before recording period state.
 `resolver` emits the rate selected by Table 17: `M` selects `buy`, `V` selects
 `sell`, `F` selects `buy` or `sell` for the supplied rate date, and `C` reports
 the supplied special rate. It selects a rate only; voucher amounts are not
-converted. `emitir` prints each rate for
-the requested date in currency order. It fails when the date has no rates.
+converted. `emitir` prints each rate for the requested date in currency order.
+It can filter to one currency. It fails when the selection has no rates.
 
 Maintain the year-end closing rules from Table 07 in a CSV:
 
