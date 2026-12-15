@@ -2143,9 +2143,10 @@ cumulative signed Balance General values or signed period movements for P&L
 function/nature. The Typst workpaper renders
 static sparkline, relative-bar, combination, and per-period pie views. Area,
 step, and XY selections emit data tables. Pie slices use absolute amounts and
-retain signed values in the legend. Three-dimensional perspective, interactive
-simulation, account-sign formulas, opening rules, and legacy presentation
-remain unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
+retain signed values in the legend. The bar-3d selection renders a static oblique
+column projection. Other 3D chart types, interactive simulation, account-sign
+formulas, opening rules, and legacy presentation remain unimplemented or
+unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
 Its account format map excludes deleted chart rows.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads either the native
 `balances.csv` snapshot from consolidation or exported `CTANAR` rows. It joins
