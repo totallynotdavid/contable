@@ -1,0 +1,530 @@
+use super::comprobantes::carga_csv::{
+    self, CTMOVI32_METADATA_HEADERS, CTMOVI54_DETAIL_METADATA_HEADERS, Numbering, Outputs, Sources,
+};
+use crate::{
+    contabilidad::{anexos, tipo_cambio},
+    vouchers::cents,
+};
+use csv::{ReaderBuilder, StringRecord, Trim, Writer};
+use std::{error::Error, fs, io::Write, path::Path};
+use time::{Date, format_description::parse_borrowed};
+
+const HEADERS: [&str; 42] = [
+    "Sub Diario",
+    "Número de Comprobante",
+    "Fecha de Comprobante",
+    "Código de Moneda",
+    "Glosa Principal",
+    "Tipo de Cambio",
+    "Tipo de Conversión",
+    "Flag de Conversión de Moneda",
+    "Fecha Tipo de Cambio",
+    "Código de proveedor",
+    "Cuenta Contable",
+    "Código de Anexo",
+    "Código de Centro de Costo",
+    "Debe / Haber",
+    "Adquisiciones Gravadas Soles",
+    "Adquisiciones Gravadas Dólares",
+    "Importe no gravado Soles o Dólares",
+    "Tipo de Documento",
+    "Número de Documento",
+    "Fecha de Documento",
+    "Fecha de Vencimiento",
+    "Código de Área",
+    "Glosa Detalle",
+    "Código de Anexo Auxiliar",
+    "Medio de Pago",
+    "Tipo de Documento de Referencia",
+    "Número de Documento de Referencia",
+    "Fecha Documento de Referencia",
+    "Nro. Maq. Registradora Tipo Doc. Ref.",
+    "Base Imponible Documento Referencia",
+    "IGV Documento Provisión",
+    "Tipo Referencia en estado MQ",
+    "Numero Serie Caja Registradora",
+    "Fecha de Operación",
+    "Tipo de Tasa",
+    "Tasa Detracción/Percepción",
+    "Importe Base Detracción/Percepción dólares",
+    "Importe Base Detracción/Percepción Soles",
+    "Tipo Cambio para F",
+    "Tasa IGV",
+    "Columna Registro Compras",
+    "Excluir del Registro de Compras",
+];
+
+const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
+
+struct Prepared {
+    input: Vec<u8>,
+}
+
+pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(HEADERS)?;
+    writer.flush()?;
+    out.write_all(&writer.into_inner()?)?;
+    Ok(())
+}
+
+pub fn validar(
+    input_path: &Path,
+    numbering: Numbering,
+    rate_selection: Option<&str>,
+    sources: Sources<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar(input_path, rate_selection, sources.annexes)?;
+    carga_csv::validar_desde_entrada(
+        sources,
+        numbering,
+        &prepared.input,
+        &[input_path],
+        &[],
+        &mut out,
+    )
+}
+
+pub fn importar(
+    input_path: &Path,
+    numbering: Numbering,
+    rate_selection: Option<&str>,
+    sources: Sources<'_>,
+    outputs: Outputs<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let prepared = preparar(input_path, rate_selection, sources.annexes)?;
+    carga_csv::importar_desde_entrada(
+        sources,
+        numbering,
+        &prepared.input,
+        &[input_path],
+        &[],
+        outputs,
+        &mut out,
+    )
+}
+
+fn preparar(
+    input_path: &Path,
+    rate_selection: Option<&str>,
+    annexes_path: Option<&Path>,
+) -> Result<Prepared, Box<dyn Error>> {
+    if let Some(selection) = rate_selection
+        && !matches!(selection, "buy" | "sell")
+    {
+        return Err("F conversion rate selection must be buy or sell".into());
+    }
+    let mut reader = ReaderBuilder::new()
+        .trim(Trim::All)
+        .flexible(false)
+        .from_path(input_path)?;
+    let headers = reader.headers()?.clone();
+    if headers.iter().ne(HEADERS) {
+        return Err("CTMOVI54 CSV header must match `contable ctmovi54 plantilla`".into());
+    }
+    let rows = reader.records().collect::<Result<Vec<_>, _>>()?;
+    if rows.is_empty() {
+        return Err("CTMOVI54 CSV has no voucher details".into());
+    }
+    validate_suppliers(&rows, annexes_path)?;
+
+    let mut writer = Writer::from_writer(Vec::new());
+    let mut output_headers = carga_csv::INPUT_HEADERS.to_vec();
+    output_headers.extend(CTMOVI32_METADATA_HEADERS);
+    output_headers.extend(CTMOVI54_DETAIL_METADATA_HEADERS);
+    writer.write_record(output_headers)?;
+
+    for (index, row) in rows.iter().enumerate() {
+        let row_number = index + 2;
+        let values = map_row(row, row_number, rate_selection)?;
+        writer.write_record(values)?;
+    }
+    writer.flush()?;
+    Ok(Prepared {
+        input: writer.into_inner()?,
+    })
+}
+
+fn validate_suppliers(
+    rows: &[StringRecord],
+    annexes_path: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
+    let mut suppliers = None;
+    for (index, row) in rows.iter().enumerate() {
+        let row_number = index + 2;
+        let supplier = cell(row, 9);
+        let excluded = cell(row, 41);
+        if !matches!(excluded, "" | "S") {
+            return Err(format!(
+                "row {row_number}: Excluir del Registro de Compras must be blank or S"
+            )
+            .into());
+        }
+        if cell(row, 40) != "1" && cell(row, 40) != "2" {
+            return Err(
+                format!("row {row_number}: Columna Registro Compras must be 1 or 2").into(),
+            );
+        }
+        if excluded == "S" {
+            if !supplier.is_empty() {
+                return Err(format!(
+                    "row {row_number}: excluded purchase rows must have an empty supplier code"
+                )
+                .into());
+            }
+            continue;
+        }
+        if supplier.is_empty() {
+            return Err(format!(
+                "row {row_number}: Código de proveedor is required for purchase-register rows"
+            )
+            .into());
+        }
+        let annexes_path = annexes_path.ok_or(
+            "supplier codes require the ANNEXES CSV so CTMOVI54 can verify provider type P",
+        )?;
+        if suppliers.is_none() {
+            let data = fs::read(annexes_path)?;
+            suppliers = Some(anexos::load_names(&data, "P")?);
+        }
+        if !suppliers
+            .as_ref()
+            .is_some_and(|suppliers| suppliers.contains_key(supplier))
+        {
+            return Err(format!(
+                "row {row_number}: supplier annex {supplier} is missing or is not type P"
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+fn map_row(
+    row: &StringRecord,
+    row_number: usize,
+    rate_selection: Option<&str>,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let subjournal = cell(row, 0);
+    let voucher = cell(row, 1);
+    let currency = cell(row, 3);
+    let conversion_kind = cell(row, 6);
+    let conversion_flag = cell(row, 7);
+    if subjournal.is_empty() || subjournal.chars().count() > 4 {
+        return Err(format!("row {row_number}: Sub Diario must contain 1 to 4 characters").into());
+    }
+    if voucher.is_empty() {
+        return Err(format!("row {row_number}: Número de Comprobante is required").into());
+    }
+    if !matches!(currency, "MN" | "US") {
+        return Err(format!("row {row_number}: Código de Moneda must be MN or US").into());
+    }
+    let date = required_date(row, 2, "Fecha de Comprobante", row_number)?;
+    let description = cell(row, 4);
+    validate_text(description, "Glosa Principal", 40, true, row_number)?;
+    if !matches!(conversion_kind, "C" | "M" | "V" | "F") {
+        return Err(format!("row {row_number}: Tipo de Conversión must be C, M, V, or F").into());
+    }
+    if !matches!(conversion_flag, "S" | "N") {
+        return Err(
+            format!("row {row_number}: Flag de Conversión de Moneda must be S or N").into(),
+        );
+    }
+    if conversion_kind == "C" {
+        parse_rate(cell(row, 5), "Tipo de Cambio", row_number, true)?;
+    }
+    let conversion_date = optional_date(row, 8, "Fecha Tipo de Cambio", row_number)?;
+    if conversion_flag == "S" && conversion_kind == "F" {
+        if conversion_date.is_empty() {
+            return Err(format!(
+                "row {row_number}: Fecha Tipo de Cambio is required for F conversion"
+            )
+            .into());
+        }
+        if rate_selection.is_none() {
+            return Err(format!(
+                "row {row_number}: F conversion needs an explicit buy or sell rate selection"
+            )
+            .into());
+        }
+    }
+
+    let account = cell(row, 10);
+    validate_text(account, "Cuenta Contable", 12, true, row_number)?;
+    let side = cell(row, 13);
+    if !matches!(side, "D" | "H") {
+        return Err(format!("row {row_number}: Debe / Haber must be D or H").into());
+    }
+    let taxed_mn = required_amount(row, 14, "Adquisiciones Gravadas Soles", row_number)?;
+    let taxed_us = required_amount(row, 15, "Adquisiciones Gravadas Dólares", row_number)?;
+    let untaxed = parse_amount(row, 16, "Importe no gravado Soles o Dólares", row_number)?;
+    let mn_amount = taxed_mn + if currency == "MN" { untaxed } else { 0 };
+    let us_amount = taxed_us + if currency == "US" { untaxed } else { 0 };
+    if mn_amount > MAX_AMOUNT_CENTS || us_amount > MAX_AMOUNT_CENTS {
+        return Err(format!(
+            "row {row_number}: combined detail amount is outside its allowed range"
+        )
+        .into());
+    }
+    let original_amount = if currency == "MN" {
+        mn_amount
+    } else {
+        us_amount
+    };
+    if original_amount == 0 {
+        return Err(format!("row {row_number}: purchase detail amount must be positive").into());
+    }
+
+    let document_date = optional_date(row, 19, "Fecha de Documento", row_number)?;
+    let due_date = optional_date(row, 20, "Fecha de Vencimiento", row_number)?;
+    let reference_date = optional_date(row, 27, "Fecha Documento de Referencia", row_number)?;
+    let operation_date = optional_date(row, 33, "Fecha de Operación", row_number)?;
+    let tax_rate = optional_amount(row, 35, "Tasa Detracción/Percepción", row_number, 99_999)?;
+    let tax_base_usd = parse_amount(
+        row,
+        36,
+        "Importe Base Detracción/Percepción dólares",
+        row_number,
+    )?;
+    let tax_base_mn = parse_amount(
+        row,
+        37,
+        "Importe Base Detracción/Percepción Soles",
+        row_number,
+    )?;
+    let igv_rate = parse_amount(row, 39, "Tasa IGV", row_number)?;
+    if !matches!(igv_rate, 0 | 1_000 | 1_800) {
+        return Err(format!("row {row_number}: Tasa IGV must be 0, 10, or 18").into());
+    }
+    let document_reference_base =
+        parse_amount(row, 29, "Base Imponible Documento Referencia", row_number)?;
+    let document_reference_igv = parse_amount(row, 30, "IGV Documento Provisión", row_number)?;
+    let selected_rate = if conversion_flag == "S" && conversion_kind == "F" {
+        rate_selection.unwrap_or_default()
+    } else {
+        ""
+    };
+
+    let mut output = vec![String::new(); carga_csv::INPUT_HEADERS.len() + 5 + 7];
+    output[0] = subjournal.to_owned();
+    output[1] = voucher.to_owned();
+    output[2] = date;
+    output[3] = currency.to_owned();
+    output[4] = description.to_owned();
+    output[5] = cell(row, 5).to_owned();
+    output[6] = conversion_kind.to_owned();
+    output[7] = conversion_flag.to_owned();
+    output[8] = conversion_date;
+    output[9] = account.to_owned();
+    output[10] = cell(row, 11).to_owned();
+    output[11] = cell(row, 12).to_owned();
+    output[12] = side.to_owned();
+    output[13] = money(original_amount);
+    if conversion_flag == "N" {
+        output[14] = money(us_amount);
+        output[15] = money(mn_amount);
+    }
+    output[16] = cell(row, 17).to_owned();
+    output[17] = cell(row, 18).to_owned();
+    output[18] = document_date;
+    output[19] = due_date;
+    output[20] = cell(row, 21).to_owned();
+    output[21] = cell(row, 22).to_owned();
+    output[22] = cell(row, 23).to_owned();
+    output[23] = cell(row, 24).to_owned();
+    output[24] = cell(row, 25).to_owned();
+    output[25] = cell(row, 26).to_owned();
+    output[26] = reference_date;
+    output[27] = cell(row, 28).to_owned();
+    output[28] = money(document_reference_base);
+    output[29] = money(document_reference_igv);
+    output[30] = cell(row, 31).to_owned();
+    output[31] = cell(row, 32).to_owned();
+    output[32] = operation_date;
+    output[33] = cell(row, 34).to_owned();
+    output[34] = money(tax_rate);
+    output[35] = money(tax_base_usd);
+    output[36] = money(tax_base_mn);
+    output[37] = selected_rate.to_owned();
+    output[38] = String::new();
+    output[39] = if cell(row, 39).is_empty() {
+        String::new()
+    } else {
+        money(igv_rate)
+    };
+
+    let metadata_start = carga_csv::INPUT_HEADERS.len();
+    output[metadata_start] = "XL".to_owned();
+    output[metadata_start + 1] = String::new();
+    output[metadata_start + 2] = String::new();
+    output[metadata_start + 3] = String::new();
+    output[metadata_start + 4] = String::new();
+    let detail_start = metadata_start + CTMOVI32_METADATA_HEADERS.len();
+    output[detail_start] = cell(row, 9).to_owned();
+    output[detail_start + 1] = cell(row, 40).to_owned();
+    output[detail_start + 2] = cell(row, 41).to_owned();
+    output[detail_start + 3] = cell(row, 38).to_owned();
+    output[detail_start + 4] = money(taxed_mn);
+    output[detail_start + 5] = money(taxed_us);
+    output[detail_start + 6] = money(untaxed);
+    validate_text(cell(row, 9), "Código de proveedor", 18, false, row_number)?;
+    validate_text(cell(row, 11), "Código de Anexo", 18, false, row_number)?;
+    validate_text(
+        cell(row, 12),
+        "Código de Centro de Costo",
+        6,
+        false,
+        row_number,
+    )?;
+    validate_text(cell(row, 18), "Número de Documento", 20, false, row_number)?;
+    validate_text(cell(row, 22), "Glosa Detalle", 30, false, row_number)?;
+    validate_text(
+        cell(row, 23),
+        "Código de Anexo Auxiliar",
+        18,
+        false,
+        row_number,
+    )?;
+    validate_text(cell(row, 24), "Medio de Pago", 8, false, row_number)?;
+    validate_text(
+        cell(row, 26),
+        "Número de Documento de Referencia",
+        20,
+        false,
+        row_number,
+    )?;
+    validate_text(
+        cell(row, 28),
+        "Nro. Maq. Registradora Tipo Doc. Ref.",
+        20,
+        false,
+        row_number,
+    )?;
+    validate_text(
+        cell(row, 32),
+        "Numero Serie Caja Registradora",
+        15,
+        false,
+        row_number,
+    )?;
+    validate_text(cell(row, 34), "Tipo de Tasa", 5, false, row_number)?;
+    validate_text(cell(row, 38), "Tipo Cambio para F", 1, false, row_number)?;
+    Ok(output)
+}
+
+fn cell(row: &StringRecord, index: usize) -> &str {
+    row.get(index).unwrap_or_default()
+}
+
+fn required_date(
+    row: &StringRecord,
+    index: usize,
+    label: &str,
+    row_number: usize,
+) -> Result<String, Box<dyn Error>> {
+    if cell(row, index).is_empty() {
+        return Err(format!("row {row_number}: {label} is required").into());
+    }
+    parse_date(cell(row, index))
+        .map(|date| date.to_string())
+        .ok_or_else(|| format!("row {row_number}: {label} must use DD/MM/YYYY").into())
+}
+
+fn optional_date(
+    row: &StringRecord,
+    index: usize,
+    label: &str,
+    row_number: usize,
+) -> Result<String, Box<dyn Error>> {
+    let value = cell(row, index);
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    parse_date(value)
+        .map(|date| date.to_string())
+        .ok_or_else(|| format!("row {row_number}: {label} must use DD/MM/YYYY").into())
+}
+
+fn parse_date(value: &str) -> Option<Date> {
+    let format = parse_borrowed::<3>("[day]/[month]/[year]").ok()?;
+    Date::parse(value, &format).ok()
+}
+
+fn validate_text(
+    value: &str,
+    label: &str,
+    max: usize,
+    required: bool,
+    row: usize,
+) -> Result<(), Box<dyn Error>> {
+    if (required && value.is_empty()) || value.chars().count() > max || value.contains(['\n', '\r'])
+    {
+        return Err(format!(
+            "row {row}: {label} must contain {} to {max} characters on one line",
+            if required { 1 } else { 0 }
+        )
+        .into());
+    }
+    Ok(())
+}
+
+fn parse_amount(
+    row: &StringRecord,
+    index: usize,
+    label: &str,
+    row_number: usize,
+) -> Result<i128, Box<dyn Error>> {
+    optional_amount(row, index, label, row_number, MAX_AMOUNT_CENTS)
+}
+
+fn required_amount(
+    row: &StringRecord,
+    index: usize,
+    label: &str,
+    row_number: usize,
+) -> Result<i128, Box<dyn Error>> {
+    if cell(row, index).is_empty() {
+        return Err(format!("row {row_number}: {label} is required").into());
+    }
+    parse_amount(row, index, label, row_number)
+}
+
+fn optional_amount(
+    row: &StringRecord,
+    index: usize,
+    label: &str,
+    row_number: usize,
+    maximum: i128,
+) -> Result<i128, Box<dyn Error>> {
+    let value = cell(row, index);
+    if value.is_empty() {
+        return Ok(0);
+    }
+    let amount =
+        cents(value).map_err(|error| format!("row {row_number}: invalid {label}: {error}"))?;
+    if amount < 0 || amount > maximum {
+        return Err(format!("row {row_number}: {label} is outside its allowed range").into());
+    }
+    Ok(amount)
+}
+
+fn parse_rate(value: &str, label: &str, row: usize, required: bool) -> Result<(), Box<dyn Error>> {
+    if value.is_empty() {
+        if required {
+            return Err(format!("row {row}: {label} is required").into());
+        }
+        return Ok(());
+    }
+    let rate = tipo_cambio::rate_units(value)
+        .map_err(|error| format!("row {row}: invalid {label}: {error}"))?;
+    if rate <= 0 {
+        return Err(format!("row {row}: {label} must be positive").into());
+    }
+    Ok(())
+}
+
+fn money(amount: i128) -> String {
+    format!("{}.{:02}", amount / 100, amount % 100)
+}

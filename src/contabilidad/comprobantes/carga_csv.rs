@@ -80,6 +80,16 @@ pub(crate) const CTMOVI40_METADATA_HEADERS: [&str; 5] = [
 
 pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 1] = ["legacy_dcodmon"];
 
+pub(crate) const CTMOVI54_DETAIL_METADATA_HEADERS: [&str; 7] = [
+    "legacy_ctmovi54_supplier_annex",
+    "legacy_ctmovi54_purchase_register_column",
+    "legacy_ctmovi54_exclude_purchase_register",
+    "legacy_ctmovi54_conversion_rate_source",
+    "legacy_ctmovi54_taxed_mn",
+    "legacy_ctmovi54_taxed_us",
+    "legacy_ctmovi54_untaxed_amount",
+];
+
 const EXTENSION_FIELDS: [&str; 26] = [
     "annex",
     "cost_center",
@@ -936,7 +946,7 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
         .eq(metadata_headers.iter().copied())
     {
         return Err(
-            "voucher-import metadata columns must match the supported CTMOVI32/CTMOVI40 layout"
+            "voucher-import metadata columns must match a supported CTMOVI32, CTMOVI40, or CTMOVI54 layout"
                 .into(),
         );
     }
@@ -1465,7 +1475,18 @@ fn metadata_headers_for_len(length: usize) -> Result<Vec<&'static str>, Box<dyn 
                 .chain(CTMOVI40_DETAIL_METADATA_HEADERS)
                 .collect())
         }
-        _ => Err("CSV columns must match the exported voucher-import template, optionally followed by CTMOVI32 and CTMOVI40 metadata".into()),
+        value
+            if value
+                == INPUT_HEADERS.len()
+                    + CTMOVI32_METADATA_HEADERS.len()
+                    + CTMOVI54_DETAIL_METADATA_HEADERS.len() =>
+        {
+            Ok(CTMOVI32_METADATA_HEADERS
+                .into_iter()
+                .chain(CTMOVI54_DETAIL_METADATA_HEADERS)
+                .collect())
+        }
+        _ => Err("CSV columns must match the exported voucher-import template, optionally followed by CTMOVI32, CTMOVI40, or CTMOVI54 metadata".into()),
     }
 }
 
@@ -1477,6 +1498,12 @@ fn detail_metadata_len(input_length: usize) -> usize {
             + CTMOVI40_DETAIL_METADATA_HEADERS.len()
     {
         CTMOVI40_DETAIL_METADATA_HEADERS.len()
+    } else if input_length
+        == INPUT_HEADERS.len()
+            + CTMOVI32_METADATA_HEADERS.len()
+            + CTMOVI54_DETAIL_METADATA_HEADERS.len()
+    {
+        CTMOVI54_DETAIL_METADATA_HEADERS.len()
     } else {
         0
     }
