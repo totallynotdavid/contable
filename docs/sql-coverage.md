@@ -52,6 +52,11 @@ then emits a Typst PDF. Manual §4.4.2, p.67, documents a date-specific report
 with print, screen, and save-as destinations. Exact SQL output columns, ordering,
 and printed layout remain unverified.
 
+The SQL menu's `CTCHEQ07` route exposes the CSV bank-account maintenance from
+§4.8. The manual says this workflow updates type-0 bank annexes simultaneously
+(pp.76–77); the linked write, SQL persistence, and legacy interaction parity
+remain unimplemented.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

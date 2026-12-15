@@ -3923,6 +3923,19 @@ charts, and writes the full registry with its `legacy_*` fields preserved. It
 skips other groups in the CTUTIL50 plan. This applies the normalized PCU
 mapping; legacy CTUTIL50 field-selection parity remains unverified.
 
+The same bank-account commands are available under the SQL menu module name:
+
+```sh
+contable ctcheq07 importar PCU01.csv > bank-accounts.csv
+contable ctcheq07 listar bank-accounts.csv
+```
+
+`ctcheq07` also accepts `crear`, `agregar`, `modificar`, `eliminar`, and
+`aplicar-equivalencias` with the arguments shown above. This route currently
+writes only the bank-account CSV. Manual §4.8, pp.76–77, requires the
+type-0 bank annex table to be updated at the same time; the linked annex update
+and SQL storage are not implemented.
+
 Import the bank voucher movement setup from CodeBase tables CBC and CBD:
 
 ```sh
