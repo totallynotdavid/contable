@@ -723,9 +723,13 @@ also defines PNSDOC. The CLI supports exact RUC or identity-document lookup,
 alphabetical ordering, and a consistency-only view with one row per summarized
 supplier that has missing identity data. The text writer's field mapping was
 not recovered.
-The PDB text layout, destination-specific field mapping, soles conversion,
-selection details, and exact printed parity remain open;
+The PDB text layout, destination-specific field mapping, legacy conversion
+date and rate selection, and exact printed parity remain open;
 [ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.
+`ctpdb01 soles` converts a generated review workpaper with the exact document
+date's sale rate from `RATES.csv`, preserves source amounts, and writes a
+separate partial workpaper rendered by
+[ctpdb01-soles.typ](../reports/ctpdb01-soles.typ).
 [ctpdb02.rs](../src/contabilidad/ctpdb02.rs) prepares the corresponding partial
 PDB Ventas review from a CTREGV12 archive, current customer annexes, Table 06,
 and sales-subjournal PDB settings. It selects voucher month, excludes zero

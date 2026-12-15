@@ -2166,8 +2166,9 @@ The review preserves taxable base, unaffected base, IGV, ISC, perception, and
 other taxes as separate amounts; older purchase archives without an
 `other_taxes_amount` field report zero. Its CSV and Typst output are review
 workpapers, not PDB submission files.
-Type-specific field mapping, conversion, PDB text layout, exact legacy ordering,
-and printed parity remain open. `ordenar` sorts supplier names using Spanish
+Type-specific field mapping, legacy conversion date and rate selection, PDB
+text layout, exact legacy ordering, and printed parity remain open. `ordenar`
+sorts supplier names using Spanish
 letter order, then provider code; the exact legacy collation remains unverified.
 `buscar` matches the exact supplier RUC or identity-document number and returns
 that supplier's summary and document rows. `ordenar` and `buscar` write the
@@ -2175,6 +2176,24 @@ partial CSV workpaper schema. `consistencia` emits one row for each summarized
 supplier with a missing identity field or PJSR/PNSN/PNSDOC flag; its Typst
 output hides the totals and document tables. It remains a partial review
 report, not an official PDB file.
+
+Convert the CTPDB01 purchase review to a soles-denominated workpaper:
+
+```sh
+contable ctpdb01 soles rates.csv pdb-compras-review.csv \
+  > pdb-compras-soles.csv
+typst compile --root . --input data=pdb-compras-soles.csv \
+  reports/ctpdb01-soles.typ pdb-compras-soles.pdf
+```
+
+The converter reads a full CTPDB01 review CSV. It preserves each source amount,
+converts MN amounts unchanged, and converts US amounts with the `sell` rate
+whose date matches the document date. It requires that rate for every US detail
+row. Supplier summaries combine source currencies after conversion and remain
+split by PDB destination and external-purchase status. The date and rate side
+are native review choices because the recovered generator does not establish
+them. The CSV and [Typst report](../reports/ctpdb01-soles.typ) mark parity
+partial. They do not generate the PDB text file.
 
 Prepare the PDB Ventas customer and document review for a period:
 
