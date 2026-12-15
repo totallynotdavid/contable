@@ -1,3 +1,4 @@
+use super::fuente::Worksheet;
 use super::{excel_column_index, legacy_number_parts, legacy_slice, legacy_text};
 use crate::{
     contabilidad::comprobantes::valid_date,
@@ -42,18 +43,13 @@ pub(super) fn extraer_movimientos(
     conditions_path: &Path,
     format: &str,
     max_invalid_date_rows: Option<usize>,
+    selected_sheet: Option<&str>,
     mut out: impl Write,
 ) -> Result<()> {
-    let mut workbook_reader = csv::ReaderBuilder::new()
-        .has_headers(false)
-        .flexible(true)
-        .from_path(source_path)?;
-    let workbook_rows = workbook_reader
-        .records()
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let workbook_width = workbook_rows.iter().map(|row| row.len()).max().unwrap_or(0);
+    let workbook = Worksheet::open(source_path, selected_sheet)?;
+    let workbook_width = workbook.width();
     if workbook_width == 0 {
-        return Err("workbook CSV has no cells".into());
+        return Err("worksheet has no cells".into());
     }
 
     let mut format_reader = csv::Reader::from_path(format_path)?;
@@ -136,26 +132,12 @@ pub(super) fn extraer_movimientos(
         .first()
         .ok_or("CTFESC D block has no sequence 05/06 amount field")?;
     let mut first_data_row = None;
-    for row in 1..=workbook_rows.len() {
-        let (date, _, _) = resolve_value(
-            date_rule,
-            row,
-            &workbook_rows,
-            workbook_width,
-            &conditions,
-            true,
-        )?;
+    for row in 1..=workbook.last_row() {
+        let (date, _, _) = resolve_value(date_rule, row, &workbook, &conditions, true)?;
         if normalize_date(&date).is_none() {
             continue;
         }
-        let (amount, _, _) = resolve_value(
-            first_amount_rule,
-            row,
-            &workbook_rows,
-            workbook_width,
-            &conditions,
-            true,
-        )?;
+        let (amount, _, _) = resolve_value(first_amount_rule, row, &workbook, &conditions, true)?;
         if parse_amount(&amount, true).is_err() {
             continue;
         }
@@ -163,7 +145,7 @@ pub(super) fn extraer_movimientos(
         break;
     }
     let first_data_row =
-        first_data_row.ok_or("workbook CSV has no date row matching the selected CTFESC format")?;
+        first_data_row.ok_or("workbook has no date row matching the selected CTFESC format")?;
     let max_invalid_date_rows = match max_invalid_date_rows {
         Some(0) | None => 5,
         Some(value) => value,
@@ -183,15 +165,12 @@ pub(super) fn extraer_movimientos(
     ])?;
 
     let mut invalid_date_rows = 0;
-    for excel_row in first_data_row..=workbook_rows.len() {
+    for excel_row in first_data_row..=workbook.last_row() {
         let raw_date = legacy_text(
-            cell(
-                &workbook_rows,
-                workbook_width,
-                excel_row,
-                date_rule.column_index,
-            )?
-            .trim(),
+            workbook
+                .cell(excel_row, date_rule.column_index)
+                .unwrap_or("")
+                .trim(),
         );
         if normalize_date(&raw_date).is_none() {
             invalid_date_rows += 1;
@@ -206,14 +185,8 @@ pub(super) fn extraer_movimientos(
         let mut itf_key = String::new();
         let mut consolidate = false;
         for (index, rule) in rules.iter().enumerate() {
-            let (mut value, value_column, condition_key) = resolve_value(
-                rule,
-                excel_row,
-                &workbook_rows,
-                workbook_width,
-                &conditions,
-                false,
-            )?;
+            let (mut value, value_column, condition_key) =
+                resolve_value(rule, excel_row, &workbook, &conditions, false)?;
             if matches!(rule.sequence.as_str(), "05" | "06") {
                 let neighbor_column = if rule.sequence == "05" {
                     rules
@@ -375,12 +348,14 @@ fn load_conditions(
 fn resolve_value(
     rule: &FieldRule,
     excel_row: usize,
-    workbook: &[csv::StringRecord],
-    width: usize,
+    workbook: &Worksheet,
     conditions: &BTreeMap<String, Vec<ConditionRule>>,
     defaults_for_blank: bool,
 ) -> Result<(String, Option<String>, Option<String>)> {
-    let raw = cell(workbook, width, excel_row, rule.column_index)?.trim();
+    let raw = workbook
+        .cell(excel_row, rule.column_index)
+        .unwrap_or("")
+        .trim();
     let raw = legacy_text(raw);
     if !rule.conditional {
         let value = if rule.sequence == "04" && rule.start == 0 && rule.end == 0 {
@@ -394,7 +369,7 @@ fn resolve_value(
         return Ok((String::new(), Some(rule.column.clone()), None));
     }
 
-    let mut value = default_value(rule, excel_row, workbook, width, &raw)?;
+    let mut value = default_value(rule, excel_row, workbook, &raw)?;
     let mut value_column = Some(rule.column.clone());
     let mut consolidate_key = None;
     if let Some(rules) = conditions.get(&rule.sequence) {
@@ -403,7 +378,7 @@ fn resolve_value(
                 continue;
             }
             if let Some(second_column) = condition.second_column {
-                let second_value = cell(workbook, width, excel_row, second_column)?;
+                let second_value = workbook.cell(excel_row, second_column).unwrap_or("");
                 if !second_value.trim().contains(condition.second_text.trim()) {
                     continue;
                 }
@@ -417,7 +392,7 @@ fn resolve_value(
                 let column_index = condition
                     .column_index
                     .ok_or("CTFESD column rule has no FD_CNROCOL")?;
-                let source = cell(workbook, width, excel_row, column_index)?;
+                let source = workbook.cell(excel_row, column_index).unwrap_or("");
                 value_column = Some(column.to_owned());
                 value = if rule.sequence == "04" && condition.start == 0 && condition.end == 0 {
                     legacy_number_parts(source).1.trim().to_owned()
@@ -445,8 +420,7 @@ fn resolve_value(
 fn default_value(
     rule: &FieldRule,
     excel_row: usize,
-    workbook: &[csv::StringRecord],
-    width: usize,
+    workbook: &Worksheet,
     original: &str,
 ) -> Result<String> {
     let default = rule.default.trim();
@@ -466,7 +440,7 @@ fn default_value(
     } else {
         original.chars().count()
     };
-    let source = cell(workbook, width, excel_row, column_index)?;
+    let source = workbook.cell(excel_row, column_index).unwrap_or("");
     legacy_slice(source, start, end)
 }
 
@@ -477,21 +451,6 @@ fn parse_fixed_position(value: &[char]) -> Option<usize> {
         .trim()
         .parse::<usize>()
         .ok()
-}
-
-fn cell(
-    workbook: &[csv::StringRecord],
-    _width: usize,
-    excel_row: usize,
-    column: usize,
-) -> Result<&str> {
-    if excel_row == 0 {
-        return Err("Excel row numbers start at 1".into());
-    }
-    Ok(workbook
-        .get(excel_row - 1)
-        .and_then(|row| row.get(column))
-        .unwrap_or(""))
 }
 
 fn field_for_concept(concept: &str) -> Option<&'static str> {
