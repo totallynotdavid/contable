@@ -1231,10 +1231,11 @@ removes every row linked to that voucher, and applies the shared period, date,
 and finalized-balance checks. It writes new journal, status, and CTGND files;
 the supplied files remain unchanged. A separate CTLIBC82 corrections file is
 not changed by this command. Current-month metadata corrections remain
-unimplemented. The workflow does not yet enforce CTCOND01 account roles or
-classify the provider's tax residency. CTLIBR82 still requires explicit PLE 8.2
-field mapping; the recovered mapping from CTGND values to SUNAT fields is not
-verified.
+unimplemented. Registration validates tagged purchase-line roles against
+CTCOND01, but an untagged account outside those catalogs cannot be identified
+as a purchase line. The workflow does not classify the provider's tax residency.
+CTLIBR82 still requires explicit PLE 8.2 field mapping; the recovered mapping
+from CTGND values to SUNAT fields is not verified.
 
 ## Maintain non-domiciled purchase corrections
 
