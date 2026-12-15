@@ -4480,31 +4480,37 @@ dropped. Different slices or transforms may use the same source column.
 Generate the column map from a fixed `CTFESC` D block:
 
 ```sh
-contable ctfoes02 extraer-mapeo bank-workbook.csv CTFESC.csv BANK01 \
+contable ctfoes02 extraer-mapeo bank-workbook.xlsx CTFESC.csv BANK01 \
+  --sheet Movimientos \
   > bank-columns.csv
 ```
 
-The workbook's first CSV row supplies the source headers. The command maps
-`Fecha`, `Referencia`, `Tipo Documento`, `Numero Documento`, `Monto cargo (-)`,
-`Monto abono (+)`, and optional `Saldo` to the bank import fields. Sequence 04
+The selected workbook sheet's Excel row 1 supplies the source headers. The
+command maps `Fecha`, `Referencia`, `Tipo Documento`, `Numero Documento`,
+`Monto cargo (-)`, `Monto abono (+)`, and optional `Saldo` to the bank import
+fields. Sequence 04
 without a position range uses the recovered number extraction. Sequences 05 and
 06 use `absolute_amount_legacy` when they have separate source columns. When
 they share a column, the map uses `signed_charge` and `signed_credit`, routing
 negative values to charge and nonnegative values to credit. Sequence 07 uses
-`absolute_amount`. Use the same workbook CSV as the import source with
-`--column-map bank-columns.csv`. Normalize date cells to `YYYY-MM-DD` before
-import.
+`absolute_amount`. For a bank CSV export, use that CSV with
+`--column-map bank-columns.csv`. Use `extraer-movimientos` to read the workbook
+directly and produce the standard import CSV.
 
 The generated map rejects D-block rows with `FC_CCONDIC=S` or `FC_CCONSOL=S`.
 Use `extraer-movimientos` to apply the worksheet's conditional D-block rules:
 
 ```sh
-contable ctfoes02 extraer-movimientos bank-workbook.csv CTFESC.csv CTFESD.csv \
-  BANK01 > bank-source.csv
+contable ctfoes02 extraer-movimientos bank-workbook.xlsx CTFESC.csv CTFESD.csv \
+  BANK01 --sheet Movimientos > bank-source.csv
 ```
 
-The workbook CSV keeps worksheet columns in their original order, including its
-header row as Excel row 1. The command applies `FC_CVALDEF` defaults, evaluates
+The command accepts worksheet CSV exports and Excel/OpenDocument workbooks.
+It reads workbooks in Rust without starting Microsoft Excel. By default it
+uses the first sheet; pass `--sheet NAME` to select another. It keeps Excel
+row and column coordinates, including leading blank rows and columns. Date
+cells with a workbook date format become ISO date or datetime text. Other
+values use their stored cell values. It applies `FC_CVALDEF` defaults, evaluates
 CTFESD keyword and optional second-column matches in correlation order, and
 applies source-column slices or fixed values. It maps signed sequence 05/06
 amounts, sets ITF consolidation fields from matching CTFESD rows, and writes
@@ -4519,25 +4525,25 @@ missing or zero value uses the legacy default of five. Passing zero also uses
 five.
 
 Use `bank-source.csv` with `ctfoes02 validar` or `ctfoes02 importar`. The
-extractor reads worksheet CSV rather than an Excel workbook. Its initial row
-search scans the whole input without the legacy prompt after each 30-row
-window. Excel date and number coercion, locale-specific parsing, automatic
+extractor scans the whole input without the legacy prompt after each 30-row
+window. Locale-specific number display, formula recalculation, automatic
 loading of the `CNTLINEA` setting, template-specific running-balance formulas,
 and populated legacy-output comparison remain partial.
 
 Extract the fixed account and opening balance from the model's C block:
 
 ```sh
-contable ctfoes02 extraer-parametros bank-workbook.csv CTFESC.csv BANK01 \
+contable ctfoes02 extraer-parametros bank-workbook.xlsx CTFESC.csv BANK01 \
+  --sheet Movimientos \
   > bank-parameters.csv
 ```
 
 `CTFESC.csv` must include its legacy `FC_CCODIGO`, `FC_CBLOQUE`,
 `FC_CSECUEN`, `FC_CNROFIL`, `FC_CNROCOL`, `FC_CPOSINI`, and `FC_CPOSFIN`
-columns. The workbook CSV keeps worksheet columns in their original order;
-its header row represents Excel row 1, and CSV data rows keep their Excel row
-numbers. `FC_CNROCOL` accepts an Excel column name such as `A` or `AA`, or a
-1-based numeric column. The command reads only `FC_CBLOQUE=C`: sequence `01`
+columns. CSV input treats its first record as Excel row 1. Workbook input keeps
+the selected sheet's physical Excel coordinates. `FC_CNROCOL` accepts an Excel
+column name such as `A` or `AA`, or a 1-based numeric column. The command reads
+only `FC_CBLOQUE=C`: sequence `01`
 without a position range extracts the account number with the legacy number
 routine, sequence `02` extracts the opening balance, and other configured
 sequences use the configured cell slice for the account number. The output
@@ -4582,17 +4588,18 @@ number, or movement amount. It uses `source_document_number` when the imported
 movement CSV preserves the full bank document number. Both output files must be
 new paths; input files remain unchanged. This is a CSV projection of the
 insert values, not a direct SQL Server or DBF writer. The complete physical
-`CTESTC` schema, database field encoding, runtime date/user formatting, Excel
-parsing, and populated SQL comparison remain open.
+`CTESTC` schema, database field encoding, runtime date/user formatting,
+locale-specific workbook coercion, and populated SQL comparison remain open.
 
-The `importar` flow does not parse Excel workbooks. `extraer-parametros` reads
-worksheet CSV and CTFESC CSV for fixed C-block fields; `extraer-mapeo` builds a
-column map from fixed D-block entries; `extraer-movimientos` applies the
-recovered conditional CTFESC/CTFESD rules to worksheet CSV. The import column
-map supports header matching, direct character slices, and recovered text,
-number, and amount transforms. Native Excel parsing and coercion,
-locale-specific date and number parsing, template-specific balance formulas,
-legacy report display, and exact legacy report layout remain open. See
+The `importar` command accepts normalized CSV. The three extraction commands
+read worksheet CSV or workbook files through the Rust spreadsheet reader.
+`extraer-parametros` reads fixed C-block fields, `extraer-mapeo` builds a column
+map from fixed D-block entries, and `extraer-movimientos` applies the recovered
+conditional CTFESC/CTFESD rules. The import column map supports header matching,
+direct character slices, and recovered text, number, and amount transforms.
+Locale-specific date and number parsing, formula recalculation,
+template-specific balance formulas, legacy report display, and exact legacy
+report layout remain open. See
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs).
 
 Create, modify, or remove statement movements through the native CSV workflow:

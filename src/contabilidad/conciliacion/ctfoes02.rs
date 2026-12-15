@@ -10,7 +10,10 @@ use std::{
     path::Path,
 };
 
+mod fuente;
 mod modelo;
+
+use fuente::Worksheet;
 
 const SOURCE_HEADERS: [&str; 6] = [
     "date",
@@ -812,14 +815,16 @@ pub fn extraer_parametros(
     source_path: &Path,
     format_path: &Path,
     format: &str,
+    selected_sheet: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let mut source_reader = csv::Reader::from_path(source_path)?;
-    let source_headers = source_reader.headers()?.clone();
-    if source_headers.is_empty() {
+    let source = Worksheet::open(source_path, selected_sheet)?;
+    if source.is_csv() && source.header_row().is_empty() {
         return Err("workbook CSV has no columns".into());
     }
-    let source_rows = source_reader.records().collect::<Result<Vec<_>, _>>()?;
+    if source.width() == 0 {
+        return Err("workbook has no cells".into());
+    }
 
     let mut format_reader = csv::Reader::from_path(format_path)?;
     let format_headers = format_reader.headers()?.clone();
@@ -848,7 +853,7 @@ pub fn extraer_parametros(
         }
         let column_index = excel_column_index(excel_column)
             .map_err(|error| format!("CTFESC row {format_row}: {error}"))?;
-        let value = workbook_cell(&source_headers, &source_rows, excel_row, column_index)?;
+        let value = workbook_cell(&source, excel_row, column_index)?;
         let value = legacy_text(value);
         let sequence = record[sequence].trim();
         let start = parse_template_number(&record[start_position], format_row, "FC_CPOSINI")?;
@@ -882,12 +887,13 @@ pub fn extraer_mapeo(
     source_path: &Path,
     format_path: &Path,
     format: &str,
+    selected_sheet: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let mut source_reader = csv::Reader::from_path(source_path)?;
-    let source_headers = source_reader.headers()?.clone();
+    let source = Worksheet::open(source_path, selected_sheet)?;
+    let source_headers = source.header_row();
     if source_headers.is_empty() {
-        return Err("workbook CSV has no columns".into());
+        return Err("worksheet has no row-1 columns".into());
     }
     let mut unique_headers = HashSet::new();
     if source_headers
@@ -969,7 +975,7 @@ pub fn extraer_mapeo(
             .filter(|name| !name.is_empty())
             .ok_or_else(|| {
                 format!(
-                    "workbook CSV has no heading for CTFESC row {format_row} column {excel_column}"
+                    "worksheet has no heading for CTFESC row {format_row} column {excel_column}"
                 )
             })?;
         let start = parse_template_number(&record[start_position], format_row, "FC_CPOSINI")?;
@@ -1058,6 +1064,7 @@ pub fn extraer_movimientos(
     conditions_path: &Path,
     format: &str,
     max_invalid_date_rows: Option<usize>,
+    selected_sheet: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     modelo::extraer_movimientos(
@@ -1066,6 +1073,7 @@ pub fn extraer_movimientos(
         conditions_path,
         format,
         max_invalid_date_rows,
+        selected_sheet,
         out,
     )
 }
@@ -1103,22 +1111,19 @@ fn excel_column_index(value: &str) -> Result<usize, Box<dyn Error>> {
         .ok_or_else(|| "Excel column must not be empty".into())
 }
 
-fn workbook_cell<'a>(
-    headers: &'a csv::StringRecord,
-    rows: &'a [csv::StringRecord],
+fn workbook_cell(
+    worksheet: &Worksheet,
     excel_row: usize,
     column: usize,
-) -> Result<&'a str, Box<dyn Error>> {
-    if column >= headers.len() {
+) -> Result<&str, Box<dyn Error>> {
+    if worksheet.is_csv() && column >= worksheet.header_row().len() {
         return Err(format!("workbook CSV has no Excel column {}", column + 1).into());
     }
-    let value = if excel_row == 1 {
-        headers.get(column)
-    } else {
-        rows.get(excel_row - 2)
-            .and_then(|record| record.get(column))
-    };
-    value.ok_or_else(|| format!("workbook CSV has no Excel row {excel_row}").into())
+    match worksheet.cell(excel_row, column) {
+        Some(value) => Ok(value),
+        None if !worksheet.is_csv() => Ok(""),
+        None => Err(format!("workbook CSV has no Excel row {excel_row}").into()),
+    }
 }
 
 fn legacy_slice(value: &str, start: usize, end: usize) -> Result<String, Box<dyn Error>> {

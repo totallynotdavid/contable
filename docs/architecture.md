@@ -171,14 +171,17 @@ CSV columns without Excel, optional 1-based character slices, and the recovered
 legacy text and number extraction rules. It applies the recovered absolute
 amount transform and preserves a mapped source running balance for review. Its
 validator reports all supported row issues to CSV for Typst output.
-`extraer-parametros` reads the fixed account and opening-balance cells from a
-selected C block in a normalized CTFESC CSV model. `extraer-mapeo` converts
-fixed D-block coordinates into the bank importer's field-to-header map.
-`extraer-movimientos` applies recovered CTFESC defaults and CTFESD condition
-matches to worksheet CSV, then emits the importer's standard movement CSV. It
-maps shared signed sequence 05/06 amounts and the selected condition's ITF
-consolidation flag. Native Excel parsing and coercion, configured row-stop
-settings loaded from Table General, the interactive 30-row initial search,
+The [CTFOES02 source reader](../src/contabilidad/conciliacion/ctfoes02/fuente.rs)
+opens worksheet CSV and spreadsheet files in Rust, without Microsoft Excel. It
+preserves absolute worksheet row and column coordinates, selects the first
+sheet by default, and accepts a named sheet.
+`extraer-parametros` reads fixed account and opening-balance cells from the
+selected CTFESC C block. `extraer-mapeo` converts fixed D-block coordinates into
+the bank importer's field-to-header map. `extraer-movimientos` applies recovered
+CTFESC defaults and CTFESD condition matches, then emits the standard movement
+CSV. It maps shared signed sequence 05/06 amounts and the selected condition's
+ITF consolidation flag. Locale-specific number display, automatic row-stop
+settings from Table General, the interactive 30-row initial search,
 formula-driven running-balance extraction, and populated legacy-output
 comparison remain partial; the caller can pass the row-stop count as an option.
 Its `proyectar-sql` command

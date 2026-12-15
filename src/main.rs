@@ -7427,7 +7427,7 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
-const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK.csv CTFESC.csv FORMAT | extraer-mapeo WORKBOOK.csv CTFESC.csv FORMAT | extraer-movimientos WORKBOOK.csv CTFESC.csv CTFESD.csv|- FORMAT [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv";
+const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
 const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
@@ -7776,48 +7776,95 @@ fn opciones_ctfoes02(
     Ok((column_map, consolidate_itf))
 }
 
+fn opcion_hoja_ctfoes02(
+    args: &[std::ffi::OsString],
+    start: usize,
+) -> Result<Option<String>, &'static str> {
+    if start == args.len() {
+        return Ok(None);
+    }
+    if start + 2 != args.len() || args[start].to_str() != Some("--sheet") {
+        return Err(CTFOES02_USAGE);
+    }
+    let sheet = args[start + 1].to_string_lossy().into_owned();
+    if sheet.is_empty() || sheet.starts_with("--") {
+        return Err(CTFOES02_USAGE);
+    }
+    Ok(Some(sheet))
+}
+
+fn opciones_extraer_movimientos_ctfoes02(
+    args: &[std::ffi::OsString],
+    start: usize,
+) -> Result<(Option<String>, Option<usize>), Box<dyn std::error::Error>> {
+    let mut sheet = None;
+    let mut max_invalid_date_rows = None;
+    let mut index = start;
+    while index < args.len() {
+        match args[index].to_str() {
+            Some("--sheet") if sheet.is_none() && index + 1 < args.len() => {
+                let value = args[index + 1].to_string_lossy().into_owned();
+                if value.is_empty() || value.starts_with("--") {
+                    return Err(CTFOES02_USAGE.into());
+                }
+                sheet = Some(value);
+                index += 2;
+            }
+            Some("--max-invalid-date-rows")
+                if max_invalid_date_rows.is_none() && index + 1 < args.len() =>
+            {
+                let value = args[index + 1]
+                    .to_string_lossy()
+                    .parse::<usize>()
+                    .map_err(|_| "maximum invalid date rows must be a nonnegative integer")?;
+                max_invalid_date_rows = Some(value);
+                index += 2;
+            }
+            _ => return Err(CTFOES02_USAGE.into()),
+        }
+    }
+    Ok((sheet, max_invalid_date_rows))
+}
+
 fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.get(2).and_then(|arg| arg.to_str()) == Some("extraer-parametros") {
-        if args.len() != 6 {
+        if args.len() < 6 {
             return Err(CTFOES02_USAGE.into());
         }
+        let sheet = opcion_hoja_ctfoes02(args, 6)?;
         return contabilidad::conciliacion::ctfoes02::extraer_parametros(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
+            sheet.as_deref(),
             io::stdout().lock(),
         );
     }
     if args.get(2).and_then(|arg| arg.to_str()) == Some("extraer-mapeo") {
-        if args.len() != 6 {
+        if args.len() < 6 {
             return Err(CTFOES02_USAGE.into());
         }
+        let sheet = opcion_hoja_ctfoes02(args, 6)?;
         return contabilidad::conciliacion::ctfoes02::extraer_mapeo(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
+            sheet.as_deref(),
             io::stdout().lock(),
         );
     }
     if args.get(2).and_then(|arg| arg.to_str()) == Some("extraer-movimientos") {
-        let max_invalid_date_rows = match args.len() {
-            7 => None,
-            9 if args.get(7).and_then(|arg| arg.to_str()) == Some("--max-invalid-date-rows") => {
-                Some(
-                    args[8]
-                        .to_string_lossy()
-                        .parse::<usize>()
-                        .map_err(|_| "maximum invalid date rows must be a nonnegative integer")?,
-                )
-            }
-            _ => return Err(CTFOES02_USAGE.into()),
-        };
+        if args.len() < 7 {
+            return Err(CTFOES02_USAGE.into());
+        }
+        let (sheet, max_invalid_date_rows) = opciones_extraer_movimientos_ctfoes02(args, 7)?;
         return contabilidad::conciliacion::ctfoes02::extraer_movimientos(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
             &args[6].to_string_lossy(),
             max_invalid_date_rows,
+            sheet.as_deref(),
             io::stdout().lock(),
         );
     }
