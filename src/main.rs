@@ -7564,7 +7564,7 @@ const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";
 const TABLAS_GENERALES_CABECERAS_USAGE: &str = "contable tablas-generales cabeceras importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
-const CTTABE01_USAGE: &str = "contable cttabe01 importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION";
+const CTTABE01_USAGE: &str = "contable cttabe01 importar CTTABE.csv | consultar HEADERS.csv TABLE_CODE | modificar-descripcion HEADERS.csv TABLE_CODE DESCRIPTION | crear HEADERS.csv CTG.csv TABLE_CODE TABLE_NAME|- KEY_LENGTH U|P DETAILED_DESCRIPTION OUTPUT_DIR | eliminar HEADERS.csv CTG.csv TABLE_CODE OUTPUT_DIR";
 const TABLAS_GENERALES_USAGE: &str = "contable tablas-generales emitir CTG.csv [TABLE_CODE|-] | listar CTG.csv [TABLE_CODE|-] | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 const CTCHEQ10_USAGE: &str = "contable ctcheq10 PCH_CSV BANK_ACCOUNTS BANK_ACCOUNT";
 const CTCHEQ04_USAGE: &str = "contable ctcheq04 importar FORMATC.csv | listar FORMAT.csv [QUERY] | consultar FORMAT.csv CONTROL | agregar FORMAT.csv CONTROL ROW COLUMN VALUE_TYPE DISPLAY_FORMAT WIDTH FIELD_STATE FIELD_KIND LABEL | modificar FORMAT.csv CONTROL FIELD VALUE | eliminar FORMAT.csv CONTROL";
@@ -13628,6 +13628,24 @@ fn main() {
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
             io::stdout().lock(),
+        )
+    } else if args.len() == 11 && args[1] == "cttabe01" && args[2] == "crear" {
+        contabilidad::cttabe01::crear(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            Path::new(&args[10]),
+        )
+    } else if args.len() == 7 && args[1] == "cttabe01" && args[2] == "eliminar" {
+        contabilidad::cttabe01::eliminar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
         )
     } else if args.len() == 4 && args[1] == "cttabe01" && args[2] == "importar" {
         contabilidad::cttabe01::importar(Path::new(&args[3]), io::stdout().lock())

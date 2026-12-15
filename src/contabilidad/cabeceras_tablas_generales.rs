@@ -283,3 +283,68 @@ pub fn modificar_descripcion(
     row.description = description.to_owned();
     write_catalog(&catalog, out)
 }
+
+pub(crate) fn agregar_tabla(
+    data: &[u8],
+    table_code: &str,
+    key_length: &str,
+    table_type: &str,
+    detailed_description: &str,
+    audit_date: &str,
+    audit_time: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut catalog = parse_native(data)?;
+    validate_table_code(table_code)?;
+    if table_code.chars().count() > 8 {
+        return Err("table code must be at most 8 characters".into());
+    }
+    if catalog.rows.iter().any(|row| row.table_code == table_code) {
+        return Err(format!("general-table code {table_code} already exists").into());
+    }
+    let key_length = parse_key_length(key_length)?;
+    if key_length > 8 {
+        return Err("key length must be between 0 and 8".into());
+    }
+    validate_table_type(table_type)?;
+
+    let mut legacy = vec![String::new(); catalog.legacy_headers.len()];
+    for (column, value) in [
+        ("legacy_TCOD", "00"),
+        ("legacy_TDATE", audit_date),
+        ("legacy_THORA", audit_time),
+    ] {
+        let index = catalog
+            .legacy_headers
+            .iter()
+            .position(|header| header == column)
+            .ok_or_else(|| format!("headers CSV must include {column}"))?;
+        legacy[index] = value.to_owned();
+    }
+    catalog.rows.push(TableHeader {
+        table_code: table_code.to_owned(),
+        description: detailed_description.to_owned(),
+        key_length,
+        table_type: table_type.to_owned(),
+        legacy,
+    });
+
+    let mut output = Vec::new();
+    write_catalog(&catalog, &mut output)?;
+    Ok(output)
+}
+
+pub(crate) fn eliminar_tabla(data: &[u8], table_code: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut catalog = parse_native(data)?;
+    let Some(index) = catalog
+        .rows
+        .iter()
+        .position(|row| row.table_code == table_code)
+    else {
+        return Err(format!("unknown general-table code {table_code}").into());
+    };
+    catalog.rows.remove(index);
+
+    let mut output = Vec::new();
+    write_catalog(&catalog, &mut output)?;
+    Ok(output)
+}

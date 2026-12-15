@@ -1,5 +1,5 @@
 use crate::vouchers::{column, deleted};
-use csv::Writer;
+use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
@@ -230,6 +230,84 @@ pub fn eliminar(
     write_general_table(&headers, &rows, out)
 }
 
+pub(crate) fn agregar_definicion_table00(
+    data: &[u8],
+    code: &str,
+    description: &str,
+    audit_date: &str,
+    audit_time: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    validate_definition_code(code)?;
+    let (headers, mut rows, columns) = parse_general_table(data)?;
+    if find_optional_active_row(&rows, columns, "00", code)?.is_some() {
+        return Ok(data.to_vec());
+    }
+    if description == "-" {
+        return Err("Table 00 name is required when the code is not already defined".into());
+    }
+    validate_definition_description(description)?;
+
+    let mut entry = StringRecord::new();
+    for (index, _) in headers.iter().enumerate() {
+        let value = if index == columns.table {
+            "00"
+        } else if index == columns.code {
+            code
+        } else if index == columns.description {
+            description
+        } else if Some(index) == columns.deleted {
+            "false"
+        } else {
+            ""
+        };
+        entry.push_field(value);
+    }
+    rows.push(stamp_audit_fields_at(
+        &entry, columns, audit_date, audit_time,
+    )?);
+
+    let mut output = Vec::new();
+    write_general_table(&headers, &rows, &mut output)?;
+    Ok(output)
+}
+
+pub(crate) fn eliminar_definicion_table00(
+    data: &[u8],
+    code: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    validate_definition_code(code)?;
+    let (headers, mut rows, columns) = parse_general_table(data)?;
+    let Some(index) = find_optional_active_row(&rows, columns, "00", code)? else {
+        return Ok(data.to_vec());
+    };
+    rows.remove(index);
+
+    let mut output = Vec::new();
+    write_general_table(&headers, &rows, &mut output)?;
+    Ok(output)
+}
+
+fn validate_definition_code(code: &str) -> Result<(), Box<dyn Error>> {
+    if code.is_empty()
+        || code.trim() != code
+        || code.chars().count() > 8
+        || code.chars().any(char::is_control)
+    {
+        return Err("table code must be 1 to 8 unpadded characters".into());
+    }
+    Ok(())
+}
+
+fn validate_definition_description(description: &str) -> Result<(), Box<dyn Error>> {
+    if description.trim().is_empty()
+        || description.chars().count() > 60
+        || description.chars().any(char::is_control)
+    {
+        return Err("table description must be 1 to 60 characters without controls".into());
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 struct GeneralTableColumns {
     table: usize,
@@ -244,23 +322,33 @@ fn stamp_audit_fields(
     row: &csv::StringRecord,
     columns: GeneralTableColumns,
 ) -> Result<csv::StringRecord, Box<dyn Error>> {
-    let (Some(date_column), Some(time_column)) = (columns.audit_date, columns.audit_time) else {
-        return Err("general-table CSV must include both TDATE and THORA columns".into());
-    };
-    let date = OffsetDateTime::now_local()?.date().to_string();
-    let time = OffsetDateTime::now_local()?.time();
+    let now = OffsetDateTime::now_local()?;
+    let date = now.date().to_string();
+    let time = now.time();
     let time = format!(
         "{:02}:{:02}:{:02}",
         time.hour(),
         time.minute(),
         time.second()
     );
+    stamp_audit_fields_at(row, columns, &date, &time)
+}
+
+fn stamp_audit_fields_at(
+    row: &StringRecord,
+    columns: GeneralTableColumns,
+    date: &str,
+    time: &str,
+) -> Result<StringRecord, Box<dyn Error>> {
+    let (Some(date_column), Some(time_column)) = (columns.audit_date, columns.audit_time) else {
+        return Err("general-table CSV must include both TDATE and THORA columns".into());
+    };
     let mut updated = csv::StringRecord::new();
     for (index, value) in row.iter().enumerate() {
         let value = if index == date_column {
-            date.as_str()
+            date
         } else if index == time_column {
-            time.as_str()
+            time
         } else {
             value
         };
@@ -284,7 +372,20 @@ fn read_general_table(
     ),
     Box<dyn Error>,
 > {
-    let mut reader = csv::Reader::from_path(path)?;
+    parse_general_table(&fs::read(path)?)
+}
+
+fn parse_general_table(
+    data: &[u8],
+) -> Result<
+    (
+        csv::StringRecord,
+        Vec<csv::StringRecord>,
+        GeneralTableColumns,
+    ),
+    Box<dyn Error>,
+> {
+    let mut reader = ReaderBuilder::new().flexible(true).from_reader(data);
     let headers = reader.headers()?.clone();
     let mut seen = HashSet::new();
     if headers
