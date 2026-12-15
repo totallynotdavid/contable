@@ -11285,7 +11285,7 @@ This command follows the `sTrp=01` branch of recovered
 currency amount, excludes zero selected-currency rows, and has no
 voucher-state predicate. The portable journal's `date` substitutes for the
 legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
-unverified. The P&L `sTrp=02/03` routes and later CTBALC16 voucher drill-through
+unverified. The CTBALC13 P&L `sTrp=02/03` routes and CTBALC17 line drill-through
 remain open.
 
 ## Emit the CTBALC14 document drill-down
@@ -11314,7 +11314,44 @@ The output follows the `sTrp=01/02/03` branches in recovered
 `frmCTBALC14_Load`. The SQL uses `DFECCOM2`; this command uses normalized
 journal `date`. SQL collation, duplicate-key join behavior, the exact legacy
 layout, and comparison against populated results remain unverified. The
-subsequent CTBALC16 voucher detail remains a separate open drill-through.
+CTBALC16 voucher dialog has a separate command below.
+
+## Emit the CTBALC16 voucher detail
+
+Export the recovered voucher header, detail rows, and optional attachment
+metadata with:
+
+```sh
+contable ctbalc16 detalle CTCOMC.csv CTCOMD.csv UTFREC.csv 01 000001 \
+  > ctbalc16.csv
+typst compile --input data=ctbalc16.csv reports/ctbalc16.typ ctbalc16.pdf
+```
+
+Use `-` in place of `UTFREC.csv` when attachment metadata is unavailable. The
+`CTCOMC.csv` must include `CSUBDIA`, `CCOMPRO`, `CFECCOM2`, `CFLAG`, `CGLOSA`,
+`CORIG`, `CUSER`, `CSITUA`, `CCODMON`, `CTIPO`, `CTIPCAM`, `CTIPCOM`, `CHORA`,
+and `CDATE`. `CTCOMD.csv` must include `DSUBDIA`, `DCOMPRO`, `DSECUE`, `DCUENTA`,
+`DCODANE`, `DCENCOS`, `DDH`, `DUSIMPOR`, `DMNIMPOR`, `DTIPDOC`, `DNUMDOC`,
+`DFECDOC2`, and `DXGLOSA`.
+Export `UTFREC` with the fields described under
+[voucher status and detail](#list-voucher-status-and-details). Use `\N` for
+SQL NULL text values.
+
+The command selects the exact subjournal and voucher. It emits the header,
+detail rows ordered by `DSECUE`, and separate MN/US debit and credit totals.
+It maps `CSITUA=F` to `Finalizado` and other values to `Pendiente`, matching the
+screen. The raw SQL query has no status or date filter. Optional UTFREC input
+lists XML/PDF attachment numbers and whether each BLOB is present. CTBALC16
+shows those controls only for origin `XM`; use the existing extraction route
+for file bytes:
+
+```sh
+contable ctmovi02 adjuntos extraer UTFREC.csv XML 01 000001 01 voucher.xml
+```
+
+SQL collation, `DSECUE` ordering, header formatting, duplicate attachment
+ordering, exact layout, and comparison with populated legacy results remain
+unverified. CTBALC17 line-detail navigation remains open.
 
 ## Emit the CTBALC18 level-3 document balance
 
