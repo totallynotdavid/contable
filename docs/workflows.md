@@ -5807,6 +5807,11 @@ stores expense accounts. `parametros` accepts `retencion-renta` with an account
 code; `retencion-solidaridad` remains a deprecated manual field. Account,
 document, and subjournal descriptions come from their catalogs at list time.
 
+The same settings operations are available under the recovered module name
+`cthonp01`: `inicializar`, `configurar`, `eliminar`, and `listar` take the same
+arguments as the `honorarios` commands above. Both routes use the same native
+CSV settings contract.
+
 ## Import Planilla honorarios tables
 
 Import the electronic payroll tables from `PLANILLA.DBF` into the general-table

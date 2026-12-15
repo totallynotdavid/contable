@@ -10203,6 +10203,38 @@ fn main() {
         )
     } else if args.len() == 4 && args[1] == "tipos-documento" && args[2] == "importar" {
         contabilidad::tipos_documento::importar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 3 && args[1] == "cthonp01" && args[2] == "inicializar" {
+        contabilidad::cthonp01::inicializar(io::stdout().lock())
+    } else if args.len() == 10 && args[1] == "cthonp01" && args[2] == "configurar" {
+        contabilidad::cthonp01::configurar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "cthonp01" && args[2] == "eliminar" {
+        contabilidad::cthonp01::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if (args.len() == 7 || args.len() == 8) && args[1] == "cthonp01" && args[2] == "listar" {
+        contabilidad::cthonp01::listar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args
+                .get(7)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "honorarios" && args[2] == "inicializar" {
         contabilidad::honorarios::inicializar(io::stdout().lock())
     } else if args.len() == 4
@@ -13802,6 +13834,12 @@ fn main() {
         eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");
         eprintln!("       contable honorarios inicializar");
+        eprintln!(
+            "       contable cthonp01 inicializar | configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE"
+        );
+        eprintln!(
+            "       contable cthonp01 eliminar SETTINGS.csv SECTION CODE | listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY]"
+        );
         eprintln!(
             "       contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE"
         );
