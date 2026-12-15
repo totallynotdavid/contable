@@ -917,7 +917,12 @@ explicit exercise year, and preserves P/F status; F vouchers pass the native
 finalization checks and receive a native hash. It preserves raw CORIG, CFORM,
 CTIPCOM, and non-extorned CEXTOR values in `legacy_*` journal columns without
 assigning behavior to them. Extorned input records remain unsupported. The
-[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) module exports and validates the
+[ctmovi40.rs](../src/contabilidad/ctmovi40.rs) SQL-interface adapter requires
+a DDMMYY century map, preserves SQL's stored MN/US amounts and source
+conversion fields plus per-line `DCODMON`, and passes each voucher through the
+shared registrar. It rejects populated source columns without a known native
+mapping; the optional SQL annex import and populated-result parity remain open.
+[ctmovi61.rs](../src/contabilidad/ctmovi61.rs) exports and validates the
 35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
 payable, tax, detracción, cost, and expense lines, then sends those lines
 through the shared CSV voucher importer. The importer validates periods and
