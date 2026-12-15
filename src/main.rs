@@ -1713,6 +1713,49 @@ fn emitir_ctbalc13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbalc14(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 13 || args[2] != "detalle" {
+        return Err("ctbalc14 detalle needs journal, accounts, month, currency, mode, account, annex type/code, and document type/number".into());
+    }
+    let mut annexes = None;
+    let mut tables = None;
+    let mut annexes_seen = false;
+    let mut tables_seen = false;
+    let mut index = 13;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--annexes" if !annexes_seen && index + 1 < args.len() => {
+                annexes = Some(Path::new(&args[index + 1]));
+                annexes_seen = true;
+                index += 2;
+            }
+            "--annexes" => return Err("--annexes needs a path and may appear once".into()),
+            "--tables" if !tables_seen && index + 1 < args.len() => {
+                tables = Some(Path::new(&args[index + 1]));
+                tables_seen = true;
+                index += 2;
+            }
+            "--tables" => return Err("--tables needs a path and may appear once".into()),
+            option => return Err(format!("unsupported ctbalc14 option {option}").into()),
+        }
+    }
+    contabilidad::ctbalc14::emitir_detalle(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        annexes,
+        tables,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctbalc18(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() < 10 || args[2] != "detalle" {
         return Err(
@@ -12299,6 +12342,8 @@ fn main() {
         emitir_ctbalc01_anexos(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc13" {
         emitir_ctbalc13(&args)
+    } else if args.len() >= 3 && args[1] == "ctbalc14" {
+        emitir_ctbalc14(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc18" {
         emitir_ctbalc18(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc01" && args[2] == "detalle" {
@@ -13392,6 +13437,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc13 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalc14 detalle JOURNAL ACCOUNTS YYYY-MM MN|US balance|results|results-by-center ACCOUNT ANNEX_TYPE ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER [--annexes ANNEXES.csv] [--tables GENERAL-TABLES.csv]"
         );
         eprintln!(
             "       contable ctbalc18 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv]"
