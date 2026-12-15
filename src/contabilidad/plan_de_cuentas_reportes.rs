@@ -90,6 +90,85 @@ fn bound(value: &str) -> &str {
     if value == "-" { "" } else { value }
 }
 
+pub fn emitir_cuentas(
+    accounts_path: &Path,
+    start: &str,
+    end: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let start = bound(start);
+    let end = bound(end);
+    for (label, value) in [("account start", start), ("account end", end)] {
+        if !value.is_empty()
+            && (value.len() > 8 || !value.bytes().all(|byte| byte.is_ascii_digit()))
+        {
+            return Err(format!("{label} must be - or one to eight digits").into());
+        }
+    }
+    if !start.is_empty() && !end.is_empty() && start > end {
+        return Err("account start must not be after account end".into());
+    }
+
+    let data = fs::read(accounts_path)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let deleted = headers.iter().position(|header| header == "_deleted");
+    let mut seen_accounts = HashSet::new();
+    let mut accounts = Vec::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        let active = match deleted.map(|column| row[column].as_ref()) {
+            Some("true") => false,
+            Some("false") => true,
+            Some(_) => return Err(format!("row {row_number}: invalid _deleted value").into()),
+            None => true,
+        };
+        if !active {
+            continue;
+        }
+        let account = row[code].to_owned();
+        if account.is_empty() || account.len() > 8 || !account.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(format!("row {row_number}: invalid account code {account}").into());
+        }
+        if row[name].trim().is_empty() {
+            return Err(format!("row {row_number}: account {account} has no name").into());
+        }
+        if (!start.is_empty() && account.as_str() < start)
+            || (!end.is_empty() && account.as_str() > end)
+        {
+            continue;
+        }
+        if !seen_accounts.insert(account.clone()) {
+            return Err(format!("row {row_number}: duplicate account {account}").into());
+        }
+        accounts.push((account, row));
+    }
+    accounts.sort_by(|left, right| left.0.cmp(&right.0));
+
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for (_, row) in accounts {
+        writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 pub fn por_formato(
     accounts_path: &Path,
     formats_path: &Path,

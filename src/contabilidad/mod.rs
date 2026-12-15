@@ -216,6 +216,7 @@ pub mod ctpdt02;
 pub mod ctplan01;
 pub mod ctplan02;
 pub mod ctplan05;
+pub mod ctplan06;
 pub mod ctplan07;
 pub mod ctple;
 pub mod ctple11;

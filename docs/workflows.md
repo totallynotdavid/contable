@@ -5646,7 +5646,7 @@ accounting year in separate files.
 
 Use the recovered menu names for these chart workflows: `ctplan01` for
 maintenance, `ctplan05` for account lookup, `ctplan02` for automatic-only
-accounts, `ctplan06` as the Typst chart-report entry, and `ctplan07` for
+accounts, `ctplan06` for chart-report range selection, and `ctplan07` for
 format-assigned lists. The shared `plan-cuentas` commands remain available.
 
 Create an account by writing a new chart file:
@@ -7388,23 +7388,25 @@ when present, `memo` rows. Concatenate the decoded header, records in ordinal
 order, and trailer to reconstruct the DBF; the decoded memo row is the DBT.
 The readable export and the raw archive serve different purposes.
 
-Generate a chart of accounts from a native accounts CSV or an exported `CPL` table with Typst:
+Select an inclusive account range for the CTPLAN06 report and render it with Typst:
 
 ```sh
-typst compile --root / --input data=/tmp/accounts.csv \
+contable ctplan06 accounts.csv 101 101102 > accounts-range.csv
+typst compile --root / --input data=/tmp/accounts-range.csv \
   --input start=101 --input end=101102 --input help=S --input spacing=2 \
   reports/ctplan06.typ /tmp/plan.pdf
 ```
 
-The report excludes deleted rows and sorts account codes as text. The range is
-inclusive; omit `start` or `end` for an open bound. `data` is an absolute path
-under the root passed to Typst. Set `help=S` to print the field-name legend
+Use `-` for an open range bound. The command validates the native account CSV,
+excludes deleted rows, sorts selected account codes, and preserves their fields.
+The range is inclusive. `data` is an absolute path under the root passed to
+Typst. Set `help=S` to print the field-name legend
 described in manual section 4.1.3, including field meanings defined in section
 4.1.1; `help=N` hides it. Each account row shows the chart settings and
 standard and alternate format assignments. `spacing=1` or `spacing=2` selects
 compact or double row spacing, as in manual section 4.1.3. Screen, printer, and
 save-as interactions and exact legacy layout remain unimplemented or
-unverified.
+unverified. The report marks parity as partial.
 
 Emit the accounts that only accept automatic postings, as described in manual
 section 4.1.5:

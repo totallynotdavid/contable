@@ -140,3 +140,7 @@
     ..accounts.map(row => (row.at(code), row.at(description), details(row))).flatten(),
   )
 }
+#v(6pt)
+#block(fill: rgb("#fff1c2"), inset: 6pt)[
+  *Paridad parcial.* La selección y la presentación de este reporte todavía no se han comparado con CONCAR.
+]
