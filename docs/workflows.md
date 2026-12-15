@@ -9677,6 +9677,22 @@ CSV does not retain `XMNIMP`, `XMNIMP2`, or `XDATE`; keep the raw export for
 those fields. The SQL menu's CTCAMB01 path also supports the same create,
 add, modify, delete, lookup, and date report commands as `tipo-cambio`.
 
+Apply one currency across an inclusive date range in one month with the CTCAMB02 workflow:
+
+```sh
+contable ctcamb02 aplicar rates.csv US 2024-02-01 2024-02-29 > rates-feb.csv
+```
+
+The command writes one rate for every calendar date in that month. It uses that
+date's catalog rate when present and otherwise carries forward the latest
+earlier rate. Existing selected-currency rows in the range are updated, missing
+dates are added, and other currencies are preserved. A selected currency must
+have a rate on or before the range's first day. The legacy form excludes `UZ`
+closing rates, which this command also rejects. Input and output must be
+different files. The old helper fetched SUNAT's monthly HTML page; this
+offline workflow does not perform web requests or reproduce its service
+messages. SQL persistence and populated-result parity remain unverified.
+
 Emit the CTCAMB03 report for one date as CSV and PDF. Add a currency code to
 filter the report to that currency:
 

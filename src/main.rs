@@ -7556,6 +7556,7 @@ const CTBANC03_USAGE: &str = "contable ctbanc03 JOURNAL ACCOUNTS BANK_ACCOUNTS Y
 const CTBANC04_USAGE: &str = "contable ctbanc04 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE | resolver M|V RATES.csv DATE CURRENCY | resolver F RATES.csv DATE CURRENCY RATE_DATE buy|sell | resolver C DATE CURRENCY RATE";
 const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREFIX | crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE";
+const CTCAMB02_USAGE: &str = "contable ctcamb02 aplicar RATES.csv CURRENCY START_DATE END_DATE";
 const CTCAMB03_USAGE: &str = "contable ctcamb03 RATES.csv DATE [CURRENCY]";
 const CTPLAN06_USAGE: &str = "contable ctplan06 ACCOUNTS.csv ACCOUNT_START|- ACCOUNT_END|-";
 const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | sincronizar BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv";
@@ -9984,6 +9985,14 @@ fn main() {
         contabilidad::ctcamb01::emitir(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctcamb02" && args[2] == "aplicar" {
+        contabilidad::ctcamb02::aplicar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if (args.len() == 4 || args.len() == 5) && args[1] == "ctcamb03" {
@@ -14428,6 +14437,7 @@ fn main() {
         eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
         eprintln!("       {TIPO_CAMBIO_USAGE}");
         eprintln!("       {CTCAMB01_USAGE}");
+        eprintln!("       {CTCAMB02_USAGE}");
         eprintln!("       {CTCAMB03_USAGE}");
         eprintln!("       {CTCHEQ07_USAGE}");
         eprintln!("       {CTTABE01_USAGE}");
