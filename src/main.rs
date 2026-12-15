@@ -9448,6 +9448,7 @@ fn main() {
     contabilidad::ctcons02::route(&mut args);
     contabilidad::ctmovi35::route(&mut args);
     contabilidad::ctmovi49::route(&mut args);
+    contabilidad::ctanex01::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -10010,6 +10011,26 @@ fn main() {
         && args[3] == "listar"
     {
         contabilidad::anexos::listar_pensiones(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 5
+        && args[1] == "anexos"
+        && args[2] == "prestadores"
+        && args[3] == "listar"
+    {
+        contabilidad::anexos::listar_prestadores(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 23
+        && args[1] == "anexos"
+        && args[2] == "prestadores"
+        && args[3] == "modificar"
+    {
+        let fields: [String; 16] =
+            std::array::from_fn(|index| args[index + 7].to_string_lossy().into_owned());
+        contabilidad::anexos::modificar_prestador(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &fields,
+            io::stdout().lock(),
+        )
     } else if args.len() == 12
         && args[1] == "anexos"
         && args[2] == "pensiones"
@@ -14018,6 +14039,7 @@ fn main() {
         eprintln!(
             "       contable ctanex07 cargar SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
         );
+        eprintln!("       contable ctanex01 prestadores listar|modificar ...");
         eprintln!(
             "       contable ctanex06 ANNEXES.csv ANNEX_TYPES.csv TYPE|- codigo|nombre 1|2 S|N"
         );
