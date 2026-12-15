@@ -1064,6 +1064,7 @@ pub fn extraer_movimientos(
     conditions_path: &Path,
     format: &str,
     max_invalid_date_rows: Option<usize>,
+    table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -1073,6 +1074,7 @@ pub fn extraer_movimientos(
         conditions_path,
         format,
         max_invalid_date_rows,
+        table_general_path,
         selected_sheet,
         out,
     )
