@@ -64,6 +64,13 @@ center, debit account, credit account, and factor fields. SQL persistence and
 interactive form parity remain unported; posting and rounding parity remain
 partial.
 
+The SQL menu's `CTTABE01` create and delete commands update the CTTABE header
+and its Table 00 name row in a new output directory. Create preserves an
+existing Table 00 row; delete removes it when present. The recovered form writes
+the header and the Table 00 row in one operation when it creates a name. Effects
+on entries in the selected table, SQL storage, and populated SQL comparison
+remain unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

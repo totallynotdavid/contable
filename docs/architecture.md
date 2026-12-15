@@ -1587,8 +1587,10 @@ defaults, and table-level validation remain partial.
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields. [cttabe01.rs](../src/contabilidad/cttabe01.rs) exposes
-that CSV workflow under the SQL edition's legacy module name. The form's
-create/delete actions and SQL storage remain unported.
+that CSV workflow under the SQL edition's legacy module name. Its create
+command adds a missing Table 00 name row; delete removes that row when present.
+Both commands update the header catalog in a new output directory. SQL storage
+and effects on rows in the user table remain unverified.
 [parametros_generales.rs](../src/contabilidad/parametros_generales.rs) reads,
 lists, and changes active Table 93 settings in the exported general-table CSV.
 Boolean switches use `S` or `N`; `MONPRE` stores the budget currency as `MN` or

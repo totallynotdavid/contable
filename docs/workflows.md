@@ -662,17 +662,26 @@ contable cttabe01 importar CTTABE.csv > table-headers.csv
 contable cttabe01 consultar table-headers.csv 02
 contable cttabe01 modificar-descripcion \
   table-headers.csv 02 "Updated table description" > table-headers-new.csv
+contable export cp1252 /data/CTG.DBF > CTG.csv
+contable cttabe01 crear table-headers.csv CTG.csv 97 "New table" 4 U \
+  "Description for this table" created-table/
+contable cttabe01 eliminar created-table/table-headers.csv \
+  created-table/CTG.csv 97 deleted-table/
 ```
 
 Import keeps active rows, maps `TCLAVE`, `TDESDET`, `TLONGUI`, and `TTIPO` to
 the native header fields, and preserves other source columns with a `legacy_`
 prefix. Query one table by code or change its description; both commands keep
 the remaining rows and legacy metadata. The manual documents table lookup and
-description entry, but not the exact screen layout. The recovered form also
-includes create and delete actions. Those actions and their linked-table
-effects are not implemented. SQL storage and comparison with populated SQL
-results remain open. The `tablas-generales cabeceras` command remains available
-with the same arguments.
+description entry, but not the exact screen layout. `crear` adds a CTTABE
+header and adds its Table 00 name row only when that row is missing. Pass `-`
+for the name when Table 00 already has it. `eliminar` removes the header and
+the Table 00 row when present. Both commands write `table-headers.csv` and
+`CTG.csv` into a new output directory and preserve the input files. They stamp
+both new rows with the local ISO date and 24-hour time. Other CTG rows remain
+unchanged, so effects on entries in the selected table, SQL storage, and
+comparison with populated SQL results remain open. The
+`tablas-generales cabeceras` command remains available with the same arguments.
 
 The CSV columns are `table,code,name`. An omitted table code or `-` selects all
 tables; otherwise the command selects that exact `TCOD`. It excludes deleted
