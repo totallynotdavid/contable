@@ -110,49 +110,53 @@ pub fn registrar(
     sources: Sources<'_>,
     outputs: Outputs<'_>,
     document_references: Option<(&Path, &Path)>,
+    general_tables_output: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
-    match document_references {
-        Some((source, destination)) => {
+    if general_tables_output.is_some_and(|path| path == Path::new("-")) {
+        return Err("general-table output must be a file path, not -".into());
+    }
+    if document_references.is_none() && !prepared.document_references.is_empty() {
+        return Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into());
+    }
+
+    let mut additional_inputs = Vec::new();
+    let mut additional_outputs = Vec::new();
+    let ctdocf = document_references
+        .map(|(source, destination)| {
             if destination == Path::new("-") {
                 return Err("CTDOCF output must be a file path, not -".into());
             }
-            let ctdocf = ctdocf::write(source, &prepared.document_references)?;
-            let inputs = if source == Path::new("-") {
-                Vec::new()
-            } else {
-                vec![source]
-            };
-            let ctdocf_output = [(destination, ctdocf.as_slice())];
-            carga_csv::importar_desde_entrada_con_salidas(
-                sources,
-                Numbering::Preserve,
-                &prepared.input,
-                &inputs,
-                &prepared.vouchers,
-                outputs,
-                &ctdocf_output,
-                out,
-            )
-        }
-        None if prepared.document_references.is_empty() => carga_csv::importar_desde_entrada(
-            sources,
-            Numbering::Preserve,
-            &prepared.input,
-            &[],
-            &prepared.vouchers,
-            outputs,
-            out,
-        ),
-        None => Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into()),
+            if source != Path::new("-") {
+                additional_inputs.push(source);
+            }
+            ctdocf::write(source, &prepared.document_references).map(|data| (destination, data))
+        })
+        .transpose()?;
+    if let Some((destination, data)) = &ctdocf {
+        additional_outputs.push((*destination, data.as_slice()));
     }
+    if let Some(destination) = general_tables_output {
+        additional_outputs.push((destination, prepared.general_tables.as_slice()));
+    }
+    carga_csv::importar_desde_entrada_con_salidas(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &additional_inputs,
+        &prepared.vouchers,
+        outputs,
+        &additional_outputs,
+        out,
+    )
 }
 
 struct PreparedPurchases {
     input: Vec<u8>,
     vouchers: Vec<(String, String)>,
     document_references: Vec<Reference>,
+    general_tables: Vec<u8>,
 }
 
 fn preparar_entrada(
@@ -162,7 +166,9 @@ fn preparar_entrada(
 ) -> Result<PreparedPurchases, Box<dyn Error>> {
     let purchases = read_purchases(path)?;
     let row_errors = validate_purchases(&purchases);
-    let tables = TableCatalog::read(general_tables_path)?;
+    let source_tables = TableCatalog::read(general_tables_path)?;
+    let general_tables = general_tables_with_purchase_defaults(&source_tables)?;
+    let tables = TableCatalog::read_data(&general_tables)?;
     let account_data = fs::read(accounts_path)?;
     let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
     let config = PurchaseConfig::load(&tables, &accounts)?;
@@ -205,6 +211,7 @@ fn preparar_entrada(
         input: prepared.into_inner()?,
         vouchers,
         document_references,
+        general_tables,
     })
 }
 
@@ -545,7 +552,11 @@ struct TableCatalog {
 
 impl TableCatalog {
     fn read(path: &Path) -> Result<Self, Box<dyn Error>> {
-        let mut reader = ReaderBuilder::new().from_path(path)?;
+        Self::read_data(&fs::read(path)?)
+    }
+
+    fn read_data(data: &[u8]) -> Result<Self, Box<dyn Error>> {
+        let mut reader = ReaderBuilder::new().from_reader(data);
         let headers = reader.headers()?.clone();
         if headers.iter().ne(["table", "code", "name"]) {
             return Err(
@@ -598,6 +609,53 @@ impl TableCatalog {
             .iter()
             .filter(move |entry| entry.table == table)
     }
+}
+
+fn general_tables_with_purchase_defaults(tables: &TableCatalog) -> Result<Vec<u8>, Box<dyn Error>> {
+    let defaults = [
+        ("COM01", "Cuenta Compras MN"),
+        ("COM02", "Cuenta Compras US"),
+        ("COM03", "Cuenta contable de costo o gasto"),
+    ];
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(["table", "code", "name"])?;
+    for entry in &tables.entries {
+        writer.write_record([&entry.table, &entry.code, &entry.description])?;
+    }
+    for (code, label) in defaults {
+        if tables.contains("53", code) {
+            continue;
+        }
+        let account = match code {
+            "COM01" => first_default_payable_account(tables, "MN"),
+            "COM02" => first_default_payable_account(tables, "US"),
+            "COM03" => first_default_cost_account(tables),
+            _ => return Err(format!("unknown CTMOVI61 default mapping {code}").into()),
+        };
+        let description = format!("         {account:<14}{label}");
+        writer.write_record(["53", code, description.as_str()])?;
+    }
+    writer.flush()?;
+    Ok(writer.into_inner()?)
+}
+
+fn first_default_payable_account(tables: &TableCatalog, currency: &str) -> String {
+    tables
+        .entries("53")
+        .find(|entry| {
+            entry.code.starts_with("CTA") && field_chars(&entry.description, 0, 2) == currency
+        })
+        .map(|entry| field_chars(&entry.description, 9, 8))
+        .unwrap_or_default()
+}
+
+fn first_default_cost_account(tables: &TableCatalog) -> String {
+    tables
+        .entries("59")
+        .filter(|entry| entry.code.starts_with("CTA"))
+        .map(|entry| field_chars(&entry.description, 0, 8))
+        .find(|account| !account.is_empty())
+        .unwrap_or_default()
 }
 
 struct PurchaseConfig {

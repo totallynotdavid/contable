@@ -972,7 +972,8 @@ payable, tax, detracción, cost, and expense lines, then sends those lines
 through the shared CSV voucher importer. The importer validates periods and
 catalogs, writes new journal and state files, and finalizes the generated
 vouchers. Its optional CTDOCF sidecar stores modified-document references for
-purchase types 07 and 08 in the same output batch.
+purchase types 07 and 08 in the same output batch. Registration can emit the
+recovered COM01/COM02/COM03 defaults into a new general-table CSV.
 [ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports and validates the 31
 recovered mass-sales columns, then maps Table 56 account settings and chart
 requirements into receivable, revenue, and tax detail rows. Its registration
