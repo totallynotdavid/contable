@@ -13747,6 +13747,8 @@ fn main() {
         contabilidad::cttri01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri02") {
         contabilidad::cttri02::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctgyp30") {
+        contabilidad::ctgyp30::run(&args)
     } else if matches!(args.len(), 3 | 4) && args[1] == "cttabl03" {
         contabilidad::cttabl03::emitir(
             Path::new(&args[2]),
@@ -14086,6 +14088,7 @@ fn main() {
         eprintln!(
             "       contable ctgyp70 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US REPORT_TITLE funcion|naturaleza estandar|alternativo centro|titulo CENTER_START CENTER_END mensual|acumulado centro-cuenta|cuenta-centro [--titles GENERAL_TABLES] [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {}", contabilidad::ctgyp30::USAGE);
         eprintln!("       {CTGYP15B_USAGE}");
         eprintln!(
             "       contable ctgyp08 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
