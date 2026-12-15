@@ -26,7 +26,7 @@
   panic("CTGYP30 monthly columns do not match the selected range")
 }
 #let currency = meta.at(4)
-#if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
+#if currency not in ("MN", "US", "TERMINAL") { panic("Currency must be MN, US, or TERMINAL") }
 #let format-table = meta.at(5)
 #if format-table not in ("11", "13", "21", "23") { panic("Invalid P&L format table") }
 #if meta.at(6) not in ("2", "3", "5", "12") { panic("Invalid account digit count") }
@@ -77,6 +77,7 @@
   (title-cell,) + amounts.map(value => if strong-row { strong(value) } else { value })
 }).flatten()
 #let format-label = if format-table in ("11", "21") { "Función" } else { "Naturaleza" }
+#let currency-label = if currency == "TERMINAL" { "Moneda terminal" } else { currency }
 #let center-label = if meta.at(8) == "all" {
   "Todos los centros"
 } else if meta.at(8) == "center" {
@@ -89,7 +90,7 @@
 #set text(size: 8pt)
 #if company != "" { align(center)[#text(size: 11pt, weight: "bold")[#company]] }
 #align(center)[#text(size: 15pt, weight: "bold")[Análisis de ganancias y pérdidas · CTGYP30]]
-#align(center)[#periods.first()–#periods.last() · Moneda: #currency · #format-label · Tabla #format-table]
+#align(center)[#periods.first()–#periods.last() · Moneda: #currency-label · #format-label · Tabla #format-table]
 #align(center)[Cuenta a #meta.at(6) dígitos · ACM: #meta.at(7) · #center-label]
 #v(5pt)
 #align(center)[
@@ -106,4 +107,4 @@
   ))
 ]
 #v(5pt)
-#text(size: 7pt)[Trabajo parcial: el CTCOST y las reglas de agrupación y signo se recuperaron del formulario SQL. La moneda terminal, la comparación con datos SQL poblados y la paridad de cálculo y presentación con CONCAR siguen sin verificarse.]
+#text(size: 7pt)[Trabajo parcial: el CTCOST y las reglas de agrupación y signo se recuperaron del formulario SQL. La moneda terminal requiere las columnas TE de una exportación SQL; la comparación con datos poblados y la paridad de cálculo y presentación con CONCAR siguen sin verificarse.]

@@ -1959,8 +1959,10 @@ The recovered SQL form [ctgyp30.rs](../src/contabilidad/ctgyp30.rs) groups
 CTCOST movements by month, cost center or Table 04 title prefix, P&L format,
 and selected account digits. It applies the trailing sign marker from the
 format description and writes subtotals to CSV for
-[ctgyp30.typ](../reports/ctgyp30.typ). Terminal currency and exact SQL result
-and Excel layout parity remain unverified.
+[ctgyp30.typ](../reports/ctgyp30.typ). Its `TERMINAL` option reads CTCOST's
+`CT_TEDEBE` and `CT_TEHABER` fields when present; the supplied DBF schema lacks
+them. Exact currency labeling, SQL result comparison, and Excel layout parity
+remain unverified.
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its
