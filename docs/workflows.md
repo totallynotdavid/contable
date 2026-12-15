@@ -6810,9 +6810,14 @@ fields. The output has one row per input row with `source_row`,
 `subjournal`, `voucher`, `status`, and `errors`. Invalid batches still write
 the full report and exit with a nonzero status.
 
-`preparar` reads Table 56 and chart settings. It selects the currency receivable
-account from `VEN01`/`VEN02`, the default taxable account from `VEN03`, sales
-accounts from `VTA`, and tax accounts from `IGV`, `ISC`, `ICB`, and `OTR` rows.
+`preparar` reads Table 56 and chart settings. Configured `VEN01`, `VEN02`, and
+`VEN03` mappings take precedence. When a key is absent, it derives `VEN01`
+and `VEN02` from the first `CTA` row with `MN` or `US` currency, and derives
+`VEN03` from the first `VTA` row with a nonempty first eight description
+characters. The recovered `VEN02` default is suppressed when Table 53 contains
+that key. It fails when a required mapping cannot be resolved. Sales accounts
+come from `VTA`, and tax accounts come from `IGV`,
+`ISC`, `ICB`, and `OTR` rows.
 It checks Table 02 subjournals, Table 03 currencies, Table 05 cost centers,
 Table 06 document types, and Table 26 areas when those fields are used. It
 generates receivable, taxable, export, exempt, inaffected, IGV, ISC, ICBPER, and
