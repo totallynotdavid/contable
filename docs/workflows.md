@@ -11285,8 +11285,36 @@ This command follows the `sTrp=01` branch of recovered
 currency amount, excludes zero selected-currency rows, and has no
 voucher-state predicate. The portable journal's `date` substitutes for the
 legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
-unverified. The P&L `sTrp=02/03` routes and the subsequent CTBALC14/16
-drill-through remain open.
+unverified. The P&L `sTrp=02/03` routes and later CTBALC16 voucher drill-through
+remain open.
+
+## Emit the CTBALC14 document drill-down
+
+Export voucher movements for one account, annex, and document with:
+
+```sh
+contable ctbalc14 detalle journal.csv accounts.csv 2025-03 MN balance \
+  121001 03 00042 FT F001-000123 --annexes annexes.csv \
+  --tables general-tables.csv > ctbalc14.csv
+typst compile --input data=ctbalc14.csv reports/ctbalc14.typ ctbalc14.pdf
+```
+
+Use `results` or `results-by-center` for the recovered P&L drill-downs. The
+balance route filters the selected month. Both P&L routes include January
+through the selected month of the same calendar year. All three select the
+exact account, annex, document type, and number, split the selected currency
+into debit and credit, include a final total row, and have no voucher-state
+predicate. The `results-by-center` route follows its recovered SQL, which does
+not add a cost-center predicate; it displays the center on each matching row.
+The report shows posting date, center, document dates, area, glosa, and
+reference annex. The optional annex and general-table catalogs add labels;
+without them, output keeps raw codes.
+
+The output follows the `sTrp=01/02/03` branches in recovered
+`frmCTBALC14_Load`. The SQL uses `DFECCOM2`; this command uses normalized
+journal `date`. SQL collation, duplicate-key join behavior, the exact legacy
+layout, and comparison against populated results remain unverified. The
+subsequent CTBALC16 voucher detail remains a separate open drill-through.
 
 ## Emit the CTBALC18 level-3 document balance
 
