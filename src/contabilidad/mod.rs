@@ -133,6 +133,8 @@ pub mod ctfluj01;
 pub mod ctfluj02;
 pub mod ctfluj03;
 pub mod ctgraf01;
+pub mod ctgyp01;
+pub mod ctgyp05;
 pub mod ctgyp07;
 pub mod ctgyp08;
 pub mod ctgyp13;

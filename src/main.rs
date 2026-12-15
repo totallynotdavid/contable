@@ -964,7 +964,12 @@ fn emitir_ganancias_perdidas_mes_acumulado(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::ganancias_perdidas_mes_acumulado::emitir(
+    let emitir = if args[1] == "ctgyp01" {
+        contabilidad::ctgyp01::emitir
+    } else {
+        contabilidad::ganancias_perdidas_mes_acumulado::emitir
+    };
+    emitir(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
@@ -1143,7 +1148,12 @@ fn emitir_ganancias_perdidas_analisis(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::ganancias_perdidas_analisis::emitir(
+    let emitir = if args[1] == "ctgyp05" {
+        contabilidad::ctgyp05::emitir
+    } else {
+        contabilidad::ganancias_perdidas_analisis::emitir
+    };
+    emitir(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
@@ -12905,9 +12915,15 @@ fn main() {
         && args[2] == "historico-ajustado"
     {
         emitir_ganancias_perdidas_historico_ajustado(&args)
+    } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctgyp01" && args[2] == "emitir"
+    {
+        emitir_ganancias_perdidas_mes_acumulado(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
         && args[2] == "analisis"
+    {
+        emitir_ganancias_perdidas_analisis(&args)
+    } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctgyp05" && args[2] == "emitir"
     {
         emitir_ganancias_perdidas_analisis(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
@@ -14048,6 +14064,12 @@ fn main() {
         );
         eprintln!(
             "       contable ganancias-perdidas analisis PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctgyp01 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctgyp05 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ctgyp07 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS INITIAL_YYYY-MM FINAL_YYYY-MM MN|US funcion|naturaleza 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"

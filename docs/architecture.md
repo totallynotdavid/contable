@@ -1912,6 +1912,9 @@ unverified against CONCAR output.
 [ganancias_perdidas_analisis.rs](../src/contabilidad/ganancias_perdidas_analisis.rs)
 emits the CTGYP05 account analysis for one month and applies the ACM filter;
 its shared Typst template accepts the short or extended company name.
+[ctgyp01.rs](../src/contabilidad/ctgyp01.rs) and
+[ctgyp05.rs](../src/contabilidad/ctgyp05.rs) expose those workpapers under the
+recovered module names and reuse the shared calculations and Typst templates.
 [ganancias_perdidas_historico_ajustado.rs](../src/contabilidad/ganancias_perdidas_historico_ajustado.rs)
 groups historical activity and supplied ACM adjustment rows by the selected
 Function or Nature rubric. Its
