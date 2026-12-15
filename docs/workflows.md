@@ -10380,10 +10380,39 @@ typst compile --input data=ctutil60.csv reports/ctutil60.typ ctutil60.pdf
 The command emits every supplied reference whose code is absent from the
 chart. The Typst report marks this result partial. It checks the normalized
 references and chart supplied by the caller; it does not discover the legacy
-screen's full set of DBF fields or perform account creation and homologation.
-The recovered form caption names PCGE 2026, while its verification tooltip
-names PCGE 2027, so the target version needs confirmation from a populated
-legacy run.
+screen's full set of DBF fields or create accounts. The recovered form caption
+names PCGE 2026, while its verification tooltip names PCGE 2027, so the target
+version needs confirmation from a populated legacy run.
+
+Homologate missing account references in a copied dataset. Prepare a table
+manifest with `source_table,path,key_columns,account_fields`, then list each
+source and target account in `source_account,target_account`:
+
+```sh
+contable ctutil60 tablas-plantilla > ctutil60-tables.csv
+contable ctutil60 equivalencias-plantilla > account-equivalences.csv
+contable ctutil60 homologar normalized-company ctutil60-tables.csv \
+  account-equivalences.csv pcge2026-accounts.csv accounts.csv migrated-company
+typst compile --root . \
+  --input data=migrated-company/CTUTIL60-HOMOLOGACION.csv \
+  reports/ctutil60-homologacion.typ CTUTIL60-HOMOLOGACION.pdf
+```
+
+Manifest paths are relative `.csv` paths below the source directory. List the
+key columns in order, or use `-` for a one-row settings table; list the account
+fields in their CSV header spelling. Quote manifest cells that contain more
+than one comma-separated column, for example
+`CTCOMD,CTCOMD.csv,"CSUBDIA,CCOMPRO","CCUENTA,DCUENTA"`. Every nonblank
+referenced account absent from the supplied target chart must have one explicit
+mapping. Each target account must exist in that chart. The command copies
+the whole source directory, rewrites
+only the listed account fields, replaces `TARGET_CHART_PATH` in the copy with
+the supplied target chart, and writes the changed rows to
+`CTUTIL60-HOMOLOGACION.csv` in the new directory. The source and any existing
+output directory are left untouched. The output is published only after all
+manifest, mapping, and table checks pass. Account creation, complete legacy
+DBF field discovery, title-account compatibility, and exact legacy behavior
+remain open.
 
 ## Prepare electronic book workpapers
 
