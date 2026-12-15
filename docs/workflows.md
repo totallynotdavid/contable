@@ -5465,13 +5465,15 @@ existing rows remain unchanged. The source and current files must have the same
 columns. The command reads native annex CSVs produced by `anexos importar`; it
 does not read `CANxx.DBF` directly or replace the destination in place.
 
-Maintain the native annex CSV against the imported type catalog:
+Maintain the native annex CSV against the imported type catalog. The legacy
+CTANEX01 command name is available for this maintenance workflow; the shared
+`anexos` command remains available to other workflows:
 
 ```sh
-contable anexos agregar annexes.csv annex-types.csv C 20100000001 "Cliente de prueba" - 20100000001 MN V > annexes-new.csv
-contable anexos listar annexes-new.csv annex-types.csv prueba
-contable anexos modificar annexes-new.csv annex-types.csv 2 C 20100000001 "Cliente de prueba S.A." - 20100000001 MN V > annexes-updated.csv
-contable anexos eliminar annexes-updated.csv annex-types.csv 1 > annexes-deleted.csv
+contable ctanex01 agregar annexes.csv annex-types.csv C 20100000001 "Cliente de prueba" - 20100000001 MN V > annexes-new.csv
+contable ctanex01 listar annexes-new.csv annex-types.csv prueba
+contable ctanex01 modificar annexes-new.csv annex-types.csv 2 C 20100000001 "Cliente de prueba S.A." - 20100000001 MN V > annexes-updated.csv
+contable ctanex01 eliminar annexes-updated.csv annex-types.csv 1 > annexes-deleted.csv
 ```
 
 `listar` adds a one-based `row` column sorted by type and code. Use that row for
@@ -5489,8 +5491,8 @@ values first.
 List and maintain these person details:
 
 ```sh
-contable anexos personas listar annexes.csv
-contable anexos personas modificar annexes.csv P PROV001 N "Pérez" "Rojas" \
+contable ctanex01 personas listar annexes.csv
+contable ctanex01 personas modificar annexes.csv P PROV001 N "Pérez" "Rojas" \
   "Ana María" DNI 12345678 PERU non_domiciled > annexes-updated.csv
 ```
 
@@ -5508,8 +5510,8 @@ catalog is supplied; deletion does not scan every historical journal.
 List or maintain the contact fields available in CAO:
 
 ```sh
-contable anexos contacto listar annexes.csv
-contable anexos contacto modificar annexes.csv P PROV001 555-0100 \
+contable ctanex01 contacto listar annexes.csv
+contable ctanex01 contacto modificar annexes.csv P PROV001 555-0100 \
   "Av. Ejemplo 123" Lima Lima Perú 15001 > annexes-updated.csv
 ```
 
@@ -5518,16 +5520,35 @@ name fields. The contact columns map `ATELEFO` to `phone`, `ADIRECC` to
 `address`, `APROVIN` to `province`, `ADEPART` to `department`, `APAIS` to
 `country`, and `AZONPOS` to `postal_code`. Contact text limits follow the CAO
 field capacities (30, 50, 30, 30, 30, and 10 characters). Pass `-` to clear a
-field. The manual's provider fields for sex, email, EsSalud Vida, residence
-status, route/zone details, Ubigeo, situation, and double-tax treaty are not
-mapped to typed columns; imported CAO values remain under `legacy_cao_*`.
-`AFNACI` is mapped separately for honorarios pension calculations.
+field. `AFNACI` is mapped separately for honorarios pension calculations.
+
+List and maintain the service-provider fields described in manual §4.2.1:
+
+```sh
+contable ctanex01 prestadores listar annexes.csv
+contable ctanex01 prestadores modificar annexes.csv H H001 SEX YYYY-MM-DD \
+  NATIONALITY EMAIL ESSALUD DOMICILE_CODE ROAD_TYPE ROAD_NAME NUMBER INTERIOR \
+  ZONE_TYPE ZONE_NAME REFERENCE UBIGEO SITUATION DOUBLE_TAX_TREATY \
+  > annexes-updated.csv
+```
+
+The profile columns are `provider_sex,provider_birth_date,nationality,
+provider_email,provider_essalud_vida,provider_domicile_code,provider_road_type,
+provider_road_name,provider_road_number,provider_interior,provider_zone_type,
+provider_zone_name,provider_reference,provider_ubigeo,provider_situation,
+provider_double_tax_treaty`. Widths follow the CAO DBF field definitions.
+For annex type `H`, maintenance requires sex, birth date, nationality,
+EsSalud Vida, and situation. `-` clears optional fields. The importer keeps the
+raw CAO fields under `legacy_cao_*` and maps them to these typed fields. The
+manual does not define the stored domicile, sex, EsSalud, situation, or treaty
+codes; the address requirements for non-domiciled providers therefore remain
+unverified.
 
 List or maintain the honorarios pension profile stored with each annex:
 
 ```sh
-contable anexos pensiones listar annexes.csv
-contable anexos pensiones modificar annexes.csv H H001 1980-09-01 02 0005 \
+contable ctanex01 pensiones listar annexes.csv
+contable ctanex01 pensiones modificar annexes.csv H H001 1980-09-01 02 0005 \
   FLUJO 12345678901 > annexes-pension-updated.csv
 ```
 
