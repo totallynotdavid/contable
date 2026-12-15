@@ -56,7 +56,7 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área, paso y XY 2D tienen vistas estáticas. La línea superpone las series seleccionadas en ejes comunes; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
+#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área, paso y XY 2D tienen vistas estáticas. La línea superpone las series seleccionadas en una cuadrícula común, con etiquetas para hasta doce periodos y cinco niveles de importe; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan una perspectiva oblicua estática; las líneas, áreas, escalones y combinaciones 3D siguen sin perspectiva. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
@@ -126,12 +126,15 @@
     (first-x + index * x-step, 50% - amount / maximum * 40%)
   })
 }
-#let line-points(rows, lower, upper) = {
-  let first-x = if rows.len() == 1 { 50% } else { 5% }
-  let x-step = if rows.len() == 1 { 0% } else { 90% / (rows.len() - 1) }
+#let line-points(rows, lower, upper, chart-left, chart-right, chart-top, chart-bottom) = {
+  let first-x = if rows.len() == 1 { 50% } else { chart-left }
+  let x-step = if rows.len() == 1 { 0% } else { (chart-right - chart-left) / (rows.len() - 1) }
   rows.enumerate().map(((index, row)) => {
     let amount = float(row.at(17))
-    (first-x + index * x-step, 90% - (amount - lower) / (upper - lower) * 80%)
+    (
+      first-x + index * x-step,
+      chart-bottom - (amount - lower) / (upper - lower) * (chart-bottom - chart-top),
+    )
   })
 }
 #let area-chart(rows) = {
@@ -214,15 +217,72 @@
   let amounts = records.map(row => float(row.at(17)))
   let lower = calc.min(0.0, ..amounts)
   let upper = calc.max(0.0, ..amounts)
+  let periods = records.map(row => row.at(13)).dedup()
+  let chart-left = 14%
+  let chart-right = 86%
+  let chart-top = 8%
+  let chart-bottom = 70%
   if lower == upper {
     text[Sin valores en este periodo.]
   } else {
-    box(width: 100%, height: 6cm)[
-      #let zero-y = 90% - (0.0 - lower) / (upper - lower) * 80%
-      #line(start: (4%, zero-y), end: (97%, zero-y), stroke: 0.6pt + gray)
+    box(width: 100%, height: 7cm)[
+      #for tick-index in range(5) {
+        let fraction = tick-index / 4
+        let amount = upper - (upper - lower) * fraction
+        let y = chart-top + (chart-bottom - chart-top) * fraction
+        line(
+          start: (chart-left, y),
+          end: (chart-right, y),
+          stroke: 0.4pt + rgb("#d8d8d8"),
+        )
+        place(top + left, dx: 0%, dy: y - 3pt)[
+          #text(size: 5.5pt)[#str(calc.round(amount, digits: 2))]
+        ]
+      }
+      #let label-step = calc.max(1, calc.ceil((periods.len() - 1) / 11))
+      #for period-index in range(0, periods.len() - 1, label-step) {
+        let period = periods.at(period-index)
+        let x = if periods.len() == 1 {
+          50%
+        } else {
+          chart-left + period-index * (chart-right - chart-left) / (periods.len() - 1)
+        }
+        line(
+          start: (x, chart-top),
+          end: (x, chart-bottom),
+          stroke: 0.35pt + rgb("#e4e4e4"),
+        )
+        place(top + center, dx: x, dy: chart-bottom + 3%)[
+          #text(size: 5pt)[#period]
+        ]
+      }
+      #let last-index = periods.len() - 1
+      #let last-x = if periods.len() == 1 {
+        50%
+      } else {
+        chart-left + last-index * (chart-right - chart-left) / (periods.len() - 1)
+      }
+      #line(
+        start: (last-x, chart-top),
+        end: (last-x, chart-bottom),
+        stroke: 0.35pt + rgb("#e4e4e4"),
+      )
+      #place(top + center, dx: last-x, dy: chart-bottom + 3%)[
+        #text(size: 5pt)[#periods.at(last-index)]
+      ]
+      #let zero-y = chart-bottom - (0.0 - lower) / (upper - lower) * (chart-bottom - chart-top)
+      #line(start: (chart-left, zero-y), end: (chart-right, zero-y), stroke: 0.8pt + gray)
       #for (series-index, item) in series.enumerate() {
         let selected = records.filter(row => row.at(14) == item.at(14))
-        let points = line-points(selected, lower, upper)
+        let points = line-points(
+          selected,
+          lower,
+          upper,
+          chart-left,
+          chart-right,
+          chart-top,
+          chart-bottom,
+        )
         let color = pie-colors.at(series-index)
         if points.len() == 1 {
           let (x, y) = points.first()
@@ -245,6 +305,7 @@
         }
       }
     ]
+    align(center)[text(size: 6pt)[#criteria.at(11)]]
   }
 }
 #if pie-types.contains(criteria.at(8)) {
