@@ -8522,6 +8522,11 @@ cost-center CSV after the column choice when the journal uses centers; append
 `--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
 require those catalogs. Pass `-` when no centers apply.
 
+The recovered module names `CTGYP01` and `CTGYP05` are also available as
+`ctgyp01 emitir` and `ctgyp05 emitir`. They take the same positional fields as
+the `ganancias-perdidas mes-acumulado` and `ganancias-perdidas analisis`
+commands, respectively.
+
 The manual also offers the official Form 3.20 version of this report. Use
 the formula-based rubric workpaper with Function/Table 11, then render its
 Typst mode:
