@@ -224,7 +224,7 @@
         let selected = records.filter(row => row.at(14) == item.at(14))
         let points = line-points(selected, lower, upper)
         let color = pie-colors.at(series-index)
-        #if points.len() == 1 {
+        if points.len() == 1 {
           let (x, y) = points.first()
           polygon(
             fill: color,
@@ -294,7 +294,7 @@
       row.at(15),
     )).flatten(),
   )
-  #for item in series-rows {
+  for item in series-rows {
     text(size: 10pt, weight: "bold")[#item.at(14) · #item.at(15)]
     let selected = point-rows.filter(row => row.at(14) == item.at(14))
     table(
