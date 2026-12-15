@@ -2064,21 +2064,26 @@ and calendar-year-to-cutoff for P&L, then reports selected-currency debit and
 credit with the recovered document fields and total row. Its Typst report
 replaces the spreadsheet output. The normalized journal `date` substitutes for
 `DFECCOM2`; SQL collation, join behavior, and populated result comparison remain
-unverified. CTBALC17 line drill-through remains open.
+unverified.
 [ctbalc16.rs](../src/contabilidad/ctbalc16.rs) reads one voucher header and its
 detail rows from CTCOMC and CTCOMD CSV projections. It reports the recovered
 header fields and separate MN/US debit and credit totals. Optional UTFREC input
 adds XML/PDF attachment numbers and BLOB availability. The existing CTMOVI02
 attachment command extracts those files. SQL collation, formatting, duplicate
-header keys, and populated result comparison remain unverified. CTBALC17
-line-detail navigation remains open.
+header keys, and populated result comparison remain unverified.
+[ctbalc17.rs](../src/contabilidad/ctbalc17.rs) reads the selected CTCOMD line
+by subjournal, voucher, and sequence, then resolves account, annex, general
+table, and exchange-rate labels from CSV projections. It emits the recovered
+reference document and amount fields through Typst. Duplicate line keys are
+rejected because the SQL query has no ordering; SQL formatting, collation,
+layout, and populated result comparison remain unverified.
 [ctbalc18.rs](../src/contabilidad/ctbalc18.rs) emits the level-3 annex
 document balances, separating the signed opening from selected-month debit and
 credit and deriving the closing amount. It keeps the recovered document type,
 number, and dates, then renders the workpaper through Typst. The normalized
 date's mapping to legacy `DFECCOM`, the unordered `TOP 1` document-date lookup,
 the alternate `sOPC=SS` path, SQL collation, and populated result comparison
-remain unverified. Later CTBALC17 line-detail navigation remains open.
+remain unverified.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and
