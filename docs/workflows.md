@@ -6971,7 +6971,19 @@ totals. Exact legacy import behavior and parity with populated CC/CD files
 remain open.
 
 Import the SQL distribution's voucher interface with CTMOVI40 from normalized
-CSV exports of the SQL temporary tables:
+CSV exports of the SQL temporary tables. Generate the input headers and a
+starter century map with:
+
+```sh
+contable ctmovi40 plantilla cc > CC.csv
+contable ctmovi40 plantilla cd > CD.csv
+contable ctmovi40 plantilla year-map 2016 > year-map.csv
+```
+
+The year-map template maps the exercise's two-digit suffix to that four-digit
+year. Add mappings for other years when the source contains dates from them.
+Populate the CC and CD templates from the corresponding SQL interface tables,
+then preview, validate, or import them:
 
 ```sh
 contable ctmovi40 previsualizar 2016 CC000116.csv CD000116.csv year-map.csv \
