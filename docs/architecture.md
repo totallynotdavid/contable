@@ -2210,9 +2210,10 @@ remains unverified. SQL collation and populated result comparison remain open.
 document detail for balance and P&L routes. It filters exact months for balance
 and calendar-year-to-cutoff for P&L, then reports selected-currency debit and
 credit with the recovered document fields and total row. Its Typst report
-replaces the spreadsheet output. The normalized journal `date` substitutes for
-`DFECCOM2`; SQL collation, join behavior, and populated result comparison remain
-unverified.
+replaces the spreadsheet output. If a journal supplies `dfeccom2`, the report
+uses it directly; otherwise it falls back to normalized `date`, whose mapping
+to `DFECCOM2` remains unverified. SQL collation, join behavior, and populated
+result comparison remain open.
 [ctbalc16.rs](../src/contabilidad/ctbalc16.rs) reads one voucher header and its
 detail rows from CTCOMC and CTCOMD CSV projections. It reports the recovered
 header fields and separate MN/US debit and credit totals. Optional UTFREC input

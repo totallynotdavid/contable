@@ -184,7 +184,9 @@ fn collect_movements(
 ) -> Result<(Vec<Movement>, i128, i128), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let date = optional_column(&headers, "date");
+    let dfeccom2 = optional_column(&headers, "dfeccom2");
+    let period_date = dfeccom2.or(date).ok_or("journal needs dfeccom2 or date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
@@ -227,7 +229,10 @@ fn collect_movements(
             continue;
         }
 
-        let line_date = row[date].trim();
+        let line_date = row[period_date].trim();
+        if line_date.is_empty() && dfeccom2.is_some() {
+            continue;
+        }
         if !crate::contabilidad::comprobantes::valid_date(line_date) {
             return Err(format!("journal row {row_number} has an invalid date").into());
         }
