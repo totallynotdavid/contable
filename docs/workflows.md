@@ -12651,6 +12651,27 @@ does not emit an opening or net balance. The recovered query, opening rule,
 accumulator use, ordering, and printed layout remain unverified, so the report
 marks parity partial.
 
+## Emit the CTMAYO06 summarized ledger
+
+The SQL form selects a currency, month, inclusive account range, class-separated
+sheets, heading mode, and one- or two-line spacing. The CSV workpaper groups
+selected-currency journal activity from January through the selected month by
+account and can split the report by the chart's account type:
+
+```sh
+contable ctmayo06 journal.csv accounts.csv MN 2025-06 \
+  101 799 S 6.1 2 > ctmayo06.csv
+typst compile --root . --input data=../ctmayo06.csv \
+  reports/ctmayo06.typ ctmayo06.pdf
+```
+
+Use `standard` or `6.1` for the heading mode, and `1` or `2` for row spacing.
+The form defaults to class-separated sheets and standard headings. The native
+workpaper uses the shared validated ledger, reports per-account debit, credit,
+and net movement totals, and marks parity partial. The exact SQL accumulator,
+class mapping, standard and 6.1 headings, and printed layout remain
+unverified.
+
 ## Emit the CTMAYO43 flat ledger between months
 
 Set the visible columns with CTMAYO44, then emit the ledger for one currency
