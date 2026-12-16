@@ -8527,6 +8527,7 @@ typst compile --root / --input data=/path/to/balance-general.csv \
   --input mode=dos-columnas --input include-zero=N --input opening-only=N \
   --input include-acm=N --input include-order=N \
   --input page-break-passive=N --input language=es \
+  --input report_title="ESTADO DE SITUACION FINANCIERA" \
   --input company="Contable S.A.C." \
   --input company_extended="Contable Sociedad Anónima Cerrada" \
   --input use_extended_company=S \
@@ -8559,10 +8560,13 @@ adds every selected format code to both balance sections. The Typst report
 uses `company` by default. Set `use_extended_company=S` with `company_extended`
 to print the full legal name; pass `N` to use the short name. These values are
 Typst inputs because the workpaper does not carry company settings. The CSV
-and Typst report mark this output partial. Notes, date/time, report-title
-selection, rubric formulas, official 3.1 layout, and opening-only interactions
-with order accounts remain unimplemented or unverified. CTBALA04 is the
-separate historical/adjusted balance report.
+and Typst report mark this output partial. The report accepts the recovered
+titles `BALANCE GENERAL` and `ESTADO DE SITUACION FINANCIERA` in Spanish, or
+`BALANCE SHEET UP` and `STATEMENT OF FINANCIAL POSITION` in English. It defaults
+to the first title for the selected language. Notes, date/time, rubric formulas,
+official 3.1 layout, opening-only interactions with order accounts, and legacy
+arithmetic and presentation remain unverified. CTBALA04 is the separate
+historical/adjusted balance report.
 
 Emit the historical and adjusted general balance:
 
