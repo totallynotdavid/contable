@@ -414,7 +414,9 @@ nearest shorter title-account code prefix. The legacy query tree and
 exact calculation and layout parity remain open. Its `movimientos` query finds
 vouchers with selected-currency lines for an account or title-account prefix,
 then emits the active lines of each voucher from the journal CSV. Legacy
-selection and ordering remain open.
+selection and ordering remain open. Its `consulta` route lets a user open a
+listed account, return to its parent, or exit while writing each view to one
+CSV stream; it reuses the same six-level tree and consolidated totals.
 [ctbaex08.rs](../src/contabilidad/ctbaex08.rs) groups consolidated account
 balances by each chart row's imported `legacy_PCTAEXT` code and external-chart
 description. It derives selected-month movements from active journal rows and
