@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const HEADERS: [&str; 23] = [
+const HEADERS: [&str; 24] = [
     "record_type",
     "parity",
     "year",
@@ -34,6 +34,7 @@ const HEADERS: [&str; 23] = [
     "unaffected_base",
     "igv",
     "total_amount",
+    "document_currency",
 ];
 
 const ARCHIVE_MONTHS: usize = 12;
@@ -84,27 +85,11 @@ struct Amounts {
 }
 
 impl Amounts {
-    fn add(
-        &mut self,
-        row: &[String],
-        columns: &Columns,
-        currency: &str,
-    ) -> Result<(), Box<dyn Error>> {
-        let (taxable_base, unaffected_base, igv, total) = if currency == "MN" {
-            (
-                &row[columns.taxable_base_mn],
-                &row[columns.unaffected_base_mn],
-                &row[columns.igv_mn],
-                &row[columns.total_mn],
-            )
-        } else {
-            (
-                &row[columns.taxable_base_us],
-                &row[columns.unaffected_base_us],
-                &row[columns.igv_us],
-                &row[columns.total_us],
-            )
-        };
+    fn add(&mut self, row: &[String], columns: &Columns) -> Result<(), Box<dyn Error>> {
+        let taxable_base = &row[columns.taxable_base_mn];
+        let unaffected_base = &row[columns.unaffected_base_mn];
+        let igv = &row[columns.igv_mn];
+        let total = &row[columns.total_mn];
         self.taxable_base.add(taxable_base, "taxable base")?;
         self.unaffected_base
             .add(unaffected_base, "unaffected base")?;
@@ -121,6 +106,7 @@ struct SalesDetail {
     series: String,
     number: String,
     date: String,
+    source_currency: String,
     taxable_base: String,
     unaffected_base: String,
     igv: String,
@@ -168,10 +154,6 @@ struct Columns {
     unaffected_base_mn: usize,
     igv_mn: usize,
     total_mn: usize,
-    taxable_base_us: usize,
-    unaffected_base_us: usize,
-    igv_us: usize,
-    total_us: usize,
 }
 
 pub fn emitir(
@@ -350,10 +332,10 @@ fn customer_summaries_with_identities(
                     }
                 }
             }
-            let currency = row[columns.currency].trim();
-            if !matches!(currency, "MN" | "US") {
+            let source_currency = row[columns.currency].trim();
+            if !matches!(source_currency, "MN" | "US") {
                 return Err(format!(
-                    "{} row {} has unsupported currency {currency}",
+                    "{} row {} has unsupported currency {source_currency}",
                     path.display(),
                     row_index + 2
                 )
@@ -374,13 +356,13 @@ fn customer_summaries_with_identities(
             }
             let (grouping, key) = customer_key(row, &columns);
             let map_key = (
-                currency.to_owned(),
+                "MN".to_owned(),
                 row[columns.annex_type].trim().to_owned(),
                 grouping.clone(),
                 key.clone(),
             );
             let summary = customers.entry(map_key).or_insert_with(|| CustomerSummary {
-                currency: currency.to_owned(),
+                currency: "MN".to_owned(),
                 grouping,
                 key,
                 annex_type: row[columns.annex_type].trim().to_owned(),
@@ -394,7 +376,7 @@ fn customer_summaries_with_identities(
                 .document_count
                 .checked_add(1)
                 .ok_or("customer document count overflows")?;
-            summary.amounts.add(row, &columns, currency)?;
+            summary.amounts.add(row, &columns)?;
             if mode == "D" {
                 summary
                     .details
@@ -445,10 +427,6 @@ fn columns() -> Result<Columns, Box<dyn Error>> {
         unaffected_base_mn: index("VT_MNINAF")?,
         igv_mn: index("VT_MNIGV")?,
         total_mn: index("VT_MNTOTAL")?,
-        taxable_base_us: index("VT_USAFEC")?,
-        unaffected_base_us: index("VT_USINAF")?,
-        igv_us: index("VT_USIGV")?,
-        total_us: index("VT_USTOTAL")?,
     })
 }
 
@@ -517,28 +495,17 @@ fn merge_field(current: &mut String, incoming: &str, conflict: &mut bool) {
 }
 
 fn detail(row: &[String], columns: &Columns, month: &str) -> Result<SalesDetail, Box<dyn Error>> {
-    let currency = row[columns.currency].trim();
-    let (taxable_base, unaffected_base, igv, total) = if currency == "MN" {
-        (
-            &row[columns.taxable_base_mn],
-            &row[columns.unaffected_base_mn],
-            &row[columns.igv_mn],
-            &row[columns.total_mn],
-        )
-    } else {
-        (
-            &row[columns.taxable_base_us],
-            &row[columns.unaffected_base_us],
-            &row[columns.igv_us],
-            &row[columns.total_us],
-        )
-    };
+    let taxable_base = &row[columns.taxable_base_mn];
+    let unaffected_base = &row[columns.unaffected_base_mn];
+    let igv = &row[columns.igv_mn];
+    let total = &row[columns.total_mn];
     Ok(SalesDetail {
         month: month.to_owned(),
         document_type: row[columns.document_type].clone(),
         series: row[columns.series].clone(),
         number: row[columns.number].clone(),
         date: row[columns.document_date].clone(),
+        source_currency: row[columns.currency].trim().to_owned(),
         taxable_base: normalized_amount(taxable_base, "taxable base")?,
         unaffected_base: normalized_amount(unaffected_base, "unaffected base")?,
         igv: normalized_amount(igv, "IGV")?,
@@ -559,6 +526,7 @@ fn criteria_row(year: &str, mode: &str, foreign_filter: &str) -> Vec<String> {
     let mut row = blank_row("criteria", year, mode);
     row[4] = "12".to_owned();
     row[5] = foreign_filter.to_owned();
+    row[6] = "MN".to_owned();
     row
 }
 
@@ -613,6 +581,7 @@ fn detail_row(
     row[20] = detail.unaffected_base;
     row[21] = detail.igv;
     row[22] = detail.total;
+    row[23] = detail.source_currency;
     row
 }
 
