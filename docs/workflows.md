@@ -12032,7 +12032,8 @@ The CTCOMD SQL projection must include `DSECUE`, `DSUBDIA`, `DCOMPRO`,
 `DIMPBUS`, and `DIMPBMN`. The related SQL projections need `PCUENTA`, `PDESCRI`,
 and `PTASA` from CTPLAN; `AVANEXO`, `ACODANE`, and `ADESANE` from CTANEX; and
 `TCOD`, `TCLAVE`, and `TDESCRI` from CTTABL. Use `\N` for SQL NULL text
-values.
+values. A full DBF export may include `_deleted`; when present, rows marked
+`true` are excluded from all three label lookups.
 
 The command selects the exact subjournal, voucher, and `DSECUE` sequence. It
 resolves account and annex names, cost-center/payment/area labels, and the

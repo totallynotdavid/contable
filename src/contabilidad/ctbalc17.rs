@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctmovi02::utfrec,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
@@ -127,10 +127,15 @@ fn load_accounts(path: Option<&Path>) -> Result<BTreeMap<String, Account>, Box<d
     let [code, name, tax_rate_type]: [usize; 3] = fields
         .try_into()
         .map_err(|_| "CTPLAN field list has an invalid length")?;
+    let deleted_column = optional_deleted_column(&headers);
     let mut accounts = BTreeMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
-        validate_width(&row, headers.len(), "CTPLAN", index + 2)?;
+        let row_number = index + 2;
+        validate_width(&row, headers.len(), "CTPLAN", row_number)?;
+        if catalog_row_is_deleted(&row, deleted_column, "CTPLAN", row_number)? {
+            continue;
+        }
         let key = sql_text(&row, code);
         if key.is_empty() {
             continue;
@@ -164,10 +169,15 @@ fn load_annexes(path: Option<&Path>) -> Result<BTreeMap<(String, String), String
     let [kind, code, name]: [usize; 3] = fields
         .try_into()
         .map_err(|_| "CTANEX field list has an invalid length")?;
+    let deleted_column = optional_deleted_column(&headers);
     let mut annexes = BTreeMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
-        validate_width(&row, headers.len(), "CTANEX", index + 2)?;
+        let row_number = index + 2;
+        validate_width(&row, headers.len(), "CTANEX", row_number)?;
+        if catalog_row_is_deleted(&row, deleted_column, "CTANEX", row_number)? {
+            continue;
+        }
         let key = (sql_text(&row, kind), sql_text(&row, code));
         if annexes.insert(key.clone(), sql_text(&row, name)).is_some() {
             return Err(format!("CTANEX repeats annex {}/{}", key.0, key.1).into());
@@ -189,10 +199,15 @@ fn load_tables(path: Option<&Path>) -> Result<BTreeMap<(String, String), String>
     let [table, code, name]: [usize; 3] = fields
         .try_into()
         .map_err(|_| "CTTABL field list has an invalid length")?;
+    let deleted_column = optional_deleted_column(&headers);
     let mut tables = BTreeMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
-        validate_width(&row, headers.len(), "CTTABL", index + 2)?;
+        let row_number = index + 2;
+        validate_width(&row, headers.len(), "CTTABL", row_number)?;
+        if catalog_row_is_deleted(&row, deleted_column, "CTTABL", row_number)? {
+            continue;
+        }
         let key = (sql_text(&row, table), sql_text(&row, code));
         if key.0.is_empty() || key.1.is_empty() {
             continue;
@@ -423,4 +438,22 @@ fn validate_width(
         return Err(format!("{table} row {row_number} has the wrong number of columns").into());
     }
     Ok(())
+}
+
+fn optional_deleted_column(headers: &StringRecord) -> Option<usize> {
+    headers
+        .iter()
+        .position(|header| header.trim() == "_deleted")
+}
+
+fn catalog_row_is_deleted(
+    row: &StringRecord,
+    deleted_column: Option<usize>,
+    catalog: &str,
+    row_number: usize,
+) -> Result<bool, Box<dyn Error>> {
+    let Some(index) = deleted_column else {
+        return Ok(false);
+    };
+    deleted(&row[index]).map_err(|error| format!("{catalog} row {row_number}: {error}").into())
 }
