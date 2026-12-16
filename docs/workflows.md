@@ -11998,16 +11998,17 @@ typst compile --input data=ctbalc01-anexos.csv \
   reports/ctbalc01-anexos.typ ctbalc01-anexos.pdf
 ```
 
-The command groups the account's journal rows by annex, carries the signed
-balance from earlier months in the selected calendar year, and reports the
-selected month's debit, credit, and closing balance. `--incluir-movimientos`
-retains annexes with activity even when the closing balance is zero. The
-optional annex catalog adds names; the output keeps annex type and code either
-way. The recovered `pDetCta` code selects prior and current periods from a
-voucher-number prefix and level-specific accumulator fields. This command uses
-the normalized `date` field because those legacy fields are not represented in
-the portable journal. Its period mapping and calculated balances remain
-unverified. The following CTBALC13 command adds the selected level-2 annex's
+The command groups the account's journal rows by annex and reports a signed
+opening balance, the selected month's debit and credit, and the closing
+balance. It compares the first two characters of `voucher` with the selected
+month: lower prefixes contribute to opening, equal prefixes contribute to the
+selected month, and higher prefixes are skipped. The recovered `pDetCta` SQL
+uses the same voucher-prefix comparisons and has no date or year predicate.
+`--incluir-movimientos` retains annexes with activity even when the closing
+balance is zero. The optional annex catalog adds names; the output keeps annex
+type and code either way. The SQL's dataset year scope, populated result
+comparison, and exact printed layout remain unverified. The following CTBALC13
+command adds the selected level-2 annex's
 monthly voucher detail. CTBALC18 level-3, CTBALC14 document, and CTBALC16/17
 voucher drill-throughs have separate commands below.
 

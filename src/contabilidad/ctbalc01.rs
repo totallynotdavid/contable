@@ -407,7 +407,7 @@ fn accumulate_annex_balances(
 ) -> Result<BTreeMap<(String, String), Balance>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let voucher = column(&headers, "voucher")?;
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let source_currency = optional_column(&headers, "currency")?;
@@ -423,7 +423,7 @@ fn accumulate_annex_balances(
     let annex_type = optional_column(&headers, "annex_type")?;
     let annex = optional_column(&headers, "annex")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let year = &month[..4];
+    let selected_month = &month[5..7];
     let mut balances = BTreeMap::<(String, String), Balance>::new();
 
     for (index, record) in reader.records().enumerate() {
@@ -437,16 +437,14 @@ fn accumulate_annex_balances(
         {
             continue;
         }
-        let line_date = row[date].trim();
-        if !comprobantes::valid_date(line_date) {
-            return Err(format!("journal row {row_number} has an invalid date").into());
-        }
-        if row[account_column].trim() != account
-            || line_date.get(..4) != Some(year)
-            || line_date.get(..7).is_none_or(|period| period > month)
-        {
+        if row[account_column].trim() != account {
             continue;
         }
+        let voucher_month = row[voucher].chars().take(2).collect::<String>();
+        if voucher_month.as_str() > selected_month {
+            continue;
+        }
+        let is_opening = voucher_month.as_str() < selected_month;
         let value = amount_for_currency(
             &row,
             currency,
@@ -459,8 +457,7 @@ fn accumulate_annex_balances(
         if value == 0 {
             continue;
         }
-        let period = &line_date[..7];
-        let balance = match (row[side].trim(), period < month) {
+        let balance = match (row[side].trim(), is_opening) {
             ("D" | "+", true) => Balance {
                 opening: value,
                 ..Balance::default()

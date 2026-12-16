@@ -2194,9 +2194,10 @@ mapping, populated SQL comparison, legacy ordering, and exact layout remain
 unverified. Its annex command groups level-2/3 posting
 account rows by annex, with signed opening balance and selected-month debit,
 credit, and closing balance. [The annex Typst report](../reports/ctbalc01-anexos.typ)
-renders those rows. It uses the normalized journal date; the recovered query's
-period prefix and level-specific accumulators remain unresolved. The deeper
-voucher views remain open.
+renders those rows. It compares the first two `voucher` characters with the
+selected month, matching the recovered `pDetCta` prefix predicate. The query
+has no date or year predicate, so the intended dataset year scope remains open.
+The deeper voucher views remain open.
 [ctbalc13.rs](../src/contabilidad/ctbalc13.rs) emits the selected-month
 voucher detail for one level-2 account and annex, including the
 legacy debit/credit split, document fields, cost center, area, glosa, reference
