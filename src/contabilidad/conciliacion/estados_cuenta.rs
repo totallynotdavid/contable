@@ -125,6 +125,7 @@ const REPORT_HEADERS: [&str; 12] = [
     "status",
 ];
 
+#[derive(Clone)]
 pub(super) struct Statement {
     pub(super) bank: String,
     pub(super) number: String,
@@ -198,6 +199,24 @@ pub(super) struct QueryMovement {
     pub(super) document: String,
     pub(super) side: String,
     pub(super) amount: i128,
+}
+
+pub(super) struct StatementDetailMovement {
+    pub(super) item: String,
+    pub(super) date: String,
+    pub(super) reference: String,
+    pub(super) document_type: String,
+    pub(super) document_number: String,
+    pub(super) charge: i128,
+    pub(super) credit: i128,
+    pub(super) running_balance: i128,
+}
+
+pub(super) struct StatementDetail {
+    pub(super) statement: Statement,
+    pub(super) account_number: String,
+    pub(super) final_balance: i128,
+    pub(super) movements: Vec<StatementDetailMovement>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -1294,6 +1313,69 @@ pub(super) fn movements_for_query(
         })
         .collect();
     Ok(movements)
+}
+
+pub(super) fn statement_detail(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    statements_path: &Path,
+    movements_path: &Path,
+    bank: &str,
+    number: &str,
+) -> Result<StatementDetail, Box<dyn Error>> {
+    let (statements, document_sides) =
+        load_statement_context(bank_accounts_path, document_types_path, statements_path)?;
+    let statement = statements
+        .get(&(bank.to_owned(), number.to_owned()))
+        .cloned()
+        .ok_or_else(|| format!("bank statement {bank}/{number} not found"))?;
+    let account_number = cuentas_bancos::load_report_accounts(bank_accounts_path)?
+        .into_iter()
+        .find(|account| account.code == bank)
+        .map(|account| account.account_number)
+        .ok_or_else(|| format!("unknown bank account {bank}"))?;
+    let movements = read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
+
+    let opening_balance = statement.opening_balance.unwrap_or_default();
+    let charges = statement.charges.unwrap_or_default();
+    let credits = statement.credits.unwrap_or_default();
+    let final_balance = opening_balance
+        .checked_sub(charges)
+        .and_then(|balance| balance.checked_add(credits))
+        .ok_or_else(|| format!("statement {number} final balance overflow"))?;
+    let mut running_balance = opening_balance;
+    let mut details = Vec::new();
+    for ((movement_bank, movement_number, _), (movement, side)) in movements.rows {
+        if movement_bank != bank || movement_number != number {
+            continue;
+        }
+        let (charge, credit) = if side == "H" {
+            (movement.amount, 0)
+        } else {
+            (0, movement.amount)
+        };
+        running_balance = running_balance
+            .checked_sub(charge)
+            .and_then(|balance| balance.checked_add(credit))
+            .ok_or_else(|| format!("statement {number} movement balance overflow"))?;
+        details.push(StatementDetailMovement {
+            item: movement.item,
+            date: movement.date,
+            reference: movement.reference,
+            document_type: movement.document_type,
+            document_number: movement.document_number,
+            charge,
+            credit,
+            running_balance,
+        });
+    }
+
+    Ok(StatementDetail {
+        statement,
+        account_number,
+        final_balance,
+        movements: details,
+    })
 }
 
 fn write_movements(
