@@ -4935,6 +4935,21 @@ derive it from the first movement's source balance plus charge minus credit.
 The report labels selection and layout parity as partial. See
 [ctfoes03.rs](../src/contabilidad/conciliacion/ctfoes03.rs).
 
+Validate the same workbook with the CTFOES03 Validate action:
+
+```sh
+contable ctfoes03 validar bank-accounts.csv document-types.csv \
+  011 bank-statement.xlsx CTFESC.csv CTFESD.csv M01 > bank-validation.csv
+typst compile --root . --input data=bank-validation.csv \
+  reports/ctfoes02-inconsistencias.typ bank-validation.pdf
+```
+
+The validator checks account, date, document type and number, amount side, and
+ITF findings. It includes workbook cell coordinates when the mapping provides
+them. The CTFOES03 button delegates these checks to the CTFOES02 validation
+routine, so this route keeps that dependency. Its calculations and issue layout
+remain partial against legacy output.
+
 Build the CTFOES04 preliminary statement view from the extracted movement CSV:
 
 ```sh
