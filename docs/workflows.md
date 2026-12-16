@@ -8463,6 +8463,8 @@ contable comprobantes faltantes states.csv 2025-01 01 010001 010004 todos \
   > voucher-numbers.csv
 contable comprobantes faltantes states.csv 2025-01 01 010001 010004 faltantes \
   > missing-vouchers.csv
+contable ctmovi14 states.csv 2025-01 01 010001 010004 faltantes \
+  > missing-vouchers.csv
 
 typst compile --root . --input data=../missing-vouchers.csv \
   --input month=2025-01 --input subjournal=01 --input selection=faltantes \

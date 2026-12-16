@@ -1087,6 +1087,9 @@ visual parity with a legacy report has not been checked. The
 missing native voucher numbers between active endpoints and enforces the
 manual's first-number condition. Its Typst template renders the selected range;
 native status data cannot prove that a gap was caused by deletion. The
+[ctmovi14.rs](../src/contabilidad/ctmovi14.rs) module exposes this report under
+the recovered legacy module name. SQL selection and deletion history remain
+unverified.
 [relacion.rs](../src/contabilidad/comprobantes/relacion.rs) child filters the
 manual's voucher relationship report by month or subjournal, inclusive voucher
 range, and status. It reports debit and credit totals by currency and checks
