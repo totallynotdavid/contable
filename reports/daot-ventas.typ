@@ -23,6 +23,9 @@
 #if criteria.at(3) not in ("R", "D") or criteria.at(4) != "12" {
   panic("DAOT Ventas criteria row has an invalid mode or archive count")
 }
+#if criteria.at(5) not in ("exclude-non-domiciled", "unavailable-in-monthly-archive") {
+  panic("DAOT Ventas criteria row has an invalid foreign-customer filter")
+}
 #let report-rows = data-rows.filter(row => row.at(0) != "criteria")
 #let summary-rows = report-rows.filter(row => row.at(0) == "customer_total")
 #let detail-rows = report-rows.filter(row => row.at(0) == "detail")
@@ -45,7 +48,7 @@
 #align(center)[Ejercicio #criteria.at(2) · archivos mensuales: #criteria.at(4) · #if criteria.at(3) == "D" { "Detalle" } else { "Resumen" }]
 #v(4pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Workpaper interno; no genera PDTVENT, INGRESOS.TXT ni un archivo PDT.* El registro mensual no conserva el tipo de persona del anexo, así que el filtro de clientes del exterior no está aplicado. MN y US se presentan por separado; no se convierten a soles.
+  *Workpaper interno; no genera PDTVENT, INGRESOS.TXT ni un archivo PDT.* #if criteria.at(5) == "exclude-non-domiciled" { "Se aplicó el filtro del manual y se excluyeron los clientes no domiciliados identificados en el anexo." } else { "El registro mensual no conserva el tipo de persona del anexo, así que el filtro de clientes del exterior no está aplicado." } MN y US se presentan por separado; no se convierten a soles.
 ]
 #v(4pt)
 #if summary-rows.len() == 0 {

@@ -190,7 +190,7 @@ pub fn emitir(
     let foreign_filter = if identities.is_some() {
         "exclude-non-domiciled"
     } else {
-        "unavailable-in-archive"
+        "unavailable-in-monthly-archive"
     };
     let customers = customer_summaries_with_identities(year, mode, archives, identities.as_ref())?;
     let mut writer = csv::Writer::from_writer(&mut out);
