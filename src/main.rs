@@ -7645,7 +7645,7 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
-const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
+const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | validar-workbook BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
     "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY";
@@ -8163,6 +8163,27 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             max_invalid_date_rows,
             tables.as_deref(),
             sheet.as_deref(),
+            io::stdout().lock(),
+        );
+    }
+    if args.get(2).and_then(|arg| arg.to_str()) == Some("validar-workbook") {
+        if args.len() < 10 {
+            return Err(CTFOES02_USAGE.into());
+        }
+        let (sheet, tables, max_invalid_date_rows, consolidate_itf) =
+            opciones_importar_workbook_ctfoes02(args, 10)?;
+        return contabilidad::conciliacion::ctfoes02::validar_workbook(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            &args[9].to_string_lossy(),
+            max_invalid_date_rows,
+            tables.as_deref(),
+            sheet.as_deref(),
+            consolidate_itf,
             io::stdout().lock(),
         );
     }
