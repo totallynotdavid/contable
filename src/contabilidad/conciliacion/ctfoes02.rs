@@ -260,6 +260,7 @@ pub(super) struct PreviewMovement {
     pub(super) reference: String,
     pub(super) document_type: String,
     pub(super) document_number: String,
+    pub(super) source_running_balance: String,
     pub(super) charge: i128,
     pub(super) credit: i128,
 }
@@ -744,8 +745,10 @@ fn resolve_source_columns(
             .into());
         }
         if headers.iter().skip(SOURCE_HEADERS.len()).any(|header| {
-            !matches!(header, "itf_key" | "consolidate_itf" | "running_balance")
-                && !is_source_coordinate_header(header)
+            !matches!(
+                header,
+                "itf_key" | "consolidate_itf" | "running_balance" | "workbook_row"
+            ) && !is_source_coordinate_header(header)
         }) {
             return Err("bank import CSV has an unsupported column".into());
         }
@@ -760,7 +763,12 @@ fn resolve_source_columns(
                 },
             );
         }
-        for name in ["itf_key", "consolidate_itf", "running_balance"] {
+        for name in [
+            "itf_key",
+            "consolidate_itf",
+            "running_balance",
+            "workbook_row",
+        ] {
             if headers.iter().any(|header| header == name) {
                 mapping.insert(
                     name,
@@ -926,27 +934,48 @@ pub(super) fn movimientos_preliminares(
     document_types_path: &Path,
     mode: ConsolidationMode,
 ) -> Result<Vec<PreviewMovement>, Box<dyn Error>> {
+    movimientos_preliminares_desde_lector(
+        std::fs::File::open(source_path)?,
+        document_types_path,
+        mode,
+    )
+}
+
+pub(super) fn movimientos_preliminares_desde_lector(
+    source: impl Read,
+    document_types_path: &Path,
+    mode: ConsolidationMode,
+) -> Result<Vec<PreviewMovement>, Box<dyn Error>> {
+    Ok(movimientos_preliminares_con_primero(source, document_types_path, mode)?.0)
+}
+
+pub(super) fn movimientos_preliminares_con_primero(
+    source: impl Read,
+    document_types_path: &Path,
+    mode: ConsolidationMode,
+) -> Result<(Vec<PreviewMovement>, PreviewMovement), Box<dyn Error>> {
     let consolidate_itf = matches!(mode, ConsolidationMode::Consolidate);
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
-    let movements = read_source(
-        std::fs::File::open(source_path)?,
-        None,
-        &document_sides,
-        consolidate_itf,
-    )?;
+    let movements = read_source(source, None, &document_sides, consolidate_itf)?;
+    let first = movements
+        .first()
+        .map(preview_movement)
+        .ok_or("bank import CSV has no movements")?;
     let movements = consolidate(movements, consolidate_itf)?;
-    Ok(movements
-        .into_iter()
-        .map(|movement| PreviewMovement {
-            row_number: movement.row_number,
-            date: movement.date,
-            reference: movement.reference,
-            document_type: movement.document_type,
-            document_number: movement.document_number,
-            charge: movement.charge,
-            credit: movement.credit,
-        })
-        .collect())
+    Ok((movements.iter().map(preview_movement).collect(), first))
+}
+
+fn preview_movement(movement: &SourceMovement) -> PreviewMovement {
+    PreviewMovement {
+        row_number: movement.row_number,
+        date: movement.date.clone(),
+        reference: movement.reference.clone(),
+        document_type: movement.document_type.clone(),
+        document_number: movement.document_number.clone(),
+        source_running_balance: movement.source_running_balance.clone(),
+        charge: movement.charge,
+        credit: movement.credit,
+    }
 }
 
 pub fn importar_workbook(
@@ -1026,6 +1055,40 @@ pub(super) fn validar_cuenta_origen(
         return Err(format!("source account number does not match bank account {bank}").into());
     }
     Ok(())
+}
+
+pub(super) fn saldo_inicial_preliminar(
+    parameters: &TemplateParameters,
+    workbook_path: &Path,
+    format: &str,
+    selected_sheet: Option<&str>,
+    first_movement: &PreviewMovement,
+) -> Result<i128, Box<dyn Error>> {
+    if !parameters.opening_balance.trim().is_empty() {
+        return cents(&parameters.opening_balance)
+            .map_err(|error| format!("invalid opening balance: {error}").into());
+    }
+    if matches!(format, "M03" | "M04") {
+        let workbook = Worksheet::open(workbook_path, selected_sheet)?;
+        let value = legacy_text(workbook.cell(26, 8).unwrap_or(""));
+        let value = value.replace(',', "");
+        if value.trim().is_empty() {
+            return Ok(0);
+        }
+        return cents(&value)
+            .map_err(|error| format!("invalid M03/M04 opening balance in I26: {error}").into());
+    }
+
+    let source_balance = if first_movement.source_running_balance.trim().is_empty() {
+        0
+    } else {
+        cents(&first_movement.source_running_balance)
+            .map_err(|error| format!("invalid source running balance: {error}"))?
+    };
+    source_balance
+        .checked_add(first_movement.charge)
+        .and_then(|balance| balance.checked_sub(first_movement.credit))
+        .ok_or_else(|| "derived opening balance overflow".into())
 }
 
 fn registrar_importacion(
@@ -1113,14 +1176,14 @@ pub fn extraer_parametros(
     Ok(())
 }
 
-struct TemplateParameters {
-    source_account_number: String,
-    opening_balance: String,
+pub(super) struct TemplateParameters {
+    pub(super) source_account_number: String,
+    pub(super) opening_balance: String,
     source_account_column: String,
     source_account_row: String,
 }
 
-fn read_template_parameters(
+pub(super) fn read_template_parameters(
     source_path: &Path,
     format_path: &Path,
     format: &str,
@@ -1387,6 +1450,31 @@ pub fn extraer_movimientos(
         table_general_path,
         selected_sheet,
         false,
+        false,
+        out,
+    )
+}
+
+pub(super) fn extraer_movimientos_para_previsualizar(
+    source_path: &Path,
+    format_path: &Path,
+    conditions_path: &Path,
+    format: &str,
+    max_invalid_date_rows: Option<usize>,
+    table_general_path: Option<&Path>,
+    selected_sheet: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    modelo::extraer_movimientos(
+        source_path,
+        format_path,
+        conditions_path,
+        format,
+        max_invalid_date_rows,
+        table_general_path,
+        selected_sheet,
+        false,
+        true,
         out,
     )
 }
@@ -1410,6 +1498,7 @@ fn extraer_movimientos_for_validation(
         table_general_path,
         selected_sheet,
         true,
+        false,
         out,
     )
 }
@@ -1518,11 +1607,25 @@ fn read_source(
     let mut reader = csv::Reader::from_reader(source);
     let headers = reader.headers()?.clone();
     let columns = resolve_source_columns(&headers, column_map_path)?;
+    let workbook_row_column = headers.iter().position(|header| header == "workbook_row");
 
     let mut movements = Vec::new();
     for (index, record) in reader.records().enumerate() {
         let record = record?;
-        let row_number = index + 2;
+        let csv_row = index + 2;
+        let row_number = workbook_row_column
+            .map(|column| {
+                record[column]
+                    .trim()
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|row| *row > 0)
+                    .ok_or_else(|| {
+                        format!("row {csv_row}: workbook_row must be a positive integer")
+                    })
+            })
+            .transpose()?
+            .unwrap_or(csv_row);
         let date_value = columns.date.value(&record);
         if !valid_date(&date_value) {
             return Err(format!("row {row_number}: invalid movement date").into());

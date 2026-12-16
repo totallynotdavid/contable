@@ -32,6 +32,7 @@ pub mod ctconr04;
 pub mod ctconr05;
 pub mod ctfoes01;
 pub mod ctfoes02;
+pub mod ctfoes03;
 pub mod ctfoes04;
 pub mod ctfoes041;
 pub mod ctfoes042;

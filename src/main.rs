@@ -7647,6 +7647,7 @@ const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
 const CTFOES01_USAGE: &str = "contable ctfoes01 listar CTFOES.csv CTTABL.csv | crear CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv CODE NAME BANK_CODE FILE USER YYYY-MM-DD OUT_DIR | modificar CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv CODE NAME BANK_CODE FILE USER YYYY-MM-DD OUT_DIR | configurar-mapeo CTFOES.csv CTFESC.csv CTFESD.csv MODEL_CODE CTFESC-DRAFT.csv CTFESD-DRAFT.csv USER YYYY-MM-DD OUT_DIR | validar-preliminar CTFOES.csv CTFESC.csv MODEL_CODE | copiar CTFOES.csv CTFESC.csv CTFESD.csv SOURCE_CODE DEST_CODE DEST_NAME USER YYYY-MM-DD OUT_DIR | eliminar CTFOES.csv CTFESC.csv CTFESD.csv MODEL_CODE OUT_DIR | importar CTFOES.csv CTFESC.csv CTFESD.csv INPUT.sql OUT_DIR";
 const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | validar-workbook BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
+const CTFOES03_USAGE: &str = "contable ctfoes03 previsualizar BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf]";
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
     "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY";
@@ -8374,6 +8375,32 @@ fn ejecutar_ctfoes04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         &args[8].to_string_lossy(),
         Path::new(&args[9]),
         if args.len() == 10 {
+            contabilidad::conciliacion::ctfoes02::ConsolidationMode::Consolidate
+        } else {
+            contabilidad::conciliacion::ctfoes02::ConsolidationMode::KeepSeparate
+        },
+        io::stdout().lock(),
+    )
+}
+
+fn ejecutar_ctfoes03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 10 || args.get(2).and_then(|arg| arg.to_str()) != Some("previsualizar") {
+        return Err(CTFOES03_USAGE.into());
+    }
+    let (sheet, tables, max_invalid_date_rows, consolidate_itf) =
+        opciones_importar_workbook_ctfoes02(args, 10).map_err(|_| CTFOES03_USAGE)?;
+    contabilidad::conciliacion::ctfoes03::previsualizar(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        max_invalid_date_rows,
+        tables.as_deref(),
+        sheet.as_deref(),
+        if consolidate_itf {
             contabilidad::conciliacion::ctfoes02::ConsolidationMode::Consolidate
         } else {
             contabilidad::conciliacion::ctfoes02::ConsolidationMode::KeepSeparate
@@ -10416,6 +10443,8 @@ fn main() {
         ejecutar_ctfoes01(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes02" {
         ejecutar_ctfoes02(&args)
+    } else if args.len() >= 3 && args[1] == "ctfoes03" {
+        ejecutar_ctfoes03(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes04" {
         ejecutar_ctfoes04(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes041" {
