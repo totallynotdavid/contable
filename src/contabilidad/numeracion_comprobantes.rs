@@ -1,6 +1,6 @@
 use crate::contabilidad::comprobantes;
 use crate::contabilidad::subdiarios;
-use crate::vouchers::column;
+use crate::vouchers::{column, deleted};
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
@@ -169,9 +169,15 @@ pub fn ultimo_real(
     let date = column(&headers, "CFECCOM2")?;
     let row_subjournal = column(&headers, "CSUBDIA")?;
     let voucher = column(&headers, "CCOMPRO")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut real_last = None::<String>;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if let Some(column) = deleted_column {
+            if deleted(&row[column])? {
+                continue;
+            }
+        }
         let date_value = row[date].trim();
         if date_value.is_empty() || date_value == r"\N" {
             continue;
