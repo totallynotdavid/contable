@@ -755,6 +755,32 @@ it. Key changes do not rewrite existing vouchers or reconciliation movements.
 The legacy maintenance screen's reference checks and field limits beyond the
 recovered table width are unverified.
 
+Maintain the CTDOCF01 reference-document type catalog from a converted DCR
+table:
+
+```sh
+contable export cp1252 /data/DCR02.DBF > DCR02.csv
+contable ctdocf01 importar DCR02.csv > reference-document-types.csv
+contable ctdocf01 agregar reference-document-types.csv 07 \
+  "Nota de crédito" 07 > reference-document-types-new.csv
+contable ctdocf01 modificar reference-document-types-new.csv 07 \
+  "Nota de crédito emitida" 07 > reference-document-types-updated.csv
+contable ctdocf01 consultar reference-document-types-updated.csv 07
+contable ctdocf01 listar reference-document-types-updated.csv nota
+contable ctdocf01 eliminar reference-document-types-updated.csv 07 \
+  > reference-document-types-deleted.csv
+```
+
+The native CSV columns are `CTIPDOR,CNOMDOR,CCODSNT,CUSUCRE,DFECCRE`.
+Import skips deleted DBF-export rows and preserves creation audit values. Add
+and modify follow the recovered dialog limits: a one- or two-character type
+code, a description up to 50 characters, and an optional SUNAT code up to two
+characters. The code cannot be changed during modification. New rows leave
+creation audit values empty because this CLI has no legacy user or clock
+context. The recovered save handler also writes a companion CTTABL row, whose
+table/key mapping is not recovered here; that synchronization and the exact
+legacy grid behavior remain partial.
+
 Import and maintain the Table 02 subjournal catalog from the same `CTG` export:
 
 ```sh

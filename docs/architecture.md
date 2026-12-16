@@ -1080,6 +1080,11 @@ fixed destination references. `PVCONBAN` selects Table 15 for document type
 validation; other accounts use Table 06. The same module creates and maintains
 the native catalog, checking Table 06/15 code widths against
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs).
+[ctdocf01.rs](../src/contabilidad/ctdocf01.rs) imports and maintains the
+separate DCR reference-document type catalog, preserving creation audit fields
+when present. Its native maintenance commands follow the recovered two-character
+type-code and SUNAT-code inputs; the associated CTTABL row is not synchronized
+because the recovered mapping is incomplete.
 Reference currency is stored in the chart. The
 [conversion.rs](../src/contabilidad/comprobantes/conversion.rs) child converts
 a single-currency template into a bimonetary registration template with one
