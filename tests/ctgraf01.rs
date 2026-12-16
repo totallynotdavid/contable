@@ -446,10 +446,16 @@ fn renders_the_workpaper_as_pdf_when_typst_is_installed() {
     let fixture = Fixture::new();
     let csv_path = fixture.directory.join("ctgraf01.csv");
     let pdf_path = fixture.directory.join("ctgraf01.pdf");
-    for chart_type in ["bar", "pie"] {
-        if chart_type == "pie" {
-            fixture.write_selections("code,invert\n101,N\n201,N\n");
-        }
+    fixture.write_selections("code,invert\n101,N\n201,N\n");
+    for chart_type in [
+        "bar",
+        "pie",
+        "line-2d",
+        "line-3d",
+        "area-3d",
+        "step-3d",
+        "combination-3d",
+    ] {
         let output = fixture.emit(
             "2024-01", "2024-02", "MN", "balance", "account", "monthly", chart_type, "none",
         );
