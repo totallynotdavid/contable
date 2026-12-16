@@ -172,8 +172,9 @@ create, modify, mapping, and SQL-template import write `CTFOES.csv`,
 `CTFESC.csv`, and `CTFESD.csv` together in a new output directory. The SQL
 importer parses data inserts for those tables. The mapping and condition
 workflow accepts full-schema CTFESC/CTFESD CSV drafts and validates the selected
-model's rows before replacing them. It does not reproduce the legacy grid
-interaction or preview screen.
+model's rows before replacing them. Its readiness check mirrors the recovered
+preliminary-screen rule that every D row has a source column. It does not
+reproduce the legacy grid interaction or preview screen.
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs) imports a normalized
 bank CSV into that model after checking its bank account number, Table 15
 document type and movement side. It requires a document number for cheques and
