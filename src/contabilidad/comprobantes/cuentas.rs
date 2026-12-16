@@ -36,15 +36,12 @@ pub(crate) fn validate_payment_method_value(
     Ok(())
 }
 
-pub(crate) fn validate_finalization_entries(
+pub(crate) fn validate_account_types_for_finalization(
     accounts: &[u8],
     journal: &[u8],
     cost_centers: Option<&[u8]>,
-    annexes: Option<&[u8]>,
-    document_types: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, journal, EntrySource::Finalization, cost_centers)?;
-    super::detalle::validar(accounts, journal, annexes, document_types)
+    validate_account_entries(accounts, journal, EntrySource::Finalization, cost_centers)
 }
 
 pub(crate) fn validate_manual_entries(
