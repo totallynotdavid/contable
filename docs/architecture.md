@@ -924,10 +924,12 @@ annex identity fields. Foreign-provider selection and the legacy PDTCOMP,
 COSTOS.TXT, and PDT 3500 outputs remain unsupported.
 [daot_ventas.rs](../src/contabilidad/daot_ventas.rs) aggregates the twelve
 CTREGV12 sales archives by customer and invoice currency for a partial §11.3
-review, selecting documents issued in the requested exercise. The archive does
-not retain the annex person type, so foreign customers cannot be filtered;
-currency conversion to soles, customer maintenance, PDTVENT, and INGRESOS.TXT
-generation remain unsupported.
+review, selecting documents issued in the requested exercise. An optional
+native annex CSV supplies customer person type; with it, the workflow requires
+a status-`V` type-C annex and excludes person type `D` (non-domiciled). Without
+that CSV the workpaper marks the filter unavailable. Currency conversion to
+soles, customer maintenance, PDTVENT, and INGRESOS.TXT generation remain
+unsupported.
 [ctpdt02.rs](../src/contabilidad/ctpdt02.rs) reuses the annual sales selection
 to build the §11.3 annex consistency view. The shared DAOT identity checks
 apply PJSR, PNSN, and PNSDOC to the current customer annex CSV. Foreign-customer
