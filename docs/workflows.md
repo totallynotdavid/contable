@@ -3150,6 +3150,24 @@ separates debit and credit totals by subjournal and account, omitting rows
 marked `_deleted=true`. Currency conversion, grouping labels, order, and layout
 remain partial.
 
+Summarize one month's journal by subjournal and account prefix with the SQL
+CTDIAR05 form:
+
+```sh
+contable ctdiar05 journal.csv accounts.csv subjournals.csv MN 2026-12 \
+  00 99 2 standard S > resumen-diario-mensual.csv
+typst compile --root / --input data=resumen-diario-mensual.csv \
+  reports/ctdiar05.typ resumen-diario-mensual.pdf
+```
+
+Choose `MN` or `US`, an inclusive subjournal range, account digits `2`, `3`,
+or `12`, `standard` or `5.1` headings, and `S` or `N` for separate subjournal
+pages. The native report filters the selected month using journal `date`, keeps
+debit and credit totals separate, and omits rows marked `_deleted=true`. The
+legacy checkbox is screen-only; Typst interprets it as page breaks. The legacy
+date field, SQL query and collation, accumulator rules, heading fields, and
+printed layout remain unverified; the output marks parity partial.
+
 Emit the Format 3.17 inventory and balance trial balance:
 
 ```sh
