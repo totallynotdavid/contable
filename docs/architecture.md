@@ -1,7 +1,12 @@
 # Architecture
 
-The executable in [main.rs](../src/main.rs) routes commands to accounting,
-legacy import, and reporting code.
+The [library crate](../src/lib.rs) exposes accounting, legacy import, reporting,
+and shared journal modules, plus a `run_cli` entry point. The internal
+[cli.rs](../src/cli.rs) module parses arguments and dispatches commands to
+those workflows. The binary in [main.rs](../src/main.rs) passes operating
+system arguments to `run_cli` and returns its status. The [raw.rs](../src/raw.rs)
+module owns DBF field-descriptor parsing used by DBF export and the legacy
+PLANILLA importer.
 
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
@@ -2898,7 +2903,7 @@ PLAME calculation inputs remains unverified. PLAME text import acceptance and
 encoding, historical rounding, USD insurance-cap conversion, remaining header
 metadata, and full legacy parity remain open.
 
-The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
+The `ctpres30` route in [cli.rs](../src/cli.rs) passes CSV maintenance
 operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
 §9.1 monthly budget rows keyed by period, currency, basis, center, statement
 format, and account. Income rows may omit the format to represent one account
