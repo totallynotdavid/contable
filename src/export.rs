@@ -1,7 +1,7 @@
 use std::{error::Error, fs, io::Write, path::Path};
 use yore::code_pages::{CP850, CP1252};
 
-use crate::fields;
+use crate::raw::fields;
 
 pub fn export(path: &Path, encoding: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     if !matches!(encoding, "cp1252" | "cp850") {
