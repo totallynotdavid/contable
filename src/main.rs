@@ -7645,6 +7645,7 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
+const CTFOES01_USAGE: &str = "contable ctfoes01 listar CTFOES.csv CTTABL.csv | copiar CTFOES.csv CTFESC.csv CTFESD.csv SOURCE_CODE DEST_CODE DEST_NAME USER YYYY-MM-DD OUT_DIR | eliminar CTFOES.csv CTFESC.csv CTFESD.csv MODEL_CODE OUT_DIR";
 const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | validar-workbook BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
@@ -8120,6 +8121,36 @@ fn opciones_importar_workbook_ctfoes02(
         }
     }
     Ok((sheet, tables, max_invalid_date_rows, consolidate_itf))
+}
+
+fn ejecutar_ctfoes01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args.get(2).and_then(|arg| arg.to_str()) {
+        Some("listar") if args.len() == 5 => contabilidad::conciliacion::ctfoes01::listar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        Some("copiar") if args.len() == 12 => contabilidad::conciliacion::ctfoes01::copiar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &text(6),
+            &text(7),
+            &text(8),
+            &text(9),
+            &text(10),
+            Path::new(&args[11]),
+        ),
+        Some("eliminar") if args.len() == 8 => contabilidad::conciliacion::ctfoes01::eliminar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &text(6),
+            Path::new(&args[7]),
+        ),
+        _ => Err(CTFOES01_USAGE.into()),
+    }
 }
 
 fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -10326,6 +10357,8 @@ fn main() {
         cargar_transferencia_csv(&args)
     } else if args.len() >= 3 && args[1] == "ctcone01" {
         ejecutar_ctcone01(&args)
+    } else if args.len() >= 3 && args[1] == "ctfoes01" {
+        ejecutar_ctfoes01(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes02" {
         ejecutar_ctfoes02(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes04" {
