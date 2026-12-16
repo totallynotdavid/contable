@@ -12651,6 +12651,37 @@ does not emit an opening or net balance. The recovered query, opening rule,
 accumulator use, ordering, and printed layout remain unverified, so the report
 marks parity partial.
 
+## Emit the CTMAYO43 flat ledger between months
+
+Set the visible columns with CTMAYO44, then emit the ledger for one currency
+and an inclusive month range:
+
+```sh
+contable ctmayo44 disponibles
+contable ctmayo44 plantilla > fields.csv
+contable ctmayo44 mover fields.csv memo 1 > fields-glosa-first.csv
+contable ctmayo43 journal.csv accounts.csv states.csv MN \
+  2025-01 2025-12 principal N --fields fields-glosa-first.csv \
+  > ctmayo43.csv
+typst compile --input data=ctmayo43.csv reports/ctmayo43.typ ctmayo43.pdf
+```
+
+CTMAYO44 accepts `listar`, `agregar`, `quitar`, and `mover`. Each command reads
+an optional `CONFIG.csv` (`-` selects the native template) and writes a new
+configuration to standard output. Redirect it to a new file to preserve the
+input. The template selects all nine native fields. CTMAYO43 reads those fields
+in order and replaces Excel or text output with CSV and Typst. Set its order
+account argument to `S` to include chart rows whose type is `O`, or `N` to omit
+them. Pass `-` for the state path with `movimientos` glosa. Optional reference
+validation uses `--cost-centers CSV|-` and
+`--references ANNEXES|- DOCUMENT_TYPES|-`.
+
+The recovered form exposes the currency, month range, glosa, order-account
+checkbox, and CTMAYO44 field selector. Its query, field identifiers, saved
+defaults, opening treatment, ordering, and printed layout are not established.
+The CSV/Typst workpaper therefore marks parity partial and emits only selected
+period movements without an opening row or totals.
+
 ## Emit the CTMAYO01 bimonetary Libro Mayor
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa

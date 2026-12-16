@@ -1634,6 +1634,97 @@ fn emitir_ctmayo08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctmayo44(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match (
+        args.get(2).and_then(|argument| argument.to_str()),
+        args.len(),
+    ) {
+        (Some("disponibles"), 3) => contabilidad::ctmayo44::disponibles(io::stdout().lock()),
+        (Some("plantilla"), 3) => contabilidad::ctmayo44::plantilla(io::stdout().lock()),
+        (Some("listar"), 4) => {
+            contabilidad::ctmayo44::listar(optional_path(args, 3), io::stdout().lock())
+        }
+        (Some("agregar"), 5) => contabilidad::ctmayo44::agregar(
+            optional_path(args, 3),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("quitar"), 5) => contabilidad::ctmayo44::quitar(
+            optional_path(args, 3),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("mover"), 6) => {
+            let position = args[5]
+                .to_string_lossy()
+                .parse::<usize>()
+                .map_err(|_| "position must be a positive integer")?;
+            contabilidad::ctmayo44::mover(
+                optional_path(args, 3),
+                &args[4].to_string_lossy(),
+                position,
+                io::stdout().lock(),
+            )
+        }
+        _ => Err(CTMAYO44_USAGE.into()),
+    }
+}
+
+fn emitir_ctmayo43(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 10 {
+        return Err(CTMAYO43_USAGE.into());
+    }
+    let mut fields = None;
+    let mut cost_centers = None;
+    let mut annexes = None;
+    let mut document_types = None;
+    let mut seen_fields = false;
+    let mut seen_cost_centers = false;
+    let mut seen_references = false;
+    let mut index = 10;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--fields" if !seen_fields && index + 1 < args.len() => {
+                fields = optional_path(args, index + 1);
+                seen_fields = true;
+                index += 2;
+            }
+            "--cost-centers" if !seen_cost_centers && index + 1 < args.len() => {
+                cost_centers = optional_path(args, index + 1);
+                seen_cost_centers = true;
+                index += 2;
+            }
+            "--references" if !seen_references && index + 2 < args.len() => {
+                annexes = optional_path(args, index + 1);
+                document_types = optional_path(args, index + 2);
+                seen_references = true;
+                index += 3;
+            }
+            _ => return Err(CTMAYO43_USAGE.into()),
+        }
+    }
+    let include_order_accounts = match args[9].to_str() {
+        Some("S") => true,
+        Some("N") => false,
+        _ => return Err("include-order-accounts must be S or N".into()),
+    };
+    contabilidad::ctmayo43::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        optional_path(args, 4),
+        cost_centers,
+        annexes,
+        document_types,
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        include_order_accounts,
+        fields,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let mut annexes = None;
     let mut document_types = None;
@@ -7891,6 +7982,8 @@ const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | imprimi
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
 const CTMAYO07_USAGE: &str = "contable ctmayo07 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTMAYO08_USAGE: &str = "contable ctmayo08 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTMAYO43_USAGE: &str = "contable ctmayo43 JOURNAL ACCOUNTS STATES|- MN|US YYYY-MM_START YYYY-MM_END principal|movimientos S|N [--fields CONFIG.csv|-] [--cost-centers CSV|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTMAYO44_USAGE: &str = "contable ctmayo44 disponibles | plantilla | listar CONFIG.csv|- | agregar|quitar CONFIG.csv|- FIELD | mover CONFIG.csv|- FIELD POSITION";
 const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
 const CTCONR02_USAGE: &str = "contable ctconr02 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTCONR03_USAGE: &str = "contable ctconr03 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
@@ -13823,6 +13916,10 @@ fn main() {
         emitir_ctmayo07(&args)
     } else if args.len() >= 3 && args[1] == "ctmayo08" {
         emitir_ctmayo08(&args)
+    } else if args.len() >= 3 && args[1] == "ctmayo43" {
+        emitir_ctmayo43(&args)
+    } else if args.len() >= 3 && args[1] == "ctmayo44" {
+        emitir_ctmayo44(&args)
     } else if (12..=17).contains(&args.len()) && args[1] == "ctmayo40" {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {

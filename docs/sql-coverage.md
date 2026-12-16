@@ -162,6 +162,15 @@ separate debit/credit totals. It emits no opening or net balance. The recovered
 query, opening treatment, accumulator use, ordering, printed layout, and
 populated SQL comparison remain unverified.
 
+The recovered `CTMAYO43` form selects currency, month range, glosa, order
+accounts, and additional fields from `CTMAYO44`. Its native route filters the
+shared ledger to one currency and an inclusive month range, and emits ordered
+selected columns to CSV and Typst. It includes or omits chart rows of type `O`
+from the explicit checkbox value. `CTMAYO44` exposes the native field catalog
+and copy-on-write configuration commands. The exact SQL query, field mapping,
+saved defaults, ordering, opening treatment, and printed layout remain
+unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
