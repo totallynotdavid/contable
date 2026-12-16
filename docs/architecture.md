@@ -23,10 +23,12 @@ extracts year/month values; `comprobantes.rs` re-exports those helpers for
 existing accounting callers. The validator checks account
 codes and balances using integer cents. Account-linked detail requirements are
 validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs), while
-account type, status, cost-center, area, and registration-mode rules live in
-[cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The
-[almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) module
-owns the shared no-overwrite file writer used for multi-file voucher updates.
+account type, status, cost-center, area, registration-mode, and payment-method
+rules live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The
+[metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
+header and per-line conversion metadata, validation, and CSV schema expansion.
+[almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) owns
+the shared no-overwrite writer used for multi-file voucher updates.
 [estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
 finalized transitions and checks the finalized content hash. Rows marked
 `_deleted=true` are omitted
