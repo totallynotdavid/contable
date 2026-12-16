@@ -1,37 +1,4 @@
-#[allow(dead_code)]
-#[path = "../src/vouchers.rs"]
-mod vouchers;
-
-#[allow(dead_code)]
-#[path = "../src/movements.rs"]
-mod movements;
-
-#[allow(dead_code)]
-#[path = "../src/contabilidad"]
-mod contabilidad {
-    pub mod anexos;
-    pub mod areas;
-    pub mod cabeceras_tablas_generales;
-    pub mod centros_costo;
-    pub mod comprobantes;
-    pub mod consolidacion;
-    pub mod ctcopi07;
-    pub mod ctcost34;
-    pub mod cuentas_bancos;
-    pub mod fechas;
-    pub mod formatos_cuenta;
-    pub mod numeracion_comprobantes;
-    pub mod periodos;
-    pub mod plan_de_cuentas;
-    pub mod subdiarios;
-    pub mod tablas_generales;
-    pub mod tipo_cambio;
-    pub mod tipos_documento;
-    pub mod tipos_pago_programa;
-    pub mod transferencias;
-}
-
-use contabilidad::{
+use contable::contabilidad::{
     comprobantes, consolidacion,
     ctcost34::{self, Centers},
 };
