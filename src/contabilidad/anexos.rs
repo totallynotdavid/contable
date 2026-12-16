@@ -362,6 +362,7 @@ pub(crate) struct ReportIdentity {
 pub(crate) struct PdbIdentity {
     pub(crate) name: String,
     pub(crate) ruc: String,
+    pub(crate) status: String,
     pub(crate) person_type: String,
     pub(crate) paternal_surname: String,
     pub(crate) maternal_surname: String,
@@ -405,6 +406,7 @@ pub(crate) fn load_pdb_identities(
                 PdbIdentity {
                     name: annex.name,
                     ruc: annex.ruc,
+                    status: annex.status,
                     person_type,
                     paternal_surname,
                     maternal_surname,

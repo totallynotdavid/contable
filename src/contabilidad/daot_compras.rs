@@ -1,8 +1,14 @@
 use crate::{
-    contabilidad::{ctregc22, ctregc23},
+    contabilidad::{anexos, ctregc22, ctregc23},
     vouchers::{cents, money},
 };
-use std::{collections::BTreeMap, error::Error, io::Write, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    error::Error,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 const HEADERS: [&str; 20] = [
     "record_type",
@@ -111,13 +117,25 @@ struct ProviderSummary {
     details: Vec<PurchaseDetail>,
 }
 
-pub fn emitir(
+pub fn emitir_con_anexos(
     year: &str,
     mode: &str,
     archives: &[PathBuf],
+    annexes_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(year, mode, archives.len())?;
+    let identities = annexes_path
+        .map(|path| {
+            let data = fs::read(path)?;
+            anexos::load_pdb_identities(&data)
+        })
+        .transpose()?;
+    let foreign_filter = if identities.is_some() {
+        "exclude-non-domiciled"
+    } else {
+        "unavailable-in-monthly-archive"
+    };
     let mut providers = BTreeMap::<(String, String), ProviderSummary>::new();
 
     for (index, path) in archives.iter().enumerate() {
@@ -138,11 +156,45 @@ pub fn emitir(
             {
                 continue;
             }
+            let provider = row[ctregc22::PROVIDER].clone();
+            if let Some(identities) = &identities {
+                let key = ("P".to_owned(), provider.clone());
+                let identity = identities.get(&key).ok_or_else(|| {
+                    format!(
+                        "{} row {}: provider {} has no active type-P annex",
+                        path.display(),
+                        row_index + 2,
+                        provider
+                    )
+                })?;
+                if identity.status != "V" {
+                    return Err(format!(
+                        "{} row {}: provider {} does not have an active type-P annex",
+                        path.display(),
+                        row_index + 2,
+                        provider
+                    )
+                    .into());
+                }
+                match identity.person_type.as_str() {
+                    "D" => continue,
+                    "J" | "N" => {}
+                    value => {
+                        return Err(format!(
+                            "{} row {}: provider {} has unsupported person type {:?}",
+                            path.display(),
+                            row_index + 2,
+                            provider,
+                            value
+                        )
+                        .into());
+                    }
+                }
+            }
             ctregc23::validar_compra(row)
                 .map_err(|error| format!("{} row {}: {error}", path.display(), row_index + 2))?;
 
             let currency = row[ctregc22::CURRENCY].clone();
-            let provider = row[ctregc22::PROVIDER].clone();
             let key = (currency.clone(), provider.clone());
             let summary = providers.entry(key).or_insert_with(|| ProviderSummary {
                 currency,
@@ -169,9 +221,9 @@ pub fn emitir(
     });
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(HEADERS)?;
-    writer.write_record(criteria_row(year, mode))?;
+    writer.write_record(criteria_row(year, mode, foreign_filter))?;
     for summary in providers {
-        writer.write_record(summary_row(year, mode, &summary))?;
+        writer.write_record(summary_row(year, mode, foreign_filter, &summary))?;
         if mode == "D" {
             let mut details = summary.details.clone();
             details.sort_by_key(|detail| {
@@ -183,7 +235,7 @@ pub fn emitir(
                 )
             });
             for detail in details {
-                writer.write_record(detail_row(year, mode, &summary, detail))?;
+                writer.write_record(detail_row(year, mode, foreign_filter, &summary, detail))?;
             }
         }
     }
@@ -242,17 +294,22 @@ fn normalized_amount(value: &str, label: &str) -> Result<String, Box<dyn Error>>
     ))
 }
 
-fn criteria_row(year: &str, mode: &str) -> Vec<String> {
+fn criteria_row(year: &str, mode: &str, foreign_filter: &str) -> Vec<String> {
     let mut row = blank_row("criteria", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-monthly-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row
 }
 
-fn summary_row(year: &str, mode: &str, summary: &ProviderSummary) -> Vec<String> {
+fn summary_row(
+    year: &str,
+    mode: &str,
+    foreign_filter: &str,
+    summary: &ProviderSummary,
+) -> Vec<String> {
     let mut row = blank_row("supplier_total", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-monthly-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row[6] = summary.currency.clone();
     row[7] = summary.provider.clone();
     row[8] = summary.ruc.clone();
@@ -269,12 +326,13 @@ fn summary_row(year: &str, mode: &str, summary: &ProviderSummary) -> Vec<String>
 fn detail_row(
     year: &str,
     mode: &str,
+    foreign_filter: &str,
     summary: &ProviderSummary,
     detail: PurchaseDetail,
 ) -> Vec<String> {
     let mut row = blank_row("detail", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-monthly-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row[6] = summary.currency.clone();
     row[7] = summary.provider.clone();
     row[8] = summary.ruc.clone();

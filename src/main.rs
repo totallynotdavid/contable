@@ -6430,8 +6430,7 @@ fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
 const CTMOVI43_USAGE: &str = "contable ctmovi43 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE) [--cash-document-types CASH_PURCHASE_DOCUMENT_TYPES.csv]";
-const DAOT_COMPRAS_USAGE: &str =
-    "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv";
+const DAOT_COMPRAS_USAGE: &str = "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv [--annexes ANNEXES.csv]";
 const CTPDT01_USAGE: &str =
     "contable ctpdt01 consistencia YYYY ANNEXES.csv PURCHASES_01.csv ... PURCHASES_12.csv";
 const CTPDT02_USAGE: &str =
@@ -6491,17 +6490,20 @@ const CTCOMCO1_USAGE: &str =
     "contable ctcomco1 JOURNAL YYYY-MM proveedor|documento|fecha|subdiario";
 
 fn emitir_daot_compras(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 16 {
-        return Err(DAOT_COMPRAS_USAGE.into());
-    }
-    let archives = args[4..]
+    let annexes = match args.len() {
+        16 => None,
+        18 if args[16] == "--annexes" => Some(Path::new(&args[17])),
+        _ => return Err(DAOT_COMPRAS_USAGE.into()),
+    };
+    let archives = args[4..16]
         .iter()
         .map(|path| Path::new(path).to_path_buf())
         .collect::<Vec<_>>();
-    contabilidad::daot_compras::emitir(
+    contabilidad::daot_compras::emitir_con_anexos(
         &args[2].to_string_lossy(),
         &args[3].to_string_lossy(),
         &archives,
+        annexes,
         io::stdout().lock(),
     )
 }
