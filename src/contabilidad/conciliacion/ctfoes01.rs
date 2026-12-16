@@ -1,5 +1,6 @@
 use crate::vouchers::deleted;
 use csv::{ReaderBuilder, StringRecord, Writer};
+use encoding_rs::WINDOWS_1252;
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
@@ -208,6 +209,323 @@ pub fn eliminar(
             ("CTFESD.csv", write_table(&details)?),
         ],
     )
+}
+
+pub fn importar_sql(
+    models_path: &Path,
+    formats_path: &Path,
+    details_path: &Path,
+    sql_path: &Path,
+    output_dir: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let bytes = fs::read(sql_path)?;
+    let script = decode_sql(&bytes)?;
+    let mut models = read_table(models_path, "FS_CCODIGO", &["FS_CCODIGO"])?;
+    let mut formats = read_table(formats_path, "FC_CCODIGO", &FORMAT_KEY)?;
+    let mut details = read_table(details_path, "FD_CCODIGO", &DETAIL_KEY)?;
+    let model_name = column(&models.headers, "FS_CNOMBRE")?;
+    let mut imported_models = Vec::new();
+    let mut imported_formats = Vec::new();
+    let mut imported_details = Vec::new();
+    let mut imported_codes = HashSet::new();
+    let mut statement_count = 0;
+
+    for (index, line) in script.lines().enumerate() {
+        let line_number = index + 1;
+        let statement = line.trim();
+        if statement.is_empty() || statement.starts_with('/') || statement.starts_with('-') {
+            continue;
+        }
+        let (table, rows) = parse_insert(statement, line_number)?;
+        statement_count += 1;
+        match table.as_str() {
+            "CTFOES" => {
+                for values in rows {
+                    validate_insert_width(&values, models.headers.len(), "CTFOES", line_number)?;
+                    let mut row = record_from_values(values);
+                    normalize_sql_date(&mut row, 6, line_number, "FS_DFECCRE")?;
+                    normalize_sql_date(&mut row, 8, line_number, "FS_DFECMOD")?;
+                    let code = row[models.code].trim().to_owned();
+                    if code.is_empty() || !imported_codes.insert(code.clone()) {
+                        return Err(format!(
+                            "SQL line {line_number}: blank or duplicate CTFOES code {code:?}"
+                        )
+                        .into());
+                    }
+                    if let Some(existing) = models
+                        .rows
+                        .iter()
+                        .find(|existing| existing[models.code].trim() == code)
+                    {
+                        if existing[model_name].trim().is_empty() {
+                            return Err(format!(
+                                "model {code} exists with a blank name; refusing SQL import"
+                            )
+                            .into());
+                        }
+                        models
+                            .rows
+                            .retain(|existing| existing[models.code].trim() != code);
+                        let format_code = formats.code;
+                        formats
+                            .rows
+                            .retain(|existing| existing[format_code].trim() != code);
+                        let detail_code = details.code;
+                        details
+                            .rows
+                            .retain(|existing| existing[detail_code].trim() != code);
+                    }
+                    imported_models.push(row);
+                }
+            }
+            "CTFESC" => {
+                for values in rows {
+                    validate_insert_width(&values, formats.headers.len(), "CTFESC", line_number)?;
+                    imported_formats.push(record_from_values(values));
+                }
+            }
+            "CTFESD" => {
+                for values in rows {
+                    validate_insert_width(&values, details.headers.len(), "CTFESD", line_number)?;
+                    imported_details.push(record_from_values(values));
+                }
+            }
+            _ => {
+                return Err(format!("SQL line {line_number}: unsupported table {table}").into());
+            }
+        }
+    }
+    if statement_count == 0 {
+        return Err("SQL file contains no supported INSERT statements".into());
+    }
+
+    let imported_count = imported_models.len();
+    models.rows.extend(imported_models);
+    formats.rows.extend(imported_formats);
+    details.rows.extend(imported_details);
+    validate_unique_keys(&models, "CTFOES")?;
+    validate_unique_keys(&formats, "CTFESC")?;
+    validate_unique_keys(&details, "CTFESD")?;
+    write_new_directory(
+        output_dir,
+        [
+            ("CTFOES.csv", write_table(&models)?),
+            ("CTFESC.csv", write_table(&formats)?),
+            ("CTFESD.csv", write_table(&details)?),
+        ],
+    )?;
+
+    let mut writer = Writer::from_writer(&mut out);
+    writer.write_record(["models_imported"])?;
+    writer.write_record([imported_count.to_string()])?;
+    writer.flush()?;
+    Ok(())
+}
+
+fn decode_sql(bytes: &[u8]) -> Result<String, Box<dyn Error>> {
+    if let Some(utf8) = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]) {
+        return Ok(std::str::from_utf8(utf8)?.to_owned());
+    }
+    if let Ok(utf8) = std::str::from_utf8(bytes) {
+        return Ok(utf8.to_owned());
+    }
+    Ok(WINDOWS_1252.decode(bytes).0.into_owned())
+}
+
+fn parse_insert(
+    statement: &str,
+    line: usize,
+) -> Result<(String, Vec<Vec<String>>), Box<dyn Error>> {
+    let statement = statement.trim();
+    if !statement
+        .get(..12)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("insert into "))
+    {
+        return Err(format!("SQL line {line}: expected INSERT INTO").into());
+    }
+    let rest = &statement[12..];
+    let table_end = rest
+        .find(char::is_whitespace)
+        .ok_or_else(|| format!("SQL line {line}: missing VALUES clause"))?;
+    let table_token = &rest[..table_end];
+    let clause = rest[table_end..].trim_start();
+    if !clause
+        .get(..6)
+        .is_some_and(|keyword| keyword.eq_ignore_ascii_case("values"))
+    {
+        return Err(format!("SQL line {line}: expected VALUES after table name").into());
+    }
+    let table = table_token
+        .rsplit('.')
+        .next()
+        .unwrap_or(table_token)
+        .trim_matches(|character| matches!(character, '[' | ']' | '"' | '`'))
+        .to_ascii_uppercase();
+    Ok((table, parse_value_tuples(&clause[6..], line)?))
+}
+
+fn parse_value_tuples(input: &str, line: usize) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    let characters: Vec<char> = input.chars().collect();
+    let mut cursor = 0;
+    let mut tuples = Vec::new();
+    loop {
+        skip_sql_whitespace(&characters, &mut cursor);
+        if cursor == characters.len() || characters[cursor] == ';' {
+            break;
+        }
+        if characters[cursor] != '(' {
+            return Err(format!("SQL line {line}: expected a VALUES tuple").into());
+        }
+        cursor += 1;
+        let mut values = Vec::new();
+        loop {
+            skip_sql_whitespace(&characters, &mut cursor);
+            let value = parse_sql_value(&characters, &mut cursor, line)?;
+            values.push(value);
+            skip_sql_whitespace(&characters, &mut cursor);
+            match characters.get(cursor) {
+                Some(',') => cursor += 1,
+                Some(')') => {
+                    cursor += 1;
+                    break;
+                }
+                _ => return Err(format!("SQL line {line}: expected ',' or ')' in VALUES").into()),
+            }
+        }
+        tuples.push(values);
+        skip_sql_whitespace(&characters, &mut cursor);
+        match characters.get(cursor) {
+            Some(',') => cursor += 1,
+            Some(';') => {
+                cursor += 1;
+                skip_sql_whitespace(&characters, &mut cursor);
+                if cursor != characters.len() {
+                    return Err(format!("SQL line {line}: content after ';'").into());
+                }
+                break;
+            }
+            None => break,
+            _ => return Err(format!("SQL line {line}: unexpected text after VALUES").into()),
+        }
+    }
+    if tuples.is_empty() {
+        return Err(format!("SQL line {line}: VALUES clause has no rows").into());
+    }
+    Ok(tuples)
+}
+
+fn parse_sql_value(
+    characters: &[char],
+    cursor: &mut usize,
+    line: usize,
+) -> Result<String, Box<dyn Error>> {
+    if characters.get(*cursor).is_some_and(|character| {
+        matches!(character, 'N' | 'n') && characters.get(*cursor + 1) == Some(&'\'')
+    }) {
+        *cursor += 1;
+    }
+    if characters.get(*cursor) == Some(&'\'') {
+        *cursor += 1;
+        let mut value = String::new();
+        loop {
+            match characters.get(*cursor) {
+                Some('\'') if characters.get(*cursor + 1) == Some(&'\'') => {
+                    value.push('\'');
+                    *cursor += 2;
+                }
+                Some('\'') => {
+                    *cursor += 1;
+                    break;
+                }
+                Some(character) => {
+                    value.push(*character);
+                    *cursor += 1;
+                }
+                None => return Err(format!("SQL line {line}: unterminated string literal").into()),
+            }
+        }
+        return Ok(value);
+    }
+
+    let start = *cursor;
+    while characters
+        .get(*cursor)
+        .is_some_and(|character| !matches!(character, ',' | ')'))
+    {
+        *cursor += 1;
+    }
+    let value = characters[start..*cursor]
+        .iter()
+        .collect::<String>()
+        .trim()
+        .to_owned();
+    if value.eq_ignore_ascii_case("NULL") {
+        Ok(String::new())
+    } else {
+        Ok(value)
+    }
+}
+
+fn skip_sql_whitespace(characters: &[char], cursor: &mut usize) {
+    while characters
+        .get(*cursor)
+        .is_some_and(|character| character.is_whitespace())
+    {
+        *cursor += 1;
+    }
+}
+
+fn record_from_values(values: Vec<String>) -> StringRecord {
+    let mut record = StringRecord::new();
+    for value in values {
+        record.push_field(&value);
+    }
+    record
+}
+
+fn validate_insert_width(
+    values: &[String],
+    expected: usize,
+    table: &str,
+    line: usize,
+) -> Result<(), Box<dyn Error>> {
+    if values.len() == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "SQL line {line}: {table} expects {expected} fields, found {}",
+            values.len()
+        )
+        .into())
+    }
+}
+
+fn normalize_sql_date(
+    row: &mut StringRecord,
+    column: usize,
+    line: usize,
+    field: &str,
+) -> Result<(), Box<dyn Error>> {
+    let value = row[column].trim();
+    if value.is_empty() {
+        return Ok(());
+    }
+    let iso = format_description::parse_borrowed::<3>("[year]-[month]-[day]")?;
+    let date = if value.contains('/') {
+        let dmy = format_description::parse_borrowed::<3>("[day]/[month]/[year]")?;
+        Date::parse(value, &dmy)
+    } else {
+        Date::parse(value, &iso)
+    }
+    .map_err(|_| format!("SQL line {line}: invalid {field} date {value:?}"))?;
+    let normalized = date.format(&iso)?;
+    let mut normalized_row = StringRecord::new();
+    for (index, field) in row.iter().enumerate() {
+        normalized_row.push_field(if index == column { &normalized } else { field });
+    }
+    *row = normalized_row;
+    Ok(())
 }
 
 fn read_table(path: &Path, code_field: &str, key_fields: &[&str]) -> Result<Table, Box<dyn Error>> {
