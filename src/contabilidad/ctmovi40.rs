@@ -27,6 +27,32 @@ const PRESERVED_DETAIL_FIELDS: [&str; 15] = [
     "DFLGCOM", "DANECOM", "DTIPACO", "DTIDREF", "DNDOREF", "DFECREF", "DMAQREF",
 ];
 
+pub fn plantilla(
+    kind: &str,
+    exercise: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = Writer::from_writer(out);
+    match (kind, exercise) {
+        ("cc", None) => writer.write_record(HEADER_FIELDS)?,
+        ("cd", None) => writer.write_record(DETAIL_FIELDS)?,
+        ("year-map", Some(exercise)) => {
+            let exercise = parse_exercise(exercise)?;
+            writer.write_record(["year_suffix", "year"])?;
+            writer.write_record([format!("{:02}", exercise % 100), format!("{exercise:04}")])?;
+        }
+        ("cc" | "cd", Some(_)) => {
+            return Err("CC and CD templates do not take an exercise".into());
+        }
+        ("year-map", None) => {
+            return Err("year-map template needs a four-digit exercise".into());
+        }
+        _ => return Err("template must be cc, cd, or year-map".into()),
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 struct Voucher {
     subjournal: String,
     number: String,
