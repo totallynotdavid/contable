@@ -155,6 +155,13 @@ all selected-currency journal rows before the first month. The recovered opening
 calculation, SQL accumulator use, ordering, and printed layout remain
 unverified.
 
+The SQL form for `CTMAYO08` describes a movement listing without netting
+account balances. The native command filters one currency and an inclusive
+account/month range, preserves debit and credit on each movement, and emits
+separate debit/credit totals. It emits no opening or net balance. The recovered
+query, opening treatment, accumulator use, ordering, printed layout, and
+populated SQL comparison remain unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

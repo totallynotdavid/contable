@@ -1900,6 +1900,11 @@ legacy account accumulators, signs, and layout as unverified.
 inclusive month range and derives opening balances from earlier rows in the
 selected currency. The SQL form's opening rule and report ordering remain
 unverified.
+[ctmayo08.rs](../src/contabilidad/ctmayo08.rs) filters the same ledger by
+currency and inclusive month range, keeps movement debit and credit separate,
+and emits gross totals without a net-balance field or opening row.
+[ctmayo08.typ](../reports/ctmayo08.typ) renders the range report and marks its
+legacy query, opening treatment, accumulation, and layout as unverified.
 
 [ctmayo40.rs](../src/contabilidad/ctmayo40.rs) emits the SQL distribution's
 cost-center ledger from finalized journal rows. It preserves MN and US
