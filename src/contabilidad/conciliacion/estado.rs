@@ -69,7 +69,7 @@ pub(super) struct PendingItems {
     pub(super) accounting: Vec<proceso::AccountingMovement>,
 }
 
-pub fn definitivo(
+pub(super) fn definitivo(
     bank_accounts_path: &Path,
     document_types_path: &Path,
     statements_path: &Path,
@@ -80,6 +80,7 @@ pub fn definitivo(
     manual_pairs_path: Option<&Path>,
     history_path: &Path,
     initial_entries_path: Option<&Path>,
+    date_mode: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let (month, _) =
@@ -109,6 +110,7 @@ pub fn definitivo(
         manual_pairs_path,
         Some(history_path),
         initial_entries_path,
+        date_mode,
         &mut comparison,
     )?;
 
