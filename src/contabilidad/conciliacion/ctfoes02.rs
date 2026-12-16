@@ -189,6 +189,12 @@ struct ValidationIssue {
     description: String,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum ConsolidationMode {
+    Consolidate,
+    KeepSeparate,
+}
+
 struct SourceMovement {
     row_number: usize,
     order: usize,
@@ -202,6 +208,16 @@ struct SourceMovement {
     credit: i128,
     itf_key: String,
     consolidate: bool,
+}
+
+pub(super) struct PreviewMovement {
+    pub(super) row_number: usize,
+    pub(super) date: String,
+    pub(super) reference: String,
+    pub(super) document_type: String,
+    pub(super) document_number: String,
+    pub(super) charge: i128,
+    pub(super) credit: i128,
 }
 
 impl SourceMovement {
@@ -768,6 +784,34 @@ pub fn importar(
     )
 }
 
+pub(super) fn movimientos_preliminares(
+    source_path: &Path,
+    document_types_path: &Path,
+    mode: ConsolidationMode,
+) -> Result<Vec<PreviewMovement>, Box<dyn Error>> {
+    let consolidate_itf = matches!(mode, ConsolidationMode::Consolidate);
+    let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
+    let movements = read_source(
+        std::fs::File::open(source_path)?,
+        None,
+        &document_sides,
+        consolidate_itf,
+    )?;
+    let movements = consolidate(movements, consolidate_itf)?;
+    Ok(movements
+        .into_iter()
+        .map(|movement| PreviewMovement {
+            row_number: movement.row_number,
+            date: movement.date,
+            reference: movement.reference,
+            document_type: movement.document_type,
+            document_number: movement.document_number,
+            charge: movement.charge,
+            credit: movement.credit,
+        })
+        .collect())
+}
+
 pub fn importar_workbook(
     bank_accounts_path: &Path,
     document_types_path: &Path,
@@ -828,7 +872,7 @@ pub fn importar_workbook(
     )
 }
 
-fn validar_cuenta_origen(
+pub(super) fn validar_cuenta_origen(
     bank_accounts_path: &Path,
     bank: &str,
     source_account_number: &str,

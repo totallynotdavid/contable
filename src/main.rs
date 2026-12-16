@@ -7646,6 +7646,7 @@ const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENT
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
 const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
+const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
 const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
@@ -8241,6 +8242,30 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         Path::new(&args[12]),
         Path::new(&args[13]),
         consolidate_itf,
+    )
+}
+
+fn ejecutar_ctfoes04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !(10..=11).contains(&args.len())
+        || args.get(2).and_then(|arg| arg.to_str()) != Some("previsualizar")
+        || (args.len() == 11 && args[10].to_str() != Some("--sin-consolidar-itf"))
+    {
+        return Err(CTFOES04_USAGE.into());
+    }
+    contabilidad::conciliacion::ctfoes04::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        Path::new(&args[9]),
+        if args.len() == 10 {
+            contabilidad::conciliacion::ctfoes02::ConsolidationMode::Consolidate
+        } else {
+            contabilidad::conciliacion::ctfoes02::ConsolidationMode::KeepSeparate
+        },
+        io::stdout().lock(),
     )
 }
 
@@ -10194,6 +10219,8 @@ fn main() {
         ejecutar_ctcone01(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes02" {
         ejecutar_ctfoes02(&args)
+    } else if args.len() >= 3 && args[1] == "ctfoes04" {
+        ejecutar_ctfoes04(&args)
     } else if args.len() >= 3 && args[1] == "ctcone02" {
         ejecutar_ctcone02(&args)
     } else if args.len() >= 3 && args[1] == "ctcone03" {
