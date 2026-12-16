@@ -229,7 +229,7 @@ fn summarizes_documents_issued_in_the_year_by_customer_in_soles() {
     assert_eq!(rows.len(), 2);
     assert_eq!(&rows[0][kind], "criteria");
     assert_eq!(&rows[0][months], "12");
-    assert_eq!(&rows[0][foreign_filter], "unavailable-in-archive");
+    assert_eq!(&rows[0][foreign_filter], "unavailable-in-monthly-archive");
     assert_eq!(&rows[1][kind], "customer_total");
     assert_eq!(&rows[1][currency], "MN");
     assert_eq!(&rows[1][count], "3");
