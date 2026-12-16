@@ -183,6 +183,7 @@ pub mod ctlist12;
 pub mod ctlist14;
 pub mod ctmanb01;
 pub mod ctmanb04;
+pub mod ctmayo01;
 pub mod ctmayo02;
 pub mod ctmayo03;
 pub mod ctmayo04;
