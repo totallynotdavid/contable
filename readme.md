@@ -23,6 +23,8 @@ contable journal-check journal.csv accounts.csv
 - Analyze profit and loss account activity by rubric, with optional ACM accounts.
 - Emit a readable bimonetary Libro Mayor with Typst.
 - Summarize monthly ledger movements by account with CTMAYO06 and Typst.
+- Summarize a selected month's journal by subjournal and account prefix with
+  CTDIAR05 and Typst.
 - Maintain Format 3.9 intangible account mappings in CSV and emit its Typst
   report.
 - Maintain Format 3.15 account levels in CSV and emit its Typst report.

@@ -1784,6 +1784,14 @@ prefix, with optional explicit report date. It omits rows marked
 `_deleted=true`.
 [Typst report](../reports/ctdiar04.typ) marks the output partial; currency
 conversion, grouping labels, ordering, and page layout remain unverified.
+[ctdiar05.rs](../src/contabilidad/ctdiar05.rs) maps the SQL menu's Reporte
+Diario Resumen form to a monthly journal summary grouped by subjournal and
+account prefix. It uses the selected currency, inclusive subjournal range,
+account digits, heading mode, and split-by-subjournal option, then emits CSV
+and a [Typst report](../reports/ctdiar05.typ). The SQL query, accumulator,
+date field, heading fields, SQL collation, output ordering, and printed layout
+remain unverified. The legacy split-by-subjournal option is screen-only; the
+Typst report adapts it to page breaks.
 [ctlibr51.rs](../src/contabilidad/ctlibr51.rs) emits the selected voucher
 fields, annex, document references, glosa, and debit/credit amounts to a CSV
 workpaper. [ctlibr51.typ](../reports/ctlibr51.typ) renders it with the manual's

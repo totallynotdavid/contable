@@ -170,6 +170,15 @@ chart type when class sheets are enabled. The SQL accumulator, class mapping,
 heading fields, printed layout, and comparison with populated results remain
 unverified.
 
+The recovered `CTDIAR05` form selects a month, currency, inclusive subjournal
+range, account digits 2, 3, or 12, standard or 5.1 headings, and optional
+separate sheets by subjournal. The native route filters that month's journal
+rows and groups debit and credit by subjournal and account prefix, emitting
+CSV and Typst output. It uses journal `date`; the legacy date field, SQL query
+and collation, accumulator, heading fields, ordering, and printed layout remain
+unverified. The form's subjournal-sheet option is screen-only; the Typst report
+interprets it as page breaks.
+
 The recovered `CTMAYO43` form selects currency, month range, glosa, order
 accounts, and additional fields from `CTMAYO44`. Its native route filters the
 shared ledger to one currency and an inclusive month range, and emits ordered
