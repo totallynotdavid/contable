@@ -995,10 +995,13 @@ The bundle takes accounts, annexes, closing rules, general tables, and transfer
 rules from `PCGE2020/` in the template. It replaces template rows for Tables
 02, 06, 07, 26, 42, 55, 58, and 93 with the model company's rows, and copies
 available purchase, sales, and honorarios parameter CSVs from that company.
-`migrate_annexes=S` uses the model's annex catalog; `N` keeps the template
-catalog. The output directory must be new. The manual does not enumerate every
-table meant by “and others”; model tables outside the recovered list, bank
-accounts, exact SQL-created table set, and populated SQL parity remain open.
+It also creates an empty `bank-accounts.csv` using the native bank-account
+schema. The manual lists bank accounts among the company tables, but does not
+say whether option 4 copies the model's bank records; configure those separately
+with `ctcheq07`. `migrate_annexes=S` uses the model's annex catalog; `N` keeps
+the template catalog. The output directory must be new. The manual does not
+enumerate every table meant by “and others”; model tables outside the recovered
+list, exact SQL-created table set, and populated SQL parity remain open.
 
 `rutas` writes a CSV manifest with `dataset`, `owner_company`, and `path` for
 the account, annex, general-table, closing-rule, cost-center-transfer,

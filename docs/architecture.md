@@ -540,20 +540,26 @@ full-year dates and does not initialize exercise data.
 The legacy data file is named CTCIAS, but the menu module identifier was not
 recovered.
 [ctutil05.rs](../src/contabilidad/ctutil05.rs) implements PCGE 2020 new-exercise
-options 1, 2, and 3. Option 1 copies five validated company catalogs. Option 2
-loads a supplied native PCGE 2020 chart and general-table template, replaces
-Tables 02, 06, 07, 26, 42, 55, 58, and 93 with the target company's current
-rows, and copies its transfer and bank-account catalogs. A supplied account
-CSV can replace the template chart, which is the CSV path for the manual's
-custom Excel chart. Option 2 also copies the bundle's closing rules; the manual
-does not explicitly list them for this option. Option 3 copies seven catalogs
-from a model company whose current exercise matches the requested year. All
-three update the company profile and use year-specific directories. When
-present on the company's current route, option 2 copies the native purchase,
-sales, and honorarios parameter CSVs after structural validation. It preserves
-their account codes; CTUTIL50 equivalence adapters handle account remapping
-separately. Annex identities, journal movements, opening balances, exact
-legacy naming, and runtime parity remain open.
+options 1, 2, and 3, plus company-creation option 4. Option 1 copies five
+validated company catalogs. Option 2 loads a supplied native PCGE 2020 chart
+and general-table template, replaces Tables 02, 06, 07, 26, 42, 55, 58, and 93
+with the target company's current rows, and copies its transfer and
+bank-account catalogs. A supplied account CSV can replace the template chart,
+which is the CSV path for the manual's custom Excel chart. Option 2 also copies
+the bundle's closing rules; the manual does not explicitly list them for this
+option. Option 3 copies seven catalogs from a model company whose current
+exercise matches the requested year. Option 4 provisions the PCGE 2020 model
+bundle, overlays recovered general tables, optionally copies annexes, copies
+available purchase, sales, and honorarios parameter CSVs, and creates an empty
+bank-account catalog. It does not infer whether option 4 copies model bank
+records. Options 1–3 update the exercise profile and use year-specific
+directories; option 4 writes under the configured company data route. When
+present on the company's current route, option 2 copies the native
+purchase, sales, and honorarios parameter CSVs after structural validation. It
+preserves their account codes; CTUTIL50 equivalence adapters handle account
+remapping separately. Annex identities outside option 4, journal movements,
+opening balances, exact legacy naming, complete SQL table creation, and runtime
+parity remain open.
 [usuarios.rs](../src/contabilidad/usuarios.rs) stores user profiles with
 Argon2id password hashes, operator grants by program code, and company
 assignments. Its authorization command checks a user's password, program grant,
