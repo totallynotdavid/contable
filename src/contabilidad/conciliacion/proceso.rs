@@ -85,13 +85,38 @@ enum MatchKey {
     },
     OtherDocument {
         side: String,
+        document_type: String,
         date: String,
         amount: i128,
     },
 }
 
+#[derive(Clone, Copy)]
+enum DateMatchMode {
+    Month,
+    Exact,
+}
+
+impl DateMatchMode {
+    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+        match value {
+            "1" => Ok(Self::Month),
+            "2" => Ok(Self::Exact),
+            _ => Err("date match mode must be 1 (month) or 2 (exact date)".into()),
+        }
+    }
+
+    fn date_key(self, date: &str) -> Option<String> {
+        match self {
+            Self::Month => date.get(..7).map(str::to_owned),
+            Self::Exact if !date.is_empty() => Some(date.to_owned()),
+            Self::Exact => None,
+        }
+    }
+}
+
 impl StatementMovement {
-    fn match_key(&self) -> Option<MatchKey> {
+    fn match_key(&self, date_mode: DateMatchMode) -> Option<MatchKey> {
         if self.document_type == "CH" {
             Some(MatchKey::Cheque {
                 side: self.side.clone(),
@@ -101,7 +126,8 @@ impl StatementMovement {
         } else {
             Some(MatchKey::OtherDocument {
                 side: self.side.clone(),
-                date: self.date.clone(),
+                document_type: self.document_type.clone(),
+                date: date_mode.date_key(&self.date)?,
                 amount: self.amount,
             })
         }
@@ -173,7 +199,7 @@ impl StatementMovement {
 }
 
 impl AccountingMovement {
-    fn match_key(&self) -> Option<MatchKey> {
+    fn match_key(&self, date_mode: DateMatchMode) -> Option<MatchKey> {
         if self.document_type == "CH" {
             Some(MatchKey::Cheque {
                 side: self.side.clone(),
@@ -185,7 +211,8 @@ impl AccountingMovement {
         } else {
             Some(MatchKey::OtherDocument {
                 side: self.side.clone(),
-                date: self.document_date.clone(),
+                document_type: self.document_type.clone(),
+                date: date_mode.date_key(&self.document_date)?,
                 amount: self.amount,
             })
         }
@@ -229,13 +256,14 @@ fn automatic_matches(
     accounting_movements: &[AccountingMovement],
     excluded_statements: &[bool],
     excluded_accounting: &[bool],
+    date_mode: DateMatchMode,
 ) -> AutomaticMatches {
     let mut account_index: HashMap<MatchKey, Vec<usize>> = HashMap::new();
     for (index, movement) in accounting_movements.iter().enumerate() {
         if excluded_accounting[index] {
             continue;
         }
-        if let Some(key) = movement.match_key() {
+        if let Some(key) = movement.match_key(date_mode) {
             account_index.entry(key).or_default().push(index);
         }
     }
@@ -246,7 +274,7 @@ fn automatic_matches(
         if excluded_statements[statement_index] {
             continue;
         }
-        if let Some(key) = movement.match_key() {
+        if let Some(key) = movement.match_key(date_mode) {
             if let Some(candidates) = account_index.get(&key) {
                 for accounting_index in candidates {
                     statement_candidates[statement_index].push(*accounting_index);
@@ -690,7 +718,7 @@ fn append_prior_movements(
     Ok(())
 }
 
-pub fn comparar(
+pub(super) fn comparar(
     bank_accounts_path: &Path,
     document_types_path: &Path,
     statements_path: &Path,
@@ -701,8 +729,10 @@ pub fn comparar(
     manual_pairs_path: Option<&Path>,
     history_path: Option<&Path>,
     initial_entries_path: Option<&Path>,
+    date_mode: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let date_mode = DateMatchMode::parse(date_mode)?;
     if !estados_cuenta::verificar(
         bank_accounts_path,
         document_types_path,
@@ -758,6 +788,7 @@ pub fn comparar(
         &accounting_movements,
         &manual_required_statements,
         &no_excluded_accounting,
+        date_mode,
     );
     let manual_pairs = match manual_pairs_path {
         Some(path) => load_manual_pairs(
@@ -786,6 +817,7 @@ pub fn comparar(
         &accounting_movements,
         &automatic_exclusions,
         &accounting_matched,
+        date_mode,
     );
     for (index, matched) in automatic_after_manual.accounting_matched.iter().enumerate() {
         accounting_matched[index] |= matched;

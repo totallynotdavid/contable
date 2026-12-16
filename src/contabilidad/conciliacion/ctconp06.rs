@@ -224,6 +224,7 @@ pub fn comparar(
     manual_pairs: &Path,
     history: Option<&Path>,
     initial_entries: Option<&Path>,
+    date_mode: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     ctconp04::comparar(
@@ -237,6 +238,7 @@ pub fn comparar(
         Some(manual_pairs),
         history,
         initial_entries,
+        date_mode,
         out,
     )
 }

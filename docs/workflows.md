@@ -5294,24 +5294,47 @@ either movement. It reads the CSV and does not store the pairs, so supply it
 again on each run.
 
 The manual matches cheques by bank, last four document digits and amount. For
-other document types, it says to compare bank, date and amount but does not say
-which accounting date to use. This native implementation compares statement
-movement date with the accounting `document_date`, which the manual's correction
-screen lets users change. It also requires the debit/credit sides to agree so
-equal amounts in opposite directions do not match. These date and side choices
-are native rules; parity with Concar's automatic and manual reconciliation is
-unverified. The manual names `P` and `D` preliminary/definitive process modes;
-`comparar` implements the repeatable preview and does not change reconciliation
-state. The `ctconp04` command maps to the menu's CTCONP04 process entry and
-supports both preview and definitive modes; generic `conciliacion` routes
-remain available. Pass the history file after the manual-pairs argument to
-include pending rows from the latest definitive run:
+other document types, the matcher compares statement movement date with
+accounting `document_date`. It also includes document type and debit or
+credit side in the match key. The legacy prompt accepts `1` for month matching
+or `2` for exact-date matching. `DATE_MODE` exposes this choice on preview and
+definitive commands; it defaults to `2` for existing command lines. The mode
+applies only to other document types. The matcher is in
+[proceso.rs](../src/contabilidad/conciliacion/proceso.rs). Exact report and
+interaction parity remain unverified. The manual names `P` and `D`
+preliminary/definitive process modes; `comparar` implements the repeatable
+preview and does not change reconciliation state. The `ctconp04` command maps
+to the menu's CTCONP04 process entry and supports both preview and definitive
+modes; generic `conciliacion` routes remain available. Pass the history file
+after the manual-pairs argument to include pending rows from the latest
+definitive run:
 
 ```sh
 contable conciliacion comparar \
   bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
   accounting-bank-movements.csv 011 000102 - reconciliation-history.csv \
   > reconciliation-preview.csv
+```
+
+For `comparar`, append `DATE_MODE` after the optional manual-pairs, history, and
+initial-entry paths. For `definitivo`, append it after the required history and
+the optional manual-pairs and initial-entry paths. Pass `-` for each skipped
+path. Mode `1` groups other-document dates by year and month; mode `2` requires
+the exact date. For example:
+
+```sh
+contable conciliacion comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000102 - - - 1 \
+  > reconciliation-preview.csv
+contable ctconp06 comparar \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000102 manual-pairs.csv - - 1 \
+  > reconciliation-preview.csv
+contable conciliacion definitivo \
+  bank-accounts.csv document-types.csv statements.csv statement-movements.csv \
+  accounting-bank-movements.csv 011 000102 reconciliation-history.csv - - 1 \
+  > reconciliation-history-new.csv
 ```
 
 Pending statement items carry forward with a `CF:`-prefixed item identifier
@@ -5337,9 +5360,9 @@ The reconciliation process also accepts these menu names:
 
 Each alias takes the file paths and filters used by its corresponding workflow
 above. `ctconp06 comparar` requires a manual-pairs CSV and emits the same
-preview as `ctconp04 comparar`; it does not write definitive history. These
-routes expose the menu names, while legacy screen state and output parity remain
-unverified.
+preview as `ctconp04 comparar`; it does not write definitive history. Both
+commands accept the optional `DATE_MODE` documented above. These routes expose
+the menu names, while legacy screen state and output parity remain unverified.
 
 The report, query, and year-transfer entries also use their menu names:
 

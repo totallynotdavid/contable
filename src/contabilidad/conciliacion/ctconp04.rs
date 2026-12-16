@@ -12,6 +12,7 @@ pub fn comparar(
     manual_pairs: Option<&Path>,
     history: Option<&Path>,
     initial_entries: Option<&Path>,
+    date_mode: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     proceso::comparar(
@@ -25,6 +26,7 @@ pub fn comparar(
         manual_pairs,
         history,
         initial_entries,
+        date_mode,
         out,
     )
 }
@@ -40,6 +42,7 @@ pub fn definitivo(
     manual_pairs: Option<&Path>,
     history: &Path,
     initial_entries: Option<&Path>,
+    date_mode: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     estado::definitivo(
@@ -53,6 +56,7 @@ pub fn definitivo(
         manual_pairs,
         history,
         initial_entries,
+        date_mode,
         out,
     )
 }
