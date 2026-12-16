@@ -12751,6 +12751,21 @@ unverified. The manual's Shift+arrow bulk-entry gesture is replaced by explicit
 CSV rows for each account and month. This command maintains budgets; it does not
 emit the execution report in section 9.4. The period mapping remains partial.
 
+The SQL menu's CTPRES31 name exposes the same CSV workflow. Its recovered
+screen offers overwrite-existing and new-only import choices; select the
+matching policy explicitly:
+
+```sh
+contable ctpres31 importar budget.csv budget-input.csv accounts.csv \
+  cost-centers.csv overwrite > budget-updated.csv
+contable ctpres31 importar budget-updated.csv budget-input.csv accounts.csv \
+  cost-centers.csv new-only > budget-with-new-rows.csv
+```
+
+This replaces the Excel sheet with the seven-column native budget CSV. The
+recovered SQL form's exact workbook columns and database update behavior remain
+unknown, so this mapping is partial.
+
 Use the legacy CTPRES11 name for the monthly, MN-only budget workflow (§9.2):
 
 ```sh
