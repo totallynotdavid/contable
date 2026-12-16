@@ -2387,7 +2387,8 @@ function/nature. The Typst workpaper renders static line, bar, area, step, XY,
 combination, and per-period pie views. The 2D bar view draws positive and
 negative values from a zero baseline and includes a period/value table. Line
 views overlay selected series on a shared period/value grid with a zero
-baseline and labels for up to twelve periods and five amount levels. Area,
+baseline and labels for up to twelve periods and five amount levels. The 2D
+combination view groups bars by period and overlays one line per series. Area,
 step, and XY views include a period/value table; XY plots period against
 amount. Pie slices use absolute amounts and retain signed values in the
 legend. The 3D views use static oblique projections. Interactive simulation,
