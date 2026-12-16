@@ -12098,7 +12098,8 @@ populated SQL comparison, and printed layout remain unverified.
 
 CTBALH11 compares monthly debit, credit, and net amounts between one and three
 calendar years. It accepts an inclusive account range. Use `- -` to select the
-first and last numeric posting accounts in CTPLAN. The optional opening column
+first and last numeric active posting accounts in CTPLAN. Rows marked deleted
+in CTPLAN are excluded when `_deleted` is present. The optional opening column
 shows each selected year's January `BMNSALI` or `BUSSALI` on the first included
 month for that year.
 
