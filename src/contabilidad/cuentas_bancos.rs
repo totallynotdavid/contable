@@ -128,7 +128,13 @@ pub(crate) fn load_currencies(path: &Path) -> Result<BTreeMap<String, String>, B
 }
 
 pub(crate) fn load_report_accounts(path: &Path) -> Result<Vec<BankAccountDetails>, Box<dyn Error>> {
-    let accounts = read(path)?;
+    load_report_accounts_from_data(&fs::read(path)?)
+}
+
+pub(crate) fn load_report_accounts_from_data(
+    data: &[u8],
+) -> Result<Vec<BankAccountDetails>, Box<dyn Error>> {
+    let accounts = parse(data)?;
     let status_index = accounts
         .legacy_headers
         .iter()

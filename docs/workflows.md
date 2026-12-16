@@ -4049,13 +4049,39 @@ The same bank-account commands are available under the SQL menu module name:
 ```sh
 contable ctcheq07 importar PCU01.csv > bank-accounts.csv
 contable ctcheq07 listar bank-accounts.csv
+contable ctcheq07 importar-sincronizado PCU01.csv annexes.csv annex-types.csv \
+  bank-setup
 ```
 
+`importar-sincronizado` imports PCU and synchronizes type-0 bank annexes into a
+new `bank-setup` directory containing `bank-accounts.csv` and `annexes.csv`.
+The directory is published only after both files are written.
+
 `ctcheq07` also accepts `crear`, `agregar`, `modificar`, `eliminar`, and
-`aplicar-equivalencias` with the arguments shown above. This route currently
-writes only the bank-account CSV. Manual §4.8, pp.76–77, requires the
-type-0 bank annex table to be updated at the same time. Synchronize the active
-bank accounts into a new annex CSV after an import or add/modify operation:
+`aplicar-equivalencias` with the arguments shown above. Manual §4.8,
+pp.76–77, requires the type-0 bank annex table to be updated with bank-account
+maintenance. The separate `agregar` and `modificar` commands still emit only
+the bank-account CSV. Use their synchronized forms to produce both tables in
+one output directory:
+
+```text
+contable ctcheq07 agregar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv \
+  ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME \
+  ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT
+contable ctcheq07 modificar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv \
+  ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME \
+  ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT
+```
+
+Each command applies the bank-account change, synchronizes matching type-0
+annex rows, and creates `OUTPUT_DIR/bank-accounts.csv` and
+`OUTPUT_DIR/annexes.csv`. It stages both files in a new sibling directory and
+publishes that directory with one rename. `OUTPUT_DIR` must not already exist.
+The operation preserves existing annex reference, RUC, and legacy columns and
+sets the synchronized annex status to active `V`.
+
+After importing a PCU CSV, or when syncing an existing registry, synchronize
+the active bank accounts into a new annex CSV:
 
 ```sh
 contable ctcheq07 sincronizar bank-accounts.csv annexes.csv annex-types.csv \
@@ -4063,13 +4089,10 @@ contable ctcheq07 sincronizar bank-accounts.csv annexes.csv annex-types.csv \
 ```
 
 The command matches annex type `0` by bank-account code and sets the annex name
-and currency from the bank description and currency. It preserves existing
-reference, RUC, and legacy columns, and sets status to active `V`. It rejects
-PCU rows whose preserved status is not `V` or blank. The supplied PCU/CAN
-examples confirm the code, name, currency, and active-status mapping for bank
-codes `011` and `012`. This is an explicit follow-up rather than an atomic part
-of each maintenance command. Deleted bank accounts are not synchronized, and
-SQL storage remains unimplemented.
+and currency from the bank description and currency. It rejects bank rows whose
+preserved legacy status is not `V` or blank. The supplied PCU/CAN examples
+confirm the code, name, currency, and active-status mapping for bank codes
+`011` and `012`. Deletion synchronization and SQL storage remain unimplemented.
 
 Import the bank voucher movement setup from CodeBase tables CBC and CBD:
 
