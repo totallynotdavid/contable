@@ -11414,6 +11414,27 @@ fn main() {
             &args[9].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctutil10" && args[2] == "tablas-plantilla" {
+        contabilidad::ctutil10::tablas_plantilla(io::stdout().lock())
+    } else if args.len() == 8 && args[1] == "ctutil10" && args[2] == "validar" {
+        contabilidad::ctutil10::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9 && args[1] == "ctutil10" && args[2] == "aplicar" {
+        contabilidad::ctutil10::aplicar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "ctutil60" && args[2] == "plantilla" {
         contabilidad::ctutil60::plantilla(io::stdout().lock())
     } else if args.len() == 3 && args[1] == "ctutil60" && args[2] == "tablas-plantilla" {
@@ -14381,6 +14402,13 @@ fn main() {
         );
         eprintln!(
             "       contable ctutil50 aplicar-csv PARAMETER.csv UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv GROUP KEY_COLUMN|-"
+        );
+        eprintln!("       contable ctutil10 tablas-plantilla");
+        eprintln!(
+            "       contable ctutil10 validar SOURCE_DIR TABLES.csv EQUIVALENCES.csv TARGET_ACCOUNTS.csv SOURCE_CHART_PATH.csv"
+        );
+        eprintln!(
+            "       contable ctutil10 aplicar SOURCE_DIR TABLES.csv EQUIVALENCES.csv TARGET_ACCOUNTS.csv SOURCE_CHART_PATH.csv OUTPUT_DIR"
         );
         eprintln!("       contable ctutil60 plantilla");
         eprintln!("       contable ctutil60 tablas-plantilla");
