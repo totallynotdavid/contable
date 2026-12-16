@@ -543,18 +543,15 @@ values remain aliases. The Typst workpaper renders static sparkline, relative
 bar, oblique 3D bar, and circular views for line, bar, and pie selections. The
 line view overlays selected series on a shared period/value grid, with a zero
 baseline, up to twelve period labels, five amount ticks, and a value table for
-each series. `line-3d` currently uses that flat view without perspective. The
-combination view shows both the sparkline and relative bars.
-`area-2d` draws a filled area and `step-2d` draws horizontal and vertical steps;
-both include the period/value table. `xy-2d` draws period/value points and
-includes the same table. These area, step, XY, and bar views still render each
-series separately. Remaining 3D area and step selections preserve their type
-and emit the selected data as a table. The
-circular view uses absolute values for slice proportions and keeps the signed
-amount in its legend. Three-dimensional line, area, step, and combination views
-still lack perspective; interactive simulation is unavailable. Account signs,
-opening treatment, period formulas, and visual parity remain unverified against
-populated CONCAR output.
+each series. The 2D combination view shows the sparkline and relative bars.
+`area-2d` draws a filled area and `step-2d` draws horizontal and vertical steps.
+`xy-2d` draws period/value points. These 2D area, step, XY, and bar views render
+each series separately. The 3D line, area, step, and combination views use a
+static oblique projection with one depth lane per series; combination 3D draws
+columns with line overlays. The circular view uses absolute values for slice
+proportions and keeps the signed amount in its legend. Interactive simulation
+is unavailable. Account signs, opening treatment, period formulas, and visual
+parity remain unverified against populated CONCAR output.
 
 Prepare the year-to-month area income-and-expense workpaper:
 
