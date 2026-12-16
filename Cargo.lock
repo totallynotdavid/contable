@@ -230,6 +230,7 @@ dependencies = [
  "argon2",
  "calamine",
  "csv",
+ "encoding_rs",
  "quick-xml",
  "rand_core 0.6.4",
  "reqwest",
