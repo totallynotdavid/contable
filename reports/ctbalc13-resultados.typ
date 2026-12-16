@@ -70,7 +70,7 @@
 #align(center)[Anexo: #annex-label]
 #if criteria.at(2) == "03" { align(center)[Centro de costo: #criteria.at(11)] }
 #v(4pt)
-#text(fill: red)[Paridad parcial: la fecha normalizada sustituye a DFECCOM2; el orden SQL y la presentación heredada no se han comparado con resultados poblados.]
+#text(fill: red)[Paridad parcial: se usa dfeccom2 cuando está disponible; si falta, se usa date y su equivalencia con DFECCOM2 no está verificada. El orden SQL y la presentación heredada no se han comparado con resultados poblados.]
 #v(5pt)
 #if movements.len() == 0 {
   align(center)[No hay movimientos para los criterios seleccionados.]
