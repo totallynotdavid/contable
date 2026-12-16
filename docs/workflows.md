@@ -10709,7 +10709,10 @@ The recovered screen and update messages confirm a PCGE migration after account
 equivalences are configured, including voucher and account-parameter updates.
 The complete DBF table and field set is not recovered. This CSV workflow updates
 only manifest-listed fields; exact runtime ordering, companion-table handling,
-and populated legacy comparison remain unverified.
+and populated legacy comparison remain unverified. The recovered form limits
+the process to company codes 0001–0005 and requires a common-company update
+first. The CSV adapter has no company metadata, so it cannot enforce either
+constraint.
 
 ## Review parameter equivalences with CTUTIL50
 

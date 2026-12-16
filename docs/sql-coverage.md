@@ -118,7 +118,8 @@ The SQL menu's CTUTIL10 update applies the reviewed CTUTIL22 map to
 manifest-selected voucher and account-parameter fields in a company dataset.
 Its `validar` command emits a partial migration plan. `aplicar` writes a mapped
 copy and replaces the chart at the selected path. The full legacy DBF field set,
-companion-table ordering, and populated SQL comparison remain unverified.
+company-code restriction (0001–0005), common-company update order, companion
+table ordering, and populated SQL comparison remain unverified.
 
 The SQL menu's `CTTABE01` create and delete commands update the CTTABE header
 and its Table 00 name row in a new output directory. Create preserves an
