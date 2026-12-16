@@ -1912,6 +1912,12 @@ copy-on-write CSV field ordering used by that report. The
 [CTMAYO43 Typst report](../reports/ctmayo43.typ) renders the selected columns
 and marks SQL field, query, and layout parity as unverified.
 
+[ctmayo06.rs](../src/contabilidad/ctmayo06.rs) aggregates the shared validated
+ledger by account through the selected year-month and currency. It can group
+accounts by the chart's type value for separate report sheets. Its Typst report
+applies the selected standard or 6.1 heading label and line spacing; SQL
+accumulator, class, and print-layout parity remain partial.
+
 [ctmayo40.rs](../src/contabilidad/ctmayo40.rs) emits the SQL distribution's
 cost-center ledger from finalized journal rows. It preserves MN and US
 movement totals, can sum the SQL `CTBALH` monthly accumulator export for opening
