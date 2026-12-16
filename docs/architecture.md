@@ -2230,11 +2230,13 @@ to the raw code. SQL formatting, collation, layout, and populated result
 comparison remain unverified.
 [ctbalc18.rs](../src/contabilidad/ctbalc18.rs) emits level-3 annex document
 balances for `sTrp=01` and P&L document balances for `sTrp=02/03`. The P&L
-routes support accumulated totals or a signed prior-year opening with selected-
-year debit and credit; route 03 filters one exact cost center. Both reports
-render through Typst. The normalized date's mapping to legacy `DFECCOM`, the
-unordered `TOP 1` document-date lookup, SQL collation, populated result
-comparison, and exact layouts remain unverified.
+routes support accumulated totals through the selected month or a signed
+pre-month opening with selected-month debit and credit; route 03 filters one
+exact cost center. When supplied, raw `dfeccom` follows the recovered
+`LEFT(DFECCOM,4)` period predicate; normalized `date` is the fallback. Both
+reports render through Typst. The fallback mapping, unordered `TOP 1`
+document-date lookup, SQL collation, populated result comparison, and exact
+layouts remain unverified.
 [ctbalh11.rs](../src/contabilidad/ctbalh11.rs) compares monthly CTBALH debit,
 credit, and net amounts across up to three years. It emits a long-form CSV and
 Typst report, records each year's opening balance, and can apply the recovered
