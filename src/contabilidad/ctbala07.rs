@@ -248,11 +248,10 @@ fn exercise_result_row(
         _ => return Err("result format must be funcion or naturaleza".into()),
     };
     let current_totals = collect_exercise_result_totals(balance_data, month, currency)?;
-    let current = calculate_exercise_result(
+    let current = ganancias_perdidas_rubros::calcular_resultado_ejercicio(
         account_data,
         table_data,
         format_table,
-        currency,
         current_totals,
     )?;
     let opening = match mode {
@@ -265,11 +264,10 @@ fn exercise_result_row(
                 let prior_month = format!("{}-{:02}", &month[..4], month_number - 1);
                 let prior_totals =
                     collect_exercise_result_totals(balance_data, &prior_month, currency)?;
-                calculate_exercise_result(
+                ganancias_perdidas_rubros::calcular_resultado_ejercicio(
                     account_data,
                     table_data,
                     format_table,
-                    currency,
                     prior_totals,
                 )?
             }
@@ -298,23 +296,6 @@ fn exercise_result_row(
         level_marker: String::new(),
         amounts,
     }))
-}
-
-fn calculate_exercise_result(
-    account_data: &[u8],
-    table_data: &[u8],
-    format_table: &str,
-    currency: &str,
-    totals: BTreeMap<String, ganancias_perdidas::Totals>,
-) -> Result<i128, Box<dyn Error>> {
-    let result = ganancias_perdidas_rubros::calcular_resultado_ejercicio(
-        account_data,
-        table_data,
-        format_table,
-        totals,
-    )?;
-    // The recovered US accumulator subtracts BUSDEBE from itself.
-    Ok(if currency == "US" { 0 } else { result })
 }
 
 fn collect_exercise_result_totals(
