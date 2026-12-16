@@ -20,7 +20,9 @@ reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
 codes and balances using integer cents. Account-linked detail requirements are
 validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs). The
-[estado.rs](../src/contabilidad/comprobantes/estado.rs) module owns pending and
+[almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) module
+owns the shared no-overwrite file writer used for multi-file voucher updates.
+[estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
 finalized transitions and checks the finalized content hash. Rows marked
 `_deleted=true` are omitted
 from balance validation and journal aggregation. The same rule applies to
