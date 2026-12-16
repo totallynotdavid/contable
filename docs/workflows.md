@@ -12124,6 +12124,9 @@ credit. The CSV records which years have closing exports and marks parity
 partial. Exact dynamic columns, SQL collation, and comparison with populated SQL
 results remain open.
 
+When either closing export includes `_deleted`, rows marked deleted are omitted
+from header selection and detail totals.
+
 ## Emit the CTBALA07 sums-and-balances report
 
 CTBALA07 accepts a month and currency, then emits either monthly or accumulated
