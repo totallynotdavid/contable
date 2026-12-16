@@ -912,9 +912,11 @@ remain unverified.
 [daot_compras.rs](../src/contabilidad/daot_compras.rs) aggregates the twelve
 CTREGC22 purchase archives by provider and currency for a partial §11.2 review.
 It omits `RL` and `RH` document types and preserves stored base, IGV, and total
-amounts. The archive does not store provider person type, so foreign providers
-cannot be filtered; currency conversion, full DAOT selection, interactive
-provider correction, PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+amounts. An optional native annex CSV supplies provider person type; with it,
+the workflow requires a status-`V` type-P annex and excludes person type `D`
+(non-domiciled). Without that CSV the workpaper marks the filter unavailable.
+Currency conversion, full DAOT selection, interactive provider correction,
+PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
 [ctpdt01.rs](../src/contabilidad/ctpdt01.rs) builds the recovered §11.2 annex
 consistency view from those twelve purchase archives and the current annex CSV.
 It applies the manual's PJSR, PNSN, and PNSDOC checks using complementary

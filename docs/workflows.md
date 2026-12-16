@@ -2674,6 +2674,7 @@ contable daot-compras 2025 R \
   purchases-2025-04.csv purchases-2025-05.csv purchases-2025-06.csv \
   purchases-2025-07.csv purchases-2025-08.csv purchases-2025-09.csv \
   purchases-2025-10.csv purchases-2025-11.csv purchases-2025-12.csv \
+  --annexes annexes.csv \
   > daot-purchases.csv
 typst compile --root . --input data=daot-purchases.csv \
   reports/daot-compras.typ daot-purchases.pdf
@@ -2682,11 +2683,14 @@ typst compile --root . --input data=daot-purchases.csv \
 Pass one CTREGC22 monthly archive for each month from January through December.
 Use `R` for supplier totals or `D` to include the source documents under each
 supplier. The workpaper excludes document types `RL` and `RH` listed in the
-manual. It groups by provider and currency, preserving the stored taxable base,
-unaffected base, IGV, and total. It does not convert US amounts, apply the
-foreign-provider filter because CTREGC22 does not retain provider person type,
-or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file. Treat this as a partial
-review workpaper, not a DAOT declaration.
+manual. With `--annexes`, it joins each provider to a status-`V` type-P annex,
+excludes `person_type=D` (non-domiciled), and marks that filter in the CSV.
+Missing provider annexes or person types outside `N`, `J`, or `D` are errors.
+Without `--annexes`, it keeps the old unfiltered workpaper and records that the
+foreign-provider filter was unavailable. It groups by provider and currency,
+preserving the stored taxable base, unaffected base, IGV, and total. It does
+not convert US amounts or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file.
+Treat this as a partial review workpaper, not a DAOT declaration.
 
 Review the supplier annex consistency checks from CTPDT01 (§11.2):
 
