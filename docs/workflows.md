@@ -4627,6 +4627,8 @@ contable ctfoes01 crear CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv \
   M03 "New bank model" 02 /data/bank-statement.csv user 2026-12-16 new-model
 contable ctfoes01 modificar CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv \
   M03 "Updated bank model" 02 /data/bank-statement.csv user 2026-12-17 edited-model
+contable ctfoes01 configurar-mapeo CTFOES.csv CTFESC.csv CTFESD.csv M03 \
+  M03-formats.csv M03-conditions.csv user 2026-12-18 configured-model
 contable ctfoes01 copiar CTFOES.csv CTFESC.csv CTFESD.csv \
   M01 M02 "Main bank format copy" user 2026-12-16 copied-model
 contable ctfoes01 eliminar copied-model/CTFOES.csv \
@@ -4646,6 +4648,14 @@ no format rows, `modificar` restores the default C/D rows. `copiar` creates a
 model row with the supplied name, user, and date, then copies the source model's
 `CTFESC` and `CTFESD` rows under the new code. `eliminar` removes the selected
 model and its format and detail rows.
+`configurar-mapeo` reads full-schema CTFESC and CTFESD draft files containing
+only the selected model's rows. Use a header-only CTFESD draft when the model
+has no conditions. The command requires at least one C and one D mapping row,
+validates block, sequence, numeric position, and condition fields, drops
+conditions for D rows whose `FC_CCONDIC` flag is off, clears condition
+consolidation when `FC_CCONSOL` is off, updates the modifier/date, and writes
+the replacement tables to a new directory. CTFESD conditions require search
+text and either a column (`COL`) or literal value (`DAT`).
 `importar` reads one-line SQL `INSERT INTO ... VALUES` statements for CTFOES,
 CTFESC, and CTFESD. It accepts UTF-8 or Windows-1252 input and normalizes
 day/month/year dates to ISO form. Existing named models and their child rows
@@ -4653,9 +4663,9 @@ are replaced; unrelated rows remain. When an exported DBF CSV has an
 `_deleted` metadata column, imported rows receive `_deleted=false`. The command
 writes the imported model count as CSV.
 
-Create, modify, copy, delete, and import write all three CSVs into a new output
-directory. The directory must not exist. These commands store dates without a
-time. Interactive mapping-cell and condition editing, SQL execution and
+Create, modify, mapping, copy, delete, and import write all three CSVs into a
+new output directory. The directory must not exist. These commands store dates
+without a time. The legacy grid interaction and preview, SQL execution and
 persistence, and populated-result comparison remain open.
 See [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs).
 
