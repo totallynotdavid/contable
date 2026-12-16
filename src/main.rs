@@ -8002,6 +8002,8 @@ const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STAT
 const CTMOVI14_USAGE: &str =
     "contable ctmovi14 STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const CTMOVI04_USAGE: &str = "contable ctmovi04 STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable ctmovi04 STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
+const CTMOVI06_USAGE: &str =
+    "contable ctmovi06 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const CTMOVI05_USAGE: &str =
     "contable ctmovi05 PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
@@ -12964,6 +12966,17 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if (args.len() == 8 || args.len() == 9) && args[1] == "ctmovi06" {
+        contabilidad::ctmovi06::emitir(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            optional_path(&args, 8),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 7 || args.len() == 9)
         && args[1] == "comprobantes"
         && args[2] == "situacion"
@@ -14916,6 +14929,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
         eprintln!("       {CTMOVI14_USAGE}");
         eprintln!("       {CTMOVI04_USAGE}");
+        eprintln!("       {CTMOVI06_USAGE}");
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_CARGA_CSV_USAGE}");
         eprintln!("       {CTMOVI49_USAGE}");

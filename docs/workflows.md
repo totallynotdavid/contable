@@ -8590,6 +8590,8 @@ Emit the voucher detail report for one subjournal and inclusive voucher range:
 ```sh
 contable comprobantes reporte states.csv journal.csv 01 000001 999999 1 \
   subjournals.csv > voucher-report.csv
+contable ctmovi06 states.csv journal.csv 01 000001 999999 1 \
+  subjournals.csv > legacy-named-voucher-report.csv
 typst compile --root . --input data=../voucher-report.csv \
   reports/reporte-comprobantes.typ voucher-report.pdf
 ```
@@ -8605,6 +8607,8 @@ or `glosa` for the detail description. Finalized hashes and currency balances
 are checked before output. Since the native format does not identify the source
 currency, the report lists the currency stored on each journal line. Its field
 layout and output parity with CONCAR remain unverified.
+The recovered SQL menu names this workflow `CTMOVI06`; `ctmovi06` exposes the
+same report under that legacy module name.
 
 ## Run monthly consolidation
 
