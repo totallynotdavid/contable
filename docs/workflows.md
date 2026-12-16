@@ -4841,6 +4841,26 @@ legacy selection and presentation parity partial. The preview recomputes the
 balance from the opening balance; it does not use a source `running_balance`
 column. See [ctfoes04.rs](../src/contabilidad/conciliacion/ctfoes04.rs).
 
+List imported bank statements for one account and accounting year:
+
+```sh
+contable ctfoes041 listar bank-accounts.csv statements.csv 011 2025 \
+  > bank-statements.csv
+typst compile --root . --input data=bank-statements.csv \
+  reports/ctfoes041.typ bank-statements.pdf
+```
+
+The command reads the normalized statement headers and validates the selected
+bank account. It filters by the statement end-date year, the native CSV
+replacement for the year-specific CTESTC table. The report marks parity
+partial. CTFOES041's grid calculates `opening_balance + charges + credits`;
+its detail dialog calculates `opening_balance - charges + credits`. The CSV
+preserves the grid expression. Statement status is not stored in the current
+CSV header, and populated legacy comparison is still needed. A selection with
+no matching statements emits only the CSV header; Typst displays the legacy
+no-records message. See
+[ctfoes041.rs](../src/contabilidad/conciliacion/ctfoes041.rs).
+
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
 `itf_key` column must be present and nonempty when a flagged row is
