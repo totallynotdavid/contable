@@ -7713,7 +7713,7 @@ const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS Y
 const CTBANC03_USAGE: &str = "contable ctbanc03 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC04_USAGE: &str = "contable ctbanc04 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const TIPO_CAMBIO_USAGE: &str = "contable tipo-cambio crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE | resolver M|V RATES.csv DATE CURRENCY | resolver F RATES.csv DATE CURRENCY RATE_DATE buy|sell | resolver C DATE CURRENCY RATE";
-const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREFIX | crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE";
+const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREFIX [--legacy-out LEGACY.csv] | crear | agregar RATES.csv DATE CURRENCY BUY SELL | modificar RATES.csv DATE CURRENCY BUY SELL | eliminar RATES.csv DATE CURRENCY | consultar RATES.csv DATE CURRENCY | emitir RATES.csv DATE";
 const CTCAMB02_USAGE: &str = "contable ctcamb02 aplicar RATES.csv CURRENCY START_DATE END_DATE";
 const CTCAMB03_USAGE: &str = "contable ctcamb03 RATES.csv DATE [CURRENCY]";
 const CTPLAN06_USAGE: &str = "contable ctplan06 ACCOUNTS.csv ACCOUNT_START|- ACCOUNT_END|-";
@@ -10315,6 +10315,21 @@ fn main() {
             },
             io::stdout().lock(),
         )
+    } else if args.len() == 7
+        && args[1] == "ctcamb01"
+        && args[2] == "importar"
+        && args[5] == "--legacy-out"
+    {
+        if Path::new(&args[6]) == Path::new("-") {
+            Err("--legacy-out needs a new file path".into())
+        } else {
+            contabilidad::ctcamb01::importar_con_legado(
+                Path::new(&args[3]),
+                &args[4].to_string_lossy(),
+                Path::new(&args[6]),
+                io::stdout().lock(),
+            )
+        }
     } else if args.len() == 5 && args[1] == "ctcamb01" && args[2] == "importar" {
         contabilidad::ctcamb01::importar(
             Path::new(&args[3]),

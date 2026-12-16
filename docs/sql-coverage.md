@@ -59,8 +59,10 @@ populated SQL results remain unverified.
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module
 name. Import requires an explicit century prefix for the `YYMMDD` rate date.
-The normalized catalog omits `XMNIMP`, `XMNIMP2`, and `XDATE`; SQL storage and
-comparison with populated SQL results remain open.
+The normalized catalog omits `XMNIMP`, `XMNIMP2`, and `XDATE`; optional
+`--legacy-out` preserves those fields and the remaining source columns in a
+separate CSV, including deleted rows. SQL storage and comparison with populated
+SQL results remain open.
 
 The SQL menu's `CTCAMB02` route applies a selected currency across an inclusive
 day range within one month. It upserts one row per calendar date, using an exact rate when

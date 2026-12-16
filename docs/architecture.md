@@ -301,8 +301,9 @@ state. That module owns rate lookup and daily rate reporting.
 [ctcamb01.rs](../src/contabilidad/ctcamb01.rs) maps active CTCAMB CSV exports
 into the shared rate catalog using an explicit two-digit century prefix and
 exposes maintenance under the legacy module name. The normalized catalog omits
-the source's `XMNIMP`, `XMNIMP2`, and `XDATE` fields; SQL storage remains
-unported.
+the source's `XMNIMP`, `XMNIMP2`, and `XDATE` fields; optional `--legacy-out`
+preserves the source fields in a separate CSV without assigning behavior to
+them. SQL storage remains unported.
 [ctcamb02.rs](../src/contabilidad/ctcamb02.rs) applies a selected currency's
 effective rate across an inclusive one-month date range in the shared catalog. It uses
 the latest rate on or before each date, matching the recovered helper's
