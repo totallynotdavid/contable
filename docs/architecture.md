@@ -2203,8 +2203,9 @@ annex, and monthly total. The balance and P&L routes render through Typst.
 The P&L routes emit January-to-cutoff or selected-month workpapers; route 03
 also filters an exact cost center. Both routes retain debit/credit totals and
 the recovered no-status-filter behavior. The source query filters on
-`DFECCOM2`; its mapping to the normalized journal date, SQL collation, and
-populated result comparison remain unverified.
+`DFECCOM2`. If a journal supplies `dfeccom2`, the report uses it directly;
+otherwise it falls back to normalized `date`, whose mapping to `DFECCOM2`
+remains unverified. SQL collation and populated result comparison remain open.
 [ctbalc14.rs](../src/contabilidad/ctbalc14.rs) emits the account, annex, and
 document detail for balance and P&L routes. It filters exact months for balance
 and calendar-year-to-cutoff for P&L, then reports selected-currency debit and

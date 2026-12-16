@@ -12033,9 +12033,12 @@ debit and credit sums. The level-2 generic annex uses blank type and code; pass
 This command follows the `sTrp=01` branch of recovered
 `frmCTBALC13_Load`: it selects the exact account and annex, uses the selected
 currency amount, excludes zero selected-currency rows, and has no
-voucher-state predicate. The portable journal's `date` substitutes for the
-legacy `DFECCOM2`; the mapping, SQL collation, and populated SQL comparison are
-unverified. The CTBALC13 P&L routes follow below.
+voucher-state predicate. If the journal includes `dfeccom2`, the command uses
+that exact legacy date field for selection and the displayed voucher date;
+blank values are excluded like SQL NULLs. Without it, the command uses
+normalized `date`, whose mapping to `DFECCOM2` remains unverified. SQL
+collation and populated SQL comparison also remain unverified. The CTBALC13
+P&L routes follow below.
 
 ## Emit the CTBALC13 profit-and-loss detail
 
@@ -12062,10 +12065,11 @@ debit and credit, omit zero-amount movement rows, and include a total row. Route
 optional catalogs add annex, cost-center, and area labels. Missing Table 05/26
 joins use `\N` in the separate name fields and render blank; a present empty
 description renders `code:`. This follows the recovered SQL's
-`ISNULL(RTRIM(code) + ':' + description, '')`. The portable journal's `date`
-substitutes for `DFECCOM2`; SQL date mapping,
-collation/order, populated result comparison, and exact layout remain
-unverified.
+`ISNULL(RTRIM(code) + ':' + description, '')`. If the journal includes
+`dfeccom2`, both routes use it for the recovered `DFECCOM2` period filter;
+blank values are excluded like SQL NULLs. Without it, they use normalized
+`date`, whose mapping to `DFECCOM2` remains unverified. SQL collation/order,
+populated result comparison, and exact layout remain unverified.
 
 ## Emit the CTBALC14 document drill-down
 
