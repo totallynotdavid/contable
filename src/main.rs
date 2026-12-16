@@ -1560,6 +1560,43 @@ fn emitir_ctmayo02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctmayo07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_none() && !matches!(args.len(), 13 | 14) {
+        return Err(CTMAYO07_USAGE.into());
+    }
+    if references.is_some_and(|index| !matches!(index, 13 | 14)) {
+        return Err("--references must follow the CTMAYO07 selection".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = match references {
+        Some(14) => Some(Path::new(&args[13])),
+        Some(13) => None,
+        None if args.len() == 14 => Some(Path::new(&args[13])),
+        None => None,
+        _ => unreachable!(),
+    };
+    contabilidad::ctmayo07::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        optional_path(args, 4),
+        cost_centers,
+        references.and_then(|index| optional_path(args, index + 1)),
+        references.and_then(|index| optional_path(args, index + 2)),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let mut annexes = None;
     let mut document_types = None;
@@ -7815,6 +7852,7 @@ const CTCONP06_USAGE: &str = "contable ctconp06 comparar BANK_ACCOUNTS DOCUMENT_
 const CTCONP07_USAGE: &str = "contable ctconp07 eliminar MOVEMENTS YYYY-MM";
 const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | imprimir ENTRIES | agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
+const CTMAYO07_USAGE: &str = "contable ctmayo07 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
 const CTCONR02_USAGE: &str = "contable ctconr02 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTCONR03_USAGE: &str = "contable ctconr03 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
@@ -13743,6 +13781,8 @@ fn main() {
         emitir_ctcost07(&args)
     } else if matches!(args.len(), 10 | 14) && args[1] == "ctmayo02" {
         emitir_ctmayo02(&args)
+    } else if args.len() >= 3 && args[1] == "ctmayo07" {
+        emitir_ctmayo07(&args)
     } else if (12..=17).contains(&args.len()) && args[1] == "ctmayo40" {
         emitir_ctmayo40(&args)
     } else if args.len() >= 12 && args[1] == "ctdocu30" {
@@ -14944,6 +14984,7 @@ fn main() {
         eprintln!(
             "       contable ctmayo02 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N [--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-]"
         );
+        eprintln!("       {CTMAYO07_USAGE}");
         eprintln!(
             "       contable ctmayo01 JOURNAL ACCOUNTS STATES|- ACCOUNT_START ACCOUNT_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]"
         );

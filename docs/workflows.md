@@ -12608,6 +12608,27 @@ their signs, and the printed layout remains unverified. The extended company
 name is supplied to Typst because a native company profile is not yet
 represented in the CSV data model.
 
+## Emit the CTMAYO07 ledger between months
+
+The SQL form selects a currency, account range, inclusive month range, glosa,
+and optional print date. The native command emits the selected currency as CSV
+and a Typst report:
+
+```sh
+contable ctmayo07 journal.csv accounts.csv - MN \
+  101 201 2025-01 2025-02 movimientos N - > ctmayo07.csv
+typst compile --input data=ctmayo07.csv reports/ctmayo07.typ ctmayo07.pdf
+```
+
+Pass `STATES.csv` and select `principal` to use voucher descriptions. Set the
+print-date flag to `S` and supply `YYYY-MM-DD` to include a report date. For
+reference validation, optionally pass a cost-center path before `--references`,
+then provide the annex and document-type CSV paths.
+The native report filters journal movements to the selected inclusive months
+and derives opening balances from earlier rows in the selected currency. The
+recovered SQL calculation, accumulator use, signs, ordering, and printed layout
+remain unverified, so the output marks parity partial.
+
 ## Emit the CTMAYO01 bimonetary Libro Mayor
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa

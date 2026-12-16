@@ -148,6 +148,13 @@ legacy command name. It shares the `libro-mayor-bimoneda` CSV and Typst route,
 which keeps MN and US amounts separate. Opening balances, signs, printed
 columns, and populated SQL comparison remain unverified.
 
+The SQL menu's `CTMAYO07` form selects a currency, account endpoints, month
+endpoints, glosa, and an optional print date. Its CLI filters the shared ledger
+to the inclusive month range and emits CSV and Typst. The native opening uses
+all selected-currency journal rows before the first month. The recovered opening
+calculation, SQL accumulator use, ordering, and printed layout remain
+unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
