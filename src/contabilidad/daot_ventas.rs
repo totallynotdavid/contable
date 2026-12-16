@@ -1,15 +1,16 @@
 use crate::{
-    contabilidad::{comprobantes, ctregv12},
+    contabilidad::{anexos, comprobantes, ctregv12},
     vouchers::{cents, money},
 };
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
+    fs,
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
-const HEADERS: [&str; 23] = [
+const HEADERS: [&str; 24] = [
     "record_type",
     "parity",
     "year",
@@ -33,6 +34,7 @@ const HEADERS: [&str; 23] = [
     "unaffected_base",
     "igv",
     "total_amount",
+    "document_currency",
 ];
 
 const ARCHIVE_MONTHS: usize = 12;
@@ -83,27 +85,11 @@ struct Amounts {
 }
 
 impl Amounts {
-    fn add(
-        &mut self,
-        row: &[String],
-        columns: &Columns,
-        currency: &str,
-    ) -> Result<(), Box<dyn Error>> {
-        let (taxable_base, unaffected_base, igv, total) = if currency == "MN" {
-            (
-                &row[columns.taxable_base_mn],
-                &row[columns.unaffected_base_mn],
-                &row[columns.igv_mn],
-                &row[columns.total_mn],
-            )
-        } else {
-            (
-                &row[columns.taxable_base_us],
-                &row[columns.unaffected_base_us],
-                &row[columns.igv_us],
-                &row[columns.total_us],
-            )
-        };
+    fn add(&mut self, row: &[String], columns: &Columns) -> Result<(), Box<dyn Error>> {
+        let taxable_base = &row[columns.taxable_base_mn];
+        let unaffected_base = &row[columns.unaffected_base_mn];
+        let igv = &row[columns.igv_mn];
+        let total = &row[columns.total_mn];
         self.taxable_base.add(taxable_base, "taxable base")?;
         self.unaffected_base
             .add(unaffected_base, "unaffected base")?;
@@ -120,6 +106,7 @@ struct SalesDetail {
     series: String,
     number: String,
     date: String,
+    source_currency: String,
     taxable_base: String,
     unaffected_base: String,
     igv: String,
@@ -167,24 +154,32 @@ struct Columns {
     unaffected_base_mn: usize,
     igv_mn: usize,
     total_mn: usize,
-    taxable_base_us: usize,
-    unaffected_base_us: usize,
-    igv_us: usize,
-    total_us: usize,
 }
 
 pub fn emitir(
     year: &str,
     mode: &str,
     archives: &[PathBuf],
+    annexes_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let customers = customer_summaries(year, mode, archives)?;
+    let identities = annexes_path
+        .map(|path| {
+            let data = fs::read(path)?;
+            anexos::load_pdb_identities(&data)
+        })
+        .transpose()?;
+    let foreign_filter = if identities.is_some() {
+        "exclude-non-domiciled"
+    } else {
+        "unavailable-in-monthly-archive"
+    };
+    let customers = customer_summaries_with_identities(year, mode, archives, identities.as_ref())?;
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(HEADERS)?;
-    writer.write_record(criteria_row(year, mode))?;
+    writer.write_record(criteria_row(year, mode, foreign_filter))?;
     for summary in customers {
-        writer.write_record(summary_row(year, mode, &summary))?;
+        writer.write_record(summary_row(year, mode, foreign_filter, &summary))?;
         if mode == "D" {
             let mut details = summary.details.clone();
             details.sort_by_key(|detail| {
@@ -197,7 +192,7 @@ pub fn emitir(
                 )
             });
             for detail in details {
-                writer.write_record(detail_row(year, mode, &summary, detail))?;
+                writer.write_record(detail_row(year, mode, foreign_filter, &summary, detail))?;
             }
         }
     }
@@ -252,6 +247,15 @@ fn customer_summaries(
     mode: &str,
     archives: &[PathBuf],
 ) -> Result<Vec<CustomerSummary>, Box<dyn Error>> {
+    customer_summaries_with_identities(year, mode, archives, None)
+}
+
+fn customer_summaries_with_identities(
+    year: &str,
+    mode: &str,
+    archives: &[PathBuf],
+    identities: Option<&BTreeMap<(String, String), anexos::PdbIdentity>>,
+) -> Result<Vec<CustomerSummary>, Box<dyn Error>> {
     validate_selection(year, mode, archives.len())?;
     let columns = columns()?;
     let mut customers = BTreeMap::<(String, String, String, String), CustomerSummary>::new();
@@ -293,10 +297,45 @@ fn customer_summaries(
                 )
                 .into());
             }
-            let currency = row[columns.currency].trim();
-            if !matches!(currency, "MN" | "US") {
+            let customer_code = row[columns.customer_code].trim();
+            if let Some(identities) = identities {
+                let key = ("C".to_owned(), customer_code.to_owned());
+                let identity = identities.get(&key).ok_or_else(|| {
+                    format!(
+                        "{} row {}: customer {} has no active type-C annex",
+                        path.display(),
+                        row_index + 2,
+                        customer_code
+                    )
+                })?;
+                if identity.status != "V" {
+                    return Err(format!(
+                        "{} row {}: customer {} does not have an active type-C annex",
+                        path.display(),
+                        row_index + 2,
+                        customer_code
+                    )
+                    .into());
+                }
+                match identity.person_type.as_str() {
+                    "D" => continue,
+                    "J" | "N" => {}
+                    value => {
+                        return Err(format!(
+                            "{} row {}: customer {} has unsupported person type {:?}",
+                            path.display(),
+                            row_index + 2,
+                            customer_code,
+                            value
+                        )
+                        .into());
+                    }
+                }
+            }
+            let source_currency = row[columns.currency].trim();
+            if !matches!(source_currency, "MN" | "US") {
                 return Err(format!(
-                    "{} row {} has unsupported currency {currency}",
+                    "{} row {} has unsupported currency {source_currency}",
                     path.display(),
                     row_index + 2
                 )
@@ -317,13 +356,13 @@ fn customer_summaries(
             }
             let (grouping, key) = customer_key(row, &columns);
             let map_key = (
-                currency.to_owned(),
+                "MN".to_owned(),
                 row[columns.annex_type].trim().to_owned(),
                 grouping.clone(),
                 key.clone(),
             );
             let summary = customers.entry(map_key).or_insert_with(|| CustomerSummary {
-                currency: currency.to_owned(),
+                currency: "MN".to_owned(),
                 grouping,
                 key,
                 annex_type: row[columns.annex_type].trim().to_owned(),
@@ -337,7 +376,7 @@ fn customer_summaries(
                 .document_count
                 .checked_add(1)
                 .ok_or("customer document count overflows")?;
-            summary.amounts.add(row, &columns, currency)?;
+            summary.amounts.add(row, &columns)?;
             if mode == "D" {
                 summary
                     .details
@@ -388,10 +427,6 @@ fn columns() -> Result<Columns, Box<dyn Error>> {
         unaffected_base_mn: index("VT_MNINAF")?,
         igv_mn: index("VT_MNIGV")?,
         total_mn: index("VT_MNTOTAL")?,
-        taxable_base_us: index("VT_USAFEC")?,
-        unaffected_base_us: index("VT_USINAF")?,
-        igv_us: index("VT_USIGV")?,
-        total_us: index("VT_USTOTAL")?,
     })
 }
 
@@ -460,28 +495,17 @@ fn merge_field(current: &mut String, incoming: &str, conflict: &mut bool) {
 }
 
 fn detail(row: &[String], columns: &Columns, month: &str) -> Result<SalesDetail, Box<dyn Error>> {
-    let currency = row[columns.currency].trim();
-    let (taxable_base, unaffected_base, igv, total) = if currency == "MN" {
-        (
-            &row[columns.taxable_base_mn],
-            &row[columns.unaffected_base_mn],
-            &row[columns.igv_mn],
-            &row[columns.total_mn],
-        )
-    } else {
-        (
-            &row[columns.taxable_base_us],
-            &row[columns.unaffected_base_us],
-            &row[columns.igv_us],
-            &row[columns.total_us],
-        )
-    };
+    let taxable_base = &row[columns.taxable_base_mn];
+    let unaffected_base = &row[columns.unaffected_base_mn];
+    let igv = &row[columns.igv_mn];
+    let total = &row[columns.total_mn];
     Ok(SalesDetail {
         month: month.to_owned(),
         document_type: row[columns.document_type].clone(),
         series: row[columns.series].clone(),
         number: row[columns.number].clone(),
         date: row[columns.document_date].clone(),
+        source_currency: row[columns.currency].trim().to_owned(),
         taxable_base: normalized_amount(taxable_base, "taxable base")?,
         unaffected_base: normalized_amount(unaffected_base, "unaffected base")?,
         igv: normalized_amount(igv, "IGV")?,
@@ -498,17 +522,23 @@ fn normalized_amount(value: &str, label: &str) -> Result<String, Box<dyn Error>>
     ))
 }
 
-fn criteria_row(year: &str, mode: &str) -> Vec<String> {
+fn criteria_row(year: &str, mode: &str, foreign_filter: &str) -> Vec<String> {
     let mut row = blank_row("criteria", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
+    row[6] = "MN".to_owned();
     row
 }
 
-fn summary_row(year: &str, mode: &str, summary: &CustomerSummary) -> Vec<String> {
+fn summary_row(
+    year: &str,
+    mode: &str,
+    foreign_filter: &str,
+    summary: &CustomerSummary,
+) -> Vec<String> {
     let mut row = blank_row("customer_total", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row[6] = summary.currency.clone();
     row[7] = summary.grouping.clone();
     row[8] = summary.annex_type.clone();
@@ -527,12 +557,13 @@ fn summary_row(year: &str, mode: &str, summary: &CustomerSummary) -> Vec<String>
 fn detail_row(
     year: &str,
     mode: &str,
+    foreign_filter: &str,
     summary: &CustomerSummary,
     detail: SalesDetail,
 ) -> Vec<String> {
     let mut row = blank_row("detail", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row[6] = summary.currency.clone();
     row[7] = summary.grouping.clone();
     row[8] = summary.annex_type.clone();
@@ -550,6 +581,7 @@ fn detail_row(
     row[20] = detail.unaffected_base;
     row[21] = detail.igv;
     row[22] = detail.total;
+    row[23] = detail.source_currency;
     row
 }
 

@@ -12,6 +12,12 @@ filters to CSV exports of CTCOMC, CTTABL, CPCARX, and UTFREC, then emits rows
 for the existing attachment exporter. SQL Server collation, populated-result
 comparison, and exact output parity remain open.
 
+The SQL menu maps CTMOVI14 to missing-voucher reporting. `ctmovi14` exposes the
+manual's inclusive voucher range and all/missing selection over CSV status
+rows. The first voucher in the accounting month must exist. Status exports do
+not preserve whether a missing number was deleted or never used; SQL selection
+and persistence and exact report layout remain unverified.
+
 The SQL menu maps `CTDOCF01` to reference-document type maintenance. The
 `ctdocf01` route imports and maintains the DCR type, description, and SUNAT-code
 fields as CSV, while preserving available creation audit values. The recovered

@@ -57,7 +57,7 @@ fn read_planilla(data: &[u8]) -> Result<Vec<PlanillaRow>, Box<dyn Error>> {
         return Err("PLANILLA.DBF must use the supported Windows-1252 code page".into());
     }
 
-    let schema = crate::fields(data)?;
+    let schema = crate::raw::fields(data)?;
     let header_len = u16::from_le_bytes([data[8], data[9]]) as usize;
     let record_len = u16::from_le_bytes([data[10], data[11]]) as usize;
     let count = u32::from_le_bytes(data[4..8].try_into()?) as usize;

@@ -9,6 +9,7 @@
   "customer_code", "ruc", "customer_name", "identity_conflict",
   "document_count", "month", "document_type", "series", "document_number",
   "document_date", "taxable_base", "unaffected_base", "igv", "total_amount",
+  "document_currency",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, wanted)) => actual != wanted) {
   panic("CSV columns do not match the DAOT Ventas workpaper")
@@ -23,6 +24,12 @@
 #if criteria.at(3) not in ("R", "D") or criteria.at(4) != "12" {
   panic("DAOT Ventas criteria row has an invalid mode or archive count")
 }
+#if criteria.at(6) != "MN" {
+  panic("DAOT Ventas amounts must use the stored MN values")
+}
+#if criteria.at(5) not in ("exclude-non-domiciled", "unavailable-in-monthly-archive") {
+  panic("DAOT Ventas criteria row has an invalid foreign-customer filter")
+}
 #let report-rows = data-rows.filter(row => row.at(0) != "criteria")
 #let summary-rows = report-rows.filter(row => row.at(0) == "customer_total")
 #let detail-rows = report-rows.filter(row => row.at(0) == "detail")
@@ -36,6 +43,12 @@
       panic("Invalid DAOT Ventas amount " + row.at(index))
     }
   }
+  if row.at(6) != "MN" {
+    panic("DAOT Ventas amounts must use the stored MN values")
+  }
+  if row.at(0) == "detail" and row.at(23) not in ("MN", "US") {
+    panic("DAOT Ventas detail row has an invalid document currency")
+  }
 }
 #let customer-label(row) = row.at(11) + " (" + row.at(9) + ")" + if row.at(12) == "S" { " · revisar identidad" } else { "" }
 #set document(title: "DAOT Ventas · resumen parcial")
@@ -45,7 +58,7 @@
 #align(center)[Ejercicio #criteria.at(2) · archivos mensuales: #criteria.at(4) · #if criteria.at(3) == "D" { "Detalle" } else { "Resumen" }]
 #v(4pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Workpaper interno; no genera PDTVENT, INGRESOS.TXT ni un archivo PDT.* El registro mensual no conserva el tipo de persona del anexo, así que el filtro de clientes del exterior no está aplicado. MN y US se presentan por separado; no se convierten a soles.
+  *Workpaper interno; no genera PDTVENT, INGRESOS.TXT ni un archivo PDT.* #if criteria.at(5) == "exclude-non-domiciled" { "Se aplicó el filtro del manual y se excluyeron los clientes no domiciliados identificados en el anexo." } else { "El registro mensual no conserva el tipo de persona del anexo, así que el filtro de clientes del exterior no está aplicado." } Los importes se toman de las columnas MN archivadas; no se recalcula el tipo de cambio.
 ]
 #v(4pt)
 #if summary-rows.len() == 0 {
@@ -74,11 +87,11 @@
     align: (left, left, left, left, left, left, right, right, right, right, right),
     stroke: none,
     table.header(repeat: true,
-      [*Mes*], [*Fecha*], [*Cliente*], [*Moneda*], [*Tipo*], [*Serie*],
+      [*Mes*], [*Fecha*], [*Cliente*], [*Moneda doc.*], [*Tipo*], [*Serie*],
       [*Documento*], [*Base afecta*], [*Base inafecta*], [*IGV*], [*Total*],
     ),
     ..detail-rows.map(row => (
-      row.at(14), row.at(18), customer-label(row), row.at(6), row.at(15),
+      row.at(14), row.at(18), customer-label(row), row.at(23), row.at(15),
       row.at(16), row.at(17), row.at(19), row.at(20), row.at(21), row.at(22),
     )).flatten(),
   )

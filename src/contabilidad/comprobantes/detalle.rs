@@ -83,7 +83,7 @@ pub(super) fn validar(
                 number_field: "document_number",
                 date_field: "document_date",
             },
-            if settings.requires_document_reference == "S" {
+            if settings.requires_document_reference == "S" || settings.balance_level == "3" {
                 FieldSetting::Enabled
             } else {
                 FieldSetting::Disabled

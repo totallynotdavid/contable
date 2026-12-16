@@ -5,10 +5,43 @@ use crate::{
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
-    fs,
+    fs::{self, OpenOptions},
     io::Write,
     path::Path,
 };
+
+pub const PDB_IMPORT_HEADERS: [&str; 30] = [
+    "purchase_type",
+    "voucher_type",
+    "issue_date",
+    "series",
+    "document_number",
+    "person_type",
+    "identity_document_type",
+    "identity_document_number",
+    "legal_name",
+    "paternal_surname",
+    "maternal_surname",
+    "given_name_1",
+    "given_name_2",
+    "currency_code",
+    "destination_code",
+    "destination_number",
+    "taxable_base",
+    "isc_amount",
+    "igv_amount",
+    "other_amount",
+    "detraction_indicator",
+    "detraction_rate_code",
+    "detraction_certificate",
+    "retention_indicator",
+    "reference_voucher_type",
+    "reference_series",
+    "reference_document_number",
+    "reference_date",
+    "reference_taxable_base",
+    "reference_igv_amount",
+];
 
 const HEADERS: [&str; 34] = [
     "record_type",
@@ -94,6 +127,97 @@ const PNSDOC: usize = 30;
 const IDENTITY_STATUS: usize = 31;
 const REVIEW_STATUS: usize = 32;
 const OUT_OTHER_TAXES: usize = 33;
+
+pub fn plantilla_pdb(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(PDB_IMPORT_HEADERS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn exportar_pdb(
+    input_path: &Path,
+    period: &str,
+    company_ruc: &str,
+    output_dir: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    pdb::validar_seleccion(period, company_ruc)?;
+    if !output_dir.is_dir() {
+        return Err(format!("output directory does not exist: {}", output_dir.display()).into());
+    }
+
+    let mut reader = csv::Reader::from_path(input_path)?;
+    if reader
+        .headers()?
+        .iter()
+        .ne(PDB_IMPORT_HEADERS.iter().copied())
+    {
+        return Err("input must use the CTPDB01 PDB import CSV schema".into());
+    }
+
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.len() != PDB_IMPORT_HEADERS.len() {
+            return Err(
+                format!("PDB import row {row_number} has the wrong number of fields").into(),
+            );
+        }
+        let row = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        for (field_index, value) in row.iter().enumerate() {
+            if value.contains('|')
+                || value.chars().any(char::is_control)
+                || value
+                    .chars()
+                    .any(|character| matches!(character, '\u{2028}' | '\u{2029}'))
+            {
+                return Err(format!(
+                    "PDB import row {row_number} field {} contains a record separator",
+                    PDB_IMPORT_HEADERS[field_index]
+                )
+                .into());
+            }
+        }
+        rows.push(row);
+    }
+    if rows.is_empty() {
+        return Err("PDB import CSV must contain at least one purchase row".into());
+    }
+
+    let path = output_dir.join(pdb::nombre_archivo("C", company_ruc, period));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
+    let write_result = (|| -> Result<(), Box<dyn Error>> {
+        for row in &rows {
+            for (index, field) in row.iter().enumerate() {
+                if index > 0 {
+                    file.write_all(b"|")?;
+                }
+                file.write_all(field.as_bytes())?;
+            }
+            file.write_all(b"|\r\n")?;
+        }
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        drop(file);
+        return match fs::remove_file(&path) {
+            Ok(()) => Err(error),
+            Err(cleanup_error) => Err(format!(
+                "{error}; failed to remove partial output {}: {cleanup_error}",
+                path.display()
+            )
+            .into()),
+        };
+    }
+    writeln!(out, "{}", path.display())?;
+    Ok(())
+}
 
 const SOLES_HEADERS: [&str; 40] = [
     "record_type",

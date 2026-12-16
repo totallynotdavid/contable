@@ -234,7 +234,7 @@ struct ValidationIssue {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum ConsolidationMode {
+pub enum ConsolidationMode {
     Consolidate,
     KeepSeparate,
 }

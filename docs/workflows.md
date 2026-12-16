@@ -1,8 +1,9 @@
 # Workflows
 
-Create a chart of accounts as CSV with columns `code,name,type`. Account type is
-`A`, `P`, `G`, `V`, `O`, `M`, or `X`; `X` is a title account and cannot receive
-journal entries. Type `M` is accepted in generic chart and voucher workflows.
+Create a chart of accounts as CSV with columns `code,name,type`. Account codes
+contain one to eight digits. Account type is `A`, `P`, `G`, `V`, `O`, `M`, or
+`X`; `X` is a title account and cannot receive journal entries. Type `M` is
+accepted in generic chart and voucher workflows.
 Its classification in type-specific reports remains unresolved. Optional
 columns configure `requires_cost_center`
 (`true`/`false`), `registration_mode` (`M`/`A`), `debit_destination`,
@@ -50,6 +51,9 @@ income-by-nature formats, checked against Tables 20, 21, and 23 when configured.
 The importer preserves other source fields with a `legacy_` prefix and keeps
 blank or incomplete historical settings; it does not fill missing annex types
 in accounts whose balance level is 2 or 3.
+Voucher validation requires document references for balance-level-3 accounts,
+even when an imported legacy `requires_document_reference` value is blank. The
+manual makes that reference mandatory for level 3.
 
 Maintain the PLE goods/services default for each analytical account with
 CTPBIS01:
@@ -2260,6 +2264,29 @@ supplier with a missing identity field or PJSR/PNSN/PNSDOC flag; its Typst
 output hides the totals and document tables. It remains a partial review
 report, not an official PDB file.
 
+Create a normalized PDB Compras input file from caller-supplied fields:
+
+```sh
+contable ctpdb01 plantilla-pdb > pdb-compras-import.csv
+mkdir -p output
+contable ctpdb01 exportar-pdb pdb-compras-import.csv 2025-01 20100017491 output/
+```
+
+Fill one row for each purchase under the generated 30-column header. It covers
+the purchase, voucher, supplier identity, currency, destination, amounts,
+detraction and retention, and optional reference document.
+
+`exportar-pdb` writes each input row as a pipe-delimited line with a trailing
+pipe and CRLF to `output/C20100017491202501.txt`. It prints the created path.
+The output directory must already exist, and the command does not overwrite an
+existing file. The CSV must use the exact header and field order. The exporter
+copies values unchanged and rejects pipes and control characters. It does not
+derive rows from the review workpaper or validate PDB codes, dates, amounts,
+destination-specific mapping, or reference-document rules. The field layout
+and acceptance by the PDB importer remain unverified, so treat the output as a
+partial interchange file until it is compared with a populated legacy export
+and accepted by the target importer.
+
 Convert the CTPDB01 purchase review to a soles-denominated workpaper:
 
 ```sh
@@ -2651,6 +2678,7 @@ contable daot-compras 2025 R \
   purchases-2025-04.csv purchases-2025-05.csv purchases-2025-06.csv \
   purchases-2025-07.csv purchases-2025-08.csv purchases-2025-09.csv \
   purchases-2025-10.csv purchases-2025-11.csv purchases-2025-12.csv \
+  --annexes annexes.csv \
   > daot-purchases.csv
 typst compile --root . --input data=daot-purchases.csv \
   reports/daot-compras.typ daot-purchases.pdf
@@ -2659,11 +2687,29 @@ typst compile --root . --input data=daot-purchases.csv \
 Pass one CTREGC22 monthly archive for each month from January through December.
 Use `R` for supplier totals or `D` to include the source documents under each
 supplier. The workpaper excludes document types `RL` and `RH` listed in the
-manual. It groups by provider and currency, preserving the stored taxable base,
-unaffected base, IGV, and total. It does not convert US amounts, apply the
-foreign-provider filter because CTREGC22 does not retain provider person type,
-or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file. Treat this as a partial
-review workpaper, not a DAOT declaration.
+manual. With `--annexes`, it joins each provider to a status-`V` type-P annex,
+excludes `person_type=D` (non-domiciled), and marks that filter in the CSV.
+Missing provider annexes or person types outside `N`, `J`, or `D` are errors.
+Without `--annexes`, it keeps the old unfiltered workpaper and records that the
+foreign-provider filter was unavailable. It groups by provider and currency,
+preserving the stored taxable base, unaffected base, IGV, and total. It does
+not convert US amounts or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file.
+Treat this as a partial review workpaper, not a DAOT declaration.
+
+Search the generated workpaper by exact RUC or document number:
+
+```sh
+contable daot-compras buscar daot-purchases.csv ruc 20123456789 \
+  > daot-search.csv
+contable daot-compras buscar daot-purchases.csv document_number F001-123 \
+  > daot-search.csv
+```
+
+Document-number search requires detail mode (`D`). RUC search returns the
+matching supplier totals and their details when present. Document-number search
+returns each matching document and its supplier total. The search result adds
+`search_field` and `search_value` columns and is for inspection; pass the
+original workpaper to the Typst report.
 
 Review the supplier annex consistency checks from CTPDT01 (§11.2):
 
@@ -2695,6 +2741,7 @@ contable daot-ventas 2025 R \
   sales-2025-04.csv sales-2025-05.csv sales-2025-06.csv \
   sales-2025-07.csv sales-2025-08.csv sales-2025-09.csv \
   sales-2025-10.csv sales-2025-11.csv sales-2025-12.csv \
+  --annexes annexes.csv \
   > daot-sales.csv
 typst compile --root . --input data=daot-sales.csv \
   reports/daot-ventas.typ daot-sales.pdf
@@ -2702,11 +2749,16 @@ typst compile --root . --input data=daot-sales.csv \
 
 Pass one CTREGV12 monthly archive for each accounting month from January
 through December. The report includes rows whose document date falls in the
-requested year and groups totals by customer and invoice currency. MN and US
-amounts remain separate because the monthly archive does not provide a verified
-DAOT conversion rule. It also lacks annex person type, so the foreign-customer
-filter cannot be applied. The report does not maintain annex data or generate
-PDTVENT, INGRESOS.TXT, or a PDT file. Treat this as a partial review workpaper.
+requested year and groups totals by customer in soles, using the stored MN
+amounts from CTREGV12. Detailed rows retain the invoice currency. The report
+does not recalculate exchange rates. The archive lacks annex person type, so
+the foreign-customer filter cannot be applied without `--annexes`. With that
+option, it joins each customer to a status-`V` type-C annex, excludes
+`person_type=D` (non-domiciled), and marks the filter in the CSV. Missing
+customer annexes or person types outside `N`, `J`, or `D` are errors. Without
+`--annexes`, it keeps the old unfiltered workpaper and records that the filter
+was unavailable. The report does not maintain annex data or generate PDTVENT,
+INGRESOS.TXT, or a PDT file. Treat this as a partial review workpaper.
 
 Review the customer annex consistency checks from CTPDT02 (§11.3):
 
@@ -8414,13 +8466,17 @@ Count vouchers and journal lines by subjournal:
 
 ```sh
 contable comprobantes totales states.csv journal.csv > voucher-totals.csv
+contable ctmovi26 states.csv journal.csv > legacy-named-voucher-totals.csv
 ```
 
 The CSV contains `subjournal,voucher_count,line_count`. Voucher counts include
 pending and finalized status rows; line counts include their journal detail
 rows. A pending voucher with no details counts as one voucher and zero lines.
 The command checks finalized hashes and balances before counting them. Its scope
-is all vouchers in the supplied files.
+is all vouchers in the supplied files. The SQL menu names this workflow
+`CTMOVI26`. The current implementation aggregates all supplied periods by
+subjournal; it does not reproduce the legacy annual month-column grid or
+separate totals/records print modes.
 
 Render the totals as a Typst report:
 
@@ -8440,6 +8496,8 @@ contable comprobantes faltantes states.csv 2025-01 01 010001 010004 todos \
   > voucher-numbers.csv
 contable comprobantes faltantes states.csv 2025-01 01 010001 010004 faltantes \
   > missing-vouchers.csv
+contable ctmovi14 states.csv 2025-01 01 010001 010004 faltantes \
+  > missing-vouchers.csv
 
 typst compile --root . --input data=../missing-vouchers.csv \
   --input month=2025-01 --input subjournal=01 --input selection=faltantes \
@@ -8450,8 +8508,8 @@ Voucher ranges use the native `MMNNNN` number form. Both range endpoints and
 the month's first voucher must be active for the selected subjournal. This
 matches the manual's selection and first-voucher conditions. The CSV labels
 absent numbers as `missing`; native status files cannot distinguish a deleted
-voucher from a number that was never used. The report does not claim legacy
-output parity.
+voucher from a number that was never used. The report prints a visible notice
+that calculation and presentation parity with CONCAR is unverified.
 
 List vouchers by accounting month or subjournal and an inclusive voucher range:
 
@@ -8460,6 +8518,10 @@ contable comprobantes relacion states.csv journal.csv mes 2025-01 pendientes \
   000001 999999 > voucher-relation.csv
 contable comprobantes relacion states.csv journal.csv subdiario 01 \
   000001 999999 > subjournal-relation.csv
+contable ctmovi04 states.csv journal.csv mes 2025-01 pendientes \
+  000001 999999 > legacy-named-voucher-relation.csv
+contable ctmovi04 states.csv journal.csv subdiario 01 \
+  000001 999999 > legacy-named-subjournal-relation.csv
 
 typst compile --root . --input data=../voucher-relation.csv \
   --input scope=mes --input value=2025-01 --input selection=pendientes \
@@ -8475,7 +8537,9 @@ stored text values, so use values with a consistent width. The CSV contains
 `date,subjournal,voucher,currency,debit_total,credit_total,status,balance`.
 Pending vouchers without details have blank totals and `no_details`. Finalized
 rows must match their stored hash. The Typst layout is native; legacy report
-layout and output parity are unverified.
+layout and output parity are unverified. The recovered SQL menu calls this
+workflow `CTMOVI04`; `ctmovi04` exposes the same CSV and Typst workflow under
+that legacy module name.
 
 Emit bimonetary vouchers for one subjournal and inclusive voucher range:
 
@@ -8534,6 +8598,8 @@ Emit the voucher detail report for one subjournal and inclusive voucher range:
 ```sh
 contable comprobantes reporte states.csv journal.csv 01 000001 999999 1 \
   subjournals.csv > voucher-report.csv
+contable ctmovi06 states.csv journal.csv 01 000001 999999 1 \
+  subjournals.csv > legacy-named-voucher-report.csv
 typst compile --root . --input data=../voucher-report.csv \
   reports/reporte-comprobantes.typ voucher-report.pdf
 ```
@@ -8549,6 +8615,8 @@ or `glosa` for the detail description. Finalized hashes and currency balances
 are checked before output. Since the native format does not identify the source
 currency, the report lists the currency stored on each journal line. Its field
 layout and output parity with CONCAR remain unverified.
+The recovered SQL menu names this workflow `CTMOVI06`; `ctmovi06` exposes the
+same report under that legacy module name.
 
 ## Run monthly consolidation
 
@@ -10501,6 +10569,8 @@ voucher in `001`–`012`, then run preview consolidation before generating the
 next sequence. The generator checks that preview before sequences `002`–`012`.
 The guarded generated-registration command repeats the generation checks and
 requires the supplied voucher CSV to match the current generated sequence.
+For an omitted `X` sequence, registration returns without reading the voucher
+path or changing the journal or state files.
 Generic voucher add, modify, and registration commands reject December
 subjournal `99` vouchers. Register generated closing vouchers through this
 guarded command.

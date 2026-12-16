@@ -1,7 +1,12 @@
 # Architecture
 
-The executable in [main.rs](../src/main.rs) routes commands to accounting,
-legacy import, and reporting code.
+The [library crate](../src/lib.rs) exposes accounting, legacy import, reporting,
+and shared journal modules, plus a `run_cli` entry point. The internal
+[cli.rs](../src/cli.rs) module parses arguments and dispatches commands to
+those workflows. The binary in [main.rs](../src/main.rs) passes operating
+system arguments to `run_cli` and returns its status. The [raw.rs](../src/raw.rs)
+module owns DBF field-descriptor parsing used by DBF export and the legacy
+PLANILLA importer.
 
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
@@ -12,8 +17,24 @@ index. It does not open or print the listed files.
 
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
-validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
-codes and balances using integer cents. Rows marked `_deleted=true` are omitted
+validator in [vouchers.rs](../src/vouchers.rs). The shared
+[fechas.rs](../src/contabilidad/fechas.rs) module validates ISO dates and
+extracts year/month values; `comprobantes.rs` re-exports those helpers for
+existing accounting callers. The validator checks account
+codes and balances using integer cents. Account-linked detail requirements are
+validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs), while
+account type, status, cost-center, area, registration-mode, and payment-method
+rules live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The
+[metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
+header and per-line conversion metadata, validation, and CSV schema expansion.
+[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns shared chart
+settings and validates the one-to-eight-digit account-code contract used by
+voucher validation and accounting workflows.
+[almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) owns
+the shared no-overwrite writer used for multi-file voucher updates.
+[estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
+finalized transitions and checks the finalized content hash. Rows marked
+`_deleted=true` are omitted
 from balance validation and journal aggregation. The same rule applies to
 period discovery, opening and closing balances, exchange-difference candidates,
 CTAREA and CTREGB reports, and CTBALA10/35, CTCUEN01/02/04, and
@@ -789,9 +810,13 @@ also defines PNSDOC. The CLI supports exact RUC or identity-document lookup,
 alphabetical ordering, and a consistency-only view with one row per summarized
 supplier that has missing identity data. The text writer's field mapping was
 not recovered.
-The PDB text layout, destination-specific field mapping, legacy conversion
-date and rate selection, and exact printed parity remain open;
-[ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.
+The legacy PDB field mapping, destination-specific values, conversion date and
+rate selection, and printed parity remain open. `ctpdb01 plantilla-pdb` emits
+the 30-column input schema for `ctpdb01 exportar-pdb`, which passes caller
+values through to the `C###########aaaamm.txt` filename. It does not derive PDB
+rows from the review workpaper or validate SUNAT field codes. The row layout
+and importer acceptance remain unverified. [ctpdb01.typ](../reports/ctpdb01.typ)
+marks the review workpaper's limits.
 `ctpdb01 soles` converts a generated review workpaper with the exact document
 date's sale rate from `RATES.csv`, preserves source amounts, and writes a
 separate partial workpaper rendered by
@@ -908,20 +933,27 @@ remain unverified.
 [daot_compras.rs](../src/contabilidad/daot_compras.rs) aggregates the twelve
 CTREGC22 purchase archives by provider and currency for a partial §11.2 review.
 It omits `RL` and `RH` document types and preserves stored base, IGV, and total
-amounts. The archive does not store provider person type, so foreign providers
-cannot be filtered; currency conversion, full DAOT selection, interactive
-provider correction, PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+amounts. An optional native annex CSV supplies provider person type; with it,
+the workflow requires a status-`V` type-P annex and excludes person type `D`
+(non-domiciled). Without that CSV the workpaper marks the filter unavailable.
+Currency conversion, full DAOT selection, interactive provider correction,
+PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+The same module searches a generated workpaper by exact RUC or document number;
+RUC search includes that supplier's stored details, while document search needs
+detail mode and returns the matching document with its supplier total.
 [ctpdt01.rs](../src/contabilidad/ctpdt01.rs) builds the recovered §11.2 annex
 consistency view from those twelve purchase archives and the current annex CSV.
 It applies the manual's PJSR, PNSN, and PNSDOC checks using complementary
 annex identity fields. Foreign-provider selection and the legacy PDTCOMP,
 COSTOS.TXT, and PDT 3500 outputs remain unsupported.
 [daot_ventas.rs](../src/contabilidad/daot_ventas.rs) aggregates the twelve
-CTREGV12 sales archives by customer and invoice currency for a partial §11.3
-review, selecting documents issued in the requested exercise. The archive does
-not retain the annex person type, so foreign customers cannot be filtered;
-currency conversion to soles, customer maintenance, PDTVENT, and INGRESOS.TXT
-generation remain unsupported.
+CTREGV12 sales archives by customer in soles using stored MN amounts, selecting
+documents issued in the requested exercise. Detailed rows retain invoice
+currency; the report does not recalculate exchange rates. An optional native
+annex CSV supplies customer person type; with it, the workflow requires a
+status-`V` type-C annex and excludes person type `D` (non-domiciled). Without
+that CSV the workpaper marks the filter unavailable. Customer maintenance,
+PDTVENT, and INGRESOS.TXT generation remain unsupported.
 [ctpdt02.rs](../src/contabilidad/ctpdt02.rs) reuses the annual sales selection
 to build the §11.3 annex consistency view. The shared DAOT identity checks
 apply PJSR, PNSN, and PNSDOC to the current customer annex CSV. Foreign-customer
@@ -1079,16 +1111,25 @@ counts status rows and journal lines by subjournal, including pending vouchers. 
 [reporte-totales-comprobantes.typ](../reports/reporte-totales-comprobantes.typ)
 template renders these counts with per-subjournal and overall totals. Its
 visual parity with a legacy report has not been checked. The
+[ctmovi26.rs](../src/contabilidad/ctmovi26.rs) module exposes the SQL menu name
+for the shared count workflow. Its annual month columns and separate totals
+and records modes remain unported. The
 [faltantes.rs](../src/contabilidad/comprobantes/faltantes.rs) child reports
 missing native voucher numbers between active endpoints and enforces the
 manual's first-number condition. Its Typst template renders the selected range;
 native status data cannot prove that a gap was caused by deletion. The
+[ctmovi14.rs](../src/contabilidad/ctmovi14.rs) module exposes this report under
+the recovered legacy module name. SQL selection and deletion history remain
+unverified.
 [relacion.rs](../src/contabilidad/comprobantes/relacion.rs) child filters the
 manual's voucher relationship report by month or subjournal, inclusive voucher
 range, and status. It reports debit and credit totals by currency and checks
 finalized hashes. The
 [relacion-comprobantes.typ](../reports/relacion-comprobantes.typ) template
 renders the derived CSV; its layout has no verified legacy comparison. Its
+[ctmovi04.rs](../src/contabilidad/ctmovi04.rs) module exposes the recovered SQL
+menu name for this workflow. Its database query and printed layout remain
+unverified. The
 [bimoneda.rs](../src/contabilidad/comprobantes/bimoneda.rs) sibling reuses that
 voucher selection and integrity validation, then emits journal details grouped
 under their persisted MN and US currencies. The
@@ -1112,6 +1153,9 @@ journal detail fields, and per-currency totals. The
 the voucher summaries and details with one- or two-line spacing. It uses a
 stored sequence when available and otherwise numbers lines in journal order.
 The source currency and exact legacy layout remain unverified. The
+[ctmovi06.rs](../src/contabilidad/ctmovi06.rs) module exposes this report under
+the recovered SQL menu name. SQL selection and printed layout remain
+unverified. The
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and supplied document references against the native annex
 and document type catalogs. Account settings make document references and due
@@ -2875,7 +2919,7 @@ PLAME calculation inputs remains unverified. PLAME text import acceptance and
 encoding, historical rounding, USD insurance-cap conversion, remaining header
 metadata, and full legacy parity remain open.
 
-The `ctpres30` route in [main.rs](../src/main.rs) passes CSV maintenance
+The `ctpres30` route in [cli.rs](../src/cli.rs) passes CSV maintenance
 operations to [ctpres30.rs](../src/contabilidad/ctpres30.rs), which owns the
 §9.1 monthly budget rows keyed by period, currency, basis, center, statement
 format, and account. Income rows may omit the format to represent one account

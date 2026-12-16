@@ -56,6 +56,7 @@ fn fixture() -> (PathBuf, Vec<PathBuf>) {
                     "20.00",
                     "18.00",
                     "138.00",
+                    None,
                 ))
                 .unwrap(),
             1 => {
@@ -75,6 +76,7 @@ fn fixture() -> (PathBuf, Vec<PathBuf>) {
                         "5.00",
                         "5.40",
                         "35.40",
+                        None,
                     ))
                     .unwrap();
                 writer
@@ -93,6 +95,7 @@ fn fixture() -> (PathBuf, Vec<PathBuf>) {
                         "0.00",
                         "9.00",
                         "59.00",
+                        Some(["175.00", "0.00", "31.50", "206.50"]),
                     ))
                     .unwrap();
             }
@@ -112,6 +115,7 @@ fn fixture() -> (PathBuf, Vec<PathBuf>) {
                     "0.00",
                     "0.00",
                     "999.00",
+                    None,
                 ))
                 .unwrap(),
             _ => {}
@@ -137,6 +141,7 @@ fn record(
     unaffected_base: &str,
     igv: &str,
     total: &str,
+    soles_amounts: Option<[&str; 4]>,
 ) -> Vec<String> {
     let mut row = vec![String::new(); headers.len()];
     let accounting_date = format!("{accounting_month}-15");
@@ -172,6 +177,13 @@ fn record(
         let index = headers.iter().position(|header| header == &name).unwrap();
         row[index] = value.to_owned();
     }
+    if let Some(amounts) = soles_amounts {
+        for (suffix, value) in ["AFEC", "INAF", "IGV", "TOTAL"].into_iter().zip(amounts) {
+            let name = format!("VT_MN{suffix}");
+            let index = headers.iter().position(|header| header == &name).unwrap();
+            row[index] = value.to_owned();
+        }
+    }
     row
 }
 
@@ -194,7 +206,7 @@ fn index(headers: &csv::StringRecord, name: &str) -> usize {
 }
 
 #[test]
-fn summarizes_documents_issued_in_the_year_by_customer_and_currency() {
+fn summarizes_documents_issued_in_the_year_by_customer_in_soles() {
     let (_directory, archives) = fixture();
     let output = report(&archives, "R");
     assert!(
@@ -214,22 +226,17 @@ fn summarizes_documents_issued_in_the_year_by_customer_and_currency() {
     let total = index(&headers, "total_amount");
     let document_number = index(&headers, "document_number");
 
-    assert_eq!(rows.len(), 3);
+    assert_eq!(rows.len(), 2);
     assert_eq!(&rows[0][kind], "criteria");
     assert_eq!(&rows[0][months], "12");
-    assert_eq!(&rows[0][foreign_filter], "unavailable-in-archive");
+    assert_eq!(&rows[0][foreign_filter], "unavailable-in-monthly-archive");
     assert_eq!(&rows[1][kind], "customer_total");
     assert_eq!(&rows[1][currency], "MN");
-    assert_eq!(&rows[1][count], "2");
-    assert_eq!(&rows[1][base], "125.00");
+    assert_eq!(&rows[1][count], "3");
+    assert_eq!(&rows[1][base], "300.00");
     assert_eq!(&rows[1][unaffected], "25.00");
-    assert_eq!(&rows[1][igv], "23.40");
-    assert_eq!(&rows[1][total], "173.40");
-    assert_eq!(&rows[2][kind], "customer_total");
-    assert_eq!(&rows[2][currency], "US");
-    assert_eq!(&rows[2][count], "1");
-    assert_eq!(&rows[2][base], "50.00");
-    assert_eq!(&rows[2][total], "59.00");
+    assert_eq!(&rows[1][igv], "54.90");
+    assert_eq!(&rows[1][total], "379.90");
     assert!(rows.iter().all(|row| row[document_number].is_empty()));
 }
 
@@ -245,6 +252,7 @@ fn detail_mode_lists_in_year_documents_and_omits_other_issue_years() {
     let (headers, rows) = rows(&output);
     let kind = index(&headers, "record_type");
     let number = index(&headers, "document_number");
+    let source_currency = index(&headers, "document_currency");
     let details = rows
         .iter()
         .filter(|row| row.get(kind) == Some("detail"))
@@ -253,6 +261,11 @@ fn detail_mode_lists_in_year_documents_and_omits_other_issue_years() {
     assert!(details.iter().any(|row| row.get(number) == Some("0001")));
     assert!(details.iter().any(|row| row.get(number) == Some("0003")));
     assert!(details.iter().all(|row| row.get(number) != Some("0004")));
+    assert!(
+        details
+            .iter()
+            .any(|row| row.get(source_currency) == Some("US"))
+    );
 }
 
 #[test]
