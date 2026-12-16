@@ -3737,18 +3737,22 @@ fn ejecutar_ctdocf01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     match (operation, args.len()) {
         ("crear", 3) => ctdocf01::crear(io::stdout().lock()),
         ("importar", 4) => ctdocf01::importar(Path::new(&args[3]), io::stdout().lock()),
-        ("agregar", 7) => ctdocf01::agregar(
+        ("agregar", 9) => ctdocf01::agregar(
             Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
             &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
             io::stdout().lock(),
         ),
-        ("modificar", 7) => ctdocf01::modificar(
+        ("modificar", 9) => ctdocf01::modificar(
             Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
             &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
             io::stdout().lock(),
         ),
         ("eliminar", 5) => ctdocf01::eliminar(
@@ -7768,7 +7772,7 @@ const CTPLAN06_USAGE: &str = "contable ctplan06 ACCOUNTS.csv ACCOUNT_START|- ACC
 const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | importar-sincronizado PCU.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | sincronizar BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv | agregar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar-sincronizado BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE";
 const CTTRAN01_USAGE: &str = "contable cttran01 (alias transferencias) importar RAW_EXPORT.csv | aplicar-equivalencias TRANSFERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
-const CTDOCF01_USAGE: &str = "contable ctdocf01 crear | importar DCR.csv | agregar DCR.csv CODE NAME SUNAT_CODE|- | modificar DCR.csv CODE NAME SUNAT_CODE|- | eliminar DCR.csv CODE | consultar DCR.csv CODE | listar DCR.csv [QUERY]";
+const CTDOCF01_USAGE: &str = "contable ctdocf01 crear | importar DCR.csv | agregar DCR.csv GENERAL_TABLES.csv OUTPUT_DIR CODE NAME SUNAT_CODE|- | modificar DCR.csv GENERAL_TABLES.csv OUTPUT_DIR CODE NAME SUNAT_CODE|- | eliminar DCR.csv CODE | consultar DCR.csv CODE | listar DCR.csv [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";

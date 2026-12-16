@@ -1,10 +1,12 @@
 use crate::vouchers::{column, deleted};
+use csv::{Reader, Writer};
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
     fs,
     io::Write,
     path::Path,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 const HEADERS: [&str; 5] = ["CTIPDOR", "CNOMDOR", "CCODSNT", "CUSUCRE", "DFECCRE"];
@@ -127,6 +129,8 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
 
 pub fn agregar(
     path: &Path,
+    general_tables_path: &Path,
+    output_dir: &Path,
     code: &str,
     name: &str,
     sunat_code: &str,
@@ -153,11 +157,17 @@ pub fn agregar(
             created_date: String::new(),
         },
     );
-    write_catalog(&catalog, out)
+    let mut updated_catalog = Vec::new();
+    write_catalog(&catalog, &mut updated_catalog)?;
+    let general_tables = fs::read(general_tables_path)?;
+    let updated_general_tables = upsert_general_table(&general_tables, code, name, sunat_code)?;
+    write_dataset(output_dir, &updated_catalog, &updated_general_tables, out)
 }
 
 pub fn modificar(
     path: &Path,
+    general_tables_path: &Path,
+    output_dir: &Path,
     code: &str,
     name: &str,
     sunat_code: &str,
@@ -177,7 +187,122 @@ pub fn modificar(
         .ok_or_else(|| format!("CTIPDOR {code} not found"))?;
     entry.name = name.to_owned();
     entry.sunat_code = sunat_code.to_owned();
-    write_catalog(&catalog, out)
+    let mut updated_catalog = Vec::new();
+    write_catalog(&catalog, &mut updated_catalog)?;
+    let general_tables = fs::read(general_tables_path)?;
+    let updated_general_tables = upsert_general_table(&general_tables, code, name, sunat_code)?;
+    write_dataset(output_dir, &updated_catalog, &updated_general_tables, out)
+}
+
+fn upsert_general_table(
+    data: &[u8],
+    code: &str,
+    name: &str,
+    sunat_code: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut reader = Reader::from_reader(data);
+    if reader.headers()?.iter().ne(["table", "code", "name"]) {
+        return Err("general-table CSV columns must be table,code,name".into());
+    }
+    let mut rows = Vec::<[String; 3]>::new();
+    let mut selected = None;
+    let mut keys = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != 3 {
+            return Err(format!("row {}: invalid general-table CSV row", index + 2).into());
+        }
+        let table = record[0].trim().to_owned();
+        let key = record[1].trim_end().to_owned();
+        let name = record[2].trim_end().to_owned();
+        if !keys.insert((table.clone(), key.clone())) {
+            return Err(format!("row {}: duplicate Table {table} code {key}", index + 2).into());
+        }
+        if table == "06" && key == code {
+            selected = Some(rows.len());
+        }
+        rows.push([table, key, name]);
+    }
+
+    let mut description = String::with_capacity(60);
+    description.push_str(name);
+    for _ in name.chars().count()..58 {
+        description.push(' ');
+    }
+    description.push_str(sunat_code);
+    for _ in sunat_code.chars().count()..2 {
+        description.push(' ');
+    }
+    let row = ["06".to_owned(), code.to_owned(), description];
+    if let Some(index) = selected {
+        rows[index] = row;
+    } else {
+        rows.push(row);
+    }
+
+    let mut output = Vec::new();
+    let mut writer = Writer::from_writer(&mut output);
+    writer.write_record(["table", "code", "name"])?;
+    for row in rows {
+        writer.write_record(row)?;
+    }
+    writer.flush()?;
+    drop(writer);
+    Ok(output)
+}
+
+fn write_dataset(
+    output_dir: &Path,
+    dcr: &[u8],
+    general_tables: &[u8],
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    match fs::symlink_metadata(output_dir) {
+        Ok(_) => {
+            return Err(format!("output directory {} already exists", output_dir.display()).into());
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+
+    let parent = output_dir
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let name = output_dir
+        .file_name()
+        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let staging = parent.join(format!(
+        ".{}.ctdocf01-{}-{nonce}.tmp",
+        name.to_string_lossy(),
+        std::process::id()
+    ));
+    fs::create_dir(&staging)?;
+    let result = (|| -> Result<(), Box<dyn Error>> {
+        fs::write(staging.join("DCR.csv"), dcr)?;
+        fs::write(staging.join("general-tables.csv"), general_tables)?;
+        match fs::symlink_metadata(output_dir) {
+            Ok(_) => {
+                return Err(
+                    format!("output directory {} already exists", output_dir.display()).into(),
+                );
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        fs::rename(&staging, output_dir)?;
+        writeln!(
+            out,
+            "updated DCR.csv and general-tables.csv in {}",
+            output_dir.display()
+        )?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    result
 }
 
 pub fn eliminar(path: &Path, code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {

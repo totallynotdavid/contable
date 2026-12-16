@@ -761,13 +761,16 @@ table:
 ```sh
 contable export cp1252 /data/DCR02.DBF > DCR02.csv
 contable ctdocf01 importar DCR02.csv > reference-document-types.csv
-contable ctdocf01 agregar reference-document-types.csv 07 \
-  "Nota de crédito" 07 > reference-document-types-new.csv
-contable ctdocf01 modificar reference-document-types-new.csv 07 \
-  "Nota de crédito emitida" 07 > reference-document-types-updated.csv
-contable ctdocf01 consultar reference-document-types-updated.csv 07
-contable ctdocf01 listar reference-document-types-updated.csv nota
-contable ctdocf01 eliminar reference-document-types-updated.csv 07 \
+contable export cp1252 /data/CTG01.DBF > CTG01.csv
+contable tablas-generales emitir CTG01.csv > general-tables.csv
+contable ctdocf01 agregar reference-document-types.csv general-tables.csv \
+  reference-types-new 07 "Nota de crédito" 07
+contable ctdocf01 modificar reference-types-new/DCR.csv \
+  reference-types-new/general-tables.csv reference-types-updated 07 \
+  "Nota de crédito emitida" 07
+contable ctdocf01 consultar reference-types-updated/DCR.csv 07
+contable ctdocf01 listar reference-types-updated/DCR.csv nota
+contable ctdocf01 eliminar reference-types-updated/DCR.csv 07 \
   > reference-document-types-deleted.csv
 ```
 
@@ -777,9 +780,15 @@ and modify follow the recovered dialog limits: a one- or two-character type
 code, a description up to 50 characters, and an optional SUNAT code up to two
 characters. The code cannot be changed during modification. New rows leave
 creation audit values empty because this CLI has no legacy user or clock
-context. The recovered save handler also writes a companion CTTABL row, whose
-table/key mapping is not recovered here; that synchronization and the exact
-legacy grid behavior remain partial.
+context. Add and modify require the normalized general-table projection from
+`tablas-generales emitir` and write `DCR.csv` and `general-tables.csv` together
+into a new output directory. They upsert Table 06 under the same type code and
+store the SUNAT code in description characters 59–60, after the name padded to
+58 characters. This matches the recovered `frmCTDOCF01` save handler and the
+supplied clean DCR/CTG rows. Delete updates only DCR because the recovered
+delete handler removes only that row. The complete legacy validation behavior,
+new-row audit context, SQL persistence, and populated SQL comparison remain
+partial.
 
 Import and maintain the Table 02 subjournal catalog from the same `CTG` export:
 
