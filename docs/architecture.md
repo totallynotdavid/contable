@@ -2188,8 +2188,9 @@ detail command reads the journal and chart, filters one level-1 posting account
 to the selected month and currency, and emits voucher lines with optional
 annex and general-table descriptions. The CSV keeps the raw codes when lookup
 files are absent. [The Typst report](../reports/ctbalc01-detalle.typ) renders
-the detail CSV. Fiscal-period mapping, the source mapping for the legacy detail
-date, populated SQL comparison, legacy ordering, and exact layout remain
+the detail CSV. When supplied, `dfeccom2` drives its month filter and displayed
+voucher date; normalized `date` is the unverified fallback. Fiscal-period
+mapping, populated SQL comparison, legacy ordering, and exact layout remain
 unverified. Its annex command groups level-2/3 posting
 account rows by annex, with signed opening balance and selected-month debit,
 credit, and closing balance. [The annex Typst report](../reports/ctbalc01-anexos.typ)
