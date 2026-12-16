@@ -1103,6 +1103,9 @@ range, and status. It reports debit and credit totals by currency and checks
 finalized hashes. The
 [relacion-comprobantes.typ](../reports/relacion-comprobantes.typ) template
 renders the derived CSV; its layout has no verified legacy comparison. Its
+[ctmovi04.rs](../src/contabilidad/ctmovi04.rs) module exposes the recovered SQL
+menu name for this workflow. Its database query and printed layout remain
+unverified. The
 [bimoneda.rs](../src/contabilidad/comprobantes/bimoneda.rs) sibling reuses that
 voucher selection and integrity validation, then emits journal details grouped
 under their persisted MN and US currencies. The

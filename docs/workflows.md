@@ -8510,6 +8510,10 @@ contable comprobantes relacion states.csv journal.csv mes 2025-01 pendientes \
   000001 999999 > voucher-relation.csv
 contable comprobantes relacion states.csv journal.csv subdiario 01 \
   000001 999999 > subjournal-relation.csv
+contable ctmovi04 states.csv journal.csv mes 2025-01 pendientes \
+  000001 999999 > legacy-named-voucher-relation.csv
+contable ctmovi04 states.csv journal.csv subdiario 01 \
+  000001 999999 > legacy-named-subjournal-relation.csv
 
 typst compile --root . --input data=../voucher-relation.csv \
   --input scope=mes --input value=2025-01 --input selection=pendientes \
@@ -8525,7 +8529,9 @@ stored text values, so use values with a consistent width. The CSV contains
 `date,subjournal,voucher,currency,debit_total,credit_total,status,balance`.
 Pending vouchers without details have blank totals and `no_details`. Finalized
 rows must match their stored hash. The Typst layout is native; legacy report
-layout and output parity are unverified.
+layout and output parity are unverified. The recovered SQL menu calls this
+workflow `CTMOVI04`; `ctmovi04` exposes the same CSV and Typst workflow under
+that legacy module name.
 
 Emit bimonetary vouchers for one subjournal and inclusive voucher range:
 

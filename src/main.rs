@@ -8001,6 +8001,7 @@ const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES J
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const CTMOVI14_USAGE: &str =
     "contable ctmovi14 STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
+const CTMOVI04_USAGE: &str = "contable ctmovi04 STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable ctmovi04 STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const CTMOVI05_USAGE: &str =
     "contable ctmovi05 PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
@@ -12918,6 +12919,25 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 9 && args[1] == "ctmovi04" && args[4] == "mes" {
+        contabilidad::ctmovi04::por_mes(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctmovi04" && args[4] == "subdiario" {
+        contabilidad::ctmovi04::por_subdiario(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 11 && args[1] == "comprobantes" && args[2] == "bimoneda" {
         contabilidad::comprobantes::bimoneda::emitir(
             Path::new(&args[3]),
@@ -14895,6 +14915,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_TOTALES_USAGE}");
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
         eprintln!("       {CTMOVI14_USAGE}");
+        eprintln!("       {CTMOVI04_USAGE}");
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_CARGA_CSV_USAGE}");
         eprintln!("       {CTMOVI49_USAGE}");
