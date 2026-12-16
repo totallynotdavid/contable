@@ -7673,7 +7673,7 @@ const CTCAMB01_USAGE: &str = "contable ctcamb01 importar CTCAMB.csv CENTURY_PREF
 const CTCAMB02_USAGE: &str = "contable ctcamb02 aplicar RATES.csv CURRENCY START_DATE END_DATE";
 const CTCAMB03_USAGE: &str = "contable ctcamb03 RATES.csv DATE [CURRENCY]";
 const CTPLAN06_USAGE: &str = "contable ctplan06 ACCOUNTS.csv ACCOUNT_START|- ACCOUNT_END|-";
-const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | sincronizar BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv";
+const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | importar-sincronizado PCU.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | sincronizar BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv | agregar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT";
 const CTTRAN01_USAGE: &str = "contable cttran01 (alias transferencias) importar RAW_EXPORT.csv | aplicar-equivalencias TRANSFERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
 const CTCHEQ02_USAGE: &str =
@@ -9588,6 +9588,37 @@ fn ejecutar_equivalencias_cuentas_bancos(
     )
 }
 
+fn ejecutar_cambio_cuenta_banco_sincronizado(
+    args: &[std::ffi::OsString],
+    agregar: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let fields = args[8..17]
+        .iter()
+        .map(|value| value.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    let operation = if agregar {
+        contabilidad::ctcheq07::agregar_sincronizado
+    } else {
+        contabilidad::ctcheq07::modificar_sincronizado
+    };
+    operation(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        &fields[0],
+        &fields[1],
+        &fields[2],
+        &fields[3],
+        &fields[4],
+        &fields[5],
+        &fields[6],
+        &fields[7],
+        &fields[8],
+    )
+}
+
 fn ejecutar_equivalencias_transferencias(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -10991,6 +11022,17 @@ fn main() {
             Path::new(&args[5]),
             io::stdout().lock(),
         )
+    } else if args.len() == 7 && args[1] == "ctcheq07" && args[2] == "importar-sincronizado" {
+        contabilidad::ctcheq07::importar_sincronizado(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+        )
+    } else if args.len() == 17 && args[1] == "ctcheq07" && args[2] == "agregar-sincronizado" {
+        ejecutar_cambio_cuenta_banco_sincronizado(&args, true)
+    } else if args.len() == 17 && args[1] == "ctcheq07" && args[2] == "modificar-sincronizado" {
+        ejecutar_cambio_cuenta_banco_sincronizado(&args, false)
     } else if args.len() == 3 && is_bank_accounts_command(&args) && args[2] == "crear" {
         contabilidad::ctcheq07::crear(io::stdout().lock())
     } else if args.len() == 4 && is_bank_accounts_command(&args) && args[2] == "importar" {
