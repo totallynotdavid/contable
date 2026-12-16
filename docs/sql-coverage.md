@@ -93,6 +93,14 @@ center, debit account, credit account, and factor fields. SQL persistence and
 interactive form parity remain unported; posting and rounding parity remain
 partial.
 
+The SQL CTUTIL05 company-creation manual's option 1 shares the chart of
+accounts and general tables with a common company and requires the same
+exercise on both profiles (CTUTIL0501, §1.1.1, pp.6–7). `ctcias rutas` resolves
+those two datasets through the final common company and its current-exercise
+file when present; annexes and other catalogs remain company-specific. SQL
+storage, interactive setup behavior, and comparison with populated legacy
+companies remain unverified.
+
 The SQL CTUTIL05 company-creation manual's option 4 uses the PCGE 2020 template
 and recovers selected general tables from a model company, with optional annex
 migration (CTUTIL0501, §§1.1.4 and 1.1.6, pp.18–23). `pcge2020_model` builds

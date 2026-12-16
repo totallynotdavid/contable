@@ -820,6 +820,24 @@ contable ctcias migrar-tabla-general companies.csv AC ./data > ./data/AC/CTG.csv
 contable ctcias rutas companies.csv AC ./data > AC-routes.csv
 ```
 
+Manual CTUTIL0501 option 1 shares only the chart of accounts and general
+tables with the common company. The common company must use the same exercise.
+For example, both AB and AC must use exercise 2025 here:
+
+```sh
+contable ctcias agregar companies.csv AB "Empresa Compartida" 2025 \
+  "Empresa Compartida S.A.C." - MN 2025-01 20123456789 01 shared AC N \
+  > companies-shared.csv
+contable ctcias rutas companies-shared.csv AB ./data > AB-routes.csv
+```
+
+`rutas` resolves the shared `accounts.csv` and `CTG.csv` through the final
+common company in a sharing chain, preferring that company's exercise file when
+present. Annexes and every other catalog remain with the selected company;
+their own exercise files take precedence when present. The manifest reports the
+resolved owner and path. CSV routing covers the source relationship, while SQL
+storage and comparison with a populated legacy company remain unverified.
+
 Manual PCGE 2020 §2.2.2 maps option 1, copying the current exercise's setup to a
 new exercise, to CTUTIL05. The command validates and copies the five listed
 catalogs as raw CSV bytes, advances the company profile, and refuses an existing
@@ -986,14 +1004,15 @@ accounts, exact SQL-created table set, and populated SQL parity remain open.
 the account, annex, general-table, closing-rule, cost-center-transfer,
 bank-account, cash-flow, equity-item, purchase, sales, and honorarios files.
 The base workspace layout stores them under
-`<data-root>/<owner-company>/`. A `shared` profile resolves them to its source
-company; other chart modes resolve them to the selected company. After CTUTIL05
-creates an exercise directory, each catalog copied by that option resolves
-under `<data-root>/<company>/<exercise>/`. Catalogs omitted by the selected
-option continue to use the configured company route. Annexes remain at the
-chart owner's path. The command follows chains of shared profiles to their
-owning company, rejects cycles, and does not create directories or filesystem
-aliases.
+`<data-root>/<owner-company>/`. A `shared` profile resolves only the account
+chart and general tables to the final common company; the common company must
+have the same exercise. For those two datasets, its exercise file takes
+precedence when present, followed by its base path. Annexes and all other
+catalogs resolve to the selected company, with that company's exercise file
+taking precedence when present. CTUTIL05-created exercise catalogs use the
+exercise path; catalogs omitted by the selected option continue to use the
+company route. The command rejects shared-company cycles and does not create
+directories or filesystem aliases.
 `nuevo-ejercicio` updates the company's current exercise in a new CSV; it does
 not create or copy that exercise's accounting data. `preparar-plan` writes
 only the normalized account chart; `preparar-pcge2020` provisions the supplied

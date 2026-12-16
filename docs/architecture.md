@@ -519,15 +519,18 @@ modify, search, lookup, current-exercise updates, empty-chart setup, chart
 copy, PCGE 2011 chart import, native PCGE 2020 chart CSV import, optional annex
 provisioning, and workspace path resolution. Copy resolves the configured
 source company through the profile catalog and reads the source dataset under
-the workspace root. Exercise files take precedence when present; catalogs not
-copied by the selected creation option continue to resolve through the company
-profile. Annexes always resolve through the chart owner.
+the workspace root. In `shared` chart mode, only accounts and general tables
+resolve through the final common company; the linked companies must use the
+same exercise. Other datasets, including annexes, resolve through the selected
+company. Exercise-specific files take precedence for the resolved owner when
+present; catalogs not copied by the selected creation option continue to
+resolve through the company profile.
 PCGE 2011 setup imports active account rows from the exported `CPL01.csv` through
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs). In the base
-workspace layout, shared datasets resolve to the source company's directory and
-new or copied datasets resolve to the selected company. Existing exercise
-files override that route for accounts, general tables, closing rules,
-cost-center transfers, bank accounts, cash-flow rubrics, and equity items.
+workspace layout, `shared` routes accounts and general tables to the common
+company's directory; new or copied datasets resolve to the selected company.
+Exercise files under the resolved owner's current exercise override the base
+route for datasets other than annexes.
 `migrar-tabla-general` copies the configured source's raw CTG export to
 the target dataset. The `pcge2020_csv` mode accepts
 a native account chart and `preparar-pcge2020` validates and copies a supplied
