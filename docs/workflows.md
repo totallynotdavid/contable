@@ -12573,7 +12573,10 @@ contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN mensual > ctbal
 contable ctbala07 journal.csv accounts.csv states.csv 2025-03 MN acumulado > ctbala07-acumulado.csv
 contable ctbala07 - accounts.csv - 2025-03 MN mensual \
   --balances CTBALH.csv --tables CTTABL.csv > ctbala07-sql.csv
-typst compile --input data=ctbala07.csv reports/ctbala07.typ ctbala07.pdf
+typst compile --input data=ctbala07.csv --input columns=132 \
+  reports/ctbala07.typ ctbala07.pdf
+typst compile --input data=ctbala07.csv --input columns=80 \
+  reports/ctbala07.typ ctbala07-80.pdf
 ```
 
 Add `--incluir-cuentas-orden` to retain order accounts. The report reconstructs
@@ -12601,6 +12604,12 @@ mode leaves it at zero. Rows display `+` for chart levels 2 and 3, following
 the recovered `PVNIVEL` expression. Fiscal-period mapping, exact date and
 classification rules, populated SQL comparison, and printed layout remain
 open.
+
+The Typst `columns` input accepts `80` or `132` and defaults to `132`. The
+132-column view uses one wide table. The 80-column view uses a portrait page
+and splits balances and movements from the complementary transfer, asset, and
+result columns. The manual does not show the legacy split or paper geometry;
+this layout remains partial.
 
 ## Emit the CTMAYO02 Libro Mayor
 
