@@ -428,7 +428,7 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
             assert!(extracted.status.success());
             let text = String::from_utf8(extracted.stdout).unwrap();
             for expected in [
-                "Estado de Ganancias y Pérdidas",
+                "ESTADO DE GANANCIAS Y PERDIDAS",
                 "2024-02",
                 "Función",
                 "Tabla 11 (estándar)",
