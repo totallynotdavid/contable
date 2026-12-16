@@ -545,7 +545,9 @@ plot per series, with positive and negative bars in separate colors. Its table
 retains each period and amount. The line view overlays selected series on a
 shared period/value grid, with a zero baseline, up to twelve period labels,
 five amount ticks, and a value table for each series. The 2D combination view
-shows the sparkline and relative bars. `area-2d` draws a filled area and
+groups each period's bars by series and overlays a line per series on the same
+scale. Its legend uses the series colors. The per-series tables retain the
+sparkline and relative-bar columns. `area-2d` draws a filled area and
 `step-2d` draws horizontal and vertical steps. `xy-2d` draws period/value
 points. These 2D area, step, XY, and bar views render each series separately.
 The 3D views use a static oblique projection with one depth lane per series;

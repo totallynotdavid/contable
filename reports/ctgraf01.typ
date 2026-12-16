@@ -63,12 +63,13 @@
   desde cero, con colores separados y una tabla por periodo. El gráfico
   circular distribuye cada periodo por valor absoluto y conserva el signo en
   la leyenda. La línea superpone las series seleccionadas en una cuadrícula
-  común, con etiquetas para hasta doce periodos y cinco niveles de importe;
-  combinación muestra las vistas de línea y barra. XY 2D muestra puntos por
-  período e importe con su tabla. Las barras 3D usan prismas y las líneas,
-  áreas, escalones y combinaciones 3D usan una proyección oblicua estática. La
-  simulación interactiva no está implementada. La fórmula, el tratamiento de
-  apertura, los signos y la presentación deben compararse con CONCAR.
+  común, con etiquetas para hasta doce periodos y cinco niveles de importe.
+  La combinación 2D agrupa barras y superpone líneas por serie. XY 2D muestra
+  puntos por período e importe con su tabla. Las barras 3D usan prismas y las
+  líneas, áreas, escalones y combinaciones 3D usan una proyección oblicua
+  estática. La simulación interactiva no está implementada. La fórmula, el
+  tratamiento de apertura, los signos y la presentación deben compararse con
+  CONCAR.
 ]
 #v(6pt)
 #let pie-colors = (
@@ -366,6 +367,134 @@
     align(center)[text(size: 6pt)[#criteria.at(11)]]
   }
 }
+#let combination-chart(series, records) = {
+  let amounts = records.map(row => float(row.at(17)))
+  let lower = calc.min(0.0, ..amounts)
+  let upper = calc.max(0.0, ..amounts)
+  let periods = records.map(row => row.at(13)).dedup()
+  let chart-left = 14%
+  let chart-right = 86%
+  let chart-top = 8%
+  let chart-bottom = 70%
+  let plot-height = chart-bottom - chart-top
+  let x-step = if periods.len() == 1 {
+    0%
+  } else {
+    (chart-right - chart-left) / (periods.len() - 1)
+  }
+  let bar-width = calc.min(
+    5%,
+    (chart-right - chart-left) / calc.max(1, periods.len()) / series.len() * 0.65,
+  )
+  if lower == upper {
+    text[Sin valores en este periodo.]
+  } else {
+    let zero-y = chart-bottom - (0.0 - lower) / (upper - lower) * plot-height
+    box(width: 100%, height: 7cm)[
+      #for tick-index in range(5) {
+        let fraction = tick-index / 4
+        let amount = upper - (upper - lower) * fraction
+        let y = chart-top + plot-height * fraction
+        line(
+          start: (chart-left, y),
+          end: (chart-right, y),
+          stroke: 0.4pt + rgb("#d8d8d8"),
+        )
+        place(top + left, dx: 0%, dy: y - 3pt)[
+          #text(size: 5.5pt)[#str(calc.round(amount, digits: 2))]
+        ]
+      }
+      #let label-step = calc.max(1, calc.ceil((periods.len() - 1) / 11))
+      #for period-index in range(periods.len() - 1).filter(index => calc.rem(index, label-step) == 0) {
+        let x = if periods.len() == 1 {
+          50%
+        } else {
+          chart-left + period-index * x-step
+        }
+        line(
+          start: (x, chart-top),
+          end: (x, chart-bottom),
+          stroke: 0.35pt + rgb("#e4e4e4"),
+        )
+        place(top + center, dx: x, dy: chart-bottom + 3%)[
+          #text(size: 5pt)[#periods.at(period-index)]
+        ]
+      }
+      #let last-index = periods.len() - 1
+      #let last-x = if periods.len() == 1 {
+        50%
+      } else {
+        chart-left + last-index * x-step
+      }
+      #line(
+        start: (last-x, chart-top),
+        end: (last-x, chart-bottom),
+        stroke: 0.35pt + rgb("#e4e4e4"),
+      )
+      #place(top + center, dx: last-x, dy: chart-bottom + 3%)[
+        #text(size: 5pt)[#periods.at(last-index)]
+      ]
+      #line(start: (chart-left, zero-y), end: (chart-right, zero-y), stroke: 0.8pt + gray)
+      #for (period-index, period) in periods.enumerate() {
+        let center = if periods.len() == 1 {
+          50%
+        } else {
+          chart-left + period-index * x-step
+        }
+        for (series-index, item) in series.enumerate() {
+          let row = records.filter(row => row.at(13) == period and row.at(14) == item.at(14)).first()
+          if row != none {
+            let amount = float(row.at(17))
+            let y = chart-bottom - (amount - lower) / (upper - lower) * plot-height
+            let offset = (series-index - (series.len() - 1) / 2) * bar-width * 1.1
+            let left = center + offset - bar-width / 2
+            let right = center + offset + bar-width / 2
+            polygon(
+              fill: pie-colors.at(series-index),
+              stroke: white,
+              (left, zero-y),
+              (right, zero-y),
+              (right, y),
+              (left, y),
+            )
+          }
+        }
+      }
+      #for (series-index, item) in series.enumerate() {
+        let selected = records.filter(row => row.at(14) == item.at(14))
+        let points = line-points(
+          selected,
+          lower,
+          upper,
+          chart-left,
+          chart-right,
+          chart-top,
+          chart-bottom,
+        )
+        let color = pie-colors.at(series-index)
+        if points.len() == 1 {
+          let (x, y) = points.first()
+          line(start: (x, zero-y), end: (x, y), stroke: 1.2pt + color)
+        } else {
+          for index in range(points.len() - 1) {
+            line(start: points.at(index), end: points.at(index + 1), stroke: 1.2pt + color)
+          }
+        }
+        for (x, y) in points {
+          polygon(
+            fill: color,
+            stroke: white,
+            (x - 0.6%, y - 1.2%),
+            (x + 0.6%, y - 1.2%),
+            (x + 0.6%, y + 1.2%),
+            (x - 0.6%, y + 1.2%),
+          )
+        }
+      }
+    ]
+    align(center)[text(size: 6pt)[#criteria.at(11)]]
+  }
+}
 #let three-d-chart(series, records, chart-type) = {
   let amounts = records.map(row => float(row.at(17)))
   let lower = calc.min(0.0, ..amounts)
@@ -634,6 +763,32 @@
       inset: (x: 3pt, y: 2.5pt),
       table.header([#criteria.at(11)], [#criteria.at(12)]),
       ..selected.map(row => (row.at(13), row.at(17))).flatten(),
+    )
+    v(6pt)
+  }
+} else if criteria.at(8) == "combination-2d" {
+  combination-chart(series-rows, point-rows)
+  table(
+    columns: (0.35fr, 1.65fr),
+    align: (center, left),
+    stroke: none,
+    inset: (x: 3pt, y: 2.5pt),
+    ..series-rows.enumerate().map(((index, row)) => (
+      text(fill: pie-colors.at(index))[■],
+      row.at(15),
+    )).flatten(),
+  )
+  for item in series-rows {
+    text(size: 10pt, weight: "bold")[#item.at(14) · #item.at(15)]
+    text(size: 17pt, weight: "bold")[#item.at(19)]
+    let selected = point-rows.filter(row => row.at(14) == item.at(14))
+    table(
+      columns: (1.1fr, 0.9fr, 4fr),
+      align: (left, right, left),
+      stroke: none,
+      inset: (x: 3pt, y: 2.5pt),
+      table.header([#criteria.at(11)], [#criteria.at(12)], [*Importe relativo*]),
+      ..selected.map(row => (row.at(13), row.at(17), text(fill: if row.at(17).starts-with("-") { blue } else { red })[#row.at(18)])).flatten(),
     )
     v(6pt)
   }
