@@ -11,9 +11,12 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         .map(|value| value.to_string_lossy().into_owned())
         .as_deref()
     {
-        Some("tablas") if args.len() == 4 => {
-            tablas_generales::listar(Path::new(&args[3]), "00", std::io::stdout().lock())
-        }
+        Some("tablas") if args.len() == 4 => tablas_generales::listar_ordenado(
+            Path::new(&args[3]),
+            "00",
+            "TCLAVE",
+            std::io::stdout().lock(),
+        ),
         Some("listar") if args.len() == 5 => {
             listar(Path::new(&args[3]), &text(4), std::io::stdout().lock())
         }
@@ -48,7 +51,7 @@ pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
 
 pub fn listar(path: &Path, table_code: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
     validate_table(path, table_code)?;
-    tablas_generales::listar(path, table_code, out)
+    tablas_generales::listar_ordenado(path, table_code, "TCLAVE", out)
 }
 
 pub fn consultar(

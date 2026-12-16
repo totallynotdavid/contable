@@ -133,17 +133,47 @@ pub fn emitir(path: &Path, selected_table: &str, out: impl Write) -> Result<(), 
 }
 
 pub fn listar(path: &Path, selected_table: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    listar_interno(path, selected_table, None, out)
+}
+
+pub(crate) fn listar_ordenado(
+    path: &Path,
+    selected_table: &str,
+    sort_column: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    listar_interno(path, selected_table, Some(sort_column), out)
+}
+
+fn listar_interno(
+    path: &Path,
+    selected_table: &str,
+    sort_column: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let selected_table = normalize_table_filter(selected_table);
     let selected_table = selected_table.as_deref();
     let (headers, rows, columns) = read_general_table(path)?;
-    let mut writer = Writer::from_writer(out);
-    writer.write_record(&headers)?;
+    let sort_column = sort_column.map(|name| column(&headers, name)).transpose()?;
+    let mut selected_rows = Vec::new();
     for row in &rows {
         if row_is_deleted(row, columns.deleted)?
             || selected_table.is_some_and(|table| row[columns.table].trim() != table)
         {
             continue;
         }
+        selected_rows.push(row);
+    }
+    if let Some(sort_column) = sort_column {
+        selected_rows.sort_by(|left, right| {
+            left[sort_column]
+                .trim_end()
+                .cmp(right[sort_column].trim_end())
+        });
+    }
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(&headers)?;
+    for row in selected_rows {
         writer.write_record(row)?;
     }
     writer.flush()?;
