@@ -1,7 +1,13 @@
 use super::tipo_cambio;
 pub use super::tipo_cambio::{agregar, consultar, crear, eliminar, emitir, modificar};
 use csv::{ReaderBuilder, Writer};
-use std::{collections::HashSet, error::Error, io::Write, path::Path};
+use std::{
+    collections::HashSet,
+    error::Error,
+    fs::{self, OpenOptions},
+    io::Write,
+    path::Path,
+};
 
 fn column(headers: &csv::StringRecord, name: &str) -> Result<usize, Box<dyn Error>> {
     headers
@@ -35,6 +41,24 @@ fn rate_date(value: &str, century_prefix: &str) -> Result<String, Box<dyn Error>
 }
 
 pub fn importar(path: &Path, century_prefix: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
+    importar_interno(path, century_prefix, None, out)
+}
+
+pub fn importar_con_legado(
+    path: &Path,
+    century_prefix: &str,
+    legacy_out: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    importar_interno(path, century_prefix, Some(legacy_out), out)
+}
+
+fn importar_interno(
+    path: &Path,
+    century_prefix: &str,
+    legacy_out: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     if century_prefix.len() != 2 || !century_prefix.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("century prefix must be two digits, such as 19 or 20".into());
     }
@@ -53,8 +77,22 @@ pub fn importar(path: &Path, century_prefix: &str, out: impl Write) -> Result<()
     let date = column(&headers, "XFECCAM")?;
     let buy = column(&headers, "XMEIMP")?;
     let sell = column(&headers, "XMEIMP2")?;
+    let legacy_columns = if legacy_out.is_some() {
+        Some([
+            currency,
+            date,
+            buy,
+            column(&headers, "XMNIMP")?,
+            sell,
+            column(&headers, "XMNIMP2")?,
+            column(&headers, "XDATE")?,
+        ])
+    } else {
+        None
+    };
     let mut seen = HashSet::new();
     let mut values = Vec::new();
+    let mut legacy_values = Vec::new();
 
     for (index, result) in reader.records().enumerate() {
         let row = result?;
@@ -66,6 +104,13 @@ pub fn importar(path: &Path, century_prefix: &str, out: impl Write) -> Result<()
                 row.len()
             )
             .into());
+        }
+        if let Some(columns) = legacy_columns {
+            let mut source = Vec::with_capacity(columns.len() + 2);
+            source.push((index + 1).to_string());
+            source.push(row[deleted].to_owned());
+            source.extend(columns.map(|column| row[column].to_owned()));
+            legacy_values.push(source);
         }
         if parse_deleted(&row[deleted]).map_err(|error| format!("row {row_number}: {error}"))? {
             continue;
@@ -84,6 +129,31 @@ pub fn importar(path: &Path, century_prefix: &str, out: impl Write) -> Result<()
             );
         }
         values.push((date, currency.to_owned(), buy.to_owned(), sell.to_owned()));
+    }
+
+    if let Some(path) = legacy_out {
+        let mut writer = Writer::from_writer(Vec::new());
+        writer.write_record([
+            "source_record",
+            "_deleted",
+            "XCODMON",
+            "XFECCAM",
+            "XMEIMP",
+            "XMNIMP",
+            "XMEIMP2",
+            "XMNIMP2",
+            "XDATE",
+        ])?;
+        for row in legacy_values {
+            writer.write_record(row)?;
+        }
+        let legacy = writer.into_inner()?;
+        let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+        if let Err(error) = file.write_all(&legacy) {
+            drop(file);
+            let _ = fs::remove_file(path);
+            return Err(error.into());
+        }
     }
 
     let mut writer = Writer::from_writer(out);

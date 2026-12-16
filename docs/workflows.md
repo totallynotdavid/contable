@@ -9965,7 +9965,8 @@ Import the legacy CTCAMB table and use its maintenance module name:
 
 ```sh
 contable export cp1252 /data/CTCAMB.DBF > CTCAMB.csv
-contable ctcamb01 importar CTCAMB.csv 20 > rates.csv
+contable ctcamb01 importar CTCAMB.csv 20 --legacy-out CTCAMB-legacy.csv \
+  > rates.csv
 contable ctcamb01 agregar rates.csv 2024-02-29 US 3.7123456 3.7600000 \
   > rates-new.csv
 ```
@@ -9975,9 +9976,13 @@ to `currency`, `date`, `buy`, and `sell`. It parses `XFECCAM` as `YYMMDD` and
 requires a two-digit century prefix such as `20`; it does not infer the
 century. It skips deleted rows, rejects duplicate date/currency keys, and
 validates the mapped values using the shared rate rules. The normalized rate
-CSV does not retain `XMNIMP`, `XMNIMP2`, or `XDATE`; keep the raw export for
-those fields. The SQL menu's CTCAMB01 path also supports the same create,
-add, modify, delete, lookup, and date report commands as `tipo-cambio`.
+CSV does not retain `XMNIMP`, `XMNIMP2`, or `XDATE`. Add `--legacy-out` to
+write a separate CSV with every source record, including deleted rows, the
+source record position, and the raw `XCODMON`, `XFECCAM`, `XMEIMP`, `XMNIMP`,
+`XMEIMP2`, `XMNIMP2`, and `XDATE` values. The sidecar requires a new file path
+and does not assign behavior to those source-only fields. The SQL menu's
+CTCAMB01 path also supports the same create, add, modify, delete, lookup, and
+date report commands as `tipo-cambio`.
 
 Apply one currency across an inclusive date range in one month with the CTCAMB02 workflow:
 
