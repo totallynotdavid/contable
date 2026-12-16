@@ -2192,8 +2192,10 @@ header keys, and populated result comparison remain unverified.
 by subjournal, voucher, and sequence, then resolves account, annex, general
 table, and exchange-rate labels from CSV projections. It emits the recovered
 reference document and amount fields through Typst. Duplicate line keys are
-rejected because the SQL query has no ordering; SQL formatting, collation,
-layout, and populated result comparison remain unverified.
+rejected because the SQL query has no ordering. Label catalogs may be omitted;
+missing account or annex names stay blank, and general-table labels fall back
+to the raw code. SQL formatting, collation, layout, and populated result
+comparison remain unverified.
 [ctbalc18.rs](../src/contabilidad/ctbalc18.rs) emits level-3 annex document
 balances for `sTrp=01` and P&L document balances for `sTrp=02/03`. The P&L
 routes support accumulated totals or a signed prior-year opening with selected-
