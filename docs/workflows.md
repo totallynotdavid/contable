@@ -8812,6 +8812,7 @@ contable ganancias-perdidas mes-acumulado periods.csv states.csv journal.csv \
 typst compile --root / --input data=/tmp/ganancias-perdidas.csv \
   --input month=2024-03 --input currency=MN --input table=11 \
   --input columns=ambos --input language=es \
+  --input report_title="ESTADO DEL RESULTADO INTEGRAL" \
   --input company="Contable S.A.C." \
   --input company_extended="Contable Sociedad Anónima Cerrada" \
   --input use_extended_company=S \
@@ -8828,7 +8829,11 @@ Accumulated activity covers January through the selected month. January
 subjournal `00` is an opening entry and is excluded from P&L activity. Append a
 cost-center CSV after the column choice when the journal uses centers; append
 `--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
-require those catalogs. Pass `-` when no centers apply.
+require those catalogs. Pass `-` when no centers apply. The monthly/accumulated
+Typst report accepts the recovered Spanish titles `ESTADO DE GANANCIAS Y
+PERDIDAS` and `ESTADO DEL RESULTADO INTEGRAL`, or the English titles `PROFIT
+AND LOST UP` and `STATEMENT OF COMPREHENSIVE INCOME`. It defaults to the first
+title for the selected language. CTGYP05 analysis keeps its fixed title.
 
 The recovered module names `CTGYP01` and `CTGYP05` are also available as
 `ctgyp01 emitir` and `ctgyp05 emitir`. They take the same positional fields as

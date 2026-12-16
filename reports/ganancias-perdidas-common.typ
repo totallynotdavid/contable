@@ -72,9 +72,28 @@
 })
 #let kind = if format-table == "11" or format-table == "21" { "function" } else { "nature" }
 #let format-name = if format-table == "21" or format-table == "23" { "alternate" } else { "standard" }
+#let title-options = if language == "en" {
+  ("PROFIT AND LOST UP", "STATEMENT OF COMPREHENSIVE INCOME")
+} else {
+  ("ESTADO DE GANANCIAS Y PERDIDAS", "ESTADO DEL RESULTADO INTEGRAL")
+}
+#let requested-title = sys.inputs.at("report_title", default: none)
 #let title = if report-mode == "analisis" {
+  if requested-title != none {
+    panic("report_title is only available for the monthly and accumulated report")
+  }
   if language == "es" { "Análisis de Ganancias y Pérdidas" } else { "Profit and Loss Analysis" }
-} else if language == "es" { "Estado de Ganancias y Pérdidas" } else { "Profit and Loss Statement" }
+} else {
+  let selected-title = if requested-title == none {
+    title-options.first()
+  } else {
+    requested-title
+  }
+  if selected-title not in title-options {
+    panic("Invalid CTGYP01 title for the selected language")
+  }
+  selected-title
+}
 #let period-label = if language == "es" { "Período" } else { "Period" }
 #let currency-label = if language == "es" { "Moneda" } else { "Currency" }
 #let table-label = if language == "es" { "Tabla" } else { "Table" }
