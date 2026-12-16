@@ -650,8 +650,9 @@ the module checks that `TCOD` matches the selected table, that `TCLAVE` has 1–
 characters, and that `TDESCRI` has 1–60 characters. Changes preserve other CTG
 columns. Add and modify write the local system date as ISO `YYYY-MM-DD` to
 `TDATE` and the local 24-hour time as `HH:MM:SS` to `THORA`; the input table
-must contain both columns. Legacy locale-specific formatting, table-specific
-rules, and SQL result parity remain open.
+must contain both columns. Both list commands sort active rows by `TCLAVE`, as
+the recovered SQL form does. Legacy collation, locale-specific timestamp
+formatting, table-specific rules, and populated SQL result parity remain open.
 
 Import and maintain general-table headers from an exported CTTABE table with
 the legacy `CTTABE01` module name:
