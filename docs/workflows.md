@@ -2730,16 +2730,16 @@ typst compile --root . --input data=daot-sales.csv \
 
 Pass one CTREGV12 monthly archive for each accounting month from January
 through December. The report includes rows whose document date falls in the
-requested year and groups totals by customer and invoice currency. MN and US
-amounts remain separate because the monthly archive does not provide a verified
-DAOT conversion rule. It also lacks annex person type, so the foreign-customer
-filter cannot be applied without `--annexes`. With that option, it joins each
-customer to a status-`V` type-C annex, excludes `person_type=D`
-(non-domiciled), and marks the filter in the CSV. Missing customer annexes or
-person types outside `N`, `J`, or `D` are errors. Without `--annexes`, it keeps
-the old unfiltered workpaper and records that the filter was unavailable. The
-report does not maintain annex data or generate PDTVENT, INGRESOS.TXT, or a PDT
-file. Treat this as a partial review workpaper.
+requested year and groups totals by customer in soles, using the stored MN
+amounts from CTREGV12. Detailed rows retain the invoice currency. The report
+does not recalculate exchange rates. The archive lacks annex person type, so
+the foreign-customer filter cannot be applied without `--annexes`. With that
+option, it joins each customer to a status-`V` type-C annex, excludes
+`person_type=D` (non-domiciled), and marks the filter in the CSV. Missing
+customer annexes or person types outside `N`, `J`, or `D` are errors. Without
+`--annexes`, it keeps the old unfiltered workpaper and records that the filter
+was unavailable. The report does not maintain annex data or generate PDTVENT,
+INGRESOS.TXT, or a PDT file. Treat this as a partial review workpaper.
 
 Review the customer annex consistency checks from CTPDT02 (§11.3):
 
