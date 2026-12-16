@@ -7228,7 +7228,7 @@ contable ctmovi62 validar ventas.csv > validacion-ventas.csv
 contable tablas-generales emitir CTG.csv > general-tables.csv
 contable import-accounts CTPLAN.csv > accounts.csv
 contable ctmovi62 preparar ventas.csv general-tables.csv accounts.csv \
-  > asientos-ventas.csv
+  --voided-sales-out ventas-anuladas.csv > asientos-ventas.csv
 ```
 
 The CSV follows the 31 sales fields recovered from CTMOVI62. The preflight
@@ -7252,7 +7252,10 @@ It checks Table 02 subjournals, Table 03 currencies, Table 05 cost centers,
 Table 06 document types, and Table 26 areas when those fields are used. It
 generates receivable, taxable, export, exempt, inaffected, IGV, ISC, ICBPER, and
 other-tax lines in the shared voucher-import format. M and V conversion uses
-the dated rate catalog during registration; C uses the input rate.
+the dated rate catalog during registration; C uses the input rate. If a sale
+uses the Table 56 `XANUL` identity, pass `--voided-sales-out`. The command
+preserves the source row in that audit CSV and writes a zero-value receivable
+detail so the voucher stays balanced.
 
 Register and finalize the batch into new journal and state files:
 
@@ -7260,7 +7263,8 @@ Register and finalize the batch into new journal and state files:
 contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
   accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv \
-  journal-ventas.csv states-ventas.csv > import-ventas.csv
+  journal-ventas.csv states-ventas.csv \
+  --voided-sales-out ventas-anuladas.csv > import-ventas.csv
 ```
 
 `registrar` checks generated vouchers through the shared importer, including
@@ -7294,14 +7298,19 @@ contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
   --general-tables-out general-tables-ventas.csv > import-ventas.csv
 ```
 
-The three-column CSV projection does not preserve the legacy audit timestamps.
+The three-column general-table projection does not preserve legacy audit
+timestamps.
 
-When a row's identity number matches the first eight characters in Table 56
-`XANUL`, the importer writes one zero-amount receivable detail, forces M
-conversion, and omits CTDOCF output. It accepts this path only when the row's
-total is zero, so the shared ledger can finalize a balanced voucher. Other
-zero-total rows remain invalid. Populated SQL results have not been compared,
-so posting, conversion, and reference parity remain partial.
+`--voided-sales-out` is required when a batch contains an identity number that
+matches the first eight characters in Table 56 `XANUL`. Its CSV has the 31
+sales columns plus `source_row`, `record_status`, `legacy_status`,
+`legacy_receivable_side`, and `resolved_receivable_account`. The source sale
+total remains in that audit row. The
+journal detail uses M conversion and amount zero, so the imported voucher does
+not change ledger balances. This preserves the voided sale and voucher identity
+without posting the legacy one-sided amount. Other zero-total sales rows remain
+invalid. Populated SQL results have not been compared, so posting, conversion,
+and reference parity remain partial.
 
 ## Consolidate vouchers from common companies
 

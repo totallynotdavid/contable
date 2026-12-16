@@ -80,6 +80,50 @@ fn mass_import_registration_options<'a>(
     }
 }
 
+fn ctmovi62_registration_options<'a>(
+    args: &'a [std::ffi::OsString],
+    usage: &'static str,
+) -> Result<
+    (
+        Option<(&'a Path, &'a Path)>,
+        Option<&'a Path>,
+        Option<&'a Path>,
+    ),
+    Box<dyn std::error::Error>,
+> {
+    let mut document_references = None;
+    let mut general_tables_output = None;
+    let mut voided_sales_output = None;
+    let mut index = 17;
+    while index < args.len() {
+        match args[index].to_str() {
+            Some("--ctdocf") if index + 2 < args.len() && document_references.is_none() => {
+                document_references =
+                    Some((Path::new(&args[index + 1]), Path::new(&args[index + 2])));
+                index += 3;
+            }
+            Some("--general-tables-out")
+                if index + 1 < args.len() && general_tables_output.is_none() =>
+            {
+                general_tables_output = Some(Path::new(&args[index + 1]));
+                index += 2;
+            }
+            Some("--voided-sales-out")
+                if index + 1 < args.len() && voided_sales_output.is_none() =>
+            {
+                voided_sales_output = Some(Path::new(&args[index + 1]));
+                index += 2;
+            }
+            _ => return Err(usage.into()),
+        }
+    }
+    Ok((
+        document_references,
+        general_tables_output,
+        voided_sales_output,
+    ))
+}
+
 fn yes_no(value: &std::ffi::OsStr, option: &str) -> Result<bool, Box<dyn std::error::Error>> {
     match value.to_str() {
         Some("S") => Ok(true),
@@ -7694,7 +7738,7 @@ const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion comparar BANK_ACC
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
 const CTPRXM_USAGE: &str = "contable ctprxm plantilla | listar SETTINGS.csv [RUC] | guardar SETTINGS.csv|- OUTPUT.csv RUC SOL_USER_ENV SOL_PASSWORD_ENV CLIENT_ID_ENV CLIENT_SECRET_ENV API_URL|- TOKEN_URL|- USER | validar [SETTINGS.csv RUC]";
 const CTMOVI61_USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv]";
-const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv]";
+const CTMOVI62_USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv [--voided-sales-out CSV] | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv] [--voided-sales-out CSV]";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] [DATE_MODE:1|2] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] [DATE_MODE:1|2]";
 const CTCONP05_USAGE: &str =
     "contable ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N";
@@ -9943,18 +9987,23 @@ fn main() {
         contabilidad::ctmovi62::plantilla(io::stdout().lock())
     } else if args.len() == 4 && args[1] == "ctmovi62" && args[2] == "validar" {
         contabilidad::ctmovi62::validar(Path::new(&args[3]), io::stdout().lock())
-    } else if args.len() == 6 && args[1] == "ctmovi62" && args[2] == "preparar" {
+    } else if args.len() >= 3
+        && args[1] == "ctmovi62"
+        && args[2] == "preparar"
+        && (args.len() == 6 || (args.len() == 8 && args[6] == "--voided-sales-out"))
+    {
         contabilidad::ctmovi62::preparar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
+            (args.len() == 8).then(|| Path::new(&args[7])),
             io::stdout().lock(),
         )
     } else if args.len() >= 17 && args[1] == "ctmovi62" && args[2] == "registrar" {
         use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
 
-        mass_import_registration_options(&args, CTMOVI62_USAGE).and_then(
-            |(document_references, general_tables_output)| {
+        ctmovi62_registration_options(&args, CTMOVI62_USAGE).and_then(
+            |(document_references, general_tables_output, voided_sales_output)| {
                 let sources = Sources {
                     periods: Path::new(&args[4]),
                     states: Path::new(&args[5]),
@@ -9982,6 +10031,7 @@ fn main() {
                     outputs,
                     document_references,
                     general_tables_output,
+                    voided_sales_output,
                     io::stdout().lock(),
                 )
             },
