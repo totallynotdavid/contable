@@ -288,6 +288,321 @@ pub fn modificar(
     )
 }
 
+pub fn configurar_mapeo(
+    models_path: &Path,
+    formats_path: &Path,
+    details_path: &Path,
+    model_code: &str,
+    format_draft_path: &Path,
+    condition_draft_path: &Path,
+    user: &str,
+    modified_date: &str,
+    output_dir: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let model_code = validate_code(model_code, "model code")?;
+    let user = user.trim();
+    if user.is_empty() || user.chars().count() > 5 {
+        return Err("user must contain 1 to 5 characters".into());
+    }
+    validate_date(modified_date)?;
+
+    let mut models = read_table(models_path, "FS_CCODIGO", &["FS_CCODIGO"])?;
+    let mut formats = read_table(formats_path, "FC_CCODIGO", &FORMAT_KEY)?;
+    let mut details = read_table(details_path, "FD_CCODIGO", &DETAIL_KEY)?;
+    let Some(model_index) = models
+        .rows
+        .iter()
+        .position(|row| row[models.code].trim() == model_code)
+    else {
+        return Err(format!("model {model_code} does not exist").into());
+    };
+    let deleted_model_column = models
+        .headers
+        .iter()
+        .position(|header| header == "_deleted");
+    if is_deleted(
+        &models.rows[model_index],
+        deleted_model_column,
+        model_index + 2,
+    )? {
+        return Err(format!("model {model_code} is marked deleted").into());
+    }
+
+    let mut format_rows = read_model_draft(
+        format_draft_path,
+        &model_code,
+        &formats,
+        "FC_CCODIGO",
+        &FORMAT_KEY,
+        "CTFESC",
+    )?;
+    let mut condition_rows = read_model_draft(
+        condition_draft_path,
+        &model_code,
+        &details,
+        "FD_CCODIGO",
+        &DETAIL_KEY,
+        "CTFESD",
+    )?;
+    validate_model_formats(&format_rows, &formats.headers)?;
+    let detail_rules = detail_rule_flags(&format_rows, &formats.headers)?;
+    condition_rows = validate_model_conditions(condition_rows, &details.headers, &detail_rules)?;
+
+    let format_code = formats.code;
+    formats
+        .rows
+        .retain(|row| row[format_code].trim() != model_code);
+    formats.rows.append(&mut format_rows);
+    let detail_code = details.code;
+    details
+        .rows
+        .retain(|row| row[detail_code].trim() != model_code);
+    details.rows.append(&mut condition_rows);
+
+    let model = models.rows[model_index].clone();
+    models.rows[model_index] = replace_named_fields(
+        &model,
+        &models.headers,
+        &[
+            ("FS_CUSUMOD", user),
+            ("FS_DFECMOD", modified_date),
+            ("FS_CNOMTEM", ""),
+        ],
+    )?;
+    validate_unique_keys(&formats, "CTFESC")?;
+    validate_unique_keys(&details, "CTFESD")?;
+    write_new_directory(
+        output_dir,
+        [
+            ("CTFOES.csv", write_table(&models)?),
+            ("CTFESC.csv", write_table(&formats)?),
+            ("CTFESD.csv", write_table(&details)?),
+        ],
+    )
+}
+
+fn read_model_draft(
+    path: &Path,
+    model_code: &str,
+    target: &Table,
+    code_field: &str,
+    key_fields: &[&str],
+    table_name: &str,
+) -> Result<Vec<StringRecord>, Box<dyn Error>> {
+    let draft = read_table(path, code_field, key_fields)?;
+    let mut rows = Vec::new();
+    for (index, row) in draft.rows.iter().enumerate() {
+        if row[draft.code].trim() != model_code {
+            return Err(format!(
+                "{} row {} belongs to another model",
+                path.display(),
+                index + 2
+            )
+            .into());
+        }
+        let deleted_column = draft.headers.iter().position(|header| header == "_deleted");
+        if is_deleted(row, deleted_column, index + 2)? {
+            continue;
+        }
+        let mut output = StringRecord::new();
+        for header in &target.headers {
+            if header == "_deleted" {
+                output.push_field("false");
+            } else {
+                let source_column = column(&draft.headers, header).map_err(|_| {
+                    format!("{} is missing {table_name} column {header}", path.display())
+                })?;
+                output.push_field(&row[source_column]);
+            }
+        }
+        rows.push(output);
+    }
+    Ok(rows)
+}
+
+fn validate_model_formats(
+    rows: &[StringRecord],
+    headers: &StringRecord,
+) -> Result<(), Box<dyn Error>> {
+    let code = column(headers, "FC_CCODIGO")?;
+    let block = column(headers, "FC_CBLOQUE")?;
+    let sequence = column(headers, "FC_CSECUEN")?;
+    let row_number_field = column(headers, "FC_CNROFIL")?;
+    let column_number = column(headers, "FC_CNROCOL")?;
+    let start = column(headers, "FC_CPOSINI")?;
+    let end = column(headers, "FC_CPOSFIN")?;
+    let condition = column(headers, "FC_CCONDIC")?;
+    let consolidate = column(headers, "FC_CCONSOL")?;
+    let mut has_header = false;
+    let mut has_detail = false;
+    for (index, row) in rows.iter().enumerate() {
+        let row_number = index + 2;
+        if !matches!(row[block].trim(), "C" | "D") {
+            return Err(format!("CTFESC row {row_number}: block must be C or D").into());
+        }
+        if row[sequence].trim().is_empty() || row[sequence].trim().len() > 2 {
+            return Err(format!(
+                "CTFESC row {row_number}: sequence must contain 1 or 2 characters"
+            )
+            .into());
+        }
+        if row[code].trim().is_empty() {
+            return Err(format!("CTFESC row {row_number}: model code is blank").into());
+        }
+        has_header |= row[block].trim() == "C";
+        has_detail |= row[block].trim() == "D";
+        validate_switch(&row[condition], "FC_CCONDIC", row_number)?;
+        validate_switch(&row[consolidate], "FC_CCONSOL", row_number)?;
+        validate_optional_positive(&row[row_number_field], "FC_CNROFIL", row_number)?;
+        validate_optional_positive(&row[column_number], "FC_CNROCOL", row_number)?;
+        validate_optional_positive(&row[start], "FC_CPOSINI", row_number)?;
+        validate_optional_positive(&row[end], "FC_CPOSFIN", row_number)?;
+    }
+    if !has_header || !has_detail {
+        return Err("CTFESC draft must contain at least one C row and one D row".into());
+    }
+    Ok(())
+}
+
+fn detail_rule_flags(
+    rows: &[StringRecord],
+    headers: &StringRecord,
+) -> Result<BTreeMap<String, (bool, bool)>, Box<dyn Error>> {
+    let block = column(headers, "FC_CBLOQUE")?;
+    let sequence = column(headers, "FC_CSECUEN")?;
+    let condition = column(headers, "FC_CCONDIC")?;
+    let consolidate = column(headers, "FC_CCONSOL")?;
+    let mut rules = BTreeMap::new();
+    for row in rows {
+        if row[block].trim() == "D" {
+            rules.insert(
+                row[sequence].trim().to_owned(),
+                (row[condition].trim() == "S", row[consolidate].trim() == "S"),
+            );
+        }
+    }
+    Ok(rules)
+}
+
+fn validate_model_conditions(
+    rows: Vec<StringRecord>,
+    headers: &StringRecord,
+    detail_rules: &BTreeMap<String, (bool, bool)>,
+) -> Result<Vec<StringRecord>, Box<dyn Error>> {
+    let block = column(headers, "FD_CBLOQUE")?;
+    let sequence = column(headers, "FD_CSECUEN")?;
+    let correlation = column(headers, "FD_CCORREL")?;
+    let search = column(headers, "FD_CPALABR")?;
+    let second_search = column(headers, "FD_CPALAB2")?;
+    let second_column = column(headers, "FD_CCOLVAL")?;
+    let data_type = column(headers, "FD_CTIPDAT")?;
+    let data_value = column(headers, "FD_CVALDAT")?;
+    let column_number = column(headers, "FD_CNROCOL")?;
+    let start = column(headers, "FD_CPOSINI")?;
+    let end = column(headers, "FD_CPOSFIN")?;
+    let consolidate = column(headers, "FD_CCONSOL")?;
+    let mut normalized = Vec::new();
+
+    for (index, row) in rows.iter().enumerate() {
+        let row_number = index + 2;
+        let detail_sequence = row[sequence].trim();
+        if row[block].trim() != "D" {
+            return Err(format!("CTFESD row {row_number}: block must be D").into());
+        }
+        let Some((enabled, can_consolidate)) = detail_rules.get(detail_sequence) else {
+            return Err(format!(
+                "CTFESD row {row_number}: no D mapping exists for sequence {detail_sequence}"
+            )
+            .into());
+        };
+        if !enabled {
+            continue;
+        }
+        let correlation_value = row[correlation].trim();
+        if correlation_value.len() != 3
+            || !correlation_value.bytes().all(|byte| byte.is_ascii_digit())
+            || correlation_value == "000"
+        {
+            return Err(format!(
+                "CTFESD row {row_number}: correlation must be a nonzero three-digit number"
+            )
+            .into());
+        }
+        if row[search].trim().is_empty() {
+            return Err(format!("CTFESD row {row_number}: search text is required").into());
+        }
+        if !row[second_search].trim().is_empty() && row[second_column].trim().is_empty() {
+            return Err(
+                format!("CTFESD row {row_number}: second search text requires its column").into(),
+            );
+        }
+        let kind = match row[data_type].trim().to_ascii_uppercase().as_str() {
+            "COL" | "COLUMNA" => "COL",
+            "DAT" | "DATO" => "DAT",
+            _ => {
+                return Err(
+                    format!("CTFESD row {row_number}: data type must be COL or DAT").into(),
+                );
+            }
+        };
+        validate_optional_positive(&row[second_column], "FD_CCOLVAL", row_number)?;
+        let mut replacements = vec![(data_type, kind)];
+        if kind == "COL" {
+            validate_required_positive(&row[column_number], "FD_CNROCOL", row_number)?;
+            validate_optional_positive(&row[start], "FD_CPOSINI", row_number)?;
+            validate_optional_positive(&row[end], "FD_CPOSFIN", row_number)?;
+            replacements.push((data_value, ""));
+        } else {
+            if row[data_value].trim().is_empty() {
+                return Err(format!(
+                    "CTFESD row {row_number}: FD_CVALDAT is required when FD_CTIPDAT is DAT"
+                )
+                .into());
+            }
+            replacements.extend([(column_number, ""), (start, ""), (end, "")]);
+        }
+        let consolidate_value = row[consolidate].trim();
+        if *can_consolidate {
+            validate_switch(consolidate_value, "FD_CCONSOL", row_number)?;
+        } else {
+            replacements.push((consolidate, ""));
+        }
+        normalized.push(replace_fields(row, &replacements));
+    }
+    Ok(normalized)
+}
+
+fn validate_switch(value: &str, field: &str, row_number: usize) -> Result<(), Box<dyn Error>> {
+    if value.trim().is_empty() || value.trim() == "S" {
+        Ok(())
+    } else {
+        Err(format!("row {row_number}: {field} must be blank or S").into())
+    }
+}
+
+fn validate_optional_positive(
+    value: &str,
+    field: &str,
+    row_number: usize,
+) -> Result<(), Box<dyn Error>> {
+    if value.trim().is_empty() {
+        return Ok(());
+    }
+    validate_required_positive(value, field, row_number)
+}
+
+fn validate_required_positive(
+    value: &str,
+    field: &str,
+    row_number: usize,
+) -> Result<(), Box<dyn Error>> {
+    if value.trim().parse::<u32>().is_ok_and(|number| number > 0) {
+        Ok(())
+    } else {
+        Err(format!("row {row_number}: {field} must be a positive integer").into())
+    }
+}
+
 fn guardar_modelo(
     change: ModelChange,
     models_path: &Path,
