@@ -1986,6 +1986,68 @@ fn emitir_ctbalc18_resultados(
     )
 }
 
+fn emitir_ctbalh11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() < 9 {
+        return Err(
+            "ctbalh11 needs CTPLAN, initial/final period, currency, account range, and CTBALH CSV"
+                .into(),
+        );
+    }
+    let mut balance_paths = Vec::new();
+    let mut closing_inputs = Vec::new();
+    let mut include_opening = false;
+    let mut opening_seen = false;
+    let mut index = 8;
+    while index < args.len() {
+        match args[index].to_string_lossy().as_ref() {
+            "--saldo-inicial" if !opening_seen => {
+                include_opening = true;
+                opening_seen = true;
+                index += 1;
+            }
+            "--saldo-inicial" => {
+                return Err("--saldo-inicial may appear once".into());
+            }
+            "--cierre" if index + 3 < args.len() => {
+                let year_text = args[index + 1].to_string_lossy();
+                if year_text.len() != 4 || !year_text.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return Err("--cierre year must be a four-digit year".into());
+                }
+                let year = year_text.parse::<u16>()?;
+                closing_inputs.push(contabilidad::ctbalh11::ClosingInput {
+                    year,
+                    headers: PathBuf::from(&args[index + 2]),
+                    details: PathBuf::from(&args[index + 3]),
+                });
+                index += 4;
+            }
+            "--cierre" => return Err("--cierre needs YEAR CTCOMC.csv CTCOMD.csv".into()),
+            option if option.starts_with("--") => {
+                return Err(format!("unsupported ctbalh11 option {option}").into());
+            }
+            _ => {
+                balance_paths.push(PathBuf::from(&args[index]));
+                index += 1;
+            }
+        }
+    }
+    if balance_paths.is_empty() {
+        return Err("ctbalh11 needs at least one CTBALH CSV".into());
+    }
+    contabilidad::ctbalh11::emitir(
+        Path::new(&args[2]),
+        &balance_paths,
+        &closing_inputs,
+        &args[3].to_string_lossy(),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        include_opening,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_some_and(|index| !matches!(index, 11 | 12)) {
@@ -13163,6 +13225,8 @@ fn main() {
         emitir_ctbalc17(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc18" {
         emitir_ctbalc18(&args)
+    } else if args.len() >= 3 && args[1] == "ctbalh11" {
+        emitir_ctbalh11(&args)
     } else if args.len() >= 3 && args[1] == "ctbalc01" && args[2] == "detalle" {
         emitir_ctbalc01_detalle(&args)
     } else if (6..=9).contains(&args.len()) && args[1] == "ctbalc01" {
@@ -14365,6 +14429,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctbalc18 resultados JOURNAL ACCOUNTS YYYY-MM MN|US 02|03 acumulado|con-saldo-inicial ACCOUNT ANNEX_TYPE ANNEX [COST_CENTER for route 03] [--annexes ANNEXES.csv]"
+        );
+        eprintln!(
+            "       contable ctbalh11 CTPLAN INITIAL_YYYY-MM FINAL_YYYY-MM MN|US ACCOUNT_FROM ACCOUNT_TO [--saldo-inicial] CTBALH.csv [CTBALH.csv ...] [--cierre YEAR CTCOMC.csv CTCOMD.csv ...]"
         );
         eprintln!(
             "       contable ctbala07 JOURNAL ACCOUNTS STATES YYYY-MM MN|US mensual|acumulado [--incluir-cuentas-orden] [--balances CTBALH.csv --tables CTTABL.csv [--resultado funcion|naturaleza]]"

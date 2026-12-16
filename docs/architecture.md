@@ -2203,6 +2203,12 @@ year debit and credit; route 03 filters one exact cost center. Both reports
 render through Typst. The normalized date's mapping to legacy `DFECCOM`, the
 unordered `TOP 1` document-date lookup, SQL collation, populated result
 comparison, and exact layouts remain unverified.
+[ctbalh11.rs](../src/contabilidad/ctbalh11.rs) compares monthly CTBALH debit,
+credit, and net amounts across up to three years. It emits a long-form CSV and
+Typst report, records each year's opening balance, and can apply the recovered
+December closing-voucher calculation from year-tagged CTCOMC/CTCOMD exports.
+The source SQL sums `DMNIMPOR` for closing net in both currencies. Exact dynamic
+columns, SQL collation, and populated result comparison remain open.
 [ctbala07.rs](../src/contabilidad/ctbala07.rs) reconstructs the SQL sums-and-
 balances report from finalized journal rows. It supports monthly and
 accumulated modes, optional order accounts, account classification, and
