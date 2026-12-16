@@ -35,6 +35,10 @@ pub(crate) struct ChartAccountLabel {
     pub(crate) reference_currency: String,
 }
 
+fn valid_account_code(account: &str) -> bool {
+    !account.is_empty() && account.len() <= 8 && account.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 pub(crate) fn load_active_account_names(
     data: &[u8],
 ) -> Result<HashMap<String, String>, Box<dyn Error>> {
@@ -194,11 +198,18 @@ pub(crate) fn load_account_settings(
     }
 
     let mut accounts_by_code = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
         let account = row[code].to_owned();
         if account.is_empty() || row[name].is_empty() {
             return Err("account code and name are required".into());
+        }
+        if !valid_account_code(&account) {
+            return Err(format!(
+                "row {}: account code must contain one to eight digits",
+                index + 2
+            )
+            .into());
         }
         let account_type = row[kind].to_owned();
         if !matches!(
@@ -474,13 +485,20 @@ pub fn import_accounts(path: &Path, out: impl Write) -> Result<(), Box<dyn Error
     let mut writer = csv::Writer::from_writer(out);
     let mut codes = HashSet::new();
     writer.write_record(output_headers)?;
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
         if deleted(&row[is_deleted])? {
             continue;
         }
         if row[code].is_empty() || row[name].is_empty() {
             return Err("account code and name are required".into());
+        }
+        if !valid_account_code(&row[code]) {
+            return Err(format!(
+                "row {}: account code must contain one to eight digits",
+                index + 2
+            )
+            .into());
         }
         if !codes.insert(row[code].to_owned()) {
             return Err(format!("duplicate account {}", &row[code]).into());
@@ -610,7 +628,7 @@ pub fn agregar(
     kind: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if account.is_empty() || account.len() > 8 || !account.bytes().all(|b| b.is_ascii_digit()) {
+    if !valid_account_code(account) {
         return Err("account code must contain one to eight digits".into());
     }
     if description.trim().is_empty() {
