@@ -1,12 +1,13 @@
 use crate::{
-    contabilidad::{comprobantes, ctregv12},
+    contabilidad::{anexos, comprobantes, ctregv12},
     vouchers::{cents, money},
 };
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
+    fs,
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 const HEADERS: [&str; 23] = [
@@ -177,14 +178,26 @@ pub fn emitir(
     year: &str,
     mode: &str,
     archives: &[PathBuf],
+    annexes_path: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let customers = customer_summaries(year, mode, archives)?;
+    let identities = annexes_path
+        .map(|path| {
+            let data = fs::read(path)?;
+            anexos::load_pdb_identities(&data)
+        })
+        .transpose()?;
+    let foreign_filter = if identities.is_some() {
+        "exclude-non-domiciled"
+    } else {
+        "unavailable-in-archive"
+    };
+    let customers = customer_summaries_with_identities(year, mode, archives, identities.as_ref())?;
     let mut writer = csv::Writer::from_writer(&mut out);
     writer.write_record(HEADERS)?;
-    writer.write_record(criteria_row(year, mode))?;
+    writer.write_record(criteria_row(year, mode, foreign_filter))?;
     for summary in customers {
-        writer.write_record(summary_row(year, mode, &summary))?;
+        writer.write_record(summary_row(year, mode, foreign_filter, &summary))?;
         if mode == "D" {
             let mut details = summary.details.clone();
             details.sort_by_key(|detail| {
@@ -197,7 +210,7 @@ pub fn emitir(
                 )
             });
             for detail in details {
-                writer.write_record(detail_row(year, mode, &summary, detail))?;
+                writer.write_record(detail_row(year, mode, foreign_filter, &summary, detail))?;
             }
         }
     }
@@ -252,6 +265,15 @@ fn customer_summaries(
     mode: &str,
     archives: &[PathBuf],
 ) -> Result<Vec<CustomerSummary>, Box<dyn Error>> {
+    customer_summaries_with_identities(year, mode, archives, None)
+}
+
+fn customer_summaries_with_identities(
+    year: &str,
+    mode: &str,
+    archives: &[PathBuf],
+    identities: Option<&BTreeMap<(String, String), anexos::PdbIdentity>>,
+) -> Result<Vec<CustomerSummary>, Box<dyn Error>> {
     validate_selection(year, mode, archives.len())?;
     let columns = columns()?;
     let mut customers = BTreeMap::<(String, String, String, String), CustomerSummary>::new();
@@ -292,6 +314,41 @@ fn customer_summaries(
                     row_index + 2
                 )
                 .into());
+            }
+            let customer_code = row[columns.customer_code].trim();
+            if let Some(identities) = identities {
+                let key = ("C".to_owned(), customer_code.to_owned());
+                let identity = identities.get(&key).ok_or_else(|| {
+                    format!(
+                        "{} row {}: customer {} has no active type-C annex",
+                        path.display(),
+                        row_index + 2,
+                        customer_code
+                    )
+                })?;
+                if identity.status != "V" {
+                    return Err(format!(
+                        "{} row {}: customer {} does not have an active type-C annex",
+                        path.display(),
+                        row_index + 2,
+                        customer_code
+                    )
+                    .into());
+                }
+                match identity.person_type.as_str() {
+                    "D" => continue,
+                    "J" | "N" => {}
+                    value => {
+                        return Err(format!(
+                            "{} row {}: customer {} has unsupported person type {:?}",
+                            path.display(),
+                            row_index + 2,
+                            customer_code,
+                            value
+                        )
+                        .into());
+                    }
+                }
             }
             let currency = row[columns.currency].trim();
             if !matches!(currency, "MN" | "US") {
@@ -498,17 +555,22 @@ fn normalized_amount(value: &str, label: &str) -> Result<String, Box<dyn Error>>
     ))
 }
 
-fn criteria_row(year: &str, mode: &str) -> Vec<String> {
+fn criteria_row(year: &str, mode: &str, foreign_filter: &str) -> Vec<String> {
     let mut row = blank_row("criteria", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row
 }
 
-fn summary_row(year: &str, mode: &str, summary: &CustomerSummary) -> Vec<String> {
+fn summary_row(
+    year: &str,
+    mode: &str,
+    foreign_filter: &str,
+    summary: &CustomerSummary,
+) -> Vec<String> {
     let mut row = blank_row("customer_total", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row[6] = summary.currency.clone();
     row[7] = summary.grouping.clone();
     row[8] = summary.annex_type.clone();
@@ -527,12 +589,13 @@ fn summary_row(year: &str, mode: &str, summary: &CustomerSummary) -> Vec<String>
 fn detail_row(
     year: &str,
     mode: &str,
+    foreign_filter: &str,
     summary: &CustomerSummary,
     detail: SalesDetail,
 ) -> Vec<String> {
     let mut row = blank_row("detail", year, mode);
     row[4] = "12".to_owned();
-    row[5] = "unavailable-in-archive".to_owned();
+    row[5] = foreign_filter.to_owned();
     row[6] = summary.currency.clone();
     row[7] = summary.grouping.clone();
     row[8] = summary.annex_type.clone();

@@ -6435,8 +6435,7 @@ const CTPDT01_USAGE: &str =
     "contable ctpdt01 consistencia YYYY ANNEXES.csv PURCHASES_01.csv ... PURCHASES_12.csv";
 const CTPDT02_USAGE: &str =
     "contable ctpdt02 consistencia YYYY ANNEXES.csv SALES_01.csv ... SALES_12.csv";
-const DAOT_VENTAS_USAGE: &str =
-    "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv";
+const DAOT_VENTAS_USAGE: &str = "contable daot-ventas YYYY R|D SALES_01.csv SALES_02.csv ... SALES_12.csv [--annexes ANNEXES.csv]";
 const CTPD3550_USAGE: &str =
     "contable ctpd3550 YYYY RUC SALES_01.csv ... SALES_12.csv (use - for a missing month)";
 const CTPDB01_USAGE: &str = concat!(
@@ -6541,10 +6540,12 @@ fn ejecutar_ctpdt02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::erro
 }
 
 fn emitir_daot_ventas(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if args.len() != 16 {
-        return Err(DAOT_VENTAS_USAGE.into());
-    }
-    let archives = args[4..]
+    let annexes = match args.len() {
+        16 => None,
+        18 if args[16] == "--annexes" => Some(Path::new(&args[17])),
+        _ => return Err(DAOT_VENTAS_USAGE.into()),
+    };
+    let archives = args[4..16]
         .iter()
         .map(|path| Path::new(path).to_path_buf())
         .collect::<Vec<_>>();
@@ -6552,6 +6553,7 @@ fn emitir_daot_ventas(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::er
         &args[2].to_string_lossy(),
         &args[3].to_string_lossy(),
         &archives,
+        annexes,
         io::stdout().lock(),
     )
 }
