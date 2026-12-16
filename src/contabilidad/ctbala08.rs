@@ -6,7 +6,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
-    io::Write,
+    io::{BufRead, Write},
     path::Path,
 };
 
@@ -46,6 +46,22 @@ const DRILLDOWN_HEADERS: [&str; 15] = [
     "credit",
     "debit_balance",
     "credit_balance",
+];
+
+const CONSULTA_HEADERS: [&str; 13] = [
+    "record_type",
+    "parity",
+    "view",
+    "account",
+    "parent_account",
+    "name",
+    "account_type",
+    "level",
+    "debit",
+    "credit",
+    "debit_balance",
+    "credit_balance",
+    "message",
 ];
 
 #[derive(Clone, Copy)]
@@ -155,6 +171,120 @@ pub fn explorar(
     max_levels: usize,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let nodes = load_drilldown(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        cost_centers,
+        annexes,
+        document_types,
+        month,
+        currency,
+        root_account,
+        max_levels,
+    )?;
+    write_drilldown(&mut out, month, currency, root_account, max_levels, &nodes)
+}
+
+pub fn consultar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    month: &str,
+    currency: &str,
+    mut input: impl BufRead,
+    out: impl Write,
+    mut prompt: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let nodes = load_drilldown(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        cost_centers,
+        annexes,
+        document_types,
+        month,
+        currency,
+        "-",
+        6,
+    )?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(CONSULTA_HEADERS)?;
+    let mut current = String::new();
+    let mut view = 0usize;
+    loop {
+        view = view.checked_add(1).ok_or("query view count overflow")?;
+        write_consulta_view(&mut writer, &nodes, &current, view)?;
+        writer.flush()?;
+        writeln!(
+            prompt,
+            "Cuenta para abrir, .. para retroceder, q para salir (nivel {}/6):",
+            if current.is_empty() {
+                0
+            } else {
+                nodes
+                    .iter()
+                    .find(|node| node.account == current)
+                    .map_or(0, |node| node.level)
+            }
+        )?;
+        prompt.flush()?;
+        let mut command = String::new();
+        if input.read_line(&mut command)? == 0 {
+            break;
+        }
+        let command = command.trim();
+        if command.eq_ignore_ascii_case("q") || command.eq_ignore_ascii_case("salir") {
+            break;
+        }
+        if command == ".." || command.eq_ignore_ascii_case("atras") {
+            current = nodes
+                .iter()
+                .find(|node| node.account == current)
+                .map_or_else(String::new, |node| node.parent.clone());
+            continue;
+        }
+        if command.is_empty() {
+            continue;
+        }
+        if nodes
+            .iter()
+            .any(|node| node.parent == current && node.account == command)
+        {
+            current = command.to_owned();
+        } else {
+            writeln!(
+                prompt,
+                "La cuenta {command} no aparece en este nivel; elija una cuenta de la lista."
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn load_drilldown(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    month: &str,
+    currency: &str,
+    root_account: &str,
+    max_levels: usize,
+) -> Result<Vec<DrilldownNode>, Box<dyn Error>> {
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
@@ -190,8 +320,7 @@ pub fn explorar(
     let account_data = fs::read(accounts)?;
     let names = load_account_names(&account_data)?;
     let settings = plan_de_cuentas::load_account_settings(&account_data)?;
-    let nodes = build_drilldown_nodes(&details, &names, &settings, root_account, max_levels)?;
-    write_drilldown(&mut out, month, currency, root_account, max_levels, &nodes)
+    build_drilldown_nodes(&details, &names, &settings, root_account, max_levels)
 }
 
 pub fn movimientos(
@@ -455,6 +584,84 @@ struct DrilldownNode {
     account_type: String,
     level: usize,
     totals: Totals,
+}
+
+fn write_consulta_view(
+    writer: &mut csv::Writer<impl Write>,
+    nodes: &[DrilldownNode],
+    current: &str,
+    view: usize,
+) -> Result<(), Box<dyn Error>> {
+    if !current.is_empty() {
+        let selected = nodes
+            .iter()
+            .find(|node| node.account == current)
+            .ok_or_else(|| format!("account {current} is missing from the drill-down tree"))?;
+        write_consulta_node(writer, "selected", view, selected, "")?;
+    }
+    let children = nodes
+        .iter()
+        .filter(|node| node.parent == current)
+        .collect::<Vec<_>>();
+    if children.is_empty() {
+        let message = if current.is_empty() {
+            "No hay cuentas con saldo para el periodo y moneda seleccionados."
+        } else if nodes
+            .iter()
+            .find(|node| node.account == current)
+            .is_some_and(|node| node.level >= 6)
+        {
+            "Se alcanzo el limite de seis niveles. Use ctbala08 movimientos para ver comprobantes."
+        } else {
+            "La cuenta no tiene subcuentas con saldo. Use ctbala08 movimientos para ver comprobantes."
+        };
+        writer.write_record([
+            "notice",
+            "partial",
+            &view.to_string(),
+            current,
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            message,
+        ])?;
+    } else {
+        for child in children {
+            write_consulta_node(writer, "account", view, child, "")?;
+        }
+    }
+    Ok(())
+}
+
+fn write_consulta_node(
+    writer: &mut csv::Writer<impl Write>,
+    record_type: &str,
+    view: usize,
+    node: &DrilldownNode,
+    message: &str,
+) -> Result<(), Box<dyn Error>> {
+    let (debit_balance, credit_balance) = node.totals.balances()?;
+    writer.write_record([
+        record_type,
+        "partial",
+        &view.to_string(),
+        &node.account,
+        &node.parent,
+        &node.name,
+        &node.account_type,
+        &node.level.to_string(),
+        &money(node.totals.debit),
+        &money(node.totals.credit),
+        &money(debit_balance),
+        &money(credit_balance),
+        message,
+    ])?;
+    Ok(())
 }
 
 fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
