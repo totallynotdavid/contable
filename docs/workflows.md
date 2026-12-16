@@ -12279,7 +12279,10 @@ is nonzero. It calculates the result from Table 13 (Nature) by default; pass
 `--resultado funcion` to use Table 11. Monthly mode carries the prior month's
 result as the opening balance. Accumulated mode uses a zero opening balance.
 The CSV records this selection in `result_format`, and the Typst heading shows
-it.
+it. The result calculation uses the selected currency's CTBALH debit and credit
+totals. Recovered CTBALA07 SQL subtracts `BUSDEBE` from itself in US mode, which
+zeroes the result. The native report calculates from the US debit and credit
+totals; legacy calculation parity remains unverified.
 `JOURNAL` and `STATES` may be `-` in this mode. Nonzero `X` title accounts
 receive debit and credit subtotals from matching account-code prefixes; the
 title balance is netted after those amounts are aggregated. CSV marks these as
@@ -12287,9 +12290,7 @@ title balance is netted after those amounts are aggregated. CSV marks these as
 is emitted separately from debit and credit: monthly mode carries prior-period
 net movement into that field (debit positive, credit negative), and accumulated
 mode leaves it at zero. Rows display `+` for chart levels 2 and 3, following
-the recovered `PVNIVEL` expression. The current US result calculation is zero,
-so the report emits no nonzero US result row; legacy output comparison remains
-open. Fiscal-period mapping, exact date and
+the recovered `PVNIVEL` expression. Fiscal-period mapping, exact date and
 classification rules, populated SQL comparison, and printed layout remain
 open.
 
