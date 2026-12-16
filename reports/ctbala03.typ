@@ -91,7 +91,15 @@
     )
   }
 }
-#let title = if language == "en" { "General Balance" } else { "Balance General" }
+#let title-options = if language == "en" {
+  ("BALANCE SHEET UP", "STATEMENT OF FINANCIAL POSITION")
+} else {
+  ("BALANCE GENERAL", "ESTADO DE SITUACION FINANCIERA")
+}
+#let title = sys.inputs.at("report_title", default: title-options.first())
+#if title not in title-options {
+  panic("Invalid CTBALA03 title for the selected language")
+}
 #let table-name = if format-table == "10" { "standard" } else if format-table == "20" { "alternate" } else { "official 3.1" }
 #set document(title: title)
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 1cm, y: 1cm))
@@ -115,8 +123,8 @@
 }
 #v(8pt)
 #let parity-note = if language == "en" {
-  "Partial workpaper: rubric balances are aggregated from the journal. Opening-only uses January subjournal 00; its order-account interaction is unverified. Notes, date/time, report title, rubric formulas, official 3.1 layout, and legacy arithmetic and layout are not verified."
+  "Partial workpaper: rubric balances are aggregated from the journal. Opening-only uses January subjournal 00; its order-account interaction is unverified. The title choices follow the recovered form. Notes, date/time, rubric formulas, official 3.1 layout, and legacy arithmetic and layout are not verified."
 } else {
-  "Trabajo parcial: los saldos por rubro se agrupan desde el diario. Solo apertura usa el subdiario 00 de enero; su interacción con cuentas de orden no está verificada. Notas, fecha/hora, título, fórmulas de rubro, formato oficial 3.1 y paridad aritmética y de presentación no están verificados."
+  "Trabajo parcial: los saldos por rubro se agrupan desde el diario. Solo apertura usa el subdiario 00 de enero; su interacción con cuentas de orden no está verificada. Las opciones de título siguen el formulario recuperado. Notas, fecha/hora, fórmulas de rubro, formato oficial 3.1 y paridad aritmética y de presentación no están verificados."
 }
 #text(size: 7pt)[#parity-note]
