@@ -45,6 +45,7 @@ pub(super) fn extraer_movimientos(
     max_invalid_date_rows: Option<usize>,
     table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
+    include_invalid_dates: bool,
     mut out: impl Write,
 ) -> Result<()> {
     let workbook = Worksheet::open(source_path, selected_sheet)?;
@@ -135,11 +136,15 @@ pub(super) fn extraer_movimientos(
     let mut first_data_row = None;
     for row in 1..=workbook.last_row() {
         let (date, _, _) = resolve_value(date_rule, row, &workbook, &conditions, true)?;
-        if normalize_date(&date).is_none() {
-            continue;
-        }
+        let date_is_valid = normalize_date(&date).is_some();
         let (amount, _, _) = resolve_value(first_amount_rule, row, &workbook, &conditions, true)?;
         if parse_amount(&amount, true).is_err() {
+            continue;
+        }
+        if !date_is_valid
+            && (!include_invalid_dates
+                || !has_movement_data(&rules, row, &workbook, &conditions, &date)?)
+        {
             continue;
         }
         first_data_row = Some(row);
@@ -157,7 +162,7 @@ pub(super) fn extraer_movimientos(
     };
 
     let mut writer = csv::Writer::from_writer(&mut out);
-    writer.write_record([
+    let mut output_headers = vec![
         "date",
         "reference",
         "document_type",
@@ -167,7 +172,17 @@ pub(super) fn extraer_movimientos(
         "itf_key",
         "consolidate_itf",
         "running_balance",
-    ])?;
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect::<Vec<_>>();
+    if include_invalid_dates {
+        for (_, suffix) in super::SOURCE_COORDINATE_FIELDS {
+            output_headers.push(format!("source_{suffix}_column"));
+            output_headers.push(format!("source_{suffix}_row"));
+        }
+    }
+    writer.write_record(output_headers)?;
 
     let mut invalid_date_rows = 0i64;
     for excel_row in first_data_row..=workbook.last_row() {
@@ -177,16 +192,23 @@ pub(super) fn extraer_movimientos(
                 .unwrap_or("")
                 .trim(),
         );
-        if normalize_date(&raw_date).is_none() {
+        let invalid_date = normalize_date(&raw_date).is_none();
+        if invalid_date {
             invalid_date_rows += 1;
             if invalid_date_rows > max_invalid_date_rows {
                 break;
             }
-            continue;
+            if !include_invalid_dates
+                || !has_movement_data(&rules, excel_row, &workbook, &conditions, &raw_date)?
+            {
+                continue;
+            }
+        } else {
+            invalid_date_rows = 0;
         }
-        invalid_date_rows = 0;
 
         let mut values = BTreeMap::<&str, String>::new();
+        let mut source_columns = BTreeMap::<&str, String>::new();
         let mut itf_key = String::new();
         let mut consolidate = false;
         for (index, rule) in rules.iter().enumerate() {
@@ -220,33 +242,60 @@ pub(super) fn extraer_movimientos(
                 consolidate = true;
                 itf_key = key;
             }
+            source_columns.insert(rule.field, value_column.unwrap_or_default());
             values.insert(rule.field, value.trim().to_owned());
         }
 
         let date = values.get("date").map(String::as_str).unwrap_or("");
-        writer.write_record([
-            date,
-            values.get("reference").map(String::as_str).unwrap_or(""),
-            values
-                .get("document_type")
-                .map(String::as_str)
-                .unwrap_or(""),
-            values
-                .get("document_number")
-                .map(String::as_str)
-                .unwrap_or(""),
-            values.get("charge").map(String::as_str).unwrap_or(""),
-            values.get("credit").map(String::as_str).unwrap_or(""),
-            &itf_key,
-            if consolidate { "S" } else { "" },
-            values
-                .get("running_balance")
-                .map(String::as_str)
-                .unwrap_or(""),
-        ])?;
+        let mut output = vec![
+            date.to_owned(),
+            values.get("reference").cloned().unwrap_or_default(),
+            values.get("document_type").cloned().unwrap_or_default(),
+            values.get("document_number").cloned().unwrap_or_default(),
+            values.get("charge").cloned().unwrap_or_default(),
+            values.get("credit").cloned().unwrap_or_default(),
+            itf_key,
+            if consolidate { "S" } else { "" }.to_owned(),
+            values.get("running_balance").cloned().unwrap_or_default(),
+        ];
+        if include_invalid_dates {
+            for (field, _) in super::SOURCE_COORDINATE_FIELDS {
+                let column = source_columns
+                    .get(field)
+                    .map(String::as_str)
+                    .filter(|column| !column.is_empty())
+                    .unwrap_or("");
+                output.push(column.to_owned());
+                output.push(if column.is_empty() {
+                    String::new()
+                } else {
+                    excel_row.to_string()
+                });
+            }
+        }
+        writer.write_record(output)?;
     }
     writer.flush()?;
     Ok(())
+}
+
+fn has_movement_data(
+    rules: &[FieldRule],
+    excel_row: usize,
+    workbook: &Worksheet,
+    conditions: &BTreeMap<String, Vec<ConditionRule>>,
+    raw_date: &str,
+) -> Result<bool> {
+    if !raw_date.trim().is_empty() {
+        return Ok(true);
+    }
+    for rule in rules.iter().filter(|rule| rule.field != "date") {
+        let (value, _, _) = resolve_value(rule, excel_row, workbook, conditions, false)?;
+        if !value.trim().is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn load_conditions(
@@ -374,8 +423,7 @@ fn resolve_value(
         return Ok((String::new(), Some(rule.column.clone()), None));
     }
 
-    let mut value = default_value(rule, excel_row, workbook, &raw)?;
-    let mut value_column = Some(rule.column.clone());
+    let (mut value, mut value_column) = default_value(rule, excel_row, workbook, &raw)?;
     let mut consolidate_key = None;
     if let Some(rules) = conditions.get(&rule.sequence) {
         for condition in rules {
@@ -427,10 +475,10 @@ fn default_value(
     excel_row: usize,
     workbook: &Worksheet,
     original: &str,
-) -> Result<String> {
+) -> Result<(String, Option<String>)> {
     let default = rule.default.trim();
     if !default.contains('|') {
-        return Ok(default.to_owned());
+        return Ok((default.to_owned(), None));
     }
     let parts = default.chars().collect::<Vec<_>>();
     if parts.len() < 9 || parts[1] != '|' || parts[5] != '|' {
@@ -446,7 +494,7 @@ fn default_value(
         original.chars().count()
     };
     let source = workbook.cell(excel_row, column_index).unwrap_or("");
-    legacy_slice(source, start, end)
+    Ok((legacy_slice(source, start, end)?, Some(column)))
 }
 
 fn parse_fixed_position(value: &[char]) -> Option<usize> {

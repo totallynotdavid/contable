@@ -24,6 +24,50 @@ const SOURCE_HEADERS: [&str; 6] = [
     "credit",
 ];
 const ISSUE_HEADERS: [&str; 4] = ["code", "source_column", "source_row", "description"];
+const SOURCE_COORDINATE_FIELDS: [(&str, &str); 6] = [
+    ("date", "date"),
+    ("document_type", "document_type"),
+    ("document_number", "document_number"),
+    ("charge", "charge"),
+    ("credit", "credit"),
+    ("running_balance", "running_balance"),
+];
+
+type SourceCoordinateColumns = BTreeMap<&'static str, (usize, usize)>;
+
+fn source_coordinate_columns(headers: &csv::StringRecord) -> SourceCoordinateColumns {
+    SOURCE_COORDINATE_FIELDS
+        .iter()
+        .filter_map(|(field, suffix)| {
+            let column = headers
+                .iter()
+                .position(|name| name == format!("source_{suffix}_column"))?;
+            let row = headers
+                .iter()
+                .position(|name| name == format!("source_{suffix}_row"))?;
+            Some((*field, (column, row)))
+        })
+        .collect()
+}
+
+fn source_coordinate(
+    columns: &SourceCoordinateColumns,
+    record: &csv::StringRecord,
+    field: &str,
+    fallback_column: &str,
+    fallback_row: &str,
+) -> (String, String) {
+    let Some((column_index, row_index)) = columns.get(field) else {
+        return (fallback_column.to_owned(), fallback_row.to_owned());
+    };
+    let column = record.get(*column_index).unwrap_or("").trim();
+    let row = record.get(*row_index).unwrap_or("").trim();
+    if column.is_empty() || row.is_empty() {
+        (fallback_column.to_owned(), fallback_row.to_owned())
+    } else {
+        (column.to_owned(), row.to_owned())
+    }
+}
 const COLUMN_MAP_HEADERS: [&str; 2] = ["field", "source_column"];
 const COLUMN_MAP_SLICE_HEADERS: [&str; 4] =
     ["field", "source_column", "start_position", "end_position"];
@@ -253,29 +297,102 @@ pub fn validar(
     consolidate_itf: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    validar_desde_lector(
+        bank_accounts_path,
+        document_types_path,
+        bank,
+        source_account_number,
+        std::fs::File::open(source_path)?,
+        None,
+        column_map_path,
+        consolidate_itf,
+        out,
+    )
+}
+
+pub fn validar_workbook(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    bank: &str,
+    workbook_path: &Path,
+    format_path: &Path,
+    conditions_path: &Path,
+    format: &str,
+    max_invalid_date_rows: Option<usize>,
+    table_general_path: Option<&Path>,
+    selected_sheet: Option<&str>,
+    consolidate_itf: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let parameters = read_template_parameters(workbook_path, format_path, format, selected_sheet)?;
+    let mut source_csv = Vec::new();
+    extraer_movimientos_for_validation(
+        workbook_path,
+        format_path,
+        conditions_path,
+        format,
+        max_invalid_date_rows,
+        table_general_path,
+        selected_sheet,
+        &mut source_csv,
+    )?;
+    let account_source_cell = (!parameters.source_account_column.is_empty()
+        && !parameters.source_account_row.is_empty())
+    .then_some((
+        parameters.source_account_column.as_str(),
+        parameters.source_account_row.as_str(),
+    ));
+    validar_desde_lector(
+        bank_accounts_path,
+        document_types_path,
+        bank,
+        &parameters.source_account_number,
+        Cursor::new(source_csv),
+        account_source_cell,
+        None,
+        consolidate_itf,
+        out,
+    )
+}
+
+fn validar_desde_lector(
+    bank_accounts_path: &Path,
+    document_types_path: &Path,
+    bank: &str,
+    source_account_number: &str,
+    source: impl Read,
+    account_source_cell: Option<(&str, &str)>,
+    column_map_path: Option<&Path>,
+    consolidate_itf: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let accounts = cuentas_bancos::load_report_accounts(bank_accounts_path)?;
     let account = accounts
         .iter()
         .find(|account| account.code == bank)
         .ok_or_else(|| format!("unknown bank account {bank}"))?;
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
-    let mut reader = csv::Reader::from_path(source_path)?;
+    let mut reader = csv::Reader::from_reader(source);
     let headers = reader.headers()?.clone();
     let columns = resolve_source_columns(&headers, column_map_path)?;
+    let source_coordinates = source_coordinate_columns(&headers);
     let mut issues = Vec::new();
 
     if account.account_number.trim().is_empty()
         || source_account_number.trim().is_empty()
         || account.account_number.trim() != source_account_number.trim()
     {
+        let fallback_cell = ("source_account_number".to_owned(), "1".to_owned());
+        let account_cell = account_source_cell
+            .map(|(column, row)| (column.to_owned(), row.to_owned()))
+            .unwrap_or(fallback_cell);
         issues.push(ValidationIssue {
             code: "V002",
-            column: "source_account_number".to_owned(),
-            row: "1".to_owned(),
+            column: account_cell.0,
+            row: account_cell.1,
             description: format!(
-                "source account number '{}' must match bank account {} number '{}'",
+                "El numero de cuenta a cargar ('{}') debe de ser igual al numero de cuenta de la cuenta de banco ('{}')",
                 source_account_number.trim(),
-                bank,
                 account.account_number.trim()
             ),
         });
@@ -299,39 +416,53 @@ pub fn validar(
 
         let date = columns.date.value(&record);
         if !valid_date(&date) {
+            let (column, source_row) = source_coordinate(
+                &source_coordinates,
+                &record,
+                "date",
+                &columns.date.name,
+                &row.to_string(),
+            );
             issues.push(ValidationIssue {
                 code: "V003",
-                column: columns.date.name.clone(),
-                row: row.to_string(),
-                description: format!("movement date '{date}' is invalid"),
+                column,
+                row: source_row,
+                description: format!(
+                    "La fecha a cargar ('{date}') no corresponde a formato de fecha"
+                ),
             });
         }
 
         let document_type = columns.document_type.value(&record);
+        let (document_type_column, document_type_row) = source_coordinate(
+            &source_coordinates,
+            &record,
+            "document_type",
+            &columns.document_type.name,
+            &row.to_string(),
+        );
         if document_type.is_empty() {
             issues.push(ValidationIssue {
                 code: "V004",
-                column: columns.document_type.name.clone(),
-                row: row.to_string(),
-                description: "document type is required".into(),
+                column: document_type_column.clone(),
+                row: document_type_row.clone(),
+                description: "El tipo de documento es OBLIGATORIO".into(),
             });
         }
         let side = document_sides.get(&document_type);
         if side.is_none() {
             issues.push(ValidationIssue {
                 code: "V005",
-                column: columns.document_type.name.clone(),
-                row: row.to_string(),
-                description: format!(
-                    "document type '{document_type}' is not registered in Table 15"
-                ),
+                column: document_type_column.clone(),
+                row: document_type_row.clone(),
+                description: format!("El tipo de documento a cargar ('{document_type}') no se encuentra registrado en la tabla general 15 del CONCAR"),
             });
         } else if !tipos_documento::BANK_RECONCILIATION_DOCUMENTS.contains(&document_type.as_str())
         {
             issues.push(ValidationIssue {
                 code: "V007",
-                column: columns.document_type.name.clone(),
-                row: row.to_string(),
+                column: document_type_column.clone(),
+                row: document_type_row.clone(),
                 description: format!(
                     "document type '{document_type}' is not supported by bank reconciliation"
                 ),
@@ -342,9 +473,10 @@ pub fn validar(
         if document_type == "CH" && document_number.is_empty() {
             issues.push(ValidationIssue {
                 code: "V006",
-                column: columns.document_number.name.clone(),
-                row: row.to_string(),
-                description: "document number is required for cheque type CH".into(),
+                column: document_type_column,
+                row: document_type_row,
+                description: "El número de documento es OBLIGATORIO para el tipo de documento CH"
+                    .into(),
             });
         }
 
@@ -611,11 +743,10 @@ fn resolve_source_columns(
             )
             .into());
         }
-        if headers
-            .iter()
-            .skip(SOURCE_HEADERS.len())
-            .any(|header| !matches!(header, "itf_key" | "consolidate_itf" | "running_balance"))
-        {
+        if headers.iter().skip(SOURCE_HEADERS.len()).any(|header| {
+            !matches!(header, "itf_key" | "consolidate_itf" | "running_balance")
+                && !is_source_coordinate_header(header)
+        }) {
             return Err("bank import CSV has an unsupported column".into());
         }
         for name in SOURCE_HEADERS {
@@ -692,6 +823,12 @@ fn resolve_source_columns(
         itf_key: resolve("itf_key")?,
         consolidate_itf: resolve("consolidate_itf")?,
         running_balance: resolve("running_balance")?,
+    })
+}
+
+fn is_source_coordinate_header(header: &str) -> bool {
+    SOURCE_COORDINATE_FIELDS.iter().any(|(_, suffix)| {
+        header == format!("source_{suffix}_column") || header == format!("source_{suffix}_row")
     })
 }
 
@@ -979,6 +1116,8 @@ pub fn extraer_parametros(
 struct TemplateParameters {
     source_account_number: String,
     opening_balance: String,
+    source_account_column: String,
+    source_account_row: String,
 }
 
 fn read_template_parameters(
@@ -1006,6 +1145,8 @@ fn read_template_parameters(
     let end_position = column(&format_headers, "FC_CPOSFIN")?;
     let mut account_number = String::new();
     let mut opening_balance = String::new();
+    let mut source_account_column = String::new();
+    let mut source_account_row = String::new();
     let mut matching_rows = 0usize;
 
     for (index, record) in format_reader.records().enumerate() {
@@ -1030,10 +1171,14 @@ fn read_template_parameters(
 
         if sequence == "01" && start == 0 && end == 0 {
             account_number = legacy_number_parts(&value).1.trim().to_owned();
+            source_account_column = excel_column.to_owned();
+            source_account_row = excel_row.to_string();
         } else if sequence == "02" {
             opening_balance = legacy_slice(&value, start, end)?;
         } else {
             account_number = legacy_slice(&value, start, end)?;
+            source_account_column = excel_column.to_owned();
+            source_account_row = excel_row.to_string();
         }
     }
 
@@ -1043,6 +1188,8 @@ fn read_template_parameters(
     Ok(TemplateParameters {
         source_account_number: account_number,
         opening_balance,
+        source_account_column,
+        source_account_row,
     })
 }
 
@@ -1239,6 +1386,30 @@ pub fn extraer_movimientos(
         max_invalid_date_rows,
         table_general_path,
         selected_sheet,
+        false,
+        out,
+    )
+}
+
+fn extraer_movimientos_for_validation(
+    source_path: &Path,
+    format_path: &Path,
+    conditions_path: &Path,
+    format: &str,
+    max_invalid_date_rows: Option<usize>,
+    table_general_path: Option<&Path>,
+    selected_sheet: Option<&str>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    modelo::extraer_movimientos(
+        source_path,
+        format_path,
+        conditions_path,
+        format,
+        max_invalid_date_rows,
+        table_general_path,
+        selected_sheet,
+        true,
         out,
     )
 }

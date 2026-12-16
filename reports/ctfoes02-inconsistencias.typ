@@ -15,9 +15,9 @@
 #set text(size: 8pt)
 #align(center)[#text(size: 14pt, weight: "bold")[Inconsistencias de carga de estado de cuenta · CTFOES02]]
 #v(4pt)
-#text(size: 7pt)[Validación de CSV normalizado. Las filas identifican nombres de columnas y números de fila del archivo de origen.]
+#text(size: 7pt)[La validación de libro conserva las columnas y filas de las celdas CTFESC. La validación de CSV identifica columnas y registros del archivo normalizado.]
 #v(3pt)
-#text(size: 7pt, weight: "bold")[Aviso: el mapeo nativo de Excel/CTFESC y la paridad completa con el reporte SQL siguen pendientes.]
+#text(size: 7pt, weight: "bold")[Aviso: la paridad de cálculos, presentación y persistencia SQL con CONCAR no está verificada.]
 #v(6pt)
 #if issues.len() == 0 {
   align(center)[No se encontraron inconsistencias de importación.]
