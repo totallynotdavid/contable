@@ -684,6 +684,23 @@ fn validate_types(table: &AnnexTable, types: &Types) -> Result<(), Box<dyn Error
     Ok(())
 }
 
+pub(crate) fn plantilla_importacion_csv(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(HEADERS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub(crate) fn validar_importacion_csv(
+    data: &[u8],
+    types_data: &[u8],
+) -> Result<usize, Box<dyn Error>> {
+    let types = parse_types(types_data)?;
+    let table = parse(data)?;
+    validate_types(&table, &types)?;
+    Ok(table.records.len())
+}
+
 fn write(table: AnnexTable, out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     let headers: Vec<_> = HEADERS

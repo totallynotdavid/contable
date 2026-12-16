@@ -29,7 +29,7 @@ pub fn cargar(
     let source_data = fs::read(source)?;
     let current_data = fs::read(current)?;
     let merged = merge_data(&source_data, &current_data)?;
-    write_new_directory(output_dir, &merged.data)?;
+    write_csv_output_directory(output_dir, &merged.data)?;
 
     writeln!(out, "annexes_added,already_present")?;
     writeln!(out, "{},{}", merged.added, merged.already_present)?;
@@ -283,13 +283,26 @@ fn annex_key(
     Ok((kind, code))
 }
 
-fn write_new_directory(output_dir: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
+pub(crate) fn write_csv_output_directory(
+    output_dir: &Path,
+    data: &[u8],
+) -> Result<(), Box<dyn Error>> {
+    match fs::symlink_metadata(output_dir) {
+        Ok(_) => {
+            return Err(format!("output directory {} already exists", output_dir.display()).into());
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
     let parent = parent_directory(output_dir);
+    if !parent.is_dir() {
+        return Err(format!("output parent {} is not a directory", parent.display()).into());
+    }
     let dir_name = output_dir
         .file_name()
         .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?
         .to_string_lossy();
-    let staging = parent.join(format!(".{dir_name}.ctanex07-{}.tmp", std::process::id()));
+    let staging = parent.join(format!(".{dir_name}.contable-{}.tmp", std::process::id()));
     fs::create_dir(&staging)?;
     let result = fs::write(staging.join("ANEXOS.csv"), data);
     if let Err(error) = result {

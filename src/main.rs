@@ -11573,6 +11573,23 @@ fn main() {
             Path::new(&args[5]),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctanex08" && args[2] == "plantilla" {
+        contabilidad::ctanex08::plantilla(io::stdout().lock())
+    } else if args.len() == 6 && args[1] == "ctanex08" && args[2] == "validar" {
+        contabilidad::ctanex08::validar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctanex08" && args[2] == "importar" {
+        contabilidad::ctanex08::importar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 5
         || (args.len() == 7
             && matches!(
@@ -15088,6 +15105,11 @@ fn main() {
         eprintln!("       contable ctcuar06 importar PLANILLA.DBF GENERAL_TABLES.csv");
         eprintln!(
             "       contable ctanex07 cargar SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
+        );
+        eprintln!("       contable ctanex08 plantilla");
+        eprintln!("       contable ctanex08 validar SOURCE.csv CURRENT.csv ANNEX_TYPES.csv");
+        eprintln!(
+            "       contable ctanex08 importar SOURCE.csv CURRENT.csv ANNEX_TYPES.csv OUTPUT_DIR"
         );
         eprintln!("       contable ctanex01 prestadores listar|modificar ...");
         eprintln!("       contable ctanex01 personas listar ANNEXES.csv");
