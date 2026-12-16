@@ -2712,6 +2712,25 @@ fn emitir_ctdiar04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctdiar05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 12 {
+        return Err(CTDIAR05_USAGE.into());
+    }
+    contabilidad::ctdiar05::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctdiar06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctdiar06::emitir(
         Path::new(&args[2]),
@@ -8001,6 +8020,7 @@ const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START
 const CTMAYO07_USAGE: &str = "contable ctmayo07 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTMAYO08_USAGE: &str = "contable ctmayo08 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTMAYO06_USAGE: &str = "contable ctmayo06 JOURNAL ACCOUNTS MN|US YYYY-MM ACCOUNT_START ACCOUNT_END S|N standard|6.1 1|2";
+const CTDIAR05_USAGE: &str = "contable ctdiar05 JOURNAL ACCOUNTS SUBJOURNALS MN|US YYYY-MM SUBJOURNAL_START SUBJOURNAL_END 2|3|12 standard|5.1 S|N";
 const CTMAYO43_USAGE: &str = "contable ctmayo43 JOURNAL ACCOUNTS STATES|- MN|US YYYY-MM_START YYYY-MM_END principal|movimientos S|N [--fields CONFIG.csv|-] [--cost-centers CSV|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTMAYO44_USAGE: &str = "contable ctmayo44 disponibles | plantilla | listar CONFIG.csv|- | agregar|quitar CONFIG.csv|- FIELD | mover CONFIG.csv|- FIELD POSITION";
 const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
@@ -14006,6 +14026,8 @@ fn main() {
         emitir_ctdiar03(&args)
     } else if args.len() == 11 && args[1] == "ctdiar04" {
         emitir_ctdiar04(&args)
+    } else if args.len() >= 3 && args[1] == "ctdiar05" {
+        emitir_ctdiar05(&args)
     } else if args.len() == 14 && args[1] == "ctlibr51" {
         emitir_ctlibr51(&args)
     } else if args.len() == 10 && args[1] == "ctlibr52" {
@@ -15233,6 +15255,7 @@ fn main() {
         eprintln!(
             "       contable ctdiar04 JOURNAL ACCOUNTS SUBJOURNALS MN|US START END 2|3|8 S|N YYYY-MM-DD|-"
         );
+        eprintln!("       {CTDIAR05_USAGE}");
         eprintln!(
             "       contable ctlibr51 JOURNAL ACCOUNTS SUBJOURNALS STATES|- MN|US START END principal|movimientos S|N S|N S|N YYYY-MM-DD|-"
         );
