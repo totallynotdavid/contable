@@ -5792,6 +5792,26 @@ remain available under `legacy_cao_*`. The identity fields drive CTPDB01
 checks. Voucher details carry annex codes and validate them when the annex
 catalog is supplied; deletion does not scan every historical journal.
 
+Create a person annex with CTANEX03 from a one-row entry CSV:
+
+```csv
+type,code,name,reference,ruc,person_type,paternal_surname,maternal_surname,given_names,identity_document_type,identity_document_number,national_foreign_type_code
+C,20100000001,María Pérez Rojas,-,20100000001,N,Pérez,Rojas,María,1,12345678,N
+```
+
+```sh
+contable ctanex03 agregar annexes.csv annex-types.csv person-annex.csv \
+  > annexes-new.csv
+```
+
+The command checks the Table 07 type, duplicate annex key, RUC, and person
+fields, then writes the new active annex with its person profile. Person type
+is `N`, `J`, or `D`; the national/foreign type code is `N` or `E`. Identity
+document types are `0`, `1`, `2`, `3`, `4`, `6`, `7`, or `A`. Type `D` sets
+`tax_residency_status=non_domiciled`; other types leave it unknown. Currency
+starts empty. The RUC must be present, but checksum validation parity is
+unverified. Creation date, time, and user metadata are not stored.
+
 List or maintain the contact fields available in CAO:
 
 ```sh

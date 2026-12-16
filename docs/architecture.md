@@ -1294,6 +1294,10 @@ department, country, and postal code. The manual describes additional provider
 fields that are absent from the supplied CAO schema. Voucher details carry
 annex codes and validate them against the catalog when supplied; deletion does
 not scan every historical journal.
+[ctanex03.rs](../src/contabilidad/ctanex03.rs) creates a new annex and its
+person profile in one native CSV row from a single-entry CSV. The source's
+person-type choices and identity-document codes are supported; creation audit
+metadata and exact RUC validation parity remain unverified.
 [ctanex07.rs](../src/contabilidad/ctanex07.rs) merges a normalized source
 annex CSV into the current native annex CSV by `(type, code)`. Existing
 destination rows win; only missing keys are appended to a new output directory.
