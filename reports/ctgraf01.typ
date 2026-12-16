@@ -56,7 +56,20 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. Barra, línea, área, paso y XY 2D tienen vistas estáticas. La línea superpone las series seleccionadas en una cuadrícula común, con etiquetas para hasta doce periodos y cinco niveles de importe; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan prismas y las líneas, áreas, escalones y combinaciones 3D usan una proyección oblicua estática. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
+#text(size: 7pt, fill: red)[
+  Paridad parcial: los importes usan débitos positivos y créditos negativos.
+  Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra
+  movimientos del periodo. La barra 2D dibuja valores positivos y negativos
+  desde cero, con colores separados y una tabla por periodo. El gráfico
+  circular distribuye cada periodo por valor absoluto y conserva el signo en
+  la leyenda. La línea superpone las series seleccionadas en una cuadrícula
+  común, con etiquetas para hasta doce periodos y cinco niveles de importe;
+  combinación muestra las vistas de línea y barra. XY 2D muestra puntos por
+  período e importe con su tabla. Las barras 3D usan prismas y las líneas,
+  áreas, escalones y combinaciones 3D usan una proyección oblicua estática. La
+  simulación interactiva no está implementada. La fórmula, el tratamiento de
+  apertura, los signos y la presentación deben compararse con CONCAR.
+]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
@@ -117,6 +130,50 @@
         }
       }
     ]
+  }
+}
+#let bar-chart(rows) = {
+  if rows.len() == 0 {
+    text[Sin valores en este periodo.]
+  } else {
+    let values = rows.map(row => float(row.at(17)))
+    let maximum = calc.max(..values.map(value => calc.abs(value)))
+    if maximum == 0.0 {
+      text[Sin valores en este periodo.]
+    } else {
+      let pitch = 90% / rows.len()
+      let bar-width = calc.min(10%, pitch * 0.66)
+      align(center)[
+        #text(size: 6pt)[
+          #text(fill: rgb("#b93838"))[■] Positivo
+          #h(8pt)
+          #text(fill: rgb("#24617a"))[■] Negativo
+        ]
+      ]
+      v(2pt)
+      box(width: 100%, height: 6cm)[
+        #line(start: (4%, 50%), end: (97%, 50%), stroke: 0.8pt + gray)
+        #for (index, row) in rows.enumerate() {
+          let amount = float(row.at(17))
+          if amount != 0.0 {
+            let center = 5% + index * pitch + pitch / 2
+            let left = center - bar-width / 2
+            let right = center + bar-width / 2
+            let height = calc.abs(amount) / maximum * 40%
+            let top = if amount > 0.0 { 50% - height } else { 50% }
+            let bottom = if amount > 0.0 { 50% } else { 50% + height }
+            polygon(
+              fill: if amount > 0.0 { rgb("#b93838") } else { rgb("#24617a") },
+              stroke: white,
+              (left, top),
+              (right, top),
+              (right, bottom),
+              (left, bottom),
+            )
+          }
+        }
+      ]
+    }
   }
 }
 #let chart-points(rows, maximum) = {
@@ -614,6 +671,16 @@
     let selected = point-rows.filter(row => row.at(14) == item.at(14))
     if criteria.at(8) == "bar-3d" {
       oblique-bars(selected)
+      table(
+        columns: (1.1fr, 0.9fr),
+        align: (left, right),
+        stroke: none,
+        inset: (x: 3pt, y: 2.5pt),
+        table.header([#criteria.at(11)], [#criteria.at(12)]),
+        ..selected.map(row => (row.at(13), row.at(17))).flatten(),
+      )
+    } else if criteria.at(8) == "bar-2d" or criteria.at(8) == "bar" {
+      bar-chart(selected)
       table(
         columns: (1.1fr, 0.9fr),
         align: (left, right),

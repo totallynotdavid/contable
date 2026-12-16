@@ -539,19 +539,21 @@ period movements for function or nature. `thousands` scales displayed values.
 The chart selector accepts the recovered `bar-3d`, `bar-2d`, `line-3d`,
 `line-2d`, `area-3d`, `area-2d`, `step-3d`, `step-2d`, `combination-3d`,
 `combination-2d`, `pie-2d`, and `xy-2d` choices. The `line`, `bar`, and `pie`
-values remain aliases. The Typst workpaper renders static sparkline, relative
-bar, oblique 3D bar, and circular views for line, bar, and pie selections. The
-line view overlays selected series on a shared period/value grid, with a zero
-baseline, up to twelve period labels, five amount ticks, and a value table for
-each series. The 2D combination view shows the sparkline and relative bars.
-`area-2d` draws a filled area and `step-2d` draws horizontal and vertical steps.
-`xy-2d` draws period/value points. These 2D area, step, XY, and bar views render
-each series separately. The 3D line, area, step, and combination views use a
-static oblique projection with one depth lane per series; combination 3D draws
-columns with line overlays. The circular view uses absolute values for slice
-proportions and keeps the signed amount in its legend. Interactive simulation
-is unavailable. Account signs, opening treatment, period formulas, and visual
-parity remain unverified against populated CONCAR output.
+values remain aliases. The Typst workpaper renders static line, bar, area, step,
+XY, combination, and circular views. The 2D bar view draws one zero-baseline
+plot per series, with positive and negative bars in separate colors. Its table
+retains each period and amount. The line view overlays selected series on a
+shared period/value grid, with a zero baseline, up to twelve period labels,
+five amount ticks, and a value table for each series. The 2D combination view
+shows the sparkline and relative bars. `area-2d` draws a filled area and
+`step-2d` draws horizontal and vertical steps. `xy-2d` draws period/value
+points. These 2D area, step, XY, and bar views render each series separately.
+The 3D views use a static oblique projection with one depth lane per series;
+combination 3D draws columns with line overlays. The circular view uses
+absolute values for slice proportions and keeps the signed amount in its
+legend. Interactive simulation is unavailable. Account signs, opening
+treatment, period formulas, and visual parity remain unverified against
+populated CONCAR output.
 
 Prepare the year-to-month area income-and-expense workpaper:
 
