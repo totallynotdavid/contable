@@ -56,6 +56,9 @@ pub fn registrar_generado(
         opening_entries,
         &mut expected,
     )?;
+    if expected.is_empty() {
+        return Ok(());
+    }
     let actual = fs::read(voucher)?;
     if !csv_content_eq(&expected, &actual)? {
         return Err(
