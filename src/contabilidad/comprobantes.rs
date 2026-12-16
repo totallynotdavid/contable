@@ -32,20 +32,14 @@ pub(crate) use cuentas::{
     validate_account_types_with_cost_centers, validate_manual_entries,
     validate_payment_method_value,
 };
+use estado::EstadoComprobante;
 pub use estado::{finalizar, reabrir};
 pub(crate) use estado::{finalizar_desde_datos, validar_comprobante_finalizado, voucher_hash};
 pub(crate) use metadata::append_csv_columns;
 use metadata::{
-    VoucherMetadata, prepare_detail_conversion_schema,
-    require_detail_conversion_metadata_for_modify, split_voucher_metadata,
+    prepare_detail_conversion_schema, require_detail_conversion_metadata_for_modify,
+    split_voucher_metadata,
 };
-
-#[derive(Clone)]
-struct EstadoComprobante {
-    date: String,
-    status: String,
-    hash: String,
-}
 
 pub(crate) const AUTOMATIC_ORIGIN_COLUMN: &str = "automatic_origin";
 pub(crate) const FIXED_DESTINATION_ORIGIN: &str = "fixed_destination";
@@ -399,7 +393,7 @@ fn registrar_internal(
         },
     )?;
     let (updated_states, subjournal, voucher_number) =
-        agregar_estado_pendiente(&state_data, &voucher_data, &metadata)?;
+        estado::agregar_estado_pendiente(&state_data, &voucher_data, &metadata)?;
     let mut inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
         .into_iter()
         .chain(cost_centers)
@@ -472,7 +466,7 @@ pub fn registrar_automatico(
         },
     )?;
     let (updated_states, subjournal, voucher_number) =
-        agregar_estado_pendiente(&state_data, &numbered_voucher, &metadata)?;
+        estado::agregar_estado_pendiente(&state_data, &numbered_voucher, &metadata)?;
     let mut inputs: Vec<_> = [
         periods,
         states,
@@ -516,165 +510,6 @@ fn write_registration_outputs(
     writer.write_record([subjournal, voucher])?;
     writer.flush()?;
     Ok(())
-}
-
-fn agregar_estado_pendiente(
-    state_data: &[u8],
-    voucher_data: &[u8],
-    metadata: &VoucherMetadata,
-) -> Result<(Vec<u8>, String, String), Box<dyn Error>> {
-    let mut state_reader = csv::Reader::from_reader(state_data);
-    let mut state_headers = state_reader.headers()?.clone();
-    let state_date = column(&state_headers, "date")?;
-    let state_subjournal = column(&state_headers, "subjournal")?;
-    let state_voucher = column(&state_headers, "voucher")?;
-    let state_status = column(&state_headers, "status")?;
-    let state_hash = column(&state_headers, "finalized_hash")?;
-    let mut state_description = state_headers
-        .iter()
-        .position(|header| header == "description");
-    let mut state_conversion = state_headers
-        .iter()
-        .position(|header| header == "conversion");
-    if metadata.description.is_some() && state_description.is_none() {
-        state_headers.push_field("description");
-        state_description = Some(state_headers.len() - 1);
-    }
-    if (metadata.conversion.is_some() || metadata.conversion_type.is_some())
-        && state_conversion.is_none()
-    {
-        state_headers.push_field("conversion");
-        state_conversion = Some(state_headers.len() - 1);
-    }
-    let mut state_conversion_type = state_headers
-        .iter()
-        .position(|header| header == "conversion_type");
-    let mut state_exchange_rate = state_headers
-        .iter()
-        .position(|header| header == "exchange_rate");
-    let mut state_exchange_date = state_headers
-        .iter()
-        .position(|header| header == "exchange_date");
-    let mut state_rate_selection = state_headers
-        .iter()
-        .position(|header| header == "rate_selection");
-    let mut state_source_currency = state_headers
-        .iter()
-        .position(|header| header == "source_currency");
-    if metadata.conversion_type.is_some() {
-        for (column, name) in [
-            (&mut state_conversion_type, "conversion_type"),
-            (&mut state_exchange_rate, "exchange_rate"),
-            (&mut state_exchange_date, "exchange_date"),
-            (&mut state_rate_selection, "rate_selection"),
-        ] {
-            if column.is_none() {
-                state_headers.push_field(name);
-                *column = Some(state_headers.len() - 1);
-            }
-        }
-    }
-    if metadata.source_currency.is_some() && state_source_currency.is_none() {
-        state_headers.push_field("source_currency");
-        state_source_currency = Some(state_headers.len() - 1);
-    }
-    let mut keys = HashSet::new();
-    let mut state_rows = Vec::new();
-    for row in state_reader.records() {
-        let mut row = row?;
-        let key = (
-            row[state_subjournal].to_owned(),
-            row[state_voucher].to_owned(),
-        );
-        let state = &row[state_status];
-        let finalized_hash = &row[state_hash];
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !valid_date(&row[state_date])
-            || !matches!(state, "P" | "F")
-            || (state == "P" && !finalized_hash.is_empty())
-            || (state == "F" && finalized_hash.is_empty())
-        {
-            return Err("invalid voucher status row".into());
-        }
-        if !keys.insert(key) {
-            return Err("duplicate voucher status".into());
-        }
-        while row.len() < state_headers.len() {
-            row.push_field("");
-        }
-        state_rows.push(row);
-    }
-
-    let mut voucher_reader = csv::Reader::from_reader(voucher_data);
-    let voucher_headers = voucher_reader.headers()?.clone();
-    let voucher_date_column = column(&voucher_headers, "date")?;
-    let voucher_subjournal = column(&voucher_headers, "subjournal")?;
-    let voucher_number = column(&voucher_headers, "voucher")?;
-    let mut identity = None;
-    for row in voucher_reader.records() {
-        let row = row?;
-        let current = (
-            row[voucher_date_column].to_owned(),
-            row[voucher_subjournal].to_owned(),
-            row[voucher_number].to_owned(),
-        );
-        if !valid_date(&current.0) || current.1.is_empty() || current.2.is_empty() {
-            return Err("invalid voucher detail".into());
-        }
-        if identity.as_ref().is_some_and(|first| first != &current) {
-            return Err("input must contain one voucher".into());
-        }
-        identity = Some(current);
-    }
-    let (date_value, subjournal_value, voucher_value) = identity.ok_or("voucher has no lines")?;
-    let key = (subjournal_value.clone(), voucher_value.clone());
-    if keys.contains(&key) {
-        return Err("voucher status already exists".into());
-    }
-
-    let mut pending = vec![String::new(); state_headers.len()];
-    pending[state_date] = date_value;
-    pending[state_subjournal] = subjournal_value.clone();
-    pending[state_voucher] = voucher_value.clone();
-    pending[state_status] = "P".to_owned();
-    pending[state_hash] = String::new();
-    if let (Some(index), Some(value)) = (state_description, metadata.description.as_deref()) {
-        pending[index] = value.to_owned();
-    }
-    if let Some(index) = state_conversion {
-        pending[index] = metadata
-            .conversion
-            .as_deref()
-            .unwrap_or(if metadata.conversion_type.is_some() {
-                "S"
-            } else {
-                "N"
-            })
-            .to_owned();
-    }
-    for (column, value) in [
-        (state_conversion_type, metadata.conversion_type.as_deref()),
-        (state_exchange_rate, metadata.exchange_rate.as_deref()),
-        (state_exchange_date, metadata.exchange_date.as_deref()),
-        (state_rate_selection, metadata.rate_selection.as_deref()),
-    ] {
-        if let (Some(column), Some(value)) = (column, value) {
-            pending[column] = value.to_owned();
-        }
-    }
-    if let (Some(column), Some(value)) =
-        (state_source_currency, metadata.source_currency.as_deref())
-    {
-        pending[column] = value.to_owned();
-    }
-    let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(&state_headers)?;
-    for row in state_rows {
-        writer.write_record(&row)?;
-    }
-    writer.write_record(&pending)?;
-    Ok((writer.into_inner()?, subjournal_value, voucher_value))
 }
 
 pub fn agregar_automatico(
