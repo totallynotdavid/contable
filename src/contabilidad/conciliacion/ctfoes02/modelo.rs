@@ -46,6 +46,7 @@ pub(super) fn extraer_movimientos(
     table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
     include_invalid_dates: bool,
+    include_workbook_row: bool,
     mut out: impl Write,
 ) -> Result<()> {
     let workbook = Worksheet::open(source_path, selected_sheet)?;
@@ -176,6 +177,9 @@ pub(super) fn extraer_movimientos(
     .into_iter()
     .map(str::to_owned)
     .collect::<Vec<_>>();
+    if include_workbook_row {
+        output_headers.push("workbook_row".to_owned());
+    }
     if include_invalid_dates {
         for (_, suffix) in super::SOURCE_COORDINATE_FIELDS {
             output_headers.push(format!("source_{suffix}_column"));
@@ -258,6 +262,9 @@ pub(super) fn extraer_movimientos(
             if consolidate { "S" } else { "" }.to_owned(),
             values.get("running_balance").cloned().unwrap_or_default(),
         ];
+        if include_workbook_row {
+            output.push(excel_row.to_string());
+        }
         if include_invalid_dates {
             for (field, _) in super::SOURCE_COORDINATE_FIELDS {
                 let column = source_columns
