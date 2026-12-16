@@ -4880,6 +4880,30 @@ CSV, so the report labels them unavailable. It marks output partial because
 creation metadata and exact legacy print layout remain unverified. See
 [ctfoes042.rs](../src/contabilidad/conciliacion/ctfoes042.rs).
 
+Maintain and list the bank import reference rules:
+
+```sh
+contable ctfoes044 crear > CTFESD.csv
+contable ctfoes044 agregar CTFESD.csv document-types.csv ABC \
+  "NRO OPERACION" 01 C > CTFESD-updated.csv
+contable ctfoes044 modificar CTFESD-updated.csv document-types.csv ABC \
+  "NRO OPERACION" 01 D > CTFESD-configured.csv
+contable ctfoes045 listar CTFESD-configured.csv ABC > bank-references.csv
+```
+
+`ctfoes044` stores a document-type match as CTFESD D-block sequence `03` and
+an optional document-number source column as sequence `04`. The document type
+must exist in Table 15. `-` or `NINGUNO` omits the number-column rule; when
+modifying, that value leaves an existing sequence `04` rule unchanged. The
+commands preserve other CTFESD columns and rows. `ctfoes045` lists sequence
+`03` in correlation order, matching the legacy reference grid. This native
+workflow accepts the reference keyword and column directly, so it does not
+start Excel. The recovered update prompts and workbook-header selection have
+not been compared with populated legacy results, so legacy parity remains
+partial. See
+[ctfoes044.rs](../src/contabilidad/conciliacion/ctfoes044.rs) and
+[ctfoes045.rs](../src/contabilidad/conciliacion/ctfoes045.rs).
+
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
 `itf_key` column must be present and nonempty when a flagged row is
