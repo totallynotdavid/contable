@@ -79,9 +79,9 @@ struct Line {
 
 pub fn emitir_detalle(
     details: &Path,
-    accounts: &Path,
-    annexes: &Path,
-    tables: &Path,
+    accounts: Option<&Path>,
+    annexes: Option<&Path>,
+    tables: Option<&Path>,
     subjournal: &str,
     voucher: &str,
     sequence: &str,
@@ -114,7 +114,10 @@ struct Account {
     tax_rate_type: String,
 }
 
-fn load_accounts(path: &Path) -> Result<BTreeMap<String, Account>, Box<dyn Error>> {
+fn load_accounts(path: Option<&Path>) -> Result<BTreeMap<String, Account>, Box<dyn Error>> {
+    let Some(path) = path else {
+        return Ok(BTreeMap::new());
+    };
     let mut reader = ReaderBuilder::new().from_path(path)?;
     let headers = reader.headers()?.clone();
     let fields = ["PCUENTA", "PDESCRI", "PTASA"]
@@ -148,7 +151,10 @@ fn load_accounts(path: &Path) -> Result<BTreeMap<String, Account>, Box<dyn Error
     Ok(accounts)
 }
 
-fn load_annexes(path: &Path) -> Result<BTreeMap<(String, String), String>, Box<dyn Error>> {
+fn load_annexes(path: Option<&Path>) -> Result<BTreeMap<(String, String), String>, Box<dyn Error>> {
+    let Some(path) = path else {
+        return Ok(BTreeMap::new());
+    };
     let mut reader = ReaderBuilder::new().from_path(path)?;
     let headers = reader.headers()?.clone();
     let fields = ["AVANEXO", "ACODANE", "ADESANE"]
@@ -170,7 +176,10 @@ fn load_annexes(path: &Path) -> Result<BTreeMap<(String, String), String>, Box<d
     Ok(annexes)
 }
 
-fn load_tables(path: &Path) -> Result<BTreeMap<(String, String), String>, Box<dyn Error>> {
+fn load_tables(path: Option<&Path>) -> Result<BTreeMap<(String, String), String>, Box<dyn Error>> {
+    let Some(path) = path else {
+        return Ok(BTreeMap::new());
+    };
     let mut reader = ReaderBuilder::new().from_path(path)?;
     let headers = reader.headers()?.clone();
     let fields = ["TCOD", "TCLAVE", "TDESCRI"]

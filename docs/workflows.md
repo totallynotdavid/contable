@@ -11994,6 +11994,10 @@ contable ctbalc17 detalle CTCOMD.csv CTPLAN.csv CTANEX.csv CTTABL.csv \
 typst compile --input data=ctbalc17.csv reports/ctbalc17.typ ctbalc17.pdf
 ```
 
+Pass `-` for any unavailable label catalog. The selected detail still emits:
+missing account or annex names stay blank, and missing Table 05, S1, or 26
+labels show the raw cost-center, payment-method, or area code.
+
 The CTCOMD SQL projection must include `DSECUE`, `DSUBDIA`, `DCOMPRO`,
 `DCUENTA`, `DVANEXO`, `DCODANE`, `DCENCOS`, `DMEDPAG`, `DDH`, `DUSIMPOR`,
 `DMNIMPOR`, `DTIPDOC`, `DNUMDOC`, `DFECDOC2`, `DFECVEN2`, `DXGLOSA`, `DAREA`,
@@ -12006,6 +12010,9 @@ values.
 The command selects the exact subjournal, voucher, and `DSECUE` sequence. It
 resolves account and annex names, cost-center/payment/area labels, and the
 exchange-rate description through Table 28 or 29 according to `PTASA`. The
+recovered form uses blank account and annex names when those lookups return no
+row. Its general-table label helper falls back to the raw code. The lookup
+catalogs are optional in the CLI; pass `-` when one is unavailable. The
 recovered query has no status or date filter and no ordering. A duplicate
 selected line is rejected because the decompiled screen does not establish
 which duplicate the SQL reader would display. Exact SQL text/date formatting,
