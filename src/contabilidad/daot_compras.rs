@@ -3,7 +3,7 @@ use crate::{
     vouchers::{cents, money},
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     error::Error,
     fs,
     io::Write,
@@ -11,6 +11,30 @@ use std::{
 };
 
 const HEADERS: [&str; 20] = [
+    "record_type",
+    "parity",
+    "year",
+    "mode",
+    "archive_months",
+    "foreign_provider_filter",
+    "currency",
+    "provider",
+    "ruc",
+    "provider_name",
+    "identity_conflict",
+    "purchase_count",
+    "month",
+    "document_type",
+    "document_number",
+    "document_date",
+    "taxable_base",
+    "unaffected_base",
+    "igv",
+    "total_amount",
+];
+const SEARCH_HEADERS: [&str; 22] = [
+    "search_field",
+    "search_value",
     "record_type",
     "parity",
     "year",
@@ -237,6 +261,107 @@ pub fn emitir_con_anexos(
             for detail in details {
                 writer.write_record(detail_row(year, mode, foreign_filter, &summary, detail))?;
             }
+        }
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+pub fn buscar(
+    path: &Path,
+    field: &str,
+    query: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if !matches!(field, "ruc" | "document_number") {
+        return Err("search field must be ruc or document_number".into());
+    }
+    let query = query.trim();
+    if query.is_empty() {
+        return Err("search value must not be empty".into());
+    }
+
+    let mut reader = csv::Reader::from_path(path)?;
+    if !reader.headers()?.iter().eq(HEADERS) {
+        return Err(format!(
+            "DAOT purchase workpaper columns must be {}",
+            HEADERS.join(",")
+        )
+        .into());
+    }
+
+    let mut rows = Vec::<Vec<String>>::new();
+    let mut criteria = None;
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        if record.len() != HEADERS.len() {
+            return Err(
+                format!("workpaper row {} has the wrong number of fields", index + 2).into(),
+            );
+        }
+        let row = record.iter().map(str::to_owned).collect::<Vec<_>>();
+        match row[0].as_str() {
+            "criteria" => {
+                if criteria.replace(row).is_some() {
+                    return Err("DAOT purchase workpaper must have exactly one criteria row".into());
+                }
+            }
+            "supplier_total" | "detail" => {
+                if row[1] != "partial" {
+                    return Err(format!(
+                        "workpaper row {} is missing its partial marker",
+                        index + 2
+                    )
+                    .into());
+                }
+                rows.push(row);
+            }
+            _ => {
+                return Err(
+                    format!("workpaper row {} has an unknown record type", index + 2).into(),
+                );
+            }
+        }
+    }
+    let criteria = criteria.ok_or("DAOT purchase workpaper is missing its criteria row")?;
+    if criteria[1] != "partial" || !matches!(criteria[3].as_str(), "R" | "D") || criteria[4] != "12"
+    {
+        return Err("DAOT purchase criteria row is malformed".into());
+    }
+    if field == "document_number" && criteria[3] != "D" {
+        return Err("document number search requires a detailed DAOT workpaper".into());
+    }
+
+    let mut matched = BTreeSet::<(String, String)>::new();
+    for row in &rows {
+        let is_match = if field == "ruc" {
+            row[0] == "supplier_total" && row[8].trim() == query
+        } else {
+            row[0] == "detail" && row[14].trim() == query
+        };
+        if is_match {
+            matched.insert((row[6].clone(), row[7].clone()));
+        }
+    }
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(SEARCH_HEADERS)?;
+    let mut criteria_result = vec![field.to_owned(), query.to_owned()];
+    criteria_result.extend(criteria);
+    writer.write_record(criteria_result)?;
+    for row in rows {
+        let key = (row[6].clone(), row[7].clone());
+        let include = if field == "ruc" {
+            matched.contains(&key)
+        } else if row[0] == "supplier_total" {
+            matched.contains(&key)
+        } else {
+            row[14].trim() == query && matched.contains(&key)
+        };
+        if include {
+            let mut result = vec![field.to_owned(), query.to_owned()];
+            result.extend(row);
+            writer.write_record(result)?;
         }
     }
     writer.flush()?;

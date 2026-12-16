@@ -2692,6 +2692,21 @@ preserving the stored taxable base, unaffected base, IGV, and total. It does
 not convert US amounts or generate PDTCOMP, COSTOS.TXT, or a PDT 3500 file.
 Treat this as a partial review workpaper, not a DAOT declaration.
 
+Search the generated workpaper by exact RUC or document number:
+
+```sh
+contable daot-compras buscar daot-purchases.csv ruc 20123456789 \
+  > daot-search.csv
+contable daot-compras buscar daot-purchases.csv document_number F001-123 \
+  > daot-search.csv
+```
+
+Document-number search requires detail mode (`D`). RUC search returns the
+matching supplier totals and their details when present. Document-number search
+returns each matching document and its supplier total. The search result adds
+`search_field` and `search_value` columns and is for inspection; pass the
+original workpaper to the Typst report.
+
 Review the supplier annex consistency checks from CTPDT01 (§11.2):
 
 ```sh

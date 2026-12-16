@@ -917,6 +917,9 @@ the workflow requires a status-`V` type-P annex and excludes person type `D`
 (non-domiciled). Without that CSV the workpaper marks the filter unavailable.
 Currency conversion, full DAOT selection, interactive provider correction,
 PDTCOMP, COSTOS.TXT, and PDT 3500 export remain unsupported.
+The same module searches a generated workpaper by exact RUC or document number;
+RUC search includes that supplier's stored details, while document search needs
+detail mode and returns the matching document with its supplier total.
 [ctpdt01.rs](../src/contabilidad/ctpdt01.rs) builds the recovered §11.2 annex
 consistency view from those twelve purchase archives and the current annex CSV.
 It applies the manual's PJSR, PNSN, and PNSDOC checks using complementary
