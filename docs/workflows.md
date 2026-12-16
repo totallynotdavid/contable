@@ -4619,6 +4619,26 @@ bank,statement,item,date,reference,document_type,document_number,amount,situatio
 011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00,P
 ```
 
+List, copy, and remove bank statement import models with CTFOES01:
+
+```sh
+contable ctfoes01 listar CTFOES.csv CTTABL.csv > bank-models.csv
+contable ctfoes01 copiar CTFOES.csv CTFESC.csv CTFESD.csv \
+  M01 M02 "Main bank format copy" user 2026-12-16 copied-model
+contable ctfoes01 eliminar copied-model/CTFOES.csv \
+  copied-model/CTFESC.csv copied-model/CTFESD.csv M02 without-model
+```
+
+`listar` joins each model's `FS_CENTFIN` to Table S3 and sorts by bank code and
+model code. Its CSV includes the bank name, model name, file type, and a
+`parity` column. `copiar` creates a model row with the supplied name, user, and
+date, then copies the source model's `CTFESC` and `CTFESD` rows under the new
+code. `eliminar` removes the selected model and its format and detail rows.
+Copy and delete write all three CSVs into a new output directory. The directory
+must not exist. The supplied date is date-only; SQL's local creation timestamp
+is not reproduced. Model create/modify and SQL-script import are not included.
+See [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs).
+
 Import a bank CSV that has already been normalized to the statement fields:
 
 ```csv
