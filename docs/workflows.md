@@ -5957,6 +5957,30 @@ existing rows remain unchanged. The source and current files must have the same
 columns. The command reads native annex CSVs produced by `anexos importar`; it
 does not read `CANxx.DBF` directly or replace the destination in place.
 
+### Import native annex CSVs with CTANEX08
+
+The SQL menu's CTANEX08 loads annexes from an Excel workbook. The recovered
+form shows template export, validation, and import actions, but its workbook
+columns and SQL update rules are unknown. Use the native CSV format instead:
+
+```sh
+contable ctanex08 plantilla > source-annexes.csv
+contable ctanex08 validar source-annexes.csv current-annexes.csv annex-types.csv
+contable ctanex08 importar source-annexes.csv current-annexes.csv annex-types.csv loaded/
+```
+
+`plantilla` writes the base `type,code,name,reference,ruc,currency,status`
+header. The importer also accepts the recognized person, contact, pension,
+provider, and `legacy_*` columns supported by the native annex format. It
+checks source and current rows against the annex type catalog, rejects
+duplicate keys, and writes `loaded/ANEXOS.csv` with the union of both schemas.
+Current rows win on matching `(type, code)` keys; only missing source keys are
+appended. Both input files remain unchanged. This CSV contract and append rule
+are native behavior; the legacy workbook schema, SQL side effects, and
+populated-result parity remain unverified.
+
+### Maintain native annexes with CTANEX01
+
 Maintain the native annex CSV against the imported type catalog. The legacy
 CTANEX01 command name is available for this maintenance workflow; the shared
 `anexos` command remains available to other workflows:
