@@ -10565,6 +10565,8 @@ voucher in `001`–`012`, then run preview consolidation before generating the
 next sequence. The generator checks that preview before sequences `002`–`012`.
 The guarded generated-registration command repeats the generation checks and
 requires the supplied voucher CSV to match the current generated sequence.
+For an omitted `X` sequence, registration returns without reading the voucher
+path or changing the journal or state files.
 Generic voucher add, modify, and registration commands reject December
 subjournal `99` vouchers. Register generated closing vouchers through this
 guarded command.
