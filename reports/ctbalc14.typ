@@ -62,7 +62,7 @@
 #align(center)[Periodo: #criteria.at(2) · Moneda: #criteria.at(3) · Cuenta: #criteria.at(5) · #criteria.at(6)]
 #align(center)[Anexo: #annex · Documento: #document(criteria)]
 #v(4pt)
-#text(fill: red)[Paridad parcial: se usa la fecha normalizada del diario en lugar de DFECCOM2. El orden SQL y la presentación heredada no se han comparado con resultados poblados.]
+#text(fill: red)[Paridad parcial: se usa dfeccom2 cuando está disponible; si falta, se usa date y su equivalencia con DFECCOM2 no está verificada. El orden SQL y la presentación heredada no se han comparado con resultados poblados.]
 #v(5pt)
 #if movements.len() == 0 {
   align(center)[No hay movimientos para los criterios seleccionados.]

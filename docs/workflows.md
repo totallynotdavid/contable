@@ -12094,10 +12094,13 @@ reference annex. The optional annex and general-table catalogs add labels;
 without them, output keeps raw codes.
 
 The output follows the `sTrp=01/02/03` branches in recovered
-`frmCTBALC14_Load`. The SQL uses `DFECCOM2`; this command uses normalized
-journal `date`. SQL collation, duplicate-key join behavior, the exact legacy
-layout, and comparison against populated results remain unverified. The
-CTBALC16 voucher dialog has a separate command below.
+`frmCTBALC14_Load`. If the journal includes `dfeccom2`, all three routes use
+that exact legacy field for period selection and the displayed voucher date;
+blank values are excluded like SQL NULLs. Without it, the command uses
+normalized journal `date`, whose mapping to `DFECCOM2` remains unverified. SQL
+collation, duplicate-key join behavior, the exact legacy layout, and comparison
+against populated results remain unverified. The CTBALC16 voucher dialog has a
+separate command below.
 
 ## Emit the CTBALC16 voucher detail
 
