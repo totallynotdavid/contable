@@ -3974,13 +3974,14 @@ CSV export:
 contable ctnume01 ultimo-real CTCOMC.csv 2026-03 A1
 ```
 
-The export needs `CFECCOM2`, `CSUBDIA`, and `CCOMPRO` columns. The command
-filters by the date month and subjournal, then reports the greatest voucher
-code. If no row matches, `message` is `No Hay Comprobantes`. Output includes a
-`parity` value of `partial`. The recovered CTNUME01 handler uses these same
-fields and an index grouped by date month, subjournal, and voucher. Exact query
-ordering, voucher-state filtering, SQL table storage, and comparison with a
-populated SQL result remain unverified.
+The export needs `CFECCOM2`, `CSUBDIA`, and `CCOMPRO` columns. When `_deleted`
+is present, deleted DBF rows are excluded. The command filters active rows by
+date month and subjournal, then reports the greatest voucher code. If no row
+matches, `message` is `No Hay Comprobantes`. Output includes a `parity` value
+of `partial`. The recovered CTNUME01 handler uses these same fields and an
+index grouped by date month, subjournal, and voucher. Pending/finalized status,
+exact SQL ordering, SQL table storage, and comparison with a populated SQL
+result remain unverified.
 
 Import the reconciliation categories from Table 16 in the same `CTG` export:
 
