@@ -191,7 +191,7 @@ with D-block movement extraction, then sends those rows through the same Table
 15 validation and native statement importer. It writes statement and movement
 CSV outputs without an intermediate source file.
 Locale-specific number display, the interactive 30-row initial search,
-formula-driven running-balance extraction, and populated legacy-output
+template-specific source-balance extraction, and populated legacy-output
 comparison remain partial; the caller can pass the row-stop count as an option.
 Its `proyectar-sql` command
 emits the 16 CTESTC and 22 CTESTD fields passed to the recovered insert
@@ -201,7 +201,12 @@ when the selected number already exists and requires an explicit option to
 continue after the recovered duplicate-period prompt. Template-specific detail
 transformations, legacy source-balance display, complete physical CTESTC schema,
 runtime field encoding, populated SQL comparison, and exact legacy
-inconsistency report coordinates remain unported.
+inconsistency report coordinates remain unported. The [CTFOES04
+preview](../src/contabilidad/conciliacion/ctfoes04.rs) reuses source validation
+and ITF grouping, filters a selected accounting year, and computes each
+visible balance from opening balance minus charges plus credits. It writes a
+CSV workpaper for the [Typst report](../reports/ctfoes04.typ). The recovered
+print layout and exact legacy row selection remain unverified.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the

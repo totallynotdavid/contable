@@ -4817,7 +4817,29 @@ contains `source_account_number` and `opening_balance`; pass those values to
 `ctfoes02 importar`.
 
 This projects the fixed C block only. It does not apply CTFESD conditions or
-running-balance formulas. Those remain open, and output parity is partial.
+all template-specific source-balance rules. CTFOES04's recovered review
+formula is implemented in the preview command; other source-balance behavior
+and output parity remain open.
+
+Build the CTFOES04 preliminary statement view from the extracted movement CSV:
+
+```sh
+contable ctfoes04 previsualizar bank-accounts.csv document-types.csv \
+  011 001234 1250.00 2025 bank-movements.csv > bank-preview.csv
+typst compile --root . --input data=bank-preview.csv \
+  reports/ctfoes04.typ bank-preview.pdf
+```
+
+The command checks the source account against the selected bank account and
+validates movement types and sides against Table 15. It filters rows to the
+selected four-digit accounting year, keeps source order, places each grouped
+ITF row at its last source row, and groups flagged rows by key and document
+type by default. It calculates the running balance as opening balance minus
+charge plus credit. Use
+`--sin-consolidar-itf` to retain flagged rows individually. The report marks
+legacy selection and presentation parity partial. The preview recomputes the
+balance from the opening balance; it does not use a source `running_balance`
+column. See [ctfoes04.rs](../src/contabilidad/conciliacion/ctfoes04.rs).
 
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
