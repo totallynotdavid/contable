@@ -242,10 +242,20 @@ pub fn importar_sql(
         match table.as_str() {
             "CTFOES" => {
                 for values in rows {
-                    validate_insert_width(&values, models.headers.len(), "CTFOES", line_number)?;
-                    let mut row = record_from_values(values);
-                    normalize_sql_date(&mut row, 6, line_number, "FS_DFECCRE")?;
-                    normalize_sql_date(&mut row, 8, line_number, "FS_DFECMOD")?;
+                    let mut row =
+                        record_from_values(values, &models.headers, "CTFOES", line_number)?;
+                    normalize_sql_date(
+                        &mut row,
+                        column(&models.headers, "FS_DFECCRE")?,
+                        line_number,
+                        "FS_DFECCRE",
+                    )?;
+                    normalize_sql_date(
+                        &mut row,
+                        column(&models.headers, "FS_DFECMOD")?,
+                        line_number,
+                        "FS_DFECMOD",
+                    )?;
                     let code = row[models.code].trim().to_owned();
                     if code.is_empty() || !imported_codes.insert(code.clone()) {
                         return Err(format!(
@@ -281,14 +291,22 @@ pub fn importar_sql(
             }
             "CTFESC" => {
                 for values in rows {
-                    validate_insert_width(&values, formats.headers.len(), "CTFESC", line_number)?;
-                    imported_formats.push(record_from_values(values));
+                    imported_formats.push(record_from_values(
+                        values,
+                        &formats.headers,
+                        "CTFESC",
+                        line_number,
+                    )?);
                 }
             }
             "CTFESD" => {
                 for values in rows {
-                    validate_insert_width(&values, details.headers.len(), "CTFESD", line_number)?;
-                    imported_details.push(record_from_values(values));
+                    imported_details.push(record_from_values(
+                        values,
+                        &details.headers,
+                        "CTFESD",
+                        line_number,
+                    )?);
                 }
             }
             _ => {
@@ -476,12 +494,27 @@ fn skip_sql_whitespace(characters: &[char], cursor: &mut usize) {
     }
 }
 
-fn record_from_values(values: Vec<String>) -> StringRecord {
+fn record_from_values(
+    values: Vec<String>,
+    headers: &StringRecord,
+    table: &str,
+    line: usize,
+) -> Result<StringRecord, Box<dyn Error>> {
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let expected = headers.len() - usize::from(deleted_column.is_some());
+    validate_insert_width(&values, expected, table, line)?;
     let mut record = StringRecord::new();
-    for value in values {
-        record.push_field(&value);
+    let mut values = values.into_iter();
+    for index in 0..headers.len() {
+        if deleted_column == Some(index) {
+            record.push_field("false");
+        } else if let Some(value) = values.next() {
+            record.push_field(&value);
+        } else {
+            return Err(format!("SQL line {line}: missing {table} field value").into());
+        }
     }
-    record
+    Ok(record)
 }
 
 fn validate_insert_width(
