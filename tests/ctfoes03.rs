@@ -61,9 +61,9 @@ fn fixture() -> Fixture {
     fixture
 }
 
-fn command(fixture: &Fixture, format: &str) -> Output {
+fn command(fixture: &Fixture, action: &str, format: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["ctfoes03", "previsualizar"])
+        .args(["ctfoes03", action])
         .arg(&fixture.banks)
         .arg(&fixture.document_types)
         .arg("011")
@@ -85,7 +85,7 @@ fn available(program: &str, argument: &str) -> bool {
 #[test]
 fn previews_mapped_workbook_rows_and_renders_typst_report() {
     let fixture = fixture();
-    let output = command(&fixture, "M01");
+    let output = command(&fixture, "previsualizar", "M01");
     assert!(
         output.status.success(),
         "{}",
@@ -161,7 +161,7 @@ fn rejects_a_workbook_account_that_differs_from_the_selected_bank() {
     let fixture = fixture();
     let workbook = WORKBOOK.replace("001234567890", "999999999999");
     fs::write(&fixture.workbook, workbook.as_bytes()).unwrap();
-    let output = command(&fixture, "M01");
+    let output = command(&fixture, "previsualizar", "M01");
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("does not match bank account"));
 }
@@ -176,7 +176,7 @@ fn derives_opening_balance_when_the_c_block_has_no_balance() {
         .join("\n")
         + "\n";
     fs::write(&fixture.format, format).unwrap();
-    let output = command(&fixture, "M01");
+    let output = command(&fixture, "previsualizar", "M01");
     assert!(
         output.status.success(),
         "{}",
@@ -205,7 +205,7 @@ fn uses_i26_for_m03_when_the_c_block_has_no_balance() {
     workbook_rows[25] = ",,,,,,,,700.00".to_owned();
     fs::write(&fixture.workbook, workbook_rows.join("\n") + "\n").unwrap();
 
-    let output = command(&fixture, "M03");
+    let output = command(&fixture, "previsualizar", "M03");
     assert!(
         output.status.success(),
         "{}",
@@ -215,4 +215,27 @@ fn uses_i26_for_m03_when_the_c_block_has_no_balance() {
     let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
     assert_eq!(&rows[0][8], "700.00");
     assert_eq!(&rows[0][9], "660.00");
+}
+
+#[test]
+fn validates_the_selected_model_workbook_under_the_ctfoes03_route() {
+    let fixture = fixture();
+    let workbook = WORKBOOK.replace("001234567890", "999999999999");
+    fs::write(&fixture.workbook, workbook.as_bytes()).unwrap();
+    let output = command(&fixture, "validar", "M01");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    assert_eq!(
+        reader.headers().unwrap().iter().collect::<Vec<_>>(),
+        ["code", "source_column", "source_row", "description"]
+    );
+    let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(&rows[0][0], "V002");
+    assert_eq!(&rows[0][1], "A");
+    assert_eq!(&rows[0][2], "2");
 }
