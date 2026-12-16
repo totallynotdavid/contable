@@ -22,6 +22,8 @@
 #if criteria.len() != expected.len() or criteria.at(1) != "partial" {
   panic("CTBALA07 criteria row is malformed or lacks its partial marker")
 }
+#let form-columns = sys.inputs.at("columns", default: "132")
+#if form-columns not in ("80", "132") { panic("columns must be 80 or 132") }
 #if criteria.at(2).match(regex("^[0-9]{4}-(0[1-9]|1[0-2])$")) == none or criteria.at(3) not in ("MN", "US") or criteria.at(4) not in ("mensual", "acumulado") or criteria.at(5) not in ("true", "false") or criteria.at(25) not in ("funcion", "naturaleza", "no_aplica") {
   panic("CTBALA07 criteria has an invalid month, currency, mode, or order-account option")
 }
@@ -67,17 +69,66 @@
   [#row.at(23)],
   [#row.at(24)],
 )
+#let balance-cells(row) = (
+  [#label(row)], [#row.at(6)], [#row.at(7)], [#row.at(8)], [#row.at(9)],
+  [#row.at(10)], [#row.at(11)], [#row.at(12)], [#row.at(13)],
+  [#row.at(14)], [#row.at(15)], [#row.at(16)], [#row.at(17)], [#row.at(18)],
+)
+#let auxiliary-cells(row) = (
+  [#label(row)], [#row.at(6)], [#row.at(7)], [#row.at(8)], [#row.at(9)],
+  [#row.at(10)], [#row.at(11)], [#row.at(12)], [#row.at(13)],
+  [#row.at(19)], [#row.at(20)], [#row.at(21)], [#row.at(22)], [#row.at(23)],
+  [#row.at(24)],
+)
 #let styled-cells(row) = if row.at(0) != "account" { cells(row).map(cell => strong(cell)) } else { cells(row) }
+#let styled-balance-cells(row) = if row.at(0) != "account" { balance-cells(row).map(cell => strong(cell)) } else { balance-cells(row) }
+#let styled-auxiliary-cells(row) = if row.at(0) != "account" { auxiliary-cells(row).map(cell => strong(cell)) } else { auxiliary-cells(row) }
 #set document(title: "Balance de Comprobación · CTBALA07")
-#set page(paper: "a3", numbering: "1", flipped: true, margin: (x: 0.8cm, y: 0.8cm))
-#set text(size: 7pt)
+#set page(
+  paper: if form-columns == "80" { "a4" } else { "a3" },
+  numbering: "1",
+  flipped: form-columns == "132",
+  margin: if form-columns == "80" { (x: 0.55cm, y: 0.65cm) } else { (x: 0.8cm, y: 0.8cm) },
+)
+#set text(size: if form-columns == "80" { 5.2pt } else { 7pt }, font: if form-columns == "80" { "Liberation Mono" } else { "Libertinus Serif" })
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de Comprobación · CTBALA07]]
 #align(center)[Periodo: #month · Moneda: #currency · Modo: #mode · Resultado: #(if result-format == "funcion" { "Función" } else if result-format == "naturaleza" { "Naturaleza" } else { "No aplica" }) · Incluir cuentas de orden: #(if include-order { "Sí" } else { "No" })]
 #v(5pt)
 #text(fill: red)[Paridad parcial: el nivel 2 o 3 se marca con «+», el saldo inicial se conserva por separado del Debe/Haber, los subtotales de cuentas título se calculan por prefijo y el resultado sintético usa la Tabla 13 por defecto. En US, el cálculo actual es cero y la fila se omite; la salida heredada no se ha comparado. La conversión entre ejercicios, la clasificación exacta, los saldos del mayor y la presentación heredada tampoco se han comparado. CSV y Typst reemplazan la salida Excel.]
+#if form-columns == "80" {
+  text(fill: red)[Vista 80 columnas: la tabla se divide entre saldos y movimientos, y columnas complementarias. La división heredada exacta no está verificada.]
+}
 #v(7pt)
 #if report-rows.len() == 0 {
   align(center)[No hay cuentas para los criterios seleccionados.]
+} else if form-columns == "80" {
+  text(size: 8pt, weight: "bold")[Saldos y movimientos]
+  table(
+    columns: (0.55fr, 0.4fr, 0.55fr, 0.9fr, 0.5fr, 0.65fr, 0.4fr, 1.0fr, 0.35fr, 0.8fr, 0.8fr, 0.8fr, 0.8fr, 0.8fr),
+    align: (left, left, left, left, left, left, center, left, center, right, right, right, right, right),
+    stroke: none,
+    inset: (x: 1pt, y: 1.5pt),
+    table.header(repeat: true,
+      [*Tipo*], [*Clase*], [*Subcta*], [*Nombre subcta*], [*Mayor*], [*Cuenta*], [*Mon.*], [*Nombre cuenta*], [*Nivel*],
+      [*Saldo ini*], [*Debe*], [*Haber*], [*Deudor*], [*Acreedor*],
+    ),
+    ..report-rows.map(row => styled-balance-cells(row)).flatten(),
+  )
+  pagebreak()
+  align(center)[#text(size: 11pt, weight: "bold")[Balance de Comprobación · CTBALA07]]
+  align(center)[Periodo: #month · Moneda: #currency · Modo: #mode]
+  text(size: 8pt, weight: "bold")[Columnas complementarias]
+  table(
+    columns: (0.55fr, 0.4fr, 0.55fr, 0.9fr, 0.5fr, 0.65fr, 0.4fr, 1.0fr, 0.35fr, 0.7fr, 0.7fr, 0.7fr, 0.7fr, 0.7fr, 0.7fr),
+    align: (left, left, left, left, left, left, center, left, center, right, right, right, right, right, right),
+    stroke: none,
+    inset: (x: 1pt, y: 1.5pt),
+    table.header(repeat: true,
+      [*Tipo*], [*Clase*], [*Subcta*], [*Nombre subcta*], [*Mayor*], [*Cuenta*], [*Mon.*], [*Nombre cuenta*], [*Nivel*],
+      [*Transf. D*], [*Transf. H*], [*Activo D*], [*Activo H*], [*Resultado D*], [*Resultado H*],
+    ),
+    ..report-rows.map(row => styled-auxiliary-cells(row)).flatten(),
+  )
 } else {
   table(
     columns: (0.8fr, 0.5fr, 0.7fr, 2.0fr, 0.6fr, 0.8fr, 0.5fr, 2.0fr, 0.35fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr, 0.85fr),
