@@ -11983,8 +11983,10 @@ and has no voucher-state predicate. It supports balance level 1. The annex
 summary below covers the first level for balance-level 2 and 3 accounts;
 interactive double-click behavior and the later CTBALC14/16/18 drill-through
 remain unimplemented. The level-2 CTBALC13 voucher detail has a separate
-CSV/Typst command below.
-The `date` to legacy `DFECCOM2` mapping, SQL collation, and exact printed
+CSV/Typst command below. If the journal includes `dfeccom2`, the CTBALC01
+detail uses it for the month filter and displayed voucher date; blank values
+are excluded like SQL NULLs. Otherwise, it uses normalized `date`, whose
+mapping to `DFECCOM2` remains unverified. SQL collation and exact printed
 layout remain unverified.
 
 For a level-2 or level-3 posting account, export its annex balances with:

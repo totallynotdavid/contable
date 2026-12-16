@@ -79,7 +79,7 @@
 #align(center)[#text(size: 13pt, weight: "bold")[Consulta de Balance de Comprobación · CTBALC01]]
 #align(center)[Periodo: #month · Moneda: #currency · Cuenta: #account · #account-name]
 #v(4pt)
-#text(fill: red)[Paridad parcial: el detalle cubre cuentas de nivel 1. Los niveles 2 y 3, la equivalencia de fechas, el orden SQL y la presentación heredada no se han comparado.]
+#text(fill: red)[Paridad parcial: el detalle cubre cuentas de nivel 1. Usa DFECCOM2 cuando el CSV incluye dfeccom2; date es la alternativa no verificada. Los niveles 2 y 3, el orden SQL y la presentación heredada no se han comparado.]
 #v(6pt)
 #table(
   columns: (0.6fr, 0.7fr, 0.8fr, 1.4fr, 1.4fr, 0.9fr, 0.9fr, 1.2fr, 0.8fr, 0.8fr, 1.2fr, 2fr, 1.3fr),

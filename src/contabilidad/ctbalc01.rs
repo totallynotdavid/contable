@@ -571,7 +571,9 @@ fn collect_account_movements(
 ) -> Result<(Vec<AccountMovement>, (i128, i128)), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let date = optional_column(&headers, "date")?;
+    let dfeccom2 = optional_column(&headers, "dfeccom2")?;
+    let period_date = dfeccom2.or(date).ok_or("journal needs dfeccom2 or date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account_column = column(&headers, "account")?;
@@ -613,10 +615,14 @@ fn collect_account_movements(
         {
             continue;
         }
-        if !comprobantes::valid_date(row[date].trim()) {
+        let line_date = row[period_date].trim();
+        if line_date.is_empty() && dfeccom2.is_some() {
+            continue;
+        }
+        if !comprobantes::valid_date(line_date) {
             return Err(format!("journal row {row_number} has an invalid date").into());
         }
-        if row[date].get(..7) != Some(month) || row[account_column].trim() != account {
+        if line_date.get(..7) != Some(month) || row[account_column].trim() != account {
             continue;
         }
         let value = amount_for_currency(
@@ -660,7 +666,7 @@ fn collect_account_movements(
         movements.push(AccountMovement {
             subjournal: row[subjournal].trim().to_owned(),
             voucher: row[voucher].trim().to_owned(),
-            date: row[date].trim().to_owned(),
+            date: line_date.to_owned(),
             annex_type: annex_type_value.to_owned(),
             annex: annex_value.to_owned(),
             annex_name,
