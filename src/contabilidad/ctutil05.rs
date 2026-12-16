@@ -207,6 +207,11 @@ pub fn crear_compania_pcge2020_modelo(
     ctcias::validate_general_table(&files[3].1)?;
     transferencias::validate_template(&files[4].1)?;
 
+    let mut bank_accounts = Vec::new();
+    cuentas_bancos::crear(&mut bank_accounts)?;
+    cuentas_bancos::validate_csv(&bank_accounts)?;
+    files.push(("bank-accounts.csv", bank_accounts));
+
     for (dataset, filename) in ctcias::PARAMETER_DATASETS {
         let (_, source) = ctcias::dataset_location(&companies, model_code, dataset, data_root)?;
         if source.exists() {
