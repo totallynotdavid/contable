@@ -789,9 +789,13 @@ also defines PNSDOC. The CLI supports exact RUC or identity-document lookup,
 alphabetical ordering, and a consistency-only view with one row per summarized
 supplier that has missing identity data. The text writer's field mapping was
 not recovered.
-The PDB text layout, destination-specific field mapping, legacy conversion
-date and rate selection, and exact printed parity remain open;
-[ctpdb01.typ](../reports/ctpdb01.typ) marks that limitation.
+The legacy PDB field mapping, destination-specific values, conversion date and
+rate selection, and printed parity remain open. `ctpdb01 plantilla-pdb` emits
+the 30-column input schema for `ctpdb01 exportar-pdb`, which passes caller
+values through to the `C###########aaaamm.txt` filename. It does not derive PDB
+rows from the review workpaper or validate SUNAT field codes. The row layout
+and importer acceptance remain unverified. [ctpdb01.typ](../reports/ctpdb01.typ)
+marks the review workpaper's limits.
 `ctpdb01 soles` converts a generated review workpaper with the exact document
 date's sale rate from `RATES.csv`, preserves source amounts, and writes a
 separate partial workpaper rendered by

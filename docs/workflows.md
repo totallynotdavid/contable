@@ -2260,6 +2260,29 @@ supplier with a missing identity field or PJSR/PNSN/PNSDOC flag; its Typst
 output hides the totals and document tables. It remains a partial review
 report, not an official PDB file.
 
+Create a normalized PDB Compras input file from caller-supplied fields:
+
+```sh
+contable ctpdb01 plantilla-pdb > pdb-compras-import.csv
+mkdir -p output
+contable ctpdb01 exportar-pdb pdb-compras-import.csv 2025-01 20100017491 output/
+```
+
+Fill one row for each purchase under the generated 30-column header. It covers
+the purchase, voucher, supplier identity, currency, destination, amounts,
+detraction and retention, and optional reference document.
+
+`exportar-pdb` writes each input row as a pipe-delimited line with a trailing
+pipe and CRLF to `output/C20100017491202501.txt`. It prints the created path.
+The output directory must already exist, and the command does not overwrite an
+existing file. The CSV must use the exact header and field order. The exporter
+copies values unchanged and rejects pipes and control characters. It does not
+derive rows from the review workpaper or validate PDB codes, dates, amounts,
+destination-specific mapping, or reference-document rules. The field layout
+and acceptance by the PDB importer remain unverified, so treat the output as a
+partial interchange file until it is compared with a populated legacy export
+and accepted by the target importer.
+
 Convert the CTPDB01 purchase review to a soles-denominated workpaper:
 
 ```sh
