@@ -212,6 +212,11 @@ the statement CSV model, selects a bank account and accounting year, and
 reports the recovered grid balance expression. It writes a CSV workpaper for
 the [Typst report](../reports/ctfoes041.typ). The legacy status field and the
 balance formula's agreement with populated results remain unverified.
+The [CTFOES042 detail](../src/contabilidad/conciliacion/ctfoes042.rs) reads
+one statement's normalized movement rows, maps Table 15 sides to charges and
+credits, and calculates each running balance. It emits a CSV workpaper for the
+[Typst report](../reports/ctfoes042.typ). Creation metadata is not stored in
+the native CSV model.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the

@@ -4861,6 +4861,25 @@ no matching statements emits only the CSV header; Typst displays the legacy
 no-records message. See
 [ctfoes041.rs](../src/contabilidad/conciliacion/ctfoes041.rs).
 
+Show one bank statement's movement detail:
+
+```sh
+contable ctfoes042 consultar bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv 011 000101 > statement-detail.csv
+typst compile --root . --input data=statement-detail.csv \
+  reports/ctfoes042.typ statement-detail.pdf
+```
+
+The command selects one statement by bank account and statement number. It
+shows the account number, statement totals, and movement reference, document,
+charge, credit, and running balance. Table 15 side `H` reduces the balance;
+side `D` increases it. With no movements, the report shows a no-movements
+message. The summary balance uses the statement header totals.
+The user, creation date, and origin are not stored in the native statement
+CSV, so the report labels them unavailable. It marks output partial because
+creation metadata and exact legacy print layout remain unverified. See
+[ctfoes042.rs](../src/contabilidad/conciliacion/ctfoes042.rs).
+
 Flagged rows group by key and document type. They use the latest date, set the
 reference to `CONSOLIDADO ITF`, and set the document number to `0`. The
 `itf_key` column must be present and nonempty when a flagged row is
