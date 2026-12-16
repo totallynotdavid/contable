@@ -50,6 +50,9 @@ income-by-nature formats, checked against Tables 20, 21, and 23 when configured.
 The importer preserves other source fields with a `legacy_` prefix and keeps
 blank or incomplete historical settings; it does not fill missing annex types
 in accounts whose balance level is 2 or 3.
+Voucher validation requires document references for balance-level-3 accounts,
+even when an imported legacy `requires_document_reference` value is blank. The
+manual makes that reference mandatory for level 3.
 
 Maintain the PLE goods/services default for each analytical account with
 CTPBIS01:

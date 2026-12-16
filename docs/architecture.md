@@ -18,7 +18,8 @@ index. It does not open or print the listed files.
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
-codes and balances using integer cents. The
+codes and balances using integer cents. Account-linked detail requirements are
+validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs). The
 [estado.rs](../src/contabilidad/comprobantes/estado.rs) module owns pending and
 finalized transitions and checks the finalized content hash. Rows marked
 `_deleted=true` are omitted
