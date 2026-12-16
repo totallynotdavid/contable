@@ -8475,8 +8475,8 @@ Voucher ranges use the native `MMNNNN` number form. Both range endpoints and
 the month's first voucher must be active for the selected subjournal. This
 matches the manual's selection and first-voucher conditions. The CSV labels
 absent numbers as `missing`; native status files cannot distinguish a deleted
-voucher from a number that was never used. The report does not claim legacy
-output parity.
+voucher from a number that was never used. The report prints a visible notice
+that calculation and presentation parity with CONCAR is unverified.
 
 List vouchers by accounting month or subjournal and an inclusive voucher range:
 
