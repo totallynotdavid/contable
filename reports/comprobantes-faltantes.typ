@@ -42,6 +42,7 @@
 #set text(size: 10pt)
 #align(center)[#text(size: 16pt, weight: "bold")[Comprobantes faltantes]]
 #align(center)[Mes contable: #month · Subdiario: #subjournal · Emisión: #selection-label]
+#align(center)[#text(size: 8pt, weight: "bold")[Aviso: la paridad de cálculo y presentación con CONCAR no está verificada.]]
 #v(10pt)
 #if entries.len() == 0 {
   align(center)[No hay comprobantes faltantes en el rango.]
