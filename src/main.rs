@@ -606,10 +606,14 @@ fn emitir_ctgraf01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
-fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+fn emitir_ctpres(
+    args: &[std::ffi::OsString],
+    command: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctpres30::{self, KeyInput};
     use std::io::Write;
 
+    let usage = CTPRES30_USAGE.replace("ctpres30", command);
     let settings_index = args
         .iter()
         .position(|value| value == std::ffi::OsStr::new("--general-tables"));
@@ -617,11 +621,11 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Some(index) if index + 2 == args.len() => {
             (&args[..index], Some(Path::new(&args[index + 1])))
         }
-        Some(_) => return Err(CTPRES30_USAGE.into()),
+        Some(_) => return Err(usage.clone().into()),
         None => (args, None),
     };
     if args.len() < 3 {
-        return Err(CTPRES30_USAGE.into());
+        return Err(usage.clone().into());
     }
     let verb = args[2].to_string_lossy();
     let mut output = Vec::new();
@@ -704,7 +708,7 @@ fn emitir_ctpres30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
             &args[7].to_string_lossy(),
             &mut output,
         )?,
-        _ => return Err(CTPRES30_USAGE.into()),
+        _ => return Err(usage.into()),
     }
     if let Some(general_tables) = general_tables {
         let currency = contabilidad::parametros_generales::moneda_presupuesto(general_tables)?;
@@ -13667,8 +13671,10 @@ fn main() {
         emitir_ctgraf01(&args)
     } else if args.len() >= 3 && args[1] == "ctpres11" {
         emitir_ctpres11(&args)
-    } else if args.len() >= 3 && args[1] == "ctpres30" {
-        emitir_ctpres30(&args)
+    } else if args.len() >= 3
+        && (args[1] == "ctpres30" || args[1] == contabilidad::ctpres31::LEGACY_COMMAND)
+    {
+        emitir_ctpres(&args, &args[1].to_string_lossy())
     } else if args.len() == 12 && args[1] == "ctpres13" {
         emitir_ctpres13(&args)
     } else if args.len() == 18 && args[1] == "ctpres15" {
@@ -14873,6 +14879,10 @@ fn main() {
         eprintln!("       {CTGRAF01_USAGE}");
         eprintln!("       {CTPRES11_USAGE}");
         eprintln!("       {CTPRES30_USAGE}");
+        eprintln!(
+            "       {}",
+            CTPRES30_USAGE.replace("ctpres30", contabilidad::ctpres31::LEGACY_COMMAND)
+        );
         eprintln!("       {CTPRES13_USAGE}");
         eprintln!("       {CTPRES15_USAGE}");
         eprintln!("       {CTPRES16_USAGE}");
