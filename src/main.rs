@@ -3727,6 +3727,52 @@ fn ejecutar_tipos_documento(args: &[std::ffi::OsString]) -> Result<(), Box<dyn s
     }
 }
 
+fn ejecutar_ctdocf01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctdocf01;
+
+    let operation = args
+        .get(2)
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    match (operation, args.len()) {
+        ("crear", 3) => ctdocf01::crear(io::stdout().lock()),
+        ("importar", 4) => ctdocf01::importar(Path::new(&args[3]), io::stdout().lock()),
+        ("agregar", 7) => ctdocf01::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        ("modificar", 7) => ctdocf01::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        ("eliminar", 5) => ctdocf01::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        ("consultar", 5) => ctdocf01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        ("listar", 4 | 5) => ctdocf01::listar(
+            Path::new(&args[3]),
+            &args
+                .get(4)
+                .map(|value| value.to_string_lossy())
+                .unwrap_or_default(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTDOCF01_USAGE.into()),
+    }
+}
+
 fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctpatn03::{self, Selection};
 
@@ -7720,6 +7766,7 @@ const CTPLAN06_USAGE: &str = "contable ctplan06 ACCOUNTS.csv ACCOUNT_START|- ACC
 const CTCHEQ07_USAGE: &str = "contable ctcheq07 crear | importar PCU.csv | importar-sincronizado PCU.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR | listar BANK_ACCOUNTS.csv [QUERY] | agregar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar BANK_ACCOUNTS.csv ACCOUNTS.csv CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | eliminar BANK_ACCOUNTS.csv CODE | aplicar-equivalencias BANK_ACCOUNTS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | sincronizar BANK_ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv | agregar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT | modificar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT";
 const CTTRAN01_USAGE: &str = "contable cttran01 (alias transferencias) importar RAW_EXPORT.csv | aplicar-equivalencias TRANSFERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv [QUERY] | agregar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | modificar TRANSFERS.csv CENTERS.csv ACCOUNTS.csv ROW CENTER DEBIT_ACCOUNT CREDIT_ACCOUNT FACTOR [TT_COSDIS|-] | eliminar TRANSFERS.csv ROW";
 const TIPOS_DOCUMENTO_USAGE: &str = "contable tipos-documento crear | importar CTG.csv | agregar TYPES.csv HEADERS.csv 06|15 CODE NAME SIDE|- | modificar TYPES.csv HEADERS.csv 06|15 OLD_CODE NEW_CODE NAME SIDE|- | eliminar TYPES.csv 06|15 CODE | consultar TYPES.csv 06|15 CODE | listar TYPES.csv 06|15|- [QUERY]";
+const CTDOCF01_USAGE: &str = "contable ctdocf01 crear | importar DCR.csv | agregar DCR.csv CODE NAME SUNAT_CODE|- | modificar DCR.csv CODE NAME SUNAT_CODE|- | eliminar DCR.csv CODE | consultar DCR.csv CODE | listar DCR.csv [QUERY]";
 const CTCHEQ02_USAGE: &str =
     "contable ctcheq02 PCH_CSV BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END S|N";
 const CTCHEQ09_USAGE: &str = "contable ctcheq09 PCH_CSV ANNEXES YYYY-MM-DD YYYY-MM-DD ANNEX_START_TYPE ANNEX_START_CODE ANNEX_END_TYPE ANNEX_END_CODE";
@@ -14111,6 +14158,8 @@ fn main() {
         ejecutar_parametros_generales(&args)
     } else if args.get(1).is_some_and(|value| value == "tipos-documento") {
         ejecutar_tipos_documento(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctdocf01") {
+        ejecutar_ctdocf01(&args)
     } else if args.len() == 9 && args[1] == "ctarea05" && args[7] == "--accounts" {
         emitir_ctarea05(&args)
     } else if args.len() == 5
@@ -14949,6 +14998,7 @@ fn main() {
             "       contable ctarea03 JOURNAL ACCOUNTS AREAS YYYY-MM MN|US [--groups AREA_GROUPS]"
         );
         eprintln!("       {TIPOS_DOCUMENTO_USAGE}");
+        eprintln!("       {CTDOCF01_USAGE}");
         eprintln!("       {TIPO_CAMBIO_USAGE}");
         eprintln!("       {CTCAMB01_USAGE}");
         eprintln!("       {CTCAMB02_USAGE}");

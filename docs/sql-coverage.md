@@ -12,6 +12,13 @@ filters to CSV exports of CTCOMC, CTTABL, CPCARX, and UTFREC, then emits rows
 for the existing attachment exporter. SQL Server collation, populated-result
 comparison, and exact output parity remain open.
 
+The SQL menu maps `CTDOCF01` to reference-document type maintenance. The
+`ctdocf01` route imports and maintains the DCR type, description, and SUNAT-code
+fields as CSV, while preserving available creation audit values. The recovered
+save handler also writes a CTTABL row, but its table/key mapping is not
+established; SQL persistence, that companion update, and exact grid behavior
+remain unported.
+
 CTMOVI40's `Carga de Comprobantes de Tabla SQL` is another manual-mapped
 workflow outside the probe set. Its `ctmovi40` command imports normalized CC/CD
 interface-table CSVs through the shared voucher registrar and requires an
