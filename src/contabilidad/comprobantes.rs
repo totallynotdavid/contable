@@ -17,6 +17,7 @@ pub mod bimoneda;
 pub mod carga_csv;
 pub mod conversion;
 pub(crate) mod ctdocf;
+mod cuentas;
 mod detalle;
 mod estado;
 pub mod faltantes;
@@ -24,7 +25,12 @@ pub mod relacion;
 pub mod reporte;
 pub mod transferencia_csv;
 
+pub(crate) use super::fechas::{date_parts, valid_date};
 pub(crate) use almacenamiento::{write_new_file_with, write_new_files, write_new_files_with};
+pub(crate) use cuentas::{
+    validate_account_types_with_cost_centers, validate_finalization_entries,
+    validate_manual_entries, validate_payment_method_value,
+};
 pub use estado::{finalizar, reabrir};
 pub(crate) use estado::{finalizar_desde_datos, validar_comprobante_finalizado, voucher_hash};
 
@@ -160,14 +166,6 @@ pub fn run(
     }
 }
 
-pub(crate) fn validate_account_types_with_cost_centers(
-    accounts: &[u8],
-    journal: &[u8],
-    cost_centers: Option<&[u8]>,
-) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, journal, EntrySource::Existing, cost_centers)
-}
-
 pub(crate) fn validate_account_types_with_references(
     accounts: &[u8],
     journal: &[u8],
@@ -175,131 +173,8 @@ pub(crate) fn validate_account_types_with_references(
     annexes: Option<&[u8]>,
     document_types: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
-    validate_account_types_with_cost_centers(accounts, journal, cost_centers)?;
+    cuentas::validate_account_types_with_cost_centers(accounts, journal, cost_centers)?;
     detalle::validar(accounts, journal, annexes, document_types)
-}
-
-pub(crate) fn validate_payment_method_value(
-    account: &str,
-    required: bool,
-    payment_method: Option<&str>,
-) -> Result<(), Box<dyn Error>> {
-    if !required {
-        if payment_method.is_some_and(|method| !method.is_empty()) {
-            return Err(format!("account {account} is not configured for payment_method").into());
-        }
-        return Ok(());
-    }
-
-    let payment_method = payment_method
-        .filter(|method| !method.is_empty())
-        .ok_or_else(|| format!("account {account} requires payment_method"))?;
-    if payment_method.len() > 8
-        || payment_method.trim() != payment_method
-        || payment_method.chars().any(char::is_control)
-    {
-        return Err(format!("invalid payment_method code for account {account}").into());
-    }
-    Ok(())
-}
-
-fn validate_finalization_entries(
-    accounts: &[u8],
-    journal: &[u8],
-    cost_centers: Option<&[u8]>,
-    annexes: Option<&[u8]>,
-    document_types: Option<&[u8]>,
-) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, journal, EntrySource::Finalization, cost_centers)?;
-    detalle::validar(accounts, journal, annexes, document_types)
-}
-
-fn validate_manual_entries(
-    accounts: &[u8],
-    voucher: &[u8],
-    cost_centers: Option<&[u8]>,
-) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, voucher, EntrySource::Manual, cost_centers)
-}
-
-#[derive(Clone, Copy)]
-enum EntrySource {
-    Existing,
-    Manual,
-    Finalization,
-}
-
-fn validate_account_entries(
-    accounts: &[u8],
-    journal: &[u8],
-    source: EntrySource,
-    cost_center_data: Option<&[u8]>,
-) -> Result<(), Box<dyn Error>> {
-    let accounts_by_code = super::plan_de_cuentas::load_account_settings(accounts)?;
-    let cost_centers = cost_center_data
-        .map(super::centros_costo::load_centers)
-        .transpose()?;
-    let mut reader = csv::Reader::from_reader(journal);
-    let headers = reader.headers()?.clone();
-    let account = column(&headers, "account")?;
-    let cost_center = headers.iter().position(|name| name == "cost_center");
-    let area = headers.iter().position(|name| name == "area");
-    let deleted_column = headers.iter().position(|name| name == "_deleted");
-    for (i, row) in reader.records().enumerate() {
-        let row = row?;
-        if vouchers::journal_row_is_deleted(&row, deleted_column, i + 2)? {
-            continue;
-        }
-        let code = &row[account];
-        let settings = accounts_by_code.get(code);
-        match settings.map(|account| account.kind.as_str()) {
-            Some("A" | "P" | "G" | "V" | "O" | "M") => (),
-            Some("X") => {
-                return Err(
-                    format!("row {}: title account {code} cannot receive entries", i + 2).into(),
-                );
-            }
-            Some(_) => {
-                return Err(
-                    format!("row {}: missing or invalid account type for {code}", i + 2).into(),
-                );
-            }
-            None => return Err(format!("row {}: unknown account {code}", i + 2).into()),
-        }
-        let settings = settings.unwrap();
-        if matches!(source, EntrySource::Manual | EntrySource::Finalization)
-            && settings.status == "A"
-        {
-            return Err(format!("row {}: account {code} is annulled", i + 2).into());
-        }
-        let center = cost_center.map(|index| &row[index]).unwrap_or("");
-        if settings.requires_cost_center && center.is_empty() {
-            return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
-        }
-        let area_code = area.map(|index| &row[index]).unwrap_or("");
-        if settings.requires_area == "S" && area_code.is_empty() {
-            return Err(format!("row {}: account {code} requires an area", i + 2).into());
-        }
-        if !center.is_empty() {
-            if !settings.requires_cost_center {
-                return Err(format!(
-                    "row {}: account {code} is not configured for cost centers",
-                    i + 2
-                )
-                .into());
-            }
-            let centers = cost_centers
-                .as_ref()
-                .ok_or("cost center CSV is required for journal entries with cost centers")?;
-            if !centers.contains_key(center) {
-                return Err(format!("row {}: unknown cost center {center}", i + 2).into());
-            }
-        }
-        if matches!(source, EntrySource::Manual) && settings.registration_mode == "A" {
-            return Err(format!("row {}: account {code} is automatic", i + 2).into());
-        }
-    }
-    Ok(())
 }
 
 pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
@@ -377,60 +252,6 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
         ])?;
     }
     Ok(out.into_inner()?)
-}
-
-pub(crate) fn valid_date(value: &str) -> bool {
-    let b = value.as_bytes();
-    if b.len() != 10
-        || b[4] != b'-'
-        || b[7] != b'-'
-        || !b
-            .iter()
-            .enumerate()
-            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
-    {
-        return false;
-    }
-    let year = value[0..4].parse::<u32>().unwrap();
-    let month = value[5..7].parse::<u32>().unwrap();
-    let day = value[8..10].parse::<u32>().unwrap();
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let days = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
-        2 => 28,
-        _ => 0,
-    };
-    year > 0 && day > 0 && day <= days
-}
-
-pub(crate) fn date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
-    let value = value.trim();
-    let date = value.get(..10).ok_or("invalid CFECCOM2 date")?;
-    let (year, month, day) = if date.as_bytes().get(4) == Some(&b'-') {
-        let mut parts = date.split('-');
-        let year = parts
-            .next()
-            .ok_or("invalid CFECCOM2 date")?
-            .parse::<u16>()?;
-        let month = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        let day = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        (year, month, day)
-    } else {
-        let mut parts = date.split('/');
-        let day = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        let month = parts.next().ok_or("invalid CFECCOM2 date")?.parse::<u8>()?;
-        let year = parts
-            .next()
-            .ok_or("invalid CFECCOM2 date")?
-            .parse::<u16>()?;
-        (year, month, day)
-    };
-    if !valid_date(&format!("{year:04}-{month:02}-{day:02}")) {
-        return Err("invalid CFECCOM2 date".into());
-    }
-    Ok((year, month))
 }
 
 pub fn agregar(
