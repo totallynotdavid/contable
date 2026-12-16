@@ -172,10 +172,14 @@ fn load_accounts(path: &Path) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let code = column(&headers, "PCUENTA")?;
     let name = column(&headers, "PDESCRI")?;
     let kind = column(&headers, "PVTIPCTA")?;
+    let deleted = headers.iter().position(|header| header == "_deleted");
     let mut accounts = BTreeMap::new();
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         validate_width(&row, headers.len(), "CTPLAN", index + 2)?;
+        if deleted.is_some_and(|column| is_deleted(&row, column)) {
+            continue;
+        }
         let account = text(&row, code);
         if account.is_empty() {
             continue;
