@@ -736,6 +736,22 @@ pub(crate) fn sincronizar_bancos(
     write(table, out)
 }
 
+pub(crate) fn eliminar_anexo_banco(
+    annexes_data: &[u8],
+    types_data: &[u8],
+    code: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut table = parse(annexes_data)?;
+    let types = parse_types(types_data)?;
+    if !types.contains_key("0") {
+        return Err("annex type catalog must contain bank type 0".into());
+    }
+    validate_types(&table, &types)?;
+    table.records.remove(&("0".to_owned(), code.to_owned()));
+    write(table, out)
+}
+
 fn legacy_values(
     headers: &csv::StringRecord,
     row: &csv::StringRecord,

@@ -101,6 +101,25 @@ pub fn modificar_sincronizado(
     write_synchronized_dataset(&bank_accounts, annexes_path, annex_types_path, output_dir)
 }
 
+pub fn eliminar_sincronizado(
+    bank_accounts_path: &Path,
+    annexes_path: &Path,
+    annex_types_path: &Path,
+    output_dir: &Path,
+    code: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut bank_accounts = Vec::new();
+    super::cuentas_bancos::eliminar(bank_accounts_path, code, &mut bank_accounts)?;
+    let mut annexes = Vec::new();
+    super::anexos::eliminar_anexo_banco(
+        &fs::read(annexes_path)?,
+        &fs::read(annex_types_path)?,
+        code,
+        &mut annexes,
+    )?;
+    write_dataset(output_dir, &bank_accounts, &annexes)
+}
+
 fn write_synchronized_dataset(
     bank_accounts_data: &[u8],
     annexes_path: &Path,

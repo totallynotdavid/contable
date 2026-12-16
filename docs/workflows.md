@@ -4101,6 +4101,8 @@ contable ctcheq07 agregar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv \
 contable ctcheq07 modificar-sincronizado BANK_ACCOUNTS.csv ACCOUNTS.csv \
   ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR CODE DESCRIPTION BANK_NAME \
   ACCOUNT_NUMBER MN|US ENTITY REPORT_TYPE REPORT_ORDER|- LEDGER_ACCOUNT
+contable ctcheq07 eliminar-sincronizado BANK_ACCOUNTS.csv ANNEXES.csv \
+  ANNEX_TYPES.csv OUTPUT_DIR CODE
 ```
 
 Each command applies the bank-account change, synchronizes matching type-0
@@ -4109,6 +4111,8 @@ annex rows, and creates `OUTPUT_DIR/bank-accounts.csv` and
 publishes that directory with one rename. `OUTPUT_DIR` must not already exist.
 The operation preserves existing annex reference, RUC, and legacy columns and
 sets the synchronized annex status to active `V`.
+`eliminar-sincronizado` removes the bank account and its matching type-0 annex
+from the two staged files in the same way.
 
 After importing a PCU CSV, or when syncing an existing registry, synchronize
 the active bank accounts into a new annex CSV:
@@ -4122,7 +4126,7 @@ The command matches annex type `0` by bank-account code and sets the annex name
 and currency from the bank description and currency. It rejects bank rows whose
 preserved legacy status is not `V` or blank. The supplied PCU/CAN examples
 confirm the code, name, currency, and active-status mapping for bank codes
-`011` and `012`. Deletion synchronization and SQL storage remain unimplemented.
+`011` and `012`. SQL storage and interactive legacy parity remain unverified.
 
 Import the bank voucher movement setup from CodeBase tables CBC and CBD:
 
