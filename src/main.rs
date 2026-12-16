@@ -1886,15 +1886,15 @@ fn emitir_ctbalc16(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 fn emitir_ctbalc17(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 10 || args[2] != "detalle" {
         return Err(
-            "ctbalc17 detalle needs CTCOMD, CTPLAN, CTANEX, CTTABL and a subjournal/voucher/sequence key"
+            "ctbalc17 detalle needs CTCOMD, optional CTPLAN/CTANEX/CTTABL (use - when absent), and a subjournal/voucher/sequence key"
                 .into(),
         );
     }
     contabilidad::ctbalc17::emitir_detalle(
         Path::new(&args[3]),
-        Path::new(&args[4]),
-        Path::new(&args[5]),
-        Path::new(&args[6]),
+        (args[4] != "-").then(|| Path::new(&args[4])),
+        (args[5] != "-").then(|| Path::new(&args[5])),
+        (args[6] != "-").then(|| Path::new(&args[6])),
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         &args[9].to_string_lossy(),
@@ -14358,7 +14358,7 @@ fn main() {
             "       contable ctbalc16 detalle CTCOMC.csv CTCOMD.csv UTFREC.csv|- SUBJOURNAL VOUCHER"
         );
         eprintln!(
-            "       contable ctbalc17 detalle CTCOMD.csv CTPLAN.csv CTANEX.csv CTTABL.csv SUBJOURNAL VOUCHER SEQUENCE"
+            "       contable ctbalc17 detalle CTCOMD.csv CTPLAN.csv|- CTANEX.csv|- CTTABL.csv|- SUBJOURNAL VOUCHER SEQUENCE"
         );
         eprintln!(
             "       contable ctbalc18 detalle JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT ANNEX_TYPE ANNEX [--annexes ANNEXES.csv]"
