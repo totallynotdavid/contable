@@ -4650,6 +4650,21 @@ identifies the normalized input column and row. The legacy report uses Excel
 cell coordinates; the CSV report uses portable column names instead. A
 header-only issue CSV means no supported import errors were found.
 
+Show the recovered row-level date and document checks for one movement:
+
+```sh
+contable ctfoes043 validar document-types.csv 12 3 2025-01-03 CH "" \
+  > movement-issues.csv
+```
+
+The command writes the row and sequence passed by the caller with the recovered
+Spanish detail messages for an invalid date, a required document type, an
+unregistered Table 15 type, or a missing cheque number. It returns a
+header-only CSV when the row has none of those issues. The batch validator also
+checks account numbers, amount sides, and ITF grouping. Legacy date display and
+populated-result parity remain unverified. See
+[ctfoes043.rs](../src/contabilidad/conciliacion/ctfoes043.rs).
+
 The command creates a new statement header and its movement rows. The selected
 six-digit statement number must be at least `000100` and must not already exist
 for the bank. It compares the supplied source account number with the selected

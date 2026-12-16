@@ -217,6 +217,9 @@ one statement's normalized movement rows, maps Table 15 sides to charges and
 credits, and calculates each running balance. It emits a CSV workpaper for the
 [Typst report](../reports/ctfoes042.typ). Creation metadata is not stored in
 the native CSV model.
+The [CTFOES043 validator](../src/contabilidad/conciliacion/ctfoes043.rs)
+projects the legacy row-level date and document checks into CSV. The batch
+validator retains account, amount-side, and ITF checks.
 The [CTFOES044 rule editor](../src/contabilidad/conciliacion/ctfoes044.rs)
 maintains CTFESD document-type and optional document-number rules as CSV.
 [CTFOES045](../src/contabilidad/conciliacion/ctfoes045.rs) lists the selected

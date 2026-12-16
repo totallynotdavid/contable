@@ -7650,6 +7650,7 @@ const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv 
 const CTFOES041_USAGE: &str =
     "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY";
 const CTFOES042_USAGE: &str = "contable ctfoes042 consultar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT";
+const CTFOES043_USAGE: &str = "contable ctfoes043 validar DOCUMENT_TYPES.csv SOURCE_ROW SEQUENCE DATE DOCUMENT_TYPE DOCUMENT_NUMBER";
 const CTFOES044_USAGE: &str = "contable ctfoes044 crear | agregar CTFESD.csv DOCUMENT_TYPES.csv FORMAT REFERENCE_KEYWORD DOC_TYPE_CODE NUMBER_COLUMN|- | modificar CTFESD.csv DOCUMENT_TYPES.csv FORMAT REFERENCE_KEYWORD DOC_TYPE_CODE NUMBER_COLUMN|-";
 const CTFOES045_USAGE: &str = "contable ctfoes045 listar CTFESD.csv FORMAT";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
@@ -8296,6 +8297,21 @@ fn ejecutar_ctfoes042(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::er
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
+fn ejecutar_ctfoes043(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 9 || args.get(2).and_then(|arg| arg.to_str()) != Some("validar") {
+        return Err(CTFOES043_USAGE.into());
+    }
+    contabilidad::conciliacion::ctfoes043::validar(
+        Path::new(&args[3]),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
         io::stdout().lock(),
@@ -10297,6 +10313,8 @@ fn main() {
         ejecutar_ctfoes041(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes042" {
         ejecutar_ctfoes042(&args)
+    } else if args.len() >= 3 && args[1] == "ctfoes043" {
+        ejecutar_ctfoes043(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes044" {
         ejecutar_ctfoes044(&args)
     } else if args.len() >= 3 && args[1] == "ctfoes045" {
