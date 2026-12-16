@@ -222,6 +222,10 @@ then validates the resulting detail accounts against the target chart.
 Table 02 and Table 42 must both contain the selected bank subjournal. The
 supplied CBC/CBD tables contain no active rows, and the manual does not
 establish generation order, rounding, or aggregation behavior.
+[ctmanb01.rs](../src/contabilidad/ctmanb01.rs) and
+[ctmanb04.rs](../src/contabilidad/ctmanb04.rs) expose the recovered bank-setup
+and voucher-generation workflows under their legacy menu names; both route to
+the shared implementation above.
 
 [ctcheq01.rs](../src/contabilidad/ctcheq01.rs) builds a manual cheque-voucher
 registration template. It creates the bank credit line and configured
