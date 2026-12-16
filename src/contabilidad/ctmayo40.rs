@@ -356,14 +356,17 @@ fn select_movements(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {row_number} has the wrong number of columns").into());
+        }
         if let Some(column) = deleted_column
             && vouchers::deleted(&row[column])
                 .map_err(|error| format!("journal row {row_number}: {error}"))?
         {
             continue;
         }
-        if row.len() != headers.len() || !comprobantes::valid_date(&row[date]) {
-            return Err(format!("journal row {row_number} has invalid fields or date").into());
+        if !comprobantes::valid_date(&row[date]) {
+            return Err(format!("journal row {row_number} has an invalid date").into());
         }
         let row_year = row[date][..4].parse::<u32>()?;
         if row_year != selection.start.year {
