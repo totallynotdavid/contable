@@ -7727,6 +7727,8 @@ const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES J
 const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES JOURNAL";
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
+const CTMOVI05_USAGE: &str =
+    "contable ctmovi05 PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CONVERTIR_USAGE: &str = concat!(
     "contable comprobantes convertir RATES MN|US M|V VOUCHER | ",
     "contable comprobantes convertir MN|US C RATE VOUCHER | ",
@@ -9871,6 +9873,7 @@ fn main() {
     contabilidad::ctmanb01::route(&mut args);
     contabilidad::ctmanb04::route(&mut args);
     contabilidad::ctmovi03::route(&mut args);
+    contabilidad::ctmovi05::route(&mut args);
     contabilidad::ctplan01::route(&mut args);
     contabilidad::ctplan02::route(&mut args);
     contabilidad::ctplan05::route(&mut args);
@@ -14340,6 +14343,7 @@ fn main() {
         eprintln!("       {CTCHEQ06_USAGE}");
         eprintln!("       {CTMANB01_USAGE}");
         eprintln!("       {CTMANB04_USAGE}");
+        eprintln!("       {CTMOVI05_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");
