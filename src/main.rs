@@ -7654,6 +7654,7 @@ const COMPROBANTES_SITUACION_USAGE: &str =
 const CTMOVI02_USAGE: &str = "contable ctmovi02 STATES JOURNAL YYYY MM [SUBJOURNAL VOUCHER] | contable ctmovi02 estado STATES JOURNAL YYYY MM todos|pendiente|finalizado | documentos STATES JOURNAL CPCARX.csv YYYY MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- [--utfrec UTFREC.csv] | consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv YYYY|0000 MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|- | adjuntos nombre-archivo CPCARX.csv CTTABL.csv SUBJOURNAL VOUCHER | importar-archivo XML|PDF CTCOMC.csv CTCOMD.csv CTTABL.csv CPCARX.csv UTFREC.csv UTIMAV.csv SUBJOURNAL VOUCHER YYYY USER CREATED_AT SOURCE_FILE CPCARX_OUT.csv UTFREC_OUT.csv UTIMAV_OUT.csv | agregar-utfrec CPCARX.csv UTFREC.csv UTIMAV.csv XML|PDF SUBJOURNAL VOUCHER YYYY USER NAME SOURCE_FILE CREATED_AT UTFREC_OUT.csv UTIMAV_OUT.csv | extraer UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO OUT_FILE | eliminar UTFREC.csv XML|PDF SUBJOURNAL VOUCHER ATTACHMENT_NO UTFREC_OUT.csv | listar ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER | agregar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER INPUT.pdf CATALOG_OUT.csv | eliminar-pdf JOURNAL ATTACHMENT_CATALOG.csv ATTACHMENTS_DIR SUBJOURNAL VOUCHER CATALOG_OUT.csv | detalle STATES JOURNAL YYYY MM SUBJOURNAL VOUCHER";
 const CTMOVI03_EXPORTAR_ADJUNTOS_USAGE: &str =
     "contable ctmovi03 exportar-adjuntos XML|PDF SELECTION.csv CTTABL.csv OUT_DIR";
+const CTANEX03_USAGE: &str = "contable ctanex03 agregar ANNEXES.csv ANNEX_TYPES.csv ENTRY.csv";
 const CTMOVI03_CONSULTA_SQL_USAGE: &str = "contable ctmovi03 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv YYYY|0000 MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|-";
 const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
@@ -11265,6 +11266,13 @@ fn main() {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "ctanex03" && args[2] == "agregar" {
+        contabilidad::ctanex03::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 8 && args[1] == "ctanex06" {
         contabilidad::ctanex06::emitir(
             Path::new(&args[2]),
@@ -14803,6 +14811,7 @@ fn main() {
         eprintln!(
             "       contable ctanex01 personas modificar ANNEXES.csv TYPE CODE PERSON_TYPE PATERNAL_SURNAME MATERNAL_SURNAME GIVEN_NAMES DOCUMENT_TYPE DOCUMENT_NUMBER NATIONALITY NATIONAL_FOREIGN_TYPE_CODE TAX_RESIDENCY_STATUS"
         );
+        eprintln!("       {CTANEX03_USAGE}");
         eprintln!(
             "       contable ctanex06 ANNEXES.csv ANNEX_TYPES.csv TYPE|- codigo|nombre 1|2 S|N"
         );
