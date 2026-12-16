@@ -4639,8 +4639,9 @@ code. `eliminar` removes the selected model and its format and detail rows.
 `importar` reads one-line SQL `INSERT INTO ... VALUES` statements for CTFOES,
 CTFESC, and CTFESD. It accepts UTF-8 or Windows-1252 input and normalizes
 day/month/year dates to ISO form. Existing named models and their child rows
-are replaced; unrelated rows remain. The command writes the imported model
-count as CSV.
+are replaced; unrelated rows remain. When an exported DBF CSV has an
+`_deleted` metadata column, imported rows receive `_deleted=false`. The command
+writes the imported model count as CSV.
 
 Copy, delete, and import write all three CSVs into a new output directory. The
 directory must not exist. The supplied copy date is date-only; SQL's local
