@@ -27,6 +27,9 @@ account type, status, cost-center, area, registration-mode, and payment-method
 rules live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The
 [metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
 header and per-line conversion metadata, validation, and CSV schema expansion.
+[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns shared chart
+settings and validates the one-to-eight-digit account-code contract used by
+voucher validation and accounting workflows.
 [almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) owns
 the shared no-overwrite writer used for multi-file voucher updates.
 [estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
