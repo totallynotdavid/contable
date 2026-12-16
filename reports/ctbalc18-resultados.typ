@@ -65,7 +65,7 @@
 #align(center)[Cuenta: #criteria.at(7) · #criteria.at(8) · Anexo: #annex-label]
 #if criteria.at(2) == "03" { align(center)[Centro de costo: #criteria.at(12)] }
 #v(5pt)
-#text(fill: red)[Paridad parcial: el filtro anual usa la fecha normalizada como sustituto de DFECCOM. Las fechas de documento provienen de la primera fila CSV para una consulta heredada TOP 1 sin orden. La presentación heredada no se ha comparado.]
+#text(fill: red)[Paridad parcial: el corte mensual usa los primeros cuatro caracteres de DFECCOM cuando el CSV incluye dfeccom; la fecha normalizada es una alternativa no verificada. Las fechas de documento provienen de la primera fila CSV para una consulta heredada TOP 1 sin orden. La presentación heredada no se ha comparado.]
 #v(7pt)
 #if documents.len() == 0 {
   align(center)[No hay documentos para los criterios seleccionados.]

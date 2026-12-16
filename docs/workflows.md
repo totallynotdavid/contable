@@ -12191,10 +12191,13 @@ typst compile --input data=ctbalc18.csv reports/ctbalc18.typ ctbalc18.pdf
 The command groups the account and annex's journal rows by document type and
 number. Earlier periods carry a signed opening balance; the selected month
 keeps debit and credit separate and derives the closing balance. The optional
-annex catalog adds a name. The legacy query obtains document and due dates with
-an unordered `TOP 1` lookup keyed by account, annex type, and document; this
-implementation uses the first matching row in the normalized CSV. Date
-selection and the `date` to legacy `DFECCOM` mapping remain unverified.
+annex catalog adds a name. If the journal has `dfeccom`, the command compares
+its first four characters with the legacy `YYMM` cutoff, matching
+`LEFT(DFECCOM,4)`. Otherwise, it derives that key from normalized `date`; this
+fallback mapping remains unverified. The legacy query obtains document and due
+dates with an unordered `TOP 1` lookup keyed by account, annex type, and
+document; this implementation uses the first matching row in the normalized
+CSV. SQL collation, populated SQL comparison, and printed layout remain open.
 
 This implements the default `sTrp=01` query path. The alternate `sOPC=SS`
 selection for `sTrp=02/03` is available with the P&L command below. SQL ordering,
@@ -12204,11 +12207,10 @@ populated SQL comparison, and exact printed layout remain open.
 
 The P&L routes group one account and annex by document type and number. Route
 `02` reports the account and annex. Route `03` adds one exact cost-center
-filter. `acumulado` includes matching entries through the selected calendar
-year with a zero opening balance. `con-saldo-inicial` separates earlier years
-into a signed opening balance and the selected year into debit and credit.
-The selected month identifies the year; the recovered SQL filters only on the
-year portion of `DFECCOM`.
+filter. `acumulado` includes matching entries through the selected month with
+a zero opening balance. `con-saldo-inicial` separates earlier months into a
+signed opening balance and the selected month into debit and credit. The
+recovered SQL compares `LEFT(DFECCOM,4)` with the selected `YYMM` period key.
 
 ```sh
 contable ctbalc18 resultados journal.csv accounts.csv 2025-03 MN 02 acumulado \
@@ -12219,11 +12221,12 @@ typst compile --input data=ctbalc18-pyg.csv reports/ctbalc18-resultados.typ \
   ctbalc18-pyg.pdf
 ```
 
-The CSV records the selected month and the year cutoff separately. The route
-has no voucher-state predicate. The portable collector uses normalized
-journal `date` for the recovered `DFECCOM` year filter and the first matching
-CSV row for the unordered document-date lookup. Those mappings, SQL collation,
-populated SQL comparison, and printed layout remain unverified.
+The CSV records the selected month and its year separately. The route has no
+voucher-state predicate. If the journal has `dfeccom`, the collector uses its
+first four characters for the recovered monthly predicate; otherwise it
+derives the key from normalized `date`, whose mapping remains unverified. The
+first matching CSV row supplies dates for the unordered document-date lookup.
+SQL collation, populated SQL comparison, and printed layout remain open.
 
 ## Emit the CTBALH11 account comparison by year
 

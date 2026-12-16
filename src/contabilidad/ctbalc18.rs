@@ -263,7 +263,11 @@ fn accumulate_ctbalc18_results(
 > {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let dfeccom = optional_ctbalc18_column(&headers, "dfeccom")?;
+    let date = optional_ctbalc18_column(&headers, "date")?;
+    if dfeccom.is_none() && date.is_none() {
+        return Err("journal needs a dfeccom or date column".into());
+    }
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let annex_type = column(&headers, "annex_type")?;
@@ -325,9 +329,8 @@ fn accumulate_ctbalc18_results(
             });
     }
 
-    let selected_year = month
-        .get(..4)
-        .ok_or("month must be a valid YYYY-MM value")?;
+    // The recovered SQL compares LEFT(DFECCOM,4) with Mid(sPer,3,4), a YYMM key.
+    let selected_period = format!("{}{}", &month[2..4], &month[5..7]);
     let mut balances = BTreeMap::<(String, String), DocumentBalance>::new();
     let mut opening_total = 0_i128;
     let mut debit_total = 0_i128;
@@ -347,14 +350,8 @@ fn accumulate_ctbalc18_results(
         {
             continue;
         }
-        let line_date = row[date].trim();
-        if !comprobantes::valid_date(line_date) {
-            return Err(format!("journal row {row_number} has an invalid date").into());
-        }
-        let line_year = line_date
-            .get(..4)
-            .ok_or_else(|| format!("journal row {row_number} has an invalid normalized date"))?;
-        if line_year > selected_year {
+        let period = ctbalc18_period_key(&row, dfeccom, date, row_number)?;
+        if period > selected_period {
             continue;
         }
         let value = ctbalc18_amount_for_currency(
@@ -379,7 +376,7 @@ fn accumulate_ctbalc18_results(
             due_date: dates.1,
             ..DocumentBalance::default()
         });
-        if matches!(scope, ResultsScope::OpeningBalance) && line_year < selected_year {
+        if matches!(scope, ResultsScope::OpeningBalance) && period < selected_period {
             let signed = match row[side].trim() {
                 "D" => value,
                 "H" => value
@@ -546,7 +543,11 @@ fn accumulate_ctbalc18_documents(
 > {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
+    let dfeccom = optional_ctbalc18_column(&headers, "dfeccom")?;
+    let date = optional_ctbalc18_column(&headers, "date")?;
+    if dfeccom.is_none() && date.is_none() {
+        return Err("journal needs a dfeccom or date column".into());
+    }
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let annex_type = column(&headers, "annex_type")?;
@@ -604,7 +605,8 @@ fn accumulate_ctbalc18_documents(
     let mut opening_total = 0_i128;
     let mut debit_total = 0_i128;
     let mut credit_total = 0_i128;
-    let selected_period = month;
+    // Match the legacy LEFT(DFECCOM,4) period key (YYMM), not a full date.
+    let selected_period = format!("{}{}", &month[2..4], &month[5..7]);
     for (index, row) in records.iter().enumerate() {
         let row_number = index + 2;
         if let Some(index) = deleted_column
@@ -618,13 +620,7 @@ fn accumulate_ctbalc18_documents(
         {
             continue;
         }
-        let line_date = row[date].trim();
-        if !comprobantes::valid_date(line_date) {
-            return Err(format!("journal row {row_number} has an invalid date").into());
-        }
-        let period = line_date
-            .get(..7)
-            .ok_or_else(|| format!("journal row {row_number} has an invalid normalized date"))?;
+        let period = ctbalc18_period_key(&row, dfeccom, date, row_number)?;
         if period > selected_period {
             continue;
         }
@@ -840,6 +836,29 @@ fn optional_ctbalc18_column(
         return Err(format!("CSV has more than one {name} column").into());
     }
     Ok(result)
+}
+
+fn ctbalc18_period_key(
+    row: &csv::StringRecord,
+    dfeccom: Option<usize>,
+    date: Option<usize>,
+    row_number: usize,
+) -> Result<String, Box<dyn Error>> {
+    if let Some(index) = dfeccom {
+        let value = &row[index];
+        if !value.is_ascii() {
+            return Err(format!("journal row {row_number} has a non-ASCII dfeccom value").into());
+        }
+        let prefix = &value[..value.len().min(4)];
+        return Ok(format!("{prefix:<4}"));
+    }
+
+    let index = date.ok_or("journal needs a dfeccom or date column")?;
+    let value = row[index].trim();
+    if !comprobantes::valid_date(value) {
+        return Err(format!("journal row {row_number} has an invalid date").into());
+    }
+    Ok(format!("{}{}", &value[2..4], &value[5..7]))
 }
 
 fn ctbalc18_value_at(row: &csv::StringRecord, index: Option<usize>) -> &str {

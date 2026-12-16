@@ -56,7 +56,7 @@
 #align(center)[Periodo: #criteria.at(2) · Moneda: #criteria.at(3) · Cuenta: #criteria.at(4) · #criteria.at(5)]
 #align(center)[Anexo: #annex-label]
 #v(5pt)
-#text(fill: red)[Paridad parcial: el período se deriva de la fecha normalizada; la fecha de documento heredada usa una consulta TOP 1 sin orden. El modo opcional de solo movimientos y la presentación heredada no se han comparado.]
+#text(fill: red)[Paridad parcial: el corte mensual usa los primeros cuatro caracteres de DFECCOM cuando el CSV incluye dfeccom; la fecha normalizada es una alternativa no verificada. La fecha de documento heredada usa TOP 1 sin orden. El modo opcional de solo movimientos y la presentación heredada no se han comparado.]
 #v(7pt)
 #if documents.len() == 0 {
   align(center)[No hay documentos para los criterios seleccionados.]
