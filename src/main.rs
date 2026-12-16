@@ -1634,6 +1634,24 @@ fn emitir_ctmayo08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctmayo06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 11 {
+        return Err(CTMAYO06_USAGE.into());
+    }
+    contabilidad::ctmayo06::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctmayo44(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     match (
         args.get(2).and_then(|argument| argument.to_str()),
@@ -7982,6 +8000,7 @@ const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | imprimi
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
 const CTMAYO07_USAGE: &str = "contable ctmayo07 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTMAYO08_USAGE: &str = "contable ctmayo08 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTMAYO06_USAGE: &str = "contable ctmayo06 JOURNAL ACCOUNTS MN|US YYYY-MM ACCOUNT_START ACCOUNT_END S|N standard|6.1 1|2";
 const CTMAYO43_USAGE: &str = "contable ctmayo43 JOURNAL ACCOUNTS STATES|- MN|US YYYY-MM_START YYYY-MM_END principal|movimientos S|N [--fields CONFIG.csv|-] [--cost-centers CSV|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTMAYO44_USAGE: &str = "contable ctmayo44 disponibles | plantilla | listar CONFIG.csv|- | agregar|quitar CONFIG.csv|- FIELD | mover CONFIG.csv|- FIELD POSITION";
 const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
@@ -13916,6 +13935,8 @@ fn main() {
         emitir_ctmayo07(&args)
     } else if args.len() >= 3 && args[1] == "ctmayo08" {
         emitir_ctmayo08(&args)
+    } else if args.len() >= 3 && args[1] == "ctmayo06" {
+        emitir_ctmayo06(&args)
     } else if args.len() >= 3 && args[1] == "ctmayo43" {
         emitir_ctmayo43(&args)
     } else if args.len() >= 3 && args[1] == "ctmayo44" {
@@ -15121,6 +15142,7 @@ fn main() {
         eprintln!(
             "       contable ctmayo02 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N [--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-]"
         );
+        eprintln!("       {CTMAYO06_USAGE}");
         eprintln!("       {CTMAYO07_USAGE}");
         eprintln!(
             "       contable ctmayo01 JOURNAL ACCOUNTS STATES|- ACCOUNT_START ACCOUNT_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]"
