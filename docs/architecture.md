@@ -2383,16 +2383,16 @@ remain partial in [ctcuen04.typ](../reports/ctcuen04.typ).
 graph workpaper from selected accounts or primary format rubrics. It accepts the
 recovered chart-type choices and validates the selected closing month. It emits
 cumulative signed Balance General values or signed period movements for P&L
-function/nature. The Typst workpaper renders
-static sparkline, relative-bar, area, step, XY, combination, and per-period pie
-views. Line views overlay selected series on a shared period/value grid with a
-zero baseline and labels for up to twelve periods and five amount levels.
-Area, step, and XY views include a period/value table; XY plots period against
+function/nature. The Typst workpaper renders static line, bar, area, step, XY,
+combination, and per-period pie views. The 2D bar view draws positive and
+negative values from a zero baseline and includes a period/value table. Line
+views overlay selected series on a shared period/value grid with a zero
+baseline and labels for up to twelve periods and five amount levels. Area,
+step, and XY views include a period/value table; XY plots period against
 amount. Pie slices use absolute amounts and retain signed values in the
-legend. The bar-3d selection renders a static oblique column projection. Other
-3D chart types, interactive simulation, account-sign formulas, opening rules,
-and legacy presentation remain unimplemented or unverified in
-[ctgraf01.typ](../reports/ctgraf01.typ).
+legend. The 3D views use static oblique projections. Interactive simulation,
+account-sign formulas, opening rules, and legacy presentation remain
+unimplemented or unverified in [ctgraf01.typ](../reports/ctgraf01.typ).
 Its account format map excludes deleted chart rows.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads either the native
 `balances.csv` snapshot from consolidation or exported `CTANAR` rows. It joins
