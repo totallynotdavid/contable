@@ -4642,13 +4642,32 @@ typst compile --root . --input data=../bank-issues.csv \
   reports/ctfoes02-inconsistencias.typ bank-issues.pdf
 ```
 
+Validate an Excel or CSV bank statement against its CTFESC/CTFESD model and
+report the source workbook cells:
+
+```sh
+contable ctfoes02 validar-workbook bank-accounts.csv document-types.csv 011 \
+  bank-workbook.xlsx CTFESC.csv CTFESD.csv BANK01 \
+  --sheet Movimientos > bank-issues.csv
+
+typst compile --root . --input data=bank-issues.csv \
+  reports/ctfoes02-inconsistencias.typ bank-issues.pdf
+```
+
+The workbook validator reads the account number from the C block and movements
+from the D block. Its V002–V006 findings use the mapped Excel column and row.
+For a missing cheque number, the recovered CONCAR report points to the document
+type cell. The validator follows that location. A CSV-only validation reports
+the normalized column name and record number. Invalid-date rows with movement
+data are included up to the configured invalid-row stop count; empty trailing
+rows are skipped.
+
 The validator accumulates account-number mismatch, invalid date, missing or
 unregistered document type, missing document number, invalid amount sides,
 and ITF consolidation errors. ITF checks use the default consolidation mode;
 pass `--sin-consolidar-itf` to validate rows as separate movements. Its CSV
-identifies the normalized input column and row. The legacy report uses Excel
-cell coordinates; the CSV report uses portable column names instead. A
-header-only issue CSV means no supported import errors were found.
+contains `code,source_column,source_row,description`. A header-only issue CSV
+means no supported import errors were found.
 
 Show the recovered row-level date and document checks for one movement:
 

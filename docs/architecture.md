@@ -189,7 +189,9 @@ ITF consolidation flag. The row-stop count can come from Table 93 `CNTLINEA`.
 `importar-workbook` combines the C-block account and opening-balance extraction
 with D-block movement extraction, then sends those rows through the same Table
 15 validation and native statement importer. It writes statement and movement
-CSV outputs without an intermediate source file.
+CSV outputs without an intermediate source file. `validar-workbook` runs the
+same extraction without writing imported files and reports V002–V006 against
+their CTFESC account, date, and document-type cells.
 Locale-specific number display, the interactive 30-row initial search,
 template-specific source-balance extraction, and populated legacy-output
 comparison remain partial; the caller can pass the row-stop count as an option.
@@ -200,11 +202,10 @@ command requires those explicitly. It assigns the next global statement number
 when the selected number already exists and requires an explicit option to
 continue after the recovered duplicate-period prompt. Template-specific detail
 transformations, legacy source-balance display, complete physical CTESTC schema,
-runtime field encoding, populated SQL comparison, and exact legacy
-inconsistency report coordinates remain unported. The [CTFOES04
-preview](../src/contabilidad/conciliacion/ctfoes04.rs) reuses source validation
-and ITF grouping, filters a selected accounting year, and computes each
-visible balance from opening balance minus charges plus credits. It writes a
+runtime field encoding, and populated SQL comparison remain unported. The
+[CTFOES04 preview](../src/contabilidad/conciliacion/ctfoes04.rs) reuses source
+validation and ITF grouping, filters a selected accounting year, and computes
+each visible balance from opening balance minus charges plus credits. It writes a
 CSV workpaper for the [Typst report](../reports/ctfoes04.typ). The recovered
 print layout and exact legacy row selection remain unverified.
 The [CTFOES041 list](../src/contabilidad/conciliacion/ctfoes041.rs) reuses
