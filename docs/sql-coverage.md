@@ -117,6 +117,14 @@ the header and the Table 00 row in one operation when it creates a name. Effects
 on entries in the selected table, SQL storage, and populated SQL comparison
 remain unverified.
 
+The recovered SQL menu's `CTBALH11` compares monthly account balances across up
+to three years. The `ctbalh11` command reads normalized CTPLAN and CTBALH CSVs,
+records January opening balances per year, and accepts year-tagged CTCOMC/CTCOMD
+exports to reproduce the finalized December closing-voucher net. Its Typst
+report marks the result partial. The recovered SQL sums `DMNIMPOR` for closing
+net even in US mode. Exact dynamic columns, SQL collation, and populated result
+comparison remain unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

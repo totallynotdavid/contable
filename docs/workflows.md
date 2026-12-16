@@ -12067,6 +12067,35 @@ journal `date` for the recovered `DFECCOM` year filter and the first matching
 CSV row for the unordered document-date lookup. Those mappings, SQL collation,
 populated SQL comparison, and printed layout remain unverified.
 
+## Emit the CTBALH11 account comparison by year
+
+CTBALH11 compares monthly debit, credit, and net amounts between one and three
+calendar years. It accepts an inclusive account range. Use `- -` to select the
+first and last numeric posting accounts in CTPLAN. The optional opening column
+shows each selected year's January `BMNSALI` or `BUSSALI` on the first included
+month for that year.
+
+```sh
+contable ctbalh11 CTPLAN.csv 2023-04 2025-09 MN 100000 799999 \
+  --saldo-inicial CTBALH23.csv CTBALH24.csv CTBALH25.csv \
+  --cierre 2023 CTCOMC23.csv CTCOMD23.csv \
+  --cierre 2024 CTCOMC24.csv CTCOMD24.csv \
+  --cierre 2025 CTCOMC25.csv CTCOMD25.csv > ctbalh11.csv
+typst compile --root .. --input data=../ctbalh11.csv \
+  reports/ctbalh11.typ ctbalh11.pdf
+```
+
+Each `CTBALH` export needs `BCUENTA`, `BFECPRO2`, and the selected currency's
+opening, debit, and credit fields. Pass `--cierre YEAR CTCOMC.csv CTCOMD.csv`
+for each year whose finalized closing vouchers should be applied. The recovered
+query replaces December net with signed detail from finalized vouchers whose
+number starts with `12`, when that year's header table contains a finalized
+`99` subjournal voucher with the same prefix. It sums `DMNIMPOR` in both MN and
+US modes. Without the year's closing exports, December net is debit minus
+credit. The CSV records which years have closing exports and marks parity
+partial. Exact dynamic columns, SQL collation, and comparison with populated SQL
+results remain open.
+
 ## Emit the CTBALA07 sums-and-balances report
 
 CTBALA07 accepts a month and currency, then emits either monthly or accumulated
