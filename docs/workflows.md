@@ -4619,7 +4619,7 @@ bank,statement,item,date,reference,document_type,document_number,amount,situatio
 011,000101,3,2025-01-12,Depósito,EN,DEP-1,300.00,P
 ```
 
-List, copy, and remove bank statement import models with CTFOES01:
+Maintain bank statement import models with CTFOES01:
 
 ```sh
 contable ctfoes01 listar CTFOES.csv CTTABL.csv > bank-models.csv
@@ -4629,6 +4629,8 @@ contable ctfoes01 modificar CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv \
   M03 "Updated bank model" 02 /data/bank-statement.csv user 2026-12-17 edited-model
 contable ctfoes01 configurar-mapeo CTFOES.csv CTFESC.csv CTFESD.csv M03 \
   M03-formats.csv M03-conditions.csv user 2026-12-18 configured-model
+contable ctfoes01 validar-preliminar configured-model/CTFOES.csv \
+  configured-model/CTFESC.csv M03 > preview-readiness.csv
 contable ctfoes01 copiar CTFOES.csv CTFESC.csv CTFESD.csv \
   M01 M02 "Main bank format copy" user 2026-12-16 copied-model
 contable ctfoes01 eliminar copied-model/CTFOES.csv \
@@ -4656,6 +4658,10 @@ conditions for D rows whose `FC_CCONDIC` flag is off, clears condition
 consolidation when `FC_CCONSOL` is off, updates the modifier/date, and writes
 the replacement tables to a new directory. CTFESD conditions require search
 text and either a column (`COL`) or literal value (`DAT`).
+`validar-preliminar` mirrors the recovered model-editor check: every D mapping
+row needs a nonblank `FC_CNROCOL`. It emits the selected model's readiness and
+any missing detail sequences as CSV. The actual CTFOES03 workbook preview is
+still unported.
 `importar` reads one-line SQL `INSERT INTO ... VALUES` statements for CTFOES,
 CTFESC, and CTFESD. It accepts UTF-8 or Windows-1252 input and normalizes
 day/month/year dates to ISO form. Existing named models and their child rows

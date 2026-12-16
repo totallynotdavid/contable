@@ -381,6 +381,64 @@ pub fn configurar_mapeo(
     )
 }
 
+pub fn validar_preliminar(
+    models_path: &Path,
+    formats_path: &Path,
+    model_code: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let model_code = validate_code(model_code, "model code")?;
+    let models = read_table(models_path, "FS_CCODIGO", &["FS_CCODIGO"])?;
+    let Some(model) = models
+        .rows
+        .iter()
+        .position(|row| row[models.code].trim() == model_code)
+    else {
+        return Err(format!("model {model_code} does not exist").into());
+    };
+    let deleted_model_column = models
+        .headers
+        .iter()
+        .position(|header| header == "_deleted");
+    if is_deleted(&models.rows[model], deleted_model_column, model + 2)? {
+        return Err(format!("model {model_code} is marked deleted").into());
+    }
+    let formats = read_table(formats_path, "FC_CCODIGO", &FORMAT_KEY)?;
+    let block = column(&formats.headers, "FC_CBLOQUE")?;
+    let sequence = column(&formats.headers, "FC_CSECUEN")?;
+    let source_column = column(&formats.headers, "FC_CNROCOL")?;
+    let deleted_column = formats
+        .headers
+        .iter()
+        .position(|header| header == "_deleted");
+    let mut missing_sequences = Vec::new();
+    for (index, row) in formats.rows.iter().enumerate() {
+        if row[formats.code].trim() != model_code
+            || is_deleted(row, deleted_column, index + 2)?
+            || row[block].trim() != "D"
+        {
+            continue;
+        }
+        if row[source_column].trim().is_empty() {
+            missing_sequences.push(row[sequence].trim().to_owned());
+        }
+    }
+
+    let mut writer = Writer::from_writer(&mut out);
+    writer.write_record(["model_code", "ready", "missing_detail_sequences"])?;
+    writer.write_record([
+        model_code,
+        if missing_sequences.is_empty() {
+            "true".to_owned()
+        } else {
+            "false".to_owned()
+        },
+        missing_sequences.join(";"),
+    ])?;
+    writer.flush()?;
+    Ok(())
+}
+
 fn read_model_draft(
     path: &Path,
     model_code: &str,
