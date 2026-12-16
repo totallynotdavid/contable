@@ -1896,6 +1896,10 @@ year's subjournal `00` debit and credit rows, and keeps subjournal `92` as a
 movement. It requires one accounting year per journal file and includes opening
 amounts in account and general totals. The Typst report marks equivalence to
 legacy account accumulators, signs, and layout as unverified.
+[ctmayo07.rs](../src/contabilidad/ctmayo07.rs) filters the shared ledger to an
+inclusive month range and derives opening balances from earlier rows in the
+selected currency. The SQL form's opening rule and report ordering remain
+unverified.
 
 [ctmayo40.rs](../src/contabilidad/ctmayo40.rs) emits the SQL distribution's
 cost-center ledger from finalized journal rows. It preserves MN and US
