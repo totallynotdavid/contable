@@ -126,6 +126,21 @@ struct Annex {
     legacy: Vec<String>,
 }
 
+pub(crate) struct PersonAnnexEntry {
+    pub(crate) kind: String,
+    pub(crate) code: String,
+    pub(crate) name: String,
+    pub(crate) reference: String,
+    pub(crate) ruc: String,
+    pub(crate) person_type: String,
+    pub(crate) paternal_surname: String,
+    pub(crate) maternal_surname: String,
+    pub(crate) given_names: String,
+    pub(crate) identity_document_type: String,
+    pub(crate) identity_document_number: String,
+    pub(crate) national_foreign_type_code: String,
+}
+
 struct AnnexTable {
     legacy_headers: Vec<String>,
     records: BTreeMap<(String, String), Annex>,
@@ -1404,6 +1419,114 @@ pub fn agregar(
     if table.records.contains_key(&key) {
         return Err(format!("duplicate annex {}/{}", key.0, key.1).into());
     }
+    table.records.insert(key, annex);
+    write(table, out)
+}
+
+pub(crate) fn agregar_persona(
+    path: &Path,
+    types_path: &Path,
+    entry: PersonAnnexEntry,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let types = read_types(types_path)?;
+    validate_new_type(&entry.kind, &types)?;
+    let mut table = read(path)?;
+    validate_types(&table, &types)?;
+    let key = (entry.kind.clone(), entry.code.clone());
+    if table.records.contains_key(&key) {
+        return Err(format!("duplicate annex {}/{}", key.0, key.1).into());
+    }
+    if entry.ruc.trim().is_empty() {
+        return Err("CTANEX03 requires an RUC".into());
+    }
+    if !matches!(entry.person_type.as_str(), "N" | "J" | "D") {
+        return Err("CTANEX03 person type must be N, J, or D".into());
+    }
+    if !matches!(
+        entry.identity_document_type.as_str(),
+        "0" | "1" | "2" | "3" | "4" | "6" | "7" | "A"
+    ) {
+        return Err("CTANEX03 identity document type is not supported".into());
+    }
+    if entry.identity_document_number.trim().is_empty() {
+        return Err("CTANEX03 identity document number is required".into());
+    }
+    if !matches!(entry.national_foreign_type_code.as_str(), "N" | "E") {
+        return Err("CTANEX03 national/foreign type must be N or E".into());
+    }
+    for (field, label, max, required) in [
+        (&entry.paternal_surname, "paternal surname", 20, false),
+        (&entry.maternal_surname, "maternal surname", 20, false),
+        (&entry.given_names, "given names", 20, false),
+        (
+            &entry.identity_document_type,
+            "identity document type",
+            2,
+            true,
+        ),
+        (
+            &entry.identity_document_number,
+            "identity document number",
+            15,
+            true,
+        ),
+    ] {
+        validate_text(field, label, max, required)?;
+    }
+    if matches!(entry.kind.as_str(), "C" | "P" | "H")
+        && entry.person_type == "N"
+        && [
+            entry.paternal_surname.as_str(),
+            entry.maternal_surname.as_str(),
+            entry.given_names.as_str(),
+        ]
+        .iter()
+        .any(|value| value.trim().is_empty())
+    {
+        return Err("natural client, supplier, and honorarios annexes require both surnames and given names".into());
+    }
+
+    ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
+    ensure_native_profile_columns(&mut table, &["tax_residency_status"]);
+    let mut annex = new_annex(
+        &entry.kind,
+        &entry.code,
+        &entry.name,
+        &entry.reference,
+        &entry.ruc,
+        "",
+        "V",
+        table.legacy_headers.len(),
+    )?;
+    let tax_residency_status = if entry.person_type == "D" {
+        "non_domiciled"
+    } else {
+        ""
+    };
+    let values = [
+        ("person_type", entry.person_type),
+        ("paternal_surname", entry.paternal_surname),
+        ("maternal_surname", entry.maternal_surname),
+        ("given_names", entry.given_names),
+        ("identity_document_type", entry.identity_document_type),
+        ("identity_document_number", entry.identity_document_number),
+        ("nationality", String::new()),
+        (
+            "national_foreign_type_code",
+            entry.national_foreign_type_code,
+        ),
+        ("tax_residency_status", tax_residency_status.to_owned()),
+    ];
+    for (field, value) in values {
+        let position = table
+            .legacy_headers
+            .iter()
+            .position(|header| header == field)
+            .ok_or_else(|| format!("missing native person field {field}"))?;
+        annex.legacy[position] = value;
+    }
+    validate_entry(&annex)?;
     table.records.insert(key, annex);
     write(table, out)
 }
