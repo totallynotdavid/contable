@@ -4186,6 +4186,22 @@ movement is blocked while it has detail rows. The supplied CBC/CBD tables are
 empty, so populated configuration behavior and legacy screen parity remain
 unverified.
 
+The recovered modules are also available by their legacy menu names. CTMANB01
+accepts the same movement and detail maintenance arguments shown above; CTMANB04
+accepts the same eleven input paths as `comprobantes bancos generar`:
+
+```sh
+contable ctmanb01 movimientos importar CBC01.csv > bank-movements.csv
+contable ctmanb01 detalles importar CBD01.csv > bank-movement-details.csv
+contable ctmanb04 RECEIPT.csv CONCEPTS.csv JOURNAL.csv ACCOUNTS.csv \
+  BANK_ACCOUNTS.csv MOVEMENTS.csv DETAILS.csv SUBJOURNALS.csv \
+  BANK_SUBJOURNALS.csv DOCUMENT_TYPES.csv RATES.csv > bank-voucher.csv
+```
+
+The aliases keep the legacy dependency names while sharing the CSV data and
+voucher logic described above. The populated-configuration and generated-
+voucher parity gaps remain the same.
+
 Generate a bank voucher template from a receipt header and its concepts:
 
 ```csv
