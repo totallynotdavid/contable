@@ -299,12 +299,18 @@ fn load_year_closing_nets(input: &ClosingInput) -> Result<BTreeMap<String, i128>
     let subjournal = column(&header_columns, "CSUBDIA")?;
     let voucher = column(&header_columns, "CCOMPRO")?;
     let status = column(&header_columns, "CSITUA")?;
+    let deleted = header_columns
+        .iter()
+        .position(|header| header == "_deleted");
     let mut finalized_headers: HashMap<(String, String), usize> = HashMap::new();
     let mut has_closing_voucher = false;
     for (index, record) in headers_reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
         validate_width(&row, header_columns.len(), "CTCOMC", row_number)?;
+        if deleted.is_some_and(|column| is_deleted(&row, column)) {
+            continue;
+        }
         let row_subjournal = text(&row, subjournal);
         let row_voucher = text(&row, voucher);
         let row_status = text(&row, status);
@@ -328,11 +334,17 @@ fn load_year_closing_nets(input: &ClosingInput) -> Result<BTreeMap<String, i128>
     let detail_account = column(&detail_columns, "DCUENTA")?;
     let detail_side = column(&detail_columns, "DDH")?;
     let detail_amount = column(&detail_columns, "DMNIMPOR")?;
+    let deleted = detail_columns
+        .iter()
+        .position(|header| header == "_deleted");
     let mut nets = BTreeMap::new();
     for (index, record) in details_reader.records().enumerate() {
         let row = record?;
         let row_number = index + 2;
         validate_width(&row, detail_columns.len(), "CTCOMD", row_number)?;
+        if deleted.is_some_and(|column| is_deleted(&row, column)) {
+            continue;
+        }
         let row_subjournal = text(&row, detail_subjournal);
         let row_voucher = text(&row, detail_voucher);
         let account = text(&row, detail_account);
