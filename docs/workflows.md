@@ -12629,6 +12629,28 @@ and derives opening balances from earlier rows in the selected currency. The
 recovered SQL calculation, accumulator use, signs, ordering, and printed layout
 remain unverified, so the output marks parity partial.
 
+## Emit the CTMAYO08 ledger between ranges
+
+The SQL form selects a currency, account range, inclusive month range, glosa,
+and optional print date. It describes the output as movements without netting
+account balances. The native command keeps debit and credit separate in CSV
+and Typst:
+
+```sh
+contable ctmayo08 journal.csv accounts.csv - MN \
+  101 201 2025-01 2025-02 movimientos N - > ctmayo08.csv
+typst compile --input data=ctmayo08.csv reports/ctmayo08.typ ctmayo08.pdf
+```
+
+Pass `STATES.csv` and select `principal` to use voucher descriptions. Set the
+print-date flag to `S` and supply `YYYY-MM-DD` to include a report date. For
+reference validation, optionally pass a cost-center path before
+`--references`, then provide the annex and document-type CSV paths.
+The workpaper includes movement rows and separate debit and credit totals. It
+does not emit an opening or net balance. The recovered query, opening rule,
+accumulator use, ordering, and printed layout remain unverified, so the report
+marks parity partial.
+
 ## Emit the CTMAYO01 bimonetary Libro Mayor
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa
