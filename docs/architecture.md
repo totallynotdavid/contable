@@ -207,6 +207,11 @@ and ITF grouping, filters a selected accounting year, and computes each
 visible balance from opening balance minus charges plus credits. It writes a
 CSV workpaper for the [Typst report](../reports/ctfoes04.typ). The recovered
 print layout and exact legacy row selection remain unverified.
+The [CTFOES041 list](../src/contabilidad/conciliacion/ctfoes041.rs) reuses
+the statement CSV model, selects a bank account and accounting year, and
+reports the recovered grid balance expression. It writes a CSV workpaper for
+the [Typst report](../reports/ctfoes041.typ). The legacy status field and the
+balance formula's agreement with populated results remain unverified.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
 through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the
