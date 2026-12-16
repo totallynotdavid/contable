@@ -18,6 +18,7 @@ mod contabilidad {
     pub mod ctcopi07;
     pub mod ctcost34;
     pub mod cuentas_bancos;
+    pub mod fechas;
     pub mod formatos_cuenta;
     pub mod numeracion_comprobantes;
     pub mod periodos;

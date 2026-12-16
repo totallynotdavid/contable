@@ -1,9 +1,4 @@
-#![allow(dead_code)]
-
-include!("../src/main.rs");
-
-#[path = "../src/contabilidad/ctcost32.rs"]
-mod ctcost32;
+use contable::contabilidad::ctcost32;
 
 mod report {
     use super::ctcost32;
