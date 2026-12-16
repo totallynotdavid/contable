@@ -1347,6 +1347,11 @@ metadata and exact RUC validation parity remain unverified.
 annex CSV into the current native annex CSV by `(type, code)`. Existing
 destination rows win; only missing keys are appended to a new output directory.
 Both files must have the same columns.
+[ctanex08.rs](../src/contabilidad/ctanex08.rs) replaces the SQL menu's Excel
+annex load with a CSV-native import. It validates source and current native
+annex files against the type catalog, then appends only missing keys to a new
+output directory. The recovered form does not establish workbook columns or
+SQL update behavior, so legacy parity remains partial.
 [ctcier01.rs](../src/contabilidad/ctcier01.rs) imports legacy CCI/CID closing
 tables and owns the native year-end closing-rule CSV, checking its account
 references against the chart. It preserves CCI headers without active CID
