@@ -12608,7 +12608,7 @@ their signs, and the printed layout remains unverified. The extended company
 name is supplied to Typst because a native company profile is not yet
 represented in the CSV data model.
 
-## Emit the bimonetary Libro Mayor
+## Emit the CTMAYO01 bimonetary Libro Mayor
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa
 sources. The report keeps MN and US movements and balances in separate columns.
@@ -12616,18 +12616,19 @@ Each movement also records its source currency. Supply `-` for the states path
 when selecting `movimientos` glosa.
 
 ```sh
-contable libro-mayor-bimoneda journal.csv accounts.csv states.csv \
-  ACCOUNT_START ACCOUNT_END principal S 2026-12-07 > libro-mayor-bimoneda.csv
-typst compile --input data=libro-mayor-bimoneda.csv \
+contable ctmayo01 journal.csv accounts.csv states.csv \
+  ACCOUNT_START ACCOUNT_END principal S 2026-12-07 > ctmayo01.csv
+typst compile --input data=ctmayo01.csv \
   --input company="Company name" \
-  reports/libro-mayor-bimoneda.typ libro-mayor-bimoneda.pdf
+  reports/libro-mayor-bimoneda.typ ctmayo01.pdf
 ```
 
 Set the print-date flag to `N` and use `-` as the date to omit it. If journal
 rows need reference validation, append the optional cost-center catalog before
 `--references annexes.csv document-types.csv`. The CSV/Typst output is partial;
 the manual does not establish opening balances, ordering, signs, or exact
-printed columns, and no populated legacy comparison is available.
+printed columns, and no populated legacy comparison is available. The native
+`libro-mayor-bimoneda` command remains available with the same arguments.
 
 ## Emit the CTMAYO03 account-annex movement
 
