@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctmovi02::utfrec,
-    vouchers::{cents, column, money},
+    vouchers::{cents, column, deleted, money},
 };
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{error::Error, io::Write, path::Path};
@@ -137,10 +137,15 @@ fn load_header(
         .try_into()
         .map_err(|_| "CTCOMC field list has an invalid length")?;
 
+    let deleted_column = optional_deleted_column(&headers);
     let mut selected = None;
     for (index, record) in reader.records().enumerate() {
         let row = record?;
-        validate_width(&row, headers.len(), "CTCOMC", index + 2)?;
+        let row_number = index + 2;
+        validate_width(&row, headers.len(), "CTCOMC", row_number)?;
+        if source_row_is_deleted(&row, deleted_column, "CTCOMC", row_number)? {
+            continue;
+        }
         if sql_text(&row, subjournal) != selected_subjournal
             || sql_text(&row, voucher) != selected_voucher
         {
@@ -208,11 +213,16 @@ fn load_details(
         .try_into()
         .map_err(|_| "CTCOMD field list has an invalid length")?;
 
+    let deleted_column = optional_deleted_column(&headers);
     let mut details = Vec::new();
     let mut totals = [0_i128; 4];
     for (index, record) in reader.records().enumerate() {
         let row = record?;
-        validate_width(&row, headers.len(), "CTCOMD", index + 2)?;
+        let row_number = index + 2;
+        validate_width(&row, headers.len(), "CTCOMD", row_number)?;
+        if source_row_is_deleted(&row, deleted_column, "CTCOMD", row_number)? {
+            continue;
+        }
         if sql_text(&row, subjournal) != selected_subjournal
             || sql_text(&row, voucher) != selected_voucher
         {
@@ -402,6 +412,24 @@ fn validate_width(
         return Err(format!("{table} row {row_number} has the wrong number of columns").into());
     }
     Ok(())
+}
+
+fn optional_deleted_column(headers: &StringRecord) -> Option<usize> {
+    headers
+        .iter()
+        .position(|header| header.trim() == "_deleted")
+}
+
+fn source_row_is_deleted(
+    row: &StringRecord,
+    deleted_column: Option<usize>,
+    table: &str,
+    row_number: usize,
+) -> Result<bool, Box<dyn Error>> {
+    let Some(index) = deleted_column else {
+        return Ok(false);
+    };
+    deleted(&row[index]).map_err(|error| format!("{table} row {row_number}: {error}").into())
 }
 
 fn blank_row() -> Vec<String> {

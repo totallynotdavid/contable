@@ -11992,7 +11992,8 @@ and `CDATE`. `CTCOMD.csv` must include `DSUBDIA`, `DCOMPRO`, `DSECUE`, `DCUENTA`
 `DFECDOC2`, and `DXGLOSA`.
 Export `UTFREC` with the fields described under
 [voucher status and detail](#list-voucher-status-and-details). Use `\N` for
-SQL NULL text values.
+SQL NULL text values. When either source file includes `_deleted`, rows marked
+`true` are ignored before header selection or detail totals.
 
 The command selects the exact subjournal and voucher. It emits the header,
 detail rows ordered by `DSECUE`, and separate MN/US debit and credit totals.
