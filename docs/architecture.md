@@ -214,6 +214,14 @@ when the selected number already exists and requires an explicit option to
 continue after the recovered duplicate-period prompt. Template-specific detail
 transformations, legacy source-balance display, complete physical CTESTC schema,
 runtime field encoding, and populated SQL comparison remain unported. The
+[CTFOES03 workbook preview](../src/contabilidad/conciliacion/ctfoes03.rs)
+extracts the configured C block and D-block movements from a workbook, checks
+the bank account and Table 15 document sides, and emits workbook row numbers
+with preview balances. It reuses CTFOES02's source mapping and ITF
+consolidation. The [Typst report](../reports/ctfoes03.typ) keeps the output
+portable. The M03/M04 I26 fallback and the other formats' first-row balance
+calculation follow the recovered implementation; exact display parity remains
+unverified.
 [CTFOES04 preview](../src/contabilidad/conciliacion/ctfoes04.rs) reuses source
 validation and ITF grouping, filters a selected accounting year, and computes
 each visible balance from opening balance minus charges plus credits. It writes a

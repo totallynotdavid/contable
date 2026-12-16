@@ -4912,6 +4912,29 @@ all template-specific source-balance rules. CTFOES04's recovered review
 formula is implemented in the preview command; other source-balance behavior
 and output parity remain open.
 
+Build the CTFOES03 workbook preview directly from the configured model:
+
+```sh
+contable ctfoes03 previsualizar bank-accounts.csv document-types.csv \
+  011 bank-statement.xlsx CTFESC.csv CTFESD.csv M01 > bank-preview.csv
+typst compile --root . --input data=bank-preview.csv \
+  reports/ctfoes03.typ bank-preview.pdf
+```
+
+The command extracts the source account and opening balance from the C block,
+then applies D-block mappings and conditions to workbook movements. It checks
+the source account against the selected bank and validates movement types
+against Table 15. It preserves workbook row numbers, source order, and optional
+ITF consolidation. The balance starts at the configured opening balance and
+subtracts charges before adding credits. Use `--sheet` to select a workbook
+sheet, `--tables` to load the invalid-date row limit from Table 93, and
+`--sin-consolidar-itf` to show flagged movements separately.
+
+If the C block has no opening balance, M03 and M04 read cell I26. Other formats
+derive it from the first movement's source balance plus charge minus credit.
+The report labels selection and layout parity as partial. See
+[ctfoes03.rs](../src/contabilidad/conciliacion/ctfoes03.rs).
+
 Build the CTFOES04 preliminary statement view from the extracted movement CSV:
 
 ```sh
