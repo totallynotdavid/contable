@@ -7198,6 +7198,38 @@ fn explorar_ctbala08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     )
 }
 
+fn consultar_ctbala08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 10 | 11 | 14) {
+        return Err("invalid CTBALA08 query arguments".into());
+    }
+    let cost_centers = (args.len() >= 11)
+        .then(|| optional_path(args, 10))
+        .flatten();
+    let (annexes, document_types) = if args.len() == 14 {
+        if args[11] != "--references" {
+            return Err("CTBALA08 reference catalogs must follow --references".into());
+        }
+        (optional_path(args, 12), optional_path(args, 13))
+    } else {
+        (None, None)
+    };
+    contabilidad::ctbala08::consultar(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        cost_centers,
+        annexes,
+        document_types,
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        io::stdin().lock(),
+        io::stdout().lock(),
+        io::stderr().lock(),
+    )
+}
+
 fn emitir_ctbala08_movimientos(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -7921,6 +7953,7 @@ const CTCUEN04_USAGE: &str =
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
+const CTBALA08_CONSULTA_USAGE: &str = "contable ctbala08 consulta PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] < account-selections.txt";
 const CTBALA08_EXPLORAR_USAGE: &str = "contable ctbala08 explorar PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ROOT_ACCOUNT|- MAX_LEVELS(1-6) [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA08_MOVIMIENTOS_USAGE: &str = "contable ctbala08 movimientos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ACCOUNT [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBAEX08_USAGE: &str = "contable ctbaex08 PERIODS STATES JOURNAL ACCOUNTS RATES EXTERNAL_ACCOUNTS YYYY-MM MN|US S|N 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
@@ -14591,6 +14624,8 @@ fn main() {
         && args[2] == "movimientos"
     {
         emitir_ctbala08_movimientos(&args)
+    } else if matches!(args.len(), 10 | 11 | 14) && args[1] == "ctbala08" && args[2] == "consulta" {
+        consultar_ctbala08(&args)
     } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbala08" && args[2] == "explorar" {
         explorar_ctbala08(&args)
     } else if matches!(args.len(), 13 | 14 | 15 | 16 | 17 | 19) && args[1] == "ctbala08" {
@@ -15073,6 +15108,7 @@ fn main() {
             "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTBALA08_USAGE}");
+        eprintln!("       {CTBALA08_CONSULTA_USAGE}");
         eprintln!("       {CTBALA08_EXPLORAR_USAGE}");
         eprintln!("       {CTBALA08_MOVIMIENTOS_USAGE}");
         eprintln!("       {CTBAEX08_USAGE}");

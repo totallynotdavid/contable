@@ -9581,6 +9581,23 @@ Pass `-` as the root account to include the full tree, or pass a chart account
 code to restrict the output to that account and its descendants. The command
 uses the same consolidated-month and finalized-voucher checks as the report.
 
+Browse the account tree one level at a time with `consulta`:
+
+```sh
+printf '10\n101\n..\nq\n' > cuenta-selections.txt
+contable ctbala08 consulta periods.csv states.csv journal.csv accounts.csv \
+  rates.csv 2024-03 MN < cuenta-selections.txt > ctbala08-consulta.csv
+```
+
+The initial view lists root accounts. Enter a listed account code to open it,
+`..` to return to its parent, or `q` to exit. The command reads selections from
+standard input, writes prompts and invalid selections to standard error, and
+streams each view to standard output as CSV. `record_type` distinguishes
+account rows, the selected account, and notices; `view` identifies each
+successive screen. Every row marks parity as partial. It uses the same
+finalized balances and six-level title-account hierarchy as `explorar`. The
+hierarchy and legacy screen layout remain unverified.
+
 Show voucher lines for a selected account:
 
 ```sh
