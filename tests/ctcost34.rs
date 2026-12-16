@@ -38,10 +38,12 @@ use std::{
     fs,
     path::PathBuf,
     process::Command,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 const HEADER: &str = "through_month,currency,center_start,center_end,center_level,cost_center,cost_center_name,rubric,rubric_name,account,account_name,month,debit,credit\n";
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     dir: PathBuf,
@@ -56,12 +58,13 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let dir = std::env::temp_dir().join(format!(
-        "contable-ctcost34-{}-{}",
+        "contable-ctcost34-{}-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed)
     ));
     fs::create_dir(&dir).unwrap();
     let fixture = Fixture {

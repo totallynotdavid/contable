@@ -221,7 +221,8 @@ with preview balances. It reuses CTFOES02's source mapping and ITF
 consolidation. The [Typst report](../reports/ctfoes03.typ) keeps the output
 portable. The M03/M04 I26 fallback and the other formats' first-row balance
 calculation follow the recovered implementation; exact display parity remains
-unverified.
+unverified. Its `validar` action reuses CTFOES02's workbook validator and issue
+report because the recovered CTFOES03 button calls `frmCTFOES02.fValidaTemporal`.
 [CTFOES04 preview](../src/contabilidad/conciliacion/ctfoes04.rs) reuses source
 validation and ITF grouping, filters a selected accounting year, and computes
 each visible balance from opening balance minus charges plus credits. It writes a
