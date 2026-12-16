@@ -1341,6 +1341,12 @@ than the source. Its list and lookup commands include active source accounts,
 chart names, and settings; updates write a complete CSV to standard output.
 Direct legacy table import and the original account-maintenance screen remain
 unimplemented.
+
+[ctutil10.rs](../src/contabilidad/ctutil10.rs) applies those equivalences to
+account fields selected by an explicit table manifest. It validates the source
+and target charts, emits a partial migration plan, and can publish a copy of the
+company dataset with the mapped tables and target chart. The manifest names the
+account fields because the complete legacy DBF field set is not recovered.
 [ctutil30.rs](../src/contabilidad/ctutil30.rs) exposes the recovered 2027
 opening-entry path for a new chart. It accepts an explicit CSV equivalence map,
 checks the recovered account-type, annex, currency, and balance-level

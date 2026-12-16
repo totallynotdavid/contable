@@ -10670,6 +10670,47 @@ confirms the title-account restriction and mapping fields. The CSV workflow
 does not import the legacy equivalence DBF, update companion tables, or
 reproduce the legacy screen and report layout.
 
+## Migrate a company with CTUTIL10
+
+CTUTIL10 applies the reviewed CTUTIL22 map to voucher and account-parameter
+fields in a company dataset. The migration writes a new directory and leaves
+the source unchanged. Its manifest names the tables and account fields to
+update:
+
+```sh
+contable ctutil10 tablas-plantilla > pcge-tables.csv
+contable ctutil10 validar current-company pcge-tables.csv \
+  pcge-equivalences.csv pcge2026-accounts.csv CTPLAN.csv \
+  > pcge-migration-plan.csv
+contable ctutil10 aplicar current-company pcge-tables.csv \
+  pcge-equivalences.csv pcge2026-accounts.csv CTPLAN.csv \
+  company-pcge2026
+```
+
+`SOURCE_CHART_PATH.csv` is relative to `SOURCE_DIR`. The target chart is copied
+to that path in the output directory. The manifest columns are
+`source_table,path,key_columns,account_fields`. Manifest paths must be relative
+CSV paths. List key columns in order, or use `-` only for a one-row settings
+file. List account fields in the CSV header spelling. For example:
+
+```csv
+source_table,path,key_columns,account_fields
+CTCOMD,CTCOMD.csv,"CSUBDIA,CCOMPRO,DSECUE","CCUENTA,DCUENTA"
+```
+
+Every nonblank account value must exist in the source chart and have a reviewed
+CTUTIL22 equivalence. The equivalence must satisfy CTUTIL22's account type,
+annex, currency, and balance-level rules. The plan includes every listed
+reference and marks parity partial. `aplicar` validates the whole manifest
+before it writes to a staging directory, then renames that directory into the
+requested output path. It also writes `CTUTIL10-MIGRATION.csv` in the copy.
+
+The recovered screen and update messages confirm a PCGE migration after account
+equivalences are configured, including voucher and account-parameter updates.
+The complete DBF table and field set is not recovered. This CSV workflow updates
+only manifest-listed fields; exact runtime ordering, companion-table handling,
+and populated legacy comparison remain unverified.
+
 ## Review parameter equivalences with CTUTIL50
 
 CTUTIL50 checks account references in thirteen parameter groups before a new
