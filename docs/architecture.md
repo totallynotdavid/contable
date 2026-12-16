@@ -73,6 +73,11 @@ through when present. The CSV keeps journal order; legacy detail-grid ordering a
 field presentation remain unverified. The workflow is in
 [Voucher status and detail](workflows.md#list-voucher-status-and-details).
 
+[ctmovi05.rs](../src/contabilidad/ctmovi05.rs) exposes voucher deletion by its
+legacy menu name and delegates to `comprobantes::eliminar`. It removes the
+selected voucher's rows from copied journal and status CSVs after checking the
+open period and finalized integrity.
+
 [ctmovi90.rs](../src/contabilidad/ctmovi90.rs) maps the recovered CTMOVI90
 monthly voucher query to the native journal. It emits tax-populated detail rows
 to CSV for review and leaves stored amounts unchanged. The recovered form names

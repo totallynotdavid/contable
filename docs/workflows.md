@@ -7833,6 +7833,8 @@ Look up or remove a voucher by subjournal and voucher number:
 contable comprobantes consultar journal.csv 01 000001
 contable comprobantes eliminar periods.csv states.csv journal.csv 01 000001 \
   journal-new.csv states-new.csv
+contable ctmovi05 periods.csv states.csv journal.csv 01 000001 \
+  journal-new.csv states-new.csv
 ```
 
 Removal writes both the remaining journal rows and status rows to new files.
@@ -7840,6 +7842,10 @@ The month must be open. Pending vouchers may have no detail rows. Finalized
 vouchers must still match their stored hash and balance by currency. The command
 does not change its inputs; both output paths must be new files distinct from
 each other and from every input.
+
+The `ctmovi05` route has the same copy-to-new-files behavior. It does not show
+an interactive confirmation prompt; legacy prompt and screen parity remain
+unverified.
 
 ## List voucher status and details
 
