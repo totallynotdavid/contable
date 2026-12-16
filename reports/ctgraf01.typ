@@ -56,7 +56,20 @@
 #align(center)[#criteria.at(2) · #criteria.at(3) a #criteria.at(4) · #criteria.at(5) · #criteria.at(6) · #criteria.at(7) · #criteria.at(8)]
 #align(center)[#criteria.at(11) · #criteria.at(12)]
 #v(6pt)
-#text(size: 7pt, fill: red)[Paridad parcial: los importes usan débitos positivos y créditos negativos. Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra movimientos del periodo. La barra 2D dibuja valores positivos y negativos desde cero, con colores separados y una tabla por periodo. El gráfico circular distribuye cada periodo por valor absoluto y conserva el signo en la leyenda. La línea superpone las series seleccionadas en una cuadrícula común, con etiquetas para hasta doce periodos y cinco niveles de importe; combinación muestra las vistas de línea y barra. XY 2D muestra puntos por período e importe con su tabla. Las barras 3D usan prismas y las líneas, áreas, escalones y combinaciones 3D usan una proyección oblicua estática. La simulación interactiva no está implementada. La fórmula, el tratamiento de apertura, los signos y la presentación deben compararse con CONCAR.]
+#text(size: 7pt, fill: red)[
+  Paridad parcial: los importes usan débitos positivos y créditos negativos.
+  Balance General muestra saldo acumulado; Ganancias y Pérdidas muestra
+  movimientos del periodo. La barra 2D dibuja valores positivos y negativos
+  desde cero, con colores separados y una tabla por periodo. El gráfico
+  circular distribuye cada periodo por valor absoluto y conserva el signo en
+  la leyenda. La línea superpone las series seleccionadas en una cuadrícula
+  común, con etiquetas para hasta doce periodos y cinco niveles de importe;
+  combinación muestra las vistas de línea y barra. XY 2D muestra puntos por
+  período e importe con su tabla. Las barras 3D usan prismas y las líneas,
+  áreas, escalones y combinaciones 3D usan una proyección oblicua estática. La
+  simulación interactiva no está implementada. La fórmula, el tratamiento de
+  apertura, los signos y la presentación deben compararse con CONCAR.
+]
 #v(6pt)
 #let pie-colors = (
   rgb("#005f73"), rgb("#0a9396"), rgb("#94d2bd"),
