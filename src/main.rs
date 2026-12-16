@@ -7981,6 +7981,8 @@ const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
 const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES JOURNAL";
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
+const CTMOVI14_USAGE: &str =
+    "contable ctmovi14 STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const CTMOVI05_USAGE: &str =
     "contable ctmovi05 PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
@@ -13161,6 +13163,16 @@ fn main() {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 8 && args[1] == "ctmovi14" {
+        contabilidad::ctmovi14::emitir(
+            Path::new(&args[2]),
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 10 && args[1] == "comprobantes" && args[2] == "eliminar" {
         contabilidad::comprobantes::eliminar(
             Path::new(&args[3]),
@@ -14864,6 +14876,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_REPORTE_USAGE}");
         eprintln!("       {COMPROBANTES_TOTALES_USAGE}");
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
+        eprintln!("       {CTMOVI14_USAGE}");
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_CARGA_CSV_USAGE}");
         eprintln!("       {CTMOVI49_USAGE}");

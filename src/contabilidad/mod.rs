@@ -205,6 +205,7 @@ pub mod ctmovi08;
 pub mod ctmovi09;
 pub mod ctmovi10;
 pub mod ctmovi12;
+pub mod ctmovi14;
 pub mod ctmovi25;
 pub mod ctmovi28;
 pub mod ctmovi31;
