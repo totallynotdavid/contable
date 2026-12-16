@@ -21,6 +21,21 @@ struct Table {
     keys: Vec<usize>,
 }
 
+struct ModelInput<'a> {
+    code: &'a str,
+    name: &'a str,
+    bank_code: &'a str,
+    file_path: &'a str,
+    user: &'a str,
+    date: &'a str,
+}
+
+#[derive(Clone, Copy)]
+enum ModelChange {
+    Create,
+    Modify,
+}
+
 pub fn listar(
     models_path: &Path,
     general_tables_path: &Path,
@@ -209,6 +224,275 @@ pub fn eliminar(
             ("CTFESD.csv", write_table(&details)?),
         ],
     )
+}
+
+pub fn crear(
+    models_path: &Path,
+    formats_path: &Path,
+    details_path: &Path,
+    general_tables_path: &Path,
+    code: &str,
+    name: &str,
+    bank_code: &str,
+    file_path: &str,
+    user: &str,
+    created_date: &str,
+    output_dir: &Path,
+) -> Result<(), Box<dyn Error>> {
+    guardar_modelo(
+        ModelChange::Create,
+        models_path,
+        formats_path,
+        details_path,
+        general_tables_path,
+        ModelInput {
+            code,
+            name,
+            bank_code,
+            file_path,
+            user,
+            date: created_date,
+        },
+        output_dir,
+    )
+}
+
+pub fn modificar(
+    models_path: &Path,
+    formats_path: &Path,
+    details_path: &Path,
+    general_tables_path: &Path,
+    code: &str,
+    name: &str,
+    bank_code: &str,
+    file_path: &str,
+    user: &str,
+    modified_date: &str,
+    output_dir: &Path,
+) -> Result<(), Box<dyn Error>> {
+    guardar_modelo(
+        ModelChange::Modify,
+        models_path,
+        formats_path,
+        details_path,
+        general_tables_path,
+        ModelInput {
+            code,
+            name,
+            bank_code,
+            file_path,
+            user,
+            date: modified_date,
+        },
+        output_dir,
+    )
+}
+
+fn guardar_modelo(
+    change: ModelChange,
+    models_path: &Path,
+    formats_path: &Path,
+    details_path: &Path,
+    general_tables_path: &Path,
+    input: ModelInput<'_>,
+    output_dir: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let code = validate_code(input.code, "model code")?;
+    let name = input.name.trim();
+    if name.is_empty() || name.chars().count() > 50 {
+        return Err("model name must contain 1 to 50 characters".into());
+    }
+    let bank_code = validate_code(input.bank_code, "bank code")?;
+    let file_path = input.file_path.trim();
+    if file_path.is_empty() {
+        return Err("file path must not be blank".into());
+    }
+    let file_type = Path::new(file_path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .ok_or("file path must have a supported extension")?
+        .to_ascii_lowercase();
+    if !matches!(file_type.as_str(), "csv" | "xls" | "xlsx" | "ods") {
+        return Err(format!("unsupported bank statement file type .{file_type}").into());
+    }
+    if matches!(change, ModelChange::Create) && !Path::new(file_path).is_file() {
+        return Err(format!("bank statement file {} does not exist", file_path).into());
+    }
+    let user = input.user.trim();
+    if user.is_empty() || user.chars().count() > 5 {
+        return Err("user must contain 1 to 5 characters".into());
+    }
+    validate_date(input.date)?;
+    ensure_bank(general_tables_path, &bank_code)?;
+
+    let mut models = read_table(models_path, "FS_CCODIGO", &["FS_CCODIGO"])?;
+    let mut formats = read_table(formats_path, "FC_CCODIGO", &FORMAT_KEY)?;
+    let mut details = read_table(details_path, "FD_CCODIGO", &DETAIL_KEY)?;
+    match change {
+        ModelChange::Create => {
+            if models
+                .rows
+                .iter()
+                .any(|row| row[models.code].trim() == code)
+            {
+                return Err(format!("model {code} already exists").into());
+            }
+            let format_code = formats.code;
+            formats.rows.retain(|row| row[format_code].trim() != code);
+            let detail_code = details.code;
+            details.rows.retain(|row| row[detail_code].trim() != code);
+            let row = row_with_fields(
+                &models.headers,
+                &[
+                    ("FS_CCODIGO", &code),
+                    ("FS_CNOMBRE", name),
+                    ("FS_CENTFIN", &bank_code),
+                    ("FS_CTIPARC", &file_type),
+                    ("FS_CUBIARC", file_path),
+                    ("FS_CUSUCRE", user),
+                    ("FS_DFECCRE", input.date),
+                    ("FS_CUSUMOD", ""),
+                    ("FS_DFECMOD", ""),
+                    ("FS_CNOMTEM", ""),
+                ],
+            )?;
+            models.rows.push(row);
+            add_default_formats(&mut formats, &code)?;
+        }
+        ModelChange::Modify => {
+            let Some(index) = models
+                .rows
+                .iter()
+                .position(|row| row[models.code].trim() == code)
+            else {
+                return Err(format!("model {code} does not exist").into());
+            };
+            let row = &models.rows[index];
+            if let Some(deleted_column) = models
+                .headers
+                .iter()
+                .position(|header| header == "_deleted")
+                && is_deleted(row, Some(deleted_column), index + 2)?
+            {
+                return Err(format!("model {code} is marked deleted").into());
+            }
+            models.rows[index] = replace_named_fields(
+                row,
+                &models.headers,
+                &[
+                    ("FS_CNOMBRE", name),
+                    ("FS_CENTFIN", &bank_code),
+                    ("FS_CTIPARC", &file_type),
+                    ("FS_CUBIARC", file_path),
+                    ("FS_CUSUMOD", user),
+                    ("FS_DFECMOD", input.date),
+                    ("FS_CNOMTEM", ""),
+                ],
+            )?;
+            if !formats
+                .rows
+                .iter()
+                .any(|row| row[formats.code].trim() == code)
+            {
+                add_default_formats(&mut formats, &code)?;
+            }
+        }
+    }
+    validate_unique_keys(&models, "CTFOES")?;
+    validate_unique_keys(&formats, "CTFESC")?;
+    write_new_directory(
+        output_dir,
+        [
+            ("CTFOES.csv", write_table(&models)?),
+            ("CTFESC.csv", write_table(&formats)?),
+            ("CTFESD.csv", write_table(&details)?),
+        ],
+    )
+}
+
+fn ensure_bank(path: &Path, bank_code: &str) -> Result<(), Box<dyn Error>> {
+    let mut reader = ReaderBuilder::new().from_path(path)?;
+    let headers = reader.headers()?.clone();
+    validate_headers(&headers)?;
+    let table_code = column(&headers, "TCOD")?;
+    let code = column(&headers, "TCLAVE")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut found = false;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        validate_width(&row, headers.len(), "CTTABL", index + 2)?;
+        if is_deleted(&row, deleted_column, index + 2)? || row[table_code].trim() != "S3" {
+            continue;
+        }
+        if row[code].trim_end() == bank_code {
+            if found {
+                return Err(format!("duplicate active Table S3 bank code {bank_code}").into());
+            }
+            found = true;
+        }
+    }
+    if found {
+        Ok(())
+    } else {
+        Err(format!("bank code {bank_code} is not an active Table S3 entry").into())
+    }
+}
+
+fn row_with_fields(
+    headers: &StringRecord,
+    fields: &[(&str, &str)],
+) -> Result<StringRecord, Box<dyn Error>> {
+    for (name, _) in fields {
+        column(headers, name)?;
+    }
+    let mut row = StringRecord::new();
+    for header in headers {
+        if header == "_deleted" {
+            row.push_field("false");
+        } else if let Some((_, value)) = fields.iter().find(|(name, _)| name == &header) {
+            row.push_field(value);
+        } else {
+            row.push_field("");
+        }
+    }
+    Ok(row)
+}
+
+fn replace_named_fields(
+    row: &StringRecord,
+    headers: &StringRecord,
+    fields: &[(&str, &str)],
+) -> Result<StringRecord, Box<dyn Error>> {
+    let replacements = fields
+        .iter()
+        .map(|(name, value)| Ok((column(headers, name)?, *value)))
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    Ok(replace_fields(row, &replacements))
+}
+
+fn add_default_formats(formats: &mut Table, code: &str) -> Result<(), Box<dyn Error>> {
+    for (block, sequence, concept) in [
+        ("C", "01", "Número de Cuenta"),
+        ("C", "02", "Saldo Anterior"),
+        ("D", "01", "Fecha"),
+        ("D", "02", "Referencia"),
+        ("D", "03", "Tipo documento"),
+        ("D", "04", "Numero documento"),
+        ("D", "05", "Monto cargo (-)"),
+        ("D", "06", "Monto abono (+)"),
+        ("D", "07", "Saldo"),
+    ] {
+        formats.rows.push(row_with_fields(
+            &formats.headers,
+            &[
+                ("FC_CCODIGO", code),
+                ("FC_CBLOQUE", block),
+                ("FC_CSECUEN", sequence),
+                ("FC_CCONCEP", concept),
+            ],
+        )?);
+    }
+    Ok(())
 }
 
 pub fn importar_sql(
