@@ -13331,7 +13331,9 @@ fn main() {
             optional_path(&args, 6),
             io::stdout().lock(),
         )
-    } else if args.len() >= 10 && args[1] == "libro-mayor-bimoneda" {
+    } else if args.len() >= 10
+        && (args[1] == "libro-mayor-bimoneda" || args[1] == contabilidad::ctmayo01::LEGACY_COMMAND)
+    {
         emitir_libro_mayor_bimoneda(&args)
     } else if args.len() == 3 && args[1] == "centros-costo" && args[2] == "crear" {
         contabilidad::centros_costo::crear(io::stdout().lock())
@@ -14941,6 +14943,9 @@ fn main() {
         );
         eprintln!(
             "       contable ctmayo02 JOURNAL ACCOUNTS STATES|- MN|US ACCOUNT_START ACCOUNT_END principal|movimientos S|N [--references COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-]"
+        );
+        eprintln!(
+            "       contable ctmayo01 JOURNAL ACCOUNTS STATES|- ACCOUNT_START ACCOUNT_END principal|movimientos S|N YYYY-MM-DD|- [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable ctmayo40 JOURNAL ACCOUNTS STATES COST_CENTERS SUBJOURNALS YYYY-MM_START YYYY-MM_END ACCOUNT_START ACCOUNT_END principal|movimientos [--balances CTBALH.csv] [--references ANNEXES|- DOCUMENT_TYPES|-]"

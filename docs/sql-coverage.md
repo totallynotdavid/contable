@@ -143,6 +143,11 @@ report marks the result partial. The recovered SQL sums `DMNIMPOR` for closing
 net even in US mode. Exact dynamic columns, SQL collation, and populated result
 comparison remain unverified.
 
+The SQL menu's `CTMAYO01` exposes section 7.5.1's bimonetary ledger under the
+legacy command name. It shares the `libro-mayor-bimoneda` CSV and Typst route,
+which keeps MN and US amounts separate. Opening balances, signs, printed
+columns, and populated SQL comparison remain unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
