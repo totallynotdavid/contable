@@ -18,7 +18,10 @@ index. It does not open or print the listed files.
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
 validator in [vouchers.rs](../src/vouchers.rs). The validator checks account
-codes and balances using integer cents. Rows marked `_deleted=true` are omitted
+codes and balances using integer cents. The
+[estado.rs](../src/contabilidad/comprobantes/estado.rs) module owns pending and
+finalized transitions and checks the finalized content hash. Rows marked
+`_deleted=true` are omitted
 from balance validation and journal aggregation. The same rule applies to
 period discovery, opening and closing balances, exchange-difference candidates,
 CTAREA and CTREGB reports, and CTBALA10/35, CTCUEN01/02/04, and
