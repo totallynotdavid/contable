@@ -1090,6 +1090,9 @@ counts status rows and journal lines by subjournal, including pending vouchers. 
 [reporte-totales-comprobantes.typ](../reports/reporte-totales-comprobantes.typ)
 template renders these counts with per-subjournal and overall totals. Its
 visual parity with a legacy report has not been checked. The
+[ctmovi26.rs](../src/contabilidad/ctmovi26.rs) module exposes the SQL menu name
+for the shared count workflow. Its annual month columns and separate totals
+and records modes remain unported. The
 [faltantes.rs](../src/contabilidad/comprobantes/faltantes.rs) child reports
 missing native voucher numbers between active endpoints and enforces the
 manual's first-number condition. Its Typst template renders the selected range;

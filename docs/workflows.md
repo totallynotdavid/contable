@@ -8462,13 +8462,17 @@ Count vouchers and journal lines by subjournal:
 
 ```sh
 contable comprobantes totales states.csv journal.csv > voucher-totals.csv
+contable ctmovi26 states.csv journal.csv > legacy-named-voucher-totals.csv
 ```
 
 The CSV contains `subjournal,voucher_count,line_count`. Voucher counts include
 pending and finalized status rows; line counts include their journal detail
 rows. A pending voucher with no details counts as one voucher and zero lines.
 The command checks finalized hashes and balances before counting them. Its scope
-is all vouchers in the supplied files.
+is all vouchers in the supplied files. The SQL menu names this workflow
+`CTMOVI26`. The current implementation aggregates all supplied periods by
+subjournal; it does not reproduce the legacy annual month-column grid or
+separate totals/records print modes.
 
 Render the totals as a Typst report:
 

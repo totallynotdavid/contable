@@ -7998,6 +7998,7 @@ const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES
 const COMPROBANTES_BIMONEDA_USAGE: &str = "contable comprobantes bimoneda STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const COMPROBANTES_REPORTE_USAGE: &str = "contable comprobantes reporte STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
 const COMPROBANTES_TOTALES_USAGE: &str = "contable comprobantes totales STATES JOURNAL";
+const CTMOVI26_USAGE: &str = "contable ctmovi26 STATES JOURNAL";
 const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const CTMOVI14_USAGE: &str =
     "contable ctmovi14 STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
@@ -13204,6 +13205,12 @@ fn main() {
             Path::new(&args[4]),
             io::stdout().lock(),
         )
+    } else if args.len() == 4 && args[1] == "ctmovi26" {
+        contabilidad::ctmovi26::reporte_totales(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 9 && args[1] == "comprobantes" && args[2] == "faltantes" {
         contabilidad::comprobantes::faltantes::emitir(
             Path::new(&args[3]),
@@ -14926,6 +14933,7 @@ fn main() {
         eprintln!("       {COMPROBANTES_BIMONEDA_USAGE}");
         eprintln!("       {COMPROBANTES_REPORTE_USAGE}");
         eprintln!("       {COMPROBANTES_TOTALES_USAGE}");
+        eprintln!("       {CTMOVI26_USAGE}");
         eprintln!("       {COMPROBANTES_FALTANTES_USAGE}");
         eprintln!("       {CTMOVI14_USAGE}");
         eprintln!("       {CTMOVI04_USAGE}");
