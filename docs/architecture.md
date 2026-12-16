@@ -166,10 +166,12 @@ statement registration, consultation, relation, printing, and movement-status
 correction entries to the shared implementation.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
-Its copy and delete commands update `CTFOES.csv`, `CTFESC.csv`, and
-`CTFESD.csv` together in a new output directory. Its SQL-template importer
-parses data inserts for those tables into the same CSV files. The separate
-model editor remains unported.
+Its create command adds a model and the default C/D format rows; its modify
+command updates model metadata while preserving the mapping rows. Copy, delete,
+create, and modify write `CTFOES.csv`, `CTFESC.csv`, and `CTFESD.csv` together in
+a new output directory. Its SQL-template importer parses data inserts for those
+tables into the same CSV files. Interactive field mapping and condition editing
+remain unported.
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs) imports a normalized
 bank CSV into that model after checking its bank account number, Table 15
 document type and movement side. It requires a document number for cheques and

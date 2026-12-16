@@ -4623,6 +4623,10 @@ List, copy, and remove bank statement import models with CTFOES01:
 
 ```sh
 contable ctfoes01 listar CTFOES.csv CTTABL.csv > bank-models.csv
+contable ctfoes01 crear CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv \
+  M03 "New bank model" 02 /data/bank-statement.csv user 2026-12-16 new-model
+contable ctfoes01 modificar CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv \
+  M03 "Updated bank model" 02 /data/bank-statement.csv user 2026-12-17 edited-model
 contable ctfoes01 copiar CTFOES.csv CTFESC.csv CTFESD.csv \
   M01 M02 "Main bank format copy" user 2026-12-16 copied-model
 contable ctfoes01 eliminar copied-model/CTFOES.csv \
@@ -4633,9 +4637,15 @@ contable ctfoes01 importar CTFOES.csv CTFESC.csv CTFESD.csv \
 
 `listar` joins each model's `FS_CENTFIN` to Table S3 and sorts by bank code and
 model code. Its CSV includes the bank name, model name, file type, and a
-`parity` column. `copiar` creates a model row with the supplied name, user, and
-date, then copies the source model's `CTFESC` and `CTFESD` rows under the new
-code. `eliminar` removes the selected model and its format and detail rows.
+`parity` column. `crear` requires an existing CSV, XLS, XLSX, or ODS input file
+and an active Table S3 bank. It stores the file extension, supplied creator and
+date, then adds the recovered default header and detail format rows: C01/C02
+and D01-D07. `modificar` updates the model name, bank, path, type, modifier, and
+date while preserving its CTFESC/CTFESD mapping rows. If an existing model has
+no format rows, `modificar` restores the default C/D rows. `copiar` creates a
+model row with the supplied name, user, and date, then copies the source model's
+`CTFESC` and `CTFESD` rows under the new code. `eliminar` removes the selected
+model and its format and detail rows.
 `importar` reads one-line SQL `INSERT INTO ... VALUES` statements for CTFOES,
 CTFESC, and CTFESD. It accepts UTF-8 or Windows-1252 input and normalizes
 day/month/year dates to ISO form. Existing named models and their child rows
@@ -4643,10 +4653,10 @@ are replaced; unrelated rows remain. When an exported DBF CSV has an
 `_deleted` metadata column, imported rows receive `_deleted=false`. The command
 writes the imported model count as CSV.
 
-Copy, delete, and import write all three CSVs into a new output directory. The
-directory must not exist. The supplied copy date is date-only; SQL's local
-creation timestamp is not reproduced. SQL statements outside those three
-tables and the model create/modify editor remain unsupported.
+Create, modify, copy, delete, and import write all three CSVs into a new output
+directory. The directory must not exist. These commands store dates without a
+time. Interactive mapping-cell and condition editing, SQL execution and
+persistence, and populated-result comparison remain open.
 See [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs).
 
 Import a bank CSV that has already been normalized to the statement fields:
