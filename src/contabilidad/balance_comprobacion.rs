@@ -49,13 +49,14 @@ pub fn emitir(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(month)?)?;
+    let month = MesContable::parse(month)?;
+    periodos::validar_consolidado_mes(periods, month)?;
     let filters = normalize_filters(filters)?;
     let journal_data = fs::read(journal)?;
     let account_data = fs::read(accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let account_names = account_names(&account_data)?;
-    consolidacion::verificar_meses_hasta(
+    consolidacion::verificar_meses_hasta_mes(
         periods,
         states,
         journal,
@@ -115,6 +116,7 @@ pub(crate) fn emitir_monedas_diario(
     account_end: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let month = MesContable::parse(month)?;
     let filters = normalize_filters(Filters {
         account_start,
         account_end,
@@ -385,9 +387,8 @@ pub fn emitir_por_nivel(
 
 fn acumular(
     journal_data: &[u8],
-    month: &str,
+    cutoff: MesContable,
 ) -> Result<BTreeMap<(String, String), Totals>, Box<dyn Error>> {
-    let cutoff = MesContable::parse(month)?;
     let mut reader = csv::Reader::from_reader(journal_data);
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
