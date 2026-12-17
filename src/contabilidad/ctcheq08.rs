@@ -54,7 +54,7 @@ fn validate_concept(
     if account.kind == "X" {
         return Err(format!("title account {} cannot receive cheque entries", values[1]).into());
     }
-    if account.registration_mode != "M" {
+    if account.registration_mode != plan_de_cuentas::ModoRegistroCuenta::Manual {
         return Err(format!(
             "Table 60 account {} must use manual registration",
             values[1]
@@ -332,7 +332,9 @@ fn build_details(
         let account = accounts
             .get(&concept[1])
             .ok_or_else(|| format!("row {}: unknown Table 60 account {}", index + 2, concept[1]))?;
-        if account.registration_mode != "M" || account.kind == "X" {
+        if account.registration_mode != plan_de_cuentas::ModoRegistroCuenta::Manual
+            || account.kind == "X"
+        {
             return Err(format!(
                 "row {}: Table 60 account {} must be a manual posting account",
                 index + 2,

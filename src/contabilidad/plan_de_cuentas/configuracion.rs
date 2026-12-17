@@ -24,12 +24,18 @@ impl EstadoCuenta {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ModoRegistroCuenta {
+    Manual,
+    Automatico,
+}
+
 #[derive(PartialEq, Eq)]
 pub(crate) struct AccountSettings {
     pub(crate) kind: String,
     pub(crate) status: EstadoCuenta,
     pub(crate) requires_cost_center: bool,
-    pub(crate) registration_mode: String,
+    pub(crate) registration_mode: ModoRegistroCuenta,
     pub(crate) debit_destination: String,
     pub(crate) credit_destination: String,
     pub(crate) balance_level: BalanceLevel,
@@ -312,6 +318,14 @@ pub(crate) fn load_account_settings(
         let account_status = status.map(|index| row[index].as_ref()).unwrap_or("V");
         let account_status = EstadoCuenta::parse(account_status)
             .map_err(|_| format!("invalid account status for {account}"))?;
+        let registration_mode = match registration_mode
+            .map(|index| row[index].as_ref())
+            .unwrap_or("")
+        {
+            "" | "M" => ModoRegistroCuenta::Manual,
+            "A" => ModoRegistroCuenta::Automatico,
+            _ => return Err(format!("invalid registration mode for account {account}").into()),
+        };
         let bank_reconciliation = bank_reconciliation
             .map(|index| row[index].to_owned())
             .unwrap_or_default();
@@ -361,11 +375,7 @@ pub(crate) fn load_account_settings(
                     return Err(format!("invalid cost center setting for account {account}").into());
                 }
             },
-            registration_mode: match registration_mode.map(|i| &row[i]).unwrap_or("") {
-                "" | "M" => "M".to_owned(),
-                "A" => "A".to_owned(),
-                _ => return Err(format!("invalid registration mode for account {account}").into()),
-            },
+            registration_mode,
             debit_destination: debit_destination
                 .map(|i| row[i].to_owned())
                 .unwrap_or_default(),
@@ -393,7 +403,7 @@ pub(crate) fn load_account_settings(
     for (account, settings) in &accounts_by_code {
         if settings.kind == "X"
             && (settings.requires_cost_center
-                || settings.registration_mode == "A"
+                || settings.registration_mode == ModoRegistroCuenta::Automatico
                 || !settings.debit_destination.is_empty()
                 || !settings.credit_destination.is_empty()
                 || settings.has_chart_controls())

@@ -1063,7 +1063,9 @@ pub(crate) fn make_line(
     let account = accounts
         .get(account_code)
         .ok_or_else(|| format!("unknown account {account_code}"))?;
-    if account.kind == "X" || account.registration_mode == "A" {
+    if account.kind == "X"
+        || account.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
+    {
         return Err(format!("account {account_code} cannot be entered manually").into());
     }
     if account.bank_reconciliation == "S" && !allow_bank_reconciliation {
