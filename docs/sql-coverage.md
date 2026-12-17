@@ -38,6 +38,11 @@ The SQL menu maps `CTDETRA01` to the recovered detraction-code migration.
 name. The full Table 28 catalog, SQL persistence, native purchase-posting
 behavior, and populated-result comparison remain unverified.
 
+The SQL menu maps `CTBALA09` to balances in MN and US. `ctbala09` exposes the
+shared cumulative CSV/Typst balance report and optional ending-balance ratio.
+Sign and rounding parity, the printed layout, SQL query behavior, and
+comparison with populated legacy results remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact

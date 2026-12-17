@@ -532,6 +532,9 @@ the contributing months and derives account balances from finalized journal
 rows on demand. It parses the inclusive cutoff and journal month prefixes as
 `MesContable`, then writes a cumulative CSV for the requested month. The
 consolidation bundle also stores an account-and-annex balance snapshot.
+The legacy `ctbala09` route selects the MN/US pivot and optional exchange-rate
+column through this shared calculation; its legacy signs and report layout
+remain unverified.
 CTCOBR80, CTDOCU09, CTDOCU10, CTDOCU19, and CTANAC04 accept that native
 snapshot or an exported CTANAR CSV; other workflows that need legacy
 accumulators still require their exported input.
