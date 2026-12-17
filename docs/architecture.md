@@ -129,7 +129,12 @@ catalog. Its `consulta-sql` path reads raw CTCOMC, CTTABL, CPCARX, and UTFREC
 CSV projections and emits the recovered SQL column order, subjournal filter,
 date/status filters, and XML/PDF join combinations. Its
 [`sql.rs`](../src/contabilidad/ctmovi02/sql.rs) module owns that projection;
-SQL collation and SQL NULL encoding remain unverified. Its
+SQL collation and NULL values in exports without the `\N` sentinel remain
+unverified. Shared SQL export text, date, and `LIKE` behavior lives in
+[`sql_compat.rs`](../src/contabilidad/sql_compat.rs). CTMOVI02 and CTMOVI03 use
+that module for their SQL projections, while CTBALC16 and CTBALC17 use its SQL
+text decoder. UTFREC attachment parsing remains in
+[`ctmovi02/utfrec.rs`](../src/contabilidad/ctmovi02/utfrec.rs). Its
 `adjuntos importar-archivo` path derives the SUNAT type and document number
 from the selected file name, then composes the CPCARX, UTFREC, and UTIMAV CSV
 projections through the shared CTMOVI09 and UTFREC workflows.

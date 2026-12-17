@@ -8,7 +8,7 @@ use std::{
 
 use csv::{Reader, ReaderBuilder, StringRecord, Writer};
 
-use crate::vouchers::column;
+use crate::{contabilidad::sql_compat::decode_sql_text, vouchers::column};
 
 #[derive(Clone, Default)]
 pub(crate) struct Adjunto {
@@ -194,24 +194,6 @@ pub(crate) fn index(path: &Path) -> Result<Indice, Box<dyn Error>> {
         }
     }
     Ok(attachments)
-}
-
-pub(crate) fn decode_sql_text(value: &str) -> Option<String> {
-    if value == r"\N" {
-        None
-    } else if value.starts_with(r"\\") {
-        Some(value[1..].to_owned())
-    } else {
-        Some(value.to_owned())
-    }
-}
-
-pub(crate) fn encode_sql_text(value: Option<&str>) -> String {
-    match value {
-        None => r"\N".to_owned(),
-        Some(value) if value.starts_with('\\') => format!("\\{value}"),
-        Some(value) => value.to_owned(),
-    }
 }
 
 pub(crate) fn extraer(
