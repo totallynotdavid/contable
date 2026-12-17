@@ -104,7 +104,9 @@ fn validar_detalles(
                 number_field: "document_number",
                 date_field: "document_date",
             },
-            if settings.requires_document_reference == "S" || settings.balance_level == "3" {
+            if settings.requires_document_reference == "S"
+                || settings.balance_level.includes_document()
+            {
                 FieldSetting::Enabled
             } else {
                 FieldSetting::Disabled

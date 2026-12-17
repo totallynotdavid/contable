@@ -1131,7 +1131,7 @@ fn cargar(
         let account_settings = settings
             .get(account_code)
             .ok_or_else(|| format!("unknown account {account_code}"))?;
-        if !balance_levels.contains(&account_settings.balance_level.as_str()) {
+        if !balance_levels.contains(&account_settings.balance_level.code()) {
             continue;
         }
         let currency_code = &row[currency];

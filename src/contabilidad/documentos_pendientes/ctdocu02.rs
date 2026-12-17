@@ -300,7 +300,7 @@ fn load_history(
         let account_settings = settings
             .get(account_code)
             .ok_or_else(|| format!("unknown account {account_code}"))?;
-        if account_settings.balance_level != "3" {
+        if !account_settings.balance_level.includes_document() {
             continue;
         }
         let currency_code = &row[currency];

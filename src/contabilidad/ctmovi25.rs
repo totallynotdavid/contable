@@ -708,13 +708,8 @@ fn campos_de_saldo(
         Ok(())
     };
 
-    match BalanceLevel::parse(&settings.balance_level).map_err(|_| {
-        format!(
-            "account {account} has unsupported balance level {}",
-            settings.balance_level
-        )
-    })? {
-        BalanceLevel::Account => {}
+    match settings.balance_level {
+        BalanceLevel::Unspecified | BalanceLevel::Account => {}
         BalanceLevel::Annex => add("annex")?,
         BalanceLevel::Document => {
             add("annex")?;

@@ -311,7 +311,7 @@ fn load_movements(
         let account_settings = settings
             .get(account_code)
             .ok_or_else(|| format!("row {source_row}: unknown account {account_code}"))?;
-        if account_settings.balance_level != selection.balance_level {
+        if account_settings.balance_level.code() != selection.balance_level {
             continue;
         }
         let posting_date = row[date].trim();

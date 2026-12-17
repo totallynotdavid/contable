@@ -1,4 +1,7 @@
-use crate::vouchers::{column, deleted};
+use crate::{
+    contabilidad::balance_dimensions::BalanceLevel,
+    vouchers::{column, deleted},
+};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
     error::Error,
@@ -13,7 +16,7 @@ pub(crate) struct AccountSettings {
     pub(crate) registration_mode: String,
     pub(crate) debit_destination: String,
     pub(crate) credit_destination: String,
-    pub(crate) balance_level: String,
+    pub(crate) balance_level: BalanceLevel,
     pub(crate) annex_type: String,
     pub(crate) reference_annex_type: String,
     pub(crate) requires_document_reference: String,
@@ -147,11 +150,11 @@ pub(crate) fn load_area_account_codes(
 
 impl AccountSettings {
     pub(crate) fn requires_annex(&self) -> bool {
-        matches!(self.balance_level.as_str(), "2" | "3")
+        self.balance_level.includes_annex()
     }
 
     pub(super) fn has_chart_controls(&self) -> bool {
-        !self.balance_level.is_empty()
+        self.balance_level != BalanceLevel::Unspecified
             || !self.annex_type.is_empty()
             || !self.reference_annex_type.is_empty()
             || self.requires_document_reference == "S"
@@ -242,12 +245,11 @@ pub(crate) fn load_account_settings(
         ) {
             return Err(format!("invalid account type for {account}").into());
         }
-        let balance_level = balance_level
+        let balance_level_code = balance_level
             .map(|index| row[index].to_owned())
             .unwrap_or_default();
-        if !matches!(balance_level.as_str(), "" | "1" | "2" | "3") {
-            return Err(format!("invalid balance level for account {account}").into());
-        }
+        let balance_level = BalanceLevel::parse(&balance_level_code)
+            .map_err(|_| format!("invalid balance level for account {account}"))?;
         let annex_type = annex_type
             .map(|index| row[index].to_owned())
             .unwrap_or_default();

@@ -1,7 +1,7 @@
 use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
-        balance_dimensions::{BalanceDimensionColumns, BalanceDimensions},
+        balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
         comprobantes, consolidacion, periodos, plan_de_cuentas, subdiarios, tipo_cambio,
     },
     vouchers::{column, deleted},
@@ -62,7 +62,7 @@ pub(crate) struct Fasb52EquivalenceUpdate {
 
 #[derive(Clone)]
 struct FasbAccount {
-    balance_level: String,
+    balance_level: BalanceLevel,
     annex_type: String,
     reference_currency: String,
     rate_type: String,
@@ -71,7 +71,7 @@ struct FasbAccount {
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 struct CandidateKey {
     account: String,
-    balance_level: String,
+    balance_level: BalanceLevel,
     annex_type: String,
     dimensions: BalanceDimensions,
     reference_currency: String,
@@ -477,14 +477,14 @@ pub fn calcular(
         .unwrap_or_default();
     if configured
         .values()
-        .any(|account| matches!(account.balance_level.as_str(), "2" | "3"))
+        .any(|account| account.balance_level.includes_annex())
         && annexes.is_none()
     {
         return Err("annexes are required for level 2 and 3 FASB52 accounts".into());
     }
     if configured
         .values()
-        .any(|account| account.balance_level == "3")
+        .any(|account| account.balance_level.includes_document())
         && document_types.is_none()
     {
         return Err("document types are required for level 3 FASB52 accounts".into());
@@ -685,7 +685,7 @@ fn collect_fasb52_postings(
         let settings = account_settings.get(&account).ok_or_else(|| {
             format!("candidate row {row_number} references unknown account {account}")
         })?;
-        if row[column_indexes.balance_level] != settings.balance_level
+        if row.get(column_indexes.balance_level) != Some(settings.balance_level.code())
             || row[column_indexes.annex_type] != settings.annex_type
             || row[column_indexes.rate_type] != account_config.rate_type
             || row[column_indexes.gain_account] != *gain_account
@@ -860,7 +860,7 @@ fn validate_fasb52_counter_account(
         || settings.requires_payment_method == "S"
         || !settings.tax_rate_type.is_empty()
         || settings.registration_mode == "A"
-        || !matches!(settings.balance_level.as_str(), "" | "1")
+        || !matches!(settings.balance_level.code(), "" | "1")
     {
         return Err(format!(
             "FASB52 counter-account {account} requires detail fields this workflow does not provide"
@@ -1005,21 +1005,22 @@ fn configured_accounts(
             }
             continue;
         }
-        if !matches!(account.balance_level.as_str(), "1" | "2" | "3") {
+        if account.balance_level.code().is_empty() {
             return Err(format!(
                 "table 58 account {} requires balance level 1, 2, or 3",
                 parameter.value
             )
             .into());
         }
-        if matches!(account.balance_level.as_str(), "2" | "3") && account.annex_type.is_empty() {
+        if account.balance_level.includes_annex() && account.annex_type.is_empty() {
             return Err(format!(
                 "table 58 account {} with balance level {} requires an annex type",
-                parameter.value, account.balance_level
+                parameter.value,
+                account.balance_level.code()
             )
             .into());
         }
-        if account.balance_level == "3" && account.requires_document_reference != "S" {
+        if account.balance_level.includes_document() && account.requires_document_reference != "S" {
             return Err(format!(
                 "table 58 account {} with balance level 3 requires document reference S",
                 parameter.value
@@ -1027,7 +1028,7 @@ fn configured_accounts(
             .into());
         }
         let bank_reference = account.reference_currency.is_empty()
-            && account.balance_level == "2"
+            && account.balance_level.code() == "2"
             && account.annex_type == "0"
             && parameter.value.starts_with("104");
         if !matches!(account.reference_currency.as_str(), "MN" | "US") && !bank_reference {
@@ -1047,7 +1048,7 @@ fn configured_accounts(
         configured.insert(
             parameter.value.clone(),
             FasbAccount {
-                balance_level: account.balance_level.clone(),
+                balance_level: account.balance_level,
                 annex_type: account.annex_type.clone(),
                 reference_currency: account.reference_currency.clone(),
                 rate_type: parameter.rate_type.clone(),
@@ -1088,14 +1089,14 @@ fn calculate_balances(
     let dimensions = BalanceDimensionColumns::from_headers(&headers);
     if configured
         .values()
-        .any(|settings| matches!(settings.balance_level.as_str(), "2" | "3"))
+        .any(|settings| settings.balance_level.includes_annex())
         && annex.is_none()
     {
         return Err("journal requires an annex column for level 2 and 3 FASB52 accounts".into());
     }
     if configured
         .values()
-        .any(|settings| settings.balance_level == "3")
+        .any(|settings| settings.balance_level.includes_document())
         && [document_type, document_number, document_date]
             .iter()
             .any(Option::is_none)
@@ -1179,9 +1180,9 @@ fn candidate_key(
 ) -> Result<CandidateKey, Box<dyn Error>> {
     Ok(CandidateKey {
         account: account.to_owned(),
-        balance_level: settings.balance_level.clone(),
+        balance_level: settings.balance_level,
         annex_type: settings.annex_type.clone(),
-        dimensions: columns.for_level(&settings.balance_level, row)?,
+        dimensions: columns.for_level(settings.balance_level, row),
         reference_currency: reference_currency.to_owned(),
         rate_type: settings.rate_type.clone(),
     })
@@ -1225,7 +1226,7 @@ fn write_candidates(
             "56",
             key.account.as_str(),
             account_names[&key.account].as_str(),
-            key.balance_level.as_str(),
+            key.balance_level.code(),
             key.annex_type.as_str(),
             key.dimensions.annex.as_str(),
             key.dimensions.reference_annex.as_str(),
