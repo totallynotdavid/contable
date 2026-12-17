@@ -1,9 +1,11 @@
 use super::{
     asientos_diferencia_cambio::{
-        CANDIDATE_HEADERS, Parameters, configured_accounts, parse_parameters,
+        CANDIDATE_HEADERS, Parameters, calcular_saldos_hasta_mes, candidate_key,
+        configured_accounts, parse_parameters,
     },
     comprobantes, plan_de_cuentas,
 };
+use crate::contabilidad::balance_dimensions::BalanceDimensionColumns;
 use crate::contabilidad::importes::{cents, money};
 use crate::contabilidad::moneda::MonedaAsiento;
 use crate::vouchers::column;
@@ -42,12 +44,14 @@ pub fn generar_asiento(
     let accounts_data = fs::read(accounts_path)?;
     let accounts = plan_de_cuentas::load_account_settings(&accounts_data)?;
     let configured = configured_accounts(&parameters, &accounts)?;
+    let journal_data = fs::read(journal_path)?;
+    let current_balances =
+        calcular_saldos_hasta_mes(&journal_data, &configured, &posting_date[..7])?;
     let gain_account = posting_account(&parameters, &accounts, "XGA")?;
     let loss_account = posting_account(&parameters, &accounts, "XGP")?;
     validate_regularization_account(&accounts, gain_account)?;
     validate_regularization_account(&accounts, loss_account)?;
 
-    let journal_data = fs::read(journal_path)?;
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
     let journal_headers = journal_reader.headers()?.clone();
     let mut journal_columns = HashSet::new();
@@ -84,6 +88,7 @@ pub fn generar_asiento(
     if candidate_headers.iter().ne(CANDIDATE_HEADERS) {
         return Err(format!("candidate columns must be {}", CANDIDATE_HEADERS.join(",")).into());
     }
+    let candidate_dimensions = BalanceDimensionColumns::from_headers(&candidate_headers);
     let original_currency = column(&candidate_headers, "original_currency")?;
     let original_balance = column(&candidate_headers, "original_balance")?;
     let other_currency = column(&candidate_headers, "other_currency")?;
@@ -151,11 +156,9 @@ pub fn generar_asiento(
             return Err(format!("candidate row {} has no residual balance", index + 2).into());
         }
         let account_code = &row[account_column];
-        if !configured.contains_key(account_code) {
-            return Err(
-                format!("candidate account {account_code} is not configured in table 55").into(),
-            );
-        }
+        let regularized = configured.get(account_code).ok_or_else(|| {
+            format!("candidate account {account_code} is not configured in table 55")
+        })?;
         let source = accounts.get(account_code).ok_or_else(|| {
             format!(
                 "candidate row {} references unknown account {account_code}",
@@ -279,6 +282,27 @@ pub fn generar_asiento(
             .collect::<Vec<_>>();
         if !candidate_keys.insert(key) {
             return Err(format!("candidate row {} is duplicated", index + 2).into());
+        }
+        let current_key = candidate_key(account_code, regularized, &row, &candidate_dimensions)?;
+        let current_balance = current_balances.get(&current_key).ok_or_else(|| {
+            format!(
+                "candidate row {} has no matching current journal balance",
+                index + 2
+            )
+        })?;
+        let original_index = if row.get(original_currency) == Some("MN") {
+            0
+        } else {
+            1
+        };
+        if current_balance[original_index] != cents(&row[original_balance])?
+            || current_balance[1 - original_index] != residual
+        {
+            return Err(format!(
+                "candidate row {} no longer matches current journal balances",
+                index + 2
+            )
+            .into());
         }
         let amount = residual
             .checked_abs()
