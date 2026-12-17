@@ -144,8 +144,9 @@ CTLIBR311/315/316/89, CTLIBR32, CTREGC38, CTPROA05, CTLIST11, the auxiliary
 inventory report, and CTDOCU02.
 Voucher hashes retain every raw detail row, including deletion markers, so a
 post-finalization edit remains detectable. Generated vouchers mark their rows
-active. For account totals,
-[movements.rs](../src/movements.rs) sums the validated rows. For the journal
+active. [saldos.rs](../src/contabilidad/saldos.rs) owns checked debit and credit
+accumulation and splits net balances by side. The generic movement summary and
+trial-balance reports share this contract. For the journal
 ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
