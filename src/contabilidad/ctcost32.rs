@@ -152,7 +152,7 @@ pub fn emitir(
         return Err("account range endpoints must exist in the chart of accounts".into());
     }
 
-    periodos::validar_consolidado(periods, selection.month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(selection.month)?)?;
     consolidacion::verificar_con_referencias(
         states,
         journal,

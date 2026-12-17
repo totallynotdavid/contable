@@ -90,7 +90,8 @@ pub(crate) fn emitir_formato(
     if !matches!(glosa, "principal" | "movimientos") {
         return Err("glosa must be principal or movimientos".into());
     }
-    periodos::validar_definitivo(periods, month)?;
+    let accounting_month = periodos::MesContable::parse(month)?;
+    periodos::validar_definitivo_mes(periods, accounting_month)?;
     validate_finalized_month(states, journal, month)?;
 
     let account_codes = load_account_codes(&fs::read(accounts)?)?;

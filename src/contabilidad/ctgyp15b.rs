@@ -45,7 +45,7 @@ pub fn emitir(
         return Err("initial month is after the latest processed accounting month".into());
     }
 
-    periodos::validar_consolidado(periods, &final_month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(&final_month)?)?;
     consolidacion::verificar_meses_hasta(
         periods,
         states,

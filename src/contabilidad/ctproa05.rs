@@ -140,7 +140,10 @@ pub fn emitir(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(&selection)?;
-    periodos::validar_consolidado(periods_path, selection.month)?;
+    periodos::validar_consolidado_mes(
+        periods_path,
+        periodos::MesContable::parse(selection.month)?,
+    )?;
 
     let budget_rows =
         cpproa01::read_report_rows(&fs::read(budget_path)?, &fs::read(annexes_path)?)?;

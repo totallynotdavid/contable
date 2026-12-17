@@ -331,7 +331,8 @@ pub fn generar_diferencia(
     if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
         return Err("month must be YYYY-MM".into());
     }
-    periodos::validar_consolidado(periods, month)?;
+    let accounting_month = periodos::MesContable::parse(month)?;
+    periodos::validar_consolidado_mes(periods, accounting_month)?;
     consolidacion::verificar_meses_hasta(
         periods,
         states,
