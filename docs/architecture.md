@@ -2,11 +2,13 @@
 
 The [library crate](../src/lib.rs) exposes accounting, legacy import, reporting,
 and shared journal modules, plus a `run_cli` entry point. The internal
-[cli.rs](../src/cli.rs) module parses arguments and dispatches commands to
-those workflows. The binary in [main.rs](../src/main.rs) passes operating
-system arguments to `run_cli` and returns its status. The [raw.rs](../src/raw.rs)
-module owns DBF field-descriptor parsing used by DBF export and the legacy
-PLANILLA importer.
+[cli.rs](../src/cli.rs) module dispatches commands to those workflows. Legacy
+module adapters live under [cli](../src/cli); for example,
+[ctmovi40.rs](../src/cli/ctmovi40.rs) parses the SQL voucher import command and
+passes its inputs to the CTMOVI40 workflow. The binary in
+[main.rs](../src/main.rs) passes operating system arguments to `run_cli` and
+returns its status. The [raw.rs](../src/raw.rs) module owns DBF
+field-descriptor parsing used by DBF export and the legacy PLANILLA importer.
 
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
