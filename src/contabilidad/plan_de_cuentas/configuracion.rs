@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::balance_dimensions::BalanceLevel,
+    contabilidad::{balance_dimensions::BalanceLevel, moneda::MonedaAsiento},
     vouchers::{column, deleted},
 };
 use std::{
@@ -44,7 +44,7 @@ pub(crate) struct AccountSettings {
     pub(crate) requires_document_reference: String,
     pub(crate) requires_due_date: String,
     pub(crate) requires_document_reference_2: String,
-    pub(crate) reference_currency: String,
+    pub(crate) reference_currency: Option<MonedaAsiento>,
     pub(crate) bank_reconciliation: String,
     pub(crate) requires_area: String,
     pub(crate) inflation_adjustment: String,
@@ -54,7 +54,7 @@ pub(crate) struct AccountSettings {
 
 pub(crate) struct ChartAccountLabel {
     pub(crate) name: String,
-    pub(crate) reference_currency: String,
+    pub(crate) reference_currency: Option<MonedaAsiento>,
 }
 
 fn row_is_active(
@@ -182,7 +182,7 @@ impl AccountSettings {
             || self.requires_document_reference == "S"
             || self.requires_due_date == "S"
             || self.requires_document_reference_2 == "S"
-            || !self.reference_currency.is_empty()
+            || self.reference_currency.is_some()
             || self.bank_reconciliation == "S"
             || self.requires_area == "S"
             || self.inflation_adjustment == "S"
@@ -310,11 +310,16 @@ pub(crate) fn load_account_settings(
             }
         }
         let reference_currency = reference_currency
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        if !matches!(reference_currency.as_str(), "" | "MN" | "US") {
-            return Err(format!("invalid reference currency for account {account}").into());
-        }
+            .map(|index| row[index].as_ref())
+            .unwrap_or("");
+        let reference_currency = if reference_currency.is_empty() {
+            None
+        } else {
+            Some(
+                MonedaAsiento::from_code(reference_currency)
+                    .ok_or_else(|| format!("invalid reference currency for account {account}"))?,
+            )
+        };
         let account_status = status.map(|index| row[index].as_ref()).unwrap_or("V");
         let account_status = EstadoCuenta::parse(account_status)
             .map_err(|_| format!("invalid account status for {account}"))?;
@@ -502,14 +507,19 @@ pub(crate) fn load_catalog(
         let account = row[code].to_owned();
         let account_name = row[name].to_owned();
         let currency = reference_currency
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
+            .map(|index| row[index].as_ref())
+            .unwrap_or("");
         if account.is_empty() || account_name.trim().is_empty() {
             return Err("account code and name are required".into());
         }
-        if !matches!(currency.as_str(), "" | "MN" | "US") {
-            return Err(format!("invalid reference currency for account {account}").into());
-        }
+        let currency = if currency.is_empty() {
+            None
+        } else {
+            Some(
+                MonedaAsiento::from_code(currency)
+                    .ok_or_else(|| format!("invalid reference currency for account {account}"))?,
+            )
+        };
         if accounts
             .insert(
                 account.clone(),

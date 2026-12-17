@@ -4,6 +4,7 @@ use crate::{
         balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
         comprobantes, consolidacion,
         lado_asiento::LadoAsiento,
+        moneda::MonedaAsiento,
         periodos, plan_de_cuentas, subdiarios, tipo_cambio,
     },
     vouchers::{column, deleted},
@@ -66,7 +67,7 @@ pub(crate) struct Fasb52EquivalenceUpdate {
 struct FasbAccount {
     balance_level: BalanceLevel,
     annex_type: String,
-    reference_currency: String,
+    reference_currency: Option<MonedaAsiento>,
     rate_type: String,
 }
 
@@ -1029,11 +1030,11 @@ fn configured_accounts(
             )
             .into());
         }
-        let bank_reference = account.reference_currency.is_empty()
+        let bank_reference = account.reference_currency.is_none()
             && account.balance_level.code() == "2"
             && account.annex_type == "0"
             && parameter.value.starts_with("104");
-        if !matches!(account.reference_currency.as_str(), "MN" | "US") && !bank_reference {
+        if account.reference_currency.is_none() && !bank_reference {
             return Err(format!(
                 "table 58 account {} requires reference currency MN or US",
                 parameter.value
@@ -1052,7 +1053,7 @@ fn configured_accounts(
             FasbAccount {
                 balance_level: account.balance_level,
                 annex_type: account.annex_type.clone(),
-                reference_currency: account.reference_currency.clone(),
+                reference_currency: account.reference_currency,
                 rate_type: parameter.rate_type.clone(),
             },
         );
@@ -1127,8 +1128,8 @@ fn calculate_balances(
             continue;
         };
         let row_annex = value(&row, annex);
-        let reference_currency = if !settings.reference_currency.is_empty() {
-            settings.reference_currency.clone()
+        let reference_currency = if let Some(currency) = settings.reference_currency {
+            currency
         } else {
             if !annexes_provided {
                 return Err(format!(
@@ -1136,16 +1137,15 @@ fn calculate_balances(
                 )
                 .into());
             }
-            annex_currencies
+            let currency = annex_currencies
                 .get(&(settings.annex_type.clone(), row_annex.clone()))
                 .cloned()
                 .ok_or_else(|| {
                     format!("missing currency for annex {row_annex} on account {account_code}")
-                })?
+                })?;
+            MonedaAsiento::from_code(&currency)
+                .ok_or_else(|| format!("invalid reference currency on account {account_code}"))?
         };
-        if !matches!(reference_currency.as_str(), "MN" | "US") {
-            return Err(format!("invalid reference currency on account {account_code}").into());
-        }
         let currency_index = match &row[currency] {
             "MN" => 0,
             "US" => 1,
@@ -1161,7 +1161,7 @@ fn calculate_balances(
         let key = candidate_key(
             account_code,
             settings,
-            &reference_currency,
+            reference_currency.code(),
             &row,
             &dimensions,
         )?;

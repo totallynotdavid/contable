@@ -4,6 +4,7 @@ use crate::{
         balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
         comprobantes, consolidacion,
         lado_asiento::LadoAsiento,
+        moneda::MonedaAsiento,
         periodos, plan_de_cuentas,
     },
     vouchers::{column, deleted},
@@ -66,7 +67,7 @@ struct CandidateKey {
 pub(crate) struct RegularizedAccount {
     balance_level: BalanceLevel,
     annex_type: String,
-    reference_currency: String,
+    reference_currency: MonedaAsiento,
 }
 
 pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -403,10 +404,9 @@ pub fn generar_diferencia(
     writer.write_record(CANDIDATE_HEADERS)?;
     for (key, amount) in balances {
         let settings = &accounts_to_regularize[&key.account];
-        let original_index = if settings.reference_currency == "MN" {
-            0
-        } else {
-            1
+        let original_index = match settings.reference_currency {
+            MonedaAsiento::Nacional => 0,
+            MonedaAsiento::Dolar => 1,
         };
         let other_index = 1 - original_index;
         if amount[original_index] != 0 || amount[other_index] == 0 {
@@ -429,7 +429,7 @@ pub fn generar_diferencia(
             key.dimensions.reference_2_type.as_str(),
             key.dimensions.reference_2_number.as_str(),
             key.dimensions.reference_2_date.as_str(),
-            settings.reference_currency.as_str(),
+            settings.reference_currency.code(),
             &money(amount[original_index]),
             other_currency,
             &money(amount[other_index]),
@@ -488,13 +488,12 @@ pub(crate) fn configured_accounts(
                 )
                 .into());
             }
-            if !matches!(account.reference_currency.as_str(), "MN" | "US") {
-                return Err(format!(
+            let reference_currency = account.reference_currency.ok_or_else(|| {
+                format!(
                     "table 55 account {} requires reference currency MN or US",
                     parameter.value
                 )
-                .into());
-            }
+            })?;
             if !seen.insert(parameter.value.clone()) {
                 return Err(format!(
                     "table 55 contains account {} more than once",
@@ -507,7 +506,7 @@ pub(crate) fn configured_accounts(
                 RegularizedAccount {
                     balance_level: account.balance_level,
                     annex_type: account.annex_type.clone(),
-                    reference_currency: account.reference_currency.clone(),
+                    reference_currency,
                 },
             );
         } else if !matches!(key.as_str(), "XGA" | "XGP") {
