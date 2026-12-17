@@ -346,6 +346,85 @@ pub fn configurar(
     Ok(())
 }
 
+pub fn configurar_externa(
+    path: &Path,
+    external_accounts_path: &Path,
+    account: &str,
+    external_account: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if account.is_empty() {
+        return Err("account code is required".into());
+    }
+    let external_accounts = super::ctplex01::load_file(external_accounts_path)?;
+    let external_account = if external_account.is_empty() {
+        ""
+    } else {
+        if !external_accounts.contains_key(external_account) {
+            return Err(format!("unknown external account {external_account}").into());
+        }
+        external_account
+    };
+
+    let mut reader = csv::Reader::from_path(path)?;
+    let source_headers = reader.headers()?.clone();
+    let code = column(&source_headers, "code")?;
+    let name = column(&source_headers, "name")?;
+    let external = source_headers
+        .iter()
+        .position(|header| header == "legacy_PCTAEXT");
+    let mut headers: Vec<_> = source_headers.iter().map(str::to_owned).collect();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header.clone()))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    let external = external.unwrap_or_else(|| {
+        headers.push("legacy_PCTAEXT".to_owned());
+        headers.len() - 1
+    });
+
+    let mut found = false;
+    let mut codes = HashSet::new();
+    let mut rows = Vec::new();
+    for (index, record) in reader.records().enumerate() {
+        let record = record?;
+        let row_number = index + 2;
+        if record.len() != source_headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        let code_value = record[code].trim();
+        if code_value.is_empty() || record[name].trim().is_empty() {
+            return Err(format!("row {row_number}: account code and name are required").into());
+        }
+        if !codes.insert(code_value.to_owned()) {
+            return Err(format!("row {row_number}: duplicate account {code_value}").into());
+        }
+        let mut fields: Vec<_> = record.iter().map(str::to_owned).collect();
+        fields.resize(headers.len(), String::new());
+        if code_value == account {
+            fields[external] = external_account.to_owned();
+            found = true;
+        }
+        rows.push(csv::StringRecord::from(fields));
+    }
+    if !found {
+        return Err(format!("unknown account {account}").into());
+    }
+
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(headers)?;
+    for row in rows {
+        writer.write_record(&row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 pub fn configurar_estado(
     path: &Path,
     account: &str,

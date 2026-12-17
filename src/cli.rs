@@ -7951,6 +7951,14 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[8].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 7 && args[1] == "plan-cuentas" && args[2] == "configurar-externa" {
+        contabilidad::plan_de_cuentas::configurar_externa(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 6 && args[1] == "plan-cuentas" && args[2] == "configurar-estado" {
         contabilidad::plan_de_cuentas::configurar_estado(
             Path::new(&args[3]),
@@ -10191,7 +10199,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
         );
         eprintln!(
-            "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|configurar-estado|formatos ..."
+            "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|configurar-externa|configurar-estado|formatos ..."
+        );
+        eprintln!(
+            "       contable ctplan01 configurar-externa ACCOUNTS.csv EXTERNAL_ACCOUNTS.csv ACCOUNT EXTERNAL_ACCOUNT"
         );
         eprintln!("       contable ctpbis01 listar|asignar|masivo ...");
         eprintln!("       contable ctplan05 ACCOUNTS [QUERY]");
