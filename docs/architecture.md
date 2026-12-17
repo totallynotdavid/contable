@@ -666,9 +666,9 @@ the implementation partial.
 production-cost formula rows and uses the same monthly journal accumulator for
 the six FIL categories. Opening and closing work-in-progress amounts come from a
 year-and-currency CSV. The recovered setup gives formulas for indirect costs,
-total consumption, and production cost. It reuses the Format 10.1 rubric CSV;
-direct CTLIBR103 configuration import, cost-center filters, the source of WIP
-amounts, and exact legacy presentation remain unverified.
+total consumption, and production cost. Its rubric-template command emits the
+six required Format 10.1 filter rows. See [workflows.md](workflows.md) for its
+CSV contract and remaining parity limits.
 [subdiarios.rs](../src/contabilidad/subdiarios.rs) imports active Table 02 and
 Table 42 rows to separate `code,name` catalogs. It owns the Table 02 catalog
 and protects the six manual-listed system codes from maintenance, checks

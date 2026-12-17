@@ -9082,6 +9082,7 @@ calculation, and printed-layout parity unverified.
 Emit the annual Format 10.3 production-cost statement:
 
 ```sh
+contable ctlibr103 plantilla-rubros > cost-rubrics.csv
 cat > work-in-process.csv <<'CSV'
 year,currency,initial_wip,final_wip
 2025,MN,1250.00,980.00
@@ -9095,13 +9096,15 @@ typst compile --root / --input data=/path/to/production-cost.csv \
 
 The rubric CSV must contain `FIL` rows for `01`, `02`, `03`, `041`, `042`, and
 `043`, using the same `code,name,calculation_type,formula,subjournals,accounts`
-columns as Format 10.1. The report sums each category's twelve monthly net
+columns as Format 10.1. `plantilla-rubros` writes these rows with `*` selectors
+for all subjournals and accounts. Edit the selectors for each cost category
+before emitting the report. The report sums each category's twelve monthly net
 movements, then applies the recovered formulas `04 = 041 + 042 + 043`,
 `05 = 01 + 02 + 03 + 041 + 042 + 043`, and `08 = 05 + 06 - 07`. The supplied
-manual does not document Format 10.3. Reusing the 10.1 rubric CSV is a temporary
-input contract; direct CTLIBR103 configuration import is not implemented. The
-WIP CSV is also a portable input contract. Legacy inventory sourcing,
-cost-center filtering, and exact report parity remain unverified.
+manual does not document Format 10.3. The command emits a native template; it
+does not read saved CTLIBR103 settings. The WIP CSV is also a portable input
+contract. Legacy inventory sourcing, cost-center filtering, and exact report
+parity remain unverified.
 
 Emit the account-register analysis with previous balance and selected-month
 movement:
