@@ -464,8 +464,8 @@ CSV. It accepts legacy `month,status` files and writes
 It also reads the earlier audited `month,status,date,time,user,type` schema.
 It parses `YYYY-MM` values into `MesContable` for period ordering and emits the
 same month code when writing CSV. Consolidation cutoffs, exchange-rate month
-selection, and CTMOVI25 opening checks use the same type, so they share its
-calendar validation.
+selection, CTMOVI25 opening checks, and CTMOVI99 closing checks use the same
+type, so they share its calendar validation.
 The fingerprint covers the states, journal, chart, rates, and optional
 cost-center, annex, and document-type catalogs used by consolidation. `P`
 records a preview and leaves the month open; `D` records a definitive close
@@ -1540,9 +1540,10 @@ the sequence and maps the manual's 1/2 spacing choice to compact or expanded
 row padding; exact legacy layout remains unverified.
 [ctmovi99.rs](../src/contabilidad/ctmovi99.rs) implements CTMOVI99's year-end
 closing workflow. Its `generar` command prepares one December closing voucher
-at a time from consolidated, finalized annual journal balances. It reverses
-source balances for `S` and offsets them to configured targets for `T`,
-preserving detail fields and balancing MN and US separately. It requires
+at a time from consolidated, finalized annual journal balances. It validates
+the December month and monthly consolidation cutoffs with `MesContable`. It
+reverses source balances for `S` and offsets them to configured targets for
+`T`, preserving detail fields and balancing MN and US separately. It requires
 earlier non-omitted configured sequences' December subjournal `99` vouchers to
 be present before generating a later one, and rejects backfilling when a later
 configured voucher already exists. Sequences 001–012 also require the December
