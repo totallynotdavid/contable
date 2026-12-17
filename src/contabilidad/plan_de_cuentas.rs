@@ -356,10 +356,10 @@ pub fn configurar_externa(
     if account.is_empty() {
         return Err("account code is required".into());
     }
-    let external_accounts = super::ctplex01::load_file(external_accounts_path)?;
     let external_account = if external_account.is_empty() {
         ""
     } else {
+        let external_accounts = super::ctplex01::load_file(external_accounts_path)?;
         if !external_accounts.contains_key(external_account) {
             return Err(format!("unknown external account {external_account}").into());
         }

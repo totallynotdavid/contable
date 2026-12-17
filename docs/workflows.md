@@ -6289,16 +6289,16 @@ CTPLAN01 form:
 ```sh
 contable ctplan01 configurar-externa accounts.csv external-accounts.csv \
   COMPANY_ACCOUNT EXTERNAL_ACCOUNT > accounts-new.csv
-contable ctplan01 configurar-externa accounts-new.csv external-accounts.csv \
+contable ctplan01 configurar-externa accounts-new.csv - \
   COMPANY_ACCOUNT '' > accounts-final.csv
 ```
 
 The command updates `legacy_PCTAEXT`, preserves other chart fields, and checks a
 nonempty external code against the imported external-account catalog. Pass an
-empty shell argument (`''`) to clear the link. Replace the example placeholders
-with account codes from the two CSV files. The catalog check is a portable
-safeguard; its exact legacy validation is unverified. Keep input and output
-paths distinct.
+empty shell argument (`''`) and `-` for the catalog to clear the link without
+reading the catalog. Replace the example placeholders with account codes from
+the two CSV files. The catalog check is a portable safeguard; its exact legacy
+validation is unverified. Keep input and output paths distinct.
 
 Configure balance levels, annex types, document references, due dates,
 reference currency, bank reconciliation, area, inflation adjustment, payment
