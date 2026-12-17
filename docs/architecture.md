@@ -23,6 +23,11 @@ commands, then pass their CSV inputs, catalogs, and output paths to the matching
 accounting workflows. Those workflows use the shared voucher registrar in
 [carga_csv.rs](../src/contabilidad/comprobantes/carga_csv.rs).
 
+The [ctmovi_postings.rs](../src/cli/ctmovi_postings.rs) adapter parses the
+legacy-named purchase and sales voucher generators for CTMOVI07, CTMOVI09,
+CTMOVI12, CTMOVI31, CTMOVI36, CTMOVI38, CTMOVI43/45, and CTMOVF09. Their
+accounting rules remain in the corresponding `contabilidad` modules.
+
 [ctfoes.rs](../src/cli/ctfoes.rs) owns routing and argument parsing for the
 CTFOES bank-reconciliation command family. The accounting workflows remain in
 the matching modules under [conciliacion](../src/contabilidad/conciliacion).
