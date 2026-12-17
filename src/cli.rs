@@ -9142,6 +9142,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         contabilidad::cttabl01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctmedi01") {
         contabilidad::ctmedi01::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctregu10") {
+        contabilidad::ctregu10::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri01") {
         contabilidad::cttri01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri02") {
@@ -9205,6 +9207,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTTABL03_USAGE}");
         eprintln!("       {CTTABL01_USAGE}");
         eprintln!("       {}", contabilidad::ctmedi01::USAGE);
+        eprintln!("       {}", contabilidad::ctregu10::USAGE);
         eprintln!("       {}", contabilidad::cttri01::USAGE);
         eprintln!("       {}", contabilidad::cttri02::USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI09_USAGE);

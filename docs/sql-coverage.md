@@ -89,6 +89,12 @@ The SQL menu's `CTMEDI01` names Table 51 payment-method maintenance. The
 persistence, exact screen behavior, and populated-result comparison remain
 unverified.
 
+The SQL menu maps `CTREGU10` to maintenance of exchange-difference accounts.
+The `ctregu10` command fixes the shared Table General CSV editor to Table 55,
+which feeds the existing CTREGU04 candidate and voucher workflow. The route
+does not add or infer accounting calculations; SQL persistence and exact screen
+validation remain unverified.
+
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module
 name. Import requires an explicit century prefix for the `YYMMDD` rate date.
