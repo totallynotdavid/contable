@@ -1,6 +1,7 @@
 use crate::contabilidad::importes::{cents, money};
 use crate::contabilidad::{
-    comprobantes, consolidacion, ctcier01, ctutil22, periodos, plan_de_cuentas,
+    balance_dimensions::BalanceLevel, comprobantes, consolidacion, ctcier01, ctutil22, periodos,
+    plan_de_cuentas,
 };
 use crate::vouchers::{self, column};
 use std::{
@@ -707,16 +708,18 @@ fn campos_de_saldo(
         Ok(())
     };
 
-    match settings.balance_level.as_str() {
-        "" | "1" => {}
-        "2" => add("annex")?,
-        "3" => {
+    match BalanceLevel::parse(&settings.balance_level).map_err(|_| {
+        format!(
+            "account {account} has unsupported balance level {}",
+            settings.balance_level
+        )
+    })? {
+        BalanceLevel::Account => {}
+        BalanceLevel::Annex => add("annex")?,
+        BalanceLevel::Document => {
             add("annex")?;
             add("document_type")?;
             add("document_number")?;
-        }
-        level => {
-            return Err(format!("account {account} has unsupported balance level {level}").into());
         }
     }
     if settings.requires_cost_center {

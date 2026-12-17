@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
+        balance_dimensions::{BalanceDimensionColumns, BalanceDimensions},
         comprobantes, consolidacion, periodos, plan_de_cuentas, subdiarios, tipo_cambio,
     },
     vouchers::{column, deleted},
@@ -72,15 +73,7 @@ struct CandidateKey {
     account: String,
     balance_level: String,
     annex_type: String,
-    annex: String,
-    reference_annex: String,
-    document_type: String,
-    document_number: String,
-    document_date: String,
-    due_date: String,
-    reference_2_type: String,
-    reference_2_number: String,
-    reference_2_date: String,
+    dimensions: BalanceDimensions,
     reference_currency: String,
     rate_type: String,
 }
@@ -1087,24 +1080,12 @@ fn calculate_balances(
     let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex = headers.iter().position(|header| header == "annex");
-    let reference_annex = headers
-        .iter()
-        .position(|header| header == "reference_annex");
     let document_type = headers.iter().position(|header| header == "document_type");
     let document_number = headers
         .iter()
         .position(|header| header == "document_number");
     let document_date = headers.iter().position(|header| header == "document_date");
-    let due_date = headers.iter().position(|header| header == "due_date");
-    let reference_2_type = headers
-        .iter()
-        .position(|header| header == "document_reference_2_type");
-    let reference_2_number = headers
-        .iter()
-        .position(|header| header == "document_reference_2_number");
-    let reference_2_date = headers
-        .iter()
-        .position(|header| header == "document_reference_2_date");
+    let dimensions = BalanceDimensionColumns::from_headers(&headers);
     if configured
         .values()
         .any(|settings| matches!(settings.balance_level.as_str(), "2" | "3"))
@@ -1179,16 +1160,8 @@ fn calculate_balances(
             settings,
             &reference_currency,
             &row,
-            annex,
-            reference_annex,
-            document_type,
-            document_number,
-            document_date,
-            due_date,
-            reference_2_type,
-            reference_2_number,
-            reference_2_date,
-        );
+            &dimensions,
+        )?;
         let balance = &mut balances.entry(key).or_default()[currency_index];
         *balance = balance
             .checked_add(signed)
@@ -1202,71 +1175,16 @@ fn candidate_key(
     settings: &FasbAccount,
     reference_currency: &str,
     row: &csv::StringRecord,
-    annex: Option<usize>,
-    reference_annex: Option<usize>,
-    document_type: Option<usize>,
-    document_number: Option<usize>,
-    document_date: Option<usize>,
-    due_date: Option<usize>,
-    reference_2_type: Option<usize>,
-    reference_2_number: Option<usize>,
-    reference_2_date: Option<usize>,
-) -> CandidateKey {
-    let level = settings.balance_level.as_str();
-    let level_two = matches!(level, "2" | "3");
-    let level_three = level == "3";
-    CandidateKey {
+    columns: &BalanceDimensionColumns,
+) -> Result<CandidateKey, Box<dyn Error>> {
+    Ok(CandidateKey {
         account: account.to_owned(),
-        balance_level: level.to_owned(),
+        balance_level: settings.balance_level.clone(),
         annex_type: settings.annex_type.clone(),
-        annex: if level_two {
-            value(row, annex)
-        } else {
-            String::new()
-        },
-        reference_annex: if level_three {
-            value(row, reference_annex)
-        } else {
-            String::new()
-        },
-        document_type: if level_three {
-            value(row, document_type)
-        } else {
-            String::new()
-        },
-        document_number: if level_three {
-            value(row, document_number)
-        } else {
-            String::new()
-        },
-        document_date: if level_three {
-            value(row, document_date)
-        } else {
-            String::new()
-        },
-        due_date: if level_three {
-            value(row, due_date)
-        } else {
-            String::new()
-        },
-        reference_2_type: if level_three {
-            value(row, reference_2_type)
-        } else {
-            String::new()
-        },
-        reference_2_number: if level_three {
-            value(row, reference_2_number)
-        } else {
-            String::new()
-        },
-        reference_2_date: if level_three {
-            value(row, reference_2_date)
-        } else {
-            String::new()
-        },
+        dimensions: columns.for_level(&settings.balance_level, row)?,
         reference_currency: reference_currency.to_owned(),
         rate_type: settings.rate_type.clone(),
-    }
+    })
 }
 
 fn write_candidates(
@@ -1309,15 +1227,15 @@ fn write_candidates(
             account_names[&key.account].as_str(),
             key.balance_level.as_str(),
             key.annex_type.as_str(),
-            key.annex.as_str(),
-            key.reference_annex.as_str(),
-            key.document_type.as_str(),
-            key.document_number.as_str(),
-            key.document_date.as_str(),
-            key.due_date.as_str(),
-            key.reference_2_type.as_str(),
-            key.reference_2_number.as_str(),
-            key.reference_2_date.as_str(),
+            key.dimensions.annex.as_str(),
+            key.dimensions.reference_annex.as_str(),
+            key.dimensions.document_type.as_str(),
+            key.dimensions.document_number.as_str(),
+            key.dimensions.document_date.as_str(),
+            key.dimensions.due_date.as_str(),
+            key.dimensions.reference_2_type.as_str(),
+            key.dimensions.reference_2_number.as_str(),
+            key.dimensions.reference_2_date.as_str(),
             key.reference_currency.as_str(),
             &money(reference_balance),
             other_currency,
