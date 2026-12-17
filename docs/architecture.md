@@ -463,8 +463,9 @@ CSV. It accepts legacy `month,status` files and writes
 `month,status,date,time,user,type,snapshot_sha256` after a period operation.
 It also reads the earlier audited `month,status,date,time,user,type` schema.
 It parses `YYYY-MM` values into `MesContable` for period ordering and emits the
-same month code when writing CSV. Consolidation cutoffs and exchange-rate month
-selection use the same type, so they share its calendar validation.
+same month code when writing CSV. Consolidation cutoffs, exchange-rate month
+selection, and CTMOVI25 opening checks use the same type, so they share its
+calendar validation.
 The fingerprint covers the states, journal, chart, rates, and optional
 cost-center, annex, and document-type catalogs used by consolidation. `P`
 records a preview and leaves the month open; `D` records a definitive close
@@ -1579,7 +1580,8 @@ grouped by configured balance level: account, account plus annex, or account
 plus annex and document identity. Required posting controls remain grouping
 dimensions. Conflicting optional journal fields are blanked within a group.
 Separate MN or US vouchers and one combined bimonetary voucher are supported;
-the currencies balance independently.
+the currencies balance independently. It parses journal month prefixes as
+`MesContable` before comparing them with the prior-year cutoff.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
 rows. CTMOVI25 uses the enum for opening-entry grouping. The Table 55 and Table

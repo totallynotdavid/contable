@@ -13,8 +13,8 @@ use std::{
 };
 
 struct PeriodoApertura {
-    prior_month: String,
-    current_month: String,
+    prior_month: periodos::MesContable,
+    current_month: periodos::MesContable,
     subjournal: String,
 }
 
@@ -61,11 +61,13 @@ pub fn validar(
         prior_document_types,
     )?;
     let mut writer = csv::Writer::from_writer(out);
+    let prior_month = period.prior_month.code();
+    let current_month = period.current_month.code();
     writer.write_record(["opening_date", "prior_month", "current_month", "subjournal"])?;
     writer.write_record([
         opening_date,
-        &period.prior_month,
-        &period.current_month,
+        &prior_month,
+        &current_month,
         &period.subjournal,
     ])?;
     writer.flush()?;
@@ -80,9 +82,11 @@ fn periodo_apertura(opening_date: &str) -> Result<PeriodoApertura, Box<dyn Error
     if year < 2 {
         return Err("opening year must be later than 0001".into());
     }
+    let current_month = periodos::MesContable::parse(&opening_date[..7])?;
+    let prior_month = periodos::MesContable::parse(&format!("{:04}-12", year - 1))?;
     Ok(PeriodoApertura {
-        prior_month: format!("{:04}-12", year - 1),
-        current_month: opening_date[..7].to_owned(),
+        prior_month,
+        current_month,
         subjournal: if &opening_date[5..7] == "01" {
             "00".to_owned()
         } else {
@@ -133,7 +137,7 @@ fn validar_requisitos(
             );
         }
     }
-    validar_saldos_de_cierre(prior_journal, &prior, &period.prior_month)?;
+    validar_saldos_de_cierre(prior_journal, &prior, period.prior_month)?;
     Ok(prior)
 }
 
@@ -150,28 +154,30 @@ fn validar_precondiciones(
     prior_annexes: Option<&Path>,
     prior_document_types: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
-    validar_cierre_orden(prior_journal, closing_rules, &period.prior_month)?;
-    periodos::validar_definitivo(prior_periods, &period.prior_month)?;
+    let prior_month = period.prior_month.code();
+    let current_month = period.current_month.code();
+    validar_cierre_orden(prior_journal, closing_rules, period.prior_month)?;
+    periodos::validar_definitivo(prior_periods, &prior_month)?;
     consolidacion::verificar_meses_hasta(
         prior_periods,
         prior_states,
         prior_journal,
         prior_accounts,
         prior_rates,
-        &period.prior_month,
+        &prior_month,
         prior_cost_centers,
         prior_annexes,
         prior_document_types,
     )?;
-    periodos::validar_abierto(current_periods, &period.current_month)?;
+    periodos::validar_abierto(current_periods, &current_month)?;
     let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
-    validar_saldos_de_cierre(prior_journal, &prior, &period.prior_month)
+    validar_saldos_de_cierre(prior_journal, &prior, period.prior_month)
 }
 
 fn validar_cierre_orden(
     journal: &Path,
     closing_rules: &Path,
-    prior_month: &str,
+    prior_month: periodos::MesContable,
 ) -> Result<(), Box<dyn Error>> {
     let (required_vouchers, opening_closing_voucher) = ctcier01::apertura_vouchers(closing_rules)?;
     let data = fs::read(journal)?;
@@ -187,7 +193,12 @@ fn validar_cierre_orden(
         if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
             continue;
         }
-        if row[date].get(..7) == Some(prior_month) && row.get(subjournal) == Some("99") {
+        if row[date]
+            .get(..7)
+            .and_then(|month| periodos::MesContable::parse(month).ok())
+            == Some(prior_month)
+            && row.get(subjournal) == Some("99")
+        {
             closing_vouchers.insert(row[voucher].to_owned());
         }
     }
@@ -243,7 +254,7 @@ pub fn generar(
         prior_document_types,
     )?;
     let balances =
-        calcular_saldos_de_apertura(prior_journal, &accounts, &period.prior_month, currency)?;
+        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, currency)?;
     escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
 }
 
@@ -284,14 +295,16 @@ pub fn validar_con_equivalencias(
         &prior,
         &current,
         &mappings,
-        &period.prior_month,
+        period.prior_month,
     )?;
     let mut writer = csv::Writer::from_writer(&mut out);
+    let prior_month = period.prior_month.code();
+    let current_month = period.current_month.code();
     writer.write_record(["opening_date", "prior_month", "current_month", "subjournal"])?;
     writer.write_record([
         opening_date,
-        &period.prior_month,
-        &period.current_month,
+        &prior_month,
+        &current_month,
         &period.subjournal,
     ])?;
     writer.flush()?;
@@ -340,14 +353,14 @@ pub fn generar_con_equivalencias(
         &prior,
         &current,
         &mappings,
-        &period.prior_month,
+        period.prior_month,
     )?;
     let balances = calcular_saldos_de_apertura_mapeado(
         prior_journal,
         &prior,
         &current,
         &mappings,
-        &period.prior_month,
+        period.prior_month,
         currency,
     )?;
     escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
@@ -399,7 +412,7 @@ fn validar_mapeos_con_diario(
     prior: &HashMap<String, plan_de_cuentas::AccountSettings>,
     current: &HashMap<String, plan_de_cuentas::AccountSettings>,
     mappings: &HashMap<String, String>,
-    prior_month: &str,
+    prior_month: periodos::MesContable,
 ) -> Result<(), Box<dyn Error>> {
     let data = fs::read(journal)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
@@ -413,8 +426,11 @@ fn validar_mapeos_con_diario(
         if row.len() != headers.len() {
             return Err(format!("row {line}: journal row has the wrong number of columns").into());
         }
+        let row_month = row[date]
+            .get(..7)
+            .and_then(|month| periodos::MesContable::parse(month).ok());
         if vouchers::journal_row_is_deleted(&row, deleted_column, line)?
-            || row[date].get(..7).is_none_or(|month| month > prior_month)
+            || row_month.is_none_or(|month| month > prior_month)
         {
             continue;
         }
@@ -460,7 +476,7 @@ fn validar_campos_requeridos_mapeados(
 fn calcular_saldos_de_apertura(
     prior_journal: &Path,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
-    prior_month: &str,
+    prior_month: periodos::MesContable,
     currency: &str,
 ) -> Result<SaldosApertura, Box<dyn Error>> {
     let mappings: HashMap<_, _> = accounts
@@ -482,7 +498,7 @@ fn calcular_saldos_de_apertura_mapeado(
     prior_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     mappings: &HashMap<String, String>,
-    prior_month: &str,
+    prior_month: periodos::MesContable,
     currency: &str,
 ) -> Result<SaldosApertura, Box<dyn Error>> {
     let journal_data = fs::read(prior_journal)?;
@@ -513,8 +529,12 @@ fn calcular_saldos_de_apertura_mapeado(
         if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
             continue;
         }
-        if &row[date][..7] > prior_month || (!both_currencies && &row[source_currency] != currency)
-        {
+        let row_month = periodos::MesContable::parse(
+            row[date]
+                .get(..7)
+                .ok_or_else(|| format!("row {}: invalid journal date", index + 2))?,
+        )?;
+        if row_month > prior_month || (!both_currencies && &row[source_currency] != currency) {
             continue;
         }
         let currency_index = match &row[source_currency] {
@@ -757,7 +777,7 @@ fn includes_currency(selection: &str, currency: &str) -> bool {
 fn validar_saldos_de_cierre(
     journal: &Path,
     accounts: &std::collections::HashMap<String, plan_de_cuentas::AccountSettings>,
-    prior_month: &str,
+    prior_month: periodos::MesContable,
 ) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
@@ -769,7 +789,7 @@ fn validar_saldos_de_cierre(
     let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut balances = BTreeMap::new();
-    let prior_year = &prior_month[..4];
+    let prior_year = prior_month.year();
     let mut has_prior_year_data = false;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -777,10 +797,15 @@ fn validar_saldos_de_cierre(
             continue;
         }
         let row_date = &row[date];
-        if row_date.get(..4) == Some(prior_year) {
+        let row_month = periodos::MesContable::parse(
+            row_date
+                .get(..7)
+                .ok_or_else(|| format!("row {}: invalid journal date", index + 2))?,
+        )?;
+        if row_month.year() == prior_year {
             has_prior_year_data = true;
         }
-        if &row_date[..7] > prior_month {
+        if row_month > prior_month {
             continue;
         }
         let account_code = &row[account];
