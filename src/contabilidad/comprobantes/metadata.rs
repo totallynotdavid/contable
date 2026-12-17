@@ -1,5 +1,8 @@
 use super::{unique_columns, valid_date};
-use crate::{contabilidad::tipo_cambio, vouchers::column};
+use crate::{
+    contabilidad::{moneda::MonedaAsiento, tipo_cambio},
+    vouchers::column,
+};
 use std::error::Error;
 
 #[derive(Default)]
@@ -177,12 +180,9 @@ pub(super) fn split_voucher_metadata(
     metadata.exchange_date = nonempty(metadata.exchange_date);
     metadata.rate_selection = nonempty(metadata.rate_selection);
     metadata.source_currency = nonempty(metadata.source_currency);
-    if metadata
-        .source_currency
-        .as_deref()
-        .is_some_and(|value| !matches!(value, "MN" | "US"))
-    {
-        return Err("voucher_source_currency must be MN or US".into());
+    if let Some(source_currency) = metadata.source_currency.as_deref() {
+        MonedaAsiento::parse(source_currency)
+            .map_err(|_| "voucher_source_currency must be MN or US")?;
     }
     if metadata.conversion_type.is_some()
         || metadata.exchange_rate.is_some()
