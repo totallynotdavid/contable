@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{libro_mayor_bimoneda, plan_de_cuentas},
+    contabilidad::{libro_mayor_bimoneda, periodos::MesContable, plan_de_cuentas},
     vouchers::column,
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
@@ -207,9 +207,7 @@ fn validate_selection(
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
-    if !valid_month(month) {
-        return Err("month must be YYYY-MM".into());
-    }
+    MesContable::parse(month)?;
     if account_start.is_empty() || account_end.is_empty() || account_start > account_end {
         return Err("account range must be non-empty and ordered".into());
     }
@@ -223,18 +221,6 @@ fn validate_selection(
         return Err("line spacing must be 1 or 2".into());
     }
     Ok(())
-}
-
-fn valid_month(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    bytes.len() == 7
-        && bytes[..4].iter().all(u8::is_ascii_digit)
-        && bytes[4] == b'-'
-        && bytes[5..].iter().all(u8::is_ascii_digit)
-        && &bytes[..4] != b"0000"
-        && value[5..]
-            .parse::<u8>()
-            .is_ok_and(|month| (1..=12).contains(&month))
 }
 
 fn write_workpaper(

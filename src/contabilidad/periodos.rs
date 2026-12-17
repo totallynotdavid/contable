@@ -24,13 +24,13 @@ struct Period {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct MesContable {
+pub(crate) struct MesContable {
     year: u16,
     month: u8,
 }
 
 impl MesContable {
-    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+    pub(crate) fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
         let bytes = value.as_bytes();
         if bytes.len() != 7
             || bytes[4] != b'-'

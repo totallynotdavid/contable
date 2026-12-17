@@ -1,6 +1,9 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::libro_mayor_bimoneda::{self, Selection},
+    contabilidad::{
+        libro_mayor_bimoneda::{self, Selection},
+        periodos::MesContable,
+    },
     vouchers::column,
 };
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
@@ -137,7 +140,11 @@ fn validate_selection(
     if account_start.is_empty() || account_end.is_empty() || account_start > account_end {
         return Err("account range must be non-empty and ordered".into());
     }
-    if !valid_month(period_start) || !valid_month(period_end) || period_start > period_end {
+    let start = MesContable::parse(period_start)
+        .map_err(|_| "period range must be ordered YYYY-MM months")?;
+    let end = MesContable::parse(period_end)
+        .map_err(|_| "period range must be ordered YYYY-MM months")?;
+    if start > end {
         return Err("period range must be ordered YYYY-MM months".into());
     }
     if !matches!(glosa, "principal" | "movimientos") {
@@ -150,18 +157,6 @@ fn validate_selection(
         "N" => Err("report date must be - when print-date is N".into()),
         _ => Err("print-date must be S or N".into()),
     }
-}
-
-fn valid_month(value: &str) -> bool {
-    let Some((year, month)) = value.split_once('-') else {
-        return false;
-    };
-    year.len() == 4
-        && year.bytes().all(|byte| byte.is_ascii_digit())
-        && month.len() == 2
-        && month
-            .parse::<u8>()
-            .is_ok_and(|month| (1..=12).contains(&month))
 }
 
 fn read_movements(
