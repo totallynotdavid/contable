@@ -33,6 +33,30 @@ pub(crate) fn verificar_meses_hasta(
     document_types: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
     let cutoff_month = MesContable::parse(month)?;
+    verificar_meses_hasta_mes(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        cutoff_month,
+        cost_centers,
+        annexes,
+        document_types,
+    )
+}
+
+pub(crate) fn verificar_meses_hasta_mes(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cutoff_month: MesContable,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
     let journal_data = fs::read(journal)?;
     let states_data = fs::read(states)?;
     comprobantes::translate_journal(&journal_data)?;
@@ -484,12 +508,12 @@ pub fn ejecutar_con_transferencias_distribucion(
     };
     let month_value = MesContable::parse(month)?;
     periodos::validar_abierto_mes(periods, month_value)?;
-    verificar_con_referencias(
+    verificar_con_referencias_mes(
         states,
         journal,
         accounts,
         rates,
-        month,
+        month_value,
         cost_centers,
         annexes,
         document_types,
@@ -507,7 +531,7 @@ pub fn ejecutar_con_transferencias_distribucion(
     let (journal_output, fixed_count, transfer_count) = apply_automatic_postings(
         &original_journal,
         &account_data,
-        month,
+        month_value,
         transfer_data.as_deref(),
         cost_center_data.as_deref(),
         annex_data.as_deref(),
@@ -524,12 +548,12 @@ pub fn ejecutar_con_transferencias_distribucion(
         let balances_path = staging.join("balances.csv");
         write_new_file(&journal_path, &journal_output)?;
         write_new_file(&states_path, &states_output)?;
-        verificar_con_referencias(
+        verificar_con_referencias_mes(
             &states_path,
             &journal_path,
             accounts,
             rates,
-            month,
+            month_value,
             cost_centers,
             annexes,
             document_types,
@@ -545,7 +569,13 @@ pub fn ejecutar_con_transferencias_distribucion(
             document_types,
         )?;
         let mut period_data = Vec::new();
-        periodos::registrar_estado(periods, month, status, &snapshot_sha256, &mut period_data)?;
+        periodos::registrar_estado_mes(
+            periods,
+            month_value,
+            status,
+            &snapshot_sha256,
+            &mut period_data,
+        )?;
         write_new_file(&periods_path, &period_data)?;
 
         let mut balances = Vec::new();
@@ -555,7 +585,7 @@ pub fn ejecutar_con_transferencias_distribucion(
             &journal_path,
             accounts,
             rates,
-            month,
+            month_value,
             cost_centers,
             annexes,
             document_types,
@@ -579,8 +609,9 @@ pub fn ejecutar_con_transferencias_distribucion(
             "periods_file",
             "balances_file",
         ])?;
+        let month_code = month_value.code();
         summary.write_record([
-            month,
+            month_code.as_str(),
             kind,
             "partial",
             &fixed_count.to_string(),
@@ -604,13 +635,13 @@ fn escribir_saldos_cuenta(
     journal: &Path,
     accounts: &Path,
     rates: &Path,
-    month: &str,
+    month: MesContable,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    verificar_meses_hasta(
+    verificar_meses_hasta_mes(
         periods,
         states,
         journal,
@@ -651,7 +682,7 @@ fn escribir_saldos_cuenta(
         if !comprobantes::valid_date(row_date) {
             return Err(format!("journal row {}: invalid date", index + 2).into());
         }
-        let row_month = &row_date[..7];
+        let row_month = accounting_month_from_date(row_date)?;
         if row_month > month {
             continue;
         }
@@ -715,6 +746,7 @@ fn escribir_saldos_cuenta(
     }
 
     let mut writer = csv::Writer::from_writer(out);
+    let month_code = month.code();
     writer.write_record([
         "month",
         "account",
@@ -728,7 +760,7 @@ fn escribir_saldos_cuenta(
     ])?;
     for ((account, annex_type, annex), balance) in totals {
         writer.write_record([
-            month,
+            month_code.as_str(),
             account.as_str(),
             annex_type.as_str(),
             annex.as_str(),
@@ -746,7 +778,7 @@ fn escribir_saldos_cuenta(
 fn apply_automatic_postings(
     journal_data: &[u8],
     account_data: &[u8],
-    month: &str,
+    month: MesContable,
     transfer_data: Option<&[u8]>,
     cost_center_data: Option<&[u8]>,
     annex_data: Option<&[u8]>,
@@ -772,7 +804,7 @@ fn apply_automatic_postings(
         if row.len() != headers.len() {
             return Err(format!("journal row {} has the wrong number of fields", index + 2).into());
         }
-        let selected_month = row[date].get(..7) == Some(month);
+        let selected_month = accounting_month_from_date(&row[date])? == month;
         let automatic = origin.map(|column| row[column].as_ref()).unwrap_or("");
         if selected_month && automatic == comprobantes::FIXED_DESTINATION_ORIGIN {
             continue;
@@ -1011,7 +1043,6 @@ fn consolidar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
-    let month_code = month.code();
     periodos::validar_abierto_mes(periods, month)?;
     verificar_con_referencias_mes(
         states,
@@ -1033,7 +1064,7 @@ fn consolidar(
         annexes,
         document_types,
     )?;
-    periodos::registrar_estado(periods, &month_code, status, &snapshot_sha256, out)
+    periodos::registrar_estado_mes(periods, month, status, &snapshot_sha256, out)
 }
 
 pub(crate) fn snapshot_sha256(
