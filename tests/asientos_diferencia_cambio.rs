@@ -304,8 +304,9 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
     assert_eq!(candidates.lines().count(), 7);
 
     let candidate_file = dir.join("difference-change-posting-candidates.csv");
-    let posting_candidates = format!(
-        "{candidates}55,120102,Annex receivables,2,C,A3,,FA,INV-A3,2024-03-03,2024-03-31,NA,SECOND-1,2024-03-04,US,0.00,MN,-5.00\n"
+    let posting_candidates = candidates.replace(
+        "55,120102,Annex receivables,2,C,A3,,,,,,,,,US,0.00,MN,-5.00",
+        "55,120102,Annex receivables,2,C,A3,,FA,INV-A3,2024-03-03,2024-03-31,NA,SECOND-1,2024-03-04,US,0.00,MN,-5.00",
     );
     fs::write(&candidate_file, posting_candidates).unwrap();
     let posting_journal = journal_for_ctregu04(&journal);
