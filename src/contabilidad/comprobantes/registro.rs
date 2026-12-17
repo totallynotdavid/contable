@@ -10,6 +10,7 @@ use crate::{
     contabilidad::{
         importes::{cents, money},
         lado_asiento::LadoAsiento,
+        moneda::MonedaAsiento,
         numeracion_comprobantes, periodos, plan_de_cuentas, subdiarios, tipos_pago_programa,
     },
     vouchers::{self, column},
@@ -718,7 +719,7 @@ pub(crate) fn fixed_destination_rows(
             )
             .into());
         }
-        if !matches!(source[currency_column].as_ref(), "MN" | "US") {
+        if MonedaAsiento::from_code(&source[currency_column]).is_none() {
             return Err(format!("voucher row {} has an invalid currency", index + 2).into());
         }
         cents(&source[amount_column])?;

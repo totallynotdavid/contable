@@ -102,9 +102,10 @@ accounting reports, and bank reconciliation use it.
 [lado_asiento.rs](../src/contabilidad/lado_asiento.rs) defines the shared
 debit/credit side contract. It parses native journal `D`/`H` values separately
 from legacy detail aliases `D`/`H`/`+`/`-`.
-[moneda.rs](../src/contabilidad/moneda.rs) parses voucher currencies as the
-typed `MonedaAsiento` values MN or US. Whole-voucher conversion, per-line
-conversion, and stored conversion metadata share that contract.
+[moneda.rs](../src/contabilidad/moneda.rs) defines `MonedaAsiento` for voucher
+operations limited to MN and US. Conversion, conversion metadata, restricted
+CSV imports, fixed-destination generation, and voucher status reports use this
+type. Generic journal validation preserves other nonempty currency codes.
 [plan_de_cuentas/configuracion.rs](../src/contabilidad/plan_de_cuentas/configuracion.rs)
 parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent

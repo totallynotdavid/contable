@@ -10,6 +10,7 @@ use crate::{
         cuentas_bancos,
         importes::cents,
         lado_asiento::LadoAsiento,
+        moneda::MonedaAsiento,
         numeracion_comprobantes, plan_de_cuentas, subdiarios, tablas_generales, tipo_cambio,
     },
     vouchers::{column, journal_row_is_deleted},
@@ -1118,7 +1119,7 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
     if numbering == Numbering::Preserve {
         validate_preserved_voucher_number(group)?;
     }
-    if !matches!(row[3].as_str(), "MN" | "US") {
+    if MonedaAsiento::from_code(&row[3]).is_none() {
         return Err(format!("row {}: currency must be MN or US", group.first_line).into());
     }
     if row[4].is_empty() || row[4].chars().count() > 40 {
