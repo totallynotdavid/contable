@@ -3190,7 +3190,8 @@ export under its original filename into a new directory. The source exports
 remain available for review.
 Its recovered mapping is limited to the 26 three-digit code pairs; the full
 replacement catalog and native purchase-posting behavior remain outside this
-utility.
+utility. [ctdetra01.rs](../src/contabilidad/ctdetra01.rs) exposes the recovered
+SQL menu module name for this migration.
 
 [transferencia_configuracion.rs](../src/contabilidad/transferencia_configuracion.rs)
 packages and loads the native chart, annexes, exchange rates, and general-table

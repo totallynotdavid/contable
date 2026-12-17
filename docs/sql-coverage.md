@@ -33,6 +33,11 @@ text export. Its recovered form selects a month and offers text or Excel
 output. The Excel option, legacy SQL data loading, and populated-result
 comparison remain unported.
 
+The SQL menu maps `CTDETRA01` to the recovered detraction-code migration.
+`ctdetra01 migrar` exposes the existing 26-pair CSV migration under that menu
+name. The full Table 28 catalog, SQL persistence, native purchase-posting
+behavior, and populated-result comparison remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact
