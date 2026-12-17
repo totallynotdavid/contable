@@ -7243,7 +7243,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args.len() == 4 && args[1] == "asientos-diferencia-cambio" && args[2] == "importar" {
         contabilidad::asientos_diferencia_cambio::importar(Path::new(&args[3]), io::stdout().lock())
     } else if matches!(args.len(), 10 | 11 | 13 | 14)
-        && args[1] == "asientos-diferencia-cambio"
+        && (args[1] == "asientos-diferencia-cambio" || args[1] == "ctregu01")
         && args[2] == "generar-diferencia"
         && (args.len() != 13 || args[10] == "--references")
         && (args.len() != 14 || args[11] == "--references")
@@ -7257,7 +7257,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             14 => Some(11),
             _ => None,
         };
-        contabilidad::asientos_diferencia_cambio::generar_diferencia(
+        let generate = if args[1] == "ctregu01" {
+            contabilidad::ctregu01::generar_diferencia
+        } else {
+            contabilidad::asientos_diferencia_cambio::generar_diferencia
+        };
+        generate(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7268,6 +7273,24 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             cost_centers,
             references.and_then(|index| optional_path(&args, index + 1)),
             references.and_then(|index| optional_path(&args, index + 2)),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctregu02" && args[2] == "consultar" {
+        contabilidad::ctregu02::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8 && args[1] == "ctregu02" && args[2] == "eliminar" {
+        contabilidad::ctregu02::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 9 && args[1] == "ctregu04" && args[2] == "generar-asiento" {
@@ -9425,6 +9448,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctregu02 consultar|eliminar CANDIDATES.csv ACCOUNT ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER"
+        );
+        eprintln!(
+            "       contable ctregu01 generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable balance-comprobacion monedas PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [ACCOUNT_START ACCOUNT_END] [COST_CENTERS|-] [--exchange-rate] [--references ANNEXES DOCUMENT_TYPES]"

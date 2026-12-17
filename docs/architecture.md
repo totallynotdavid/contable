@@ -1663,7 +1663,10 @@ selection and line details remain unverified. Using the chart reference
 currency as the original currency also needs comparison with a populated
 legacy result. Its CTUTIL50 adapter applies `exchange_regularization_55` account
 updates by Table 55 key and revalidates all configured account roles against
-the target chart.
+the target chart. [ctregu01.rs](../src/contabilidad/ctregu01.rs) exposes the
+candidate generator under its recovered module name.
+[ctregu02.rs](../src/contabilidad/ctregu02.rs) owns the candidate consultation
+and deletion route over the native CSV workpaper.
 [asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
 renders those candidates as a review report; it does not print a generated
 voucher or claim parity with the legacy print action.

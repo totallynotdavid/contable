@@ -10780,6 +10780,9 @@ contable asientos-diferencia-cambio generar-diferencia \
   exchange-difference-parameters.csv 2024-03 > exchange-difference-candidates.csv
 ```
 
+The SQL menu name `CTREGU01` exposes the same operation as
+`contable ctregu01 generar-diferencia` with the same arguments.
+
 `crear` writes an empty parameter CSV. `agregar`, `modificar`, and `eliminar`
 read the current file and write the complete replacement CSV to standard
 output. Write that output to a separate file and replace the original only
@@ -10817,6 +10820,25 @@ groups selected accounts at their configured
 balance level and lists rows whose chart reference currency has a zero balance
 while the other currency has a nonzero balance. Review the resulting CSV before
 building a voucher template.
+
+Consult or remove one regularization candidate by the legacy key fields:
+
+```sh
+contable ctregu02 consultar exchange-difference-candidates.csv \
+  601 000123 F001 000045 > selected-candidate.csv
+contable ctregu02 eliminar exchange-difference-candidates.csv \
+  601 000123 F001 000045 > exchange-difference-candidates.next.csv && \
+  mv exchange-difference-candidates.next.csv exchange-difference-candidates.csv
+```
+
+The key is account, annex, document type, and document number, matching the
+recovered CTREGU02 index. `consultar` emits the matching candidate row with the
+full native CSV schema. `eliminar` emits the remaining candidates without
+changing its input. Redirect deletion output to a separate file; replace the
+input only after the command succeeds. Both commands fail when the key matches
+zero or multiple rows. The native candidate schema does not preserve every
+field shown by the legacy grid, so this workflow does not claim exact screen
+parity.
 
 Render the first-stage candidate CSV for review with Typst:
 

@@ -95,6 +95,17 @@ which feeds the existing CTREGU04 candidate and voucher workflow. The route
 does not add or infer accounting calculations; SQL persistence and exact screen
 validation remain unverified.
 
+The SQL menu maps `CTREGU01` to exchange-difference candidate generation. The
+`ctregu01` route exposes the existing consolidated-journal CSV generator under
+the legacy module name. Account selection, balance formulas, SQL persistence,
+and comparison with populated SQL results remain unverified.
+
+The SQL menu maps `CTREGU02` to consultation and deletion of regularization
+candidates. The `ctregu02` commands select by the recovered account, annex,
+document type, and document number key, and emit candidate CSV to standard
+output. SQL persistence, the legacy grid fields, ambiguous-key selection, and
+comparison with populated SQL results remain unverified.
+
 The SQL menu maps `CTCUEN05` to FASB 52 adjustment-account maintenance. The
 `ctcuen05` route exposes the existing typed Table 58 configuration commands;
 the supplied VB6 form uses the identifier CTCUEP05 for the same title. It does
