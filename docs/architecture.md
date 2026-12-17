@@ -22,6 +22,9 @@ CTLIBR report, configuration, and electronic-book commands.
 commands, then pass their CSV inputs, catalogs, and output paths to the matching
 accounting workflows. Those workflows use the shared voucher registrar in
 [carga_csv.rs](../src/contabilidad/comprobantes/carga_csv.rs).
+[comprobantes_import.rs](../src/cli/comprobantes_import.rs) parses the shared
+voucher CSV import, CTMOVI32 and CTMOVI54 imports, and CSV voucher transfers.
+Those adapters pass their inputs to the corresponding accounting workflows.
 
 The [ctmovi_postings.rs](../src/cli/ctmovi_postings.rs) adapter parses the
 legacy-named purchase and sales voucher generators for CTMOVI07, CTMOVI09,
