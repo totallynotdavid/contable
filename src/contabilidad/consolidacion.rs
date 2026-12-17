@@ -652,6 +652,15 @@ fn escribir_saldos_cuenta(
         annexes,
         document_types,
     )?;
+    escribir_saldos_cuenta_verificados(journal, accounts, month, out)
+}
+
+fn escribir_saldos_cuenta_verificados(
+    journal: &Path,
+    accounts: &Path,
+    month: MesContable,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
 
     #[derive(Default)]
@@ -772,6 +781,80 @@ fn escribir_saldos_cuenta(
         ])?;
     }
     writer.flush()?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn reconstruir_saldos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cutoff: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let cutoff = MesContable::parse(cutoff)?;
+    let mut reader = csv::Reader::from_path(periods)?;
+    let headers = reader.headers()?.clone();
+    let month_column = column(&headers, "month")?;
+    let mut months = BTreeSet::new();
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        if row.len() != headers.len() {
+            return Err(format!("period row {} has the wrong number of fields", index + 2).into());
+        }
+        let month = MesContable::parse(&row[month_column])?;
+        if month <= cutoff {
+            periodos::validar_consolidado_mes(periods, month)?;
+            months.insert(month);
+        }
+    }
+    if !months.contains(&cutoff) {
+        return Err(format!(
+            "cutoff month {} has no recorded consolidation",
+            cutoff.code()
+        )
+        .into());
+    }
+
+    verificar_meses_hasta_mes(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        cutoff,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
+
+    let mut manifest_data = Vec::new();
+    super::salida::write_new_directory_with(output_dir, |staging| {
+        let mut manifest = csv::Writer::from_writer(Vec::new());
+        manifest.write_record(["month", "file", "parity_status"])?;
+        for month in &months {
+            let month_code = month.code();
+            let file_name = format!("balances-{month_code}.csv");
+            let mut balances = Vec::new();
+            escribir_saldos_cuenta_verificados(journal, accounts, *month, &mut balances)?;
+            write_new_file(&staging.join(&file_name), &balances)?;
+            manifest.write_record([month_code.as_str(), file_name.as_str(), "partial"])?;
+            if *month == cutoff {
+                write_new_file(&staging.join("balances.csv"), &balances)?;
+                manifest.write_record([month_code.as_str(), "balances.csv", "partial"])?;
+            }
+        }
+        manifest_data = manifest.into_inner()?;
+        write_new_file(&staging.join("rebuild.csv"), &manifest_data)?;
+        Ok(())
+    })?;
+    out.write_all(&manifest_data)?;
     Ok(())
 }
 

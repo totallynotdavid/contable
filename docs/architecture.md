@@ -1613,6 +1613,11 @@ the currencies balance independently. It parses journal month prefixes as
 automatic registrar, which validates the target dataset, assigns the subjournal
 number, and writes journal, pending state, and numbering files together. It
 accepts source-year and target-year catalogs separately.
+Its `reconstruir-saldos` command validates consolidated history through a
+cutoff and writes one native balance snapshot per recorded month from the
+journal. The root `balances.csv` contains the cutoff snapshot. This rebuilds
+Contable's derived CSV reports; the legacy CBA0213, CCT0213, CCA0213, and
+CCM0213 accumulator-file behavior remains unported.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
 rows. CTMOVI25 uses the enum for opening-entry grouping. The Table 55 and Table
