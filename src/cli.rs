@@ -7293,6 +7293,17 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 10 && args[1] == "ctregu03" && args[2] == "emitir" {
+        contabilidad::ctregu03::emitir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 9 && args[1] == "ctregu04" && args[2] == "generar-asiento" {
         contabilidad::ctregu04::generar_asiento(
             Path::new(&args[3]),
@@ -9451,6 +9462,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctregu02 consultar|eliminar CANDIDATES.csv ACCOUNT ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER"
+        );
+        eprintln!(
+            "       contable ctregu03 emitir CANDIDATES.csv VOUCHER_DIR YYYY-MM ACCOUNT_START ACCOUNT_END 1|2 S|N"
         );
         eprintln!(
             "       contable ctregu01 generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
