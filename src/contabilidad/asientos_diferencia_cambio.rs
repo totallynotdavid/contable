@@ -352,54 +352,7 @@ pub fn generar_diferencia(
     let account_names = account_names(&account_data)?;
     let accounts_to_regularize = configured_accounts(&parameters, &account_settings)?;
     let journal_data = fs::read(journal)?;
-    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
-    let headers = reader.headers()?.clone();
-    let date = column(&headers, "date")?;
-    let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
-    let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
-    let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let dimensions = BalanceDimensionColumns::from_headers(&headers);
-    let mut balances = BTreeMap::<CandidateKey, [i128; 2]>::new();
-
-    for (index, row) in reader.records().enumerate() {
-        let row = row?;
-        if crate::vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
-            continue;
-        }
-        if &row[date][..7] > month {
-            continue;
-        }
-        let account_code = &row[account];
-        let Some(settings) = accounts_to_regularize.get(account_code) else {
-            continue;
-        };
-        let currency_index = match &row[currency] {
-            "MN" => 0,
-            "US" => 1,
-            value => {
-                return Err(format!(
-                    "unsupported currency {value} on configured account {account_code}"
-                )
-                .into());
-            }
-        };
-        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
-        let amount = cents(&row[amount])?;
-        let signed = if side.is_debit() {
-            amount
-        } else {
-            amount
-                .checked_neg()
-                .ok_or("difference-change balance overflow")?
-        };
-        let key = candidate_key(account_code, settings, &row, &dimensions)?;
-        let balance = &mut balances.entry(key).or_default()[currency_index];
-        *balance = balance
-            .checked_add(signed)
-            .ok_or("difference-change balance overflow")?;
-    }
+    let balances = calcular_saldos_hasta_mes(&journal_data, &accounts_to_regularize, month)?;
 
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(CANDIDATE_HEADERS)?;
@@ -513,6 +466,70 @@ pub(crate) fn configured_accounts(
         }
     }
     Ok(accounts)
+}
+
+fn calcular_saldos_hasta_mes(
+    journal_data: &[u8],
+    accounts_to_regularize: &HashMap<String, RegularizedAccount>,
+    month: &str,
+) -> Result<BTreeMap<CandidateKey, [i128; 2]>, Box<dyn Error>> {
+    let cutoff_month = periodos::MesContable::parse(month)?;
+    let mut reader = csv::Reader::from_reader(journal_data);
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let account = column(&headers, "account")?;
+    let currency = column(&headers, "currency")?;
+    let side = column(&headers, "side")?;
+    let amount = column(&headers, "amount")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let dimensions = BalanceDimensionColumns::from_headers(&headers);
+    let mut balances = BTreeMap::<CandidateKey, [i128; 2]>::new();
+
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if crate::vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+            continue;
+        }
+        let row_date = row
+            .get(date)
+            .ok_or_else(|| format!("row {}: invalid journal date", index + 2))?;
+        if !comprobantes::valid_date(row_date) {
+            return Err(format!("row {}: invalid journal date", index + 2).into());
+        }
+        let row_month = periodos::MesContable::parse(&row_date[..7])?;
+        if row_month > cutoff_month {
+            continue;
+        }
+        let account_code = &row[account];
+        let Some(settings) = accounts_to_regularize.get(account_code) else {
+            continue;
+        };
+        let currency_index = match &row[currency] {
+            "MN" => 0,
+            "US" => 1,
+            value => {
+                return Err(format!(
+                    "unsupported currency {value} on configured account {account_code}"
+                )
+                .into());
+            }
+        };
+        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
+        let amount = cents(&row[amount])?;
+        let signed = if side.is_debit() {
+            amount
+        } else {
+            amount
+                .checked_neg()
+                .ok_or("difference-change balance overflow")?
+        };
+        let key = candidate_key(account_code, settings, &row, &dimensions)?;
+        let balance = &mut balances.entry(key).or_default()[currency_index];
+        *balance = balance
+            .checked_add(signed)
+            .ok_or("difference-change balance overflow")?;
+    }
+    Ok(balances)
 }
 
 fn candidate_key(
