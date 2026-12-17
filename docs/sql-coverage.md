@@ -21,9 +21,12 @@ and persistence and exact report layout remain unverified.
 The SQL menu maps `CTDOCF01` to reference-document type maintenance. The
 `ctdocf01` route imports and maintains the DCR type, description, and SUNAT-code
 fields as CSV, while preserving available creation audit values. The recovered
-save handler also writes a CTTABL row, but its table/key mapping is not
-established; SQL persistence, that companion update, and exact grid behavior
-remain unported.
+save handler also writes the CTTABL Table 06 row for the same type code. The
+portable add command accepts `--audit-user USER` and stamps the current local
+date as `YYYYMMDD`, matching the eight-byte DBF date field; without an explicit
+user, both audit fields remain blank. SQL persistence, exact grid behavior,
+remaining legacy validation, and comparison with populated SQL results remain
+unported.
 
 CTMOVI40's `Carga de Comprobantes de Tabla SQL` is another manual-mapped
 workflow outside the probe set. Its `ctmovi40` command imports normalized CC/CD

@@ -770,7 +770,7 @@ contable ctdocf01 importar DCR02.csv > reference-document-types.csv
 contable export cp1252 /data/CTG01.DBF > CTG01.csv
 contable tablas-generales emitir CTG01.csv > general-tables.csv
 contable ctdocf01 agregar reference-document-types.csv general-tables.csv \
-  reference-types-new 07 "Nota de crédito" 07
+  reference-types-new 07 "Nota de crédito" 07 --audit-user SIST
 contable ctdocf01 modificar reference-types-new/DCR.csv \
   reference-types-new/general-tables.csv reference-types-updated 07 \
   "Nota de crédito emitida" 07
@@ -784,17 +784,20 @@ The native CSV columns are `CTIPDOR,CNOMDOR,CCODSNT,CUSUCRE,DFECCRE`.
 Import skips deleted DBF-export rows and preserves creation audit values. Add
 and modify follow the recovered dialog limits: a one- or two-character type
 code, a description up to 50 characters, and an optional SUNAT code up to two
-characters. The code cannot be changed during modification. New rows leave
-creation audit values empty because this CLI has no legacy user or clock
-context. Add and modify require the normalized general-table projection from
+characters. The code cannot be changed during modification. Add accepts an
+optional `--audit-user USER`. When present, it writes the user to `CUSUCRE` and
+the local date in `YYYYMMDD` form to `DFECCRE`, matching the eight-byte DBF
+date field. Without that option, both creation
+audit fields stay blank because the CLI cannot infer the authenticated Concar
+identity. Modify preserves existing creation audit values. Add and modify
+require the normalized general-table projection from
 `tablas-generales emitir` and write `DCR.csv` and `general-tables.csv` together
 into a new output directory. They upsert Table 06 under the same type code and
 store the SUNAT code in description characters 59–60, after the name padded to
 58 characters. This matches the recovered `frmCTDOCF01` save handler and the
 supplied clean DCR/CTG rows. Delete updates only DCR because the recovered
 delete handler removes only that row. The complete legacy validation behavior,
-new-row audit context, SQL persistence, and populated SQL comparison remain
-partial.
+SQL persistence, and populated SQL comparison remain partial.
 
 Import and maintain the Table 02 subjournal catalog from the same `CTG` export:
 
