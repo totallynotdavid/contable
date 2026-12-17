@@ -27,6 +27,12 @@ The SQL menu maps CTMOVI17 to independent-worker honorarios vouchers. The
 overlapping receipt fields and the contribution-calculation control, but the
 SQL posting handler and populated result remain unavailable.
 
+The SQL menu maps CTCUAFP1 to AFP Net independent-worker file maintenance. The
+`ctcuafp1` route exposes the existing CTCUAFP01 CSV maintenance and fixed-width
+text export. Its recovered form selects a month and offers text or Excel
+output. The Excel option, legacy SQL data loading, and populated-result
+comparison remain unported.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact

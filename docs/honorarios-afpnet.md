@@ -47,6 +47,11 @@ The command creates `AFP_20435412311M_201408.txt` and refuses to overwrite an
 existing file. Rows sort by employee code, matching the recovered legacy index
 `period + employee_code`.
 
+The SQL menu's `CTCUAFP1` entry uses the same CSV workflow through the
+`ctcuafp1` command. The recovered form also offers Excel output; this portable
+route emits the documented text file and does not require Excel. SQL data
+loading and Excel output remain unported.
+
 Each text line uses the legacy independent-worker layout shown on p.26 of the
 2015 *Manual de Usuario: Pensiones Honorarios*. It contains 137 bytes before
 the line ending:
