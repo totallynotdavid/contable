@@ -70,9 +70,9 @@ output.
 [ctmovi26.rs](../src/contabilidad/ctmovi26.rs) implements the SQL menu's
 all-period and annual voucher-count reports. It reads the Table 02 catalog
 through [subdiarios.rs](../src/contabilidad/subdiarios.rs) and uses
-`comprobantes::conteos_por_comprobante` to validate voucher state and count
-active details. The annual workpaper groups those counts by voucher year,
-month, and subjournal, then
+[totales.rs](../src/contabilidad/comprobantes/totales.rs) to validate voucher
+state and count active details. The annual workpaper groups those counts by
+voucher year, month, and subjournal, then
 [ctmovi26-anual.typ](../reports/ctmovi26-anual.typ) renders the CSV with a
 partial-parity notice. The recovered legacy month mapping and print layout are
 not established.
