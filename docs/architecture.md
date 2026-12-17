@@ -16,6 +16,10 @@ commands, then pass their CSV inputs, catalogs, and output paths to the matching
 accounting workflows. Those workflows use the shared voucher registrar in
 [carga_csv.rs](../src/contabilidad/comprobantes/carga_csv.rs).
 
+[ctfoes.rs](../src/cli/ctfoes.rs) owns routing and argument parsing for the
+CTFOES bank-reconciliation command family. The accounting workflows remain in
+the matching modules under [conciliacion](../src/contabilidad/conciliacion).
+
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
 
