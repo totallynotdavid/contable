@@ -547,7 +547,7 @@ pub(crate) fn make_line(
     if settings.kind == "X" {
         return Err(format!("title account {account_code} cannot receive entries").into());
     }
-    if settings.registration_mode == "A" {
+    if settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico {
         return Err(
             format!("account {account_code} is automatic and cannot be entered manually").into(),
         );

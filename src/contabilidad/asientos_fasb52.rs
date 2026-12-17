@@ -861,7 +861,7 @@ fn validate_fasb52_counter_account(
         || settings.requires_document_reference_2 == "S"
         || settings.requires_payment_method == "S"
         || !settings.tax_rate_type.is_empty()
-        || settings.registration_mode == "A"
+        || settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
         || !matches!(settings.balance_level.code(), "" | "1")
     {
         return Err(format!(
@@ -891,7 +891,7 @@ fn validate_fasb52_source_account(
         )
         .into());
     }
-    if settings.registration_mode == "A" {
+    if settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico {
         return Err(
             format!("FASB52 account {account} is configured for automatic registration").into(),
         );

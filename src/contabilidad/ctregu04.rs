@@ -187,7 +187,7 @@ pub fn generar_asiento(
         if source.requires_payment_method == "S" || !source.tax_rate_type.is_empty() {
             return Err(format!("account {account_code} requires payment or tax data that the candidate file does not retain").into());
         }
-        if source.registration_mode == "A" {
+        if source.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico {
             return Err(format!(
                 "candidate account {account_code} is configured for automatic registration"
             )
@@ -326,7 +326,7 @@ pub fn generar_asiento(
             || settings.requires_document_reference_2 == "S"
             || settings.requires_payment_method == "S"
             || !settings.tax_rate_type.is_empty()
-            || settings.registration_mode == "A"
+            || settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
             || !matches!(settings.balance_level.code(), "" | "1")
         {
             return Err(format!(

@@ -125,7 +125,9 @@ fn validate_account_entries(
                 return Err(format!("row {}: unknown cost center {center}", i + 2).into());
             }
         }
-        if matches!(source, EntrySource::Manual) && settings.registration_mode == "A" {
+        if matches!(source, EntrySource::Manual)
+            && settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
+        {
             return Err(format!("row {}: account {code} is automatic", i + 2).into());
         }
     }

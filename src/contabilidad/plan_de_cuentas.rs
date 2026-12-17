@@ -4,7 +4,7 @@ use super::formatos_cuenta;
 use crate::vouchers::{column, deleted};
 use configuracion::valid_account_code;
 pub(crate) use configuracion::{
-    AccountSettings, ChartAccountLabel, EstadoCuenta, cost_center_enabled,
+    AccountSettings, ChartAccountLabel, EstadoCuenta, ModoRegistroCuenta, cost_center_enabled,
     fixed_destinations_for_annex_type, load_account_settings, load_active_account_names,
     load_area_account_codes, load_catalog,
 };
@@ -239,7 +239,7 @@ pub fn modificar(
         let chart = load_account_settings(&account_data)?;
         let settings = chart.get(account).ok_or("unknown account")?;
         let has_posting_settings = settings.requires_cost_center
-            || settings.registration_mode == "A"
+            || settings.registration_mode == ModoRegistroCuenta::Automatico
             || !settings.debit_destination.is_empty()
             || !settings.credit_destination.is_empty()
             || settings.has_chart_controls();
