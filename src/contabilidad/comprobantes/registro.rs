@@ -878,6 +878,7 @@ pub(crate) fn fixed_destination_rows(
         if debit_destination.is_empty() && credit_destination.is_empty() {
             continue;
         }
+        settings.validate_fixed_destination_mode(account_code)?;
         if debit_destination.is_empty() || credit_destination.is_empty() {
             return Err(
                 format!("account {account_code} must configure both fixed destinations").into(),
