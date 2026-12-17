@@ -2,6 +2,7 @@ use crate::{
     contabilidad::{
         comprobantes::valid_date,
         importes::{cents, money},
+        moneda::MonedaAsiento,
         tipo_cambio,
     },
     vouchers::column,
@@ -114,9 +115,15 @@ pub(crate) fn convertir_bytes(
     moneda_origen: &str,
     tipo: TipoConversion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-    if !matches!(moneda_origen, "MN" | "US") {
-        return Err("source currency must be MN or US".into());
-    }
+    let moneda_origen = MonedaAsiento::parse(moneda_origen)?;
+    convertir_bytes_con_moneda(data, moneda_origen, tipo)
+}
+
+fn convertir_bytes_con_moneda(
+    data: &[u8],
+    moneda_origen: MonedaAsiento,
+    tipo: TipoConversion<'_>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut unique = HashSet::new();
@@ -180,12 +187,11 @@ pub(crate) fn convertir_bytes(
     writer.write_record(&output_headers)?;
     for (index, row) in rows.iter().enumerate() {
         let source = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        let converted = convert_amount(source, rate, moneda_origen)
+        let converted = convertir_importe(source, rate, moneda_origen)
             .map_err(|error| format!("row {}: {error}", index + 2))?;
         let (mn, us) = match moneda_origen {
-            "MN" => (source, converted),
-            "US" => (converted, source),
-            _ => unreachable!(),
+            MonedaAsiento::Nacional => (source, converted),
+            MonedaAsiento::Dolar => (converted, source),
         };
         let mut output_row = csv::StringRecord::new();
         for (column_index, header) in headers.iter().enumerate() {
@@ -201,7 +207,7 @@ pub(crate) fn convertir_bytes(
         output_row.push_field(&metadata.rate);
         output_row.push_field(&metadata.date);
         output_row.push_field(&metadata.selection);
-        output_row.push_field(moneda_origen);
+        output_row.push_field(moneda_origen.code());
         writer.write_record(&output_row)?;
     }
     Ok(writer.into_inner()?)
@@ -218,7 +224,7 @@ pub(crate) fn convertir_journal_bytes(
         .get("currency")
         .ok_or("generated voucher is missing currency")?;
     let mut rows = Vec::new();
-    let mut currency: Option<String> = None;
+    let mut currency: Option<MonedaAsiento> = None;
     for (index, record) in reader.records().enumerate() {
         let record = record?;
         if record.len() != headers.len() {
@@ -228,15 +234,13 @@ pub(crate) fn convertir_journal_bytes(
             )
             .into());
         }
-        let row_currency = record[currency_column].to_owned();
-        if !matches!(row_currency.as_str(), "MN" | "US")
-            || currency
-                .as_ref()
-                .is_some_and(|value| value != &row_currency)
-        {
+        let Ok(row_currency) = MonedaAsiento::parse(&record[currency_column]) else {
+            return Err("generated voucher must use one MN or US currency".into());
+        };
+        if currency.is_some_and(|value| value != row_currency) {
             return Err("generated voucher must use one MN or US currency".into());
         }
-        currency.get_or_insert(row_currency);
+        currency = Some(row_currency);
         rows.push(record);
     }
     let currency = currency.ok_or("generated voucher has no lines")?;
@@ -254,7 +258,7 @@ pub(crate) fn convertir_journal_bytes(
                 .filter_map(|(index, value)| (index != currency_column).then_some(value)),
         )?;
     }
-    convertir_bytes(&writer.into_inner()?, &currency, tipo)
+    convertir_bytes_con_moneda(&writer.into_inner()?, currency, tipo)
 }
 
 fn resolve_voucher_rate(
@@ -327,9 +331,7 @@ pub fn convertir_detalle_con_moneda(
     moneda_origen: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if !matches!(moneda_origen, "MN" | "US") {
-        return Err("source currency must be MN or US".into());
-    }
+    let moneda_origen = MonedaAsiento::parse(moneda_origen)?;
     let data = fs::read(voucher)?;
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
@@ -387,9 +389,8 @@ pub fn convertir_detalle_con_moneda(
         for row in &rows {
             if !row[conversion_type].is_empty() {
                 match moneda_origen {
-                    "MN" => source_mn = true,
-                    "US" => source_us = true,
-                    _ => unreachable!(),
+                    MonedaAsiento::Nacional => source_mn = true,
+                    MonedaAsiento::Dolar => source_us = true,
                 }
                 continue;
             }
@@ -482,13 +483,13 @@ pub fn convertir_detalle_con_moneda(
             }
         };
         if let Some(rate) = conversion_rate {
-            let (source, target) = if moneda_origen == "MN" {
+            let (source, target) = if moneda_origen == MonedaAsiento::Nacional {
                 (mn, us)
             } else {
                 (us, mn)
             };
             if target != 0 {
-                let target_field = if moneda_origen == "MN" {
+                let target_field = if moneda_origen == MonedaAsiento::Nacional {
                     "us_amount"
                 } else {
                     "mn_amount"
@@ -499,9 +500,9 @@ pub fn convertir_detalle_con_moneda(
                 )
                 .into());
             }
-            let converted = convert_amount(source, rate, moneda_origen)
+            let converted = convertir_importe(source, rate, moneda_origen)
                 .map_err(|error| format!("row {}: {error}", index + 2))?;
-            if moneda_origen == "MN" {
+            if moneda_origen == MonedaAsiento::Nacional {
                 us = converted;
             } else {
                 mn = converted;
@@ -618,18 +619,27 @@ pub(crate) fn convert_amount(
     rate: i128,
     source_currency: &str,
 ) -> Result<i128, &'static str> {
+    let currency =
+        MonedaAsiento::from_code(source_currency).ok_or("source currency must be MN or US")?;
+    convertir_importe(amount, rate, currency)
+}
+
+fn convertir_importe(
+    amount: i128,
+    rate: i128,
+    source_currency: MonedaAsiento,
+) -> Result<i128, &'static str> {
     let (numerator, denominator) = match source_currency {
-        "MN" => (
+        MonedaAsiento::Nacional => (
             amount
                 .checked_mul(tipo_cambio::RATE_SCALE)
                 .ok_or("amount overflow")?,
             rate,
         ),
-        "US" => (
+        MonedaAsiento::Dolar => (
             amount.checked_mul(rate).ok_or("amount overflow")?,
             tipo_cambio::RATE_SCALE,
         ),
-        _ => return Err("source currency must be MN or US"),
     };
     round_ratio(numerator, denominator)
 }

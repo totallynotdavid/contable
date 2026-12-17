@@ -339,6 +339,7 @@ pub(crate) mod importes;
 mod libro_inventarios_auxiliares;
 pub mod libro_mayor;
 pub mod libro_mayor_bimoneda;
+pub(crate) mod moneda;
 pub mod numeracion_comprobantes;
 pub mod parametros_generales;
 pub mod parametros_ventas;
