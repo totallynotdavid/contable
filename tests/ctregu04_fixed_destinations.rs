@@ -50,7 +50,11 @@ fn regularization_voucher_keeps_fixed_destinations_for_monthly_consolidation() {
     .unwrap();
     fs::write(
         &journal,
-        "date,subjournal,voucher,currency,account,side,amount,memo,sequence\n",
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,memo,sequence\n",
+            "2024-03-01,00,000001,US,120101,D,10.00,,0001\n",
+            "2024-03-01,00,000001,US,120201,H,10.00,,0002\n",
+        ),
     )
     .unwrap();
     fs::write(
