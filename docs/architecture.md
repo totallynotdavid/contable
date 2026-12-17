@@ -122,11 +122,13 @@ the same settings.
 [almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) owns
 the shared no-overwrite writer used for multi-file voucher updates.
 [estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
-finalized transitions and checks the finalized content hash. Rows marked
-`_deleted=true` are omitted
-from balance validation and journal aggregation. The same rule applies to
-period discovery, opening and closing balances, exchange-difference candidates,
-CTAREA and CTREGB reports, and CTBALA10/35, CTCUEN01/02/04, and
+finalized transitions and checks the finalized content hash.
+[consolidacion.rs](../src/contabilidad/consolidacion.rs) uses the same typed
+status codes and validates finalized hashes against journal rows. Rows marked
+`_deleted=true` are omitted from balance validation and journal aggregation.
+The same rule applies to period discovery, opening and closing balances,
+exchange-difference candidates, CTAREA and CTREGB reports, and CTBALA10/35,
+CTCUEN01/02/04, and
 CTLIBR51/52/61 workpapers. It also applies to document-pending reports and the
 CTMOVI08 and CTVARI06 reports, the twelve-month balance, CTCOMCO1, CTPVC01,
 cost-elements, CTCOPI07, CTCPL557, PLE exports, CTGRAF01, CTPRES12/16, and

@@ -1,6 +1,9 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{comprobantes, periodos, plan_de_cuentas, tipo_cambio},
+    contabilidad::{
+        comprobantes::{self, EstadoComprobanteTipo},
+        periodos, plan_de_cuentas, tipo_cambio,
+    },
     vouchers::{self, column},
 };
 use sha2::{Digest, Sha256};
@@ -211,14 +214,11 @@ fn verificar_vouchers_con_referencias(
     for row in state_reader.records() {
         let row = row?;
         let key = (row[sub].to_owned(), row[number].to_owned());
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !matches!(&row[status], "P" | "F")
-            || !comprobantes::valid_date(&row[state_date])
-        {
+        let voucher_status = EstadoComprobanteTipo::parse(&row[status], &row[hash])?;
+        if key.0.is_empty() || key.1.is_empty() || !comprobantes::valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
-        if row.get(status) == Some("P")
+        if voucher_status == EstadoComprobanteTipo::Pendiente
             && &row[state_date][..7] == month
             && through_date.is_none_or(|cutoff| &row[state_date] <= cutoff)
             && first_pending_voucher.is_none()
@@ -229,7 +229,7 @@ fn verificar_vouchers_con_referencias(
             .insert(
                 key,
                 (
-                    row[status].to_owned(),
+                    voucher_status,
                     row[state_date].to_owned(),
                     row[hash].to_owned(),
                 ),
@@ -263,10 +263,10 @@ fn verificar_vouchers_con_referencias(
         if state.1 != row[date] {
             return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
         }
-        if state.0 != "F" {
+        if state.0 != EstadoComprobanteTipo::Finalizado {
             return Err(format!("pending voucher {}/{}", key.0, key.1).into());
         }
-        vouchers_in_month.insert(key.clone(), state.0.clone());
+        vouchers_in_month.insert(key.clone(), state.0);
         voucher_rows.entry(key).or_default().push(row.clone());
         selected.write_record(&row)?;
     }
@@ -307,7 +307,7 @@ fn verificar_vouchers_con_referencias(
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(["subjournal", "voucher", "status"])?;
     for ((sub, voucher), status) in vouchers_in_month {
-        writer.write_record([sub, voucher, status])?;
+        writer.write_record([sub.as_str(), voucher.as_str(), status.code()])?;
     }
     writer.flush()?;
     Ok(())
@@ -887,14 +887,16 @@ fn validate_finalized_hashes(state_data: &[u8], journal_data: &[u8]) -> Result<(
             )
             .into());
         }
-        match row[status].as_ref() {
-            "P" if row[hash].is_empty() => {}
-            "P" => {
+        let voucher_status = EstadoComprobanteTipo::parse_code(&row[status])
+            .map_err(|_| format!("voucher status row {} has an invalid status", index + 2))?;
+        match voucher_status {
+            EstadoComprobanteTipo::Pendiente if row[hash].is_empty() => {}
+            EstadoComprobanteTipo::Pendiente => {
                 return Err(
                     format!("pending voucher {}/{} has a finalized hash", key.0, key.1).into(),
                 );
             }
-            "F" => {
+            EstadoComprobanteTipo::Finalizado => {
                 let details = groups.get(&key).ok_or_else(|| {
                     format!("finalized voucher {}/{} has no details", key.0, key.1)
                 })?;
@@ -907,11 +909,6 @@ fn validate_finalized_hashes(state_data: &[u8], journal_data: &[u8]) -> Result<(
                         format!("voucher {}/{} changed since finalization", key.0, key.1).into(),
                     );
                 }
-            }
-            _ => {
-                return Err(
-                    format!("voucher status row {} has an invalid status", index + 2).into(),
-                );
             }
         }
     }
@@ -935,9 +932,11 @@ fn update_finalized_hashes(
         let row = result?;
         let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
         let key = (row[subjournal].to_owned(), row[voucher].to_owned());
-        match row[status].as_ref() {
-            "P" if row[hash].is_empty() => {}
-            "F" => {
+        let voucher_status = EstadoComprobanteTipo::parse_code(&row[status])
+            .map_err(|_| format!("voucher status row {} has an invalid status", index + 2))?;
+        match voucher_status {
+            EstadoComprobanteTipo::Pendiente if row[hash].is_empty() => {}
+            EstadoComprobanteTipo::Finalizado => {
                 let details = groups.get(&key).ok_or_else(|| {
                     format!("finalized voucher {}/{} has no details", key.0, key.1)
                 })?;
@@ -946,14 +945,9 @@ fn update_finalized_hashes(
                     details,
                 )?);
             }
-            "P" => {
+            EstadoComprobanteTipo::Pendiente => {
                 return Err(
                     format!("pending voucher {}/{} has a finalized hash", key.0, key.1).into(),
-                );
-            }
-            _ => {
-                return Err(
-                    format!("voucher status row {} has an invalid status", index + 2).into(),
                 );
             }
         }

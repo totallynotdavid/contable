@@ -39,7 +39,8 @@ pub(crate) use cuentas::{
     validate_account_types_with_cost_centers, validate_manual_entries,
     validate_payment_method_value,
 };
-use estado::{EstadoComprobante, EstadoComprobanteTipo};
+use estado::EstadoComprobante;
+pub(crate) use estado::EstadoComprobanteTipo;
 pub use estado::{finalizar, reabrir};
 pub(crate) use estado::{finalizar_desde_datos, validar_comprobante_finalizado, voucher_hash};
 pub(crate) use metadata::append_csv_columns;
