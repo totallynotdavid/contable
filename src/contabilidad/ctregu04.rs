@@ -469,14 +469,10 @@ pub fn generar_asientos(
     manifest.flush()?;
     let manifest = manifest.into_inner()?;
 
-    fs::create_dir(output_directory)?;
-    let write_result = templates.iter().try_for_each(|(_, _, filename, template)| {
-        fs::write(output_directory.join(filename), template)
-    });
-    if let Err(error) = write_result {
-        let _ = fs::remove_dir_all(output_directory);
-        return Err(error.into());
-    }
+    let files = templates
+        .iter()
+        .map(|(_, _, filename, template)| (filename.as_str(), template.as_slice()));
+    super::salida::write_new_directory(output_directory, files)?;
     out.write_all(&manifest)?;
     Ok(())
 }

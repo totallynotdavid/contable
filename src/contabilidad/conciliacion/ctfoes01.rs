@@ -7,7 +7,6 @@ use std::{
     fs,
     io::Write,
     path::Path,
-    time::{SystemTime, UNIX_EPOCH},
 };
 use time::{Date, format_description};
 
@@ -179,7 +178,7 @@ pub fn copiar(
     let models = write_table(&models)?;
     let formats = write_table(&formats)?;
     let details = write_table(&details)?;
-    write_new_directory(
+    crate::contabilidad::salida::write_new_directory(
         output_dir,
         [
             ("CTFOES.csv", models),
@@ -216,7 +215,7 @@ pub fn eliminar(
     details
         .rows
         .retain(|row| row[detail_code].trim() != model_code);
-    write_new_directory(
+    crate::contabilidad::salida::write_new_directory(
         output_dir,
         [
             ("CTFOES.csv", write_table(&models)?),
@@ -371,7 +370,7 @@ pub fn configurar_mapeo(
     )?;
     validate_unique_keys(&formats, "CTFESC")?;
     validate_unique_keys(&details, "CTFESD")?;
-    write_new_directory(
+    crate::contabilidad::salida::write_new_directory(
         output_dir,
         [
             ("CTFOES.csv", write_table(&models)?),
@@ -773,7 +772,7 @@ fn guardar_modelo(
     }
     validate_unique_keys(&models, "CTFOES")?;
     validate_unique_keys(&formats, "CTFESC")?;
-    write_new_directory(
+    crate::contabilidad::salida::write_new_directory(
         output_dir,
         [
             ("CTFOES.csv", write_table(&models)?),
@@ -982,7 +981,7 @@ pub fn importar_sql(
     validate_unique_keys(&models, "CTFOES")?;
     validate_unique_keys(&formats, "CTFESC")?;
     validate_unique_keys(&details, "CTFESD")?;
-    write_new_directory(
+    crate::contabilidad::salida::write_new_directory(
         output_dir,
         [
             ("CTFOES.csv", write_table(&models)?),
@@ -1370,54 +1369,4 @@ fn is_deleted(
         return Ok(false);
     };
     deleted(&row[column]).map_err(|error| format!("CTTABL row {row_number}: {error}").into())
-}
-
-fn write_new_directory<const N: usize>(
-    output_dir: &Path,
-    files: [(&str, Vec<u8>); N],
-) -> Result<(), Box<dyn Error>> {
-    match fs::symlink_metadata(output_dir) {
-        Ok(_) => {
-            return Err(format!("output directory {} already exists", output_dir.display()).into());
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-    let parent = output_dir
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    if !parent.is_dir() {
-        return Err(format!("output parent {} is not a directory", parent.display()).into());
-    }
-    let name = output_dir
-        .file_name()
-        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?;
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let staging = parent.join(format!(
-        ".{}.ctfoes01-{}-{nonce}.tmp",
-        name.to_string_lossy(),
-        std::process::id()
-    ));
-    fs::create_dir(&staging)?;
-    let result = (|| -> Result<(), Box<dyn Error>> {
-        for (name, data) in files {
-            fs::write(staging.join(name), data)?;
-        }
-        match fs::symlink_metadata(output_dir) {
-            Ok(_) => {
-                return Err(
-                    format!("output directory {} already exists", output_dir.display()).into(),
-                );
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-        fs::rename(&staging, output_dir)?;
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(&staging);
-    }
-    result
 }

@@ -3,7 +3,6 @@ use csv::StringRecord;
 use std::{
     collections::{BTreeMap, HashSet},
     error::Error,
-    fs,
     io::Write,
     path::Path,
 };
@@ -482,42 +481,7 @@ pub(super) fn publish_tables(
     output_dir: &Path,
     tables: &[(&str, &[u8])],
 ) -> Result<(), Box<dyn Error>> {
-    let parent = output_dir
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let name = output_dir
-        .file_name()
-        .ok_or("output directory must have a final path component")?
-        .to_string_lossy();
-    let temporary_dir = parent.join(format!(".{name}.tmp-{}", std::process::id()));
-    if temporary_dir.exists() {
-        return Err(format!(
-            "temporary output directory already exists: {}",
-            temporary_dir.display()
-        )
-        .into());
-    }
-    fs::create_dir(&temporary_dir)?;
-    let write_result = (|| {
-        for (name, contents) in tables {
-            fs::write(temporary_dir.join(name), contents)?;
-        }
-        Ok::<(), std::io::Error>(())
-    })();
-    if let Err(error) = write_result {
-        let _ = fs::remove_dir_all(&temporary_dir);
-        return Err(error.into());
-    }
-    if output_dir.exists() {
-        let _ = fs::remove_dir_all(&temporary_dir);
-        return Err(format!("output directory already exists: {}", output_dir.display()).into());
-    }
-    if let Err(error) = fs::rename(&temporary_dir, output_dir) {
-        let _ = fs::remove_dir_all(&temporary_dir);
-        return Err(error.into());
-    }
-    Ok(())
+    crate::contabilidad::salida::write_new_directory(output_dir, tables.iter().copied())
 }
 
 struct ControlColumns {

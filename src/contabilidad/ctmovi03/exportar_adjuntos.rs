@@ -1,9 +1,8 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
-    fs,
     io::Write,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use csv::{ReaderBuilder, StringRecord, Writer};
@@ -271,50 +270,9 @@ fn write_output_directory(
     archivos: &[Archivo],
     manifest: &[u8],
 ) -> Result<(), Box<dyn Error>> {
-    if path_exists(output)? {
-        return Err(format!("output directory already exists: {}", output.display()).into());
-    }
-    let parent = parent_directory(output);
-    if !parent.is_dir() {
-        return Err(format!("output parent is not a directory: {}", parent.display()).into());
-    }
-    let name = output
-        .file_name()
-        .ok_or("output directory must have a final path component")?
-        .to_string_lossy();
-    let staging = parent.join(format!(".{name}.ctmovi03-{}.tmp", std::process::id()));
-    fs::create_dir(&staging)?;
-    let result = (|| {
-        for archivo in archivos {
-            fs::write(staging.join(&archivo.nombre), &archivo.bytes)?;
-        }
-        fs::write(staging.join("manifest.csv"), manifest)?;
-        if path_exists(output)? {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::AlreadyExists,
-                format!("output directory already exists: {}", output.display()),
-            ));
-        }
-        fs::rename(&staging, output)
-    })();
-    if let Err(error) = result {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error.into());
-    }
-    Ok(())
-}
-
-fn path_exists(path: &Path) -> std::io::Result<bool> {
-    match fs::symlink_metadata(path) {
-        Ok(_) => Ok(true),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error),
-    }
-}
-
-fn parent_directory(path: &Path) -> PathBuf {
-    path.parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-        .to_owned()
+    let files = archivos
+        .iter()
+        .map(|archivo| (archivo.nombre.as_str(), archivo.bytes.as_slice()))
+        .chain(std::iter::once(("manifest.csv", manifest)));
+    crate::contabilidad::salida::write_new_directory(output, files)
 }

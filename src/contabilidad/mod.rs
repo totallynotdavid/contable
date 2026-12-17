@@ -347,6 +347,7 @@ pub mod plan_cuentas_sunat;
 pub mod plan_de_cuentas;
 pub mod plan_de_cuentas_reportes;
 pub mod ratios;
+pub(crate) mod salida;
 pub(crate) mod sql_compat;
 pub mod subdiarios;
 pub mod sumas_saldos;
