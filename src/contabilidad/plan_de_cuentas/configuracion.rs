@@ -146,6 +146,10 @@ pub(crate) fn load_area_account_codes(
 }
 
 impl AccountSettings {
+    pub(crate) fn requires_annex(&self) -> bool {
+        matches!(self.balance_level.as_str(), "2" | "3")
+    }
+
     pub(super) fn has_chart_controls(&self) -> bool {
         !self.balance_level.is_empty()
             || !self.annex_type.is_empty()

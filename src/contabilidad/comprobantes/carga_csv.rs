@@ -682,17 +682,15 @@ fn validate_group_annexes(
         let Some(settings) = accounts.get(&row[9]) else {
             continue;
         };
-        for (field, column, annex_type) in [
-            ("annex", 10, settings.annex_type.as_str()),
-            (
-                "reference_annex",
-                22,
-                settings.reference_annex_type.as_str(),
-            ),
-        ] {
-            if !annex_type.is_empty() && row[column].is_empty() {
-                return Err(format!("row {line}: account {} requires {field}", row[9]).into());
-            }
+        if settings.requires_annex() && settings.annex_type.is_empty() {
+            return Err(format!(
+                "row {line}: account {} requires an annex type for balance level 2 or 3",
+                row[9]
+            )
+            .into());
+        }
+        if settings.requires_annex() && row[10].is_empty() {
+            return Err(format!("row {line}: account {} requires annex", row[9]).into());
         }
     }
     Ok(())

@@ -3,7 +3,8 @@ use super::{
     COST_CENTER_TRANSFER_ORIGIN, FIXED_DESTINATION_ORIGIN, append_csv_columns, estado,
     prepare_detail_conversion_schema, require_detail_conversion_metadata_for_modify,
     split_voucher_metadata, translate_accounts, translate_journal, valid_date,
-    validate_account_types_with_references, validate_manual_entries, write_new_files,
+    validate_account_types_with_references, validate_manual_entries, validate_new_voucher_details,
+    write_new_files,
 };
 use crate::{
     contabilidad::{
@@ -921,6 +922,12 @@ pub(super) fn guardar_datos(
         )?;
     }
     validate_manual_entries(account_data, &source_voucher_data, cost_center_data)?;
+    validate_new_voucher_details(
+        account_data,
+        &source_voucher_data,
+        annex_data,
+        document_type_data,
+    )?;
     if let Some(context) = payment_program {
         tipos_pago_programa::validar_comprobante(
             &source_voucher_data,

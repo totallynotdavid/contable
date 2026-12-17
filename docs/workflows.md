@@ -58,6 +58,13 @@ in accounts whose balance level is 2 or 3.
 Voucher validation requires document references for balance-level-3 accounts,
 even when an imported legacy `requires_document_reference` value is blank. The
 manual makes that reference mandatory for level 3.
+New voucher lines for level-2 or level-3 accounts require an annex code, and
+those accounts require an `annex_type` setting. A legacy chart with that
+setting missing remains importable, but the account cannot be used for a new
+voucher entry until configured. This entry check does not retroactively require
+the missing setting on existing journal rows. A reference annex remains
+optional; when supplied, it must match the account's `reference_annex_type` and
+annex catalog.
 
 Maintain the PLE goods/services default for each analytical account with
 CTPBIS01:

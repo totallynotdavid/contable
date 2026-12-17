@@ -150,6 +150,15 @@ pub(crate) fn validate_finalization_entries(
     detalle::validar(accounts, journal, annexes, document_types)
 }
 
+pub(crate) fn validate_new_voucher_details(
+    accounts: &[u8],
+    journal: &[u8],
+    annexes: Option<&[u8]>,
+    document_types: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    detalle::validar_nuevo_comprobante(accounts, journal, annexes, document_types)
+}
+
 pub fn consultar(
     journal: &Path,
     subjournal: &str,
