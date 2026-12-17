@@ -67,6 +67,16 @@ ledger, [libro_mayor.rs](../src/contabilidad/libro_mayor.rs) reads the same
 inputs and calculates running movements. The commands write CSV to standard
 output.
 
+[ctmovi26.rs](../src/contabilidad/ctmovi26.rs) implements the SQL menu's
+all-period and annual voucher-count reports. It reads the Table 02 catalog
+through [subdiarios.rs](../src/contabilidad/subdiarios.rs) and uses
+`comprobantes::conteos_por_comprobante` to validate voucher state and count
+active details. The annual workpaper groups those counts by voucher year,
+month, and subjournal, then
+[ctmovi26-anual.typ](../reports/ctmovi26-anual.typ) renders the CSV with a
+partial-parity notice. The recovered legacy month mapping and print layout are
+not established.
+
 [ctmovi01.rs](../src/contabilidad/ctmovi01.rs) and
 [ctmovi03.rs](../src/contabilidad/ctmovi03.rs) expose manual sections 5.1 and
 5.2 under their legacy menu names. Both route voucher-entry and maintenance

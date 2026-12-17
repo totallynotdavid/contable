@@ -8470,6 +8470,10 @@ Count vouchers and journal lines by subjournal:
 ```sh
 contable comprobantes totales states.csv journal.csv > voucher-totals.csv
 contable ctmovi26 states.csv journal.csv > legacy-named-voucher-totals.csv
+contable ctmovi26 anual CTTABL.csv states.csv journal.csv 2025 comprobantes \
+  > ctmovi26-anual.csv
+contable ctmovi26 anual CTTABL.csv states.csv journal.csv 2025 registros \
+  > ctmovi26-registros-anual.csv
 ```
 
 The CSV contains `subjournal,voucher_count,line_count`. Voucher counts include
@@ -8478,21 +8482,30 @@ rows. A pending voucher with no details counts as one voucher and zero lines.
 Rows marked `_deleted=true` are excluded from status and line counts. The
 command checks finalized hashes and balances before counting them; deleted raw
 detail rows still take part in the hash check. Its scope is all active vouchers
-in the supplied files. The SQL menu names this workflow
-`CTMOVI26`. The current implementation aggregates all supplied periods by
-subjournal; it does not reproduce the legacy annual month-column grid or
-separate totals/records print modes.
+in the supplied files. The SQL menu names this workflow `CTMOVI26`.
+
+The `anual` form reads active Table 02 rows from `CTTABL.csv` and groups the
+selected year's vouchers or active journal detail rows by voucher month and
+subjournal. Its CSV has one criteria row, one row per Table 02 subjournal, and
+a total row. The monthly columns use the voucher dates in the status CSV.
+`reports/ctmovi26-anual.typ` renders the workpaper with a visible partial
+parity notice. The recovered form confirms annual totals and records modes
+(`decompiled.vb:466616–466629`), but the legacy month-column mapping, exact
+SQL field order, and printed layout remain unverified.
 
 Render the totals as a Typst report:
 
 ```sh
 typst compile --root . --input data=../voucher-totals.csv \
   reports/reporte-totales-comprobantes.typ voucher-totals.pdf
+typst compile --root . --input data=../ctmovi26-anual.csv \
+  reports/ctmovi26-anual.typ ctmovi26-anual.pdf
 ```
 
-The report lists voucher counts and journal line counts by subjournal, followed
-by totals for all subjournals. It also renders when the CSV contains only its
-header.
+The all-period report lists voucher counts and journal line counts by
+subjournal, followed by totals for all subjournals. It also renders when the
+CSV contains only its header. The annual report lists the selected measure by
+month and subjournal, followed by monthly and yearly totals.
 
 List all voucher numbers or only missing numbers between active vouchers:
 
