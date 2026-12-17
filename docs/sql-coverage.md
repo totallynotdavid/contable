@@ -78,6 +78,12 @@ under that legacy module name; voucher registration uses the same settings for
 payment-method validation. SQL persistence, exact selection-grid behavior, and
 comparison with populated results remain unverified.
 
+The SQL menu's `CTMEDI01` names Table 51 payment-method maintenance. The
+`ctmedi01` route fixes the shared `CTTABL01` CSV editor to Table 51, and
+`CPPAGP01` imports that catalog for program-specific method selection. SQL
+persistence, exact screen behavior, and populated-result comparison remain
+unverified.
+
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module
 name. Import requires an explicit century prefix for the `YYMMDD` rate date.
