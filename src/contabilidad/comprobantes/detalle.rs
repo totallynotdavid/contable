@@ -55,6 +55,7 @@ pub(super) fn validar(
             account_code,
             "annex",
             &settings.annex_type,
+            settings.requires_annex(),
             annexes.as_ref(),
         )?;
         validate_annex(
@@ -64,6 +65,7 @@ pub(super) fn validar(
             account_code,
             "reference_annex",
             &settings.reference_annex_type,
+            false,
             annexes.as_ref(),
         )?;
 
@@ -153,9 +155,16 @@ fn validate_annex(
     account: &str,
     field: &str,
     annex_type: &str,
+    required: bool,
     annexes: Option<&HashSet<(String, String)>>,
 ) -> Result<(), Box<dyn Error>> {
     let code = value(row, headers, field);
+    if required && annex_type.is_empty() {
+        return Err(format!(
+            "row {row_number}: account {account} requires an annex type for balance level 2 or 3"
+        )
+        .into());
+    }
     if annex_type.is_empty() {
         if code.is_some_and(|code| !code.is_empty()) {
             return Err(format!(
@@ -166,9 +175,21 @@ fn validate_annex(
         return Ok(());
     }
 
-    let Some(code) = code.filter(|code| !code.is_empty()) else {
+    let Some(code) = code else {
+        if required {
+            return Err(format!(
+                "row {row_number}: journal is missing {field} column for account {account}"
+            )
+            .into());
+        }
         return Ok(());
     };
+    if code.is_empty() {
+        if required {
+            return Err(format!("row {row_number}: account {account} requires {field}").into());
+        }
+        return Ok(());
+    }
     let annexes = annexes.ok_or_else(|| format!("{field} requires an annex CSV"))?;
     if !annexes.contains(&(annex_type.to_owned(), code.to_owned())) {
         return Err(format!("row {row_number}: unknown {field} {annex_type}/{code}").into());
