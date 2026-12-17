@@ -1,7 +1,10 @@
 use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
-        consolidacion, lado_asiento::LadoAsiento, periodos, plan_de_cuentas,
+        consolidacion,
+        lado_asiento::LadoAsiento,
+        periodos::{self, MesContable},
+        plan_de_cuentas,
         saldos::TotalesDebeHaber,
     },
     vouchers::{column, deleted},
@@ -384,6 +387,7 @@ fn acumular(
     journal_data: &[u8],
     month: &str,
 ) -> Result<BTreeMap<(String, String), Totals>, Box<dyn Error>> {
+    let cutoff = MesContable::parse(month)?;
     let mut reader = csv::Reader::from_reader(journal_data);
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
@@ -400,7 +404,10 @@ fn acumular(
                 continue;
             }
         }
-        if &row[date][..7] > month {
+        let row_month = row[date]
+            .get(..7)
+            .ok_or("journal date must use YYYY-MM-DD")?;
+        if MesContable::parse(row_month)? > cutoff {
             continue;
         }
         let account_code = row[account].to_owned();
