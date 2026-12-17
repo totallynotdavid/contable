@@ -56,7 +56,7 @@ pub(crate) struct ExchangeRegularizationEquivalenceUpdate {
 }
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct CandidateKey {
+struct CandidateKey {
     account: String,
     balance_level: BalanceLevel,
     annex_type: String,
@@ -468,7 +468,7 @@ pub(crate) fn configured_accounts(
     Ok(accounts)
 }
 
-pub(crate) fn calcular_saldos_hasta_mes(
+fn calcular_saldos_hasta_mes(
     journal_data: &[u8],
     accounts_to_regularize: &HashMap<String, RegularizedAccount>,
     month: &str,
@@ -532,7 +532,7 @@ pub(crate) fn calcular_saldos_hasta_mes(
     Ok(balances)
 }
 
-pub(crate) fn candidate_key(
+fn candidate_key(
     account: &str,
     settings: &RegularizedAccount,
     row: &csv::StringRecord,

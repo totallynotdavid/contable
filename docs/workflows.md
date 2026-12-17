@@ -10858,9 +10858,6 @@ does not specify generated-line details. Legacy account selection, line order,
 and exact output parity remain unverified. The candidate format does not retain
 cost center, area, payment, or tax fields, so the command rejects source
 accounts that require them. It also rejects automatic-registration accounts.
-Before generating a voucher, the command recalculates each selected candidate
-from journal rows through the posting month and rejects balances that changed
-or do not match the current journal.
 Source accounts may use fixed destinations: register the generated voucher
 normally, then run `consolidacion ejecutar` to add those destination postings
 to the consolidated journal. Fixed destinations on the XGA/XGP counter

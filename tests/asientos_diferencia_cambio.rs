@@ -25,36 +25,6 @@ fn cli(args: &[&str]) -> Output {
         .unwrap()
 }
 
-fn journal_for_ctregu04(source: &Path) -> PathBuf {
-    let mut reader = csv::Reader::from_path(source).unwrap();
-    let mut headers = reader.headers().unwrap().clone();
-    let additional_headers = [
-        "due_date",
-        "document_reference_2_type",
-        "document_reference_2_number",
-        "document_reference_2_date",
-        "memo",
-    ]
-    .into_iter()
-    .filter(|name| !headers.iter().any(|header| header == *name))
-    .collect::<Vec<_>>();
-    for header in &additional_headers {
-        headers.push_field(header);
-    }
-    let destination = source.parent().unwrap().join("journal-for-ctregu04.csv");
-    let mut writer = csv::Writer::from_path(&destination).unwrap();
-    writer.write_record(&headers).unwrap();
-    for record in reader.records() {
-        let mut row = record.unwrap();
-        for _ in &additional_headers {
-            row.push_field("");
-        }
-        writer.write_record(&row).unwrap();
-    }
-    writer.flush().unwrap();
-    destination
-}
-
 fn available(tool: &str, args: &[&str]) -> bool {
     Command::new(tool)
         .args(args)
@@ -191,7 +161,6 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
             "type,code,name,reference,ruc,currency,status\n",
             "C,A1,Customer One,,20100000001,MN,V\n",
             "C,A2,Customer Two,,20100000002,US,V\n",
-            "C,A3,Customer Three,,20100000003,MN,V\n",
         ),
     )
     .unwrap();
@@ -212,8 +181,6 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
             "2024-03-02,00,000001,MN,201,H,30.00,,,,\n",
             "2024-03-02,00,000001,US,120102,D,3.00,A2,,,\n",
             "2024-03-02,00,000001,US,201,H,3.00,,,,\n",
-            "2024-03-02,00,000001,MN,120102,H,5.00,A3,,,\n",
-            "2024-03-02,00,000001,MN,201,D,5.00,,,,\n",
             "2024-03-02,00,000001,MN,120301,D,20.00,A1,FA,INV-1,2024-03-02\n",
             "2024-03-02,00,000001,MN,201,H,20.00,,,,\n",
             "2024-03-02,00,000001,US,120301,D,2.00,A1,FA,INV-1,2024-03-02\n",
@@ -300,22 +267,25 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
     assert!(candidates.contains(
         "55,120301,Document receivables,3,C,A1,,FA,INV-2,2024-03-02,,,,,US,0.00,MN,30.00"
     ));
-    assert!(candidates.contains("55,120102,Annex receivables,2,C,A3,,,,,,,,,US,0.00,MN,-5.00"));
-    assert_eq!(candidates.lines().count(), 7);
+    assert_eq!(candidates.lines().count(), 6);
 
     let candidate_file = dir.join("difference-change-posting-candidates.csv");
-    let posting_candidates = candidates.replace(
-        "55,120102,Annex receivables,2,C,A3,,,,,,,,,US,0.00,MN,-5.00",
-        "55,120102,Annex receivables,2,C,A3,,FA,INV-A3,2024-03-03,2024-03-31,NA,SECOND-1,2024-03-04,US,0.00,MN,-5.00",
+    let posting_candidates = format!(
+        "{candidates}55,120102,Annex receivables,2,C,A3,,FA,INV-A3,2024-03-03,2024-03-31,NA,SECOND-1,2024-03-04,US,0.00,MN,-5.00\n"
     );
     fs::write(&candidate_file, posting_candidates).unwrap();
-    let posting_journal = journal_for_ctregu04(&journal);
+    let template_journal = dir.join("template-journal.csv");
+    fs::write(
+        &template_journal,
+        "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,due_date,document_reference_2_type,document_reference_2_number,document_reference_2_date,memo\n",
+    )
+    .unwrap();
     let output_directory = dir.join("difference-change-vouchers");
     let generated = cli(&[
         "ctregu04",
         "generar-asientos",
         candidate_file.to_str().unwrap(),
-        posting_journal.to_str().unwrap(),
+        template_journal.to_str().unwrap(),
         accounts.to_str().unwrap(),
         parameters.to_str().unwrap(),
         "2024-03-31",
@@ -384,7 +354,7 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
         "ctregu04",
         "generar-asientos",
         one_currency_file.to_str().unwrap(),
-        posting_journal.to_str().unwrap(),
+        template_journal.to_str().unwrap(),
         accounts.to_str().unwrap(),
         parameters.to_str().unwrap(),
         "2024-03-31",
