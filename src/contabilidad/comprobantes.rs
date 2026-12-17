@@ -48,7 +48,6 @@ use metadata::{
     prepare_detail_conversion_schema, require_detail_conversion_metadata_for_modify,
     split_voucher_metadata,
 };
-pub(super) use registro::registrar_cierre;
 use registro::{
     Operacion, guardar_datos, normalize_voucher, number_voucher, optional_cents,
     validate_edit_status,
@@ -61,6 +60,7 @@ pub(crate) use registro::{
     prepare_journal_fixed_destination_schema, registrar_automatico_desde_datos,
     registrar_secuencia, unique_columns, write_voucher_rows,
 };
+pub(super) use registro::{registrar_cierre, registrar_cierre_desde_datos};
 pub(crate) use totales::conteos_por_comprobante;
 pub use totales::reporte_totales;
 
