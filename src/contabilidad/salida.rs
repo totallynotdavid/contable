@@ -2,7 +2,7 @@ use std::{
     error::Error,
     ffi::OsStr,
     fs,
-    io::ErrorKind,
+    io::{ErrorKind, Write},
     path::{Component, Path},
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -39,7 +39,21 @@ where
             {
                 return Err("output file names must be single relative path components".into());
             }
-            fs::write(staging.join(file_name), data.as_ref())?;
+            let staged_file = staging.join(file_name);
+            let mut output = match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&staged_file)
+            {
+                Ok(output) => output,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                    return Err(
+                        format!("duplicate output file name {}", file_name.display()).into(),
+                    );
+                }
+                Err(error) => return Err(error.into()),
+            };
+            output.write_all(data.as_ref())?;
         }
         ensure_destination_absent(output_dir)?;
         fs::rename(&staging, output_dir)?;
