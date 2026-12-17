@@ -103,6 +103,11 @@ parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns chart import,
 lookup, edits, and setup commands.
+The shared `BalanceLevel` keeps the absent level distinct from explicit level
+1 while serializing both to their original CSV values. The
+[balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) module uses
+that typed level to select annex and document identity fields for opening and
+adjustment workpapers.
 [cppagp01.rs](../src/contabilidad/cppagp01.rs) exposes manual §4.10 payment
 settings under the legacy SQL module name. It reuses
 `tipos_pago_programa.rs`; voucher registration validates payment methods against

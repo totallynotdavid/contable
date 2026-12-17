@@ -824,7 +824,7 @@ fn account_row(
             return Err(format!("account {account} has invalid reference currency {value}").into());
         }
     };
-    let level_marker = if matches!(settings.balance_level.as_str(), "2" | "3") {
+    let level_marker = if settings.balance_level.includes_annex() {
         "+".to_owned()
     } else {
         String::new()

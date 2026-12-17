@@ -373,7 +373,7 @@ fn load_documents(
         if selection.annex_type != "-" && settings.annex_type != selection.annex_type {
             continue;
         }
-        if settings.balance_level != "3" {
+        if !settings.balance_level.includes_document() {
             continue;
         }
         if !account_names.contains_key(account_code) {

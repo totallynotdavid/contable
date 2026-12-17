@@ -1,7 +1,7 @@
 use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
-        balance_dimensions::{BalanceDimensionColumns, BalanceDimensions},
+        balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
         comprobantes, consolidacion, periodos, plan_de_cuentas,
     },
     vouchers::{column, deleted},
@@ -55,14 +55,14 @@ pub(crate) struct ExchangeRegularizationEquivalenceUpdate {
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd)]
 struct CandidateKey {
     account: String,
-    balance_level: String,
+    balance_level: BalanceLevel,
     annex_type: String,
     dimensions: BalanceDimensions,
 }
 
 #[derive(Clone)]
 pub(crate) struct RegularizedAccount {
-    balance_level: String,
+    balance_level: BalanceLevel,
     annex_type: String,
     reference_currency: String,
 }
@@ -414,7 +414,7 @@ pub fn generar_diferencia(
             "55",
             key.account.as_str(),
             account_name,
-            key.balance_level.as_str(),
+            key.balance_level.code(),
             key.annex_type.as_str(),
             key.dimensions.annex.as_str(),
             key.dimensions.reference_annex.as_str(),
@@ -460,22 +460,24 @@ pub(crate) fn configured_accounts(
             return Err(format!("table 55 account {} is a title account", parameter.value).into());
         }
         if key.starts_with("CTA") {
-            if !matches!(account.balance_level.as_str(), "1" | "2" | "3") {
+            if account.balance_level.code().is_empty() {
                 return Err(format!(
                     "table 55 account {} requires balance level 1, 2, or 3",
                     parameter.value
                 )
                 .into());
             }
-            if matches!(account.balance_level.as_str(), "2" | "3") && account.annex_type.is_empty()
-            {
+            if account.balance_level.includes_annex() && account.annex_type.is_empty() {
                 return Err(format!(
                     "table 55 account {} with balance level {} requires an annex type",
-                    parameter.value, account.balance_level
+                    parameter.value,
+                    account.balance_level.code()
                 )
                 .into());
             }
-            if account.balance_level == "3" && account.requires_document_reference != "S" {
+            if account.balance_level.includes_document()
+                && account.requires_document_reference != "S"
+            {
                 return Err(format!(
                     "table 55 account {} with balance level 3 requires document reference S",
                     parameter.value
@@ -499,7 +501,7 @@ pub(crate) fn configured_accounts(
             accounts.insert(
                 parameter.value.clone(),
                 RegularizedAccount {
-                    balance_level: account.balance_level.clone(),
+                    balance_level: account.balance_level,
                     annex_type: account.annex_type.clone(),
                     reference_currency: account.reference_currency.clone(),
                 },
@@ -519,9 +521,9 @@ fn candidate_key(
 ) -> Result<CandidateKey, Box<dyn Error>> {
     Ok(CandidateKey {
         account: account.to_owned(),
-        balance_level: settings.balance_level.clone(),
+        balance_level: settings.balance_level,
         annex_type: settings.annex_type.clone(),
-        dimensions: columns.for_level(&settings.balance_level, row)?,
+        dimensions: columns.for_level(settings.balance_level, row),
     })
 }
 

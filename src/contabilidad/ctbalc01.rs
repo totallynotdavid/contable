@@ -212,7 +212,7 @@ pub fn emitir(
                     .cloned()
                     .ok_or_else(|| format!("missing account name for {account}"))?,
                 kind: settings.kind.clone(),
-                level_marker: level_marker(&settings.balance_level),
+                level_marker: level_marker(settings.balance_level.code()),
                 balance: *balance,
             },
         );
@@ -256,7 +256,7 @@ pub fn emitir(
                     .cloned()
                     .ok_or_else(|| format!("missing account name for {account}"))?,
                 kind: settings.kind.clone(),
-                level_marker: level_marker(&settings.balance_level),
+                level_marker: level_marker(settings.balance_level.code()),
                 balance,
             },
         );
@@ -308,10 +308,10 @@ pub fn emitir_detalle(
     if !matches!(settings.kind.as_str(), "A" | "P") {
         return Err(format!("account {account} is not a posting account").into());
     }
-    if settings.balance_level != "1" {
+    if settings.balance_level.code() != "1" {
         return Err(format!(
             "account {account} has balance level {}; this detail command supports level 1",
-            settings.balance_level
+            settings.balance_level.code()
         )
         .into());
     }
@@ -370,14 +370,14 @@ pub fn emitir_anexos(
     if !matches!(settings.kind.as_str(), "A" | "P") {
         return Err(format!("account {account} is not a posting account").into());
     }
-    if !matches!(settings.balance_level.as_str(), "2" | "3") {
+    if !settings.balance_level.includes_annex() {
         return Err(format!(
             "account {account} has balance level {}; annex details require level 2 or 3",
-            settings.balance_level
+            settings.balance_level.code()
         )
         .into());
     }
-    let balance_level = settings.balance_level.clone();
+    let balance_level = settings.balance_level.code().to_owned();
     let account_name = plan_de_cuentas::load_active_account_names(&account_data)?
         .remove(account)
         .ok_or_else(|| format!("missing account name for {account}"))?;

@@ -1,4 +1,7 @@
-use super::plan_de_cuentas::{self, AccountSettings};
+use super::{
+    balance_dimensions::BalanceLevel,
+    plan_de_cuentas::{self, AccountSettings},
+};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
@@ -263,8 +266,8 @@ fn validate_records(
         if source_settings.kind != target_settings.kind {
             return Err(format!("row {line}: account types must match").into());
         }
-        let source_level = balance_level(&source_settings.balance_level, &record.source)?;
-        let target_level = balance_level(&target_settings.balance_level, &record.target)?;
+        let source_level = balance_level(source_settings.balance_level);
+        let target_level = balance_level(target_settings.balance_level);
         if target_level < source_level {
             return Err(format!(
                 "row {line}: target balance level must be at least the source level"
@@ -285,12 +288,11 @@ fn validate_records(
     Ok(mappings)
 }
 
-fn balance_level(value: &str, account: &str) -> Result<u8, Box<dyn Error>> {
+fn balance_level(value: BalanceLevel) -> u8 {
     match value {
-        "" | "1" => Ok(1),
-        "2" => Ok(2),
-        "3" => Ok(3),
-        _ => Err(format!("account {account} has unsupported balance level {value}").into()),
+        BalanceLevel::Unspecified | BalanceLevel::Account => 1,
+        BalanceLevel::Annex => 2,
+        BalanceLevel::Document => 3,
     }
 }
 
@@ -324,7 +326,7 @@ fn write_listing<'a>(
                 .map(String::as_str)
                 .unwrap_or(""),
             source.kind.as_str(),
-            source.balance_level.as_str(),
+            source.balance_level.code(),
             source.annex_type.as_str(),
             source.reference_currency.as_str(),
             record.target.as_str(),
@@ -339,7 +341,7 @@ fn write_listing<'a>(
             },
             target.map(|settings| settings.kind.as_str()).unwrap_or(""),
             target
-                .map(|settings| settings.balance_level.as_str())
+                .map(|settings| settings.balance_level.code())
                 .unwrap_or(""),
             target
                 .map(|settings| settings.annex_type.as_str())

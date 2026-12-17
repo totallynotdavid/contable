@@ -165,7 +165,9 @@ pub fn generar_asiento(
             )
             .into());
         }
-        if source.balance_level != row[balance_level] || source.annex_type != row[annex_type] {
+        if row.get(balance_level) != Some(source.balance_level.code())
+            || source.annex_type != row[annex_type]
+        {
             return Err(format!(
                 "candidate row {} no longer matches account {account_code} settings",
                 index + 2
@@ -325,7 +327,7 @@ pub fn generar_asiento(
             || settings.requires_payment_method == "S"
             || !settings.tax_rate_type.is_empty()
             || settings.registration_mode == "A"
-            || !matches!(settings.balance_level.as_str(), "" | "1")
+            || !matches!(settings.balance_level.code(), "" | "1")
         {
             return Err(format!(
                 "regularization account {target} requires detail dimensions that the gain/loss posting does not provide"

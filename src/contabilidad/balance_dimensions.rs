@@ -1,7 +1,8 @@
 use std::error::Error;
 
-#[derive(Clone, Copy, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum BalanceLevel {
+    Unspecified,
     Account,
     Annex,
     Document,
@@ -10,18 +11,28 @@ pub(crate) enum BalanceLevel {
 impl BalanceLevel {
     pub(crate) fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
         match value {
-            "" | "1" => Ok(Self::Account),
+            "" => Ok(Self::Unspecified),
+            "1" => Ok(Self::Account),
             "2" => Ok(Self::Annex),
             "3" => Ok(Self::Document),
             _ => Err(format!("unsupported balance level {value}").into()),
         }
     }
 
-    fn includes_annex(self) -> bool {
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::Unspecified => "",
+            Self::Account => "1",
+            Self::Annex => "2",
+            Self::Document => "3",
+        }
+    }
+
+    pub(crate) fn includes_annex(self) -> bool {
         matches!(self, Self::Annex | Self::Document)
     }
 
-    fn includes_document(self) -> bool {
+    pub(crate) fn includes_document(self) -> bool {
         matches!(self, Self::Document)
     }
 }
@@ -69,13 +80,12 @@ impl BalanceDimensionColumns {
 
     pub(crate) fn for_level(
         &self,
-        value: &str,
+        level: BalanceLevel,
         row: &csv::StringRecord,
-    ) -> Result<BalanceDimensions, Box<dyn Error>> {
-        let level = BalanceLevel::parse(value)?;
+    ) -> BalanceDimensions {
         let include_annex = level.includes_annex();
         let include_document = level.includes_document();
-        Ok(BalanceDimensions {
+        BalanceDimensions {
             annex: if include_annex {
                 field(row, self.annex)
             } else {
@@ -121,7 +131,7 @@ impl BalanceDimensionColumns {
             } else {
                 String::new()
             },
-        })
+        }
     }
 }
 

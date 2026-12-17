@@ -133,7 +133,8 @@ pub fn emitir_ctbalc13_detalle(
     let account_settings = settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(account_settings.kind.as_str(), "A" | "P") || account_settings.balance_level != "2"
+    if !matches!(account_settings.kind.as_str(), "A" | "P")
+        || account_settings.balance_level.code() != "2"
     {
         return Err(format!("account {account} must be a level-2 posting account").into());
     }
@@ -156,15 +157,17 @@ pub fn emitir_ctbalc13_detalle(
         .map(|path| load_ctbalc13_general_table_names(&fs::read(path)?))
         .transpose()?
         .unwrap_or_default();
-    let annex_name =
-        if account_settings.balance_level == "2" && annex_type.is_empty() && annex.is_empty() {
-            "Genérico"
-        } else {
-            annex_names
-                .get(&(annex_type.to_owned(), annex.to_owned()))
-                .map(|identity| identity.name.as_str())
-                .unwrap_or_default()
-        };
+    let annex_name = if account_settings.balance_level.code() == "2"
+        && annex_type.is_empty()
+        && annex.is_empty()
+    {
+        "Genérico"
+    } else {
+        annex_names
+            .get(&(annex_type.to_owned(), annex.to_owned()))
+            .map(|identity| identity.name.as_str())
+            .unwrap_or_default()
+    };
 
     let (movements, totals) = collect_ctbalc13_movements(
         &fs::read(journal)?,
@@ -231,7 +234,8 @@ pub fn emitir_ctbalc13_resultados(
     let account_settings = settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(account_settings.kind.as_str(), "A" | "P") || account_settings.balance_level != "2"
+    if !matches!(account_settings.kind.as_str(), "A" | "P")
+        || account_settings.balance_level.code() != "2"
     {
         return Err(format!("account {account} must be a level-2 posting account").into());
     }
@@ -254,7 +258,7 @@ pub fn emitir_ctbalc13_resultados(
         .map(|path| load_ctbalc13_general_table_names(&fs::read(path)?))
         .transpose()?
         .unwrap_or_default();
-    let annex_name = if account_settings.balance_level == "2" && annex_type.is_empty() {
+    let annex_name = if account_settings.balance_level.code() == "2" && annex_type.is_empty() {
         "Genérico"
     } else {
         annex_names

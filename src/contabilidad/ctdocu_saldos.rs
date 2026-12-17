@@ -281,7 +281,7 @@ fn load_rows(
         let Some(account_settings) = settings.get(account_code) else {
             continue;
         };
-        if level.is_some_and(|level| account_settings.balance_level != level) {
+        if level.is_some_and(|level| account_settings.balance_level.code() != level) {
             continue;
         }
         if selected_annex_type.is_some_and(|annex_type| {
