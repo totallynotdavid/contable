@@ -12,7 +12,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs,
     io::Write,
     path::Path,
@@ -526,6 +526,126 @@ pub fn generar_asiento(
     output_dir: &Path,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let templates = voucher_templates(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        parameters,
+        subjournals,
+        month,
+        annexes,
+        document_types,
+    )?;
+    let mut manifest = csv::Writer::from_writer(Vec::new());
+    manifest.write_record(["currency", "voucher", "file", "detail_lines"])?;
+    for (currency, voucher, filename, lines, _) in &templates {
+        let lines = lines.to_string();
+        manifest.write_record([*currency, voucher, filename, lines.as_str()])?;
+    }
+    manifest.flush()?;
+    let files = templates
+        .iter()
+        .map(|(_, _, filename, _, data)| (OsStr::new(filename), data.as_slice()));
+    super::salida::write_new_directory(output_dir, files)?;
+    out.write_all(&manifest.into_inner()?)?;
+    Ok(())
+}
+
+pub fn generar_y_registrar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    parameters: &Path,
+    subjournals: &Path,
+    month: &str,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    journal_output: &Path,
+    states_output: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let templates = voucher_templates(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        parameters,
+        subjournals,
+        month,
+        annexes,
+        document_types,
+    )?;
+    let voucher_data = templates
+        .iter()
+        .map(|(_, _, _, _, data)| data.clone())
+        .collect::<Vec<_>>();
+    let (journal_data, states_data, registered) = comprobantes::registrar_secuencia(
+        periods,
+        states,
+        journal,
+        &voucher_data,
+        accounts,
+        subjournals,
+        None,
+        annexes,
+        document_types,
+    )?;
+    if templates.len() != registered.len()
+        || templates
+            .iter()
+            .zip(&registered)
+            .any(|((_, voucher, _, _, _), (_, registered_voucher))| voucher != registered_voucher)
+    {
+        return Err("registered FASB52 vouchers do not match generated voucher numbers".into());
+    }
+
+    let mut inputs = vec![
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        parameters,
+        subjournals,
+    ];
+    inputs.extend(annexes);
+    inputs.extend(document_types);
+    comprobantes::write_new_files(
+        &[
+            (journal_output, &journal_data),
+            (states_output, &states_data),
+        ],
+        &inputs,
+    )?;
+
+    let mut manifest = csv::Writer::from_writer(&mut out);
+    manifest.write_record(["subjournal", "voucher", "currency"])?;
+    for ((currency, _, _, _, _), (subjournal, registered_voucher)) in
+        templates.iter().zip(registered)
+    {
+        manifest.write_record([subjournal.as_str(), registered_voucher.as_str(), *currency])?;
+    }
+    manifest.flush()?;
+    Ok(())
+}
+
+fn voucher_templates(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    parameters: &Path,
+    subjournals: &Path,
+    month: &str,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<Vec<(&'static str, String, String, usize, Vec<u8>)>, Box<dyn Error>> {
     let mut candidate_data = Vec::new();
     calcular(
         periods,
@@ -594,9 +714,7 @@ pub fn generar_asiento(
     }
     output_headers.push("voucher_description".to_owned());
 
-    let mut files = Vec::new();
-    let mut manifest = csv::Writer::from_writer(Vec::new());
-    manifest.write_record(["currency", "voucher", "file", "detail_lines"])?;
+    let mut templates = Vec::new();
     for currency in ["US", "MN"] {
         let Some(currency_postings) = postings.get(currency) else {
             continue;
@@ -645,18 +763,15 @@ pub fn generar_asiento(
         }
         output.flush()?;
         let file = format!("fasb52-{month}-{currency}.csv");
-        files.push((OsString::from(&file), output.into_inner()?));
-        manifest.write_record([currency, voucher, &file, &sequence.to_string()])?;
+        templates.push((
+            currency,
+            voucher.clone(),
+            file,
+            sequence,
+            output.into_inner()?,
+        ));
     }
-    manifest.flush()?;
-    super::salida::write_new_directory(
-        output_dir,
-        files
-            .iter()
-            .map(|(file_name, data)| (file_name.as_os_str(), data.as_slice())),
-    )?;
-    out.write_all(&manifest.into_inner()?)?;
-    Ok(())
+    Ok(templates)
 }
 
 fn collect_fasb52_postings(
