@@ -1532,11 +1532,17 @@ pub fn situacion_con_estado(
     Ok(())
 }
 
-pub fn reporte_totales(
+pub(crate) struct ConteoComprobante {
+    pub(crate) subjournal: String,
+    pub(crate) voucher: String,
+    pub(crate) date: String,
+    pub(crate) lines: usize,
+}
+
+pub(crate) fn conteos_por_comprobante(
     states: &Path,
     journal: &Path,
-    out: impl Write,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Vec<ConteoComprobante>, Box<dyn Error>> {
     let state_data = fs::read(states)?;
     let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
     let state_headers = state_reader.headers()?.clone();
@@ -1590,7 +1596,7 @@ pub fn reporte_totales(
     let voucher = column(&headers, "voucher")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut voucher_rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
-    let mut lines_by_subjournal: BTreeMap<String, usize> = BTreeMap::new();
+    let mut lines_by_voucher: HashMap<(String, String), usize> = HashMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let is_deleted = vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)?;
@@ -1608,28 +1614,49 @@ pub fn reporte_totales(
             return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
         }
         if !is_deleted {
-            let count = lines_by_subjournal.entry(key.0.clone()).or_default();
+            let count = lines_by_voucher.entry(key.clone()).or_default();
             *count = count.checked_add(1).ok_or("journal line count overflow")?;
         }
         voucher_rows.entry(key).or_default().push(row);
     }
 
-    let mut totals: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut totals = Vec::with_capacity(statuses.len());
     for ((subjournal, voucher), status) in &statuses {
-        let counts = totals.entry(subjournal.clone()).or_default();
-        counts.0 = counts.0.checked_add(1).ok_or("voucher count overflow")?;
         if status.status == "F" {
             let rows = voucher_rows
                 .get(&(subjournal.clone(), voucher.clone()))
                 .ok_or_else(|| format!("missing details for voucher {subjournal}/{voucher}"))?;
             validar_comprobante_finalizado(&headers, rows, &status.hash)?;
         }
+        let key = (subjournal.clone(), voucher.clone());
+        totals.push(ConteoComprobante {
+            subjournal: subjournal.clone(),
+            voucher: voucher.clone(),
+            date: status.date.clone(),
+            lines: lines_by_voucher.get(&key).copied().unwrap_or_default(),
+        });
     }
-    for (subjournal, counts) in &mut totals {
-        counts.1 = lines_by_subjournal
-            .get(subjournal)
-            .copied()
-            .unwrap_or_default();
+    totals.sort_by(|left, right| {
+        left.subjournal
+            .cmp(&right.subjournal)
+            .then_with(|| left.voucher.cmp(&right.voucher))
+    });
+    Ok(totals)
+}
+
+pub fn reporte_totales(
+    states: &Path,
+    journal: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut totals: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for voucher in conteos_por_comprobante(states, journal)? {
+        let counts = totals.entry(voucher.subjournal).or_default();
+        counts.0 = counts.0.checked_add(1).ok_or("voucher count overflow")?;
+        counts.1 = counts
+            .1
+            .checked_add(voucher.lines)
+            .ok_or("journal line count overflow")?;
     }
 
     let mut writer = csv::Writer::from_writer(out);
