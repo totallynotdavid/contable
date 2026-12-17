@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::lado_asiento::LadoAsiento,
+    contabilidad::{lado_asiento::LadoAsiento, moneda::MonedaAsiento},
     vouchers::column,
 };
 use std::{
@@ -252,12 +252,12 @@ fn emitir(
         if !selected.contains_key(&key) {
             continue;
         }
-        if !matches!(&row[currency], "MN" | "US") {
-            return Err(format!("row {}: invalid currency", index + 2).into());
-        }
+        let currency_code = MonedaAsiento::from_code(&row[currency])
+            .ok_or_else(|| format!("row {}: invalid currency", index + 2))?
+            .code();
         let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
         let totals = totals
-            .entry((key.0.clone(), key.1.clone(), row[currency].to_owned()))
+            .entry((key.0.clone(), key.1.clone(), currency_code.to_owned()))
             .or_default();
         let side = LadoAsiento::from_detail_code(&row[side])
             .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
