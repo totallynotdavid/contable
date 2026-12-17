@@ -366,7 +366,7 @@ fn validate_detail_conversion_metadata(
                     )
                     .into());
                 }
-                tipo_cambio::rate_units(rate)?;
+                tipo_cambio::custom_rate_units(rate)?;
             }
             "" => {
                 return Err(
@@ -452,11 +452,11 @@ fn validate_conversion_metadata(
         .exchange_rate
         .as_deref()
         .ok_or("voucher conversion type requires voucher_exchange_rate")?;
-    tipo_cambio::rate_units(rate)?;
     let date = metadata.exchange_date.as_deref().unwrap_or("");
     let selection = metadata.rate_selection.as_deref().unwrap_or("");
     match kind {
         "M" | "V" => {
+            tipo_cambio::rate_units(rate)?;
             let expected_selection = if kind == "M" { "buy" } else { "sell" };
             if date != voucher_date || selection != expected_selection {
                 return Err(
@@ -466,6 +466,7 @@ fn validate_conversion_metadata(
             }
         }
         "F" => {
+            tipo_cambio::rate_units(rate)?;
             if !valid_date(date) || !matches!(selection, "buy" | "sell") {
                 return Err(
                     "F conversion metadata requires a valid exchange date and buy/sell selection"
@@ -474,6 +475,7 @@ fn validate_conversion_metadata(
             }
         }
         "C" => {
+            tipo_cambio::custom_rate_units(rate)?;
             if !date.is_empty() || selection != "custom" {
                 return Err(
                     "C conversion metadata uses a custom rate without a lookup date".into(),
