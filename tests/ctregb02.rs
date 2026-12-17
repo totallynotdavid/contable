@@ -2,8 +2,11 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -17,15 +20,16 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        let fixture_id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
-            "contable-ctregb02-{}-{}",
+            "contable-ctregb02-{}-{}-{fixture_id}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos()
         ));
-        fs::create_dir_all(&directory).unwrap();
+        fs::create_dir(&directory).unwrap();
         let fixture = Self {
             periods: directory.join("periods.csv"),
             states: directory.join("states.csv"),

@@ -11,6 +11,8 @@ returns its status. The [raw.rs](../src/raw.rs) module owns DBF
 field-descriptor parsing used by DBF export and the legacy PLANILLA importer.
 The [balances.rs](../src/cli/balances.rs) adapter owns argument parsing for the
 trial balance, balance sheet, and sums-and-balances reports.
+The [ganancias_perdidas.rs](../src/cli/ganancias_perdidas.rs) adapter owns
+argument parsing for CTGYP, CTLIST, and profit-and-loss commands.
 
 [ctmovi61.rs](../src/cli/ctmovi61.rs) and
 [ctmovi62.rs](../src/cli/ctmovi62.rs) parse the purchase and sales import
