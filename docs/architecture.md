@@ -81,9 +81,11 @@ header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in
 [importes.rs](../src/contabilidad/importes.rs). Voucher validation, posting,
 accounting reports, and bank reconciliation use it.
-[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns shared chart
-settings and validates the one-to-eight-digit account-code contract used by
-voucher validation and accounting workflows.
+[plan_de_cuentas/configuracion.rs](../src/contabilidad/plan_de_cuentas/configuracion.rs)
+parses the shared account CSV settings used by voucher validation and accounting
+workflows, including the one-to-eight-digit account-code contract. The parent
+[plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns chart import,
+lookup, edits, and setup commands.
 [almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) owns
 the shared no-overwrite writer used for multi-file voucher updates.
 [estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
@@ -565,21 +567,22 @@ or movement memo as glosa; report parity remains unverified against legacy
 output.
 
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) imports account
-codes, names and types from an exported Concar chart. It owns native chart
-settings for balance levels, annex types, document references, due dates,
-reference currency, cost-center and area requirements, inflation-adjustment
-flags, primary and alternate report formats, manual or automatic registration,
-payment-method and tax-rate settings, account status, and fixed debit and credit
-destinations. It maps the corresponding `CPL` fields to native columns,
-including `PESTADO`. The `configurar-estado` command maintains `A` and `V`; new
-voucher lines reject annulled accounts while historical rows remain readable.
-Unmapped fields keep a `legacy_*` prefix. The `PVAREA` flag is shared by area
-and result-account cost workflows. `load_active_account_names` provides report
-code/name lookups that skip `_deleted=true` chart rows and validate duplicate
-active codes. The inflation-adjustment flag records the account setting;
-its workflow remains unimplemented. Payment-method and tax reporting are also
-not implemented. `configurar-control` checks annex type codes against the
-catalog owned by [anexos.rs](../src/contabilidad/anexos.rs).
+codes, names and types from an exported Concar chart, then owns chart lookup,
+edits, and setup commands. It maps the corresponding `CPL` fields to native
+columns, including `PESTADO`. The `configurar-estado` command maintains `A` and
+`V`; new voucher lines reject annulled accounts while historical rows remain
+readable. Unmapped fields keep a `legacy_*` prefix.
+[plan_de_cuentas/configuracion.rs](../src/contabilidad/plan_de_cuentas/configuracion.rs)
+parses native chart settings for balance levels, annex types, document
+references, due dates, reference currency, cost-center and area requirements,
+inflation-adjustment flags, manual or automatic registration, payment-method
+and tax-rate settings, account status, and fixed debit and credit destinations.
+Its `load_active_account_names` lookup skips `_deleted=true` chart rows and
+validates duplicate active codes. The `PVAREA` flag is shared by area and
+result-account cost workflows. The inflation-adjustment flag records the
+account setting; its workflow remains unimplemented. Payment-method and tax
+reporting are also not implemented. `configurar-control` checks annex type
+codes against the catalog owned by [anexos.rs](../src/contabilidad/anexos.rs).
 [plan_de_cuentas_reportes.rs](../src/contabilidad/plan_de_cuentas_reportes.rs)
 emits the manual's section 4.1.4 format-assigned account lists and section
 4.1.5 automatic-account list. [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ)
