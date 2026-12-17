@@ -497,8 +497,8 @@ fn validate_row(row: &StringRecord) -> Vec<String> {
     }
 
     match cell(row, 20) {
-        "C" => match parse_rate(cell(row, 21)) {
-            Some(rate) if rate > 0 && rate <= 9_999_999_999 => {}
+        "C" => match crate::contabilidad::tipo_cambio::custom_rate_units(cell(row, 21)) {
+            Ok(_) => {}
             _ => errors.push("C conversion requires a positive rate up to 9999.999999".to_owned()),
         },
         "M" | "V" if !cell(row, 21).is_empty() => {
@@ -594,26 +594,6 @@ fn parse_amount(value: &str) -> Result<i128, &'static str> {
         Ok(_) => Err("cannot be negative"),
         Err(_) => Err("must be a nonnegative amount with at most 2 decimals"),
     }
-}
-
-fn parse_rate(value: &str) -> Option<u64> {
-    let (whole, fractional) = value.split_once('.').unwrap_or((value, ""));
-    if whole.is_empty()
-        || whole.len() > 4
-        || fractional.len() > 6
-        || (value.ends_with('.') && fractional.is_empty())
-        || !whole.bytes().all(|byte| byte.is_ascii_digit())
-        || !fractional.bytes().all(|byte| byte.is_ascii_digit())
-    {
-        return None;
-    }
-    let whole = whole.parse::<u64>().ok()?;
-    let fraction = if fractional.is_empty() {
-        0
-    } else {
-        fractional.parse::<u64>().ok()? * 10u64.pow((6 - fractional.len()) as u32)
-    };
-    whole.checked_mul(1_000_000)?.checked_add(fraction)
 }
 
 fn legacy_len(value: &str) -> usize {
