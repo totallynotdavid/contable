@@ -70,7 +70,7 @@ pub fn emitir(
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
-    periodos::validar_consolidado(periods, month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(month)?)?;
     let center_names = centros_costo::load_centers(&fs::read(cost_centers)?)?;
     centers.validate(&center_names)?;
     consolidacion::verificar_meses_hasta(

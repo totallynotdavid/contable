@@ -61,7 +61,7 @@ pub fn emitir(
     if !matches!(paginate_by_center, "S" | "N") {
         return Err("paginate-by-center must be S or N".into());
     }
-    periodos::validar_consolidado(periods, month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(month)?)?;
     let centers = centros_costo::load_centers(&fs::read(cost_centers)?)?;
     if center_start > center_end {
         return Err("cost center start must not be greater than end".into());

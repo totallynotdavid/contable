@@ -122,7 +122,7 @@ pub fn emitir(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let annex_limit = validate_selection(selection)?;
-    periodos::validar_consolidado(periods, selection.month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(selection.month)?)?;
     consolidacion::verificar_meses_hasta(
         periods,
         states,

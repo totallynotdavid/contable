@@ -55,7 +55,7 @@ pub fn emitir(
     selection: Selection<'_>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    periodos::validar_consolidado(periods, selection.month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(selection.month)?)?;
     if !matches!(selection.currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }

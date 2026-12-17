@@ -227,7 +227,8 @@ fn load_source(
         return Err("year must be YYYY".into());
     }
     let december = format!("{year}-12");
-    periodos::validar_consolidado(periods, &december)?;
+    let december_month = periodos::MesContable::parse(&december)?;
+    periodos::validar_consolidado_mes(periods, december_month)?;
     consolidacion::verificar_meses_hasta(
         periods,
         states,

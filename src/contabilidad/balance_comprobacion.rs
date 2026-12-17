@@ -49,7 +49,7 @@ pub fn emitir(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    periodos::validar_consolidado(periods, month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(month)?)?;
     let filters = normalize_filters(filters)?;
     let journal_data = fs::read(journal)?;
     let account_data = fs::read(accounts)?;

@@ -59,7 +59,7 @@ pub fn emitir(
     if !matches!(language, "es" | "en") {
         return Err("language must be es or en".into());
     }
-    periodos::validar_consolidado(periods, month)?;
+    periodos::validar_consolidado_mes(periods, periodos::MesContable::parse(month)?)?;
 
     let account_map = load_accounts(accounts, format_table)?;
     let rubric_map = load_rubrics(formats, format_table)?;
