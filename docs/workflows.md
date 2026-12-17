@@ -1969,8 +1969,8 @@ contable ctmovi43 generar purchase-accounts.csv purchase-documents.csv \
 ```
 
 `ctmovi43` follows the recovered menu entry for this workflow. `ctmovi45` is
-also accepted as the detail-module name; both commands use the same CSV schema
-and generator.
+also accepted as the detail-module name. SQL distribution module `ctmovi70`
+uses the same CSV schema and generator.
 
 `header.csv` has one row:
 

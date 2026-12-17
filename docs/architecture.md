@@ -829,6 +829,8 @@ The sample menu entry is CTMOVI43. The recovered parent form uses the CTMOVI45
 detail form for the purchase register. [ctmovi43.rs](../src/contabilidad/ctmovi43.rs)
 exposes the menu-level entry over the shared generator, while
 [ctmovi45.rs](../src/contabilidad/ctmovi45.rs) retains the detail-module name.
+SQL distribution module CTMOVI70 reaches the same generator through
+[ctmovi70.rs](../src/contabilidad/ctmovi70.rs).
 [ctmovi07.rs](../src/contabilidad/ctmovi07.rs) accepts a selected purchase
 order, its warehouse receipts, and valued item lines as CSV. It checks the
 order status, provider, and currency, rejects receipts from other orders, and

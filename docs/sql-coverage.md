@@ -18,6 +18,11 @@ rows. The first voucher in the accounting month must exist. Status exports do
 not preserve whether a missing number was deleted or never used; SQL selection
 and persistence and exact report layout remain unverified.
 
+The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
+generator through the legacy-named `ctmovi70` route. It uses the documented
+§5.4 CSV contract and voucher registration path. SQL persistence and exact
+legacy screen behavior remain unverified.
+
 The SQL menu maps `CTDOCF01` to reference-document type maintenance. The
 `ctdocf01` route imports and maintains the DCR type, description, and SUNAT-code
 fields as CSV, while preserving available creation audit values. The recovered
