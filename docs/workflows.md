@@ -663,6 +663,19 @@ must contain both columns. Both list commands sort active rows by `TCLAVE`, as
 the recovered SQL form does. Legacy collation, locale-specific timestamp
 formatting, table-specific rules, and populated SQL result parity remain open.
 
+The legacy `CTMEDI01` route fixes the same maintenance commands to Table 51,
+which stores payment-method codes and names:
+
+```sh
+contable ctmedi01 listar CTG.csv > payment-methods.csv
+contable ctmedi01 consultar CTG.csv 01 > payment-method.csv
+contable ctmedi01 agregar CTG.csv payment-method-entry.csv > CTG-new.csv
+```
+
+The selected entry file must contain one full CTG row with `TCOD=51`. This
+catalog feeds the `CPPAGP01` program-payment settings and voucher validation.
+Exact SQL persistence and the legacy maintenance screen remain unverified.
+
 Import and maintain general-table headers from an exported CTTABE table with
 the legacy `CTTABE01` module name:
 
