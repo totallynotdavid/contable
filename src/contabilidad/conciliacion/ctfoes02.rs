@@ -1,7 +1,12 @@
 use super::estados_cuenta::{self, ImportedMovement, StatementInput};
 use crate::{
-    contabilidad::{comprobantes::valid_date, cuentas_bancos, tipos_documento},
-    vouchers::{cents, column, money},
+    contabilidad::{
+        comprobantes::valid_date,
+        cuentas_bancos,
+        importes::{cents, money},
+        tipos_documento,
+    },
+    vouchers::column,
 };
 use std::{
     collections::{BTreeMap, HashSet},

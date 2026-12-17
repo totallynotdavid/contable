@@ -1,7 +1,8 @@
 use super::{
     anexos, comprobantes, honorarios, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
 };
-use crate::vouchers::{cents, column, deleted};
+use crate::contabilidad::importes::cents;
+use crate::vouchers::{column, deleted};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,

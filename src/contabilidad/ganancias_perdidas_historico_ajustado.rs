@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::ganancias_perdidas::{self, Account, Totals as Activity},
-    vouchers::{cents, column, money},
+    contabilidad::importes::{cents, money},
+    vouchers::column,
 };
 use std::{
     collections::{BTreeMap, HashMap},

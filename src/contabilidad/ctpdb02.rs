@@ -1,6 +1,6 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{anexos, ctregv12, pdb},
-    vouchers::{cents, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},

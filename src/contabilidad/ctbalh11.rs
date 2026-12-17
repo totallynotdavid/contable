@@ -1,4 +1,5 @@
-use crate::vouchers::{cents, column, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::column;
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},

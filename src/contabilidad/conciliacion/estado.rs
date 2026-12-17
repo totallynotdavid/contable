@@ -1,5 +1,5 @@
+use crate::contabilidad::importes::cents;
 use crate::contabilidad::{comprobantes, conciliacion::proceso};
-use crate::vouchers::cents;
 use std::{
     collections::{HashMap, HashSet},
     error::Error,

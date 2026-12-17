@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctdocu_saldos::{self, Balance},
-    vouchers::money,
+    contabilidad::importes::money,
 };
 use std::{
     collections::{BTreeMap, HashMap},

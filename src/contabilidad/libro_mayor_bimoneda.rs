@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::comprobantes,
-    vouchers::{self, cents, column, money},
+    contabilidad::importes::{cents, money},
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, HashMap},

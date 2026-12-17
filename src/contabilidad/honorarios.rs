@@ -1,5 +1,5 @@
 use super::{anexos, comprobantes, plan_de_cuentas, subdiarios, tipos_documento};
-use crate::vouchers::{cents, money};
+use crate::contabilidad::importes::{cents, money};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,

@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{balance_comprobacion, comprobantes, ctplex01},
-    vouchers::{cents, column, deleted, money},
+    vouchers::{column, deleted},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},

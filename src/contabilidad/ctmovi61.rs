@@ -5,7 +5,7 @@ use super::{
     },
     plan_de_cuentas,
 };
-use crate::vouchers::cents;
+use crate::contabilidad::importes::cents;
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
 use std::{
     collections::{HashMap, HashSet},

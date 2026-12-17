@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, cuentas_bancos},
-    vouchers::{cents, column, deleted, money},
+    vouchers::{column, deleted},
 };
 use std::{collections::HashSet, error::Error, io::Write, path::Path};
 

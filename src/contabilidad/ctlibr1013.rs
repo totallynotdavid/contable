@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::ctlibr101::{self, Rubric},
-    vouchers::{cents, column, deleted, money},
+    contabilidad::importes::{cents, money},
+    vouchers::{column, deleted},
 };
 use std::{
     collections::{HashMap, HashSet},

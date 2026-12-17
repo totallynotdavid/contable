@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, consolidacion},
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    vouchers::{column, journal_row_is_deleted},
 };
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
 use time::OffsetDateTime;

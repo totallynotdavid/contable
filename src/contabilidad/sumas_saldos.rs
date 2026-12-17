@@ -1,5 +1,6 @@
 use super::balance_comprobacion::{self, Filters};
-use crate::vouchers::{cents, column, deleted, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::{column, deleted};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,

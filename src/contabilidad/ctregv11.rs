@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, ctregv12},
-    vouchers::{self, cents, column, money},
+    vouchers::{self, column},
 };
 use std::{
     collections::{HashMap, HashSet},

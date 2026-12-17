@@ -1,5 +1,5 @@
 use super::ctfoes02::{self, ConsolidationMode};
-use crate::vouchers::money;
+use crate::contabilidad::importes::money;
 use std::{
     error::Error,
     io::{Cursor, Write},

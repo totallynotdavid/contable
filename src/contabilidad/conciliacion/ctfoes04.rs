@@ -1,5 +1,5 @@
 use super::ctfoes02::{self, ConsolidationMode};
-use crate::vouchers::{cents, money};
+use crate::contabilidad::importes::{cents, money};
 use std::{error::Error, io::Write, path::Path};
 
 const HEADERS: [&str; 12] = [

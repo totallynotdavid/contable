@@ -2,8 +2,9 @@ use super::carga_inicial;
 use crate::contabilidad::{
     comprobantes,
     conciliacion::{consultas, proceso},
+    importes::cents,
 };
-use crate::vouchers::{cents, column};
+use crate::vouchers::column;
 use std::{error::Error, io::Write, path::Path};
 
 fn validar_rangos(

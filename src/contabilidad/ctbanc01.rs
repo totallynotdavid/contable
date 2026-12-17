@@ -1,10 +1,11 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{
         comprobantes,
         cuentas_bancos::{self, BankAccountDetails},
         plan_de_cuentas,
     },
-    vouchers::{self, cents, column, money},
+    vouchers::{self, column},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 

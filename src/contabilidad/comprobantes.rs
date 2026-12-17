@@ -1,7 +1,10 @@
 use crate::{
-    contabilidad::{periodos, plan_de_cuentas},
+    contabilidad::{
+        importes::{cents, money},
+        periodos, plan_de_cuentas,
+    },
     movements,
-    vouchers::{self, cents, column, money},
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},

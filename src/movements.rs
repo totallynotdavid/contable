@@ -1,4 +1,7 @@
-use crate::vouchers::{self, cents, column, deleted, money};
+use crate::{
+    contabilidad::importes::{cents, money},
+    vouchers::{self, column, deleted},
+};
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 pub fn summarize(details: &Path, accounts: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {

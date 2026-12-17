@@ -2,8 +2,8 @@ use super::comprobantes::carga_csv::{
     self, CTMOVI32_METADATA_HEADERS, CTMOVI54_DETAIL_METADATA_HEADERS, Numbering, Outputs, Sources,
 };
 use crate::{
+    contabilidad::importes::cents,
     contabilidad::{anexos, tipo_cambio},
-    vouchers::cents,
 };
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
 use std::{error::Error, fs, io::Write, path::Path};

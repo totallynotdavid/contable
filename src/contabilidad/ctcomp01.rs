@@ -1,7 +1,8 @@
+use crate::contabilidad::importes::{cents, money};
 use crate::contabilidad::{
     anexos, ctutil50, plan_de_cuentas, subdiarios, tipo_cambio, tipos_documento,
 };
-use crate::vouchers::{cents, column, deleted, money};
+use crate::vouchers::{column, deleted};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,

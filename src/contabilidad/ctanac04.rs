@@ -1,9 +1,9 @@
 use crate::{
+    contabilidad::importes::money,
     contabilidad::{
         anexos,
         ctdocu_saldos::{self, Balance},
     },
-    vouchers::money,
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 

@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctcpl533,
-    vouchers::{cents, money},
+    contabilidad::importes::{cents, money},
 };
 use std::{
     error::Error,

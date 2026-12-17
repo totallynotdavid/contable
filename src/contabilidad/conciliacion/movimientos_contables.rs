@@ -1,6 +1,10 @@
 use crate::{
-    contabilidad::{comprobantes, cuentas_bancos, plan_de_cuentas, tipos_documento},
-    vouchers::{self, cents, column, money},
+    contabilidad::{
+        comprobantes, cuentas_bancos,
+        importes::{cents, money},
+        plan_de_cuentas, tipos_documento,
+    },
+    vouchers::{self, column},
 };
 use std::{
     collections::HashMap,

@@ -1,9 +1,10 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{
         comprobantes::{conversion, valid_date},
         ctpres12, ctpres30, plan_de_cuentas, tipo_cambio,
     },
-    vouchers::{cents, column, deleted, journal_row_is_deleted, money},
+    vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},

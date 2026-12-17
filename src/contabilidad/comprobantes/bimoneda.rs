@@ -1,4 +1,7 @@
-use crate::vouchers::{cents, column, money};
+use crate::{
+    contabilidad::importes::{cents, money},
+    vouchers::column,
+};
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 #[derive(Clone)]

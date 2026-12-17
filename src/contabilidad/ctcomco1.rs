@@ -1,4 +1,5 @@
-use crate::vouchers::{cents, column, journal_row_is_deleted, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::{column, journal_row_is_deleted};
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, btree_map::Entry},

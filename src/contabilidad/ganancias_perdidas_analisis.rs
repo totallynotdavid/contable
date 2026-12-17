@@ -1,4 +1,4 @@
-use crate::{contabilidad::ganancias_perdidas::load_workpaper, vouchers::money};
+use crate::{contabilidad::ganancias_perdidas::load_workpaper, contabilidad::importes::money};
 use std::{error::Error, io::Write, path::Path};
 
 #[derive(Clone, Copy)]

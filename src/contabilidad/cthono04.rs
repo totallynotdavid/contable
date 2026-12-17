@@ -1,7 +1,8 @@
 pub use crate::contabilidad::honorarios_plame::generar;
 
 use super::{comprobantes, consolidacion, honorarios, plan_de_cuentas};
-use crate::vouchers::{cents, column, deleted};
+use crate::contabilidad::importes::cents;
+use crate::vouchers::{column, deleted};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,

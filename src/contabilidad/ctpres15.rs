@@ -1,9 +1,9 @@
 use crate::{
+    contabilidad::importes::money,
     contabilidad::{
         comprobantes::{conversion, valid_date},
         ctpres12, ctpres30, ganancias_perdidas, tipo_cambio,
     },
-    vouchers::money,
 };
 use std::{
     collections::{BTreeMap, HashMap},

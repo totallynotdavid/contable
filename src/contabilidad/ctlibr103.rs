@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{ctlibr101, ctlibr102, ctlibr1013},
-    vouchers::{cents, column, money},
+    vouchers::column,
 };
 use std::{collections::HashMap, error::Error, io::Write, path::Path};
 

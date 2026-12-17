@@ -1,5 +1,5 @@
+use crate::contabilidad::importes::{cents, money};
 use crate::contabilidad::{ctanac03, plan_de_cuentas};
-use crate::vouchers::{cents, money};
 use std::{error::Error, fs, io::Write, path::Path};
 
 #[derive(Clone, Copy)]

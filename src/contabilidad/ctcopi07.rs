@@ -3,7 +3,8 @@ use super::comprobantes::{
     conversion::{self, TipoConversion},
     unique_columns,
 };
-use crate::vouchers::{cents, column, journal_row_is_deleted, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::{column, journal_row_is_deleted};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     error::Error,
