@@ -8,6 +8,7 @@ mod ctcost;
 mod ctfoes;
 mod ctlibr;
 mod ctmovi02;
+mod ctmovi25;
 mod ctmovi40;
 mod ctmovi60;
 mod ctmovi60c;
@@ -7523,6 +7524,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if let Some(result) = ctmovi25::ejecutar(&args) {
+        result
     } else if let Some(result) = consolidacion::ejecutar(&args) {
         result
     } else if args.len() >= 5 && args[1] == "ctcopi07" && args[2] == "fuentes" {
@@ -9502,6 +9505,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTCUAFP1_USAGE}");
         eprintln!(
             "       contable cppagp01|tipo-pago-programa medios importar CTG.csv | importar PGP01|PGP02 PGP.csv | listar SETTINGS.csv [QUERY] | configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
+        );
+        eprintln!(
+            "       contable ctmovi25 reconstruir-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"

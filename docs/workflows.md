@@ -11176,6 +11176,29 @@ accounts. A header-only CSV renders an empty result. Invalid amounts, accounts,
 currencies, rates, or row widths stop compilation. The report is a review aid;
 it does not register an accounting voucher.
 
+## Rebuild monthly balance snapshots
+
+Rebuild native balance snapshots from an already consolidated journal without
+changing its inputs:
+
+```sh
+contable ctmovi25 reconstruir-saldos \
+  periods.csv states.csv journal.csv accounts.csv rates.csv 2025-12 \
+  rebuilt-balances - annexes.csv document-types.csv > rebuild.csv
+```
+
+The cutoff month must have a recorded consolidation. The command verifies
+consolidated history and finalized voucher hashes through that month, then
+writes `balances-YYYY-MM.csv` for each recorded month and `balances.csv` for
+the cutoff into a new output directory. `rebuild.csv` lists the snapshots and
+their parity status. The command does not modify its input files.
+
+Manual §12.9 p.535 describes initializing the legacy CBA0213, CCT0213,
+CCA0213, and CCM0213 files after corruption, then consolidating each month
+again. Contable stores its journal as the source of truth and rebuilds its
+derived balance snapshots from that journal. The legacy accumulator layouts
+and their exact rebuild behavior remain unported.
+
 Check the documented prerequisites for an opening entry:
 
 ```sh

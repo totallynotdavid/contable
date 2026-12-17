@@ -30,6 +30,35 @@ struct SaldoApertura {
     details: Vec<Option<String>>,
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn reconstruir_saldos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cutoff: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    consolidacion::reconstruir_saldos(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        cutoff,
+        output_dir,
+        cost_centers,
+        annexes,
+        document_types,
+        out,
+    )
+}
+
 pub fn validar(
     prior_periods: &Path,
     prior_states: &Path,
