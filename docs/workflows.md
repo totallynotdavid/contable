@@ -61,8 +61,10 @@ manual makes that reference mandatory for level 3.
 New voucher lines for level-2 or level-3 accounts require an annex code, and
 those accounts require an `annex_type` setting. A legacy chart with that
 setting missing remains importable, but the account cannot be used for a new
-voucher until configured. A reference annex remains optional; when supplied,
-it must match the account's `reference_annex_type` and annex catalog.
+voucher entry until configured. This entry check does not retroactively require
+the missing setting on existing journal rows. A reference annex remains
+optional; when supplied, it must match the account's `reference_annex_type` and
+annex catalog.
 
 Maintain the PLE goods/services default for each analytical account with
 CTPBIS01:
