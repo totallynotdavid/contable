@@ -87,7 +87,8 @@ pub(crate) fn finalizar_desde_datos(
             if !valid_date(&row[date]) {
                 return Err("invalid voucher status date".into());
             }
-            periodos::validar_abierto(periods, &row[date][..7])?;
+            let month = periodos::MesContable::parse(&row[date][..7])?;
+            periodos::validar_abierto_mes(periods, month)?;
             selected_date = Some(row[date].to_owned());
             fields[status] = EstadoComprobanteTipo::Finalizado.code().to_owned();
         }
@@ -237,7 +238,8 @@ pub fn reabrir(
             if !valid_date(&row[date]) {
                 return Err("invalid voucher status date".into());
             }
-            periodos::validar_abierto(periods, &row[date][..7])?;
+            let month = periodos::MesContable::parse(&row[date][..7])?;
+            periodos::validar_abierto_mes(periods, month)?;
             found = true;
             fields[status] = EstadoComprobanteTipo::Pendiente.code().to_owned();
             fields[hash].clear();

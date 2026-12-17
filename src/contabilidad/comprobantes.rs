@@ -506,7 +506,8 @@ pub(crate) fn preparar_eliminacion(
     }
     let (selected_index, selected_date, selected_status, selected_hash) =
         selected_state.ok_or("voucher status not found")?;
-    periodos::validar_abierto(periods, &selected_date[..7])?;
+    let selected_month = periodos::MesContable::parse(&selected_date[..7])?;
+    periodos::validar_abierto_mes(periods, selected_month)?;
 
     let journal_data = fs::read(journal)?;
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());

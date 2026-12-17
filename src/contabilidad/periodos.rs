@@ -148,12 +148,23 @@ impl Period {
 
 pub fn validar_abierto(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
+    validar_abierto_mes(path, month)
+}
+
+pub(crate) fn validar_abierto_mes(path: &Path, month: MesContable) -> Result<(), Box<dyn Error>> {
     let periods = leer(path)?;
     require_open(&periods, month)
 }
 
 pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
+    validar_consolidado_mes(path, month)
+}
+
+pub(crate) fn validar_consolidado_mes(
+    path: &Path,
+    month: MesContable,
+) -> Result<(), Box<dyn Error>> {
     let periods = leer(path)?;
     if ultimo_cierre(&periods).is_some_and(|closed_through| month <= closed_through)
         || periods
@@ -171,6 +182,13 @@ pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error
 
 pub fn validar_reapertura(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
+    validar_reapertura_mes(path, month)
+}
+
+pub(crate) fn validar_reapertura_mes(
+    path: &Path,
+    month: MesContable,
+) -> Result<(), Box<dyn Error>> {
     let periods = leer(path)?;
     let prior_month = month.previous().ok_or("cannot reopen before year 0001")?;
     let reopened_boundary = periods.get(&prior_month).is_some_and(|period| {
@@ -184,6 +202,13 @@ pub fn validar_reapertura(path: &Path, month: &str) -> Result<(), Box<dyn Error>
 
 pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
+    validar_definitivo_mes(path, month)
+}
+
+pub(crate) fn validar_definitivo_mes(
+    path: &Path,
+    month: MesContable,
+) -> Result<(), Box<dyn Error>> {
     let periods = leer(path)?;
     if periods
         .get(&month)
@@ -204,6 +229,14 @@ pub fn validar_snapshot(
     expected_sha256: &str,
 ) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
+    validar_snapshot_mes(path, month, expected_sha256)
+}
+
+pub(crate) fn validar_snapshot_mes(
+    path: &Path,
+    month: MesContable,
+    expected_sha256: &str,
+) -> Result<(), Box<dyn Error>> {
     let periods = leer(path)?;
     let period = periods
         .get(&month)

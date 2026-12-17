@@ -155,9 +155,8 @@ fn validar_precondiciones(
     prior_document_types: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
     let prior_month = period.prior_month.code();
-    let current_month = period.current_month.code();
     validar_cierre_orden(prior_journal, closing_rules, period.prior_month)?;
-    periodos::validar_definitivo(prior_periods, &prior_month)?;
+    periodos::validar_definitivo_mes(prior_periods, period.prior_month)?;
     consolidacion::verificar_meses_hasta(
         prior_periods,
         prior_states,
@@ -169,7 +168,7 @@ fn validar_precondiciones(
         prior_annexes,
         prior_document_types,
     )?;
-    periodos::validar_abierto(current_periods, &current_month)?;
+    periodos::validar_abierto_mes(current_periods, period.current_month)?;
     let prior = plan_de_cuentas::load_account_settings(&fs::read(prior_accounts)?)?;
     validar_saldos_de_cierre(prior_journal, &prior, period.prior_month)
 }

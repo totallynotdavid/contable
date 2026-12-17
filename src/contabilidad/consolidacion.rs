@@ -71,8 +71,7 @@ pub(crate) fn verificar_meses_hasta(
     }
 
     for row_month in months {
-        let month_code = row_month.code();
-        periodos::validar_consolidado(periods, &month_code)?;
+        periodos::validar_consolidado_mes(periods, row_month)?;
         verificar_con_referencias_mes(
             states,
             journal,
@@ -483,7 +482,8 @@ pub fn ejecutar_con_transferencias_distribucion(
         "definitivo" => EstadoPeriodo::Definitivo,
         _ => return Err("consolidation type must be previo or definitivo".into()),
     };
-    periodos::validar_abierto(periods, month)?;
+    let month_value = MesContable::parse(month)?;
+    periodos::validar_abierto_mes(periods, month_value)?;
     verificar_con_referencias(
         states,
         journal,
@@ -1012,7 +1012,7 @@ fn consolidar(
 ) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
     let month_code = month.code();
-    periodos::validar_abierto(periods, &month_code)?;
+    periodos::validar_abierto_mes(periods, month)?;
     verificar_con_referencias_mes(
         states,
         journal,

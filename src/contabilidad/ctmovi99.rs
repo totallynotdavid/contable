@@ -228,7 +228,7 @@ pub fn registrar_manual(
             annexes,
             document_types,
         )?;
-        periodos::validar_snapshot(periods, &month_code, &snapshot)?;
+        periodos::validar_snapshot_mes(periods, month, &snapshot)?;
     }
 
     comprobantes::registrar_cierre(
@@ -354,10 +354,10 @@ pub fn generar(
     validate_accounts(&rules, &accounts)?;
 
     if sequence == "017" {
-        periodos::validar_reapertura(periods, &month_code)?;
+        periodos::validar_reapertura_mes(periods, month)?;
         for month_number in 1..=11 {
             let prior_month = MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;
-            periodos::validar_consolidado(periods, &prior_month.code())?;
+            periodos::validar_consolidado_mes(periods, prior_month)?;
         }
         let november = MesContable::parse(&format!("{closing_year:04}-11"))?.code();
         consolidacion::verificar_meses_hasta(
@@ -388,7 +388,7 @@ pub fn generar(
         for month_number in 1..=12 {
             let selected_month =
                 MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;
-            periodos::validar_consolidado(periods, &selected_month.code())?;
+            periodos::validar_consolidado_mes(periods, selected_month)?;
         }
         consolidacion::verificar_meses_hasta(
             periods,
@@ -411,7 +411,7 @@ pub fn generar(
                 annexes,
                 document_types,
             )?;
-            periodos::validar_snapshot(periods, &month_code, &snapshot_sha256)?;
+            periodos::validar_snapshot_mes(periods, month, &snapshot_sha256)?;
         }
     }
 
@@ -742,7 +742,7 @@ pub fn verificar_saldos(
 ) -> Result<(), Box<dyn Error>> {
     let month = closing_month(month)?;
     let month_code = month.code();
-    periodos::validar_definitivo(periods, &month_code)?;
+    periodos::validar_definitivo_mes(periods, month)?;
 
     let mut balance_report = Vec::new();
     balance_comprobacion::emitir_monedas(
