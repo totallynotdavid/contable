@@ -106,6 +106,12 @@ document type, and document number key, and emit candidate CSV to standard
 output. SQL persistence, the legacy grid fields, ambiguous-key selection, and
 comparison with populated SQL results remain unverified.
 
+The SQL menu maps `CTREGU03` to the optional exchange-regularization print
+report. `ctregu03 emitir` uses the candidate CSV and CTREGU04 voucher drafts,
+applies the recovered account range and spacing/detail choices, and emits a
+CSV workpaper for Typst. SQL selection, exact printed layout, and populated
+legacy comparison remain unverified.
+
 The SQL menu maps `CTCUEN05` to FASB 52 adjustment-account maintenance. The
 `ctcuen05` route exposes the existing typed Table 58 configuration commands;
 the supplied VB6 form uses the identifier CTCUEP05 for the same title. It does

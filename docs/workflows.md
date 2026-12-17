@@ -10840,6 +10840,30 @@ zero or multiple rows. The native candidate schema does not preserve every
 field shown by the legacy grid, so this workflow does not claim exact screen
 parity.
 
+Print the generated regularization documents for an inclusive account range
+with the recovered CTREGU03 options:
+
+```sh
+contable ctregu03 emitir exchange-difference-candidates.csv \
+  exchange-difference-vouchers 2024-03 120000 129999 1 N \
+  > exchange-difference-report.csv
+typst compile --root / \
+  --input data=/data/exchange-difference-report.csv \
+  --input month=2024-03 --input line-spacing=1 --input detailed=N \
+  reports/ctregu03.typ /data/exchange-difference-report.pdf
+```
+
+Manual §5.14.2 p.180 describes this optional print step. The voucher directory
+is the output from `ctregu04 generar-asientos`. CTREGU03
+matches each selected candidate to its generated subjournal 55 source detail,
+checks the month-specific voucher number, and emits MN/US debit and credit
+totals. The inclusive account range, line spacing (`1` or `2`), and accounting
+detail option (`S` or `N`) come from `frmCTREGU03` in the recovered VB6 dump
+(`decompiled.vb:130578–131500`). Use the same month and candidate file used to
+create the voucher directory. The CSV and Typst report carry a partial-parity
+marker; SQL selection, legacy report layout, and a populated legacy comparison
+remain unverified.
+
 Render the first-stage candidate CSV for review with Typst:
 
 ```sh

@@ -1667,6 +1667,12 @@ the target chart. [ctregu01.rs](../src/contabilidad/ctregu01.rs) exposes the
 candidate generator under its recovered module name.
 [ctregu02.rs](../src/contabilidad/ctregu02.rs) owns the candidate consultation
 and deletion route over the native CSV workpaper.
+[ctregu03.rs](../src/contabilidad/ctregu03.rs) emits the optional print report
+from the candidates and CTREGU04's generated voucher files. It applies the
+recovered inclusive account range and line/detail options, matches generated
+source details to candidate dimensions, and reports MN/US debit-credit totals.
+Its [Typst template](../reports/ctregu03.typ) labels parity as partial while
+SQL selection, exact layout, and populated legacy comparison remain open.
 [asientos-diferencia-cambio.typ](../reports/asientos-diferencia-cambio.typ)
 renders those candidates as a review report; it does not print a generated
 voucher or claim parity with the legacy print action.
