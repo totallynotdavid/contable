@@ -27,6 +27,8 @@ The [ctmovi_postings.rs](../src/cli/ctmovi_postings.rs) adapter parses the
 legacy-named purchase and sales voucher generators for CTMOVI07, CTMOVI09,
 CTMOVI12, CTMOVI31, CTMOVI36, CTMOVI38, CTMOVI43/45, and CTMOVF09. Their
 accounting rules remain in the corresponding `contabilidad` modules.
+The [ctarea.rs](../src/cli/ctarea.rs) adapter parses CTAREA01–08 report
+arguments, including their optional area-group, chart, and cost-center inputs.
 The [ctcost.rs](../src/cli/ctcost.rs) adapter parses CTCOST30–35 report
 arguments and passes them to the matching accounting workflows.
 The [ctmovi02.rs](../src/cli/ctmovi02.rs) adapter parses the voucher-status,
