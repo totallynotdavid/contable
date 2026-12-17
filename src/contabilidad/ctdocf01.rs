@@ -8,6 +8,7 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
+use time::OffsetDateTime;
 
 const HEADERS: [&str; 5] = ["CTIPDOR", "CNOMDOR", "CCODSNT", "CUSUCRE", "DFECCRE"];
 
@@ -134,6 +135,7 @@ pub fn agregar(
     code: &str,
     name: &str,
     sunat_code: &str,
+    audit_user: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let code = code.trim();
@@ -144,6 +146,13 @@ pub fn agregar(
         sunat_code.trim()
     };
     validate_entry(code, name, sunat_code)?;
+    let created_by = audit_user.unwrap_or_default().trim();
+    if created_by.chars().count() > 5 {
+        return Err("audit user must contain at most 5 characters".into());
+    }
+    if audit_user.is_some() && created_by.is_empty() {
+        return Err("audit user cannot be empty".into());
+    }
     let mut catalog = parse(&fs::read(path)?)?;
     if catalog.contains_key(code) {
         return Err(format!("CTIPDOR {code} already exists").into());
@@ -153,8 +162,20 @@ pub fn agregar(
         ReferenceDocumentType {
             name: name.to_owned(),
             sunat_code: sunat_code.to_owned(),
-            created_by: String::new(),
-            created_date: String::new(),
+            created_by: created_by.to_owned(),
+            created_date: if audit_user.is_some() {
+                let date = OffsetDateTime::now_local()
+                    .unwrap_or_else(|_| OffsetDateTime::now_utc())
+                    .date();
+                format!(
+                    "{:04}{:02}{:02}",
+                    date.year(),
+                    u8::from(date.month()),
+                    date.day()
+                )
+            } else {
+                String::new()
+            },
         },
     );
     let mut updated_catalog = Vec::new();
