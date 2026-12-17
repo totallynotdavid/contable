@@ -23,6 +23,54 @@ struct Period {
     snapshot_sha256: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct MesContable {
+    year: u16,
+    month: u8,
+}
+
+impl MesContable {
+    fn parse(value: &str) -> Result<Self, Box<dyn Error>> {
+        let bytes = value.as_bytes();
+        if bytes.len() != 7
+            || bytes[4] != b'-'
+            || !bytes
+                .iter()
+                .enumerate()
+                .all(|(index, byte)| index == 4 || byte.is_ascii_digit())
+        {
+            return Err("month must be YYYY-MM".into());
+        }
+        let year = value[..4].parse::<u16>()?;
+        let month = value[5..7].parse::<u8>()?;
+        if year == 0 || !(1..=12).contains(&month) {
+            return Err("month must be YYYY-MM".into());
+        }
+        Ok(Self { year, month })
+    }
+
+    fn code(self) -> String {
+        format!("{:04}-{:02}", self.year, self.month)
+    }
+
+    fn previous(self) -> Option<Self> {
+        if self.month == 1 {
+            if self.year == 1 {
+                return None;
+            }
+            Some(Self {
+                year: self.year - 1,
+                month: 12,
+            })
+        } else {
+            Some(Self {
+                year: self.year,
+                month: self.month - 1,
+            })
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EstadoPeriodo {
     Previo,
@@ -87,47 +135,55 @@ impl Period {
 }
 
 pub fn validar_abierto(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let periods = leer(path)?;
     require_open(&periods, month)
 }
 
 pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let periods = leer(path)?;
     if ultimo_cierre(&periods).is_some_and(|closed_through| month <= closed_through)
         || periods
-            .get(month)
+            .get(&month)
             .is_some_and(|period| period.status == EstadoPeriodo::Previo)
     {
         return Ok(());
     }
-    Err(format!("accounting month {month} has not been consolidated").into())
+    Err(format!(
+        "accounting month {} has not been consolidated",
+        month.code()
+    )
+    .into())
 }
 
 pub fn validar_reapertura(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let periods = leer(path)?;
-    let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
+    let prior_month = month.previous().ok_or("cannot reopen before year 0001")?;
     let reopened_boundary = periods.get(&prior_month).is_some_and(|period| {
         period.status == EstadoPeriodo::Definitivo && period.reported_kind() == "REAPERTURA"
     });
-    if ultimo_cierre(&periods) == Some(prior_month.as_str()) && reopened_boundary {
+    if ultimo_cierre(&periods) == Some(prior_month) && reopened_boundary {
         return Ok(());
     }
-    Err(format!("accounting month {month} has not been reopened").into())
+    Err(format!("accounting month {} has not been reopened", month.code()).into())
 }
 
 pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let periods = leer(path)?;
     if periods
-        .get(month)
+        .get(&month)
         .is_some_and(|period| period.status == EstadoPeriodo::Definitivo)
     {
         return Ok(());
     }
-    Err(format!("accounting month {month} is not definitively consolidated").into())
+    Err(format!(
+        "accounting month {} is not definitively consolidated",
+        month.code()
+    )
+    .into())
 }
 
 pub fn validar_snapshot(
@@ -135,15 +191,21 @@ pub fn validar_snapshot(
     month: &str,
     expected_sha256: &str,
 ) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let periods = leer(path)?;
     let period = periods
-        .get(month)
+        .get(&month)
         .filter(|period| period.status == EstadoPeriodo::Previo)
-        .ok_or_else(|| format!("accounting month {month} has no preview consolidation"))?;
+        .ok_or_else(|| {
+            format!(
+                "accounting month {} has no preview consolidation",
+                month.code()
+            )
+        })?;
     if period.snapshot_sha256 != expected_sha256 {
         return Err(format!(
-            "accounting month {month} preview consolidation is missing or stale; run a new preview consolidation after the latest closing voucher"
+            "accounting month {} preview consolidation is missing or stale; run a new preview consolidation after the latest closing voucher",
+            month.code()
         )
         .into());
     }
@@ -155,38 +217,40 @@ pub fn ultimo_procesado(path: &Path) -> Result<String, Box<dyn Error>> {
     periods
         .keys()
         .next_back()
-        .cloned()
+        .copied()
+        .map(MesContable::code)
         .ok_or_else(|| "no accounting month has been consolidated".into())
 }
 
 pub fn ultimo_definitivo(path: &Path) -> Result<String, Box<dyn Error>> {
     let periods = leer(path)?;
     ultimo_cierre(&periods)
-        .map(str::to_owned)
+        .map(MesContable::code)
         .ok_or_else(|| "no accounting month has been definitively consolidated".into())
 }
 
 pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let periods = leer(path)?;
     let latest_closed = periods
         .iter()
         .filter(|(_, period)| period.status == EstadoPeriodo::Definitivo)
         .next_back();
     let record = if let Some((closed_through, period)) = latest_closed
-        && month <= closed_through.as_str()
+        && month <= *closed_through
     {
         Some(period)
     } else {
         periods
-            .get(month)
+            .get(&month)
             .filter(|period| period.status == EstadoPeriodo::Previo)
     };
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(AUDIT_HEADERS)?;
+    let month_code = month.code();
     if let Some(record) = record {
         writer.write_record([
-            month,
+            month_code.as_str(),
             record.status.code(),
             record.date.as_str(),
             record.time.as_str(),
@@ -194,17 +258,20 @@ pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dy
             record.reported_kind(),
         ])?;
     } else {
-        writer.write_record([month, "", "", "", "", ""])?;
+        writer.write_record([month_code.as_str(), "", "", "", "", ""])?;
     }
     writer.flush()?;
     Ok(())
 }
 
-fn require_open(periods: &BTreeMap<String, Period>, month: &str) -> Result<(), Box<dyn Error>> {
+fn require_open(
+    periods: &BTreeMap<MesContable, Period>,
+    month: MesContable,
+) -> Result<(), Box<dyn Error>> {
     if let Some(closed_through) = ultimo_cierre(periods)
         && month <= closed_through
     {
-        return Err(format!("accounting month {month} is closed").into());
+        return Err(format!("accounting month {} is closed", month.code()).into());
     }
     Ok(())
 }
@@ -227,29 +294,26 @@ pub(crate) fn registrar_estado(
     snapshot_sha256: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     validar_snapshot_hash(snapshot_sha256)?;
     let mut periods = leer(path)?;
     require_open(&periods, month)?;
     if status == EstadoPeriodo::Definitivo {
-        periods.retain(|period, _| period.as_str() > month);
+        periods.retain(|period, _| *period > month);
     }
     let kind = status.default_kind();
-    periods.insert(
-        month.to_owned(),
-        Period::recorded(status, kind, snapshot_sha256)?,
-    );
+    periods.insert(month, Period::recorded(status, kind, snapshot_sha256)?);
     escribir(&periods, out)
 }
 
 pub fn reabrir(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn Error>> {
-    validar_mes(month)?;
+    let month = MesContable::parse(month)?;
     let mut periods = leer(path)?;
     let closed_through = ultimo_cierre(&periods).ok_or("no month is closed")?;
     if month > closed_through {
-        return Err(format!("accounting month {month} is not closed").into());
+        return Err(format!("accounting month {} is not closed", month.code()).into());
     }
-    let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
+    let prior_month = month.previous().ok_or("cannot reopen before year 0001")?;
     periods.clear();
     periods.insert(
         prior_month,
@@ -258,7 +322,7 @@ pub fn reabrir(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn 
     escribir(&periods, out)
 }
 
-fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
+fn leer(path: &Path) -> Result<BTreeMap<MesContable, Period>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let has_snapshot = headers.iter().eq(HEADERS);
@@ -274,10 +338,10 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
     let mut periods = BTreeMap::new();
     for row in reader.records() {
         let row = row?;
-        let month = row[month_column].to_owned();
+        let month_code = row[month_column].to_owned();
+        let month = MesContable::parse(&month_code)?;
         let status = EstadoPeriodo::parse(&row[status_column])
-            .map_err(|_| format!("invalid consolidation status for {month}"))?;
-        validar_mes(&month)?;
+            .map_err(|_| format!("invalid consolidation status for {month_code}"))?;
         let period = if has_audit {
             let period = Period {
                 status,
@@ -291,7 +355,7 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
                     String::new()
                 },
             };
-            validate_audit(&month, &period)?;
+            validate_audit(&month_code, &period)?;
             if has_snapshot {
                 validar_snapshot_hash(&period.snapshot_sha256)?;
             }
@@ -306,8 +370,8 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
                 snapshot_sha256: String::new(),
             }
         };
-        if periods.insert(month.clone(), period).is_some() {
-            return Err(format!("duplicate consolidation month {month}").into());
+        if periods.insert(month, period).is_some() {
+            return Err(format!("duplicate consolidation month {month_code}").into());
         }
     }
     if periods
@@ -320,7 +384,7 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
     }
     if ultimo_cierre(&periods).is_some_and(|closed_through| {
         periods.iter().any(|(month, period)| {
-            period.status == EstadoPeriodo::Previo && month.as_str() <= closed_through
+            period.status == EstadoPeriodo::Previo && *month <= closed_through
         })
     }) {
         return Err("preview month must be later than the definitive month".into());
@@ -367,12 +431,16 @@ fn validar_snapshot_hash(value: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), Box<dyn Error>> {
+fn escribir(
+    periods: &BTreeMap<MesContable, Period>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(HEADERS)?;
     for (month, period) in periods {
+        let month_code = month.code();
         writer.write_record([
-            month.as_str(),
+            month_code.as_str(),
             period.status.code(),
             period.date.as_str(),
             period.time.as_str(),
@@ -385,43 +453,14 @@ fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), B
     Ok(())
 }
 
-fn ultimo_cierre(periods: &BTreeMap<String, Period>) -> Option<&str> {
+fn ultimo_cierre(periods: &BTreeMap<MesContable, Period>) -> Option<MesContable> {
     periods
         .iter()
         .filter(|(_, period)| period.status == EstadoPeriodo::Definitivo)
-        .map(|(month, _)| month.as_str())
+        .map(|(month, _)| *month)
         .max()
 }
 
-fn validar_mes(month: &str) -> Result<(), Box<dyn Error>> {
-    let bytes = month.as_bytes();
-    if bytes.len() != 7
-        || bytes[4] != b'-'
-        || !bytes
-            .iter()
-            .enumerate()
-            .all(|(i, byte)| i == 4 || byte.is_ascii_digit())
-    {
-        return Err("month must be YYYY-MM".into());
-    }
-    let year = month[..4].parse::<u16>()?;
-    let number = month[5..7].parse::<u8>()?;
-    if year == 0 || !(1..=12).contains(&number) {
-        return Err("month must be YYYY-MM".into());
-    }
-    Ok(())
-}
-
 pub fn mes_anterior(month: &str) -> Result<Option<String>, Box<dyn Error>> {
-    validar_mes(month)?;
-    let year = month[..4].parse::<u16>()?;
-    let number = month[5..7].parse::<u8>()?;
-    if number == 1 {
-        if year == 1 {
-            return Ok(None);
-        }
-        let year = year - 1;
-        return Ok(Some(format!("{year:04}-12")));
-    }
-    Ok(Some(format!("{year:04}-{:02}", number - 1)))
+    Ok(MesContable::parse(month)?.previous().map(MesContable::code))
 }
