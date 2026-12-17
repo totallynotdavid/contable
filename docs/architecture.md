@@ -10,7 +10,8 @@ passes its inputs to the CTMOVI40 workflow. The binary in
 returns its status. The [raw.rs](../src/raw.rs) module owns DBF
 field-descriptor parsing used by DBF export and the legacy PLANILLA importer.
 The [balances.rs](../src/cli/balances.rs) adapter owns argument parsing for the
-trial balance, balance sheet, and sums-and-balances reports.
+trial balance, balance sheet, sums-and-balances, and detailed account balance
+reports.
 The [ganancias_perdidas.rs](../src/cli/ganancias_perdidas.rs) adapter owns
 argument parsing for CTGYP, CTLIST, and profit-and-loss commands.
 
