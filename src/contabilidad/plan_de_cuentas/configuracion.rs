@@ -1,0 +1,463 @@
+use crate::vouchers::{column, deleted};
+use std::{
+    collections::{BTreeSet, HashMap, HashSet},
+    error::Error,
+    path::Path,
+};
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct AccountSettings {
+    pub(crate) kind: String,
+    pub(crate) status: String,
+    pub(crate) requires_cost_center: bool,
+    pub(crate) registration_mode: String,
+    pub(crate) debit_destination: String,
+    pub(crate) credit_destination: String,
+    pub(crate) balance_level: String,
+    pub(crate) annex_type: String,
+    pub(crate) reference_annex_type: String,
+    pub(crate) requires_document_reference: String,
+    pub(crate) requires_due_date: String,
+    pub(crate) requires_document_reference_2: String,
+    pub(crate) reference_currency: String,
+    pub(crate) bank_reconciliation: String,
+    pub(crate) requires_area: String,
+    pub(crate) inflation_adjustment: String,
+    pub(crate) requires_payment_method: String,
+    pub(crate) tax_rate_type: String,
+}
+
+pub(crate) struct ChartAccountLabel {
+    pub(crate) name: String,
+    pub(crate) reference_currency: String,
+}
+
+pub(super) fn valid_account_code(account: &str) -> bool {
+    !account.is_empty() && account.len() <= 8 && account.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+pub(crate) fn load_active_account_names(
+    data: &[u8],
+) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut names = HashMap::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        if let Some(column) = deleted_column
+            && deleted(&row[column])?
+        {
+            continue;
+        }
+        let account = row[code].trim();
+        let account_name = row[name].trim();
+        if account.is_empty() || account_name.is_empty() {
+            return Err(format!("account row {row_number} has no code or name").into());
+        }
+        if names
+            .insert(account.to_owned(), account_name.to_owned())
+            .is_some()
+        {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+    Ok(names)
+}
+
+pub(crate) fn cost_center_enabled(value: &str, account: &str) -> Result<bool, Box<dyn Error>> {
+    match value.trim() {
+        "" | "false" | "N" => Ok(false),
+        "true" | "S" => Ok(true),
+        _ => Err(format!("invalid cost center setting for account {account}").into()),
+    }
+}
+
+pub(crate) fn load_area_account_codes(
+    accounts: &[u8],
+) -> Result<Option<HashSet<String>>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(accounts);
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    let code = column(&headers, "code")?;
+    let Some(requires_area) = headers.iter().position(|header| header == "requires_area") else {
+        return Ok(None);
+    };
+    let mut seen = HashSet::new();
+    let mut selected = HashSet::new();
+    for (index, record) in reader.records().enumerate() {
+        let row = record?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        let account = row[code].to_owned();
+        if account.is_empty() {
+            return Err(format!("row {row_number}: account code is required").into());
+        }
+        if !seen.insert(account.clone()) {
+            return Err(format!("row {row_number}: duplicate account {account}").into());
+        }
+        match row[requires_area].trim() {
+            "S" => {
+                selected.insert(account);
+            }
+            "" | "N" => {}
+            _ => {
+                return Err(format!(
+                    "row {row_number}: invalid area setting for account {account}"
+                )
+                .into());
+            }
+        }
+    }
+    Ok(Some(selected))
+}
+
+impl AccountSettings {
+    pub(super) fn has_chart_controls(&self) -> bool {
+        !self.balance_level.is_empty()
+            || !self.annex_type.is_empty()
+            || !self.reference_annex_type.is_empty()
+            || self.requires_document_reference == "S"
+            || self.requires_due_date == "S"
+            || self.requires_document_reference_2 == "S"
+            || !self.reference_currency.is_empty()
+            || self.bank_reconciliation == "S"
+            || self.requires_area == "S"
+            || self.inflation_adjustment == "S"
+            || self.requires_payment_method == "S"
+            || !self.tax_rate_type.is_empty()
+    }
+}
+
+pub(crate) fn load_account_settings(
+    accounts: &[u8],
+) -> Result<HashMap<String, AccountSettings>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(accounts);
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let kind = column(&headers, "type")?;
+    let requires_cost_center = headers
+        .iter()
+        .position(|name| name == "requires_cost_center");
+    let registration_mode = headers.iter().position(|name| name == "registration_mode");
+    let debit_destination = headers.iter().position(|name| name == "debit_destination");
+    let credit_destination = headers.iter().position(|name| name == "credit_destination");
+    let balance_level = headers.iter().position(|name| name == "balance_level");
+    let annex_type = headers.iter().position(|name| name == "annex_type");
+    let reference_annex_type = headers
+        .iter()
+        .position(|name| name == "reference_annex_type");
+    let requires_document_reference = headers
+        .iter()
+        .position(|name| name == "requires_document_reference");
+    let requires_due_date = headers.iter().position(|name| name == "requires_due_date");
+    let requires_document_reference_2 = headers
+        .iter()
+        .position(|name| name == "requires_document_reference_2");
+    let reference_currency = headers.iter().position(|name| name == "reference_currency");
+    let status = headers.iter().position(|name| name == "status");
+    let bank_reconciliation = headers
+        .iter()
+        .position(|name| name == "bank_reconciliation");
+    let requires_area = headers.iter().position(|name| name == "requires_area");
+    let inflation_adjustment = headers
+        .iter()
+        .position(|name| name == "inflation_adjustment");
+    let requires_payment_method = headers
+        .iter()
+        .position(|name| name == "requires_payment_method");
+    let tax_rate_type = headers.iter().position(|name| name == "tax_rate_type");
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+
+    let mut accounts_by_code = HashMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let account = row[code].to_owned();
+        if account.is_empty() || row[name].is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !valid_account_code(&account) {
+            return Err(format!(
+                "row {}: account code must contain one to eight digits",
+                index + 2
+            )
+            .into());
+        }
+        let account_type = row[kind].to_owned();
+        if !matches!(
+            account_type.as_str(),
+            "A" | "P" | "G" | "V" | "O" | "M" | "X"
+        ) {
+            return Err(format!("invalid account type for {account}").into());
+        }
+        let balance_level = balance_level
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(balance_level.as_str(), "" | "1" | "2" | "3") {
+            return Err(format!("invalid balance level for account {account}").into());
+        }
+        let annex_type = annex_type
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        let reference_annex_type = reference_annex_type
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        for (label, value) in [
+            ("annex type", annex_type.as_str()),
+            ("reference annex type", reference_annex_type.as_str()),
+        ] {
+            if !value.is_empty()
+                && (value.len() != 1 || !value.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+            {
+                return Err(format!("invalid {label} for account {account}").into());
+            }
+        }
+        let requires_document_reference = requires_document_reference
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        let requires_due_date = requires_due_date
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        let requires_document_reference_2 = requires_document_reference_2
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        for (label, value) in [
+            ("document reference", requires_document_reference.as_str()),
+            ("due date", requires_due_date.as_str()),
+            (
+                "second document reference",
+                requires_document_reference_2.as_str(),
+            ),
+        ] {
+            if !matches!(value, "" | "S" | "N") {
+                return Err(format!("invalid {label} setting for account {account}").into());
+            }
+        }
+        let reference_currency = reference_currency
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(reference_currency.as_str(), "" | "MN" | "US") {
+            return Err(format!("invalid reference currency for account {account}").into());
+        }
+        let account_status = status.map(|index| row[index].as_ref()).unwrap_or("V");
+        if !matches!(account_status, "" | "A" | "V") {
+            return Err(format!("invalid account status for {account}").into());
+        }
+        let bank_reconciliation = bank_reconciliation
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(bank_reconciliation.as_str(), "" | "S" | "N") {
+            return Err(
+                format!("invalid bank reconciliation setting for account {account}").into(),
+            );
+        }
+        let requires_area = requires_area
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(requires_area.as_str(), "" | "S" | "N") {
+            return Err(format!("invalid area setting for account {account}").into());
+        }
+        let inflation_adjustment = inflation_adjustment
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(inflation_adjustment.as_str(), "" | "S" | "N") {
+            return Err(
+                format!("invalid inflation adjustment setting for account {account}").into(),
+            );
+        }
+        let requires_payment_method = requires_payment_method
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(requires_payment_method.as_str(), "" | "S" | "N") {
+            return Err(format!("invalid payment method setting for account {account}").into());
+        }
+        let tax_rate_type = tax_rate_type
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !matches!(tax_rate_type.as_str(), "" | "1" | "2") {
+            return Err(format!("invalid tax rate type for account {account}").into());
+        }
+        if (tax_rate_type == "1" && !account.starts_with("422"))
+            || (tax_rate_type == "2" && !account.starts_with("401"))
+        {
+            return Err(format!("tax rate type is not valid for account {account}").into());
+        }
+        let settings = AccountSettings {
+            kind: account_type,
+            status: account_status.to_owned(),
+            requires_cost_center: match requires_cost_center.map(|i| &row[i]).unwrap_or("") {
+                "" | "false" => false,
+                "true" => true,
+                _ => {
+                    return Err(format!("invalid cost center setting for account {account}").into());
+                }
+            },
+            registration_mode: match registration_mode.map(|i| &row[i]).unwrap_or("") {
+                "" | "M" => "M".to_owned(),
+                "A" => "A".to_owned(),
+                _ => return Err(format!("invalid registration mode for account {account}").into()),
+            },
+            debit_destination: debit_destination
+                .map(|i| row[i].to_owned())
+                .unwrap_or_default(),
+            credit_destination: credit_destination
+                .map(|i| row[i].to_owned())
+                .unwrap_or_default(),
+            balance_level,
+            annex_type,
+            reference_annex_type,
+            requires_document_reference,
+            requires_due_date,
+            requires_document_reference_2,
+            reference_currency,
+            bank_reconciliation,
+            requires_area,
+            inflation_adjustment,
+            requires_payment_method,
+            tax_rate_type,
+        };
+        if accounts_by_code.insert(account.clone(), settings).is_some() {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+
+    for (account, settings) in &accounts_by_code {
+        if settings.kind == "X"
+            && (settings.requires_cost_center
+                || settings.registration_mode == "A"
+                || !settings.debit_destination.is_empty()
+                || !settings.credit_destination.is_empty()
+                || settings.has_chart_controls())
+        {
+            return Err(format!("title account {account} cannot have posting settings").into());
+        }
+        for destination in [&settings.debit_destination, &settings.credit_destination] {
+            if destination.is_empty() {
+                continue;
+            }
+            if destination == account {
+                return Err(format!("account {account} cannot be its own destination").into());
+            }
+            let target = accounts_by_code.get(destination).ok_or_else(|| {
+                format!("account {account} has unknown destination {destination}")
+            })?;
+            if target.kind == "X" {
+                return Err(
+                    format!("account {account} has title destination {destination}").into(),
+                );
+            }
+        }
+    }
+    Ok(accounts_by_code)
+}
+
+pub(crate) fn fixed_destinations_for_annex_type(
+    accounts: &[u8],
+    annex_type: &str,
+) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let headers = csv::Reader::from_reader(accounts).headers()?.clone();
+    for required in ["annex_type", "debit_destination", "credit_destination"] {
+        if !headers.iter().any(|header| header == required) {
+            return Err(format!("account CSV needs {required} for CTANAC05").into());
+        }
+    }
+
+    let settings = load_account_settings(accounts)?;
+    let mut destinations = BTreeSet::new();
+    for (source, source_settings) in &settings {
+        if source_settings.annex_type != annex_type {
+            continue;
+        }
+        for destination in [
+            &source_settings.debit_destination,
+            &source_settings.credit_destination,
+        ] {
+            if destination.is_empty() {
+                continue;
+            }
+            let target = settings
+                .get(destination)
+                .ok_or_else(|| format!("account {source} has unknown destination {destination}"))?;
+            if target.annex_type != annex_type {
+                return Err(format!(
+                    "account {source} destination {destination} must use annex type {annex_type}"
+                )
+                .into());
+            }
+            destinations.insert(destination.clone());
+        }
+    }
+    Ok(destinations)
+}
+
+pub(crate) fn load_catalog(
+    path: &Path,
+) -> Result<HashMap<String, ChartAccountLabel>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("account CSV has empty or duplicate columns".into());
+    }
+    let code = column(&headers, "code")?;
+    let name = column(&headers, "name")?;
+    let reference_currency = headers
+        .iter()
+        .position(|header| header == "reference_currency");
+    let mut accounts = HashMap::new();
+    for row in reader.records() {
+        let row = row?;
+        let account = row[code].to_owned();
+        let account_name = row[name].to_owned();
+        let currency = reference_currency
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if account.is_empty() || account_name.trim().is_empty() {
+            return Err("account code and name are required".into());
+        }
+        if !matches!(currency.as_str(), "" | "MN" | "US") {
+            return Err(format!("invalid reference currency for account {account}").into());
+        }
+        if accounts
+            .insert(
+                account.clone(),
+                ChartAccountLabel {
+                    name: account_name,
+                    reference_currency: currency,
+                },
+            )
+            .is_some()
+        {
+            return Err(format!("duplicate account {account}").into());
+        }
+    }
+    Ok(accounts)
+}
