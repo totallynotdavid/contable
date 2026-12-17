@@ -1,6 +1,9 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{consolidacion, lado_asiento::LadoAsiento, periodos, plan_de_cuentas},
+    contabilidad::{
+        consolidacion, lado_asiento::LadoAsiento, periodos, plan_de_cuentas,
+        saldos::TotalesDebeHaber,
+    },
     vouchers::{column, deleted},
 };
 use std::{
@@ -11,11 +14,7 @@ use std::{
     path::Path,
 };
 
-#[derive(Default)]
-struct Totals {
-    debit: i128,
-    credit: i128,
-}
+type Totals = TotalesDebeHaber;
 
 #[derive(Default)]
 struct AccountCurrencyTotals {
@@ -32,11 +31,7 @@ pub struct Filters<'a> {
     pub currency: Option<&'a str>,
 }
 
-#[derive(Default)]
-struct GroupTotals {
-    debit: i128,
-    credit: i128,
-}
+type GroupTotals = TotalesDebeHaber;
 
 pub fn emitir(
     periods: &Path,
@@ -170,13 +165,8 @@ fn emitir_monedas_detalle(
             "US" => &mut account_totals.us,
             value => return Err(format!("unsupported balance currency {value}").into()),
         };
-        currency_totals.debit = currency_totals
-            .debit
-            .checked_add(cents(&row[debit])?)
-            .ok_or("balance total overflow")?;
-        currency_totals.credit = currency_totals
-            .credit
-            .checked_add(cents(&row[credit])?)
+        currency_totals
+            .add_amounts(cents(&row[debit])?, cents(&row[credit])?)
             .ok_or("balance total overflow")?;
     }
 
@@ -199,40 +189,28 @@ fn emitir_monedas_detalle(
     }
     writer.write_record(output_headers)?;
     for (account, totals) in totals {
-        let mn_net = totals
+        let mn_balance = totals
             .mn
-            .debit
-            .checked_sub(totals.mn.credit)
+            .side_balances()
             .ok_or("balance difference overflow")?;
-        let mn_debit_balance = mn_net.max(0);
-        let mn_credit_balance = if mn_net < 0 {
-            mn_net.checked_neg().ok_or("balance difference overflow")?
-        } else {
-            0
-        };
-        let us_net = totals
+        let us_balance = totals
             .us
-            .debit
-            .checked_sub(totals.us.credit)
+            .side_balances()
             .ok_or("balance difference overflow")?;
-        let us_debit_balance = us_net.max(0);
-        let us_credit_balance = if us_net < 0 {
-            us_net.checked_neg().ok_or("balance difference overflow")?
-        } else {
-            0
-        };
+        let mn_net = totals.mn.net().ok_or("balance difference overflow")?;
+        let us_net = totals.us.net().ok_or("balance difference overflow")?;
         let mut output = vec![
             account,
             totals.name,
             totals.kind,
             money(totals.mn.debit),
             money(totals.mn.credit),
-            money(mn_debit_balance),
-            money(mn_credit_balance),
+            money(mn_balance.debit),
+            money(mn_balance.credit),
             money(totals.us.debit),
             money(totals.us.credit),
-            money(us_debit_balance),
-            money(us_credit_balance),
+            money(us_balance.debit),
+            money(us_balance.credit),
         ];
         if include_exchange_rate {
             output.push(exchange_rate_from_balances(mn_net, us_net)?);
@@ -355,13 +333,8 @@ pub fn emitir_por_nivel(
             format!("account {code} is shorter than the {digits}-digit balance level")
         })?;
         let group = groups.entry(title.to_owned()).or_default();
-        group.debit = group
-            .debit
-            .checked_add(cents(&row[debit])?)
-            .ok_or("balance total overflow")?;
-        group.credit = group
-            .credit
-            .checked_add(cents(&row[credit])?)
+        group
+            .add_amounts(cents(&row[debit])?, cents(&row[credit])?)
             .ok_or("balance total overflow")?;
         if &row[row_currency] != currency {
             return Err("balance currency filter returned an unexpected currency".into());
@@ -389,16 +362,9 @@ pub fn emitir_por_nivel(
         let name = names
             .get(&code)
             .ok_or_else(|| format!("balance level requires title account {code}"))?;
-        let net = totals
-            .debit
-            .checked_sub(totals.credit)
+        let balances = totals
+            .side_balances()
             .ok_or("balance difference overflow")?;
-        let debit_balance = net.max(0);
-        let credit_balance = if net < 0 {
-            net.checked_neg().ok_or("balance difference overflow")?
-        } else {
-            0
-        };
         writer.write_record([
             code.as_str(),
             name,
@@ -406,8 +372,8 @@ pub fn emitir_por_nivel(
             currency,
             &money(totals.debit),
             &money(totals.credit),
-            &money(debit_balance),
-            &money(credit_balance),
+            &money(balances.debit),
+            &money(balances.credit),
         ])?;
     }
     writer.flush()?;
@@ -445,12 +411,7 @@ fn acumular(
         let amount = cents(&row[amount])?;
         let totals = totals.entry((account_code, currency_code)).or_default();
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
-        let total = if side.is_debit() {
-            &mut totals.debit
-        } else {
-            &mut totals.credit
-        };
-        *total = total.checked_add(amount).ok_or("balance total overflow")?;
+        totals.add(side, amount).ok_or("balance total overflow")?;
     }
     Ok(totals)
 }
@@ -486,16 +447,7 @@ fn escribir(
         {
             continue;
         }
-        let net = total
-            .debit
-            .checked_sub(total.credit)
-            .ok_or("balance difference overflow")?;
-        let debit_balance = net.max(0);
-        let credit_balance = if net < 0 {
-            net.checked_neg().ok_or("balance difference overflow")?
-        } else {
-            0
-        };
+        let balances = total.side_balances().ok_or("balance difference overflow")?;
         let name = account_names
             .get(&account)
             .ok_or_else(|| format!("unknown account {account}"))?;
@@ -511,8 +463,8 @@ fn escribir(
             &currency,
             &money(total.debit),
             &money(total.credit),
-            &money(debit_balance),
-            &money(credit_balance),
+            &money(balances.debit),
+            &money(balances.credit),
         ])?;
     }
     writer.flush()?;

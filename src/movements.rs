@@ -2,6 +2,7 @@ use crate::{
     contabilidad::{
         importes::{cents, money},
         lado_asiento::LadoAsiento,
+        saldos::TotalesDebeHaber,
     },
     vouchers::{self, column, deleted},
 };
@@ -28,7 +29,7 @@ pub fn summarize_bytes(
     let side = column(&h, "DDH")?;
     let amount = column(&h, "DIMPORT")?;
     let is_deleted = column(&h, "_deleted")?;
-    let mut totals: BTreeMap<(String, String), (i128, i128)> = BTreeMap::new();
+    let mut totals: BTreeMap<(String, String), TotalesDebeHaber> = BTreeMap::new();
     for row in reader.records() {
         let row = row?;
         if deleted(&row[is_deleted])? {
@@ -38,18 +39,21 @@ pub fn summarize_bytes(
             .entry((row[account].to_owned(), row[currency].to_owned()))
             .or_default();
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
-        let sum = side.total_mut(entry);
-        *sum = sum
-            .checked_add(cents(&row[amount])?)
+        entry
+            .add(side, cents(&row[amount])?)
             .ok_or("amount total overflow")?;
     }
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(["cuenta", "moneda", "debe", "haber", "movimiento_neto"])?;
-    for ((account, currency), (debit, credit)) in totals {
-        let net = debit
-            .checked_sub(credit)
-            .ok_or("amount difference overflow")?;
-        writer.write_record([account, currency, money(debit), money(credit), money(net)])?;
+    for ((account, currency), total) in totals {
+        let net = total.net().ok_or("amount difference overflow")?;
+        writer.write_record([
+            account,
+            currency,
+            money(total.debit),
+            money(total.credit),
+            money(net),
+        ])?;
     }
     writer.flush()?;
     Ok(())
