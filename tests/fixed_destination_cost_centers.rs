@@ -48,8 +48,8 @@ fn fixed_destination_rows_follow_destination_cost_center_settings() {
         &voucher,
         concat!(
             "date,subjournal,voucher,currency,account,side,amount,sequence,cost_center\n",
-            "2024-03-15,01,000001,MN,610101,D,10.00,1,CC01\n",
-            "2024-03-15,01,000001,MN,201001,H,10.00,2,\n",
+            "2024-03-15,01,000001,MN,610101,+,10.00,1,CC01\n",
+            "2024-03-15,01,000001,MN,201001,-,10.00,2,\n",
         ),
     )
     .unwrap();
@@ -154,14 +154,14 @@ fn fixed_destination_rows_follow_destination_cost_center_settings() {
     assert!(rows.iter().any(|row| {
         row.get(field("automatic_origin")) == Some("fixed_destination")
             && row.get(field("account")) == Some("610201")
-            && row.get(field("side")) == Some("D")
+            && row.get(field("side")) == Some("+")
             && row.get(field("amount")) == Some("10.00")
             && row.get(field("cost_center")) == Some("CC01")
     }));
     assert!(rows.iter().any(|row| {
         row.get(field("automatic_origin")) == Some("fixed_destination")
             && row.get(field("account")) == Some("791101")
-            && row.get(field("side")) == Some("H")
+            && row.get(field("side")) == Some("-")
             && row.get(field("amount")) == Some("10.00")
             && row.get(field("cost_center")) == Some("")
     }));
