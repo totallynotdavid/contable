@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::balance_comprobacion,
     contabilidad::importes::{cents, money},
+    contabilidad::lado_asiento::LadoAsiento,
     vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{
@@ -208,10 +209,11 @@ fn accumulate_months(
         }
 
         let amount = cents(&row[amount])?;
-        let signed = match &row[side] {
-            "D" | "+" => amount,
-            "H" | "-" => amount.checked_neg().ok_or("monthly movement overflow")?,
-            _ => return Err("invalid debit/credit side".into()),
+        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
+        let signed = if side.is_debit() {
+            amount
+        } else {
+            amount.checked_neg().ok_or("monthly movement overflow")?
         };
         let account_months = totals.entry(code.to_owned()).or_default();
         if month_number == 1 && &row[subjournal] == "00" {

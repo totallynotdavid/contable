@@ -1,6 +1,8 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{anexos, comprobantes, consolidacion, periodos, plan_de_cuentas},
+    contabilidad::{
+        anexos, comprobantes, consolidacion, lado_asiento::LadoAsiento, periodos, plan_de_cuentas,
+    },
     vouchers::{column, journal_row_is_deleted},
 };
 use std::{
@@ -61,11 +63,11 @@ struct Amounts {
 }
 
 impl Amounts {
-    fn add(&mut self, side: &str, amount: i128) -> Result<(), Box<dyn Error>> {
-        let target = match side {
-            "D" | "+" => &mut self.debit,
-            "H" | "-" => &mut self.credit,
-            _ => return Err("journal side must be D or H".into()),
+    fn add(&mut self, side: LadoAsiento, amount: i128) -> Result<(), Box<dyn Error>> {
+        let target = if side.is_debit() {
+            &mut self.debit
+        } else {
+            &mut self.credit
         };
         *target = target
             .checked_add(amount)
@@ -304,6 +306,8 @@ fn collect_balances(
             return Err(format!("journal row {} amount must be positive", index + 2).into());
         }
         let side_value = row[side].trim();
+        let side_value =
+            LadoAsiento::from_detail_code(side_value).ok_or("journal side must be D or H")?;
         let annex_code = annex
             .and_then(|column| row.get(column))
             .unwrap_or("")
@@ -351,12 +355,10 @@ fn collect_balances(
                 );
             }
             if !doc_type.is_empty() || !doc_number.is_empty() || !doc_date.is_empty() {
-                let (debit, credit) = if matches!(side_value, "D" | "+") {
+                let (debit, credit) = if side_value.is_debit() {
                     (amount, 0)
-                } else if matches!(side_value, "H" | "-") {
-                    (0, amount)
                 } else {
-                    return Err("journal side must be D or H".into());
+                    (0, amount)
                 };
                 annex_balance.documents.push(DocumentLine {
                     order: index,

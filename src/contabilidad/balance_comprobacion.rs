@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{consolidacion, periodos, plan_de_cuentas},
+    contabilidad::{consolidacion, lado_asiento::LadoAsiento, periodos, plan_de_cuentas},
     vouchers::{column, deleted},
 };
 use std::{
@@ -445,10 +445,11 @@ fn acumular(
         }
         let amount = cents(&row[amount])?;
         let totals = totals.entry((account_code, currency_code)).or_default();
-        let total = match &row[side] {
-            "D" | "+" => &mut totals.debit,
-            "H" | "-" => &mut totals.credit,
-            _ => return Err("invalid debit/credit side".into()),
+        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
+        let total = if side.is_debit() {
+            &mut totals.debit
+        } else {
+            &mut totals.credit
         };
         *total = total.checked_add(amount).ok_or("balance total overflow")?;
     }

@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::comprobantes,
     contabilidad::importes::{cents, money},
+    contabilidad::lado_asiento::LadoAsiento,
     vouchers::{column, journal_row_is_deleted},
 };
 use std::{
@@ -237,10 +238,11 @@ fn load_account_names(data: &[u8]) -> Result<HashMap<String, String>, Box<dyn Er
 }
 
 fn signed_amount(side: &str, amount: i128) -> Result<i128, Box<dyn Error>> {
-    match side {
-        "D" | "+" => Ok(amount),
-        "H" | "-" => amount.checked_neg().ok_or_else(|| "amount overflow".into()),
-        _ => Err("side must be D or H".into()),
+    let side = LadoAsiento::from_detail_code(side).ok_or("side must be D or H")?;
+    if side.is_debit() {
+        Ok(amount)
+    } else {
+        amount.checked_neg().ok_or_else(|| "amount overflow".into())
     }
 }
 

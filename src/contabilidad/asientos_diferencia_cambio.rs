@@ -2,7 +2,9 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
-        comprobantes, consolidacion, periodos, plan_de_cuentas,
+        comprobantes, consolidacion,
+        lado_asiento::LadoAsiento,
+        periodos, plan_de_cuentas,
     },
     vouchers::{column, deleted},
 };
@@ -381,12 +383,14 @@ pub fn generar_diferencia(
                 .into());
             }
         };
-        let signed = match &row[side] {
-            "D" | "+" => cents(&row[amount])?,
-            "H" | "-" => cents(&row[amount])?
+        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
+        let amount = cents(&row[amount])?;
+        let signed = if side.is_debit() {
+            amount
+        } else {
+            amount
                 .checked_neg()
-                .ok_or("difference-change balance overflow")?,
-            _ => return Err("invalid debit/credit side".into()),
+                .ok_or("difference-change balance overflow")?
         };
         let key = candidate_key(account_code, settings, &row, &dimensions)?;
         let balance = &mut balances.entry(key).or_default()[currency_index];

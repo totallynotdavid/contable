@@ -2,7 +2,9 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
-        comprobantes, consolidacion, periodos, plan_de_cuentas, subdiarios, tipo_cambio,
+        comprobantes, consolidacion,
+        lado_asiento::LadoAsiento,
+        periodos, plan_de_cuentas, subdiarios, tipo_cambio,
     },
     vouchers::{column, deleted},
 };
@@ -1149,12 +1151,12 @@ fn calculate_balances(
             "US" => 1,
             value => return Err(format!("unsupported currency {value}").into()),
         };
-        let signed = match &row[side] {
-            "D" | "+" => cents(&row[amount])?,
-            "H" | "-" => cents(&row[amount])?
-                .checked_neg()
-                .ok_or("FASB52 balance overflow")?,
-            _ => return Err("invalid debit/credit side".into()),
+        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
+        let amount = cents(&row[amount])?;
+        let signed = if side.is_debit() {
+            amount
+        } else {
+            amount.checked_neg().ok_or("FASB52 balance overflow")?
         };
         let key = candidate_key(
             account_code,
