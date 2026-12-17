@@ -1551,6 +1551,10 @@ plus annex and document identity. Required posting controls remain grouping
 dimensions. Conflicting optional journal fields are blanked within a group.
 Separate MN or US vouchers and one combined bimonetary voucher are supported;
 the currencies balance independently.
+[balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
+shared balance-level enum and the annex/document fields used to group journal
+rows. CTMOVI25 uses the enum for opening-entry grouping. The Table 55 and Table
+58 adjustment workflows use the shared dimensions builder for their candidates.
 [ctutil22.rs](../src/contabilidad/ctutil22.rs) maintains account equivalences
 in the `source_account,target_account` CSV used by CTMOVI25 and CTUTIL30. It
 validates both charts, excludes title accounts, and requires matching account
