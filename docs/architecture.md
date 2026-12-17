@@ -666,8 +666,9 @@ entry](../reports/ctplan06.typ) includes the shared
 [chart report](../reports/plan-de-cuentas.typ).
 [ctplex01.rs](../src/contabilidad/ctplex01.rs) imports and maintains the
 external-account catalog in `code,description,account_type` CSV files. The
-external-account reference on each company chart account remains a separate
-field and is not edited by this catalog workflow.
+`ctplan01 configurar-externa` command edits the separate
+`legacy_PCTAEXT` reference on a company chart account against this catalog.
+Exact form validation and save behavior remain unverified.
 [ctplex03.rs](../src/contabilidad/ctplex03.rs) lists that catalog by external
 account range or groups active, non-title company accounts by their imported
 `legacy_PCTAEXT` value. It marks the report as partial because its filters and
