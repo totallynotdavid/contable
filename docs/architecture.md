@@ -10,6 +10,12 @@ passes its inputs to the CTMOVI40 workflow. The binary in
 returns its status. The [raw.rs](../src/raw.rs) module owns DBF
 field-descriptor parsing used by DBF export and the legacy PLANILLA importer.
 
+[ctmovi61.rs](../src/cli/ctmovi61.rs) and
+[ctmovi62.rs](../src/cli/ctmovi62.rs) parse the purchase and sales import
+commands, then pass their CSV inputs, catalogs, and output paths to the matching
+accounting workflows. Those workflows use the shared voucher registrar in
+[carga_csv.rs](../src/contabilidad/comprobantes/carga_csv.rs).
+
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
 
