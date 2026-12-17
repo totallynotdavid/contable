@@ -95,6 +95,12 @@ which feeds the existing CTREGU04 candidate and voucher workflow. The route
 does not add or infer accounting calculations; SQL persistence and exact screen
 validation remain unverified.
 
+The SQL menu maps `CTCUEN05` to FASB 52 adjustment-account maintenance. The
+`ctcuen05` route exposes the existing typed Table 58 configuration commands;
+the supplied VB6 form uses the identifier CTCUEP05 for the same title. It does
+not add calculation rules. SQL persistence, grid behavior, and populated-result
+parity remain unverified.
+
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module
 name. Import requires an explicit century prefix for the `YYMMDD` rate date.

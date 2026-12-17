@@ -15,6 +15,7 @@ use std::{
 };
 
 const PARAMETER_HEADERS: [&str; 4] = ["key", "value", "rate_type", "description"];
+pub const CONFIGURATION_USAGE: &str = "contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY";
 const CANDIDATE_HEADERS: [&str; 24] = [
     "subjournal",
     "account",
@@ -206,6 +207,44 @@ pub fn eliminar(path: &Path, key: &str, out: impl Write) -> Result<(), Box<dyn E
         return Err(format!("table 58 parameter {key} not found").into());
     }
     write_parameters(&parameters, out)
+}
+
+pub fn run_configuration(args: &[OsString], usage: &str) -> Result<(), Box<dyn Error>> {
+    let text = |index: usize| args[index].to_string_lossy();
+    match args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned())
+        .as_deref()
+    {
+        Some("crear") if args.len() == 3 => crear(std::io::stdout().lock()),
+        Some("listar") if args.len() == 4 => listar(Path::new(&args[3]), std::io::stdout().lock()),
+        Some("consultar") if args.len() == 5 => {
+            consultar(Path::new(&args[3]), &text(4), std::io::stdout().lock())
+        }
+        Some("agregar") if args.len() == 8 => agregar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            &text(7),
+            std::io::stdout().lock(),
+        ),
+        Some("modificar") if args.len() == 8 => modificar(
+            Path::new(&args[3]),
+            &text(4),
+            &text(5),
+            &text(6),
+            &text(7),
+            std::io::stdout().lock(),
+        ),
+        Some("eliminar") if args.len() == 5 => {
+            eliminar(Path::new(&args[3]), &text(4), std::io::stdout().lock())
+        }
+        Some("importar") if args.len() == 4 => {
+            importar(Path::new(&args[3]), std::io::stdout().lock())
+        }
+        _ => Err(usage.into()),
+    }
 }
 
 pub(crate) fn aplicar_equivalencias(

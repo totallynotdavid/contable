@@ -10894,6 +10894,10 @@ contable asientos-fasb52 eliminar fasb52-parameters.csv CTA01 \
 contable asientos-fasb52 listar fasb52-parameters.csv
 ```
 
+The SQL menu's CTCUEN05 name exposes the same Table 58 configuration commands
+through `ctcuen05`. Calculation and generated-voucher commands remain under
+`asientos-fasb52`.
+
 Apply the `fasb52_58` account entries from a CTUTIL50 equivalence plan:
 
 ```sh
