@@ -8620,7 +8620,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ctmovi_postings::ejecutar_ctmovi38(&args)
     } else if args.len() >= 3 && args[1] == "ctmovf09" {
         ctmovi_postings::ejecutar_ctmovf09(&args)
-    } else if args.len() >= 3 && (args[1] == "ctmovi43" || args[1] == "ctmovi45") {
+    } else if args.len() >= 3
+        && (args[1] == "ctmovi43" || args[1] == "ctmovi45" || args[1] == "ctmovi70")
+    {
         ctmovi_postings::ejecutar_ctmovi43_45(&args)
     } else if args.get(1).is_some_and(|command| command == "ctdetr01") {
         ejecutar_ctdetr01(&args)
@@ -9215,6 +9217,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {}", ctmovi_postings::CTMOVF09_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI43_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI45_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVI70_USAGE);
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       contable ctcoa01 PURCHASES.csv TABLE_GENERAL.csv YYYY-MM");
         eprintln!(

@@ -305,10 +305,10 @@ pub(super) fn ejecutar_ctmovi43_45(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctmovi43;
-    let usage = if args.get(1).is_some_and(|command| command == "ctmovi45") {
-        CTMOVI45_USAGE
-    } else {
-        CTMOVI43_USAGE
+    let usage = match args.get(1).map(|command| command.to_string_lossy()) {
+        Some(command) if command == "ctmovi45" => CTMOVI45_USAGE,
+        Some(command) if command == "ctmovi70" => CTMOVI70_USAGE,
+        _ => CTMOVI43_USAGE,
     };
     match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
         (Some(command), 4) if command == "preparar-journal" => {
@@ -399,6 +399,7 @@ pub(super) fn ejecutar_ctmovi43_45(
 
 pub(super) const CTMOVI43_USAGE: &str = "contable ctmovi43 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 pub(super) const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
+pub(super) const CTMOVI70_USAGE: &str = "contable ctmovi70 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 
 pub(super) fn ejecutar_ctmovi12(
     args: &[std::ffi::OsString],
