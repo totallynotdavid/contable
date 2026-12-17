@@ -2661,6 +2661,9 @@ partial-parity notice; its cutoff date and annual year anchor remain native
 choices.
 [estado-cuenta-documento.typ](../reports/estado-cuenta-documento.typ) renders
 document movement details with optional annex columns and per-document totals.
+[ctanac01.rs](../src/contabilidad/ctanac01.rs) maps the SQL menu's CTANAC01
+module name to the same §8.4.6 document statement and CSV/Typst report. It
+preserves the legacy module entry point without duplicating the report logic.
 [ctanac03.rs](../src/contabilidad/ctanac03.rs) emits the §8.4.4
 single-currency and §8.4.5 bimonetary account statements by annex and account.
 It selects finalized journal detail, omits `_deleted=true` rows, and preserves

@@ -5,6 +5,10 @@ This list is not a complete inventory of the SQL application. It measures only
 the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
+The SQL menu maps `CTANAC01` to the §8.4.6 document statement. The legacy
+module route reuses the native `estado-cuenta documento` selection and its
+CSV/Typst report; the date-field and printed-layout parity limits remain open.
+
 CTMOVI03's recovered XML/PDF attachment export is a separate manual-mapped
 workflow, not a thirteenth probe result. Its `consulta-sql` command applies the
 recovered period, status, subjournal, document-type, and document-number
