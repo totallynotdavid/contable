@@ -32,9 +32,11 @@ CSV, PDF, and Typst report files from a selected directory as a sorted CSV
 index. It does not open or print the listed files.
 
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
-reads accounts and journal CSV, checks dates, and adapts the rows to the voucher
-validator in [vouchers.rs](../src/vouchers.rs). The shared
-[fechas.rs](../src/contabilidad/fechas.rs) module validates ISO dates and
+owns voucher operations and re-exports the shared CSV-to-validator adapters in
+[`adaptador_ledger.rs`](../src/contabilidad/comprobantes/adaptador_ledger.rs).
+That adapter maps account and journal CSV rows to the voucher validator in
+[vouchers.rs](../src/vouchers.rs) and checks dates and deleted-row state. The
+shared [fechas.rs](../src/contabilidad/fechas.rs) module validates ISO dates and
 extracts year/month values; `comprobantes.rs` re-exports those helpers for
 existing accounting callers. The validator checks account
 codes and balances using integer cents. Account-linked detail requirements are
