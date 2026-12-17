@@ -39,7 +39,7 @@ pub(crate) use cuentas::{
     validate_account_types_with_cost_centers, validate_manual_entries,
     validate_payment_method_value,
 };
-use estado::EstadoComprobante;
+use estado::{EstadoComprobante, EstadoComprobanteTipo};
 pub use estado::{finalizar, reabrir};
 pub(crate) use estado::{finalizar_desde_datos, validar_comprobante_finalizado, voucher_hash};
 pub(crate) use metadata::append_csv_columns;
@@ -245,9 +245,12 @@ pub fn situacion_con_estado(
     if search.is_some_and(|(subjournal, voucher)| subjournal.is_empty() || voucher.is_empty()) {
         return Err("subjournal and voucher are required together".into());
     }
-    if status_filter.is_some_and(|status| !matches!(status, "P" | "F")) {
-        return Err("status filter must be pending (P) or finalized (F)".into());
-    }
+    let status_filter = status_filter
+        .map(|status| {
+            EstadoComprobanteTipo::parse_code(status)
+                .map_err(|_| "status filter must be pending (P) or finalized (F)")
+        })
+        .transpose()?;
 
     let state_data = fs::read(states)?;
     let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
@@ -281,14 +284,8 @@ pub fn situacion_con_estado(
         if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
-        let status = row[state_status].to_owned();
+        let status = EstadoComprobanteTipo::parse(&row[state_status], &row[state_hash])?;
         let hash = row[state_hash].to_owned();
-        if !matches!(status.as_str(), "P" | "F")
-            || (status == "P" && !hash.is_empty())
-            || (status == "F" && hash.is_empty())
-        {
-            return Err("invalid voucher status row".into());
-        }
         if statuses
             .insert(
                 key.clone(),
@@ -381,7 +378,7 @@ pub fn situacion_con_estado(
 
     for (key, estado) in &selected {
         let rows = voucher_rows.get(key);
-        if estado.status == "F" {
+        if estado.status.is_finalized() {
             let rows =
                 rows.ok_or_else(|| format!("missing details for voucher {}/{}", key.0, key.1))?;
             validar_comprobante_finalizado(&headers, rows, &estado.hash)?;
@@ -422,7 +419,7 @@ pub fn situacion_con_estado(
                 "",
                 description,
                 conversion,
-                &estado.status,
+                estado.status.code(),
             ])?;
             continue;
         }
@@ -437,7 +434,7 @@ pub fn situacion_con_estado(
                 &money(*credit),
                 description,
                 conversion,
-                &estado.status,
+                estado.status.code(),
             ])?;
         }
     }
@@ -493,15 +490,9 @@ pub(crate) fn preparar_eliminacion(
             row[state_subjournal].to_owned(),
             row[state_voucher].to_owned(),
         );
-        let status = row[state_status].to_owned();
+        let status = EstadoComprobanteTipo::parse(&row[state_status], &row[state_hash])?;
         let hash = row[state_hash].to_owned();
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !valid_date(&row[state_date])
-            || !matches!(status.as_str(), "P" | "F")
-            || (status == "P" && !hash.is_empty())
-            || (status == "F" && hash.is_empty())
-        {
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
         if !states_seen.insert(key.clone()) {
@@ -539,7 +530,7 @@ pub(crate) fn preparar_eliminacion(
         }
     }
 
-    if selected_status == "F" {
+    if selected_status.is_finalized() {
         validar_comprobante_finalizado(&journal_headers, &removed_rows, &selected_hash)?;
     }
 

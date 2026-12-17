@@ -1,6 +1,6 @@
 use super::{
-    Operacion, guardar_datos, unique_columns, valid_date, validar_comprobante_finalizado,
-    write_new_files,
+    EstadoComprobanteTipo, Operacion, guardar_datos, unique_columns, valid_date,
+    validar_comprobante_finalizado, write_new_files,
 };
 use crate::vouchers::column;
 use std::{
@@ -309,12 +309,9 @@ fn cargar_con_politica(
         {
             return Err(format!("voucher {}/{} already exists", key.0, key.1).into());
         }
-        let state_status = &row[status];
-        if !valid_date(&row[state_date])
-            || !matches!(state_status, "P" | "F")
-            || (state_status == "P" && !row[finalized_hash].is_empty())
-            || (state_status == "F" && row[finalized_hash].is_empty())
-        {
+        EstadoComprobanteTipo::parse(&row[status], &row[finalized_hash])
+            .map_err(|_| format!("invalid transfer state for voucher {}/{}", key.0, key.1))?;
+        if !valid_date(&row[state_date]) {
             return Err(format!("invalid transfer state for voucher {}/{}", key.0, key.1).into());
         }
         imported_states.insert(key.clone(), row.clone());
@@ -358,7 +355,14 @@ fn cargar_con_politica(
                 format!("date mismatch for voucher {}/{}", group.key.0, group.key.1).into(),
             );
         }
-        if &state[status] == "F" {
+        let state_status = EstadoComprobanteTipo::parse(&state[status], &state[finalized_hash])
+            .map_err(|_| {
+                format!(
+                    "invalid transfer state for voucher {}/{}",
+                    group.key.0, group.key.1
+                )
+            })?;
+        if state_status.is_finalized() {
             validar_comprobante_finalizado(
                 &transfer_journal_headers,
                 &group.rows,
@@ -558,18 +562,14 @@ fn transferir(
         let state = selected_states
             .get(&group.key)
             .ok_or_else(|| format!("missing state for voucher {}/{}", group.key.0, group.key.1))?;
-        let state_status = &state[status];
-        if state[state_date] != group.date
-            || !valid_date(&state[state_date])
-            || !matches!(state_status, "P" | "F")
-            || (state_status == "P" && !state[finalized_hash].is_empty())
-            || (state_status == "F" && state[finalized_hash].is_empty())
-        {
+        let state_status = EstadoComprobanteTipo::parse(&state[status], &state[finalized_hash])
+            .map_err(|_| format!("invalid state for voucher {}/{}", group.key.0, group.key.1))?;
+        if state[state_date] != group.date || !valid_date(&state[state_date]) {
             return Err(
                 format!("invalid state for voucher {}/{}", group.key.0, group.key.1).into(),
             );
         }
-        if state_status == "F" {
+        if state_status.is_finalized() {
             validar_comprobante_finalizado(&journal_headers, &group.rows, &state[finalized_hash])?;
         }
     }
