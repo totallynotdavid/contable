@@ -3,6 +3,7 @@ use crate::{
     contabilidad::{
         ctmayo44,
         libro_mayor_bimoneda::{self, Selection},
+        periodos::MesContable,
     },
     vouchers::column,
 };
@@ -89,25 +90,17 @@ fn validate_selection(
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
-    if !valid_month(period_start) || !valid_month(period_end) || period_start > period_end {
+    let start = MesContable::parse(period_start)
+        .map_err(|_| "period range must be ordered YYYY-MM months")?;
+    let end = MesContable::parse(period_end)
+        .map_err(|_| "period range must be ordered YYYY-MM months")?;
+    if start > end {
         return Err("period range must be ordered YYYY-MM months".into());
     }
     if !matches!(glosa, "principal" | "movimientos") {
         return Err("glosa must be principal or movimientos".into());
     }
     Ok(())
-}
-
-fn valid_month(value: &str) -> bool {
-    let Some((year, month)) = value.split_once('-') else {
-        return false;
-    };
-    year.len() == 4
-        && year.bytes().all(|byte| byte.is_ascii_digit())
-        && month.len() == 2
-        && month
-            .parse::<u8>()
-            .is_ok_and(|month| (1..=12).contains(&month))
 }
 
 fn account_range(data: &[u8]) -> Result<(String, String, HashMap<String, String>), Box<dyn Error>> {

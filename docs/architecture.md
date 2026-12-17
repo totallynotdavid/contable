@@ -2100,6 +2100,8 @@ currency and inclusive month range, keeps movement debit and credit separate,
 and emits gross totals without a net-balance field or opening row.
 [ctmayo08.typ](../reports/ctmayo08.typ) renders the range report and marks its
 legacy query, opening treatment, accumulation, and layout as unverified.
+CTMAYO06, CTMAYO07, CTMAYO08, and CTMAYO43 validate month selections through
+the shared `MesContable` type in [periodos.rs](../src/contabilidad/periodos.rs).
 [ctmayo43.rs](../src/contabilidad/ctmayo43.rs) filters the shared ledger by
 currency and inclusive month range, then writes selected movement columns.
 [ctmayo44.rs](../src/contabilidad/ctmayo44.rs) owns the field catalog and
