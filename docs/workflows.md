@@ -11153,8 +11153,29 @@ subjournal: `00` for January or `92` for another month. Deleted journal rows do
 not count as prior-year data, closing vouchers, or balances. Generated rows use
 `_deleted=false` when that column exists. It leaves all inputs unchanged.
 
-Generate separate voucher templates for each currency and register them with
-automatic numbering:
+Generate and register the opening entry in one operation. The command repeats
+the prior-year prerequisites, creates the selected currency template, validates
+it against the current journal and chart, assigns the next number for subjournal
+`00` or `92`, and writes the journal, pending state, and numbering outputs only
+after registration succeeds. Pass `-` for a catalog that is not present:
+
+```sh
+contable asientos-apertura generar-registrar \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-states.csv current-journal.csv \
+  current-accounts.csv closing.csv numbering.csv subjournals.csv \
+  2025-01-01 AMBAS \
+  - prior-annexes.csv prior-document-types.csv \
+  - current-annexes.csv current-document-types.csv \
+  journal-next.csv states-next.csv numbering-next.csv
+```
+
+The prior catalogs validate the source balances. The current catalogs validate
+the generated voucher against the new exercise. The command reports the
+assigned subjournal and voucher number.
+
+For a reviewable CSV template before registration, keep generation and
+automatic numbering as separate steps:
 
 ```sh
 contable asientos-apertura generar \
