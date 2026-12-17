@@ -71,6 +71,11 @@ canonical path of an existing directory supplied as the dataset root.
 CSV, PDF, and Typst report files from a selected directory as a sorted CSV
 index. It does not open or print the listed files.
 
+[salida.rs](../src/contabilidad/salida.rs) owns publication of new output
+directories. It writes each file to a unique sibling staging directory, checks
+that the destination is still absent, then renames the completed directory.
+It removes the staging directory when a write or rename fails.
+
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 owns voucher validation, lookup, copy, and deletion operations. Its
 [`registro.rs`](../src/contabilidad/comprobantes/registro.rs) module owns
