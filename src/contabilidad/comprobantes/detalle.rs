@@ -88,7 +88,7 @@ fn validar_detalles(
             annexes.as_ref(),
         )?;
 
-        let document_table = if settings.bank_reconciliation == "S" {
+        let document_table = if settings.bank_reconciliation {
             "15"
         } else {
             "06"
@@ -104,9 +104,7 @@ fn validar_detalles(
                 number_field: "document_number",
                 date_field: "document_date",
             },
-            if settings.requires_document_reference == "S"
-                || settings.balance_level.includes_document()
-            {
+            if settings.requires_document_reference || settings.balance_level.includes_document() {
                 FieldSetting::Enabled
             } else {
                 FieldSetting::Disabled
@@ -119,7 +117,7 @@ fn validar_detalles(
             row_number,
             account_code,
             "due_date",
-            if settings.requires_due_date == "S" {
+            if settings.requires_due_date {
                 FieldSetting::Enabled
             } else {
                 FieldSetting::Disabled
@@ -136,7 +134,7 @@ fn validar_detalles(
                 number_field: "document_reference_2_number",
                 date_field: "document_reference_2_date",
             },
-            if settings.requires_document_reference_2 == "S" {
+            if settings.requires_document_reference_2 {
                 FieldSetting::Enabled
             } else {
                 FieldSetting::Disabled
@@ -148,7 +146,7 @@ fn validar_detalles(
             &headers,
             row_number,
             account_code,
-            if settings.requires_payment_method == "S" {
+            if settings.requires_payment_method {
                 FieldSetting::Enabled
             } else {
                 FieldSetting::Disabled

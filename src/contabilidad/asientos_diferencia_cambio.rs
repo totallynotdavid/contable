@@ -479,9 +479,7 @@ pub(crate) fn configured_accounts(
                 )
                 .into());
             }
-            if account.balance_level.includes_document()
-                && account.requires_document_reference != "S"
-            {
+            if account.balance_level.includes_document() && !account.requires_document_reference {
                 return Err(format!(
                     "table 55 account {} with balance level 3 requires document reference S",
                     parameter.value

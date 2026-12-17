@@ -1072,7 +1072,7 @@ pub(crate) fn make_line(
     {
         return Err(format!("account {account_code} cannot be entered manually").into());
     }
-    if account.bank_reconciliation == "S" && !allow_bank_reconciliation {
+    if account.bank_reconciliation && !allow_bank_reconciliation {
         return Err(format!(
             "bank-reconciliation account {account_code} is not supported by CTMOVI09"
         )
@@ -1111,7 +1111,7 @@ pub(crate) fn make_line(
 
     for (field, enabled) in [
         ("cost_center", account.requires_cost_center),
-        ("area", account.requires_area == "S"),
+        ("area", account.requires_area),
     ] {
         let value = detail
             .get(field)
@@ -1186,7 +1186,7 @@ pub(crate) fn make_line(
     {
         return Err(format!("account {account_code} is not configured for reference_annex").into());
     }
-    if account.requires_document_reference == "S" {
+    if account.requires_document_reference {
         for field in ["document_type", "document_number", "document_date"] {
             let value = preferred_value(detail, header, field);
             if value.is_empty() {
@@ -1195,7 +1195,7 @@ pub(crate) fn make_line(
             set_required(columns, &mut row, field, value)?;
         }
         let (doc_type, doc_number, doc_date) = required_reference(&row, columns, account_code)?;
-        let reference_types = if account.bank_reconciliation == "S" {
+        let reference_types = if account.bank_reconciliation {
             bank_document_types
         } else {
             document_types
@@ -1217,7 +1217,7 @@ pub(crate) fn make_line(
             format!("account {account_code} is not configured for document reference").into(),
         );
     }
-    if account.requires_due_date == "S" {
+    if account.requires_due_date {
         let due_date = preferred_value(detail, header, "due_date");
         if due_date.is_empty() {
             return Err(format!("account {account_code} requires due_date").into());
@@ -1234,7 +1234,7 @@ pub(crate) fn make_line(
     {
         return Err(format!("account {account_code} is not configured for due_date").into());
     }
-    if account.requires_document_reference_2 == "S" {
+    if account.requires_document_reference_2 {
         for field in [
             "document_reference_2_type",
             "document_reference_2_number",
@@ -1251,7 +1251,7 @@ pub(crate) fn make_line(
             value_from_row(&row, columns, "document_reference_2_number"),
             value_from_row(&row, columns, "document_reference_2_date"),
         );
-        let reference_types = if account.bank_reconciliation == "S" {
+        let reference_types = if account.bank_reconciliation {
             bank_document_types
         } else {
             document_types
@@ -1279,7 +1279,7 @@ pub(crate) fn make_line(
         )
         .into());
     }
-    if account.requires_payment_method == "S" {
+    if account.requires_payment_method {
         let payment_method = preferred_value(detail, header, "payment_method");
         if payment_method.is_empty() {
             return Err(format!("account {account_code} requires a payment method").into());
@@ -1292,7 +1292,7 @@ pub(crate) fn make_line(
     {
         return Err(format!("account {account_code} is not configured for payment_method").into());
     }
-    if account.tax_rate_type != "" {
+    if let Some(rate_type) = account.tax_rate_type {
         if columns.get("tax_rate_type").is_none() {
             return Err("journal is missing tax_rate_type required by the selected account".into());
         }
@@ -1312,11 +1312,7 @@ pub(crate) fn make_line(
         if tax_rate_type.is_empty() {
             return Err(format!("account {account_code} requires tax_rate_type").into());
         }
-        let table = match account.tax_rate_type.as_str() {
-            "1" => "28",
-            "2" => "29",
-            _ => return Err(format!("invalid tax rate type for account {account_code}").into()),
-        };
+        let table = rate_type.table_code();
         let tables = general_table_codes.ok_or_else(|| {
             format!("tax rate codes require a general-tables CSV containing Table {table}")
         })?;

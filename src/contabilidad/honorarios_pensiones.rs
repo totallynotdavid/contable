@@ -769,7 +769,7 @@ fn validate_pension_account(
 ) -> Result<(), Box<dyn Error>> {
     validate_posting_account(accounts, account, "P")?;
     let settings = &accounts[account];
-    if settings.requires_document_reference != "S"
+    if !settings.requires_document_reference
         || (settings.annex_type != annex_type && settings.reference_annex_type != annex_type)
     {
         return Err(format!(

@@ -68,6 +68,21 @@ pub(crate) enum ModoRegistroCuenta {
     Automatico,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TipoTasaCuenta {
+    Uno,
+    Dos,
+}
+
+impl TipoTasaCuenta {
+    pub(crate) fn table_code(self) -> &'static str {
+        match self {
+            Self::Uno => "28",
+            Self::Dos => "29",
+        }
+    }
+}
+
 #[derive(PartialEq, Eq)]
 pub(crate) struct AccountSettings {
     pub(crate) kind: TipoCuenta,
@@ -79,15 +94,15 @@ pub(crate) struct AccountSettings {
     pub(crate) balance_level: BalanceLevel,
     pub(crate) annex_type: String,
     pub(crate) reference_annex_type: String,
-    pub(crate) requires_document_reference: String,
-    pub(crate) requires_due_date: String,
-    pub(crate) requires_document_reference_2: String,
+    pub(crate) requires_document_reference: bool,
+    pub(crate) requires_due_date: bool,
+    pub(crate) requires_document_reference_2: bool,
     pub(crate) reference_currency: Option<MonedaAsiento>,
-    pub(crate) bank_reconciliation: String,
-    pub(crate) requires_area: String,
-    pub(crate) inflation_adjustment: String,
-    pub(crate) requires_payment_method: String,
-    pub(crate) tax_rate_type: String,
+    pub(crate) bank_reconciliation: bool,
+    pub(crate) requires_area: bool,
+    pub(crate) inflation_adjustment: bool,
+    pub(crate) requires_payment_method: bool,
+    pub(crate) tax_rate_type: Option<TipoTasaCuenta>,
 }
 
 pub(crate) struct ChartAccountLabel {
@@ -106,6 +121,14 @@ fn row_is_active(
     deleted(&row[column])
         .map(|is_deleted| !is_deleted)
         .map_err(|error| format!("row {row_number}: {error}").into())
+}
+
+fn parse_account_switch(value: &str, setting: &str, account: &str) -> Result<bool, Box<dyn Error>> {
+    match value {
+        "" | "N" => Ok(false),
+        "S" => Ok(true),
+        _ => Err(format!("invalid {setting} setting for account {account}").into()),
+    }
 }
 
 pub(super) fn valid_account_code(account: &str) -> bool {
@@ -217,15 +240,15 @@ impl AccountSettings {
         self.balance_level != BalanceLevel::Unspecified
             || !self.annex_type.is_empty()
             || !self.reference_annex_type.is_empty()
-            || self.requires_document_reference == "S"
-            || self.requires_due_date == "S"
-            || self.requires_document_reference_2 == "S"
+            || self.requires_document_reference
+            || self.requires_due_date
+            || self.requires_document_reference_2
             || self.reference_currency.is_some()
-            || self.bank_reconciliation == "S"
-            || self.requires_area == "S"
-            || self.inflation_adjustment == "S"
-            || self.requires_payment_method == "S"
-            || !self.tax_rate_type.is_empty()
+            || self.bank_reconciliation
+            || self.requires_area
+            || self.inflation_adjustment
+            || self.requires_payment_method
+            || self.tax_rate_type.is_some()
     }
 }
 
@@ -321,27 +344,27 @@ pub(crate) fn load_account_settings(
                 return Err(format!("invalid {label} for account {account}").into());
             }
         }
-        let requires_document_reference = requires_document_reference
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        let requires_due_date = requires_due_date
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        let requires_document_reference_2 = requires_document_reference_2
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        for (label, value) in [
-            ("document reference", requires_document_reference.as_str()),
-            ("due date", requires_due_date.as_str()),
-            (
-                "second document reference",
-                requires_document_reference_2.as_str(),
-            ),
-        ] {
-            if !matches!(value, "" | "S" | "N") {
-                return Err(format!("invalid {label} setting for account {account}").into());
-            }
-        }
+        let requires_document_reference = parse_account_switch(
+            requires_document_reference
+                .map(|index| row[index].as_ref())
+                .unwrap_or(""),
+            "document reference",
+            &account,
+        )?;
+        let requires_due_date = parse_account_switch(
+            requires_due_date
+                .map(|index| row[index].as_ref())
+                .unwrap_or(""),
+            "due date",
+            &account,
+        )?;
+        let requires_document_reference_2 = parse_account_switch(
+            requires_document_reference_2
+                .map(|index| row[index].as_ref())
+                .unwrap_or(""),
+            "second document reference",
+            &account,
+        )?;
         let reference_currency = reference_currency
             .map(|index| row[index].as_ref())
             .unwrap_or("");
@@ -364,42 +387,40 @@ pub(crate) fn load_account_settings(
             "A" => ModoRegistroCuenta::Automatico,
             _ => return Err(format!("invalid registration mode for account {account}").into()),
         };
-        let bank_reconciliation = bank_reconciliation
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        if !matches!(bank_reconciliation.as_str(), "" | "S" | "N") {
-            return Err(
-                format!("invalid bank reconciliation setting for account {account}").into(),
-            );
-        }
-        let requires_area = requires_area
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        if !matches!(requires_area.as_str(), "" | "S" | "N") {
-            return Err(format!("invalid area setting for account {account}").into());
-        }
-        let inflation_adjustment = inflation_adjustment
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        if !matches!(inflation_adjustment.as_str(), "" | "S" | "N") {
-            return Err(
-                format!("invalid inflation adjustment setting for account {account}").into(),
-            );
-        }
-        let requires_payment_method = requires_payment_method
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        if !matches!(requires_payment_method.as_str(), "" | "S" | "N") {
-            return Err(format!("invalid payment method setting for account {account}").into());
-        }
-        let tax_rate_type = tax_rate_type
-            .map(|index| row[index].to_owned())
-            .unwrap_or_default();
-        if !matches!(tax_rate_type.as_str(), "" | "1" | "2") {
-            return Err(format!("invalid tax rate type for account {account}").into());
-        }
-        if (tax_rate_type == "1" && !account.starts_with("422"))
-            || (tax_rate_type == "2" && !account.starts_with("401"))
+        let bank_reconciliation = parse_account_switch(
+            bank_reconciliation
+                .map(|index| row[index].as_ref())
+                .unwrap_or(""),
+            "bank reconciliation",
+            &account,
+        )?;
+        let requires_area = parse_account_switch(
+            requires_area.map(|index| row[index].as_ref()).unwrap_or(""),
+            "area",
+            &account,
+        )?;
+        let inflation_adjustment = parse_account_switch(
+            inflation_adjustment
+                .map(|index| row[index].as_ref())
+                .unwrap_or(""),
+            "inflation adjustment",
+            &account,
+        )?;
+        let requires_payment_method = parse_account_switch(
+            requires_payment_method
+                .map(|index| row[index].as_ref())
+                .unwrap_or(""),
+            "payment method",
+            &account,
+        )?;
+        let tax_rate_type = match tax_rate_type.map(|index| row[index].as_ref()).unwrap_or("") {
+            "" => None,
+            "1" => Some(TipoTasaCuenta::Uno),
+            "2" => Some(TipoTasaCuenta::Dos),
+            _ => return Err(format!("invalid tax rate type for account {account}").into()),
+        };
+        if (tax_rate_type == Some(TipoTasaCuenta::Uno) && !account.starts_with("422"))
+            || (tax_rate_type == Some(TipoTasaCuenta::Dos) && !account.starts_with("401"))
         {
             return Err(format!("tax rate type is not valid for account {account}").into());
         }

@@ -187,10 +187,10 @@ pub fn generar_asiento(
             )
             .into());
         }
-        if source.requires_cost_center || source.requires_area == "S" {
+        if source.requires_cost_center || source.requires_area {
             return Err(format!("account {account_code} requires a cost center or area that the candidate file does not retain").into());
         }
-        if source.requires_payment_method == "S" || !source.tax_rate_type.is_empty() {
+        if source.requires_payment_method || source.tax_rate_type.is_some() {
             return Err(format!("account {account_code} requires payment or tax data that the candidate file does not retain").into());
         }
         if source.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico {
@@ -213,7 +213,7 @@ pub fn generar_asiento(
             )
             .into());
         }
-        if source.requires_document_reference == "S" {
+        if source.requires_document_reference {
             if [
                 &row[document_type],
                 &row[document_number],
@@ -236,21 +236,21 @@ pub fn generar_asiento(
                 .into());
             }
         }
-        if source.requires_due_date == "S" && row[due_date].is_empty() {
+        if source.requires_due_date && row[due_date].is_empty() {
             return Err(format!(
                 "candidate row {} has no due date for account {account_code}",
                 index + 2
             )
             .into());
         }
-        if source.requires_due_date == "S" && !comprobantes::valid_date(&row[due_date]) {
+        if source.requires_due_date && !comprobantes::valid_date(&row[due_date]) {
             return Err(format!(
                 "candidate row {} has an invalid due date for account {account_code}",
                 index + 2
             )
             .into());
         }
-        if source.requires_document_reference_2 == "S" {
+        if source.requires_document_reference_2 {
             if [
                 &row[reference_2_type],
                 &row[reference_2_number],
@@ -324,14 +324,14 @@ pub fn generar_asiento(
             .get(target)
             .ok_or("regularization account not found")?;
         if settings.requires_cost_center
-            || settings.requires_area == "S"
+            || settings.requires_area
             || !settings.annex_type.is_empty()
             || !settings.reference_annex_type.is_empty()
-            || settings.requires_document_reference == "S"
-            || settings.requires_due_date == "S"
-            || settings.requires_document_reference_2 == "S"
-            || settings.requires_payment_method == "S"
-            || !settings.tax_rate_type.is_empty()
+            || settings.requires_document_reference
+            || settings.requires_due_date
+            || settings.requires_document_reference_2
+            || settings.requires_payment_method
+            || settings.tax_rate_type.is_some()
             || settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
             || !matches!(settings.balance_level.code(), "" | "1")
         {

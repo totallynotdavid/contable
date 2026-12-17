@@ -235,7 +235,7 @@ fn read_detail(
     let account = account_settings
         .get(account_code)
         .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
-    if account.requires_area != "S"
+    if !account.requires_area
         || !matches!(
             account.kind,
             crate::contabilidad::plan_de_cuentas::TipoCuenta::A

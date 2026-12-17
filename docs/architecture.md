@@ -96,9 +96,11 @@ account type, cost-center, area, registration-mode, and payment-method rules
 live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The chart
 loader parses account types as code-preserving `TipoCuenta` variants, keeping
 the unresolved `M` code opaque. It stores account status as `EstadoCuenta`,
-registration mode as `ModoRegistroCuenta`, and reference currency as an
-optional `MonedaAsiento`. `cuentas.rs` rejects annulled accounts for manual
-entry and finalization, and automatic accounts for manual entry. The
+registration mode as `ModoRegistroCuenta`, reference currency as an optional
+`MonedaAsiento`, yes/no settings as booleans, and tax-rate destinations as an
+optional `TipoTasaCuenta` that maps to Table 28 or 29. `cuentas.rs` rejects
+annulled accounts for manual entry and finalization, and automatic accounts for
+manual entry. The
 [metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
 header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in

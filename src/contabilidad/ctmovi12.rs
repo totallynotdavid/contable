@@ -801,7 +801,7 @@ fn make_line(
     {
         return Err(format!("account {account_code} cannot be entered manually").into());
     }
-    if account.bank_reconciliation == "S" {
+    if account.bank_reconciliation {
         return Err(format!(
             "bank-reconciliation account {account_code} is not supported by CTMOVI12"
         )
@@ -829,7 +829,7 @@ fn make_line(
     set_required(columns, &mut row, "memo", &memo)?;
     for (field, enabled) in [
         ("cost_center", account.requires_cost_center),
-        ("area", account.requires_area == "S"),
+        ("area", account.requires_area),
     ] {
         let value = detail
             .get(field)
@@ -888,7 +888,7 @@ fn make_line(
         }
         set_required(columns, &mut row, "reference_annex", reference_annex)?;
     }
-    if account.requires_document_reference == "S" {
+    if account.requires_document_reference {
         for field in ["document_type", "document_number", "document_date"] {
             let value = preferred_value(detail, header, field);
             if value.is_empty() {
@@ -908,14 +908,14 @@ fn make_line(
             );
         }
     }
-    if account.requires_due_date == "S" {
+    if account.requires_due_date {
         let value = preferred_value(detail, header, "due_date");
         if !comprobantes::valid_date(value) {
             return Err(format!("account {account_code} requires a valid due date").into());
         }
         set_required(columns, &mut row, "due_date", value)?;
     }
-    if account.requires_document_reference_2 == "S" {
+    if account.requires_document_reference_2 {
         for field in [
             "document_reference_2_type",
             "document_reference_2_number",
@@ -940,7 +940,7 @@ fn make_line(
             .into());
         }
     }
-    if account.requires_payment_method == "S" {
+    if account.requires_payment_method {
         let value = preferred_value(detail, header, "payment_method");
         comprobantes::validate_payment_method_value(account_code, true, Some(value))?;
         set_required(columns, &mut row, "payment_method", value)?;
@@ -951,7 +951,7 @@ fn make_line(
             detail.get("payment_method").map(String::as_str),
         )?;
     }
-    if !account.tax_rate_type.is_empty() {
+    if let Some(rate_type) = account.tax_rate_type {
         let value = detail
             .get("account_tax_rate_type")
             .filter(|value| !value.is_empty())
@@ -962,11 +962,7 @@ fn make_line(
         if value.is_empty() {
             return Err(format!("account {account_code} requires tax_rate_type").into());
         }
-        let table = match account.tax_rate_type.as_str() {
-            "1" => "28",
-            "2" => "29",
-            _ => return Err(format!("invalid tax rate type for account {account_code}").into()),
-        };
+        let table = rate_type.table_code();
         let tables = general_table_codes.ok_or_else(|| {
             format!("tax rate codes require a general-tables CSV containing Table {table}")
         })?;
