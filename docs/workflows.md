@@ -7580,6 +7580,43 @@ hashes are checked before import. All output paths must be new and distinct
 from every input. The recovered key replacement behavior is implemented, but
 exact legacy data and output parity remain unverified.
 
+## Maintain voucher document references
+
+CTMOVI60 maintains references attached to voucher details. CTMOVI60C provides
+the read-only view. Start with the CTDOCF field template:
+
+```sh
+contable ctmovi60 plantilla > referencia.csv
+contable ctmovi60 listar CTDOCF.csv 01 000123 0001 > referencias-comprobante.csv
+contable ctmovi60c consultar CTDOCF.csv 01 000123 0001 01 > referencia.csv
+```
+
+For `agregar`, leave `DF_CSECREF` blank in the one-row input CSV. Contable
+assigns the next two-digit reference sequence for that voucher detail. For
+`modificar`, fill `DF_CSECREF` with the existing sequence; the four key columns
+select the row and the document fields are replaced. `eliminar` takes those
+four key values directly. Each mutation writes CTDOCF to a new output path and
+preserves unmodeled columns and unrelated rows.
+
+```sh
+contable ctmovi60 agregar PERIODS.csv STATES.csv JOURNAL.csv CTDOCF.csv \
+  DOCUMENT_TYPES.csv referencia.csv CTDOCF-new.csv
+contable ctmovi60 modificar PERIODS.csv STATES.csv JOURNAL.csv CTDOCF.csv \
+  DOCUMENT_TYPES.csv referencia-editada.csv CTDOCF-edited.csv
+contable ctmovi60 eliminar PERIODS.csv STATES.csv JOURNAL.csv CTDOCF.csv \
+  01 000123 0001 01 CTDOCF-removed.csv
+```
+
+The document type must exist in Table 06 in `DOCUMENT_TYPES.csv`. Dates use ISO
+`YYYY-MM-DD`. CTMOVI60 records MN base and tax, stores US base and tax as zero,
+and accepts a machine-registration value only for document type `TK` (up to 20
+characters). Base and tax are nonnegative, tax cannot exceed base, and the
+legacy amount limits apply. Mutations require a matching journal detail, an
+open month, and a pending voucher. Reopen a finalized voucher before editing
+its references. CTDOCF remains outside the journal hash contract. The recovered
+maintenance form and read-only grid are implemented; populated legacy output
+comparison and exact grid layout parity remain open.
+
 ## Import mass purchases
 
 Prepare the recovered purchase sheet and export the company catalogs:

@@ -1021,7 +1021,7 @@ fn write_new_outputs(
     )
 }
 
-fn validate_edit_status(
+pub(super) fn validate_edit_status(
     states: &Path,
     subjournal: &str,
     voucher: &str,

@@ -1206,6 +1206,12 @@ retain MN and US amounts. The manual does not define amount calculation,
 conversion-rate-source mapping, or import finalization, so those rules remain
 partial. The source's `Tipo Cambio para F` value is preserved without assigning
 it meaning; an explicit `buy` or `sell` selection is required for F conversion.
+[ctmovi60.rs](../src/contabilidad/ctmovi60.rs) owns voucher-detail document
+reference maintenance. The shared
+[ctdocf.rs](../src/contabilidad/comprobantes/ctdocf.rs) module owns its CSV
+schema and row mutations; changes require an open month, a pending voucher, and
+an existing journal detail. [ctmovi60c.rs](../src/contabilidad/ctmovi60c.rs)
+exposes the recovered read-only reference view through the same CTDOCF reader.
 [ctmovi61.rs](../src/contabilidad/ctmovi61.rs) exports and validates the
 35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
 payable, tax, detracción, cost, and expense lines, then sends those lines
@@ -1220,7 +1226,8 @@ requirements into receivable, revenue, and tax detail rows. Its registration
 path sends those rows through the shared CSV voucher importer, which checks
 periods, catalogs, balances, and existing voucher keys before finalizing them.
 [ctdocf.rs](../src/contabilidad/comprobantes/ctdocf.rs) writes the CTDOCF
-sidecar for both imports. CTMOVI62 records Table 56 XANUL sales in a separate
+sidecar for both imports and owns the shared reference key and edit contract.
+CTMOVI62 records Table 56 XANUL sales in a separate
 audit CSV and emits a zero-value receivable detail, keeping the voucher balanced
 without posting the legacy one-sided amount. Its registration can emit a new
 general-table CSV with recovered VEN01/VEN02/VEN03 defaults, preserving the

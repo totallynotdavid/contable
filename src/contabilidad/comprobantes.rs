@@ -49,7 +49,10 @@ use metadata::{
     split_voucher_metadata,
 };
 pub(super) use registro::registrar_cierre;
-use registro::{Operacion, guardar_datos, normalize_voucher, number_voucher, optional_cents};
+use registro::{
+    Operacion, guardar_datos, normalize_voucher, number_voucher, optional_cents,
+    validate_edit_status,
+};
 pub use registro::{
     PaymentProgramContext, agregar, agregar_automatico, modificar, registrar, registrar_automatico,
 };
@@ -158,6 +161,55 @@ pub(crate) fn validate_new_voucher_details(
     document_types: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
     detalle::validar_nuevo_comprobante(accounts, journal, annexes, document_types)
+}
+
+pub(crate) fn validar_referencias_voucher_editables(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    subjournal: &str,
+    voucher: &str,
+    detail_sequence: &str,
+) -> Result<(), Box<dyn Error>> {
+    let journal_data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(journal_data.as_slice());
+    let headers = reader.headers()?.clone();
+    let subjournal_column = column(&headers, "subjournal")?;
+    let voucher_column = column(&headers, "voucher")?;
+    let sequence_column = column(&headers, "sequence")?;
+    let date_column = column(&headers, "date")?;
+    let mut voucher_rows = Vec::new();
+    let mut selected_detail = false;
+    let mut voucher_date = None;
+    let mut sequences = HashSet::new();
+    for row in reader.records() {
+        let row = row?;
+        if &row[subjournal_column] != subjournal || &row[voucher_column] != voucher {
+            continue;
+        }
+        if !valid_date(&row[date_column]) {
+            return Err("voucher has an invalid date".into());
+        }
+        if voucher_date
+            .as_ref()
+            .is_some_and(|date: &String| date != &row[date_column])
+        {
+            return Err("voucher detail dates do not agree".into());
+        }
+        voucher_date = Some(row[date_column].to_owned());
+        if !sequences.insert(row[sequence_column].to_owned()) {
+            return Err("voucher has duplicate detail sequences".into());
+        }
+        selected_detail |= row[sequence_column].trim() == detail_sequence;
+        voucher_rows.push(row);
+    }
+    let date = voucher_date.ok_or("voucher was not found in the journal")?;
+    if !selected_detail {
+        return Err("voucher detail was not found in the journal".into());
+    }
+    let month = periodos::MesContable::parse(&date[..7])?;
+    periodos::validar_abierto_mes(periods, month)?;
+    validate_edit_status(states, subjournal, voucher, &headers, &voucher_rows)
 }
 
 pub fn consultar(

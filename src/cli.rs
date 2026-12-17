@@ -9,6 +9,8 @@ mod ctfoes;
 mod ctlibr;
 mod ctmovi02;
 mod ctmovi40;
+mod ctmovi60;
+mod ctmovi60c;
 mod ctmovi61;
 mod ctmovi62;
 mod ctmovi_postings;
@@ -5676,6 +5678,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         )
     } else if args.len() == 3 && args[1] == "ctprxm" && args[2] == "validar" {
         contabilidad::ctprxm::validar(io::stdout().lock())
+    } else if ctmovi60::matches(&args) {
+        ctmovi60::run(&args)
+    } else if ctmovi60c::matches(&args) {
+        ctmovi60c::run(&args)
     } else if ctmovi61::matches(&args) {
         ctmovi61::run(&args)
     } else if ctmovi62::matches(&args) {
@@ -9169,6 +9175,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTMOVI14_USAGE}");
         eprintln!("       {CTMOVI04_USAGE}");
         eprintln!("       {CTMOVI06_USAGE}");
+        eprintln!("       {}", ctmovi60::USAGE);
+        eprintln!("       {}", ctmovi60c::USAGE);
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");
         eprintln!("       {COMPROBANTES_CARGA_CSV_USAGE}");
         eprintln!("       {CTMOVI49_USAGE}");
