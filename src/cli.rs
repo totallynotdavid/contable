@@ -4959,6 +4959,7 @@ const COMPROBANTES_FALTANTES_USAGE: &str = "contable comprobantes faltantes STAT
 const CTMOVI14_USAGE: &str =
     "contable ctmovi14 STATES YYYY-MM SUBJOURNAL VOUCHER_START VOUCHER_END todos|faltantes";
 const CTMOVI17_USAGE: &str = "contable ctmovi17 generar SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv";
+const CTCUAFP1_USAGE: &str = "contable ctcuafp1 inicializar | listar RECORDS.csv [YYYYMM] | consultar RECORDS.csv YYYYMM EMPLOYEE_CODE | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv YYYYMM EMPLOYEE_CODE ENTRY.csv | eliminar RECORDS.csv YYYYMM EMPLOYEE_CODE | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR";
 const CTMOVI04_USAGE: &str = "contable ctmovi04 STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable ctmovi04 STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const CTMOVI06_USAGE: &str =
     "contable ctmovi06 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
@@ -5552,6 +5553,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctanex01::route(&mut args);
     contabilidad::ctanac01::route(&mut args);
     contabilidad::ctmovi17::route(&mut args);
+    contabilidad::ctcuafp1::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -9487,6 +9489,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable honorarios afpnet inicializar | listar RECORDS.csv [YYYYMM] | consultar RECORDS.csv YYYYMM EMPLOYEE_CODE | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv YYYYMM EMPLOYEE_CODE ENTRY.csv | eliminar RECORDS.csv YYYYMM EMPLOYEE_CODE | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
         );
+        eprintln!("       {CTCUAFP1_USAGE}");
         eprintln!(
             "       contable cppagp01|tipo-pago-programa medios importar CTG.csv | importar PGP01|PGP02 PGP.csv | listar SETTINGS.csv [QUERY] | configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
         );
