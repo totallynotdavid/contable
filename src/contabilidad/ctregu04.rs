@@ -75,6 +75,9 @@ pub fn generar_asiento(
     {
         return Err("journal contains reserved bimonetary voucher columns".into());
     }
+    let journal_subjournal = column(&journal_headers, "subjournal")?;
+    let journal_voucher = column(&journal_headers, "voucher")?;
+    let journal_rows = journal_reader.records().collect::<Result<Vec<_>, _>>()?;
 
     let mut candidate_reader = csv::Reader::from_path(candidates_path)?;
     let candidate_headers = candidate_reader.headers()?.clone();
@@ -347,6 +350,14 @@ pub fn generar_asiento(
         &posting_date[5..7],
         if currency == "US" { "0001" } else { "0002" }
     );
+    if journal_rows.iter().any(|row| {
+        row.get(journal_subjournal) == Some("55")
+            && row.get(journal_voucher) == Some(voucher.as_str())
+    }) {
+        return Err(
+            format!("regularization voucher 55/{voucher} already exists in journal").into(),
+        );
+    }
     let mut output_headers = Vec::new();
     for header in &journal_headers {
         match header.as_ref() {
