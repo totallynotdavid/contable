@@ -2,7 +2,7 @@ use crate::{
     contabilidad::{
         balance_comprobacion, comprobantes, consolidacion,
         ctcier01::{ClosingRule, load_accounts, number, read, validate_accounts},
-        periodos,
+        periodos::{self, MesContable},
     },
     vouchers::{self, column},
 };
@@ -19,6 +19,17 @@ pub struct OpeningEntryRequest {
     pub date: String,
     pub subjournal: String,
     pub voucher: String,
+}
+
+fn closing_month(value: &str) -> Result<MesContable, Box<dyn Error>> {
+    let month = match MesContable::parse(value) {
+        Ok(month) => month,
+        Err(_) => return Err("closing month must be December in YYYY-12 format".into()),
+    };
+    if month.month() != 12 {
+        return Err("closing month must be December in YYYY-12 format".into());
+    }
+    Ok(month)
 }
 
 pub fn registrar_generado(
@@ -117,6 +128,7 @@ pub fn registrar_manual(
     }
 
     let (month, voucher_number) = manual_voucher_identity(voucher)?;
+    let month_code = month.code();
     if voucher_number != selected.voucher {
         return Err(format!(
             "sequence {sequence} must use December voucher 99/{}",
@@ -157,7 +169,12 @@ pub fn registrar_manual(
         if !comprobantes::valid_date(row_date) {
             return Err(format!("journal row {} has an invalid date", index + 2).into());
         }
-        if row_date.get(..7) == Some(month.as_str()) && row.get(subjournal_column) == Some("99") {
+        if row_date
+            .get(..7)
+            .and_then(|value| MesContable::parse(value).ok())
+            == Some(month)
+            && row.get(subjournal_column) == Some("99")
+        {
             existing.insert(row[voucher_column].to_owned());
         }
     }
@@ -173,7 +190,7 @@ pub fn registrar_manual(
     }
     if existing.contains(&voucher_number) {
         return Err(
-            format!("closing voucher 99/{voucher_number} already exists in {month}").into(),
+            format!("closing voucher 99/{voucher_number} already exists in {month_code}").into(),
         );
     }
     if let Some((later_sequence, later_voucher)) = later_vouchers
@@ -197,7 +214,7 @@ pub fn registrar_manual(
             journal,
             accounts_path,
             rates,
-            &month,
+            &month_code,
             cost_centers,
             annexes,
             document_types,
@@ -211,7 +228,7 @@ pub fn registrar_manual(
             annexes,
             document_types,
         )?;
-        periodos::validar_snapshot(periods, &month, &snapshot)?;
+        periodos::validar_snapshot(periods, &month_code, &snapshot)?;
     }
 
     comprobantes::registrar_cierre(
@@ -241,19 +258,27 @@ fn csv_content_eq(left: &[u8], right: &[u8]) -> Result<bool, Box<dyn Error>> {
     Ok(records(left)? == records(right)?)
 }
 
-fn manual_voucher_identity(path: &Path) -> Result<(String, String), Box<dyn Error>> {
+fn manual_voucher_identity(path: &Path) -> Result<(MesContable, String), Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let date_column = column(&headers, "date")?;
     let subjournal_column = column(&headers, "subjournal")?;
     let voucher_column = column(&headers, "voucher")?;
-    let mut identity: Option<(String, String)> = None;
+    let mut identity: Option<(MesContable, String)> = None;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let date = row.get(date_column).unwrap_or_default();
         let subjournal = row.get(subjournal_column).unwrap_or_default();
         let voucher = row.get(voucher_column).unwrap_or_default();
-        if !comprobantes::valid_date(date) || &date[5..7] != "12" {
+        if !comprobantes::valid_date(date) {
+            return Err(format!(
+                "manual closing voucher row {} must have a valid December date",
+                index + 2
+            )
+            .into());
+        }
+        let month = MesContable::parse(&date[..7])?;
+        if month.month() != 12 {
             return Err(format!(
                 "manual closing voucher row {} must have a valid December date",
                 index + 2
@@ -267,7 +292,7 @@ fn manual_voucher_identity(path: &Path) -> Result<(String, String), Box<dyn Erro
             )
             .into());
         }
-        let current = (date[..7].to_owned(), voucher.to_owned());
+        let current = (month, voucher.to_owned());
         if identity
             .as_ref()
             .is_some_and(|identity| identity != &current)
@@ -294,11 +319,10 @@ pub fn generar(
     opening_entries: &[OpeningEntryRequest],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) || &month[5..7] != "12"
-    {
-        return Err("closing month must be December in YYYY-12 format".into());
-    }
-    let year = &month[..4];
+    let month = closing_month(month)?;
+    let month_code = month.code();
+    let closing_year = month.year();
+    let year_code = format!("{closing_year:04}");
     let sequence = number(sequence, 3, "sequence")?;
     let sequence_number = sequence.parse::<u16>()?;
     let configured_rules = read(rules_path)?;
@@ -330,12 +354,12 @@ pub fn generar(
     validate_accounts(&rules, &accounts)?;
 
     if sequence == "017" {
-        periodos::validar_reapertura(periods, month)?;
+        periodos::validar_reapertura(periods, &month_code)?;
         for month_number in 1..=11 {
-            let prior_month = format!("{year}-{month_number:02}");
-            periodos::validar_consolidado(periods, &prior_month)?;
+            let prior_month = MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;
+            periodos::validar_consolidado(periods, &prior_month.code())?;
         }
-        let november = format!("{year}-11");
+        let november = MesContable::parse(&format!("{closing_year:04}-11"))?.code();
         consolidacion::verificar_meses_hasta(
             periods,
             states,
@@ -352,18 +376,19 @@ pub fn generar(
             journal,
             accounts_path,
             rates,
-            month,
+            &month_code,
             cost_centers,
             annexes,
             document_types,
             std::io::sink(),
         )?;
         verificar_saldos_diario(journal, accounts_path, month)?;
-        validar_asientos_apertura(year, opening_entries)?;
+        validar_asientos_apertura(closing_year, opening_entries)?;
     } else {
         for month_number in 1..=12 {
-            let month = format!("{year}-{month_number:02}");
-            periodos::validar_consolidado(periods, &month)?;
+            let selected_month =
+                MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;
+            periodos::validar_consolidado(periods, &selected_month.code())?;
         }
         consolidacion::verificar_meses_hasta(
             periods,
@@ -371,7 +396,7 @@ pub fn generar(
             journal,
             accounts_path,
             rates,
-            month,
+            &month_code,
             cost_centers,
             annexes,
             document_types,
@@ -386,7 +411,7 @@ pub fn generar(
                 annexes,
                 document_types,
             )?;
-            periodos::validar_snapshot(periods, month, &snapshot_sha256)?;
+            periodos::validar_snapshot(periods, &month_code, &snapshot_sha256)?;
         }
     }
 
@@ -464,10 +489,15 @@ pub fn generar(
             }
         }
         let row_date = row.get(date).unwrap_or_default();
-        if row_date.get(..4) != Some(year) {
+        if row_date.get(..4) != Some(year_code.as_str()) {
             continue;
         }
-        if row_date.get(..7) == Some(month) && row.get(subjournal) == Some("99") {
+        let row_month = MesContable::parse(
+            row_date
+                .get(..7)
+                .ok_or_else(|| format!("journal row {} has an invalid date", index + 2))?,
+        )?;
+        if row_month == month && row.get(subjournal) == Some("99") {
             existing_closing_vouchers.insert(row[voucher].to_owned());
         }
         if !source_rules.contains_key(&row[account]) {
@@ -502,7 +532,7 @@ pub fn generar(
     }
     if existing_closing_vouchers.contains(&first.voucher) {
         return Err(format!(
-            "closing voucher 99/{} already exists in {month}",
+            "closing voucher 99/{} already exists in {month_code}",
             first.voucher
         )
         .into());
@@ -591,7 +621,7 @@ pub fn generar(
     output_vouchers.write_record(&output_headers)?;
     for ((account_code, posting_side, detail_values), amounts) in postings {
         let mut row = vec![
-            format!("{year}-12-31"),
+            format!("{closing_year:04}-12-31"),
             "99".to_owned(),
             first.voucher.clone(),
             account_code,
@@ -607,13 +637,10 @@ pub fn generar(
 }
 
 fn validar_asientos_apertura(
-    closing_year: &str,
+    closing_year: u16,
     entries: &[OpeningEntryRequest],
 ) -> Result<(), Box<dyn Error>> {
-    let next_year = closing_year
-        .parse::<u32>()?
-        .checked_add(1)
-        .ok_or("opening year overflow")?;
+    let next_year = closing_year.checked_add(1).ok_or("opening year overflow")?;
     let expected_year = format!("{next_year:04}");
     let mut requested_by_journal = BTreeMap::<PathBuf, BTreeSet<(String, String, String)>>::new();
     for entry in entries {
@@ -621,7 +648,7 @@ fn validar_asientos_apertura(
             || entry.date.get(..4) != Some(expected_year.as_str())
         {
             return Err(format!(
-                "opening entry date {} must be in the year after {closing_year}",
+                "opening entry date {} must be in the year after {closing_year:04}",
                 entry.date
             )
             .into());
@@ -713,11 +740,9 @@ pub fn verificar_saldos(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) || &month[5..7] != "12"
-    {
-        return Err("closing month must be December in YYYY-12 format".into());
-    }
-    periodos::validar_definitivo(periods, month)?;
+    let month = closing_month(month)?;
+    let month_code = month.code();
+    periodos::validar_definitivo(periods, &month_code)?;
 
     let mut balance_report = Vec::new();
     balance_comprobacion::emitir_monedas(
@@ -726,7 +751,7 @@ pub fn verificar_saldos(
         journal,
         accounts,
         rates,
-        month,
+        &month_code,
         Some("60"),
         Some("99999999"),
         false,
@@ -742,13 +767,14 @@ pub fn verificar_saldos(
 fn verificar_saldos_diario(
     journal: &Path,
     accounts: &Path,
-    month: &str,
+    month: MesContable,
 ) -> Result<(), Box<dyn Error>> {
+    let month_code = month.code();
     let mut balance_report = Vec::new();
     balance_comprobacion::emitir_monedas_diario(
         journal,
         accounts,
-        month,
+        &month_code,
         Some("60"),
         Some("99999999"),
         &mut balance_report,
