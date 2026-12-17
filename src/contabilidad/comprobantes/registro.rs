@@ -915,7 +915,8 @@ pub(super) fn guardar_datos(
                 .into(),
         );
     }
-    periodos::validar_abierto(periods, &voucher_date[..7])?;
+    let voucher_month = periodos::MesContable::parse(&voucher_date[..7])?;
+    periodos::validar_abierto_mes(periods, voucher_month)?;
     if replace {
         validate_edit_status(
             states.ok_or("status CSV required to modify a voucher")?,

@@ -466,6 +466,9 @@ It parses `YYYY-MM` values into `MesContable` for period ordering and emits the
 same month code when writing CSV. Consolidation cutoffs, exchange-rate month
 selection, CTMOVI25 opening checks, and CTMOVI99 closing checks use the same
 type, so they share its calendar validation.
+The public period checks accept month codes at file and CLI boundaries. Core
+voucher and period workflows pass `MesContable` directly to typed checks, so
+they do not format and parse month codes again between workflow steps.
 The fingerprint covers the states, journal, chart, rates, and optional
 cost-center, annex, and document-type catalogs used by consolidation. `P`
 records a preview and leaves the month open; `D` records a definitive close
