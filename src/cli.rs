@@ -5554,6 +5554,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctanac01::route(&mut args);
     contabilidad::ctmovi17::route(&mut args);
     contabilidad::ctcuafp1::route(&mut args);
+    contabilidad::ctdetra01::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -10068,7 +10069,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)"
         );
         eprintln!(
-            "       contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
+            "       contable ctdetr01|ctdetra01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR"

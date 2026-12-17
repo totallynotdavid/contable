@@ -119,6 +119,7 @@ pub mod ctcuen02;
 pub mod ctcuen04;
 pub mod ctcuen05;
 pub mod ctdetr01;
+pub mod ctdetra01;
 pub mod ctdiar01;
 pub mod ctdiar02;
 pub mod ctdiar03;
