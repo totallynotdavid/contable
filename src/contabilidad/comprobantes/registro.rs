@@ -216,6 +216,42 @@ pub(crate) fn registrar_cierre(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn registrar_cierre_desde_datos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher_template: &[u8],
+    accounts: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    additional_inputs: &[&Path],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    registrar_internal_desde_datos(
+        periods,
+        states,
+        journal,
+        voucher_template,
+        accounts,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        None,
+        additional_inputs,
+        true,
+        out,
+    )
+}
+
 fn registrar_internal(
     periods: &Path,
     states: &Path,
@@ -232,9 +268,49 @@ fn registrar_internal(
     permitir_asiento_cierre: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let voucher_template = fs::read(voucher)?;
+    registrar_internal_desde_datos(
+        periods,
+        states,
+        journal,
+        &voucher_template,
+        accounts,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        payment_program,
+        Some(voucher),
+        &[],
+        permitir_asiento_cierre,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn registrar_internal_desde_datos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher_template: &[u8],
+    accounts: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
+    voucher_input: Option<&Path>,
+    additional_inputs: &[&Path],
+    permitir_asiento_cierre: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
-    let (metadata, voucher_template) = split_voucher_metadata(&journal_data, &fs::read(voucher)?)?;
+    let (metadata, voucher_template) = split_voucher_metadata(&journal_data, voucher_template)?;
     let (journal_data, voucher_template) = prepare_detail_conversion_schema(
         &journal_data,
         &voucher_template,
@@ -266,12 +342,14 @@ fn registrar_internal(
     )?;
     let (updated_states, subjournal, voucher_number) =
         estado::agregar_estado_pendiente(&state_data, &voucher_data, &metadata)?;
-    let mut inputs: Vec<_> = [periods, states, journal, voucher, accounts, subjournals]
+    let mut inputs: Vec<_> = [periods, states, journal, accounts, subjournals]
         .into_iter()
         .chain(cost_centers)
         .chain(annexes)
         .chain(document_types)
         .collect();
+    inputs.extend(voucher_input);
+    inputs.extend(additional_inputs.iter().copied());
     if let Some(context) = &payment_program {
         inputs.extend([context.settings.as_path(), context.methods.as_path()]);
     }

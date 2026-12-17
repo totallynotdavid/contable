@@ -93,6 +93,64 @@ pub fn registrar_generado(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn generar_y_registrar(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    rules: &Path,
+    month: &str,
+    sequence: &str,
+    journal_output: &Path,
+    states_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    opening_entries: &[OpeningEntryRequest],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut voucher_template = Vec::new();
+    generar(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        rules,
+        month,
+        sequence,
+        cost_centers,
+        annexes,
+        document_types,
+        opening_entries,
+        &mut voucher_template,
+    )?;
+    if voucher_template.is_empty() {
+        return Ok(());
+    }
+
+    let mut additional_inputs = vec![rates, rules];
+    additional_inputs.extend(opening_entries.iter().map(|entry| entry.journal.as_path()));
+    comprobantes::registrar_cierre_desde_datos(
+        periods,
+        states,
+        journal,
+        &voucher_template,
+        accounts,
+        journal_output,
+        states_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        &additional_inputs,
+        out,
+    )
+}
+
 pub fn registrar_manual(
     periods: &Path,
     states: &Path,
