@@ -2,8 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static TEMP_DIR_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -14,16 +17,23 @@ struct Fixture {
 }
 
 fn temp_dir() -> PathBuf {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctanac03-{}-{}",
-        std::process::id(),
-        SystemTime::now()
+    for _ in 0..128 {
+        let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
-    directory
+            .as_nanos();
+        let sequence = TEMP_DIR_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "contable-ctanac03-{}-{timestamp}-{sequence}",
+            std::process::id(),
+        ));
+        match fs::create_dir(&directory) {
+            Ok(()) => return directory,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => panic!("cannot create CTANAC03 test fixture: {error}"),
+        }
+    }
+    panic!("could not create a unique CTANAC03 test fixture directory")
 }
 
 fn fixture() -> Fixture {
