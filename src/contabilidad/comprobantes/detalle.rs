@@ -23,6 +23,25 @@ pub(super) fn validar(
     annex_data: Option<&[u8]>,
     document_type_data: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
+    validar_detalles(accounts, journal, annex_data, document_type_data, false)
+}
+
+pub(super) fn validar_nuevo_comprobante(
+    accounts: &[u8],
+    journal: &[u8],
+    annex_data: Option<&[u8]>,
+    document_type_data: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    validar_detalles(accounts, journal, annex_data, document_type_data, true)
+}
+
+fn validar_detalles(
+    accounts: &[u8],
+    journal: &[u8],
+    annex_data: Option<&[u8]>,
+    document_type_data: Option<&[u8]>,
+    require_balance_level_annex: bool,
+) -> Result<(), Box<dyn Error>> {
     let accounts = plan_de_cuentas::load_account_settings(accounts)?;
     let annexes = annex_data.map(anexos::load_keys).transpose()?;
     let document_types = document_type_data
@@ -55,7 +74,7 @@ pub(super) fn validar(
             account_code,
             "annex",
             &settings.annex_type,
-            settings.requires_annex(),
+            require_balance_level_annex && settings.requires_annex(),
             annexes.as_ref(),
         )?;
         validate_annex(
