@@ -22,6 +22,11 @@ rows. The first voucher in the accounting month must exist. Status exports do
 not preserve whether a missing number was deleted or never used; SQL selection
 and persistence and exact report layout remain unverified.
 
+The SQL menu maps CTMOVI17 to independent-worker honorarios vouchers. The
+`ctmovi17` route uses the CTMOVI57 CSV generator. Its recovered form has
+overlapping receipt fields and the contribution-calculation control, but the
+SQL posting handler and populated result remain unavailable.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact

@@ -6687,6 +6687,15 @@ contable ctmovi57 generar honorarios.csv accounts.csv annexes.csv \
   pension-receipt.csv > voucher.csv
 ```
 
+The SQL menu also exposes this form as CTMOVI17. Use the same input contract
+through its legacy route:
+
+```sh
+contable ctmovi17 generar honorarios.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv journal.csv pension-rates.csv rates.csv \
+  pension-receipt.csv > voucher.csv
+```
+
 The generator debits expense by gross, credits configured tax and pension
 accounts, then credits payable for the remaining amount. Pension accounts use
 the institution annex and receipt `RH` document reference. An empty `memo`
