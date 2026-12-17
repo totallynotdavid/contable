@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{centros_costo, plan_de_cuentas},
+    contabilidad::{centros_costo, lado_asiento::LadoAsiento, plan_de_cuentas},
     vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{
@@ -44,11 +44,11 @@ struct Totals {
 }
 
 impl Totals {
-    fn add(&mut self, side: &str, amount: i128) -> Result<(), Box<dyn Error>> {
-        let total = match side {
-            "D" | "+" => &mut self.debit,
-            "H" | "-" => &mut self.credit,
-            _ => return Err("invalid debit/credit side".into()),
+    fn add(&mut self, side: LadoAsiento, amount: i128) -> Result<(), Box<dyn Error>> {
+        let total = if side.is_debit() {
+            &mut self.debit
+        } else {
+            &mut self.credit
         };
         *total = total
             .checked_add(amount)
@@ -224,9 +224,8 @@ fn collect_accounts(
                 return Err(format!("row {row_number}: unsupported currency {other}").into());
             }
         }
-        if !matches!(&row[side], "D" | "H" | "+" | "-") {
-            return Err(format!("row {row_number}: invalid debit/credit side").into());
-        }
+        let side = LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("row {row_number}: invalid debit/credit side"))?;
         let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
         let order = account_order(account_code, account_settings);
         let report = reports.entry(order).or_insert_with(|| AccountReport {
@@ -241,8 +240,8 @@ fn collect_accounts(
             total: Totals::default(),
         });
         let center_totals = report.centers.entry(center_code.to_owned()).or_default();
-        center_totals.add(&row[side], value)?;
-        report.total.add(&row[side], value)?;
+        center_totals.add(side, value)?;
+        report.total.add(side, value)?;
     }
     Ok(reports)
 }

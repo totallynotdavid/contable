@@ -336,6 +336,7 @@ pub mod honorarios;
 pub mod honorarios_pensiones;
 pub mod honorarios_plame;
 pub(crate) mod importes;
+pub(crate) mod lado_asiento;
 mod libro_inventarios_auxiliares;
 pub mod libro_mayor;
 pub mod libro_mayor_bimoneda;

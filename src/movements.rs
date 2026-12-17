@@ -1,5 +1,8 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::{
+        importes::{cents, money},
+        lado_asiento::LadoAsiento,
+    },
     vouchers::{self, column, deleted},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
@@ -34,11 +37,8 @@ pub fn summarize_bytes(
         let entry = totals
             .entry((row[account].to_owned(), row[currency].to_owned()))
             .or_default();
-        let sum = match &row[side] {
-            "D" | "+" => &mut entry.0,
-            "H" | "-" => &mut entry.1,
-            _ => return Err("invalid debit/credit side".into()),
-        };
+        let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
+        let sum = side.total_mut(entry);
         *sum = sum
             .checked_add(cents(&row[amount])?)
             .ok_or("amount total overflow")?;

@@ -6,7 +6,10 @@ use std::{
     path::Path,
 };
 
-use crate::contabilidad::importes::{cents, money};
+use crate::contabilidad::{
+    importes::{cents, money},
+    lado_asiento::LadoAsiento,
+};
 
 type Group = (String, String, String);
 
@@ -62,11 +65,9 @@ pub fn check_bytes(
         );
         let value = cents(&row[amount]).map_err(|e| format!("row {}: {e}", i + 2))?;
         let totals = groups.entry(key).or_default();
-        let total = match &row[side] {
-            "D" | "+" => &mut totals.0,
-            "H" | "-" => &mut totals.1,
-            _ => return Err(format!("row {}: invalid debit/credit side", i + 2).into()),
-        };
+        let side = LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("row {}: invalid debit/credit side", i + 2))?;
+        let total = side.total_mut(totals);
         *total = total.checked_add(value).ok_or("amount total overflow")?;
     }
     if groups.is_empty() {

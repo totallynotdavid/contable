@@ -1,5 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
+    contabilidad::lado_asiento::LadoAsiento,
     vouchers::column,
 };
 use std::{
@@ -269,11 +270,9 @@ fn emitir(
         let totals = totals
             .entry((key.0.clone(), key.1.clone(), row[currency].to_owned()))
             .or_default();
-        let total = match &row[side] {
-            "D" | "+" => &mut totals.0,
-            "H" | "-" => &mut totals.1,
-            _ => return Err(format!("row {}: invalid debit/credit side", index + 2).into()),
-        };
+        let side = LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
+        let total = side.total_mut(totals);
         *total = total.checked_add(value).ok_or("amount total overflow")?;
         details.entry(key).or_default().push(row);
     }

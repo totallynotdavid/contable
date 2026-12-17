@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{balance_comprobacion, comprobantes, subdiarios},
+    contabilidad::{balance_comprobacion, comprobantes, lado_asiento::LadoAsiento, subdiarios},
     vouchers::{self, column},
 };
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
@@ -279,9 +279,8 @@ fn load_movements(
             return Err(format!("row {row_number}: unsupported currency {row_currency}").into());
         }
         let row_side = &row[side];
-        if !matches!(row_side, "D" | "H" | "+" | "-") {
-            return Err(format!("row {row_number}: invalid debit/credit side").into());
-        }
+        LadoAsiento::from_detail_code(row_side)
+            .ok_or_else(|| format!("row {row_number}: invalid debit/credit side"))?;
         movements.push(Movement {
             source_row: row_number,
             date: row[date].to_owned(),

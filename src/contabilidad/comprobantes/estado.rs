@@ -1,7 +1,7 @@
 use super::metadata::VoucherMetadata;
 use super::{translate_accounts, translate_journal, valid_date, validate_finalization_entries};
 use crate::{
-    contabilidad::{importes::cents, periodos},
+    contabilidad::{importes::cents, lado_asiento::LadoAsiento, periodos},
     vouchers::{self, column},
 };
 use std::{
@@ -188,11 +188,9 @@ pub(crate) fn validar_comprobante_finalizado(
         }
         let value = cents(&row[amount]).map_err(|error| format!("voucher detail: {error}"))?;
         let total = totals.entry(row[currency].to_owned()).or_default();
-        let side_total = match &row[side] {
-            "D" | "+" => &mut total.0,
-            "H" | "-" => &mut total.1,
-            _ => return Err("voucher detail has an invalid debit/credit side".into()),
-        };
+        let side_total = LadoAsiento::from_detail_code(&row[side])
+            .ok_or("voucher detail has an invalid debit/credit side")?
+            .total_mut(total);
         *side_total = side_total
             .checked_add(value)
             .ok_or("amount total overflow")?;
