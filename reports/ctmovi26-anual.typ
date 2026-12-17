@@ -86,7 +86,7 @@
 #align(center)[#text(size: 14pt, weight: "bold")[Conteo anual de comprobantes · #year]]
 #align(center)[#measure-label por subdiario]
 #v(6pt)
-#text(size: 6pt, fill: gray)[Paridad del reporte anual no verificada.] 
+#text(size: 6pt, fill: gray)[Paridad del reporte anual no verificada.]
 #v(5pt)
 #if detail-rows.len() == 0 {
   align(center)[No hay subdiarios en Table 02.]
