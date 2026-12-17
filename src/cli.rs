@@ -7324,6 +7324,31 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[8]),
             io::stdout().lock(),
         )
+    } else if (13..=16).contains(&args.len())
+        && args[1] == "ctregu04"
+        && args[2] == "generar-registrar"
+    {
+        let optional_path = |index: usize| {
+            args.get(index)
+                .filter(|value| value.to_string_lossy() != "-")
+                .map(|value| Path::new(value))
+        };
+        contabilidad::ctregu04::generar_y_registrar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            &args[10].to_string_lossy(),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            optional_path(13),
+            optional_path(14),
+            optional_path(15),
+            io::stdout().lock(),
+        )
     } else if args.len() == 9
         && args[1] == "asientos-diferencia-cambio"
         && args[2] == "generar-asiento"
@@ -9458,7 +9483,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable asientos-diferencia-cambio aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
         );
         eprintln!(
-            "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
+            "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR | generar-registrar CANDIDATES PERIODS STATES JOURNAL ACCOUNTS PARAMETERS SUBJOURNALS YYYY-MM-DD JOURNAL_OUT STATES_OUT [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]"
         );
         eprintln!(
             "       contable ctregu02 consultar|eliminar CANDIDATES.csv ACCOUNT ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER"
