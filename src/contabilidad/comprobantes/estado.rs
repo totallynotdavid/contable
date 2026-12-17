@@ -71,7 +71,8 @@ pub(crate) fn finalizar_desde_datos(
     for row in reader.records() {
         let row = row?;
         let key = (&row[sub], &row[number]);
-        if key.0.is_empty() || key.1.is_empty() || !matches!(&row[status], "P" | "F") {
+        let voucher_status = EstadoComprobanteTipo::parse(&row[status], &row[hash])?;
+        if key.0.is_empty() || key.1.is_empty() {
             return Err("invalid voucher status row".into());
         }
         if !keys.insert((key.0.to_owned(), key.1.to_owned())) {
@@ -79,7 +80,7 @@ pub(crate) fn finalizar_desde_datos(
         }
         let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
         if key == (subjournal, voucher) {
-            if &row[status] != "P" {
+            if voucher_status != EstadoComprobanteTipo::Pendiente {
                 return Err("voucher is not pending".into());
             }
             found = Some(rows.len());
@@ -88,7 +89,7 @@ pub(crate) fn finalizar_desde_datos(
             }
             periodos::validar_abierto(periods, &row[date][..7])?;
             selected_date = Some(row[date].to_owned());
-            fields[status] = "F".to_owned();
+            fields[status] = EstadoComprobanteTipo::Finalizado.code().to_owned();
         }
         rows.push(fields);
     }
@@ -221,7 +222,8 @@ pub fn reabrir(
     for row in reader.records() {
         let row = row?;
         let key = (&row[sub], &row[number]);
-        if key.0.is_empty() || key.1.is_empty() || !matches!(&row[status], "P" | "F") {
+        let voucher_status = EstadoComprobanteTipo::parse(&row[status], &row[hash])?;
+        if key.0.is_empty() || key.1.is_empty() {
             return Err("invalid voucher status row".into());
         }
         if !keys.insert((key.0.to_owned(), key.1.to_owned())) {
@@ -229,7 +231,7 @@ pub fn reabrir(
         }
         let mut fields: Vec<_> = row.iter().map(str::to_owned).collect();
         if key == (subjournal, voucher) {
-            if &row[status] != "F" {
+            if voucher_status != EstadoComprobanteTipo::Finalizado {
                 return Err("voucher is not finalized".into());
             }
             if !valid_date(&row[date]) {
@@ -237,7 +239,7 @@ pub fn reabrir(
             }
             periodos::validar_abierto(periods, &row[date][..7])?;
             found = true;
-            fields[status] = "P".to_owned();
+            fields[status] = EstadoComprobanteTipo::Pendiente.code().to_owned();
             fields[hash].clear();
         }
         rows.push(fields);
@@ -257,8 +259,43 @@ pub fn reabrir(
 #[derive(Clone)]
 pub(super) struct EstadoComprobante {
     pub(super) date: String,
-    pub(super) status: String,
+    pub(super) status: EstadoComprobanteTipo,
     pub(super) hash: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum EstadoComprobanteTipo {
+    Pendiente,
+    Finalizado,
+}
+
+impl EstadoComprobanteTipo {
+    pub(super) fn parse_code(status: &str) -> Result<Self, &'static str> {
+        match status {
+            "P" => Ok(Self::Pendiente),
+            "F" => Ok(Self::Finalizado),
+            _ => Err("invalid voucher status row"),
+        }
+    }
+
+    pub(super) fn parse(status: &str, finalized_hash: &str) -> Result<Self, &'static str> {
+        let parsed = Self::parse_code(status)?;
+        match (parsed, finalized_hash.is_empty()) {
+            (Self::Pendiente, true) | (Self::Finalizado, false) => Ok(parsed),
+            _ => Err("invalid voucher status row"),
+        }
+    }
+
+    pub(super) fn code(self) -> &'static str {
+        match self {
+            Self::Pendiente => "P",
+            Self::Finalizado => "F",
+        }
+    }
+
+    pub(super) fn is_finalized(self) -> bool {
+        matches!(self, Self::Finalizado)
+    }
 }
 
 pub(super) fn agregar_estado_pendiente(
@@ -331,15 +368,10 @@ pub(super) fn agregar_estado_pendiente(
         );
         let state = &row[state_status];
         let finalized_hash = &row[state_hash];
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !valid_date(&row[state_date])
-            || !matches!(state, "P" | "F")
-            || (state == "P" && !finalized_hash.is_empty())
-            || (state == "F" && finalized_hash.is_empty())
-        {
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
+        EstadoComprobanteTipo::parse(state, finalized_hash)?;
         if !keys.insert(key) {
             return Err("duplicate voucher status".into());
         }

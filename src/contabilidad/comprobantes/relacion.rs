@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-use super::{EstadoComprobante, valid_date, validar_comprobante_finalizado};
+use super::{EstadoComprobante, EstadoComprobanteTipo, valid_date, validar_comprobante_finalizado};
 
 #[derive(Clone, Copy)]
 enum Seleccion {
@@ -100,15 +100,9 @@ pub(crate) fn validar_hasta(
             row[state_voucher].to_owned(),
         );
         let date = row[state_date].to_owned();
-        let status = row[state_status].to_owned();
+        let status = EstadoComprobanteTipo::parse(&row[state_status], &row[state_hash])?;
         let hash = row[state_hash].to_owned();
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !valid_date(&date)
-            || !matches!(status.as_str(), "P" | "F")
-            || (status == "P" && !hash.is_empty())
-            || (status == "F" && hash.is_empty())
-        {
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&date) {
             return Err("invalid voucher status row".into());
         }
         if statuses
@@ -148,7 +142,7 @@ pub(crate) fn validar_hasta(
     }
 
     for (key, status) in &statuses {
-        if status.date.as_str() > date_end || status.status != "F" {
+        if status.date.as_str() > date_end || !status.status.is_finalized() {
             continue;
         }
         let rows = details
@@ -188,15 +182,9 @@ fn emitir(
             row[state_subjournal].to_owned(),
             row[state_voucher].to_owned(),
         );
-        let status = row[state_status].to_owned();
+        let status = EstadoComprobanteTipo::parse(&row[state_status], &row[state_hash])?;
         let hash = row[state_hash].to_owned();
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !valid_date(&row[state_date])
-            || !matches!(status.as_str(), "P" | "F")
-            || (status == "P" && !hash.is_empty())
-            || (status == "F" && hash.is_empty())
-        {
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
         if statuses
@@ -220,7 +208,8 @@ fn emitir(
             in_scope(&status.date, subjournal, month, selected_subjournal)
                 && voucher.as_str() >= voucher_start
                 && voucher.as_str() <= voucher_end
-                && (!matches!(selection, Seleccion::Pendientes) || status.status == "P")
+                && (!matches!(selection, Seleccion::Pendientes)
+                    || status.status == EstadoComprobanteTipo::Pendiente)
         })
         .map(|(key, status)| (key.clone(), status.clone()))
         .collect();
@@ -278,7 +267,7 @@ fn emitir(
     }
 
     for (key, status) in &selected {
-        if status.status == "F" {
+        if status.status.is_finalized() {
             let rows = details
                 .get(key)
                 .ok_or_else(|| format!("missing details for voucher {}/{}", key.0, key.1))?;
@@ -320,7 +309,7 @@ fn emitir(
                 "",
                 "",
                 "",
-                status.status.as_str(),
+                status.status.code(),
                 "no_details",
             ])?;
             continue;
@@ -336,7 +325,7 @@ fn emitir(
                 currency.as_str(),
                 debit.as_str(),
                 credit.as_str(),
-                status.status.as_str(),
+                status.status.code(),
                 if debit == credit {
                     "balanced"
                 } else {

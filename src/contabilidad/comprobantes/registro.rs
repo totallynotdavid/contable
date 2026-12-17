@@ -1,10 +1,10 @@
 use super::{
     AUTOMATIC_ORIGIN_COLUMN, AUTOMATIC_SEQUENCE_START, AUTOMATIC_SOURCE_ACCOUNT_COLUMN,
-    COST_CENTER_TRANSFER_ORIGIN, FIXED_DESTINATION_ORIGIN, append_csv_columns, estado,
-    prepare_detail_conversion_schema, require_detail_conversion_metadata_for_modify,
-    split_voucher_metadata, translate_accounts, translate_journal, valid_date,
-    validate_account_types_with_references, validate_manual_entries, validate_new_voucher_details,
-    write_new_files,
+    COST_CENTER_TRANSFER_ORIGIN, EstadoComprobanteTipo, FIXED_DESTINATION_ORIGIN,
+    append_csv_columns, estado, prepare_detail_conversion_schema,
+    require_detail_conversion_metadata_for_modify, split_voucher_metadata, translate_accounts,
+    translate_journal, valid_date, validate_account_types_with_references, validate_manual_entries,
+    validate_new_voucher_details, write_new_files,
 };
 use crate::{
     contabilidad::{
@@ -1039,30 +1039,20 @@ fn validate_edit_status(
     for row in reader.records() {
         let row = row?;
         let key = (row[sub].to_owned(), row[number].to_owned());
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !matches!(&row[status], "P" | "F")
-            || !valid_date(&row[status_date])
-        {
+        let voucher_status = EstadoComprobanteTipo::parse(&row[status], &row[hash])?;
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[status_date]) {
             return Err("invalid voucher status row".into());
         }
         if !seen.insert(key.clone()) {
             return Err("duplicate voucher status".into());
         }
         if (key.0.as_str(), key.1.as_str()) == (subjournal, voucher) {
-            selected = Some((
-                row[status].to_owned(),
-                row[hash].to_owned(),
-                row[status_date].to_owned(),
-            ));
+            selected = Some((voucher_status, row[status_date].to_owned()));
         }
     }
-    let (status, hash, status_date) = selected.ok_or("voucher status not found")?;
-    if status != "P" {
+    let (status, status_date) = selected.ok_or("voucher status not found")?;
+    if status != EstadoComprobanteTipo::Pendiente {
         return Err("finalized voucher must be reopened before modification".into());
-    }
-    if !hash.is_empty() {
-        return Err("pending voucher has a finalized hash".into());
     }
     let date = &voucher_rows[0][voucher_date];
     if !valid_date(date) || &status_date != date {

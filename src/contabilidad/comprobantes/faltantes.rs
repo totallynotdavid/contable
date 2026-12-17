@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-use super::valid_date;
+use super::{EstadoComprobanteTipo, valid_date};
 
 #[derive(Clone, Copy)]
 enum Seleccion {
@@ -69,15 +69,12 @@ pub fn emitir(
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let key = (row[state_subjournal].to_owned(), row[voucher].to_owned());
-        let row_status = row[status].to_owned();
-        let hash = &row[finalized_hash];
+        let row_status = EstadoComprobanteTipo::parse(&row[status], &row[finalized_hash])
+            .map_err(|_| format!("row {}: invalid voucher status row", index + 2))?;
         if key.0.len() != 2
             || !key.0.bytes().all(|byte| byte.is_ascii_digit())
             || key.1.is_empty()
             || !valid_date(&row[date])
-            || !matches!(row_status.as_str(), "P" | "F")
-            || (row_status == "P" && !hash.is_empty())
-            || (row_status == "F" && hash.is_empty())
         {
             return Err(format!("row {}: invalid voucher status row", index + 2).into());
         }
@@ -85,7 +82,7 @@ pub fn emitir(
             return Err(format!("duplicate voucher status for {}/{}", key.0, key.1).into());
         }
         if row_subjournal_matches(&row[date], &key.0, month, subjournal) {
-            selected.insert(key.1, row_status);
+            selected.insert(key.1, row_status.code().to_owned());
         }
     }
 
