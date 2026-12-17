@@ -237,31 +237,14 @@ pub fn crear_compania_pcge2020_modelo(
     manifest_writer.flush()?;
     let manifest = manifest_writer.into_inner()?;
 
-    fs::create_dir_all(data_root)?;
     let destination = data_root.join(code);
-    if destination.exists() {
-        return Err(format!(
-            "PCGE 2020 destination {} already exists",
-            destination.display()
-        )
-        .into());
-    }
-    fs::create_dir(&destination)?;
-    let write_result: Result<(), Box<dyn Error>> = (|| {
-        for (filename, data) in &files {
-            fs::write(destination.join(filename), data)?;
-        }
-        Ok(())
-    })();
-    if let Err(error) = write_result {
-        if fs::remove_dir_all(&destination).is_err() {
-            return Err(format!(
-                "failed to write PCGE 2020 model dataset ({error}); incomplete directory could not be removed"
-            )
-            .into());
-        }
-        return Err(error);
-    }
+    fs::create_dir_all(data_root)?;
+    super::salida::write_new_directory(
+        &destination,
+        files
+            .iter()
+            .map(|(filename, data)| (*filename, data.as_slice())),
+    )?;
 
     if let Err(error) = out.write_all(&manifest).and_then(|()| out.flush()) {
         if fs::remove_dir_all(&destination).is_err() {
@@ -321,27 +304,13 @@ fn create_exercise(
     ctcias::write(companies, &mut updated_companies)?;
 
     let destination = data_root.join(code).join(exercise);
-    if destination.exists() {
-        return Err(format!(
-            "exercise destination {} already exists",
-            destination.display()
-        )
-        .into());
-    }
     fs::create_dir_all(data_root.join(code))?;
-    fs::create_dir(&destination)?;
-
-    let write_result: Result<(), Box<dyn Error>> = (|| {
-        for (filename, data) in files {
-            let path = destination.join(filename);
-            fs::write(&path, data)
-                .map_err(|error| format!("could not write {}: {error}", path.display()))?;
-        }
-        Ok(())
-    })();
-    if let Err(error) = write_result {
-        return Err(discard_incomplete_exercise(&destination, error));
-    }
+    super::salida::write_new_directory(
+        &destination,
+        files
+            .iter()
+            .map(|(filename, data)| (*filename, data.as_slice())),
+    )?;
 
     if let Err(error) = out.write_all(&updated_companies).and_then(|()| out.flush()) {
         return Err(discard_incomplete_exercise(&destination, error.into()));

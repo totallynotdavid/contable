@@ -453,29 +453,12 @@ pub fn preparar_pcge2020(
 
     fs::create_dir_all(data_root)?;
     let destination = data_root.join(code);
-    if destination.exists() {
-        return Err(format!(
-            "PCGE 2020 destination {} already exists",
-            destination.display()
-        )
-        .into());
-    }
-    fs::create_dir(&destination)?;
-    let write_result: Result<(), Box<dyn Error>> = (|| {
-        for (filename, data) in &files {
-            fs::write(destination.join(filename), data)?;
-        }
-        Ok(())
-    })();
-    if let Err(error) = write_result {
-        if fs::remove_dir_all(&destination).is_err() {
-            return Err(format!(
-                "failed to write PCGE 2020 dataset ({error}); incomplete directory could not be removed"
-            )
-            .into());
-        }
-        return Err(error);
-    }
+    crate::contabilidad::salida::write_new_directory(
+        &destination,
+        files
+            .iter()
+            .map(|(filename, data)| (*filename, data.as_slice())),
+    )?;
 
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(["file", "bytes"])?;
