@@ -10179,6 +10179,16 @@ then orders movements by voucher date, account, annex, subjournal, and voucher.
 Selection and printed layout remain unverified against a populated legacy
 result.
 
+The SQL menu names this report `CTANAC01`. Use the same selection through its
+legacy module route:
+
+```sh
+contable ctanac01 STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES \
+  DOC_TYPE_START DOC_NUMBER_START DOC_TYPE_END DOC_NUMBER_END \
+  ACCOUNT_START ACCOUNT_END ANNEX_START|- ANNEX_END|- \
+  DATE_START DATE_END principal|movimiento S|N S|N
+```
+
 Build the §8.4.4 account statement by annex in one currency:
 
 ```sh
