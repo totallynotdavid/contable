@@ -22,6 +22,10 @@ reconciliation, area, inflation adjustment, and payment-method requirement use
 currency is `MN` or `US`. Use an empty value for an unset field. Missing
 posting settings default to `false`, `M`, and no destination.
 
+The shared account-name, settings, area, and honorarios lookups ignore rows
+marked `_deleted=true` when that column is present. Other marker values are
+invalid.
+
 `status` follows Table 18: `V` is vigente and `A` is anulada. Charts without a
 `status` column treat accounts as vigente. The importer preserves blank legacy
 statuses. Set a status with:

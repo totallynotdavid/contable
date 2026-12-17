@@ -589,11 +589,12 @@ parses native chart settings for balance levels, annex types, document
 references, due dates, reference currency, cost-center and area requirements,
 inflation-adjustment flags, manual or automatic registration, payment-method
 and tax-rate settings, account status, and fixed debit and credit destinations.
-Its `load_active_account_names` lookup skips `_deleted=true` chart rows and
-validates duplicate active codes. The `PVAREA` flag is shared by area and
-result-account cost workflows. The inflation-adjustment flag records the
-account setting; its workflow remains unimplemented. Payment-method and tax
-reporting are also not implemented. `configurar-control` checks annex type
+It exposes shared account-name, setting, area, and honorarios catalog maps.
+Their CSV contract is documented in [workflows.md](workflows.md).
+The `PVAREA` flag is shared by area and result-account cost workflows. The
+inflation-adjustment flag records the account setting; its workflow remains
+unimplemented. Payment-method and tax reporting are also not implemented.
+`configurar-control` checks annex type
 codes against the catalog owned by [anexos.rs](../src/contabilidad/anexos.rs).
 [plan_de_cuentas_reportes.rs](../src/contabilidad/plan_de_cuentas_reportes.rs)
 emits the manual's section 4.1.4 format-assigned account lists and section
