@@ -32,6 +32,19 @@ pub(crate) struct ChartAccountLabel {
     pub(crate) reference_currency: String,
 }
 
+fn row_is_active(
+    row: &csv::StringRecord,
+    deleted_column: Option<usize>,
+    row_number: usize,
+) -> Result<bool, Box<dyn Error>> {
+    let Some(column) = deleted_column else {
+        return Ok(true);
+    };
+    deleted(&row[column])
+        .map(|is_deleted| !is_deleted)
+        .map_err(|error| format!("row {row_number}: {error}").into())
+}
+
 pub(super) fn valid_account_code(account: &str) -> bool {
     !account.is_empty() && account.len() <= 8 && account.bytes().all(|byte| byte.is_ascii_digit())
 }
@@ -53,9 +66,7 @@ pub(crate) fn load_active_account_names(
                 format!("row {row_number}: account row has the wrong number of columns").into(),
             );
         }
-        if let Some(column) = deleted_column
-            && deleted(&row[column])?
-        {
+        if !row_is_active(&row, deleted_column, row_number)? {
             continue;
         }
         let account = row[code].trim();
@@ -97,6 +108,7 @@ pub(crate) fn load_area_account_codes(
     let Some(requires_area) = headers.iter().position(|header| header == "requires_area") else {
         return Ok(None);
     };
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut seen = HashSet::new();
     let mut selected = HashSet::new();
     for (index, record) in reader.records().enumerate() {
@@ -106,6 +118,9 @@ pub(crate) fn load_area_account_codes(
             return Err(
                 format!("row {row_number}: account row has the wrong number of columns").into(),
             );
+        }
+        if !row_is_active(&row, deleted_column, row_number)? {
+            continue;
         }
         let account = row[code].to_owned();
         if account.is_empty() {
@@ -175,6 +190,7 @@ pub(crate) fn load_account_settings(
         .position(|name| name == "requires_document_reference_2");
     let reference_currency = headers.iter().position(|name| name == "reference_currency");
     let status = headers.iter().position(|name| name == "status");
+    let deleted_column = headers.iter().position(|name| name == "_deleted");
     let bank_reconciliation = headers
         .iter()
         .position(|name| name == "bank_reconciliation");
@@ -197,16 +213,23 @@ pub(crate) fn load_account_settings(
     let mut accounts_by_code = HashMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        if !row_is_active(&row, deleted_column, row_number)? {
+            continue;
+        }
         let account = row[code].to_owned();
         if account.is_empty() || row[name].is_empty() {
-            return Err("account code and name are required".into());
+            return Err(format!("row {row_number}: account code and name are required").into());
         }
         if !valid_account_code(&account) {
-            return Err(format!(
-                "row {}: account code must contain one to eight digits",
-                index + 2
-            )
-            .into());
+            return Err(
+                format!("row {row_number}: account code must contain one to eight digits").into(),
+            );
         }
         let account_type = row[kind].to_owned();
         if !matches!(
@@ -432,9 +455,19 @@ pub(crate) fn load_catalog(
     let reference_currency = headers
         .iter()
         .position(|header| header == "reference_currency");
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = HashMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("row {row_number}: account row has the wrong number of columns").into(),
+            );
+        }
+        if !row_is_active(&row, deleted_column, row_number)? {
+            continue;
+        }
         let account = row[code].to_owned();
         let account_name = row[name].to_owned();
         let currency = reference_currency
