@@ -1,4 +1,7 @@
-use crate::{contabilidad::comprobantes::valid_date, vouchers::column};
+use crate::{
+    contabilidad::{comprobantes::valid_date, periodos::MesContable},
+    vouchers::column,
+};
 use std::{collections::HashSet, error::Error, io::Write, path::Path};
 
 pub(crate) type Rate = (String, String, String, String);
@@ -35,13 +38,11 @@ fn rates(path: &Path) -> Result<Vec<Rate>, Box<dyn Error>> {
 }
 
 pub(crate) fn rates_for_month(path: &Path, month: &str) -> Result<Vec<Rate>, Box<dyn Error>> {
-    let first_day = format!("{month}-01");
-    if month.len() != 7 || !valid_date(&first_day) {
-        return Err("month must be YYYY-MM".into());
-    }
+    let month = MesContable::parse(month)?;
+    let month_code = month.code();
     let mut selected: Vec<_> = rates(path)?
         .into_iter()
-        .filter(|rate| rate.0.starts_with(month))
+        .filter(|rate| rate.0.starts_with(&month_code))
         .collect();
     selected.sort_by(|left, right| (&left.0, &left.1).cmp(&(&right.0, &right.1)));
     Ok(selected)
@@ -74,15 +75,19 @@ fn validate_key(date: &str, currency: &str) -> Result<(), Box<dyn Error>> {
 }
 
 pub fn validar_tasa_cierre(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
-    let first_day = format!("{month}-01");
-    if month.len() != 7 || !valid_date(&first_day) {
-        return Err("month must be YYYY-MM".into());
-    }
+    validar_tasa_cierre_mes(path, MesContable::parse(month)?)
+}
+
+pub(crate) fn validar_tasa_cierre_mes(
+    path: &Path,
+    month: MesContable,
+) -> Result<(), Box<dyn Error>> {
+    let first_day = month.first_day();
     if !rates(path)?
         .iter()
         .any(|rate| rate.0 == first_day && rate.1 == "US")
     {
-        return Err(format!("missing US exchange rate for first day of {month}").into());
+        return Err(format!("missing US exchange rate for first day of {}", month.code()).into());
     }
     Ok(())
 }

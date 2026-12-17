@@ -462,7 +462,8 @@ CSV. It accepts legacy `month,status` files and writes
 `month,status,date,time,user,type,snapshot_sha256` after a period operation.
 It also reads the earlier audited `month,status,date,time,user,type` schema.
 It parses `YYYY-MM` values into `MesContable` for period ordering and emits the
-same month code when writing CSV.
+same month code when writing CSV. Consolidation cutoffs and exchange-rate month
+selection use the same type, so they share its calendar validation.
 The fingerprint covers the states, journal, chart, rates, and optional
 cost-center, annex, and document-type catalogs used by consolidation. `P`
 records a preview and leaves the month open; `D` records a definitive close

@@ -2,7 +2,7 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         comprobantes::{self, EstadoComprobanteTipo},
-        periodos::{self, EstadoPeriodo},
+        periodos::{self, EstadoPeriodo, MesContable},
         plan_de_cuentas, tipo_cambio,
     },
     vouchers::{self, column},
@@ -16,6 +16,11 @@ use std::{
     path::Path,
 };
 
+fn accounting_month_from_date(date: &str) -> Result<MesContable, Box<dyn Error>> {
+    let month = date.get(..7).ok_or("month must be YYYY-MM")?;
+    MesContable::parse(month)
+}
+
 pub(crate) fn verificar_meses_hasta(
     periods: &Path,
     states: &Path,
@@ -27,9 +32,7 @@ pub(crate) fn verificar_meses_hasta(
     annexes: Option<&Path>,
     document_types: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
-    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
-        return Err("month must be YYYY-MM".into());
-    }
+    let cutoff_month = MesContable::parse(month)?;
     let journal_data = fs::read(journal)?;
     let states_data = fs::read(states)?;
     comprobantes::translate_journal(&journal_data)?;
@@ -46,9 +49,9 @@ pub(crate) fn verificar_meses_hasta(
         if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
             continue;
         }
-        let row_month = &row[date][..7];
-        if row_month <= month {
-            months.insert(row_month.to_owned());
+        let row_month = accounting_month_from_date(&row[date])?;
+        if row_month <= cutoff_month {
+            months.insert(row_month);
         }
     }
 
@@ -61,20 +64,21 @@ pub(crate) fn verificar_meses_hasta(
         if !comprobantes::valid_date(voucher_date) {
             return Err("invalid voucher status date".into());
         }
-        let row_month = &voucher_date[..7];
-        if row_month <= month {
-            months.insert(row_month.to_owned());
+        let row_month = accounting_month_from_date(voucher_date)?;
+        if row_month <= cutoff_month {
+            months.insert(row_month);
         }
     }
 
     for row_month in months {
-        periodos::validar_consolidado(periods, &row_month)?;
-        verificar_con_referencias(
+        let month_code = row_month.code();
+        periodos::validar_consolidado(periods, &month_code)?;
+        verificar_con_referencias_mes(
             states,
             journal,
             accounts,
             rates,
-            &row_month,
+            row_month,
             cost_centers,
             annexes,
             document_types,
@@ -100,6 +104,7 @@ pub(crate) fn verificar_vouchers_hasta_fecha(
     let states_data = fs::read(states)?;
     comprobantes::translate_journal(&journal_data)?;
 
+    let cutoff_month = accounting_month_from_date(cutoff)?;
     let mut months = BTreeSet::new();
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
     let journal_headers = journal_reader.headers()?.clone();
@@ -113,7 +118,7 @@ pub(crate) fn verificar_vouchers_hasta_fecha(
             continue;
         }
         if &row[date] <= cutoff {
-            months.insert(row[date][..7].to_owned());
+            months.insert(accounting_month_from_date(&row[date])?);
         }
     }
 
@@ -127,17 +132,17 @@ pub(crate) fn verificar_vouchers_hasta_fecha(
             return Err("invalid voucher status date".into());
         }
         if voucher_date <= cutoff {
-            months.insert(voucher_date[..7].to_owned());
+            months.insert(accounting_month_from_date(voucher_date)?);
         }
     }
 
     for month in months {
-        let through_date = (month == cutoff[..7]).then_some(cutoff);
+        let through_date = (month == cutoff_month).then_some(cutoff);
         verificar_vouchers_con_referencias(
             states,
             journal,
             accounts,
-            &month,
+            month,
             cost_centers,
             annexes,
             document_types,
@@ -159,10 +164,32 @@ pub fn verificar_con_referencias(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
-        return Err("month must be YYYY-MM".into());
-    }
-    tipo_cambio::validar_tasa_cierre(rates, month)?;
+    let month = MesContable::parse(month)?;
+    verificar_con_referencias_mes(
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        cost_centers,
+        annexes,
+        document_types,
+        out,
+    )
+}
+
+fn verificar_con_referencias_mes(
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: MesContable,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    tipo_cambio::validar_tasa_cierre_mes(rates, month)?;
     verificar_vouchers_con_referencias(
         states,
         journal,
@@ -180,20 +207,17 @@ fn verificar_vouchers_con_referencias(
     states: &Path,
     journal: &Path,
     accounts: &Path,
-    month: &str,
+    month: MesContable,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
     through_date: Option<&str>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if month.len() != 7 || !comprobantes::valid_date(&format!("{month}-01")) {
-        return Err("month must be YYYY-MM".into());
-    }
-    if through_date
-        .is_some_and(|date| !comprobantes::valid_date(date) || date.get(..7) != Some(month))
-    {
-        return Err("cutoff must be a valid date in the selected month".into());
+    if let Some(date) = through_date {
+        if !comprobantes::valid_date(date) || accounting_month_from_date(date)? != month {
+            return Err("cutoff must be a valid date in the selected month".into());
+        }
     }
     let states = fs::read(states)?;
     let journal = fs::read(journal)?;
@@ -219,8 +243,9 @@ fn verificar_vouchers_con_referencias(
         if key.0.is_empty() || key.1.is_empty() || !comprobantes::valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
+        let status_month = accounting_month_from_date(&row[state_date])?;
         if voucher_status == EstadoComprobanteTipo::Pendiente
-            && &row[state_date][..7] == month
+            && status_month == month
             && through_date.is_none_or(|cutoff| &row[state_date] <= cutoff)
             && first_pending_voucher.is_none()
         {
@@ -254,7 +279,9 @@ fn verificar_vouchers_con_referencias(
     let mut voucher_rows: BTreeMap<(String, String), Vec<csv::StringRecord>> = BTreeMap::new();
     for row in reader.records() {
         let row = row?;
-        if &row[date][..7] != month || through_date.is_some_and(|cutoff| &row[date] > cutoff) {
+        if accounting_month_from_date(&row[date])? != month
+            || through_date.is_some_and(|cutoff| &row[date] > cutoff)
+        {
             continue;
         }
         let key = (row[sub].to_owned(), row[number].to_owned());
@@ -272,7 +299,7 @@ fn verificar_vouchers_con_referencias(
         selected.write_record(&row)?;
     }
     for ((sub, number), (_, date, _)) in &statuses {
-        if &date[..7] == month
+        if accounting_month_from_date(date)? == month
             && through_date.map_or(true, |cutoff| date.as_str() <= cutoff)
             && !vouchers_in_month.contains_key(&(sub.clone(), number.clone()))
         {
@@ -983,8 +1010,10 @@ fn consolidar(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    periodos::validar_abierto(periods, month)?;
-    verificar_con_referencias(
+    let month = MesContable::parse(month)?;
+    let month_code = month.code();
+    periodos::validar_abierto(periods, &month_code)?;
+    verificar_con_referencias_mes(
         states,
         journal,
         accounts,
@@ -1004,7 +1033,7 @@ fn consolidar(
         annexes,
         document_types,
     )?;
-    periodos::registrar_estado(periods, month, status, &snapshot_sha256, out)
+    periodos::registrar_estado(periods, &month_code, status, &snapshot_sha256, out)
 }
 
 pub(crate) fn snapshot_sha256(
