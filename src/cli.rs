@@ -2023,34 +2023,6 @@ fn emitir_ctpatn03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
-fn emitir_ctlibr12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let references = args.iter().position(|argument| argument == "--references");
-    if references.is_some_and(|index| index != 14 || args.len() != 17)
-        || (references.is_none() && args.len() != 14)
-    {
-        return Err("ctlibr12 references must be --references ANNEXES|- DOCUMENT_TYPES|-".into());
-    }
-    contabilidad::ctlibr12::emitir(
-        Path::new(&args[2]),
-        Path::new(&args[3]),
-        Path::new(&args[4]),
-        Path::new(&args[5]),
-        Path::new(&args[6]),
-        Path::new(&args[7]),
-        references.and_then(|index| optional_path(args, index + 1)),
-        references.and_then(|index| optional_path(args, index + 2)),
-        contabilidad::ctlibr12::Selection {
-            month: &args[8].to_string_lossy(),
-            bank_code: &args[9].to_string_lossy(),
-            glosa: &args[10].to_string_lossy(),
-            extended_name: &args[11].to_string_lossy(),
-            print_date: &args[12].to_string_lossy(),
-            report_date: &args[13].to_string_lossy(),
-        },
-        io::stdout().lock(),
-    )
-}
-
 fn emitir_ctple11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple11::emitir(
         Path::new(&args[2]),
@@ -2582,38 +2554,6 @@ fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[9]),
         io::stdout().lock(),
     )
-}
-
-fn ejecutar_ctlibr82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    match (
-        args.get(2)
-            .map(|value| value.to_string_lossy().into_owned())
-            .as_deref(),
-        args.len(),
-    ) {
-        (Some("inicializar"), 3) => contabilidad::ctlibr82::inicializar(io::stdout().lock()),
-        (Some("preparar-ctgnd"), 5) => contabilidad::ctlibr82::preparar_ctgnd(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
-        ),
-        (Some("preparar-ctgnd"), 6) => {
-            contabilidad::ctlibr82::preparar_ctgnd_con_correcciones(
-                Path::new(&args[3]),
-                Some(Path::new(&args[5])),
-                &args[4].to_string_lossy(),
-                io::stdout().lock(),
-            )
-        }
-        (Some("emitir"), 7) => contabilidad::ctlibr82::emitir(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            Path::new(&args[6]),
-            io::stdout().lock(),
-        ),
-        _ => Err("usage: contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM [CTLIBC82.csv] | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR".into()),
-    }
 }
 
 fn ejecutar_ctlibc82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -4809,53 +4749,6 @@ fn emitir_ctcost12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 const CTCOST12_USAGE: &str =
     "contable ctcost12 JOURNAL ACCOUNTS YYYY-MM MN|US ACCOUNT_START ACCOUNT_END";
 
-fn emitir_ctlibr101(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let output = io::stdout().lock();
-    let operation = args
-        .get(2)
-        .map(|value| value.to_string_lossy().into_owned());
-    match operation.as_deref() {
-        Some("crear") if args.len() == 3 => contabilidad::ctlibr101::crear(output),
-        Some("listar") if args.len() == 4 => {
-            contabilidad::ctlibr101::listar(Path::new(&args[3]), output)
-        }
-        Some("consultar") if args.len() == 5 => contabilidad::ctlibr101::consultar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            output,
-        ),
-        Some("agregar") if args.len() == 10 => contabilidad::ctlibr101::agregar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            &args[9].to_string_lossy(),
-            output,
-        ),
-        Some("modificar") if args.len() == 10 => contabilidad::ctlibr101::modificar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            &args[9].to_string_lossy(),
-            output,
-        ),
-        Some("eliminar") if args.len() == 5 => contabilidad::ctlibr101::eliminar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            output,
-        ),
-        _ => Err(
-            "usage: contable ctlibr101 crear|listar|consultar|agregar|modificar|eliminar ..."
-                .into(),
-        ),
-    }
-}
-
 fn emitir_ratios(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let operation = args
         .get(2)
@@ -4939,40 +4832,6 @@ fn emitir_ratios_workpaper(args: &[std::ffi::OsString]) -> Result<(), Box<dyn st
         cost_centers,
         annexes,
         document_types,
-        io::stdout().lock(),
-    )
-}
-
-fn emitir_ctlibr1013(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    contabilidad::ctlibr1013::emitir(
-        Path::new(&args[2]),
-        Path::new(&args[3]),
-        Path::new(&args[4]),
-        &args[5].to_string_lossy(),
-        &args[6].to_string_lossy(),
-        io::stdout().lock(),
-    )
-}
-
-fn emitir_ctlibr102(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    contabilidad::ctlibr102::emitir(
-        Path::new(&args[2]),
-        Path::new(&args[3]),
-        Path::new(&args[4]),
-        &args[5].to_string_lossy(),
-        &args[6].to_string_lossy(),
-        io::stdout().lock(),
-    )
-}
-
-fn emitir_ctlibr103(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    contabilidad::ctlibr103::emitir(
-        Path::new(&args[2]),
-        Path::new(&args[3]),
-        Path::new(&args[4]),
-        Path::new(&args[5]),
-        &args[6].to_string_lossy(),
-        &args[7].to_string_lossy(),
         io::stdout().lock(),
     )
 }
@@ -9944,7 +9803,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args.len() == 16 && args[1] == "ctlibr11" {
         ctlibr::emitir_ctlibr11(&args)
     } else if matches!(args.len(), 14 | 17) && args[1] == "ctlibr12" {
-        emitir_ctlibr12(&args)
+        ctlibr::emitir_ctlibr12(&args)
     } else if args.len() == 8 && args[1] == "ctple11" {
         emitir_ctple11(&args)
     } else if args.len() == 7 && args[1] == "ctple12" {
@@ -10012,7 +9871,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
         emitir_ctcpl533(&args)
     } else if args.len() >= 3 && args[1] == "ctlibr82" {
-        ejecutar_ctlibr82(&args)
+        ctlibr::ejecutar_ctlibr82(&args)
     } else if args.len() >= 3 && args[1] == "ctlibc82" {
         ejecutar_ctlibc82(&args)
     } else if args.len() >= 3 && args[1] == "ctrgnd01" {
@@ -10449,13 +10308,13 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args[1] == "ratios" {
         emitir_ratios(&args)
     } else if args[1] == "ctlibr101" {
-        emitir_ctlibr101(&args)
+        ctlibr::emitir_ctlibr101(&args)
     } else if args.len() == 7 && args[1] == "ctlibr1013" {
-        emitir_ctlibr1013(&args)
+        ctlibr::emitir_ctlibr1013(&args)
     } else if args.len() == 7 && args[1] == "ctlibr102" {
-        emitir_ctlibr102(&args)
+        ctlibr::emitir_ctlibr102(&args)
     } else if args.len() == 8 && args[1] == "ctlibr103" {
-        emitir_ctlibr103(&args)
+        ctlibr::emitir_ctlibr103(&args)
     } else if args.len() == 9 && args[1] == "elementos-costo" {
         emitir_elementos_costo(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)

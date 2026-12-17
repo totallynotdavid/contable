@@ -15,7 +15,7 @@ reports.
 The [ganancias_perdidas.rs](../src/cli/ganancias_perdidas.rs) adapter owns
 argument parsing for CTGYP, CTLIST, and profit-and-loss commands.
 The [ctlibr.rs](../src/cli/ctlibr.rs) adapter owns argument parsing for
-CTLIBR book reports and their report-configuration commands.
+CTLIBR report, configuration, and electronic-book commands.
 
 [ctmovi61.rs](../src/cli/ctmovi61.rs) and
 [ctmovi62.rs](../src/cli/ctmovi62.rs) parse the purchase and sales import

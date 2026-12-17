@@ -800,3 +800,156 @@ pub(super) fn emitir_ctlibr11(
         io::stdout().lock(),
     )
 }
+
+pub(super) fn emitir_ctlibr12(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_some_and(|index| index != 14 || args.len() != 17)
+        || (references.is_none() && args.len() != 14)
+    {
+        return Err("ctlibr12 references must be --references ANNEXES|- DOCUMENT_TYPES|-".into());
+    }
+    contabilidad::ctlibr12::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        references.and_then(|index| optional_path(args, index + 1)),
+        references.and_then(|index| optional_path(args, index + 2)),
+        contabilidad::ctlibr12::Selection {
+            month: &args[8].to_string_lossy(),
+            bank_code: &args[9].to_string_lossy(),
+            glosa: &args[10].to_string_lossy(),
+            extended_name: &args[11].to_string_lossy(),
+            print_date: &args[12].to_string_lossy(),
+            report_date: &args[13].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
+pub(super) fn ejecutar_ctlibr82(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    match (
+        args.get(2)
+            .map(|value| value.to_string_lossy().into_owned())
+            .as_deref(),
+        args.len(),
+    ) {
+        (Some("inicializar"), 3) => contabilidad::ctlibr82::inicializar(io::stdout().lock()),
+        (Some("preparar-ctgnd"), 5) => contabilidad::ctlibr82::preparar_ctgnd(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("preparar-ctgnd"), 6) => {
+            contabilidad::ctlibr82::preparar_ctgnd_con_correcciones(
+                Path::new(&args[3]),
+                Some(Path::new(&args[5])),
+                &args[4].to_string_lossy(),
+                io::stdout().lock(),
+            )
+        }
+        (Some("emitir"), 7) => contabilidad::ctlibr82::emitir(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        ),
+        _ => Err("usage: contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM [CTLIBC82.csv] | emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR".into()),
+    }
+}
+
+pub(super) fn emitir_ctlibr101(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let output = io::stdout().lock();
+    let operation = args
+        .get(2)
+        .map(|value| value.to_string_lossy().into_owned());
+    match operation.as_deref() {
+        Some("crear") if args.len() == 3 => contabilidad::ctlibr101::crear(output),
+        Some("listar") if args.len() == 4 => {
+            contabilidad::ctlibr101::listar(Path::new(&args[3]), output)
+        }
+        Some("consultar") if args.len() == 5 => contabilidad::ctlibr101::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            output,
+        ),
+        Some("agregar") if args.len() == 10 => contabilidad::ctlibr101::agregar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            output,
+        ),
+        Some("modificar") if args.len() == 10 => contabilidad::ctlibr101::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            output,
+        ),
+        Some("eliminar") if args.len() == 5 => contabilidad::ctlibr101::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            output,
+        ),
+        _ => Err(
+            "usage: contable ctlibr101 crear|listar|consultar|agregar|modificar|eliminar ..."
+                .into(),
+        ),
+    }
+}
+
+pub(super) fn emitir_ctlibr1013(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr1013::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
+pub(super) fn emitir_ctlibr102(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr102::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
+pub(super) fn emitir_ctlibr103(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr103::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
