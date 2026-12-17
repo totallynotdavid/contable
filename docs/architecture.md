@@ -65,7 +65,11 @@ CSV, PDF, and Typst report files from a selected directory as a sorted CSV
 index. It does not open or print the listed files.
 
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
-owns voucher operations and re-exports the shared CSV-to-validator adapters in
+owns voucher validation, lookup, copy, and deletion operations. Its
+[`registro.rs`](../src/contabilidad/comprobantes/registro.rs) module owns
+addition, registration, editing, automatic numbering, and fixed-destination
+row generation. The parent re-exports that API for existing accounting callers.
+It also re-exports the shared CSV-to-validator adapters in
 [`adaptador_ledger.rs`](../src/contabilidad/comprobantes/adaptador_ledger.rs).
 That adapter maps account and journal CSV rows to the voucher validator in
 [vouchers.rs](../src/vouchers.rs) and checks dates and deleted-row state. The
@@ -120,8 +124,9 @@ not established.
 [ctmovi01.rs](../src/contabilidad/ctmovi01.rs) and
 [ctmovi03.rs](../src/contabilidad/ctmovi03.rs) expose manual sections 5.1 and
 5.2 under their legacy menu names. Both route voucher-entry and maintenance
-operations to the shared journal and voucher-state implementation in
-`comprobantes.rs`. CTMOVI01 also routes `convertir` to the whole-voucher
+operations through the shared API in `comprobantes.rs`, with registration and
+editing implemented in `comprobantes/registro.rs`. CTMOVI01 also routes
+`convertir` to the whole-voucher
 converter; CTMOVI03 routes `convertir-detalle` to the per-detail converter.
 Its [`ctmovi03/sql.rs`](../src/contabilidad/ctmovi03/sql.rs) module applies
 the recovered subjournal, period, status, document-type, and document-number
