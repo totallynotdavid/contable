@@ -7,14 +7,6 @@ mod adjuntos;
 mod sql;
 pub(super) mod utfrec;
 
-pub(crate) fn sql_date_parts(value: &str) -> Result<(u16, u8), Box<dyn Error>> {
-    comprobantes::date_parts(value)
-}
-
-pub(crate) fn sql_like_contains(value: &str, fragment: &str) -> Result<bool, std::io::Error> {
-    sql::matches_contains(value, fragment)
-}
-
 struct ReferenciaDocumento {
     tipo_anexo: String,
     anexo: String,

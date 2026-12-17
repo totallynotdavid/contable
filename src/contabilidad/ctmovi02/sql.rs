@@ -2,13 +2,13 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
     fs::File,
-    io::{Error as IoError, ErrorKind, Write},
+    io::Write,
     path::Path,
 };
 
 use csv::{Reader, ReaderBuilder, StringRecord, Writer};
 
-use crate::vouchers::column;
+use crate::{contabilidad::sql_compat, vouchers::column};
 
 use super::utfrec::{self, Adjunto};
 
@@ -89,21 +89,6 @@ struct Cpcarx {
     document_number: usize,
 }
 
-enum LikeToken {
-    Many,
-    One,
-    Literal(String),
-    Class {
-        negated: bool,
-        members: Vec<LikeClassMember>,
-    },
-}
-
-enum LikeClassMember {
-    Literal(String),
-    Range(String, String),
-}
-
 impl Cpcarx {
     fn open(path: &Path) -> Result<(Reader<File>, Self), Box<dyn Error>> {
         let mut reader = ReaderBuilder::new().from_path(path)?;
@@ -148,7 +133,7 @@ pub(super) fn consultar(
         return Err("document filters must be nonempty or omitted".into());
     }
     let document_number_pattern = document_number_contains
-        .map(|fragment| parse_like_pattern(&format!("%{}%", fragment.trim())))
+        .map(sql_compat::parse_contains_pattern)
         .transpose()?;
 
     let subjournals = load_subjournals(cttabl_path)?;
@@ -169,7 +154,7 @@ pub(super) fn consultar(
     for (index, record) in ctccomc_reader.records().enumerate() {
         let row = record?;
         validate_width(&row, ctccomc.headers.len(), "CTCOMC", index + 2)?;
-        let Some(subjournal) = utfrec::decode_sql_text(&row[ctccomc.subjournal]) else {
+        let Some(subjournal) = sql_compat::decode_sql_text(&row[ctccomc.subjournal]) else {
             continue;
         };
         let subjournal = subjournal.trim_end();
@@ -182,10 +167,10 @@ pub(super) fn consultar(
         if let Some(year) = wanted_year {
             // SQL Server raises a conversion error for invalid CFECCOM2 values
             // when a date range is active.
-            let Some(date) = utfrec::decode_sql_text(&row[ctccomc.date]) else {
+            let Some(date) = sql_compat::decode_sql_text(&row[ctccomc.date]) else {
                 continue;
             };
-            let (actual_year, actual_month) = crate::contabilidad::comprobantes::date_parts(&date)
+            let (actual_year, actual_month) = sql_compat::sql_date_parts(&date)
                 .map_err(|error| format!("CTCOMC row {}: {error}", index + 2))?;
             if actual_year != year || wanted_month.is_some_and(|month| actual_month != month) {
                 continue;
@@ -214,12 +199,12 @@ pub(super) fn consultar(
             .iter()
             .filter(|row| {
                 let matches_type = document_type_filter.map_or(true, |wanted| {
-                    utfrec::decode_sql_text(&row[cpcarx.document_type])
+                    sql_compat::decode_sql_text(&row[cpcarx.document_type])
                         .is_some_and(|value| value.trim().eq_ignore_ascii_case(wanted))
                 });
                 let matches_number = document_number_pattern.as_ref().map_or(true, |pattern| {
-                    utfrec::decode_sql_text(&row[cpcarx.document_number])
-                        .is_some_and(|value| sql_like_matches(&value, pattern))
+                    sql_compat::decode_sql_text(&row[cpcarx.document_number])
+                        .is_some_and(|value| pattern.matches(&value))
                 });
                 matches_type && matches_number
             })
@@ -273,8 +258,8 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
     for (index, record) in reader.records().enumerate() {
         let row = record?;
         validate_width(&row, headers.len(), "CTTABL", index + 2)?;
-        if !utfrec::decode_sql_text(&row[table_code]).is_some_and(|value| value.trim() == "53")
-            || !utfrec::decode_sql_text(&row[key])
+        if !sql_compat::decode_sql_text(&row[table_code]).is_some_and(|value| value.trim() == "53")
+            || !sql_compat::decode_sql_text(&row[key])
                 .as_deref()
                 .unwrap_or_default()
                 .trim_end()
@@ -283,7 +268,7 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
         {
             continue;
         }
-        let Some(description) = utfrec::decode_sql_text(&row[description]) else {
+        let Some(description) = sql_compat::decode_sql_text(&row[description]) else {
             continue;
         };
         let code = description
@@ -301,8 +286,10 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
 
 fn sql_join_key(subjournal: &str, voucher: &str) -> Option<(String, String)> {
     Some((
-        utfrec::decode_sql_text(subjournal)?.trim_end().to_owned(),
-        utfrec::decode_sql_text(voucher)?.trim_end().to_owned(),
+        sql_compat::decode_sql_text(subjournal)?
+            .trim_end()
+            .to_owned(),
+        sql_compat::decode_sql_text(voucher)?.trim_end().to_owned(),
     ))
 }
 
@@ -317,8 +304,8 @@ fn write_row(
 ) -> Result<(), Box<dyn Error>> {
     let mut row = StringRecord::new();
     for index in ctccomc.fields {
-        let value = utfrec::decode_sql_text(&voucher[index]);
-        let value = utfrec::encode_sql_text(value.as_deref());
+        let value = sql_compat::decode_sql_text(&voucher[index]);
+        let value = sql_compat::encode_sql_text(value.as_deref());
         row.push_field(&value);
     }
     row.push_field(
@@ -336,9 +323,9 @@ fn write_row(
         },
     );
     let xml_blob =
-        utfrec::encode_sql_text(xml.and_then(|attachment| attachment.archivo_hex.as_deref()));
+        sql_compat::encode_sql_text(xml.and_then(|attachment| attachment.archivo_hex.as_deref()));
     let pdf_blob =
-        utfrec::encode_sql_text(pdf.and_then(|attachment| attachment.archivo_hex.as_deref()));
+        sql_compat::encode_sql_text(pdf.and_then(|attachment| attachment.archivo_hex.as_deref()));
     row.push_field(&xml_blob);
     row.push_field(&pdf_blob);
     for (column, trim_end) in [
@@ -347,7 +334,7 @@ fn write_row(
         (cpcarx.document_type, false),
         (cpcarx.document_number, true),
     ] {
-        let value = reference.and_then(|reference| utfrec::decode_sql_text(&reference[column]));
+        let value = reference.and_then(|reference| sql_compat::decode_sql_text(&reference[column]));
         let value = value.map(|value| {
             if trim_end {
                 value.trim_end().to_owned()
@@ -355,10 +342,10 @@ fn write_row(
                 value
             }
         });
-        let value = utfrec::encode_sql_text(value.as_deref());
+        let value = sql_compat::encode_sql_text(value.as_deref());
         row.push_field(&value);
     }
-    let origin = utfrec::decode_sql_text(&voucher[ctccomc.origin]).map(|origin| {
+    let origin = sql_compat::decode_sql_text(&voucher[ctccomc.origin]).map(|origin| {
         let origin = origin.trim_end();
         if origin.is_empty() {
             "CC".to_owned()
@@ -366,26 +353,26 @@ fn write_row(
             origin.to_owned()
         }
     });
-    let origin = utfrec::encode_sql_text(origin.as_deref());
+    let origin = sql_compat::encode_sql_text(origin.as_deref());
     row.push_field(&origin);
-    let xml_type = utfrec::encode_sql_text(xml.map(|attachment| attachment.tipo.as_str()));
+    let xml_type = sql_compat::encode_sql_text(xml.map(|attachment| attachment.tipo.as_str()));
     let xml_number =
-        utfrec::encode_sql_text(xml.and_then(|attachment| attachment.numero.as_deref()));
-    let pdf_type = utfrec::encode_sql_text(pdf.map(|attachment| attachment.tipo.as_str()));
+        sql_compat::encode_sql_text(xml.and_then(|attachment| attachment.numero.as_deref()));
+    let pdf_type = sql_compat::encode_sql_text(pdf.map(|attachment| attachment.tipo.as_str()));
     let pdf_number =
-        utfrec::encode_sql_text(pdf.and_then(|attachment| attachment.numero.as_deref()));
+        sql_compat::encode_sql_text(pdf.and_then(|attachment| attachment.numero.as_deref()));
     row.push_field(&xml_type);
     row.push_field(&xml_number);
     row.push_field(&pdf_type);
     row.push_field(&pdf_number);
     let key = match (
-        utfrec::decode_sql_text(&voucher[ctccomc.subjournal]),
-        utfrec::decode_sql_text(&voucher[ctccomc.voucher]),
+        sql_compat::decode_sql_text(&voucher[ctccomc.subjournal]),
+        sql_compat::decode_sql_text(&voucher[ctccomc.voucher]),
     ) {
         (Some(subjournal), Some(voucher)) => Some(format!("{subjournal}{voucher}")),
         _ => None,
     };
-    let key = utfrec::encode_sql_text(key.as_deref());
+    let key = sql_compat::encode_sql_text(key.as_deref());
     row.push_field(&key);
     row.push_field("partial");
     writer.write_record(&row)?;
@@ -423,112 +410,4 @@ fn validate_width(
         return Err(format!("{table} row {row_number} has the wrong number of columns").into());
     }
     Ok(())
-}
-
-fn parse_like_pattern(pattern: &str) -> Result<Vec<LikeToken>, IoError> {
-    let pattern = pattern.chars().collect::<Vec<_>>();
-    let mut tokens = Vec::new();
-    let mut cursor = 0;
-    while cursor < pattern.len() {
-        match pattern[cursor] {
-            '%' => tokens.push(LikeToken::Many),
-            '_' => tokens.push(LikeToken::One),
-            '[' => {
-                let mut content_start = cursor + 1;
-                let negated = pattern.get(content_start) == Some(&'^');
-                if negated {
-                    content_start += 1;
-                }
-                let mut characters = Vec::new();
-                if pattern.get(content_start) == Some(&']') {
-                    characters.push(']');
-                    content_start += 1;
-                }
-                let closing = (content_start..pattern.len())
-                    .find(|index| pattern[*index] == ']')
-                    .ok_or_else(|| invalid_like_pattern("unterminated bracket expression"))?;
-                characters.extend_from_slice(&pattern[content_start..closing]);
-                if characters.is_empty() {
-                    return Err(invalid_like_pattern("empty bracket expression"));
-                }
-                let mut members = Vec::new();
-                let mut index = 0;
-                while index < characters.len() {
-                    if index + 2 < characters.len() && characters[index + 1] == '-' {
-                        let start = fold_like_character(characters[index]);
-                        let end = fold_like_character(characters[index + 2]);
-                        if start > end {
-                            return Err(invalid_like_pattern("descending character range"));
-                        }
-                        members.push(LikeClassMember::Range(start, end));
-                        index += 3;
-                    } else {
-                        members.push(LikeClassMember::Literal(fold_like_character(
-                            characters[index],
-                        )));
-                        index += 1;
-                    }
-                }
-                tokens.push(LikeToken::Class { negated, members });
-                cursor = closing;
-            }
-            character => tokens.push(LikeToken::Literal(fold_like_character(character))),
-        }
-        cursor += 1;
-    }
-    Ok(tokens)
-}
-
-fn invalid_like_pattern(message: &str) -> IoError {
-    IoError::new(
-        ErrorKind::InvalidInput,
-        format!("invalid SQL LIKE pattern: {message}"),
-    )
-}
-
-fn fold_like_character(character: char) -> String {
-    character.to_lowercase().collect()
-}
-
-fn sql_like_matches(value: &str, pattern: &[LikeToken]) -> bool {
-    let value = value.chars().collect::<Vec<_>>();
-    let mut previous = vec![false; value.len() + 1];
-    previous[0] = true;
-    for token in pattern {
-        let mut current = vec![false; value.len() + 1];
-        match token {
-            LikeToken::Many => {
-                current[0] = previous[0];
-                for index in 1..=value.len() {
-                    current[index] = previous[index] || current[index - 1];
-                }
-            }
-            LikeToken::One => {
-                current[1..].copy_from_slice(&previous[..value.len()]);
-            }
-            LikeToken::Literal(expected) => {
-                for index in 1..=value.len() {
-                    current[index] =
-                        previous[index - 1] && fold_like_character(value[index - 1]) == *expected;
-                }
-            }
-            LikeToken::Class { negated, members } => {
-                for index in 1..=value.len() {
-                    let actual = fold_like_character(value[index - 1]);
-                    let included = members.iter().any(|member| match member {
-                        LikeClassMember::Literal(expected) => actual == *expected,
-                        LikeClassMember::Range(start, end) => start <= &actual && &actual <= end,
-                    });
-                    current[index] = previous[index - 1] && (included != *negated);
-                }
-            }
-        }
-        previous = current;
-    }
-    previous[value.len()]
-}
-
-pub(super) fn matches_contains(value: &str, fragment: &str) -> Result<bool, IoError> {
-    let pattern = parse_like_pattern(&format!("%{}%", fragment.trim()))?;
-    Ok(sql_like_matches(value, &pattern))
 }

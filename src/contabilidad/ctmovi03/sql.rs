@@ -9,7 +9,7 @@ use std::{
 use csv::{Reader, ReaderBuilder, StringRecord, Writer};
 
 use crate::{
-    contabilidad::{ctmovi02, ctmovi02::utfrec},
+    contabilidad::{ctmovi02::utfrec, sql_compat},
     vouchers::column,
 };
 
@@ -135,7 +135,7 @@ pub(super) fn consultar(
         .filter(|value| !value.trim().is_empty());
     if let Some(fragment) = document_number_contains {
         // Validate SQL LIKE syntax even when CPCARX has no rows.
-        ctmovi02::sql_like_contains("", fragment)?;
+        sql_compat::sql_like_contains("", fragment)?;
     }
 
     let subjournals = load_subjournals(cttabl_path)?;
@@ -155,7 +155,7 @@ pub(super) fn consultar(
             continue;
         }
         if wanted_status.is_some_and(|status| {
-            utfrec::decode_sql_text(&row[ctccomc.fields[7]])
+            sql_compat::decode_sql_text(&row[ctccomc.fields[7]])
                 .as_deref()
                 .unwrap_or_default()
                 .trim_end_matches(' ')
@@ -164,10 +164,10 @@ pub(super) fn consultar(
             continue;
         }
         if let Some((year, month)) = period {
-            let Some(date) = utfrec::decode_sql_text(&row[ctccomc.fields[2]]) else {
+            let Some(date) = sql_compat::decode_sql_text(&row[ctccomc.fields[2]]) else {
                 continue;
             };
-            let (actual_year, actual_month) = ctmovi02::sql_date_parts(&date)
+            let (actual_year, actual_month) = sql_compat::sql_date_parts(&date)
                 .map_err(|error| format!("CTCOMC row {row_number}: {error}"))?;
             if (actual_year, actual_month) != (year, month) {
                 continue;
@@ -236,26 +236,28 @@ fn write_row(
     ] {
         row.push_field(&encode_cell(&reference.row[field]));
     }
-    let document_number = utfrec::decode_sql_text(&reference.row[reference.document_number])
+    let document_number = sql_compat::decode_sql_text(&reference.row[reference.document_number])
         .map(|value| value.trim_end_matches(' ').to_owned());
-    row.push_field(&utfrec::encode_sql_text(document_number.as_deref()));
+    row.push_field(&sql_compat::encode_sql_text(document_number.as_deref()));
     row.push_field(&origin(&voucher[ctccomc.origin]));
-    row.push_field(&utfrec::encode_sql_text(Some(&xml.tipo)));
-    row.push_field(&utfrec::encode_sql_text(xml.numero.as_deref()));
-    row.push_field(&utfrec::encode_sql_text(pdf.map(|item| item.tipo.as_str())));
-    row.push_field(&utfrec::encode_sql_text(
+    row.push_field(&sql_compat::encode_sql_text(Some(&xml.tipo)));
+    row.push_field(&sql_compat::encode_sql_text(xml.numero.as_deref()));
+    row.push_field(&sql_compat::encode_sql_text(
+        pdf.map(|item| item.tipo.as_str()),
+    ));
+    row.push_field(&sql_compat::encode_sql_text(
         pdf.and_then(|item| item.numero.as_deref()),
     ));
     let joined_key = match (
-        utfrec::decode_sql_text(&voucher[ctccomc.fields[0]]),
-        utfrec::decode_sql_text(&voucher[ctccomc.fields[1]]),
+        sql_compat::decode_sql_text(&voucher[ctccomc.fields[0]]),
+        sql_compat::decode_sql_text(&voucher[ctccomc.fields[1]]),
     ) {
         (Some(subjournal), Some(voucher)) => Some(format!("{subjournal}{voucher}")),
         _ => None,
     };
-    row.push_field(&utfrec::encode_sql_text(joined_key.as_deref()));
-    row.push_field(&utfrec::encode_sql_text(xml.archivo_hex.as_deref()));
-    row.push_field(&utfrec::encode_sql_text(
+    row.push_field(&sql_compat::encode_sql_text(joined_key.as_deref()));
+    row.push_field(&sql_compat::encode_sql_text(xml.archivo_hex.as_deref()));
+    row.push_field(&sql_compat::encode_sql_text(
         pdf.and_then(|item| item.archivo_hex.as_deref()),
     ));
     row.push_field("partial");
@@ -274,9 +276,9 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
         let row_number = index + 2;
         let row = result?;
         validate_width(&row, headers.len(), "CTTABL", row_number)?;
-        let is_subjournal = utfrec::decode_sql_text(&row[table_code])
+        let is_subjournal = sql_compat::decode_sql_text(&row[table_code])
             .is_some_and(|value| value.trim_end_matches(' ') == "53")
-            && utfrec::decode_sql_text(&row[key])
+            && sql_compat::decode_sql_text(&row[key])
                 .as_deref()
                 .unwrap_or_default()
                 .get(..3)
@@ -284,7 +286,7 @@ fn load_subjournals(path: &Path) -> Result<BTreeSet<String>, Box<dyn Error>> {
         if !is_subjournal {
             continue;
         }
-        let Some(description) = utfrec::decode_sql_text(&row[description]) else {
+        let Some(description) = sql_compat::decode_sql_text(&row[description]) else {
             continue;
         };
         let subjournal = description.chars().take(4).collect::<String>();
@@ -308,16 +310,16 @@ fn load_documents(
         let row = result?;
         validate_width(&row, columns.headers.len(), "CPCARX", row_number)?;
         if document_type.is_some_and(|wanted| {
-            !utfrec::decode_sql_text(&row[columns.document_type])
+            !sql_compat::decode_sql_text(&row[columns.document_type])
                 .is_some_and(|value| value.trim_end_matches(' ').eq_ignore_ascii_case(wanted))
         }) {
             continue;
         }
         if let Some(fragment) = document_number_contains {
-            let Some(number) = utfrec::decode_sql_text(&row[columns.document_number]) else {
+            let Some(number) = sql_compat::decode_sql_text(&row[columns.document_number]) else {
                 continue;
             };
-            if !ctmovi02::sql_like_contains(&number, fragment)? {
+            if !sql_compat::sql_like_contains(&number, fragment)? {
                 continue;
             }
         }
@@ -337,10 +339,10 @@ fn load_documents(
 
 fn voucher_key(subjournal: &str, voucher: &str) -> Option<VoucherKey> {
     Some((
-        utfrec::decode_sql_text(subjournal)?
+        sql_compat::decode_sql_text(subjournal)?
             .trim_end_matches(' ')
             .to_owned(),
-        utfrec::decode_sql_text(voucher)?
+        sql_compat::decode_sql_text(voucher)?
             .trim_end_matches(' ')
             .to_owned(),
     ))
@@ -387,11 +389,11 @@ fn validate_width(
 }
 
 fn encode_cell(value: &str) -> String {
-    utfrec::encode_sql_text(utfrec::decode_sql_text(value).as_deref())
+    sql_compat::encode_sql_text(sql_compat::decode_sql_text(value).as_deref())
 }
 
 fn origin(value: &str) -> String {
-    let origin = utfrec::decode_sql_text(value).map(|value| {
+    let origin = sql_compat::decode_sql_text(value).map(|value| {
         let value = value.trim_end_matches(' ');
         if value.is_empty() {
             "CC".to_owned()
@@ -399,5 +401,5 @@ fn origin(value: &str) -> String {
             value.to_owned()
         }
     });
-    utfrec::encode_sql_text(origin.as_deref())
+    sql_compat::encode_sql_text(origin.as_deref())
 }

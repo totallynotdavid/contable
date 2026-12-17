@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::ctmovi02::utfrec,
+    contabilidad::{ctmovi02::utfrec, sql_compat},
     vouchers::{cents, column, deleted, money},
 };
 use csv::{ReaderBuilder, StringRecord, Writer};
@@ -388,7 +388,7 @@ fn format_attachments(attachments: &[utfrec::Adjunto]) -> String {
 }
 
 fn sql_text(row: &StringRecord, index: usize) -> String {
-    utfrec::decode_sql_text(&row[index])
+    sql_compat::decode_sql_text(&row[index])
         .unwrap_or_default()
         .trim()
         .to_owned()
