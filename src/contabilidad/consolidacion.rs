@@ -474,12 +474,16 @@ pub fn ejecutar_con_transferencias_distribucion(
     let account_data = fs::read(accounts)?;
     let transfer_data = transfers.map(fs::read).transpose()?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
     let (journal_output, fixed_count, transfer_count) = apply_automatic_postings(
         &original_journal,
         &account_data,
         month,
         transfer_data.as_deref(),
         cost_center_data.as_deref(),
+        annex_data.as_deref(),
+        document_type_data.as_deref(),
         distribution_enabled,
     )?;
     let states_output = update_finalized_hashes(&original_states, &journal_output)?;
@@ -720,6 +724,8 @@ fn apply_automatic_postings(
     month: &str,
     transfer_data: Option<&[u8]>,
     cost_center_data: Option<&[u8]>,
+    annex_data: Option<&[u8]>,
+    document_type_data: Option<&[u8]>,
     distribution_enabled: bool,
 ) -> Result<(Vec<u8>, usize, usize), Box<dyn Error>> {
     let mut journal_data =
@@ -787,6 +793,20 @@ fn apply_automatic_postings(
         )?,
         None => Vec::new(),
     };
+    let generated_rows: Vec<_> = fixed_generated
+        .iter()
+        .chain(&transfer_generated)
+        .cloned()
+        .collect();
+    if !generated_rows.is_empty() {
+        let generated = comprobantes::write_voucher_rows(&headers, &generated_rows)?;
+        comprobantes::validate_new_voucher_details(
+            account_data,
+            &generated,
+            annex_data,
+            document_type_data,
+        )?;
+    }
     let fixed_count = fixed_generated.len();
     let transfer_count = transfer_generated.len();
     let generated_count = fixed_count + transfer_count;
