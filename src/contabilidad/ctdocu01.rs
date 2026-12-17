@@ -310,7 +310,7 @@ fn load_balances(
         let settings = account_settings.get(account_code).ok_or_else(|| {
             format!("row {source_row}: missing settings for account {account_code}")
         })?;
-        if settings.kind == "X" {
+        if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!(
                 "row {source_row}: title account {account_code} cannot carry a document balance"
             )

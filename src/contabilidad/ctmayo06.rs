@@ -163,7 +163,7 @@ pub fn emitir(
             .get(code)
             .ok_or_else(|| format!("account {code} has no chart settings"))?
             .kind
-            .trim()
+            .code()
             .to_owned();
         let entry = account_totals
             .entry(code.to_owned())

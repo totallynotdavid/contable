@@ -122,8 +122,11 @@ pub fn emitir_ctbalc18_saldos_documento(
     let account_settings = settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(account_settings.kind.as_str(), "A" | "P")
-        || !account_settings.balance_level.includes_document()
+    if !matches!(
+        account_settings.kind,
+        crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+            | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+    ) || !account_settings.balance_level.includes_document()
     {
         return Err(format!("account {account} must be a level-3 posting account").into());
     }

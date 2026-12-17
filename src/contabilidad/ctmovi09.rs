@@ -602,7 +602,7 @@ fn generar_modo_con_entradas(
                     settings["detraction_account"]
                 )
             })?;
-        if detraction_account.kind == "X" {
+        if detraction_account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err("detraction account cannot be a title account".into());
         }
         if !document_types.contains_key(&settings["detraction_document"]) {
@@ -656,7 +656,7 @@ fn generar_modo_con_entradas(
     let payable = account_settings
         .get(&payable_account)
         .ok_or_else(|| format!("unknown payable account {payable_account}"))?;
-    if payable.kind != "P" {
+    if payable.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::P {
         return Err(format!("payable account {payable_account} must have type P").into());
     }
     let igv_account = settings["igv_account"].as_str();
@@ -672,7 +672,7 @@ fn generar_modo_con_entradas(
             let account = account_settings
                 .get(code)
                 .ok_or_else(|| format!("unknown {label} account {code}"))?;
-            if account.kind != "P" {
+            if account.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::P {
                 return Err(format!("{label} account {code} must have type P").into());
             }
         }
@@ -989,7 +989,11 @@ fn generar_modo_con_entradas(
         let detail_account = account_settings
             .get(&detail["account"])
             .ok_or_else(|| format!("unknown account {}", detail["account"]))?;
-        if !matches!(detail_account.kind.as_str(), "A" | "G") {
+        if !matches!(
+            detail_account.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::G
+        ) {
             return Err(format!(
                 "purchase detail account {} must be an asset or expense account",
                 detail["account"]
@@ -1063,7 +1067,7 @@ pub(crate) fn make_line(
     let account = accounts
         .get(account_code)
         .ok_or_else(|| format!("unknown account {account_code}"))?;
-    if account.kind == "X"
+    if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
         || account.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
     {
         return Err(format!("account {account_code} cannot be entered manually").into());

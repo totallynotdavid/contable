@@ -235,7 +235,7 @@ fn validate_account(
     let account = accounts
         .get(code)
         .ok_or_else(|| format!("row {row}: unknown {side} account {code}"))?;
-    if account.kind == "X" {
+    if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!("row {row}: {side} account {code} is a title account").into());
     }
     if !code.starts_with(prefix) {

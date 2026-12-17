@@ -217,7 +217,7 @@ pub fn emitir(
         let account = account_settings
             .get(code)
             .ok_or_else(|| format!("unknown account {code}"))?;
-        if account.kind == "X" {
+        if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!("title account {code} cannot be selected").into());
         }
     }

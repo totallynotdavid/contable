@@ -381,10 +381,9 @@ pub fn emitir_por_nivel(
         "credit_balance",
     ])?;
     for (code, totals) in groups {
-        if !settings
-            .get(&code)
-            .is_some_and(|account| account.kind == "X")
-        {
+        if !settings.get(&code).is_some_and(|account| {
+            account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+        }) {
             return Err(format!("balance level requires title account {code}").into());
         }
         let name = names
@@ -500,10 +499,11 @@ fn escribir(
         let name = account_names
             .get(&account)
             .ok_or_else(|| format!("unknown account {account}"))?;
-        let kind = &account_settings
+        let kind = account_settings
             .get(&account)
             .ok_or_else(|| format!("unknown account {account}"))?
             .kind;
+        let kind = kind.code();
         writer.write_record([
             &account,
             name,

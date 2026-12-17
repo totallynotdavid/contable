@@ -422,7 +422,11 @@ fn validar_mapeos_con_diario(
         let settings = prior
             .get(code)
             .ok_or_else(|| format!("row {line}: unknown prior account {code}"))?;
-        if !matches!(settings.kind.as_str(), "A" | "P") {
+        if !matches!(
+            settings.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+        ) {
             continue;
         }
         let target_code = mappings
@@ -522,7 +526,11 @@ fn calcular_saldos_de_apertura_mapeado(
         let source_settings = prior_accounts
             .get(account_code)
             .ok_or_else(|| format!("unknown account {account_code}"))?;
-        if !matches!(source_settings.kind.as_str(), "A" | "P") {
+        if !matches!(
+            source_settings.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+        ) {
             continue;
         }
         let target_code = mappings
@@ -800,10 +808,14 @@ fn validar_saldos_de_cierre(
         let settings = accounts
             .get(&account)
             .ok_or_else(|| format!("unknown account {account}"))?;
-        if !matches!(settings.kind.as_str(), "A" | "P") {
+        if !matches!(
+            settings.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+        ) {
             return Err(format!(
                 "account {account} of type {} has a nonzero closing balance of {} in {currency}",
-                settings.kind,
+                settings.kind.code(),
                 money(balance)
             )
             .into());

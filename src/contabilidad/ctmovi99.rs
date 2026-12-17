@@ -423,7 +423,9 @@ pub fn generar(
     let mut source_rules = HashMap::<String, &ClosingRule>::new();
     for rule in &rules {
         for (account_code, settings) in &accounts {
-            if settings.kind == "X" || !matches_pattern(&rule.account, account_code) {
+            if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+                || !matches_pattern(&rule.account, account_code)
+            {
                 continue;
             }
             if source_rules.insert(account_code.clone(), rule).is_some() {

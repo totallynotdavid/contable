@@ -107,7 +107,9 @@ pub fn emitir(
     let capital_accounts = account_settings
         .iter()
         .filter(|(code, settings)| {
-            code.starts_with("50") && settings.kind != "X" && settings.annex_type == "A"
+            code.starts_with("50")
+                && settings.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+                && settings.annex_type == "A"
         })
         .map(|(code, _)| code.clone())
         .collect::<std::collections::BTreeSet<_>>();

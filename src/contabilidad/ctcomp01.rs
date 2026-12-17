@@ -994,7 +994,7 @@ pub fn validar_con_catalogos_contado(
             let account = account_settings
                 .get(code)
                 .ok_or_else(|| format!("purchase settings: unknown {label} {code}"))?;
-            if account.kind == "X" {
+            if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
                 return Err(format!(
                     "purchase settings: title account {code} cannot be used as {label}"
                 )
@@ -1069,7 +1069,7 @@ fn require_account(
     let account = accounts
         .get(code)
         .ok_or_else(|| format!("row {row}: unknown account {code}"))?;
-    if account.kind == "X" {
+    if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!("row {row}: title account {code} cannot be used here").into());
     }
     Ok(())

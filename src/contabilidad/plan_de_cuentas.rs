@@ -4,9 +4,9 @@ use super::formatos_cuenta;
 use crate::vouchers::{column, deleted};
 use configuracion::valid_account_code;
 pub(crate) use configuracion::{
-    AccountSettings, ChartAccountLabel, EstadoCuenta, ModoRegistroCuenta, cost_center_enabled,
-    fixed_destinations_for_annex_type, load_account_settings, load_active_account_names,
-    load_area_account_codes, load_catalog,
+    AccountSettings, ChartAccountLabel, EstadoCuenta, ModoRegistroCuenta, TipoCuenta,
+    cost_center_enabled, fixed_destinations_for_annex_type, load_account_settings,
+    load_active_account_names, load_area_account_codes, load_catalog,
 };
 use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 
@@ -492,7 +492,7 @@ pub fn configurar_control(
     let account_data = fs::read(path)?;
     let chart = load_account_settings(&account_data)?;
     let settings = chart.get(account).ok_or("unknown account")?;
-    if settings.kind == "X" {
+    if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err("title account cannot have posting settings".into());
     }
     let mut reader = csv::Reader::from_reader(account_data.as_slice());
@@ -692,8 +692,11 @@ impl FormatEligibility {
     fn accepts(self, account: &str, settings: &AccountSettings) -> bool {
         match self {
             Self::Any => true,
-            Self::Balance => settings.kind == "A" || settings.kind == "P",
-            Self::Function => settings.kind == "G",
+            Self::Balance => {
+                settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                    || settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+            }
+            Self::Function => settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::G,
             Self::Nature => account
                 .as_bytes()
                 .first()

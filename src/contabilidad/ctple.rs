@@ -98,7 +98,7 @@ pub(crate) fn emitir_formato(
         Some(
             crate::contabilidad::plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?
                 .into_iter()
-                .map(|(code, settings)| (code, settings.kind))
+                .map(|(code, settings)| (code, settings.kind.code().to_owned()))
                 .collect::<HashMap<_, _>>(),
         )
     } else {

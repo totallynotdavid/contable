@@ -285,7 +285,7 @@ pub fn generar(
             bank_account.ledger_account
         )
     })?;
-    if bank_ledger_account.kind == "X" {
+    if bank_ledger_account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!(
             "title account {} cannot receive entries",
             bank_account.ledger_account
@@ -443,7 +443,7 @@ pub fn generar(
         let account = accounts
             .get(&line[4])
             .ok_or_else(|| format!("unknown movement account {}", line[4]))?;
-        if account.kind == "X" {
+        if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!("title account {} cannot receive entries", line[4]).into());
         }
         if account.requires_payment_method == "S" && !has_payment_method_column {
@@ -747,7 +747,7 @@ fn validate_movement_line(
     let account_settings = chart
         .get(account)
         .ok_or_else(|| format!("unknown movement account {account}"))?;
-    if account_settings.kind == "X" {
+    if account_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!("title account {account} cannot receive entries").into());
     }
     Ok(())
@@ -979,7 +979,7 @@ pub(crate) fn aplicar_equivalencias_detalles(
                 update.line, current[4]
             )
         })?;
-        if source.kind == "X" {
+        if source.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!(
                 "row {}: source account {} is a title account",
                 update.line, current[4]
@@ -997,7 +997,7 @@ pub(crate) fn aplicar_equivalencias_detalles(
                 key.0, key.1, key.2, values[4]
             )
         })?;
-        if target.kind == "X" {
+        if target.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!(
                 "bank movement detail {}/{}/{} references title target account {}",
                 key.0, key.1, key.2, values[4]

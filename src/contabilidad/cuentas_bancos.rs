@@ -215,7 +215,7 @@ fn validate_new(values: &[String; 9], chart_path: &Path) -> Result<(), Box<dyn E
     let ledger = chart
         .get(&values[8])
         .ok_or_else(|| format!("unknown ledger account {}", values[8]))?;
-    if ledger.kind == "X" {
+    if ledger.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!("ledger account {} is a title account", values[8]).into());
     }
     Ok(())

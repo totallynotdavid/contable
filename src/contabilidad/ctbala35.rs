@@ -293,7 +293,7 @@ fn collect_balances(
                 index + 2
             )
         })?;
-        if settings.kind == "X" {
+        if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!(
                 "journal row {} posts to title account {account_code}",
                 index + 2

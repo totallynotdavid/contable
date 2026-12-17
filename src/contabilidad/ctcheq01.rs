@@ -253,7 +253,9 @@ pub(crate) fn generar_desde_datos(
     let bank_settings = accounts
         .get(&bank.ledger_account)
         .ok_or_else(|| format!("unknown bank ledger account {}", bank.ledger_account))?;
-    if bank_settings.kind == "X" || bank_settings.bank_reconciliation != "S" {
+    if bank_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+        || bank_settings.bank_reconciliation != "S"
+    {
         return Err(format!(
             "bank ledger account {} must be a posting account configured for Table 15",
             bank.ledger_account
@@ -369,7 +371,7 @@ pub(crate) fn generar_desde_datos(
                 index + 2
             )
         })?;
-        if settings.kind == "X" {
+        if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!("title account {account_code} cannot receive entries").into());
         }
         if settings.requires_payment_method == "S" && !has_payment_method_column {

@@ -243,7 +243,7 @@ pub(crate) fn validate_accounts(
         }
         let prefix = rule.account.strip_suffix('X');
         let found_source = accounts.iter().any(|(code, account)| {
-            account.kind != "X"
+            account.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::X
                 && match prefix {
                     Some(prefix) => code.starts_with(prefix),
                     None => code == &rule.account,
@@ -260,7 +260,7 @@ pub(crate) fn validate_accounts(
             let target = accounts
                 .get(&rule.target_account)
                 .ok_or_else(|| format!("unknown target account {}", rule.target_account))?;
-            if target.kind == "X" {
+            if target.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
                 return Err(
                     format!("target account {} is a title account", rule.target_account).into(),
                 );

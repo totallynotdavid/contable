@@ -756,7 +756,7 @@ fn validate_posting_account(
     let settings = accounts
         .get(account)
         .ok_or_else(|| format!("unknown honorarios account {account}"))?;
-    if settings.kind != kind {
+    if settings.kind.code() != kind {
         return Err(format!("honorarios account {account} must have type {kind}").into());
     }
     Ok(())

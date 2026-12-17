@@ -188,7 +188,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
                 account_code.clone(),
                 Account {
                     name: account_name,
-                    kind: account_settings.kind.clone(),
+                    kind: account_settings.kind.code().to_owned(),
                 },
             )
             .is_some()
