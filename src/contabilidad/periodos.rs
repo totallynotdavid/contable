@@ -13,9 +13,9 @@ const HEADERS: [&str; 7] = [
     "snapshot_sha256",
 ];
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct Period {
-    status: String,
+    status: EstadoPeriodo,
     date: String,
     time: String,
     user: String,
@@ -23,8 +23,42 @@ struct Period {
     snapshot_sha256: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EstadoPeriodo {
+    Previo,
+    Definitivo,
+}
+
+impl EstadoPeriodo {
+    fn parse(status: &str) -> Result<Self, &'static str> {
+        match status {
+            "P" => Ok(Self::Previo),
+            "D" => Ok(Self::Definitivo),
+            _ => Err("invalid consolidation status"),
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            Self::Previo => "P",
+            Self::Definitivo => "D",
+        }
+    }
+
+    fn default_kind(self) -> &'static str {
+        match self {
+            Self::Previo => "PREVIO",
+            Self::Definitivo => "DEFINITIVO",
+        }
+    }
+}
+
 impl Period {
-    fn recorded(status: &str, kind: &str, snapshot_sha256: &str) -> Result<Self, Box<dyn Error>> {
+    fn recorded(
+        status: EstadoPeriodo,
+        kind: &str,
+        snapshot_sha256: &str,
+    ) -> Result<Self, Box<dyn Error>> {
         let now = OffsetDateTime::now_utc();
         let date = now.format(&parse_borrowed::<3>("[year]-[month]-[day]")?)?;
         let time = now.format(&parse_borrowed::<3>("[hour]:[minute]:[second]")?)?;
@@ -35,7 +69,7 @@ impl Period {
             .find(|value| !value.is_empty() && !value.contains(['\n', '\r']))
             .unwrap_or_else(|| "unknown".to_owned());
         Ok(Self {
-            status: status.to_owned(),
+            status,
             date,
             time,
             user,
@@ -48,11 +82,7 @@ impl Period {
         if !self.kind.is_empty() {
             return &self.kind;
         }
-        match self.status.as_str() {
-            "P" => "PREVIO",
-            "D" => "DEFINITIVO",
-            _ => "",
-        }
+        self.status.default_kind()
     }
 }
 
@@ -68,7 +98,7 @@ pub fn validar_consolidado(path: &Path, month: &str) -> Result<(), Box<dyn Error
     if ultimo_cierre(&periods).is_some_and(|closed_through| month <= closed_through)
         || periods
             .get(month)
-            .is_some_and(|period| period.status == "P")
+            .is_some_and(|period| period.status == EstadoPeriodo::Previo)
     {
         return Ok(());
     }
@@ -79,9 +109,9 @@ pub fn validar_reapertura(path: &Path, month: &str) -> Result<(), Box<dyn Error>
     validar_mes(month)?;
     let periods = leer(path)?;
     let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
-    let reopened_boundary = periods
-        .get(&prior_month)
-        .is_some_and(|period| period.status == "D" && period.reported_kind() == "REAPERTURA");
+    let reopened_boundary = periods.get(&prior_month).is_some_and(|period| {
+        period.status == EstadoPeriodo::Definitivo && period.reported_kind() == "REAPERTURA"
+    });
     if ultimo_cierre(&periods) == Some(prior_month.as_str()) && reopened_boundary {
         return Ok(());
     }
@@ -93,7 +123,7 @@ pub fn validar_definitivo(path: &Path, month: &str) -> Result<(), Box<dyn Error>
     let periods = leer(path)?;
     if periods
         .get(month)
-        .is_some_and(|period| period.status == "D")
+        .is_some_and(|period| period.status == EstadoPeriodo::Definitivo)
     {
         return Ok(());
     }
@@ -109,7 +139,7 @@ pub fn validar_snapshot(
     let periods = leer(path)?;
     let period = periods
         .get(month)
-        .filter(|period| period.status == "P")
+        .filter(|period| period.status == EstadoPeriodo::Previo)
         .ok_or_else(|| format!("accounting month {month} has no preview consolidation"))?;
     if period.snapshot_sha256 != expected_sha256 {
         return Err(format!(
@@ -141,23 +171,23 @@ pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dy
     let periods = leer(path)?;
     let latest_closed = periods
         .iter()
-        .filter(|(_, period)| period.status == "D")
+        .filter(|(_, period)| period.status == EstadoPeriodo::Definitivo)
         .next_back();
-    let (status, record) = if let Some((closed_through, period)) = latest_closed
+    let record = if let Some((closed_through, period)) = latest_closed
         && month <= closed_through.as_str()
     {
-        ("D", Some(period))
-    } else if let Some(period) = periods.get(month).filter(|period| period.status == "P") {
-        ("P", Some(period))
+        Some(period)
     } else {
-        ("", None)
+        periods
+            .get(month)
+            .filter(|period| period.status == EstadoPeriodo::Previo)
     };
     let mut writer = csv::Writer::from_writer(out);
     writer.write_record(AUDIT_HEADERS)?;
     if let Some(record) = record {
         writer.write_record([
             month,
-            status,
+            record.status.code(),
             record.date.as_str(),
             record.time.as_str(),
             record.user.as_str(),
@@ -186,21 +216,15 @@ pub fn registrar(
     snapshot_sha256: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if !matches!(status, "P" | "D") {
-        return Err("consolidation status must be P or D".into());
-    }
+    let status = EstadoPeriodo::parse(status).map_err(|_| "consolidation status must be P or D")?;
     validar_mes(month)?;
     validar_snapshot_hash(snapshot_sha256)?;
     let mut periods = leer(path)?;
     require_open(&periods, month)?;
-    if status == "D" {
+    if status == EstadoPeriodo::Definitivo {
         periods.retain(|period, _| period.as_str() > month);
     }
-    let kind = if status == "P" {
-        "PREVIO"
-    } else {
-        "DEFINITIVO"
-    };
+    let kind = status.default_kind();
     periods.insert(
         month.to_owned(),
         Period::recorded(status, kind, snapshot_sha256)?,
@@ -217,7 +241,10 @@ pub fn reabrir(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dyn 
     }
     let prior_month = mes_anterior(month)?.ok_or("cannot reopen before year 0001")?;
     periods.clear();
-    periods.insert(prior_month, Period::recorded("D", "REAPERTURA", "")?);
+    periods.insert(
+        prior_month,
+        Period::recorded(EstadoPeriodo::Definitivo, "REAPERTURA", "")?,
+    );
     escribir(&periods, out)
 }
 
@@ -238,11 +265,9 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
     for row in reader.records() {
         let row = row?;
         let month = row[month_column].to_owned();
-        let status = row[status_column].to_owned();
+        let status = EstadoPeriodo::parse(&row[status_column])
+            .map_err(|_| format!("invalid consolidation status for {month}"))?;
         validar_mes(&month)?;
-        if !matches!(status.as_str(), "P" | "D") {
-            return Err(format!("invalid consolidation status for {month}").into());
-        }
         let period = if has_audit {
             let period = Period {
                 status,
@@ -264,7 +289,11 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
         } else {
             Period {
                 status,
-                ..Period::default()
+                date: String::new(),
+                time: String::new(),
+                user: String::new(),
+                kind: String::new(),
+                snapshot_sha256: String::new(),
             }
         };
         if periods.insert(month.clone(), period).is_some() {
@@ -273,16 +302,16 @@ fn leer(path: &Path) -> Result<BTreeMap<String, Period>, Box<dyn Error>> {
     }
     if periods
         .values()
-        .filter(|period| period.status == "D")
+        .filter(|period| period.status == EstadoPeriodo::Definitivo)
         .count()
         > 1
     {
         return Err("consolidation CSV can contain only one definitive month".into());
     }
     if ultimo_cierre(&periods).is_some_and(|closed_through| {
-        periods
-            .iter()
-            .any(|(month, period)| period.status == "P" && month.as_str() <= closed_through)
+        periods.iter().any(|(month, period)| {
+            period.status == EstadoPeriodo::Previo && month.as_str() <= closed_through
+        })
     }) {
         return Err("preview month must be later than the definitive month".into());
     }
@@ -304,10 +333,9 @@ fn validate_audit(month: &str, period: &Period) -> Result<(), Box<dyn Error>> {
         .map_err(|_| format!("invalid consolidation date for {month}"))?;
     time::Time::parse(&period.time, &time_format)
         .map_err(|_| format!("invalid consolidation time for {month}"))?;
-    let valid_kind = match period.status.as_str() {
-        "P" => period.kind == "PREVIO",
-        "D" => matches!(period.kind.as_str(), "DEFINITIVO" | "REAPERTURA"),
-        _ => false,
+    let valid_kind = match period.status {
+        EstadoPeriodo::Previo => period.kind == "PREVIO",
+        EstadoPeriodo::Definitivo => matches!(period.kind.as_str(), "DEFINITIVO" | "REAPERTURA"),
     };
     if !valid_kind {
         return Err(format!("invalid consolidation type for {month}").into());
@@ -335,7 +363,7 @@ fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), B
     for (month, period) in periods {
         writer.write_record([
             month.as_str(),
-            period.status.as_str(),
+            period.status.code(),
             period.date.as_str(),
             period.time.as_str(),
             period.user.as_str(),
@@ -350,7 +378,7 @@ fn escribir(periods: &BTreeMap<String, Period>, out: impl Write) -> Result<(), B
 fn ultimo_cierre(periods: &BTreeMap<String, Period>) -> Option<&str> {
     periods
         .iter()
-        .filter(|(_, period)| period.status == "D")
+        .filter(|(_, period)| period.status == EstadoPeriodo::Definitivo)
         .map(|(month, _)| month.as_str())
         .max()
 }
