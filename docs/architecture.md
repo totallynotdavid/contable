@@ -1685,13 +1685,16 @@ maintains Table 58 settings, then calculates month-end adjustment candidates
 from finalized balances, the configured reference currency, and the UZ close
 rate. Its `generar-asiento` path recalculates those candidates, checks Table 02
 and unused voucher numbers, and writes a separate bimonetary registration CSV
-for each currency with adjustments. The candidate's adjustment sign sets the
-account side; the configured XGA/XGP counter account is selected by account
-type and signed reference balance. Monthly consolidation applies fixed
-destinations to those source and counter-account lines after registration.
-That account mapping and the calculation's signed balances and cent rounding
-are native rules, not confirmed legacy behavior. The output remains a draft
-for the shared voucher registration path. Its CTUTIL50 adapter applies
+for each currency with adjustments. `generar-registrar` uses the same generated
+templates with the shared sequential voucher registrar, then writes the updated
+journal and pending state files after all generated currencies validate. The
+candidate's adjustment sign sets the account side; the configured XGA/XGP
+counter account is selected by account type and signed reference balance.
+Monthly consolidation applies fixed destinations to those source and
+counter-account lines after registration. That account mapping and the
+calculation's signed balances and cent rounding are native rules, not confirmed
+legacy behavior. Drafts remain available for review before registration. Its
+CTUTIL50 adapter applies
 `fasb52_58` account entries by Table 58 key, preserves rate types, and
 revalidates the full configuration against the target chart.
 [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders the candidate CSV for

@@ -11046,11 +11046,32 @@ balances when the rounded target differs from the current balance. Debit is
 positive and credit is negative. Native calculation rounds to cents, half away
 from zero. Legacy calculation parity remains unverified.
 
-Generate registration drafts for the month. This recalculates candidates from
-the current journal and configuration, checks that subjournal `56` exists in
-Table 02, and rejects voucher numbers already present in the journal. The
-output directory must be new. The command writes one CSV per currency that has
-adjustments and prints a manifest to standard output:
+Generate and register the month's automatic vouchers in one operation. This
+recalculates candidates from the current journal and configuration, checks the
+subjournal and voucher numbers, and validates both currencies through the
+shared voucher registrar before writing either output. Each created voucher is
+pending, as in the legacy consultation/deletion step. New output files must not
+exist:
+
+```sh
+contable asientos-fasb52 generar-registrar \
+  periods.csv states.csv journal.csv accounts.csv rates.csv \
+  fasb52-parameters.csv subjournals.csv 2024-03 \
+  journal-next.csv states-next.csv \
+  --references annexes.csv document-types.csv
+```
+
+The command reports the registered subjournal and voucher for each currency.
+It writes the new journal and state files only after every generated voucher
+passes registration. Reference files are needed when configured balance levels
+use annex or document dimensions.
+
+For a reviewable CSV before registration, generate separate drafts instead.
+This recalculates candidates from the current journal and configuration,
+checks that subjournal `56` exists in Table 02, and rejects voucher numbers
+already present in the journal. The output directory must be new. The command
+writes one CSV per currency that has adjustments and prints a manifest to
+standard output:
 
 ```sh
 contable asientos-fasb52 generar-asiento \

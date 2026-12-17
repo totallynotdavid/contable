@@ -6975,6 +6975,27 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             references.and_then(|index| optional_path(&args, index + 2)),
             io::stdout().lock(),
         )
+    } else if (args.len() == 13 || args.len() == 16)
+        && args[1] == "asientos-fasb52"
+        && args[2] == "generar-registrar"
+        && (args.len() != 16 || args[13] == "--references")
+    {
+        let references = (args.len() == 16).then_some(13);
+        contabilidad::asientos_fasb52::generar_y_registrar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            &args[10].to_string_lossy(),
+            references.and_then(|index| optional_path(&args, index + 1)),
+            references.and_then(|index| optional_path(&args, index + 2)),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 12 || args.len() == 15)
         && args[1] == "asientos-fasb52"
         && args[2] == "generar-asiento"
@@ -9472,7 +9493,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable usuarios programas inicializar|listar|asignar|eliminar ... | companias inicializar|listar|consultar|asignar|modificar|eliminar ..."
         );
         eprintln!(
-            "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES] | generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM JOURNAL_OUT STATES_OUT [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {}", contabilidad::ctcuen05::USAGE);
         eprintln!("       {CTFACT_USAGE}");
