@@ -264,13 +264,13 @@ pub(super) struct EstadoComprobante {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum EstadoComprobanteTipo {
+pub(crate) enum EstadoComprobanteTipo {
     Pendiente,
     Finalizado,
 }
 
 impl EstadoComprobanteTipo {
-    pub(super) fn parse_code(status: &str) -> Result<Self, &'static str> {
+    pub(crate) fn parse_code(status: &str) -> Result<Self, &'static str> {
         match status {
             "P" => Ok(Self::Pendiente),
             "F" => Ok(Self::Finalizado),
@@ -278,7 +278,7 @@ impl EstadoComprobanteTipo {
         }
     }
 
-    pub(super) fn parse(status: &str, finalized_hash: &str) -> Result<Self, &'static str> {
+    pub(crate) fn parse(status: &str, finalized_hash: &str) -> Result<Self, &'static str> {
         let parsed = Self::parse_code(status)?;
         match (parsed, finalized_hash.is_empty()) {
             (Self::Pendiente, true) | (Self::Finalizado, false) => Ok(parsed),
@@ -286,7 +286,7 @@ impl EstadoComprobanteTipo {
         }
     }
 
-    pub(super) fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             Self::Pendiente => "P",
             Self::Finalizado => "F",
