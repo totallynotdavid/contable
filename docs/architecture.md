@@ -1628,6 +1628,9 @@ for the shared voucher registration path. Its CTUTIL50 adapter applies
 revalidates the full configuration against the target chart.
 [ajuste-fasb52.typ](../reports/ajuste-fasb52.typ) renders the candidate CSV for
 review; legacy calculation, posting, and print parity remain unverified.
+[ctcuen05.rs](../src/contabilidad/ctcuen05.rs) exposes the Table 58
+configuration commands under the SQL module name; the recovered VB6 form uses
+the CTCUEP05 identifier for the same FASB 52 title.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla
