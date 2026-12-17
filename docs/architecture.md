@@ -1848,6 +1848,9 @@ defaults, and table-level validation remain partial.
 editor to Table 51, preserving the SQL menu's payment-method module name.
 CPPAGP01 imports these entries for its program selections, and voucher
 registration validates against the same catalog.
+[ctregu10.rs](../src/contabilidad/ctregu10.rs) applies the same fixed-table
+route to Table 55, whose exchange-adjustment settings feed
+[asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs).
 [cabeceras_tablas_generales.rs](../src/contabilidad/cabeceras_tablas_generales.rs)
 imports CTTABE headers, supports lookup and description changes, and preserves
 unmapped legacy fields. [cttabe01.rs](../src/contabilidad/cttabe01.rs) exposes

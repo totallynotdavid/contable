@@ -676,6 +676,18 @@ The selected entry file must contain one full CTG row with `TCOD=51`. This
 catalog feeds the `CPPAGP01` program-payment settings and voucher validation.
 Exact SQL persistence and the legacy maintenance screen remain unverified.
 
+The SQL `CTREGU10` route fixes the same general-table commands to Table 55,
+which stores exchange-difference account settings:
+
+```sh
+contable ctregu10 listar CTG.csv > exchange-adjustment-accounts.csv
+contable ctregu10 consultar CTG.csv CTA01 > exchange-adjustment-account.csv
+```
+
+Entry files for add and modify must contain one full CTG row with `TCOD=55`.
+The exchange-adjustment calculation remains in the shared Table 55 workflow;
+the route does not infer its accounting formulas.
+
 Import and maintain general-table headers from an exported CTTABE table with
 the legacy `CTTABE01` module name:
 
