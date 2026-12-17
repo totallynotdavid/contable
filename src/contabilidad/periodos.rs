@@ -49,8 +49,12 @@ impl MesContable {
         Ok(Self { year, month })
     }
 
-    fn code(self) -> String {
+    pub(crate) fn code(self) -> String {
         format!("{:04}-{:02}", self.year, self.month)
+    }
+
+    pub(crate) fn first_day(self) -> String {
+        format!("{}-01", self.code())
     }
 
     fn previous(self) -> Option<Self> {
