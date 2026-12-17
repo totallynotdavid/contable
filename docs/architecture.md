@@ -459,6 +459,8 @@ cost-center, annex, and document-type catalogs used by consolidation. `P`
 records a preview and leaves the month open; `D` records a definitive close
 and closes that month and earlier months. The file has at most one `D` row,
 which marks the latest closed month.
+Consolidation commands pass a typed `EstadoPeriodo`; `periodos.rs` serializes it
+as the stored `P` or `D` code.
 Reopening a month moves that boundary to the previous month, records the reopen
 time and user, and drops preview rows.
 `consolidacion::previo` records `P`; `definitivo` validates vouchers and advances

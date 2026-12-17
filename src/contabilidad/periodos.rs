@@ -24,7 +24,7 @@ struct Period {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum EstadoPeriodo {
+pub(crate) enum EstadoPeriodo {
     Previo,
     Definitivo,
 }
@@ -217,6 +217,16 @@ pub fn registrar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let status = EstadoPeriodo::parse(status).map_err(|_| "consolidation status must be P or D")?;
+    registrar_estado(path, month, status, snapshot_sha256, out)
+}
+
+pub(crate) fn registrar_estado(
+    path: &Path,
+    month: &str,
+    status: EstadoPeriodo,
+    snapshot_sha256: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
     validar_snapshot_hash(snapshot_sha256)?;
     let mut periods = leer(path)?;

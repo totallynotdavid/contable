@@ -2,7 +2,8 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         comprobantes::{self, EstadoComprobanteTipo},
-        periodos, plan_de_cuentas, tipo_cambio,
+        periodos::{self, EstadoPeriodo},
+        plan_de_cuentas, tipo_cambio,
     },
     vouchers::{self, column},
 };
@@ -332,7 +333,7 @@ pub fn previo(
         accounts,
         rates,
         month,
-        "P",
+        EstadoPeriodo::Previo,
         cost_centers,
         annexes,
         document_types,
@@ -359,7 +360,7 @@ pub fn definitivo(
         accounts,
         rates,
         month,
-        "D",
+        EstadoPeriodo::Definitivo,
         cost_centers,
         annexes,
         document_types,
@@ -451,8 +452,8 @@ pub fn ejecutar_con_transferencias_distribucion(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let status = match kind {
-        "previo" => "P",
-        "definitivo" => "D",
+        "previo" => EstadoPeriodo::Previo,
+        "definitivo" => EstadoPeriodo::Definitivo,
         _ => return Err("consolidation type must be previo or definitivo".into()),
     };
     periodos::validar_abierto(periods, month)?;
@@ -517,7 +518,7 @@ pub fn ejecutar_con_transferencias_distribucion(
             document_types,
         )?;
         let mut period_data = Vec::new();
-        periodos::registrar(periods, month, status, &snapshot_sha256, &mut period_data)?;
+        periodos::registrar_estado(periods, month, status, &snapshot_sha256, &mut period_data)?;
         write_new_file(&periods_path, &period_data)?;
 
         let mut balances = Vec::new();
@@ -976,7 +977,7 @@ fn consolidar(
     accounts: &Path,
     rates: &Path,
     month: &str,
-    status: &str,
+    status: EstadoPeriodo,
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
@@ -1003,7 +1004,7 @@ fn consolidar(
         annexes,
         document_types,
     )?;
-    periodos::registrar(periods, month, status, &snapshot_sha256, out)
+    periodos::registrar_estado(periods, month, status, &snapshot_sha256, out)
 }
 
 pub(crate) fn snapshot_sha256(
