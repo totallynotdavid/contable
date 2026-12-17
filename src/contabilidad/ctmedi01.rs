@@ -5,32 +5,7 @@ const TABLE_CODE: &str = "51";
 pub const USAGE: &str = "contable ctmedi01 listar CTG.csv | consultar CTG.csv CODE | agregar CTG.csv ENTRY.csv | modificar CTG.csv CODE ENTRY.csv | eliminar CTG.csv CODE";
 
 pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
-    let text = |index: usize| args[index].to_string_lossy();
-    match args
-        .get(2)
-        .map(|value| value.to_string_lossy().into_owned())
-        .as_deref()
-    {
-        Some("listar") if args.len() == 4 => listar(Path::new(&args[3]), std::io::stdout().lock()),
-        Some("consultar") if args.len() == 5 => {
-            consultar(Path::new(&args[3]), &text(4), std::io::stdout().lock())
-        }
-        Some("agregar") if args.len() == 5 => agregar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            std::io::stdout().lock(),
-        ),
-        Some("modificar") if args.len() == 6 => modificar(
-            Path::new(&args[3]),
-            &text(4),
-            Path::new(&args[5]),
-            std::io::stdout().lock(),
-        ),
-        Some("eliminar") if args.len() == 5 => {
-            eliminar(Path::new(&args[3]), &text(4), std::io::stdout().lock())
-        }
-        _ => Err(USAGE.into()),
-    }
+    cttabl01::run_fixed_table(args, TABLE_CODE, USAGE)
 }
 
 pub fn listar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
