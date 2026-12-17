@@ -8918,6 +8918,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ctlibr::emitir_ctlibr102(&args)
     } else if args.len() == 8 && args[1] == "ctlibr103" {
         ctlibr::emitir_ctlibr103(&args)
+    } else if args.len() == 3 && args[1] == "ctlibr103" && args[2] == "plantilla-rubros" {
+        ctlibr::plantilla_ctlibr103()
     } else if args.len() == 9 && args[1] == "elementos-costo" {
         emitir_elementos_costo(&args)
     } else if matches!(args.len(), 12 | 13 | 14 | 15 | 16)
@@ -10031,7 +10033,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         eprintln!("       contable ctlibr102 RUBRICS JOURNAL ACCOUNTS YYYY MN|US");
-        eprintln!("       contable ctlibr103 RUBRICS JOURNAL ACCOUNTS WIP.csv YYYY MN|US");
+        eprintln!(
+            "       contable ctlibr103 plantilla-rubros | RUBRICS JOURNAL ACCOUNTS WIP.csv YYYY MN|US"
+        );
         eprintln!("       {}", consolidacion::USAGE);
         eprintln!(
             "       contable ctcons01 previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] | ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"

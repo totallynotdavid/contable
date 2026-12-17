@@ -36,6 +36,20 @@ const FIXED_RUBRICS: [(&str, &str); 6] = [
     ("043", "4.3. Otros Gastos de Producción Indirectos"),
 ];
 
+pub fn plantilla_rubros(out: impl Write) -> Result<(), Box<dyn Error>> {
+    let rubrics = FIXED_RUBRICS
+        .into_iter()
+        .map(|(code, name)| ctlibr101::Rubric {
+            code: code.to_owned(),
+            name: name.to_owned(),
+            calculation_type: "FIL".to_owned(),
+            formula: String::new(),
+            subjournals: "*".to_owned(),
+            accounts: "*".to_owned(),
+        });
+    ctlibr101::write_rubrics(rubrics, out)
+}
+
 struct WorkInProcess {
     opening: i128,
     closing: i128,

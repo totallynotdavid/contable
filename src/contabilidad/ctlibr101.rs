@@ -193,7 +193,7 @@ fn validate_code_list(value: &str, label: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn write_rubrics(
+pub(crate) fn write_rubrics(
     rubrics: impl IntoIterator<Item = Rubric>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
