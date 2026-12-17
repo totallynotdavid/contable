@@ -1,7 +1,7 @@
 pub use crate::contabilidad::honorarios_plame::generar;
 
 use super::{comprobantes, consolidacion, honorarios, plan_de_cuentas};
-use crate::contabilidad::importes::cents;
+use crate::contabilidad::{importes::cents, moneda::MonedaAsiento};
 use crate::vouchers::{column, deleted};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -544,9 +544,8 @@ pub fn candidatos(
         if section != "cuenta-honorario" {
             continue;
         }
-        if !matches!(currency.as_str(), "MN" | "US") {
-            return Err(format!("honorario account {account} has no MN or US currency").into());
-        }
+        let currency = MonedaAsiento::from_code(&currency)
+            .ok_or_else(|| format!("honorario account {account} has no MN or US currency"))?;
         let account_config = account_settings
             .get(&account)
             .ok_or_else(|| format!("unknown honorario account {account}"))?;
@@ -558,14 +557,15 @@ pub fn candidatos(
             )
             .into());
         }
-        if !account_config.reference_currency.is_empty()
-            && account_config.reference_currency != currency
+        if account_config
+            .reference_currency
+            .is_some_and(|chart_currency| chart_currency != currency)
         {
             return Err(
                 format!("honorario account {account} has a conflicting chart currency").into(),
             );
         }
-        account_currencies.insert(account, currency);
+        account_currencies.insert(account, currency.code().to_owned());
     }
     if account_currencies.is_empty() {
         return Err("honorarios settings have no payable accounts".into());

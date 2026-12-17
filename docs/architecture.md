@@ -94,9 +94,10 @@ codes and balances using integer cents. Account-linked detail requirements are
 validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs), while
 account type, cost-center, area, registration-mode, and payment-method rules
 live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The chart
-loader stores account status as `EstadoCuenta` and registration mode as
-`ModoRegistroCuenta`; `cuentas.rs` rejects annulled accounts for manual entry
-and finalization, and automatic accounts for manual entry. The
+loader stores account status as `EstadoCuenta`, registration mode as
+`ModoRegistroCuenta`, and reference currency as an optional `MonedaAsiento`.
+`cuentas.rs` rejects annulled accounts for manual entry and finalization, and
+automatic accounts for manual entry. The
 [metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
 header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in

@@ -1,5 +1,6 @@
 use super::{
     balance_dimensions::BalanceLevel,
+    moneda::MonedaAsiento,
     plan_de_cuentas::{self, AccountSettings},
 };
 use std::{
@@ -328,7 +329,10 @@ fn write_listing<'a>(
             source.kind.as_str(),
             source.balance_level.code(),
             source.annex_type.as_str(),
-            source.reference_currency.as_str(),
+            source
+                .reference_currency
+                .map(MonedaAsiento::code)
+                .unwrap_or(""),
             record.target.as_str(),
             if record.target.is_empty() {
                 ""
@@ -347,7 +351,8 @@ fn write_listing<'a>(
                 .map(|settings| settings.annex_type.as_str())
                 .unwrap_or(""),
             target
-                .map(|settings| settings.reference_currency.as_str())
+                .and_then(|settings| settings.reference_currency)
+                .map(MonedaAsiento::code)
                 .unwrap_or(""),
         ])?;
     }

@@ -1,5 +1,8 @@
 use super::{anexos, comprobantes, plan_de_cuentas, subdiarios, tipos_documento};
-use crate::contabilidad::importes::{cents, money};
+use crate::contabilidad::{
+    importes::{cents, money},
+    moneda::MonedaAsiento,
+};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,
@@ -180,23 +183,23 @@ fn validate_catalog_reference(
                 .get(code)
                 .ok_or_else(|| format!("unknown honorario account {code}"))?;
             let currency = if value.is_empty() {
-                account.reference_currency.as_str()
+                account.reference_currency
             } else {
-                value
-            };
-            if !matches!(currency, "MN" | "US") {
-                return Err(format!(
-                    "account {code} needs a chart reference currency or explicit MN/US value"
-                )
-                .into());
+                MonedaAsiento::from_code(value)
             }
-            if !account.reference_currency.is_empty() && account.reference_currency != currency {
+            .ok_or_else(|| {
+                format!("account {code} needs a chart reference currency or explicit MN/US value")
+            })?;
+            if account
+                .reference_currency
+                .is_some_and(|chart_currency| chart_currency != currency)
+            {
                 return Err(format!(
                     "currency for honorario account {code} differs from the chart"
                 )
                 .into());
             }
-            Ok(currency.to_owned())
+            Ok(currency.code().to_owned())
         }
         "cuenta-gasto" => {
             if !accounts.contains_key(code) {

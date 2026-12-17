@@ -5,6 +5,7 @@ use super::{
     comprobantes, plan_de_cuentas,
 };
 use crate::contabilidad::importes::{cents, money};
+use crate::contabilidad::moneda::MonedaAsiento;
 use crate::vouchers::column;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -174,7 +175,12 @@ pub fn generar_asiento(
             )
             .into());
         }
-        if source.reference_currency != row[original_currency] {
+        if source
+            .reference_currency
+            .map(MonedaAsiento::code)
+            .unwrap_or("")
+            != &row[original_currency]
+        {
             return Err(format!(
                 "candidate row {} has a stale reference currency for {account_code}",
                 index + 2

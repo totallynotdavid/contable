@@ -1,6 +1,9 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{comprobantes, ganancias_perdidas, ganancias_perdidas_rubros, plan_de_cuentas},
+    contabilidad::{
+        comprobantes, ganancias_perdidas, ganancias_perdidas_rubros, moneda::MonedaAsiento,
+        plan_de_cuentas,
+    },
     vouchers::{column, deleted},
 };
 use std::{
@@ -816,14 +819,12 @@ fn account_row(
     let class = account.chars().take(1).collect::<String>();
     let subaccount = account.chars().take(3).collect::<String>();
     let major = account.chars().take(2).collect::<String>();
-    let account_currency = match settings.reference_currency.as_str() {
-        "" => "".to_owned(),
-        "MN" => "S".to_owned(),
-        "US" => "D".to_owned(),
-        value => {
-            return Err(format!("account {account} has invalid reference currency {value}").into());
-        }
-    };
+    let account_currency = match settings.reference_currency {
+        None => "",
+        Some(MonedaAsiento::Nacional) => "S",
+        Some(MonedaAsiento::Dolar) => "D",
+    }
+    .to_owned();
     let level_marker = if settings.balance_level.includes_annex() {
         "+".to_owned()
     } else {
