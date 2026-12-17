@@ -9,6 +9,8 @@ passes its inputs to the CTMOVI40 workflow. The binary in
 [main.rs](../src/main.rs) passes operating system arguments to `run_cli` and
 returns its status. The [raw.rs](../src/raw.rs) module owns DBF
 field-descriptor parsing used by DBF export and the legacy PLANILLA importer.
+The [balances.rs](../src/cli/balances.rs) adapter owns argument parsing for the
+trial balance, balance sheet, and sums-and-balances reports.
 
 [ctmovi61.rs](../src/cli/ctmovi61.rs) and
 [ctmovi62.rs](../src/cli/ctmovi62.rs) parse the purchase and sales import
