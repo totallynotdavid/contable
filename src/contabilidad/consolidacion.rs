@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
-    fs::{self, OpenOptions},
+    fs,
     io::Write,
     path::Path,
 };
@@ -488,22 +488,17 @@ pub fn ejecutar_con_transferencias_distribucion(
     )?;
     let states_output = update_finalized_hashes(&original_states, &journal_output)?;
 
-    fs::create_dir(output_dir).map_err(|error| {
-        format!(
-            "cannot create consolidation output directory {}: {error}",
-            output_dir.display()
-        )
-    })?;
-    let result = (|| -> Result<(), Box<dyn Error>> {
-        let output_journal = output_dir.join("journal.csv");
-        let output_states = output_dir.join("states.csv");
-        let output_periods = output_dir.join("periods.csv");
-        let output_balances = output_dir.join("balances.csv");
-        write_new_file(&output_journal, &journal_output)?;
-        write_new_file(&output_states, &states_output)?;
+    let mut summary_data = Vec::new();
+    super::salida::write_new_directory_with(output_dir, |staging| {
+        let journal_path = staging.join("journal.csv");
+        let states_path = staging.join("states.csv");
+        let periods_path = staging.join("periods.csv");
+        let balances_path = staging.join("balances.csv");
+        write_new_file(&journal_path, &journal_output)?;
+        write_new_file(&states_path, &states_output)?;
         verificar_con_referencias(
-            &output_states,
-            &output_journal,
+            &states_path,
+            &journal_path,
             accounts,
             rates,
             month,
@@ -513,8 +508,8 @@ pub fn ejecutar_con_transferencias_distribucion(
             std::io::sink(),
         )?;
         let snapshot_sha256 = snapshot_sha256(
-            &output_states,
-            &output_journal,
+            &states_path,
+            &journal_path,
             accounts,
             rates,
             cost_centers,
@@ -523,13 +518,13 @@ pub fn ejecutar_con_transferencias_distribucion(
         )?;
         let mut period_data = Vec::new();
         periodos::registrar(periods, month, status, &snapshot_sha256, &mut period_data)?;
-        write_new_file(&output_periods, &period_data)?;
+        write_new_file(&periods_path, &period_data)?;
 
         let mut balances = Vec::new();
         escribir_saldos_cuenta(
-            &output_periods,
-            &output_states,
-            &output_journal,
+            &periods_path,
+            &states_path,
+            &journal_path,
             accounts,
             rates,
             month,
@@ -538,9 +533,13 @@ pub fn ejecutar_con_transferencias_distribucion(
             document_types,
             &mut balances,
         )?;
-        write_new_file(&output_balances, &balances)?;
+        write_new_file(&balances_path, &balances)?;
 
-        let mut summary = csv::Writer::from_writer(&mut out);
+        let output_journal = output_dir.join("journal.csv");
+        let output_states = output_dir.join("states.csv");
+        let output_periods = output_dir.join("periods.csv");
+        let output_balances = output_dir.join("balances.csv");
+        let mut summary = csv::Writer::from_writer(&mut summary_data);
         summary.write_record([
             "month",
             "type",
@@ -565,11 +564,9 @@ pub fn ejecutar_con_transferencias_distribucion(
         ])?;
         summary.flush()?;
         Ok(())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(output_dir);
-    }
-    result
+    })?;
+    out.write_all(&summary_data)?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -966,7 +963,10 @@ fn update_finalized_hashes(
 }
 
 fn write_new_file(path: &Path, data: &[u8]) -> Result<(), Box<dyn Error>> {
-    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
     if let Err(error) = file.write_all(data).and_then(|()| file.sync_all()) {
         drop(file);
         let _ = fs::remove_file(path);
