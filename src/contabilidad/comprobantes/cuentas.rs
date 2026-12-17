@@ -98,7 +98,7 @@ fn validate_account_entries(
         }
         let settings = settings.unwrap();
         if matches!(source, EntrySource::Manual | EntrySource::Finalization)
-            && settings.status == "A"
+            && settings.status == plan_de_cuentas::EstadoCuenta::Anulada
         {
             return Err(format!("row {}: account {code} is annulled", i + 2).into());
         }

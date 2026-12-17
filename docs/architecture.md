@@ -92,8 +92,10 @@ extracts year/month values; `comprobantes.rs` re-exports those helpers for
 existing accounting callers. The validator checks account
 codes and balances using integer cents. Account-linked detail requirements are
 validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs), while
-account type, status, cost-center, area, registration-mode, and payment-method
-rules live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The
+account type, cost-center, area, registration-mode, and payment-method rules
+live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). The chart
+loader stores account status as `EstadoCuenta`; `cuentas.rs` uses it to reject
+annulled accounts for manual entry and finalization. The
 [metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
 header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in

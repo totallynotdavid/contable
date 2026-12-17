@@ -4,8 +4,9 @@ use super::formatos_cuenta;
 use crate::vouchers::{column, deleted};
 use configuracion::valid_account_code;
 pub(crate) use configuracion::{
-    AccountSettings, ChartAccountLabel, cost_center_enabled, fixed_destinations_for_annex_type,
-    load_account_settings, load_active_account_names, load_area_account_codes, load_catalog,
+    AccountSettings, ChartAccountLabel, EstadoCuenta, cost_center_enabled,
+    fixed_destinations_for_annex_type, load_account_settings, load_active_account_names,
+    load_area_account_codes, load_catalog,
 };
 use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 

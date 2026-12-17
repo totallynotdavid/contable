@@ -8,10 +8,26 @@ use std::{
     path::Path,
 };
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EstadoCuenta {
+    Vigente,
+    Anulada,
+}
+
+impl EstadoCuenta {
+    fn parse(value: &str) -> Result<Self, ()> {
+        match value {
+            "" | "V" => Ok(Self::Vigente),
+            "A" => Ok(Self::Anulada),
+            _ => Err(()),
+        }
+    }
+}
+
 #[derive(PartialEq, Eq)]
 pub(crate) struct AccountSettings {
     pub(crate) kind: String,
-    pub(crate) status: String,
+    pub(crate) status: EstadoCuenta,
     pub(crate) requires_cost_center: bool,
     pub(crate) registration_mode: String,
     pub(crate) debit_destination: String,
@@ -294,9 +310,8 @@ pub(crate) fn load_account_settings(
             return Err(format!("invalid reference currency for account {account}").into());
         }
         let account_status = status.map(|index| row[index].as_ref()).unwrap_or("V");
-        if !matches!(account_status, "" | "A" | "V") {
-            return Err(format!("invalid account status for {account}").into());
-        }
+        let account_status = EstadoCuenta::parse(account_status)
+            .map_err(|_| format!("invalid account status for {account}"))?;
         let bank_reconciliation = bank_reconciliation
             .map(|index| row[index].to_owned())
             .unwrap_or_default();
@@ -338,7 +353,7 @@ pub(crate) fn load_account_settings(
         }
         let settings = AccountSettings {
             kind: account_type,
-            status: account_status.to_owned(),
+            status: account_status,
             requires_cost_center: match requires_cost_center.map(|i| &row[i]).unwrap_or("") {
                 "" | "false" => false,
                 "true" => true,
