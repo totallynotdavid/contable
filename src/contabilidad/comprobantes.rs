@@ -58,8 +58,8 @@ pub use registro::{
 };
 pub(crate) use registro::{
     fixed_destination_rows, prepare_journal_automatic_schema,
-    prepare_journal_fixed_destination_schema, registrar_secuencia, unique_columns,
-    write_voucher_rows,
+    prepare_journal_fixed_destination_schema, registrar_automatico_desde_datos,
+    registrar_secuencia, unique_columns, write_voucher_rows,
 };
 pub(crate) use totales::conteos_por_comprobante;
 pub use totales::reporte_totales;

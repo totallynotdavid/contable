@@ -301,9 +301,50 @@ pub fn registrar_automatico(
     payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let voucher_template = fs::read(voucher)?;
+    registrar_automatico_desde_datos(
+        periods,
+        states,
+        journal,
+        &voucher_template,
+        accounts,
+        numbering,
+        journal_output,
+        states_output,
+        numbering_output,
+        subjournals,
+        cost_centers,
+        annexes,
+        document_types,
+        payment_program,
+        Some(voucher),
+        &[],
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn registrar_automatico_desde_datos(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    voucher_template: &[u8],
+    accounts: &Path,
+    numbering: &Path,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    payment_program: Option<PaymentProgramContext>,
+    voucher_input: Option<&Path>,
+    additional_inputs: &[&Path],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
-    let voucher_template = fs::read(voucher)?;
     let account_data = fs::read(accounts)?;
     let subjournal_data = fs::read(subjournals)?;
     let numbering_data = numeracion_comprobantes::read_or_empty(numbering)?;
@@ -314,7 +355,7 @@ pub fn registrar_automatico(
         .as_ref()
         .map(PaymentProgramContext::load)
         .transpose()?;
-    let (metadata, voucher_template) = split_voucher_metadata(&journal_data, &voucher_template)?;
+    let (metadata, voucher_template) = split_voucher_metadata(&journal_data, voucher_template)?;
     let (journal_data, voucher_template) = prepare_detail_conversion_schema(
         &journal_data,
         &voucher_template,
@@ -339,20 +380,14 @@ pub fn registrar_automatico(
     )?;
     let (updated_states, subjournal, voucher_number) =
         estado::agregar_estado_pendiente(&state_data, &numbered_voucher, &metadata)?;
-    let mut inputs: Vec<_> = [
-        periods,
-        states,
-        journal,
-        voucher,
-        accounts,
-        numbering,
-        subjournals,
-    ]
-    .into_iter()
-    .chain(cost_centers)
-    .chain(annexes)
-    .chain(document_types)
-    .collect();
+    let mut inputs: Vec<_> = [periods, states, journal, accounts, numbering, subjournals]
+        .into_iter()
+        .chain(cost_centers)
+        .chain(annexes)
+        .chain(document_types)
+        .collect();
+    inputs.extend(voucher_input);
+    inputs.extend(additional_inputs.iter().copied());
     if let Some(context) = &payment_program {
         inputs.extend([context.settings.as_path(), context.methods.as_path()]);
     }

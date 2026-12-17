@@ -256,6 +256,85 @@ pub fn generar(
     escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn generar_y_registrar(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_states: &Path,
+    current_journal: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    numbering: &Path,
+    subjournals: &Path,
+    opening_date: &str,
+    currency: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    current_cost_centers: Option<&Path>,
+    current_annexes: Option<&Path>,
+    current_document_types: Option<&Path>,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut voucher_template = Vec::new();
+    generar(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        opening_date,
+        currency,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+        &mut voucher_template,
+    )?;
+
+    let mut additional_inputs = vec![
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+    ];
+    additional_inputs.extend(prior_cost_centers);
+    additional_inputs.extend(prior_annexes);
+    additional_inputs.extend(prior_document_types);
+    comprobantes::registrar_automatico_desde_datos(
+        current_periods,
+        current_states,
+        current_journal,
+        &voucher_template,
+        current_accounts,
+        numbering,
+        journal_output,
+        states_output,
+        numbering_output,
+        subjournals,
+        current_cost_centers,
+        current_annexes,
+        current_document_types,
+        None,
+        None,
+        &additional_inputs,
+        out,
+    )
+}
+
 pub fn validar_con_equivalencias(
     prior_periods: &Path,
     prior_states: &Path,
