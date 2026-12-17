@@ -24,6 +24,11 @@ argument adapters, including the shared adapters used by the general
 `conciliacion` commands. Reconciliation calculations and CSV updates remain in
 the accounting modules.
 
+[consolidacion.rs](../src/cli/consolidacion.rs) parses monthly preview, close,
+reopen, verification, and bundle-generation commands. The accounting rules and
+generated files remain in
+[contabilidad/consolidacion.rs](../src/contabilidad/consolidacion.rs).
+
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
 
