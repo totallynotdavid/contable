@@ -7,6 +7,7 @@ mod ctlibr;
 mod ctmovi40;
 mod ctmovi61;
 mod ctmovi62;
+mod ctmovi_postings;
 mod ganancias_perdidas;
 mod tipo_cambio;
 
@@ -3992,390 +3993,11 @@ const PARAMETROS_GENERALES_USAGE: &str = "contable parametros-generales listar G
 
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
 
-struct PurchaseOptions {
-    rates: Option<PathBuf>,
-    general_tables: Option<PathBuf>,
-    system_settings: Option<PathBuf>,
-}
-
-fn purchase_options(
-    args: &[std::ffi::OsString],
-    start: usize,
-) -> Result<PurchaseOptions, Box<dyn std::error::Error>> {
-    let mut positional = Vec::new();
-    let mut system_settings = None;
-    let mut index = start;
-    while index < args.len() {
-        if args[index] == "--system-settings" {
-            if system_settings.is_some() {
-                return Err("--system-settings may be supplied only once".into());
-            }
-            let path = args
-                .get(index + 1)
-                .filter(|path| !path.to_string_lossy().starts_with("--"))
-                .ok_or("--system-settings requires a raw CTG.csv path")?;
-            system_settings = Some(PathBuf::from(path));
-            index += 2;
-        } else {
-            if args[index].to_string_lossy().starts_with("--") {
-                return Err(
-                    format!("unknown purchase option {}", args[index].to_string_lossy()).into(),
-                );
-            }
-            positional.push(PathBuf::from(&args[index]));
-            if positional.len() > 2 {
-                return Err("purchase commands accept at most rates and general-table CSVs".into());
-            }
-            index += 1;
-        }
-    }
-    let optional_path = |index: usize| {
-        positional
-            .get(index)
-            .filter(|path| path.as_path() != Path::new("-"))
-            .cloned()
-    };
-    Ok(PurchaseOptions {
-        rates: optional_path(0),
-        general_tables: optional_path(1),
-        system_settings,
-    })
-}
-
-fn ejecutar_ctmovi09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi09;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), 14) if command == "crear-cartera" => ctmovi09::crear_registro_cartera(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            &args[9].to_string_lossy(),
-            &args[10].to_string_lossy(),
-            &args[11].to_string_lossy(),
-            &args[12].to_string_lossy(),
-            Path::new(&args[13]),
-            io::stdout().lock(),
-        ),
-        (Some(command), count) if command == "generar-provision" && (16..=20).contains(&count) => {
-            let options = purchase_options(args, 16)?;
-            ctmovi09::generar_con_conversion(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                options.rates.as_deref(),
-                options.general_tables.as_deref(),
-                options.system_settings.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(CTMOVI09_USAGE.into()),
-    }
-}
-
-const CTMOVI09_USAGE: &str = "contable ctmovi09 preparar-journal JOURNAL.csv | crear-cartera CTCOMC.csv CTCOMD.csv CTTABL.csv CPCARX.csv SUBJOURNAL VOUCHER SUNAT_TYPE SOURCE_DOCUMENT_NUMBER USER CREATED_AT CPCARX_OUT.csv | generar-provision PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
-
-fn ejecutar_ctmovi07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi07;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi07::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && (21..=25).contains(&count) => {
-            let options = purchase_options(args, 21)?;
-            ctmovi07::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                Path::new(&args[16]),
-                Path::new(&args[17]),
-                Path::new(&args[18]),
-                &args[19].to_string_lossy(),
-                &args[20].to_string_lossy(),
-                options.rates.as_deref(),
-                options.general_tables.as_deref(),
-                options.system_settings.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(CTMOVI07_USAGE.into()),
-    }
-}
-
-const CTMOVI07_USAGE: &str = "contable ctmovi07 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv PURCHASE_HEADER.csv ORDERS.csv WAREHOUSE_RECEIPTS.csv ORDER_LINES.csv SELECTED_RECEIPTS.csv COMPANY ORDER_NUMBER [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
-
-fn ejecutar_ctmovi31(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi31;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi31::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && (22..=26).contains(&count) => {
-            let options = purchase_options(args, 22)?;
-            ctmovi31::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                Path::new(&args[16]),
-                Path::new(&args[17]),
-                Path::new(&args[18]),
-                Path::new(&args[19]),
-                &args[20].to_string_lossy(),
-                &args[21].to_string_lossy(),
-                options.rates.as_deref(),
-                options.general_tables.as_deref(),
-                options.system_settings.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(CTMOVI31_USAGE.into()),
-    }
-}
-
-const CTMOVI31_USAGE: &str = "contable ctmovi31 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv PURCHASE_HEADER.csv SISPAG_SUPPLIERS.csv ORDERS.csv WAREHOUSE_RECEIPTS.csv ORDER_LINES.csv SELECTED_RECEIPTS.csv COMPANY ORDER_NUMBER [RATES.csv|-] [GENERAL_TABLES.csv|-] --system-settings RAW_CTG.csv";
-
-fn ejecutar_ctmovi36(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi36;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi36::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && (17..=21).contains(&count) => {
-            let options = purchase_options(args, 17)?;
-            ctmovi36::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                Path::new(&args[16]),
-                options.rates.as_deref(),
-                options.general_tables.as_deref(),
-                options.system_settings.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(CTMOVI36_USAGE.into()),
-    }
-}
-
-const CTMOVI36_USAGE: &str = "contable ctmovi36 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv PURCHASE_HEADER.csv PURCHASE_DETAILS.csv IMPORT.csv [RATES.csv|-] GENERAL_TABLES.csv [--system-settings RAW_CTG.csv]";
-
-fn ejecutar_ctmovi38(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi38;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi38::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && (19..=23).contains(&count) => {
-            let options = purchase_options(args, 19)?;
-            ctmovi38::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                Path::new(&args[16]),
-                options.rates.as_deref(),
-                options.general_tables.as_deref(),
-                options.system_settings.as_deref(),
-                &args[17].to_string_lossy(),
-                &args[18].to_string_lossy(),
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(CTMOVI38_USAGE.into()),
-    }
-}
-
-const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
-
 const CTMOVI08_USAGE: &str = "contable ctmovi08 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media S|N";
 const CTMOVI28_USAGE: &str = "contable ctmovi28 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2|3 completa|media GLOSA_CHARS";
 const CTTABL03_USAGE: &str = "contable cttabl03 CTG.csv [TABLE_CODE|-]";
 const CTTABL01_USAGE: &str = "contable cttabl01 tablas CTG.csv | listar CTG.csv TABLE_CODE | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv TABLE_CODE ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 
-fn ejecutar_ctmovf09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovf09;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovf09::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && (16..=20).contains(&count) => {
-            let options = purchase_options(args, 16)?;
-            ctmovf09::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                options.rates.as_deref(),
-                options.general_tables.as_deref(),
-                options.system_settings.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(CTMOVF09_USAGE.into()),
-    }
-}
-
-const CTMOVF09_USAGE: &str = "contable ctmovf09 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
-
-fn ejecutar_ctmovi43_45(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi43;
-    let usage = if args.get(1).is_some_and(|command| command == "ctmovi45") {
-        CTMOVI45_USAGE
-    } else {
-        CTMOVI43_USAGE
-    };
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi43::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && (18..=25).contains(&count) => {
-            let trailing = &args[18..];
-            let mut optional_files = Vec::new();
-            let mut cash_subjournals_file = None;
-            let mut cash_accounts_file = None;
-            let mut seen_named_option = false;
-            let mut index = 0;
-            while index < trailing.len() {
-                match trailing[index].as_os_str() {
-                    value if value == std::ffi::OsStr::new("--cash-subjournals") => {
-                        if cash_subjournals_file.is_some() || index + 1 == trailing.len() {
-                            return Err(usage.into());
-                        }
-                        cash_subjournals_file = Some(&trailing[index + 1]);
-                        seen_named_option = true;
-                        index += 2;
-                    }
-                    value if value == std::ffi::OsStr::new("--cash-accounts") => {
-                        if cash_accounts_file.is_some() || index + 1 == trailing.len() {
-                            return Err(usage.into());
-                        }
-                        cash_accounts_file = Some(&trailing[index + 1]);
-                        seen_named_option = true;
-                        index += 2;
-                    }
-                    value if value.to_string_lossy().starts_with("--") => {
-                        return Err(usage.into());
-                    }
-                    value => {
-                        if seen_named_option || optional_files.len() == 3 {
-                            return Err(usage.into());
-                        }
-                        optional_files.push(value.to_os_string());
-                        index += 1;
-                    }
-                }
-            }
-            if optional_files.len() > 3 {
-                return Err(usage.into());
-            }
-            let optional_path = |index: usize| {
-                optional_files
-                    .get(index)
-                    .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
-                    .map(Path::new)
-            };
-            let rates_path = optional_path(0);
-            let general_tables_path = optional_path(1);
-            let other_tax_accounts_path = optional_path(2);
-            let cash_subjournals_path = cash_subjournals_file
-                .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
-                .map(Path::new);
-            let cash_accounts_path = cash_accounts_file
-                .filter(|value| value.as_os_str() != std::ffi::OsStr::new("-"))
-                .map(Path::new);
-            ctmovi43::generar(
-                Path::new(&args[3]),
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                Path::new(&args[9]),
-                Path::new(&args[10]),
-                Path::new(&args[11]),
-                Path::new(&args[12]),
-                Path::new(&args[13]),
-                Path::new(&args[14]),
-                Path::new(&args[15]),
-                Path::new(&args[16]),
-                Path::new(&args[17]),
-                rates_path,
-                general_tables_path,
-                other_tax_accounts_path,
-                cash_subjournals_path,
-                cash_accounts_path,
-                io::stdout().lock(),
-            )
-        }
-        _ => Err(usage.into()),
-    }
-}
-
-const CTMOVI43_USAGE: &str = "contable ctmovi43 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
-const CTMOVI45_USAGE: &str = "contable ctmovi45 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS UNAFFECTED_ACCOUNTS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv PURCHASES.csv DETAILS.csv [RATES.csv|-] [GENERAL_TABLES.csv|-] [OTHER_TAX_ACCOUNTS.csv|-] [--cash-subjournals CASH_PURCHASE_SUBJOURNALS.csv] [--cash-accounts CASH_PURCHASE_ACCOUNTS.csv]";
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE) [--cash-document-types CASH_PURCHASE_DOCUMENT_TYPES.csv]";
 const DAOT_COMPRAS_USAGE: &str = concat!(
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv [--annexes ANNEXES.csv]\n",
@@ -4655,65 +4277,6 @@ fn ejecutar_ctlist14(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         io::stdout().lock(),
     )
 }
-
-fn ejecutar_ctmovi12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi12;
-    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
-        (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi12::preparar_journal(Path::new(&args[3]), io::stdout().lock())
-        }
-        (Some(command), count) if command == "generar" && matches!(count, 19 | 20 | 21) => {
-            let general_tables_path = optional_path(args, 19);
-            if count == 21 {
-                ctmovi12::generar_con_conversion(
-                    Path::new(&args[3]),
-                    Path::new(&args[4]),
-                    Path::new(&args[5]),
-                    Path::new(&args[6]),
-                    Path::new(&args[7]),
-                    Path::new(&args[8]),
-                    Path::new(&args[9]),
-                    Path::new(&args[10]),
-                    Path::new(&args[11]),
-                    Path::new(&args[12]),
-                    Path::new(&args[13]),
-                    Path::new(&args[14]),
-                    Path::new(&args[15]),
-                    Path::new(&args[16]),
-                    Path::new(&args[17]),
-                    Path::new(&args[18]),
-                    optional_path(args, 20),
-                    general_tables_path,
-                    io::stdout().lock(),
-                )
-            } else {
-                ctmovi12::generar(
-                    Path::new(&args[3]),
-                    Path::new(&args[4]),
-                    Path::new(&args[5]),
-                    Path::new(&args[6]),
-                    Path::new(&args[7]),
-                    Path::new(&args[8]),
-                    Path::new(&args[9]),
-                    Path::new(&args[10]),
-                    Path::new(&args[11]),
-                    Path::new(&args[12]),
-                    Path::new(&args[13]),
-                    Path::new(&args[14]),
-                    Path::new(&args[15]),
-                    Path::new(&args[16]),
-                    Path::new(&args[17]),
-                    Path::new(&args[18]),
-                    general_tables_path,
-                    io::stdout().lock(),
-                )
-            }
-        }
-        _ => Err(CTMOVI12_USAGE.into()),
-    }
-}
-
-const CTMOVI12_USAGE: &str = "contable ctmovi12 preparar-journal JOURNAL.csv | generar RECEIVABLE_ACCOUNTS SALES_DOCUMENTS SALES_SUBJOURNALS SETTINGS SALES_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE COST_CENTERS AREAS JOURNAL.csv HEADER.csv DETAILS.csv [GENERAL_TABLES.csv|-] [RATES.csv|-]";
 
 fn emitir_cuentas_origen_destino(
     args: &[std::ffi::OsString],
@@ -10004,19 +9567,19 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if args.len() >= 3 && args[1] == "ctmovi09" {
-        ejecutar_ctmovi09(&args)
+        ctmovi_postings::ejecutar_ctmovi09(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi07" {
-        ejecutar_ctmovi07(&args)
+        ctmovi_postings::ejecutar_ctmovi07(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi31" {
-        ejecutar_ctmovi31(&args)
+        ctmovi_postings::ejecutar_ctmovi31(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi36" {
-        ejecutar_ctmovi36(&args)
+        ctmovi_postings::ejecutar_ctmovi36(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi38" {
-        ejecutar_ctmovi38(&args)
+        ctmovi_postings::ejecutar_ctmovi38(&args)
     } else if args.len() >= 3 && args[1] == "ctmovf09" {
-        ejecutar_ctmovf09(&args)
+        ctmovi_postings::ejecutar_ctmovf09(&args)
     } else if args.len() >= 3 && (args[1] == "ctmovi43" || args[1] == "ctmovi45") {
-        ejecutar_ctmovi43_45(&args)
+        ctmovi_postings::ejecutar_ctmovi43_45(&args)
     } else if args.get(1).is_some_and(|command| command == "ctdetr01") {
         ejecutar_ctdetr01(&args)
     } else if args.get(1).is_some_and(|command| command == "ctback01") {
@@ -10300,7 +9863,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if args.len() >= 3 && args[1] == "ctmovi12" {
-        ejecutar_ctmovi12(&args)
+        ctmovi_postings::ejecutar_ctmovi12(&args)
     } else if args.len() == 6 && args[1] == "cuentas-origen-destino" {
         emitir_cuentas_origen_destino(&args)
     } else if args[1] == "ctcost12" {
@@ -10597,16 +10160,16 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTTABL01_USAGE}");
         eprintln!("       {}", contabilidad::cttri01::USAGE);
         eprintln!("       {}", contabilidad::cttri02::USAGE);
-        eprintln!("       {CTMOVI09_USAGE}");
-        eprintln!("       {CTMOVI07_USAGE}");
-        eprintln!("       {CTMOVI31_USAGE}");
+        eprintln!("       {}", ctmovi_postings::CTMOVI09_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVI07_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVI31_USAGE);
         eprintln!("       {CTMOVI32_USAGE}");
         eprintln!("       {}", ctmovi40::USAGE);
         eprintln!("       {CTMOVI54_USAGE}");
-        eprintln!("       {CTMOVI36_USAGE}");
-        eprintln!("       {CTMOVF09_USAGE}");
-        eprintln!("       {CTMOVI43_USAGE}");
-        eprintln!("       {CTMOVI45_USAGE}");
+        eprintln!("       {}", ctmovi_postings::CTMOVI36_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVF09_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVI43_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVI45_USAGE);
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       contable ctcoa01 PURCHASES.csv TABLE_GENERAL.csv YYYY-MM");
         eprintln!(
@@ -10637,7 +10200,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTREGC28_USAGE}");
         eprintln!("{CTREGC22_USAGE}");
         eprintln!("       {CTCOMCO1_USAGE}");
-        eprintln!("       {CTMOVI12_USAGE}");
+        eprintln!("       {}", ctmovi_postings::CTMOVI12_USAGE);
         eprintln!("       {CTBANC02_USAGE}");
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {CTCHEQ09_USAGE}");
