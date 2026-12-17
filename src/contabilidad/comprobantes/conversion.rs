@@ -340,7 +340,7 @@ fn resolve_voucher_rate(
             selection: seleccion.code().to_owned(),
         },
         TipoConversion::Especial { tasa } => {
-            tipo_cambio::rate_units(tasa)?;
+            tipo_cambio::custom_rate_units(tasa)?;
             ConversionMetadata {
                 kind: "C".to_owned(),
                 rate: tasa.to_owned(),
