@@ -9,6 +9,7 @@ use super::{
 use crate::{
     contabilidad::{
         importes::{cents, money},
+        lado_asiento::LadoAsiento,
         numeracion_comprobantes, periodos, plan_de_cuentas, subdiarios, tipos_pago_programa,
     },
     vouchers::{self, column},
@@ -721,13 +722,15 @@ pub(crate) fn fixed_destination_rows(
             return Err(format!("voucher row {} has an invalid currency", index + 2).into());
         }
         cents(&source[amount_column])?;
-        let (debit_side, credit_side) = match source[side_column].as_ref() {
-            "D" => ("D", "H"),
-            "+" => ("+", "-"),
-            "H" => ("H", "D"),
-            "-" => ("-", "+"),
-            _ => return Err(format!("voucher row {} has an invalid side", index + 2).into()),
-        };
+        let source_side = LadoAsiento::from_detail_code(&source[side_column])
+            .ok_or_else(|| format!("voucher row {} has an invalid side", index + 2))?;
+        let debit_side = source_side
+            .code_like(&source[side_column])
+            .ok_or_else(|| format!("voucher row {} has an invalid side", index + 2))?;
+        let credit_side = source_side
+            .opposite()
+            .code_like(&source[side_column])
+            .ok_or_else(|| format!("voucher row {} has an invalid side", index + 2))?;
         let mut debit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
         debit_fields[account_column] = debit_destination.to_owned();
         debit_fields[side_column] = debit_side.to_owned();

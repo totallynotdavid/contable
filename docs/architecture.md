@@ -99,6 +99,9 @@ header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in
 [importes.rs](../src/contabilidad/importes.rs). Voucher validation, posting,
 accounting reports, and bank reconciliation use it.
+[lado_asiento.rs](../src/contabilidad/lado_asiento.rs) defines the shared
+debit/credit side contract. It parses native journal `D`/`H` values separately
+from legacy detail aliases `D`/`H`/`+`/`-`.
 [moneda.rs](../src/contabilidad/moneda.rs) parses voucher currencies as the
 typed `MonedaAsiento` values MN or US. Whole-voucher conversion, per-line
 conversion, and stored conversion metadata share that contract.

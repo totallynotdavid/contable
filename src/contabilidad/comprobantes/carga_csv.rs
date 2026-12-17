@@ -9,6 +9,7 @@ use crate::{
         comprobantes::{self, conversion},
         cuentas_bancos,
         importes::cents,
+        lado_asiento::LadoAsiento,
         numeracion_comprobantes, plan_de_cuentas, subdiarios, tablas_generales, tipo_cambio,
     },
     vouchers::{column, journal_row_is_deleted},
@@ -1171,7 +1172,7 @@ fn validate_group(group: &Group, numbering: Numbering) -> Result<(), Box<dyn Err
     }
     for (index, detail) in group.rows.iter().enumerate() {
         let line = group.row_lines[index];
-        if detail[9].is_empty() || !matches!(detail[12].as_str(), "D" | "H") {
+        if detail[9].is_empty() || LadoAsiento::from_journal_code(&detail[12]).is_none() {
             return Err(format!("row {line}: account and D/H side are required",).into());
         }
         for (field, column, max) in [

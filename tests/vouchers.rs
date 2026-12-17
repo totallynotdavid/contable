@@ -23,7 +23,7 @@ fn checks_vouchers_with_exact_decimal_totals() {
     )
     .unwrap();
     let header = "_deleted,DSUBDIA,DCOMPRO,DCODMON,DCUENTA,DDH,DIMPORT\n";
-    fs::write(&details, format!("{header}false,01,000001,01,101,D,0.10\nfalse,01,000001,01,101,D,0.20\nfalse,01,000001,01,201,H,0.30\ntrue,01,000001,01,999,D,1.00\n")).unwrap();
+    fs::write(&details, format!("{header}false,01,000001,01,101,D,0.10\nfalse,01,000001,01,101,+,0.20\nfalse,01,000001,01,201,-,0.30\ntrue,01,000001,01,999,D,1.00\n")).unwrap();
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .arg("check-vouchers")
@@ -85,6 +85,14 @@ fn checks_vouchers_with_exact_decimal_totals() {
         String::from_utf8(result.stderr)
             .unwrap()
             .contains("unknown account 999")
+    );
+    fs::write(&details, format!("{header}false,01,000001,01,101,X,1.00\n")).unwrap();
+    let result = run();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("invalid debit/credit side")
     );
     fs::remove_dir_all(dir).unwrap();
 }

@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{ctlibr101, ctlibr1013},
+    contabilidad::{ctlibr101, ctlibr1013, lado_asiento::LadoAsiento},
     vouchers::{column, deleted},
 };
 use std::{
@@ -41,11 +41,11 @@ struct Totals {
 }
 
 impl Totals {
-    fn add(&mut self, side: &str, amount: i128) -> Result<(), Box<dyn Error>> {
-        let total = match side {
-            "D" | "+" => &mut self.debit,
-            "H" | "-" => &mut self.credit,
-            _ => return Err("invalid debit/credit side".into()),
+    fn add(&mut self, side: LadoAsiento, amount: i128) -> Result<(), Box<dyn Error>> {
+        let total = if side.is_debit() {
+            &mut self.debit
+        } else {
+            &mut self.credit
         };
         *total = total
             .checked_add(amount)
@@ -175,9 +175,8 @@ fn load_activity(
         if !accounts.contains(account_code) {
             return Err(format!("row {}: unknown account {account_code}", index + 2).into());
         }
-        if !matches!(&row[side], "D" | "H" | "+" | "-") {
-            return Err(format!("row {}: invalid debit/credit side", index + 2).into());
-        }
+        let side_value = LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
         let month = date_value[5..7]
             .parse::<u8>()
             .map_err(|_| format!("row {}: invalid voucher month", index + 2))?;
@@ -185,7 +184,7 @@ fn load_activity(
         activity
             .entry((month, row[subjournal].to_owned(), account_code.to_owned()))
             .or_default()
-            .add(&row[side], value)?;
+            .add(side_value, value)?;
     }
     Ok(activity)
 }

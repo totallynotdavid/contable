@@ -1,4 +1,7 @@
-use crate::contabilidad::importes::{cents, money};
+use crate::contabilidad::{
+    importes::{cents, money},
+    lado_asiento::LadoAsiento,
+};
 use crate::vouchers::{column, journal_row_is_deleted};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -106,9 +109,8 @@ pub fn emitir(
         if !matches!(&row[currency], "MN" | "US") {
             return Err(format!("row {}: invalid currency", index + 2).into());
         }
-        if !matches!(&row[side], "D" | "H" | "+" | "-") {
-            return Err(format!("row {}: invalid debit/credit side", index + 2).into());
-        }
+        LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
         let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
         let line_number = line_numbers.entry(key.clone()).or_default();
         *line_number += 1;

@@ -1,5 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
+    contabilidad::lado_asiento::LadoAsiento,
     vouchers::column,
 };
 use std::{
@@ -136,7 +137,8 @@ pub fn emitir(
         };
         let currency = row[currency_column].to_owned();
         voucher.currencies.insert(currency.clone());
-        let debit = matches!(&row[side_column], "D" | "+");
+        let side = LadoAsiento::from_detail_code(&row[side_column])
+            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
         let mut detail = Detalle {
             sequence,
             currency,
@@ -153,7 +155,7 @@ pub fn emitir(
             memo: value_at(&row, memo_column).to_owned(),
             reference_annex: value_at(&row, reference_annex_column).to_owned(),
         };
-        if debit {
+        if side.is_debit() {
             detail.debit = money(value);
         } else {
             detail.credit = money(value);
