@@ -6289,10 +6289,13 @@ rounding, and NIIF adjustment mapping remain unverified.
 Import the payment-method catalog from Table 51 and the per-program settings
 from either PGP table:
 
+The legacy `cppagp01` command and the descriptive `tipo-pago-programa` command
+share the same CSV workflow.
+
 ```sh
-contable tipo-pago-programa medios importar CTG.csv > payment-methods.csv
-contable tipo-pago-programa importar PGP01 PGP01.csv > payment-programs.csv
-contable tipo-pago-programa listar payment-programs.csv
+contable cppagp01 medios importar CTG.csv > payment-methods.csv
+contable cppagp01 importar PGP01 PGP01.csv > payment-programs.csv
+contable cppagp01 listar payment-programs.csv
 ```
 
 The Table 51 import keeps active rows and writes `code,name`. PGP imports write
@@ -6308,7 +6311,7 @@ code
 ```
 
 ```sh
-contable tipo-pago-programa configurar payment-programs.csv payment-methods.csv \
+contable cppagp01 configurar payment-programs.csv payment-methods.csv \
   PGP01 SP CTMOVI09 USER 2025-01-03 selected-methods.csv \
   > payment-programs-new.csv
 ```

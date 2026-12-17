@@ -111,6 +111,11 @@ fn payment_program_context(
     )
 }
 
+fn is_payment_program_command(args: &[OsString]) -> bool {
+    args.get(1)
+        .is_some_and(|command| command == "tipo-pago-programa" || command == "cppagp01")
+}
+
 fn csv(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
@@ -6383,25 +6388,22 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if args.len() == 5
-        && args[1] == "tipo-pago-programa"
+        && is_payment_program_command(&args)
         && args[2] == "medios"
         && args[3] == "importar"
     {
-        contabilidad::tipos_pago_programa::importar_metodos(
-            Path::new(&args[4]),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 5 && args[1] == "tipo-pago-programa" && args[2] == "importar" {
-        contabilidad::tipos_pago_programa::importar(
+        contabilidad::cppagp01::importar_metodos(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 5 && is_payment_program_command(&args) && args[2] == "importar" {
+        contabilidad::cppagp01::importar(
             Path::new(&args[4]),
             &args[3].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if (args.len() == 4 || args.len() == 5)
-        && args[1] == "tipo-pago-programa"
+        && is_payment_program_command(&args)
         && args[2] == "listar"
     {
-        contabilidad::tipos_pago_programa::listar(
+        contabilidad::cppagp01::listar(
             Path::new(&args[3]),
             &args
                 .get(4)
@@ -6409,8 +6411,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
                 .unwrap_or_default(),
             io::stdout().lock(),
         )
-    } else if args.len() == 11 && args[1] == "tipo-pago-programa" && args[2] == "configurar" {
-        contabilidad::tipos_pago_programa::configurar(
+    } else if args.len() == 11 && is_payment_program_command(&args) && args[2] == "configurar" {
+        contabilidad::cppagp01::configurar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
@@ -9313,7 +9315,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable honorarios afpnet inicializar | listar RECORDS.csv [YYYYMM] | consultar RECORDS.csv YYYYMM EMPLOYEE_CODE | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv YYYYMM EMPLOYEE_CODE ENTRY.csv | eliminar RECORDS.csv YYYYMM EMPLOYEE_CODE | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
         );
         eprintln!(
-            "       contable tipo-pago-programa medios importar CTG.csv | contable tipo-pago-programa importar PGP01|PGP02 PGP.csv | contable tipo-pago-programa listar SETTINGS.csv [QUERY] | contable tipo-pago-programa configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
+            "       contable cppagp01|tipo-pago-programa medios importar CTG.csv | importar PGP01|PGP02 PGP.csv | listar SETTINGS.csv [QUERY] | configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
         );
         eprintln!(
             "       contable asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"

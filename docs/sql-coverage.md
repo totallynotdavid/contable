@@ -72,6 +72,12 @@ code or the recovered empty-result label. The command marks output partial.
 SQL table storage, exact query ordering and state filters, and comparison with
 populated SQL results remain unverified.
 
+The SQL menu maps `CPPAGP01` to manual §4.10 payment methods by program. The
+`cppagp01` command exposes the shared Table 51 and PGP01/PGP02 CSV workflows
+under that legacy module name; voucher registration uses the same settings for
+payment-method validation. SQL persistence, exact selection-grid behavior, and
+comparison with populated results remain unverified.
+
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module
 name. Import requires an explicit century prefix for the `YYMMDD` rate date.

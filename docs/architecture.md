@@ -97,6 +97,10 @@ parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns chart import,
 lookup, edits, and setup commands.
+[cppagp01.rs](../src/contabilidad/cppagp01.rs) exposes manual §4.10 payment
+settings under the legacy SQL module name. It reuses
+`tipos_pago_programa.rs`; voucher registration validates payment methods against
+the same settings.
 [almacenamiento.rs](../src/contabilidad/comprobantes/almacenamiento.rs) owns
 the shared no-overwrite writer used for multi-file voucher updates.
 [estado.rs](../src/contabilidad/comprobantes/estado.rs) owns pending and
