@@ -13469,6 +13469,7 @@ general table, chart accounts, annexes, and voucher details. It updates
 
 ```sh
 contable ctdetr01 migrar CTTABE.csv accounts.csv annexes.csv CCD.csv migrated/
+contable ctdetra01 migrar CTTABE.csv accounts.csv annexes.csv CCD.csv migrated-sql/
 ```
 
 Each input must expose the corresponding legacy column names. The command
