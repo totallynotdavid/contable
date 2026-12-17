@@ -29,6 +29,11 @@ reopen, verification, and bundle-generation commands. The accounting rules and
 generated files remain in
 [contabilidad/consolidacion.rs](../src/contabilidad/consolidacion.rs).
 
+[comprobantes.rs](../src/cli/comprobantes.rs) parses voucher creation,
+registration, modification, finalization, reopening, deletion, and lookup
+commands. The voucher lifecycle and ledger rules remain in
+[contabilidad/comprobantes.rs](../src/contabilidad/comprobantes.rs).
+
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
 

@@ -1,3 +1,4 @@
+mod comprobantes;
 mod conciliacion;
 mod consolidacion;
 mod ctfoes;
@@ -8823,7 +8824,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             }
         }
     }
-    let result = if args.len() == 12 && args[1] == "ctmovi03" && args[2] == "consulta-sql" {
+    let result = if let Some(result) = comprobantes::ejecutar(&args) {
+        result
+    } else if args.len() == 12 && args[1] == "ctmovi03" && args[2] == "consulta-sql" {
         let year = args[7].to_string_lossy();
         let month = args[8].to_string_lossy();
         let status = args[9].to_string_lossy();
@@ -9049,14 +9052,6 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[7].to_string_lossy(),
             optional_path(&args, 8),
             optional_path(&args, 9),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 7 && args[1] == "comprobantes" && args[2] == "reabrir" {
-        contabilidad::comprobantes::reabrir(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 6
@@ -10840,60 +10835,6 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         )
     } else if let Some(result) = consolidacion::ejecutar(&args) {
         result
-    } else if (9..=12).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "finalizar"
-    {
-        contabilidad::comprobantes::finalizar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            optional_path(&args, 11),
-            io::stdout().lock(),
-        )
-    } else if (9..=12).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "modificar"
-    {
-        contabilidad::comprobantes::modificar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            optional_path(&args, 11),
-            None,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 18
-        && args[1] == "comprobantes"
-        && args[2] == "modificar"
-        && args[12] == "--payment-program"
-    {
-        contabilidad::comprobantes::modificar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            optional_path(&args, 11),
-            Some(payment_program_context(&args, 12)),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 6 && args[1] == "comprobantes" && args[2] == "consultar" {
-        contabilidad::comprobantes::consultar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            io::stdout().lock(),
-        )
     } else if args.len() >= 5 && args[1] == "ctcopi07" && args[2] == "fuentes" {
         match args.len() {
             5 => contabilidad::ctcopi07::listar_fuentes(
@@ -11379,96 +11320,6 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 10 && args[1] == "comprobantes" && args[2] == "eliminar" {
-        contabilidad::comprobantes::eliminar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-        )
-    } else if (11..=14).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "registrar"
-    {
-        contabilidad::comprobantes::registrar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            optional_path(&args, 11),
-            optional_path(&args, 12),
-            optional_path(&args, 13),
-            None,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 20
-        && args[1] == "comprobantes"
-        && args[2] == "registrar"
-        && args[14] == "--payment-program"
-    {
-        contabilidad::comprobantes::registrar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            optional_path(&args, 11),
-            optional_path(&args, 12),
-            optional_path(&args, 13),
-            Some(payment_program_context(&args, 14)),
-            io::stdout().lock(),
-        )
-    } else if (13..=16).contains(&args.len())
-        && args[1] == "comprobantes"
-        && args[2] == "registrar-auto"
-    {
-        contabilidad::comprobantes::registrar_automatico(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            Path::new(&args[11]),
-            Path::new(&args[12]),
-            optional_path(&args, 13),
-            optional_path(&args, 14),
-            optional_path(&args, 15),
-            None,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 22
-        && args[1] == "comprobantes"
-        && args[2] == "registrar-auto"
-        && args[16] == "--payment-program"
-    {
-        contabilidad::comprobantes::registrar_automatico(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            Path::new(&args[11]),
-            Path::new(&args[12]),
-            optional_path(&args, 13),
-            optional_path(&args, 14),
-            optional_path(&args, 15),
-            Some(payment_program_context(&args, 16)),
-            io::stdout().lock(),
-        )
     } else if args.len() >= 4 && args[1] == "ctbals02" {
         contabilidad::ctbals02::run(&args[2..], io::stdout().lock())
     } else if args.len() >= 3 && args[1] == "ctbals03" {
@@ -11673,75 +11524,6 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[3]),
             Path::new(&args[4]),
             &args[5].to_string_lossy(),
-            io::stdout().lock(),
-        )
-    } else if (8..=11).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "agregar" {
-        contabilidad::comprobantes::agregar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            optional_path(&args, 8),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            None,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 17
-        && args[1] == "comprobantes"
-        && args[2] == "agregar"
-        && args[11] == "--payment-program"
-    {
-        contabilidad::comprobantes::agregar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            optional_path(&args, 8),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            Some(payment_program_context(&args, 11)),
-            io::stdout().lock(),
-        )
-    } else if (11..=14).contains(&args.len())
-        && args[1] == "comprobantes"
-        && args[2] == "agregar-auto"
-    {
-        contabilidad::comprobantes::agregar_automatico(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            optional_path(&args, 11),
-            optional_path(&args, 12),
-            optional_path(&args, 13),
-            None,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 20
-        && args[1] == "comprobantes"
-        && args[2] == "agregar-auto"
-        && args[14] == "--payment-program"
-    {
-        contabilidad::comprobantes::agregar_automatico(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            Path::new(&args[8]),
-            Path::new(&args[9]),
-            Path::new(&args[10]),
-            optional_path(&args, 11),
-            optional_path(&args, 12),
-            optional_path(&args, 13),
-            Some(payment_program_context(&args, 14)),
             io::stdout().lock(),
         )
     } else if args.len() == 7 && args[1] == "plan-cuentas" && args[2] == "agregar" {
