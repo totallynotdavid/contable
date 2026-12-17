@@ -98,6 +98,9 @@ header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in
 [importes.rs](../src/contabilidad/importes.rs). Voucher validation, posting,
 accounting reports, and bank reconciliation use it.
+[moneda.rs](../src/contabilidad/moneda.rs) parses voucher currencies as the
+typed `MonedaAsiento` values MN or US. Whole-voucher conversion, per-line
+conversion, and stored conversion metadata share that contract.
 [plan_de_cuentas/configuracion.rs](../src/contabilidad/plan_de_cuentas/configuracion.rs)
 parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent
