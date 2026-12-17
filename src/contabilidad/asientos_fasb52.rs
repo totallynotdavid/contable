@@ -652,7 +652,12 @@ pub fn generar_asiento(
         manifest.write_record([currency, voucher, &file, &sequence.to_string()])?;
     }
     manifest.flush()?;
-    write_fasb52_directory(output_dir, &files)?;
+    super::salida::write_new_directory(
+        output_dir,
+        files
+            .iter()
+            .map(|(file_name, data)| (file_name.as_os_str(), data.as_slice())),
+    )?;
     out.write_all(&manifest.into_inner()?)?;
     Ok(())
 }
@@ -971,45 +976,6 @@ fn write_fasb52_posting_row<W: Write>(
         });
     }
     writer.write_record(row)?;
-    Ok(())
-}
-
-fn write_fasb52_directory(
-    output_dir: &Path,
-    files: &[(OsString, Vec<u8>)],
-) -> Result<(), Box<dyn Error>> {
-    match fs::symlink_metadata(output_dir) {
-        Ok(_) => return Err(format!("output path {} already exists", output_dir.display()).into()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-    let parent = output_dir
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    if !parent.is_dir() {
-        return Err(format!("output parent {} is not a directory", parent.display()).into());
-    }
-    let name = output_dir
-        .file_name()
-        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?
-        .to_string_lossy();
-    let staging = parent.join(format!(".{name}.fasb52-{}.tmp", std::process::id()));
-    fs::create_dir(&staging)?;
-    let write_result = (|| -> Result<(), Box<dyn Error>> {
-        for (file_name, data) in files {
-            fs::write(staging.join(file_name), data)?;
-        }
-        Ok(())
-    })();
-    if let Err(error) = write_result {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error);
-    }
-    if let Err(error) = fs::rename(&staging, output_dir) {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error.into());
-    }
     Ok(())
 }
 

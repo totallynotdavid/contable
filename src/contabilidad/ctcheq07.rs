@@ -1,10 +1,4 @@
-use std::{
-    error::Error,
-    fs,
-    io::Write,
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{error::Error, fs, io::Write, path::Path};
 
 pub use super::cuentas_bancos::{agregar, crear, eliminar, importar, listar, modificar};
 
@@ -144,46 +138,11 @@ fn write_dataset(
     bank_accounts: &[u8],
     annexes: &[u8],
 ) -> Result<(), Box<dyn Error>> {
-    match fs::symlink_metadata(output_dir) {
-        Ok(_) => {
-            return Err(format!("output directory {} already exists", output_dir.display()).into());
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-
-    let parent = output_dir
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let name = output_dir
-        .file_name()
-        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?;
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let staging = parent.join(format!(
-        ".{}.stage-{}-{nonce}",
-        name.to_string_lossy(),
-        std::process::id()
-    ));
-    fs::create_dir(&staging)?;
-
-    let result = (|| -> Result<(), Box<dyn Error>> {
-        fs::write(staging.join("bank-accounts.csv"), bank_accounts)?;
-        fs::write(staging.join("annexes.csv"), annexes)?;
-        match fs::symlink_metadata(output_dir) {
-            Ok(_) => {
-                return Err(
-                    format!("output directory {} already exists", output_dir.display()).into(),
-                );
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-        fs::rename(&staging, output_dir)?;
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(&staging);
-    }
-    result
+    super::salida::write_new_directory(
+        output_dir,
+        [
+            ("bank-accounts.csv", bank_accounts),
+            ("annexes.csv", annexes),
+        ],
+    )
 }

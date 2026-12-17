@@ -1,12 +1,6 @@
 use crate::vouchers::deleted;
 use csv::{ReaderBuilder, StringRecord, WriterBuilder};
-use std::{
-    collections::HashSet,
-    error::Error,
-    fs,
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 
 // Recovered CTDETRA01 Proc_360_6 pairings from decompiled.vb:573275–573329.
 const CODE_MAPPINGS: [(&str, &str); 26] = [
@@ -90,7 +84,7 @@ pub fn migrar(
         row_counts.push(rows);
     }
 
-    write_new_directory(output_dir, &converted)?;
+    super::salida::write_new_directory(output_dir, converted)?;
     writeln!(
         out,
         "general_table_rows_updated,account_rows_updated,annex_rows_updated,voucher_rows_updated"
@@ -222,40 +216,6 @@ fn convert_code(value: &str) -> Option<&'static str> {
     CODE_MAPPINGS
         .iter()
         .find_map(|(old, new)| (*old == value).then_some(*new))
-}
-
-fn write_new_directory(
-    output_dir: &Path,
-    files: &[(std::ffi::OsString, Vec<u8>)],
-) -> Result<(), Box<dyn Error>> {
-    let parent = parent_directory(output_dir);
-    let dir_name = output_dir
-        .file_name()
-        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?
-        .to_string_lossy();
-    let staging = parent.join(format!(".{dir_name}.ctdetr01-{}.tmp", std::process::id()));
-    fs::create_dir(&staging)?;
-    let result = write_staging_files(&staging, files);
-    if let Err(error) = result {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error);
-    }
-    if let Err(error) = fs::rename(&staging, output_dir) {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error.into());
-    }
-    Ok(())
-}
-
-fn write_staging_files(
-    staging: &Path,
-    files: &[(std::ffi::OsString, Vec<u8>)],
-) -> Result<(), Box<dyn Error>> {
-    for (name, data) in files {
-        let path: PathBuf = staging.join(name);
-        fs::write(path, data)?;
-    }
-    Ok(())
 }
 
 fn parent_directory(path: &Path) -> &Path {
