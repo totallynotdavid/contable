@@ -211,7 +211,7 @@ pub fn emitir(
                     .get(account)
                     .cloned()
                     .ok_or_else(|| format!("missing account name for {account}"))?,
-                kind: settings.kind.clone(),
+                kind: settings.kind.code().to_owned(),
                 level_marker: level_marker(settings.balance_level.code()),
                 balance: *balance,
             },
@@ -219,7 +219,9 @@ pub fn emitir(
     }
 
     for (account, settings) in &account_settings {
-        if settings.kind != "X" || account.is_empty() {
+        if settings.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+            || account.is_empty()
+        {
             continue;
         }
         let mut balance = Balance::default();
@@ -228,8 +230,11 @@ pub fn emitir(
             let Some(detail_settings) = account_settings.get(detail_account) else {
                 continue;
             };
-            if matches!(detail_settings.kind.as_str(), "A" | "P")
-                && detail_account.starts_with(account)
+            if matches!(
+                detail_settings.kind,
+                crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                    | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+            ) && detail_account.starts_with(account)
             {
                 balance.add(*detail_balance)?;
                 has_detail = true;
@@ -255,7 +260,7 @@ pub fn emitir(
                     .get(account)
                     .cloned()
                     .ok_or_else(|| format!("missing account name for {account}"))?,
-                kind: settings.kind.clone(),
+                kind: settings.kind.code().to_owned(),
                 level_marker: level_marker(settings.balance_level.code()),
                 balance,
             },
@@ -305,7 +310,11 @@ pub fn emitir_detalle(
     let settings = account_settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(settings.kind.as_str(), "A" | "P") {
+    if !matches!(
+        settings.kind,
+        crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+            | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+    ) {
         return Err(format!("account {account} is not a posting account").into());
     }
     if settings.balance_level.code() != "1" {
@@ -367,7 +376,11 @@ pub fn emitir_anexos(
     let settings = account_settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(settings.kind.as_str(), "A" | "P") {
+    if !matches!(
+        settings.kind,
+        crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+            | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+    ) {
         return Err(format!("account {account} is not a posting account").into());
     }
     if !settings.balance_level.includes_annex() {
@@ -895,7 +908,11 @@ fn accumulate(
         let Some(settings) = accounts.get(account_code) else {
             continue;
         };
-        if !matches!(settings.kind.as_str(), "A" | "P") {
+        if !matches!(
+            settings.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+        ) {
             continue;
         }
         let value = amount_for_currency(
@@ -999,7 +1016,11 @@ fn accumulate_balance_export(
         let Some(settings) = accounts.get(account_code) else {
             continue;
         };
-        if !matches!(settings.kind.as_str(), "A" | "P") {
+        if !matches!(
+            settings.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+        ) {
             continue;
         }
         let amount =

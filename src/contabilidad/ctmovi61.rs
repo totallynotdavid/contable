@@ -924,9 +924,9 @@ fn account_is_postable(
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     account: &str,
 ) -> bool {
-    accounts
-        .get(account)
-        .is_some_and(|settings| settings.kind != "X")
+    accounts.get(account).is_some_and(|settings| {
+        settings.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+    })
 }
 
 fn require_posting_account(

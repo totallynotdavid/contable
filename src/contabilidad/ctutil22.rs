@@ -261,7 +261,9 @@ fn validate_records(
         let target_settings = target
             .get(&record.target)
             .ok_or_else(|| format!("row {line}: target account {} was not found", record.target))?;
-        if source_settings.kind == "X" || target_settings.kind == "X" {
+        if source_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+            || target_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+        {
             return Err(format!("row {line}: title accounts cannot be assigned").into());
         }
         if source_settings.kind != target_settings.kind {
@@ -326,7 +328,7 @@ fn write_listing<'a>(
                 .get(&record.source)
                 .map(String::as_str)
                 .unwrap_or(""),
-            source.kind.as_str(),
+            source.kind.code(),
             source.balance_level.code(),
             source.annex_type.as_str(),
             source
@@ -343,7 +345,7 @@ fn write_listing<'a>(
                     .map(String::as_str)
                     .unwrap_or("")
             },
-            target.map(|settings| settings.kind.as_str()).unwrap_or(""),
+            target.map(|settings| settings.kind.code()).unwrap_or(""),
             target
                 .map(|settings| settings.balance_level.code())
                 .unwrap_or(""),

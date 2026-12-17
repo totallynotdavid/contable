@@ -306,7 +306,7 @@ pub fn generar_con_catalogos_contado(
             let account = account_settings
                 .get(code)
                 .ok_or_else(|| format!("unknown {label} account {code}"))?;
-            if account.kind == "X" {
+            if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
                 return Err(format!("{label} account {code} cannot be a title account").into());
             }
         }
@@ -461,7 +461,11 @@ pub fn generar_con_catalogos_contado(
         let expense = account_settings
             .get(expense_code)
             .ok_or_else(|| format!("row {row_number}: unknown purchase account {expense_code}"))?;
-        if !matches!(expense.kind.as_str(), "A" | "G") {
+        if !matches!(
+            expense.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::G
+        ) {
             return Err(format!("row {row_number}: purchase account {expense_code} must be an asset or expense account").into());
         }
 
@@ -584,7 +588,7 @@ pub fn generar_con_catalogos_contado(
             let account = account_settings.get(account_code).ok_or_else(|| {
                 format!("row {row_number}: unknown {label} account {account_code}")
             })?;
-            if account.kind == "X" {
+            if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
                 return Err(format!(
                     "row {row_number}: {label} account {account_code} cannot be a title account"
                 )
@@ -621,7 +625,11 @@ pub fn generar_con_catalogos_contado(
             let account = account_settings.get(unaffected_code).ok_or_else(|| {
                 format!("row {row_number}: unknown unaffected expense account {unaffected_code}")
             })?;
-            if !matches!(account.kind.as_str(), "A" | "G") {
+            if !matches!(
+                account.kind,
+                crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                    | crate::contabilidad::plan_de_cuentas::TipoCuenta::G
+            ) {
                 return Err(format!("row {row_number}: unaffected expense account {unaffected_code} must be an asset or expense account").into());
             }
         } else if !unaffected_code.is_empty() {

@@ -340,7 +340,7 @@ fn load_external_accounts(
         let settings = source_chart
             .get(source)
             .ok_or_else(|| format!("source account row {line}: account {source} is missing"))?;
-        if settings.kind == "X" {
+        if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             continue;
         }
         let target = row[external_column].trim();
@@ -353,10 +353,9 @@ fn load_external_accounts(
             )
             .into());
         }
-        if target_chart
-            .get(target)
-            .is_some_and(|settings| settings.kind == "X")
-        {
+        if target_chart.get(target).is_some_and(|settings| {
+            settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+        }) {
             return Err(format!("source account {source} maps to title account {target}").into());
         }
         if mappings

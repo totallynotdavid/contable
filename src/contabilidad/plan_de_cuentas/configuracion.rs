@@ -25,6 +25,44 @@ impl EstadoCuenta {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TipoCuenta {
+    A,
+    P,
+    G,
+    V,
+    O,
+    M,
+    X,
+}
+
+impl TipoCuenta {
+    fn from_code(value: &str) -> Option<Self> {
+        match value {
+            "A" => Some(Self::A),
+            "P" => Some(Self::P),
+            "G" => Some(Self::G),
+            "V" => Some(Self::V),
+            "O" => Some(Self::O),
+            "M" => Some(Self::M),
+            "X" => Some(Self::X),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::A => "A",
+            Self::P => "P",
+            Self::G => "G",
+            Self::V => "V",
+            Self::O => "O",
+            Self::M => "M",
+            Self::X => "X",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ModoRegistroCuenta {
     Manual,
     Automatico,
@@ -32,7 +70,7 @@ pub(crate) enum ModoRegistroCuenta {
 
 #[derive(PartialEq, Eq)]
 pub(crate) struct AccountSettings {
-    pub(crate) kind: String,
+    pub(crate) kind: TipoCuenta,
     pub(crate) status: EstadoCuenta,
     pub(crate) requires_cost_center: bool,
     pub(crate) registration_mode: ModoRegistroCuenta,
@@ -260,13 +298,8 @@ pub(crate) fn load_account_settings(
                 format!("row {row_number}: account code must contain one to eight digits").into(),
             );
         }
-        let account_type = row[kind].to_owned();
-        if !matches!(
-            account_type.as_str(),
-            "A" | "P" | "G" | "V" | "O" | "M" | "X"
-        ) {
-            return Err(format!("invalid account type for {account}").into());
-        }
+        let account_type = TipoCuenta::from_code(&row[kind])
+            .ok_or_else(|| format!("invalid account type for {account}"))?;
         let balance_level_code = balance_level
             .map(|index| row[index].to_owned())
             .unwrap_or_default();
@@ -406,7 +439,7 @@ pub(crate) fn load_account_settings(
     }
 
     for (account, settings) in &accounts_by_code {
-        if settings.kind == "X"
+        if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
             && (settings.requires_cost_center
                 || settings.registration_mode == ModoRegistroCuenta::Automatico
                 || !settings.debit_destination.is_empty()
@@ -425,7 +458,7 @@ pub(crate) fn load_account_settings(
             let target = accounts_by_code.get(destination).ok_or_else(|| {
                 format!("account {account} has unknown destination {destination}")
             })?;
-            if target.kind == "X" {
+            if target.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
                 return Err(
                     format!("account {account} has title destination {destination}").into(),
                 );

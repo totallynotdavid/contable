@@ -725,13 +725,15 @@ fn collect_fasb52_postings(
         }
         validate_fasb52_source_account(settings, &account, &row, &column_indexes)?;
 
-        let is_gain = match settings.kind.as_str() {
-            "A" => adjustment.signum() == reference_balance.signum(),
-            "P" => adjustment.signum() != reference_balance.signum(),
+        let is_gain = match settings.kind {
+            plan_de_cuentas::TipoCuenta::A => adjustment.signum() == reference_balance.signum(),
+            plan_de_cuentas::TipoCuenta::P => adjustment.signum() != reference_balance.signum(),
             value => {
-                return Err(
-                    format!("FASB52 account {account} must be type A or P; found {value}").into(),
-                );
+                return Err(format!(
+                    "FASB52 account {account} must be type A or P; found {}",
+                    value.code()
+                )
+                .into());
             }
         };
         let counter_account = if is_gain { gain_account } else { loss_account };
@@ -852,7 +854,7 @@ fn validate_fasb52_counter_account(
     let settings = accounts
         .get(account)
         .ok_or_else(|| format!("FASB52 counter-account {account} does not exist"))?;
-    if settings.kind == "X"
+    if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
         || settings.requires_cost_center
         || settings.requires_area == "S"
         || !settings.annex_type.is_empty()
@@ -999,7 +1001,7 @@ fn configured_accounts(
         let account = settings
             .get(&parameter.value)
             .ok_or_else(|| format!("table 58 references unknown account {}", parameter.value))?;
-        if account.kind == "X" {
+        if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!("table 58 account {} is a title account", parameter.value).into());
         }
         if !key.starts_with("CTA") {

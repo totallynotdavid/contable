@@ -1451,7 +1451,7 @@ fn require_posting_account<'a>(
     let settings = accounts
         .get(account)
         .ok_or_else(|| format!("row {source_row}: {role} account {account} is not in the chart"))?;
-    if settings.kind == "X" {
+    if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(
             format!("row {source_row}: {role} account {account} is a title account").into(),
         );

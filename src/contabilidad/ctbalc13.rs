@@ -133,8 +133,11 @@ pub fn emitir_ctbalc13_detalle(
     let account_settings = settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(account_settings.kind.as_str(), "A" | "P")
-        || account_settings.balance_level.code() != "2"
+    if !matches!(
+        account_settings.kind,
+        crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+            | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+    ) || account_settings.balance_level.code() != "2"
     {
         return Err(format!("account {account} must be a level-2 posting account").into());
     }
@@ -234,8 +237,11 @@ pub fn emitir_ctbalc13_resultados(
     let account_settings = settings
         .get(account)
         .ok_or_else(|| format!("unknown account {account}"))?;
-    if !matches!(account_settings.kind.as_str(), "A" | "P")
-        || account_settings.balance_level.code() != "2"
+    if !matches!(
+        account_settings.kind,
+        crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+            | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+    ) || account_settings.balance_level.code() != "2"
     {
         return Err(format!("account {account} must be a level-2 posting account").into());
     }

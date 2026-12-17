@@ -159,7 +159,7 @@ pub fn generar_asiento(
                 index + 2
             )
         })?;
-        if source.kind == "X" {
+        if source.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!(
                 "candidate row {} references title account {account_code}",
                 index + 2
@@ -505,10 +505,9 @@ fn validate_regularization_account(
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     account: &str,
 ) -> Result<(), Box<dyn Error>> {
-    if accounts
-        .get(account)
-        .is_some_and(|settings| settings.kind == "X")
-    {
+    if accounts.get(account).is_some_and(|settings| {
+        settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+    }) {
         return Err(format!("regularization account {account} is a title account").into());
     }
     Ok(())

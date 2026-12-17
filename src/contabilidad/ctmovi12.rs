@@ -422,7 +422,7 @@ pub fn generar_con_conversion(
                 header["receivable_account"]
             )
         })?;
-    if receivable.kind != "A" {
+    if receivable.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::A {
         return Err("receivable account must be a posting account".into());
     }
     let mut account_codes: HashMap<String, String> = HashMap::new();
@@ -437,7 +437,7 @@ pub fn generar_con_conversion(
             let account = account_settings
                 .get(&code)
                 .ok_or_else(|| format!("unknown {label} account {code}"))?;
-            if account.kind == "X" {
+            if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
                 return Err(format!("{label} account {code} must be a posting account").into());
             }
         }
@@ -634,7 +634,7 @@ pub fn generar_con_conversion(
         let account = account_settings
             .get(&detail["account"])
             .ok_or_else(|| format!("unknown sales account {}", detail["account"]))?;
-        if account.kind == "X"
+        if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
             || account.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
         {
             return Err(format!(
@@ -796,7 +796,7 @@ fn make_line(
     let account = accounts
         .get(account_code)
         .ok_or_else(|| format!("unknown account {account_code}"))?;
-    if account.kind == "X"
+    if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
         || account.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
     {
         return Err(format!("account {account_code} cannot be entered manually").into());

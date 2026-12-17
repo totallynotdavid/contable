@@ -82,16 +82,18 @@ fn validate_account_entries(
         }
         let code = &row[account];
         let settings = accounts_by_code.get(code);
-        match settings.map(|account| account.kind.as_str()) {
-            Some("A" | "P" | "G" | "V" | "O" | "M") => (),
-            Some("X") => {
+        match settings.map(|account| account.kind) {
+            Some(
+                plan_de_cuentas::TipoCuenta::A
+                | plan_de_cuentas::TipoCuenta::P
+                | plan_de_cuentas::TipoCuenta::G
+                | plan_de_cuentas::TipoCuenta::V
+                | plan_de_cuentas::TipoCuenta::O
+                | plan_de_cuentas::TipoCuenta::M,
+            ) => (),
+            Some(plan_de_cuentas::TipoCuenta::X) => {
                 return Err(
                     format!("row {}: title account {code} cannot receive entries", i + 2).into(),
-                );
-            }
-            Some(_) => {
-                return Err(
-                    format!("row {}: missing or invalid account type for {code}", i + 2).into(),
                 );
             }
             None => return Err(format!("row {}: unknown account {code}", i + 2).into()),

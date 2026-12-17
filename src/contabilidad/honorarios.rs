@@ -211,7 +211,7 @@ fn validate_catalog_reference(
             let account = account_settings
                 .get(code)
                 .ok_or_else(|| format!("unknown pension account {code}"))?;
-            if account.kind != "P"
+            if account.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::P
                 || account.requires_document_reference != "S"
                 || account.annex_type.is_empty()
             {
@@ -547,7 +547,7 @@ pub(crate) fn make_line(
     let settings = accounts
         .get(account_code)
         .ok_or_else(|| format!("unknown honorarios account {account_code}"))?;
-    if settings.kind == "X" {
+    if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!("title account {account_code} cannot receive entries").into());
     }
     if settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico {
@@ -783,7 +783,7 @@ pub fn generar_con_conversion(
         (payable_account.as_str(), "P"),
         (expense_account.as_str(), "G"),
     ] {
-        if accounts.get(account).map(|settings| settings.kind.as_str()) != Some(expected_type) {
+        if accounts.get(account).map(|settings| settings.kind.code()) != Some(expected_type) {
             return Err(
                 format!("honorarios account {account} must have type {expected_type}").into(),
             );
@@ -800,7 +800,7 @@ pub fn generar_con_conversion(
     if let Some(tax_account) = tax_account {
         if accounts
             .get(tax_account)
-            .map(|settings| settings.kind.as_str())
+            .map(|settings| settings.kind.code())
             != Some("P")
         {
             return Err(format!("withholding account {tax_account} must have type P").into());

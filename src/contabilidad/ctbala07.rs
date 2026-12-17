@@ -495,7 +495,9 @@ fn collect_activity(
         let settings = accounts.get(account_code).ok_or_else(|| {
             format!("journal row {row_number} uses unknown account {account_code}")
         })?;
-        if !include_order_accounts && settings.kind == "O" {
+        if !include_order_accounts
+            && settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::O
+        {
             continue;
         }
         let value = amount_for_currency(
@@ -594,10 +596,12 @@ fn collect_balance_activity(
         let Some(settings) = accounts.get(account_code) else {
             continue;
         };
-        if settings.kind == "X" {
+        if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             continue;
         }
-        if !include_order_accounts && settings.kind == "O" {
+        if !include_order_accounts
+            && settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::O
+        {
             continue;
         }
         let debit_value =
@@ -768,7 +772,9 @@ fn make_account_rows(
     rows.sort_by(|left, right| left.account.cmp(&right.account));
 
     let mut title_rows = Vec::new();
-    for (title, title_settings) in settings.iter().filter(|(_, settings)| settings.kind == "X") {
+    for (title, title_settings) in settings.iter().filter(|(_, settings)| {
+        settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+    }) {
         let mut amounts = Amounts::default();
         for row in &rows {
             if row.account.starts_with(title) {

@@ -460,7 +460,7 @@ pub(crate) fn configured_accounts(
         let account = settings
             .get(&parameter.value)
             .ok_or_else(|| format!("table 55 references unknown account {}", parameter.value))?;
-        if account.kind == "X" {
+        if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!("table 55 account {} is a title account", parameter.value).into());
         }
         if key.starts_with("CTA") {

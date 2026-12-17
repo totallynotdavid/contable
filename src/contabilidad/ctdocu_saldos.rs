@@ -190,7 +190,9 @@ fn load_rows(
             let account_settings = settings
                 .get(account)
                 .ok_or_else(|| format!("unknown account {account}"))?;
-            if account_settings.kind == "X" || account_settings.annex_type != annex_type {
+            if account_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+                || account_settings.annex_type != annex_type
+            {
                 return Err("account range does not match annex type".into());
             }
         }
@@ -285,7 +287,8 @@ fn load_rows(
             continue;
         }
         if selected_annex_type.is_some_and(|annex_type| {
-            account_settings.kind == "X" || account_settings.annex_type != annex_type
+            account_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+                || account_settings.annex_type != annex_type
         }) {
             continue;
         }
@@ -314,7 +317,7 @@ fn load_rows(
             source_row,
             account: account_code.to_owned(),
             account_name: account_name.clone(),
-            account_kind: account_settings.kind.clone(),
+            account_kind: account_settings.kind.code().to_owned(),
             annex_type: annex_type.to_owned(),
             annex: annex_code.to_owned(),
             annex_name: annex_name.to_owned(),

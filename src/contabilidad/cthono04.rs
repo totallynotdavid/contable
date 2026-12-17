@@ -549,7 +549,7 @@ pub fn candidatos(
         let account_config = account_settings
             .get(&account)
             .ok_or_else(|| format!("unknown honorario account {account}"))?;
-        if account_config.kind != "P"
+        if account_config.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::P
             || (account_config.annex_type != "H" && account_config.reference_annex_type != "H")
         {
             return Err(format!(

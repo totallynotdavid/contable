@@ -175,8 +175,11 @@ fn accumulate_months(
         let settings = account_settings
             .get(code)
             .ok_or_else(|| format!("unknown account {code}"))?;
-        if !matches!(settings.kind.as_str(), "A" | "P")
-            || (!include_acm && settings.inflation_adjustment == "S")
+        if !matches!(
+            settings.kind,
+            crate::contabilidad::plan_de_cuentas::TipoCuenta::A
+                | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
+        ) || (!include_acm && settings.inflation_adjustment == "S")
         {
             continue;
         }

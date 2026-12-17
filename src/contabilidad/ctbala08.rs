@@ -374,7 +374,7 @@ pub fn movimientos(
     if !names.contains_key(account_filter) {
         return Err(format!("unknown account {account_filter}").into());
     }
-    let title_account = account_setting.kind == "X";
+    let title_account = account_setting.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X;
     let journal_data = fs::read(journal)?;
     let mut selected_vouchers = BTreeSet::new();
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
@@ -490,9 +490,9 @@ fn build_drilldown_nodes(
             .filter(|code| {
                 code.as_str() != detail.account
                     && detail.account.starts_with(code.as_str())
-                    && settings
-                        .get(*code)
-                        .is_some_and(|account| account.kind == "X")
+                    && settings.get(*code).is_some_and(|account| {
+                        account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+                    })
             })
             .cloned()
             .collect();
@@ -525,7 +525,7 @@ fn build_drilldown_nodes(
                     account: account.clone(),
                     parent: parent.clone(),
                     name: name.clone(),
-                    account_type: setting.kind.clone(),
+                    account_type: setting.kind.code().to_owned(),
                     level,
                     totals: Totals::default(),
                 });
@@ -810,10 +810,9 @@ fn write_report(
                 totals.add(detail.totals.debit, detail.totals.credit)?;
             }
             for (account, totals) in groups {
-                if !settings
-                    .get(&account)
-                    .is_some_and(|setting| setting.kind == "X")
-                {
+                if !settings.get(&account).is_some_and(|setting| {
+                    setting.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
+                }) {
                     return Err(format!("subtotal requires title account {account}").into());
                 }
                 let name = names

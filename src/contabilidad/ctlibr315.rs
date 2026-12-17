@@ -505,7 +505,7 @@ fn validate_account_level_setting<'a>(
     let account = chart
         .get(code)
         .ok_or_else(|| format!("unknown account {code}"))?;
-    if account.kind == "X" {
+    if account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
         return Err(format!("account {code} is a title account").into());
     }
     if !code.starts_with("49") {
