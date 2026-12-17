@@ -1583,7 +1583,12 @@ December to be consolidated. The closing command does not receive the next
 year's journal, so it cannot verify that the opening voucher was registered
 before the reopening. Its `verificar-saldos` command checks for nonzero MN or
 US balances from account code `60` onward after definitive December
-consolidation, as required by manual §5.14.4 step 7.
+consolidation, as required by manual §5.14.4 step 7. Its `generar-registrar`
+command passes one in-memory generated sequence through the closing-specific
+voucher writer. It applies the same period, preview, and sequence checks as
+generation and writes pending journal and state outputs. Users must consolidate
+each registered voucher before generating the next one. Separate generation
+and registration commands remain available for reviewable CSV templates.
 [ctmovi25.rs](../src/contabilidad/ctmovi25.rs) implements the documented
 opening-entry workflow mapped to legacy CTMOVI25 by recovered menu strings.
 It validates the documented prerequisites, requires prior-year journal data,

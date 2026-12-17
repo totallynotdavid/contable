@@ -10621,10 +10621,25 @@ typst compile --root --input data=closing-001.csv --input spacing=2 \
 The template labels each operation and maps `spacing=1` or `spacing=2` to
 compact or expanded row padding. The manual does not provide recoverable layout
 details, so legacy visual parity is unverified.
-The commands write CSV to standard output and leave their inputs unchanged.
+The maintenance and report commands write CSV to standard output and leave
+their inputs unchanged.
 
-Prepare one closing sequence as a registration template after all months of
-the year have been consolidated:
+Generate and register one closing sequence in one operation after its required
+consolidation or preview. The command writes new journal and pending-state CSVs
+only when the generated sequence passes the closing and voucher checks:
+
+```sh
+contable asientos-cierre generar-registrar \
+  periods.csv states.csv journal.csv accounts.csv rates.csv closing.csv \
+  2024-12 002 journal-next.csv states-next.csv subjournals.csv
+```
+
+Pass `COST_CENTERS|-` before `--references ANNEXES DOCUMENT_TYPES` when those
+catalogs were used for consolidation. Sequence `017` also accepts repeated
+`--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER` options. An omitted
+`X` sequence returns without writing outputs. Consolidate each registered
+voucher before generating the next sequence. For a reviewable CSV template,
+keep generation and registration as separate commands:
 
 ```sh
 contable asientos-cierre generar \
