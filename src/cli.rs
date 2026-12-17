@@ -6932,42 +6932,25 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "aplicar-equivalencias"
     {
         ejecutar_equivalencias_fasb52(&args)
-    } else if args.len() == 3 && args[1] == "asientos-fasb52" && args[2] == "crear" {
-        contabilidad::asientos_fasb52::crear(io::stdout().lock())
-    } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "listar" {
-        contabilidad::asientos_fasb52::listar(Path::new(&args[3]), io::stdout().lock())
-    } else if args.len() == 5 && args[1] == "asientos-fasb52" && args[2] == "consultar" {
-        contabilidad::asientos_fasb52::consultar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
+    } else if args.len() >= 3
+        && args[1] == "asientos-fasb52"
+        && matches!(
+            args[2].to_str(),
+            Some(
+                "crear"
+                    | "listar"
+                    | "consultar"
+                    | "agregar"
+                    | "modificar"
+                    | "eliminar"
+                    | "importar"
+            )
         )
-    } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "agregar" {
-        contabilidad::asientos_fasb52::agregar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            io::stdout().lock(),
+    {
+        contabilidad::asientos_fasb52::run_configuration(
+            &args,
+            contabilidad::asientos_fasb52::CONFIGURATION_USAGE,
         )
-    } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "modificar" {
-        contabilidad::asientos_fasb52::modificar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 5 && args[1] == "asientos-fasb52" && args[2] == "eliminar" {
-        contabilidad::asientos_fasb52::eliminar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 4 && args[1] == "asientos-fasb52" && args[2] == "importar" {
-        contabilidad::asientos_fasb52::importar(Path::new(&args[3]), io::stdout().lock())
     } else if (args.len() == 10 || args.len() == 13)
         && args[1] == "asientos-fasb52"
         && args[2] == "calcular"
@@ -9142,6 +9125,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         contabilidad::cttabl01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctmedi01") {
         contabilidad::ctmedi01::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctcuen05") {
+        contabilidad::ctcuen05::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctregu10") {
         contabilidad::ctregu10::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri01") {
@@ -9422,6 +9407,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {}", contabilidad::ctcuen05::USAGE);
         eprintln!("       {CTFACT_USAGE}");
         eprintln!(
             "       contable ctnume01|numeracion-comprobantes listar NUMBERING.csv [QUERY] | agregar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | modificar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | eliminar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL | ultimo-real CTCOMC.csv YYYY-MM SUBJOURNAL"
