@@ -856,14 +856,14 @@ fn validate_fasb52_counter_account(
         .ok_or_else(|| format!("FASB52 counter-account {account} does not exist"))?;
     if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
         || settings.requires_cost_center
-        || settings.requires_area == "S"
+        || settings.requires_area
         || !settings.annex_type.is_empty()
         || !settings.reference_annex_type.is_empty()
-        || settings.requires_document_reference == "S"
-        || settings.requires_due_date == "S"
-        || settings.requires_document_reference_2 == "S"
-        || settings.requires_payment_method == "S"
-        || !settings.tax_rate_type.is_empty()
+        || settings.requires_document_reference
+        || settings.requires_due_date
+        || settings.requires_document_reference_2
+        || settings.requires_payment_method
+        || settings.tax_rate_type.is_some()
         || settings.registration_mode == plan_de_cuentas::ModoRegistroCuenta::Automatico
         || !matches!(settings.balance_level.code(), "" | "1")
     {
@@ -882,13 +882,13 @@ fn validate_fasb52_source_account(
     row: &csv::StringRecord,
     columns: &Fasb52CandidateColumns,
 ) -> Result<(), Box<dyn Error>> {
-    if settings.requires_cost_center || settings.requires_area == "S" {
+    if settings.requires_cost_center || settings.requires_area {
         return Err(format!(
             "FASB52 account {account} requires a cost center or area not retained by the candidate"
         )
         .into());
     }
-    if settings.requires_payment_method == "S" || !settings.tax_rate_type.is_empty() {
+    if settings.requires_payment_method || settings.tax_rate_type.is_some() {
         return Err(format!(
             "FASB52 account {account} requires payment or tax fields not retained by the candidate"
         )
@@ -905,7 +905,7 @@ fn validate_fasb52_source_account(
     if !settings.reference_annex_type.is_empty() && row[columns.reference_annex].is_empty() {
         return Err(format!("FASB52 account {account} requires a reference annex").into());
     }
-    if settings.requires_document_reference == "S"
+    if settings.requires_document_reference
         && (row[columns.document_type].is_empty()
             || row[columns.document_number].is_empty()
             || row[columns.document_date].is_empty()
@@ -913,12 +913,12 @@ fn validate_fasb52_source_account(
     {
         return Err(format!("FASB52 account {account} requires a valid document reference").into());
     }
-    if settings.requires_due_date == "S"
+    if settings.requires_due_date
         && (row[columns.due_date].is_empty() || !comprobantes::valid_date(&row[columns.due_date]))
     {
         return Err(format!("FASB52 account {account} requires a valid due date").into());
     }
-    if settings.requires_document_reference_2 == "S"
+    if settings.requires_document_reference_2
         && (row[columns.reference_2_type].is_empty()
             || row[columns.reference_2_number].is_empty()
             || row[columns.reference_2_date].is_empty()
@@ -1025,7 +1025,7 @@ fn configured_accounts(
             )
             .into());
         }
-        if account.balance_level.includes_document() && account.requires_document_reference != "S" {
+        if account.balance_level.includes_document() && !account.requires_document_reference {
             return Err(format!(
                 "table 58 account {} with balance level 3 requires document reference S",
                 parameter.value

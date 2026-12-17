@@ -199,7 +199,7 @@ fn load_accounts(data: &[u8]) -> Result<HashMap<String, Account>, Box<dyn Error>
             format!("row {row_number}: missing settings for account {account_code}")
         })?;
         let account = Account {
-            requires_area: account_settings.requires_area == "S",
+            requires_area: account_settings.requires_area,
             kind: account_settings.kind.code().to_owned(),
             balance_sheet_format: balance_sheet_format
                 .and_then(|index| row.get(index))

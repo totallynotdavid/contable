@@ -108,7 +108,7 @@ fn bank_accounts_by_ledger(
         let Some(settings) = chart.get(&ledger_account) else {
             continue;
         };
-        if settings.bank_reconciliation != "S" {
+        if !settings.bank_reconciliation {
             continue;
         }
         by_ledger.insert(ledger_account, references);
@@ -185,7 +185,7 @@ pub fn acumular(
         let settings = chart
             .get(account_code)
             .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
-        if settings.bank_reconciliation != "S" {
+        if !settings.bank_reconciliation {
             continue;
         }
         let references = banks_by_ledger.get(account_code).ok_or_else(|| {

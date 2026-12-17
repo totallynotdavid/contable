@@ -1258,10 +1258,10 @@ fn write_detail_line(
     let force_document = matches!(line.kind, LineKind::Payable | LineKind::Detraction);
     let include_due_date = force_document
         || line.kind == LineKind::Igv
-        || settings.requires_document_reference == "S"
-        || settings.requires_due_date == "S";
+        || settings.requires_document_reference
+        || settings.requires_due_date;
     let (document_type, document_number, document_date) =
-        if force_document || settings.requires_document_reference == "S" {
+        if force_document || settings.requires_document_reference {
             match line.kind {
                 LineKind::Detraction => (
                     context.detraction_document_type,
@@ -1277,14 +1277,14 @@ fn write_detail_line(
         } else {
             ("", "", "")
         };
-    if settings.requires_document_reference == "S" && document_type.is_empty() {
+    if settings.requires_document_reference && document_type.is_empty() {
         return Err(format!(
             "row {source_row}: account {} requires a document reference",
             line.account
         )
         .into());
     }
-    if settings.requires_due_date == "S" && context.due_date.is_empty() {
+    if settings.requires_due_date && context.due_date.is_empty() {
         return Err(format!(
             "row {source_row}: account {} requires a due date",
             line.account
@@ -1333,7 +1333,9 @@ fn write_detail_line(
     output[21] = truncate_chars(context.description, 30);
     output[22] = reference_annex.to_owned();
     output[39] = context.igv_rate.to_owned();
-    if settings.tax_rate_type == "1" && !context.detraction_code.is_empty() {
+    if settings.tax_rate_type == Some(crate::contabilidad::plan_de_cuentas::TipoTasaCuenta::Uno)
+        && !context.detraction_code.is_empty()
+    {
         output[33] = context.detraction_code.to_owned();
         output[34] = table28_rate(context.tables, context.detraction_code)?;
     }

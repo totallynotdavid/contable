@@ -728,23 +728,23 @@ fn campos_de_saldo(
     if settings.requires_cost_center {
         add("cost_center")?;
     }
-    if settings.requires_area == "S" {
+    if settings.requires_area {
         add("area")?;
     }
-    if settings.requires_document_reference == "S" {
+    if settings.requires_document_reference {
         add("document_type")?;
         add("document_number")?;
         add("document_date")?;
     }
-    if settings.requires_due_date == "S" {
+    if settings.requires_due_date {
         add("due_date")?;
     }
-    if settings.requires_document_reference_2 == "S" {
+    if settings.requires_document_reference_2 {
         add("document_reference_2_type")?;
         add("document_reference_2_number")?;
         add("document_reference_2_date")?;
     }
-    if settings.requires_payment_method == "S" {
+    if settings.requires_payment_method {
         add("payment_method")?;
     }
     Ok(fields)

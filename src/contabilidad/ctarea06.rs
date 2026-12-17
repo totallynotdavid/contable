@@ -333,7 +333,7 @@ fn load_movements(
         let settings = account_settings
             .get(account_code)
             .ok_or_else(|| format!("row {source_row}: unknown account {account_code}"))?;
-        if settings.requires_area != "S" {
+        if !settings.requires_area {
             continue;
         }
         let account_name = account_names

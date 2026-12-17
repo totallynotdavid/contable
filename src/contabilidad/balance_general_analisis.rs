@@ -179,7 +179,7 @@ fn accumulate_months(
             settings.kind,
             crate::contabilidad::plan_de_cuentas::TipoCuenta::A
                 | crate::contabilidad::plan_de_cuentas::TipoCuenta::P
-        ) || (!include_acm && settings.inflation_adjustment == "S")
+        ) || (!include_acm && settings.inflation_adjustment)
         {
             continue;
         }

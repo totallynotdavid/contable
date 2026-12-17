@@ -212,7 +212,7 @@ fn validate_catalog_reference(
                 .get(code)
                 .ok_or_else(|| format!("unknown pension account {code}"))?;
             if account.kind != crate::contabilidad::plan_de_cuentas::TipoCuenta::P
-                || account.requires_document_reference != "S"
+                || !account.requires_document_reference
                 || account.annex_type.is_empty()
             {
                 return Err(format!(
@@ -555,7 +555,7 @@ pub(crate) fn make_line(
             format!("account {account_code} is automatic and cannot be entered manually").into(),
         );
     }
-    if settings.bank_reconciliation == "S" {
+    if settings.bank_reconciliation {
         return Err(format!(
             "bank-reconciliation account {account_code} is not supported for honorarios"
         )
@@ -623,10 +623,10 @@ pub(crate) fn make_line(
     if settings.requires_cost_center {
         set_enabled(&mut row, columns, "cost_center", &receipt["cost_center"])?;
     }
-    if settings.requires_area == "S" {
+    if settings.requires_area {
         set_enabled(&mut row, columns, "area", &receipt["area"])?;
     }
-    if settings.requires_document_reference == "S" {
+    if settings.requires_document_reference {
         if receipt["document_number"].is_empty()
             || !comprobantes::valid_date(&receipt["document_date"])
         {
@@ -649,13 +649,13 @@ pub(crate) fn make_line(
             &receipt["document_date"],
         )?;
     }
-    if settings.requires_due_date == "S" {
+    if settings.requires_due_date {
         if !comprobantes::valid_date(&receipt["due_date"]) {
             return Err("a valid due_date is required by the selected account".into());
         }
         set_required(&mut row, columns, "due_date", &receipt["due_date"])?;
     }
-    if settings.requires_document_reference_2 == "S" {
+    if settings.requires_document_reference_2 {
         let doc_type = &receipt["document_reference_2_type"];
         let doc_number = &receipt["document_reference_2_number"];
         let doc_date = &receipt["document_reference_2_date"];
@@ -673,7 +673,7 @@ pub(crate) fn make_line(
             set_required(&mut row, columns, field, value)?;
         }
     }
-    if settings.requires_payment_method == "S" {
+    if settings.requires_payment_method {
         comprobantes::validate_payment_method_value(
             account_code,
             true,

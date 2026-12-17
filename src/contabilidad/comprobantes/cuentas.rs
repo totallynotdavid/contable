@@ -109,7 +109,7 @@ fn validate_account_entries(
             return Err(format!("row {}: account {code} requires a cost center", i + 2).into());
         }
         let area_code = area.map(|index| &row[index]).unwrap_or("");
-        if settings.requires_area == "S" && area_code.is_empty() {
+        if settings.requires_area && area_code.is_empty() {
             return Err(format!("row {}: account {code} requires an area", i + 2).into());
         }
         if !center.is_empty() {

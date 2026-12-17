@@ -1022,11 +1022,11 @@ impl SalesConfig {
         }
 
         let area = cell(row, 28);
-        let receivable_needs_area = receivable_settings.requires_area == "S";
+        let receivable_needs_area = receivable_settings.requires_area;
         let income_needs_area = income_amount > 0
             && accounts
                 .get(income_account)
-                .is_some_and(|settings| settings.requires_area == "S");
+                .is_some_and(|settings| settings.requires_area);
         if (receivable_needs_area || income_needs_area) && area.is_empty() {
             return Err(format!("row {source_row}: the selected accounts require an area").into());
         }
@@ -1043,13 +1043,13 @@ impl SalesConfig {
             let settings = accounts
                 .get(account)
                 .ok_or_else(|| format!("row {source_row}: unknown {role} account {account}"))?;
-            if settings.requires_document_reference_2 == "S" {
+            if settings.requires_document_reference_2 {
                 return Err(format!(
                     "row {source_row}: {role} account {account} requires a second document reference that CTMOVI62 does not supply"
                 )
                 .into());
             }
-            if settings.requires_payment_method == "S" {
+            if settings.requires_payment_method {
                 return Err(format!(
                     "row {source_row}: {role} account {account} requires a payment method that CTMOVI62 does not supply"
                 )
@@ -1265,7 +1265,7 @@ fn write_detail_line(
         ""
     };
     let area = if !voided_customer
-        && settings.requires_area == "S"
+        && settings.requires_area
         && matches!(line.kind, SalesLineKind::Base | SalesLineKind::Receivable)
     {
         cell(sale, 28)
@@ -1279,21 +1279,21 @@ fn write_detail_line(
         )
         .into());
     }
-    if !voided_customer && settings.requires_area == "S" && area.is_empty() {
+    if !voided_customer && settings.requires_area && area.is_empty() {
         return Err(format!(
             "row {source_row}: account {} requires an area",
             line.account
         )
         .into());
     }
-    if !voided_customer && settings.requires_document_reference_2 == "S" {
+    if !voided_customer && settings.requires_document_reference_2 {
         return Err(format!(
             "row {source_row}: account {} requires a second document reference that CTMOVI62 does not supply",
             line.account
         )
         .into());
     }
-    if !voided_customer && settings.requires_payment_method == "S" {
+    if !voided_customer && settings.requires_payment_method {
         return Err(format!(
             "row {source_row}: account {} requires a payment method that CTMOVI62 does not supply",
             line.account
@@ -1302,11 +1302,11 @@ fn write_detail_line(
     }
 
     let document_required =
-        line.kind == SalesLineKind::Receivable || settings.requires_document_reference == "S";
+        line.kind == SalesLineKind::Receivable || settings.requires_document_reference;
     let due_date_required = line.kind == SalesLineKind::Receivable
         || line.kind == SalesLineKind::Igv
         || document_required
-        || settings.requires_due_date == "S";
+        || settings.requires_due_date;
     let mut output = vec![String::new(); carga_csv::INPUT_HEADERS.len()];
     output[0] = cell(sale, 0).to_owned();
     output[1] = cell(sale, 1).to_owned();

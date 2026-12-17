@@ -712,7 +712,7 @@ fn validate_areas(
         if code.is_empty() {
             continue;
         }
-        if account.requires_area != "S" {
+        if !account.requires_area {
             return Err(
                 format!("row {line}: account {account_code} is not configured for area").into(),
             );
@@ -782,16 +782,12 @@ fn validate_tax_rate_fields(
         let account = accounts
             .get(account_code)
             .ok_or_else(|| format!("row {line}: unknown account {account_code}"))?;
-        let table = match account.tax_rate_type.as_str() {
-            "1" => "28",
-            "2" => "29",
-            _ => {
-                return Err(format!(
-                    "row {line}: account {account_code} is not configured for tax rate fields"
-                )
-                .into());
-            }
-        };
+        let table = account
+            .tax_rate_type
+            .map(|rate_type| rate_type.table_code())
+            .ok_or_else(|| {
+                format!("row {line}: account {account_code} is not configured for tax rate fields")
+            })?;
         if code.is_empty() {
             continue;
         }

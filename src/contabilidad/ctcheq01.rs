@@ -254,7 +254,7 @@ pub(crate) fn generar_desde_datos(
         .get(&bank.ledger_account)
         .ok_or_else(|| format!("unknown bank ledger account {}", bank.ledger_account))?;
     if bank_settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
-        || bank_settings.bank_reconciliation != "S"
+        || !bank_settings.bank_reconciliation
     {
         return Err(format!(
             "bank ledger account {} must be a posting account configured for Table 15",
@@ -345,7 +345,7 @@ pub(crate) fn generar_desde_datos(
     let has_payment_method_column = input_headers
         .iter()
         .any(|header| header == "payment_method");
-    if bank_settings.requires_payment_method == "S" && !has_payment_method_column {
+    if bank_settings.requires_payment_method && !has_payment_method_column {
         return Err(format!(
             "journal is missing payment_method column for account {}",
             bank.ledger_account
@@ -354,7 +354,7 @@ pub(crate) fn generar_desde_datos(
     }
     comprobantes::validate_payment_method_value(
         &bank.ledger_account,
-        bank_settings.requires_payment_method == "S",
+        bank_settings.requires_payment_method,
         Some(&receipt["payment_method"]),
     )
     .map_err(|error| format!("cheque receipt: {error}"))?;
@@ -374,7 +374,7 @@ pub(crate) fn generar_desde_datos(
         if settings.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X {
             return Err(format!("title account {account_code} cannot receive entries").into());
         }
-        if settings.requires_payment_method == "S" && !has_payment_method_column {
+        if settings.requires_payment_method && !has_payment_method_column {
             return Err(format!(
                 "cheque detail row {}: journal is missing payment_method column for account {account_code}",
                 index + 2
@@ -383,14 +383,14 @@ pub(crate) fn generar_desde_datos(
         }
         comprobantes::validate_payment_method_value(
             account_code,
-            settings.requires_payment_method == "S",
+            settings.requires_payment_method,
             detail.get("payment_method").map(String::as_str),
         )
         .map_err(|error| format!("cheque detail row {}: {error}", index + 2))?;
         if !matches!(detail["side"].as_str(), "D" | "H") {
             return Err(format!("cheque detail row {} side must be D or H", index + 2).into());
         }
-        let document_table = if settings.bank_reconciliation == "S" {
+        let document_table = if settings.bank_reconciliation {
             "15"
         } else {
             "06"
