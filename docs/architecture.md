@@ -1123,7 +1123,9 @@ selects source detail by date, subjournal, and voucher, then emits a bimonetary
 registration template with the same currency amounts and a new date. An
 optional header description is carried as voucher metadata for registration.
 Copying does not apply currency conversion. Its `reporte_totales` command
-counts status rows and journal lines by subjournal, including pending vouchers. The
+counts active status rows and journal lines by subjournal, including pending
+vouchers. Deleted detail rows are omitted from counts but remain in finalized
+hash checks. The
 [reporte-totales-comprobantes.typ](../reports/reporte-totales-comprobantes.typ)
 template renders these counts with per-subjournal and overall totals. Its
 visual parity with a legacy report has not been checked. The

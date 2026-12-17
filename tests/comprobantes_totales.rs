@@ -29,21 +29,22 @@ fn fixture() -> Fixture {
     fs::write(
         &states,
         concat!(
-            "date,subjournal,voucher,status,finalized_hash\n",
-            "2025-01-02,01,000001,P,\n",
-            "2025-02-02,01,000002,P,\n",
-            "2025-01-03,02,000001,P,\n",
+            "_deleted,date,subjournal,voucher,status,finalized_hash\n",
+            "false,2025-01-02,01,000001,P,\n",
+            "false,2025-02-02,01,000002,P,\n",
+            "false,2025-01-03,02,000001,P,\n",
         ),
     )
     .unwrap();
     fs::write(
         &journal,
         concat!(
-            "date,subjournal,voucher,currency,account,side,amount\n",
-            "2025-01-02,01,000001,MN,101,D,10.00\n",
-            "2025-01-02,01,000001,MN,201,H,10.00\n",
-            "2025-02-02,01,000002,MN,101,D,20.00\n",
-            "2025-02-02,01,000002,MN,201,H,20.00\n",
+            "_deleted,date,subjournal,voucher,currency,account,side,amount\n",
+            "false,2025-01-02,01,000001,MN,101,D,10.00\n",
+            "false,2025-01-02,01,000001,MN,201,H,10.00\n",
+            "false,2025-02-02,01,000002,MN,101,D,20.00\n",
+            "false,2025-02-02,01,000002,MN,201,H,20.00\n",
+            "true,2025-02-02,01,000002,MN,301,D,99.00\n",
         ),
     )
     .unwrap();
@@ -103,7 +104,7 @@ fn counts_pending_and_finalized_vouchers_and_lines_by_subjournal() {
     let journal = fs::read_to_string(&fixture.journal).unwrap();
     fs::write(
         &orphan_journal,
-        format!("{journal}2025-01-04,03,000001,MN,101,D,5.00\n"),
+        format!("{journal}false,2025-01-04,03,000001,MN,101,D,5.00\n"),
     )
     .unwrap();
     let orphan = Command::new(env!("CARGO_BIN_EXE_contable"))
@@ -118,6 +119,63 @@ fn counts_pending_and_finalized_vouchers_and_lines_by_subjournal() {
     );
 
     fs::remove_dir_all(fixture.directory).unwrap();
+}
+
+#[test]
+fn excludes_deleted_status_and_journal_rows_from_totals() {
+    let directory = std::env::temp_dir().join(format!(
+        "contable-voucher-totals-deleted-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&directory).unwrap();
+    let states = directory.join("states.csv");
+    let journal = directory.join("journal.csv");
+    fs::write(
+        &states,
+        concat!(
+            "_deleted,date,subjournal,voucher,status,finalized_hash\n",
+            "false,2025-01-02,01,000001,P,\n",
+            "true,2025-01-03,01,000002,P,\n",
+            "false,2025-01-04,02,000001,P,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &journal,
+        concat!(
+            "_deleted,date,subjournal,voucher,currency,account,side,amount\n",
+            "false,2025-01-02,01,000001,MN,101,D,10.00\n",
+            "true,2025-01-02,01,000001,MN,201,H,10.00\n",
+            "true,2025-01-03,01,000002,MN,101,D,3.00\n",
+            "true,2025-01-05,03,000001,MN,101,D,4.00\n",
+        ),
+    )
+    .unwrap();
+
+    let result = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "totales"])
+        .arg(&states)
+        .arg(&journal)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(result.stdout).unwrap(),
+        concat!(
+            "subjournal,voucher_count,line_count\n",
+            "01,1,1\n",
+            "02,1,0\n",
+        )
+    );
+    fs::remove_dir_all(directory).unwrap();
 }
 
 #[test]

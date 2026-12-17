@@ -1545,9 +1545,13 @@ pub fn reporte_totales(
     let state_voucher = column(&state_headers, "voucher")?;
     let state_status = column(&state_headers, "status")?;
     let state_hash = column(&state_headers, "finalized_hash")?;
+    let state_deleted = state_headers.iter().position(|header| header == "_deleted");
     let mut statuses = HashMap::new();
-    for row in state_reader.records() {
+    for (index, row) in state_reader.records().enumerate() {
         let row = row?;
+        if vouchers::journal_row_is_deleted(&row, state_deleted, index + 2)? {
+            continue;
+        }
         let key = (
             row[state_subjournal].to_owned(),
             row[state_voucher].to_owned(),
@@ -1584,22 +1588,29 @@ pub fn reporte_totales(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut voucher_rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
     let mut lines_by_subjournal: BTreeMap<String, usize> = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let is_deleted = vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)?;
+        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        if is_deleted && !statuses.contains_key(&key) {
+            continue;
+        }
         if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
             return Err(format!("row {}: invalid voucher detail", index + 2).into());
         }
-        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
         let status = statuses
             .get(&key)
             .ok_or_else(|| format!("missing status for voucher {}/{}", key.0, key.1))?;
         if status.date != row[date] {
             return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
         }
-        let count = lines_by_subjournal.entry(key.0.clone()).or_default();
-        *count = count.checked_add(1).ok_or("journal line count overflow")?;
+        if !is_deleted {
+            let count = lines_by_subjournal.entry(key.0.clone()).or_default();
+            *count = count.checked_add(1).ok_or("journal line count overflow")?;
+        }
         voucher_rows.entry(key).or_default().push(row);
     }
 
