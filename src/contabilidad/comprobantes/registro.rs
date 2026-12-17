@@ -127,6 +127,63 @@ pub fn registrar(
     )
 }
 
+pub(crate) fn registrar_secuencia(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    vouchers: &[Vec<u8>],
+    accounts: &Path,
+    subjournals: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+) -> Result<(Vec<u8>, Vec<u8>, Vec<(String, String)>), Box<dyn Error>> {
+    if vouchers.is_empty() {
+        return Err("registration sequence has no vouchers".into());
+    }
+
+    let account_data = fs::read(accounts)?;
+    let subjournal_data = fs::read(subjournals)?;
+    let cost_center_data = cost_centers.map(fs::read).transpose()?;
+    let annex_data = annexes.map(fs::read).transpose()?;
+    let document_type_data = document_types.map(fs::read).transpose()?;
+    let mut journal_data = fs::read(journal)?;
+    let mut state_data = fs::read(states)?;
+    let mut registered = Vec::with_capacity(vouchers.len());
+
+    for template in vouchers {
+        let (metadata, template) = split_voucher_metadata(&journal_data, template)?;
+        let (expanded_journal, template) = prepare_detail_conversion_schema(
+            &journal_data,
+            &template,
+            Some(metadata.conversion.as_deref().unwrap_or("N")),
+        )?;
+        journal_data = expanded_journal;
+        let voucher_data = normalize_voucher(&journal_data, &template)?;
+        let updated_journal = guardar_datos(
+            &journal_data,
+            &voucher_data,
+            &account_data,
+            &subjournal_data,
+            cost_center_data.as_deref(),
+            annex_data.as_deref(),
+            document_type_data.as_deref(),
+            None,
+            Operacion::Agregar {
+                periods,
+                permitir_asiento_cierre: false,
+            },
+        )?;
+        let (updated_states, subjournal, voucher) =
+            estado::agregar_estado_pendiente(&state_data, &voucher_data, &metadata)?;
+        journal_data = updated_journal;
+        state_data = updated_states;
+        registered.push((subjournal, voucher));
+    }
+
+    Ok((journal_data, state_data, registered))
+}
+
 pub(crate) fn registrar_cierre(
     periods: &Path,
     states: &Path,

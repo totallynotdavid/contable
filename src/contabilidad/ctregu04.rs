@@ -419,6 +419,106 @@ pub fn generar_asientos(
     output_directory: &Path,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let templates = voucher_templates(
+        candidates_path,
+        journal_path,
+        accounts_path,
+        parameters_path,
+        posting_date,
+    )?;
+
+    let mut manifest = csv::Writer::from_writer(Vec::new());
+    manifest.write_record(["currency", "voucher", "file"])?;
+    for (currency, voucher, filename, _) in &templates {
+        let path = output_directory.join(filename).display().to_string();
+        manifest.write_record([*currency, voucher.as_str(), path.as_str()])?;
+    }
+    manifest.flush()?;
+    let manifest = manifest.into_inner()?;
+
+    let files = templates
+        .iter()
+        .map(|(_, _, filename, template)| (filename.as_str(), template.as_slice()));
+    super::salida::write_new_directory(output_directory, files)?;
+    out.write_all(&manifest)?;
+    Ok(())
+}
+
+pub fn generar_y_registrar(
+    candidates_path: &Path,
+    periods_path: &Path,
+    states_path: &Path,
+    journal_path: &Path,
+    accounts_path: &Path,
+    parameters_path: &Path,
+    subjournals_path: &Path,
+    posting_date: &str,
+    journal_output: &Path,
+    states_output: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let templates = voucher_templates(
+        candidates_path,
+        journal_path,
+        accounts_path,
+        parameters_path,
+        posting_date,
+    )?;
+    let voucher_data = templates
+        .iter()
+        .map(|(_, _, _, data)| data.clone())
+        .collect::<Vec<_>>();
+    let (journal_data, states_data, registered) = comprobantes::registrar_secuencia(
+        periods_path,
+        states_path,
+        journal_path,
+        &voucher_data,
+        accounts_path,
+        subjournals_path,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
+
+    let mut inputs = vec![
+        candidates_path,
+        periods_path,
+        states_path,
+        journal_path,
+        accounts_path,
+        parameters_path,
+        subjournals_path,
+    ];
+    inputs.extend(cost_centers);
+    inputs.extend(annexes);
+    inputs.extend(document_types);
+    comprobantes::write_new_files(
+        &[
+            (journal_output, &journal_data),
+            (states_output, &states_data),
+        ],
+        &inputs,
+    )?;
+
+    let mut manifest = csv::Writer::from_writer(&mut out);
+    manifest.write_record(["subjournal", "voucher", "currency"])?;
+    for ((currency, _, _, _), (subjournal, voucher)) in templates.iter().zip(registered) {
+        manifest.write_record([subjournal.as_str(), voucher.as_str(), currency])?;
+    }
+    manifest.flush()?;
+    Ok(())
+}
+
+fn voucher_templates(
+    candidates_path: &Path,
+    journal_path: &Path,
+    accounts_path: &Path,
+    parameters_path: &Path,
+    posting_date: &str,
+) -> Result<Vec<(&'static str, String, String, Vec<u8>)>, Box<dyn Error>> {
     if !comprobantes::valid_date(posting_date) {
         return Err("posting date must be YYYY-MM-DD".into());
     }
@@ -478,22 +578,7 @@ pub fn generar_asientos(
         let filename = format!("{voucher}-{}.csv", currency.to_ascii_lowercase());
         templates.push((currency, voucher, filename, template));
     }
-
-    let mut manifest = csv::Writer::from_writer(Vec::new());
-    manifest.write_record(["currency", "voucher", "file"])?;
-    for (currency, voucher, filename, _) in &templates {
-        let path = output_directory.join(filename).display().to_string();
-        manifest.write_record([*currency, voucher.as_str(), path.as_str()])?;
-    }
-    manifest.flush()?;
-    let manifest = manifest.into_inner()?;
-
-    let files = templates
-        .iter()
-        .map(|(_, _, filename, template)| (filename.as_str(), template.as_slice()));
-    super::salida::write_new_directory(output_directory, files)?;
-    out.write_all(&manifest)?;
-    Ok(())
+    Ok(templates)
 }
 
 fn posting_account<'a>(
