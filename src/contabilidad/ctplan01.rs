@@ -4,6 +4,7 @@ const MAINTENANCE_OPERATIONS: &[&str] = &[
     "agregar",
     "configurar",
     "configurar-control",
+    "configurar-externa",
     "configurar-estado",
     "eliminar",
     "formatos",
