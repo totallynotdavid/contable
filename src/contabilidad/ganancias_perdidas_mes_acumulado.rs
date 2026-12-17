@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ganancias_perdidas::{Workpaper, load_workpaper},
-    vouchers::money,
+    contabilidad::importes::money,
 };
 use std::{error::Error, io::Write, path::Path};
 

@@ -3,8 +3,9 @@ use super::{
     validate_assignment_references,
 };
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, consolidacion, periodos},
-    vouchers::{cents, column, deleted, money},
+    vouchers::{column, deleted},
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},

@@ -1,4 +1,5 @@
-use crate::vouchers::{cents, column, deleted, journal_row_is_deleted, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::{column, deleted, journal_row_is_deleted};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,

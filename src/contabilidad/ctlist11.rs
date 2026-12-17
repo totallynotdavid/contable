@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::ganancias_perdidas::load_workpaper,
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    contabilidad::importes::{cents, money},
+    vouchers::{column, journal_row_is_deleted},
 };
 use std::{error::Error, io::Write, path::Path};
 

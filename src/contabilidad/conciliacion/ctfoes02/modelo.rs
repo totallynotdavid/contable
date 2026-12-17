@@ -1,8 +1,9 @@
 use super::fuente::Worksheet;
 use super::{excel_column_index, legacy_number_parts, legacy_slice, legacy_text};
-use crate::{
-    contabilidad::{comprobantes::valid_date, tablas_generales},
-    vouchers::{cents, money},
+use crate::contabilidad::{
+    comprobantes::valid_date,
+    importes::{cents, money},
+    tablas_generales,
 };
 use std::{
     collections::{BTreeMap, HashSet},

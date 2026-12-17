@@ -1,9 +1,10 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{
         comprobantes::{self, conversion::TipoConversion},
         cuentas_bancos, plan_de_cuentas, subdiarios, tipos_documento,
     },
-    vouchers::{cents, column, deleted, money},
+    vouchers::{column, deleted},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},

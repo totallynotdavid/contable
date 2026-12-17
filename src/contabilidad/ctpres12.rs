@@ -1,10 +1,11 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{
         centros_costo,
         comprobantes::{conversion, valid_date},
         ctpres30, plan_de_cuentas, tipo_cambio,
     },
-    vouchers::{cents, column, deleted, journal_row_is_deleted, money},
+    vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 

@@ -1,6 +1,10 @@
 use crate::{
-    contabilidad::{comprobantes::valid_date, tipo_cambio},
-    vouchers::{cents, column, money},
+    contabilidad::{
+        comprobantes::valid_date,
+        importes::{cents, money},
+        tipo_cambio,
+    },
+    vouchers::column,
 };
 use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 

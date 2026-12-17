@@ -1,9 +1,10 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{
         ctmayo44,
         libro_mayor_bimoneda::{self, Selection},
     },
-    vouchers::{cents, column, money},
+    vouchers::column,
 };
 use std::{collections::HashMap, error::Error, fs, io::Write, path::Path};
 

@@ -1,6 +1,6 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{ctcpl530, ctregc22, ctregc23},
-    vouchers::{cents, money},
 };
 use csv::StringRecord;
 use std::{cmp::Ordering, collections::HashMap, error::Error, io::Write, path::Path};

@@ -4,7 +4,8 @@ use super::{
     },
     comprobantes, plan_de_cuentas,
 };
-use crate::vouchers::{cents, column, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::column;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     error::Error,

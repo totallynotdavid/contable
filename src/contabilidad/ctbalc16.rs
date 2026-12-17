@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{ctmovi02::utfrec, sql_compat},
-    vouchers::{cents, column, deleted, money},
+    vouchers::{column, deleted},
 };
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{error::Error, io::Write, path::Path};

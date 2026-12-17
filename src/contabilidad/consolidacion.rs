@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, periodos, plan_de_cuentas, tipo_cambio},
-    vouchers::{self, cents, column, money},
+    vouchers::{self, column},
 };
 use sha2::{Digest, Sha256};
 use std::{

@@ -7,10 +7,11 @@ use crate::{
     contabilidad::{
         areas,
         comprobantes::{self, conversion},
-        cuentas_bancos, numeracion_comprobantes, plan_de_cuentas, subdiarios, tablas_generales,
-        tipo_cambio,
+        cuentas_bancos,
+        importes::cents,
+        numeracion_comprobantes, plan_de_cuentas, subdiarios, tablas_generales, tipo_cambio,
     },
-    vouchers::{cents, column, journal_row_is_deleted},
+    vouchers::{column, journal_row_is_deleted},
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},

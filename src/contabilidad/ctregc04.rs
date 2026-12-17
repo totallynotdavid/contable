@@ -1,6 +1,6 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, ctregc22, ctregc23, ctregc27, tipo_cambio},
-    vouchers::{cents, money},
 };
 use std::{
     cmp::Ordering,

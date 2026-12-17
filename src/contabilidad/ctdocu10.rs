@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctdocu_saldos::{self, Balance},
-    vouchers::money,
+    contabilidad::importes::money,
 };
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 use time::{OffsetDateTime, format_description};

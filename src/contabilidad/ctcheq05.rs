@@ -1,9 +1,10 @@
 use crate::{
+    contabilidad::importes::cents,
     contabilidad::{
         anexos, ctcheq06,
         plan_de_cuentas::{load_account_settings, load_catalog},
     },
-    vouchers::{cents, deleted},
+    vouchers::deleted,
 };
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{

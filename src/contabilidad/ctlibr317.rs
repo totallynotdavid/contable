@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::balance_comprobacion,
-    vouchers::{cents, column, money},
+    contabilidad::importes::{cents, money},
+    vouchers::column,
 };
 use std::{error::Error, io::Write, path::Path};
 

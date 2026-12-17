@@ -1,4 +1,5 @@
-use crate::vouchers::{cents, column, deleted, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::{column, deleted};
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 
 pub const USAGE: &str =

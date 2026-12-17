@@ -1,6 +1,6 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, ctcpl510, ctregv12},
-    vouchers::{cents, money},
 };
 use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 

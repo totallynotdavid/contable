@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::comprobantes,
-    vouchers::{cents, column, money},
+    contabilidad::importes::{cents, money},
+    vouchers::column,
 };
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{collections::HashSet, error::Error, fs::File, io::Write, path::Path};

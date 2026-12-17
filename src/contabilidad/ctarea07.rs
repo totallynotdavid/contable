@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{anexos, areas, comprobantes, consolidacion, plan_de_cuentas},
-    vouchers::{self, cents, column, money},
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, HashMap},

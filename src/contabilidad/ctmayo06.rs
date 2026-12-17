@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{libro_mayor_bimoneda, plan_de_cuentas},
-    vouchers::{cents, column, money},
+    vouchers::column,
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 

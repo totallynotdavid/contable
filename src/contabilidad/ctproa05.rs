@@ -1,9 +1,10 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{
         anexos::{self, ReportIdentity},
         centros_costo, comprobantes, cpproa01, periodos, plan_de_cuentas,
     },
-    vouchers::{cents, column, journal_row_is_deleted, money},
+    vouchers::{column, journal_row_is_deleted},
 };
 use std::{
     collections::{BTreeMap, HashMap},

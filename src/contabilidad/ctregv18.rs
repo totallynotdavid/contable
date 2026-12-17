@@ -1,6 +1,6 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{comprobantes, ctregv12},
-    vouchers::{cents, money},
 };
 use std::{error::Error, io::Write, path::Path};
 use time::{OffsetDateTime, format_description};

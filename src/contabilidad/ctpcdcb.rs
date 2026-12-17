@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{anexos, ctpres12, plan_de_cuentas},
-    vouchers::{cents, column, deleted, money},
+    vouchers::{column, deleted},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 

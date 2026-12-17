@@ -3,8 +3,9 @@ use super::{
     normalize_annex_bound, normalize_filters, plan_de_cuentas, value,
 };
 use crate::{
+    contabilidad::importes::money,
     contabilidad::{anexos, comprobantes},
-    vouchers::{journal_row_is_deleted, money},
+    vouchers::journal_row_is_deleted,
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 

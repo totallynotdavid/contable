@@ -114,8 +114,8 @@ pub fn listar_saldos(
         "",
         "",
         "",
-        &crate::vouchers::money(usd_total),
-        &crate::vouchers::money(mn_total),
+        &crate::contabilidad::importes::money(usd_total),
+        &crate::contabilidad::importes::money(mn_total),
     ])?;
     writer.flush()?;
     Ok(())
@@ -195,8 +195,8 @@ fn detail_row(balance: &ctdocu_saldos::Balance) -> [String; 10] {
         balance.annex_name.clone(),
         balance.account.clone(),
         balance.account_name.clone(),
-        crate::vouchers::money(balance.usd_current),
-        crate::vouchers::money(balance.mn_current),
+        crate::contabilidad::importes::money(balance.usd_current),
+        crate::contabilidad::importes::money(balance.mn_current),
     ]
 }
 
@@ -216,7 +216,7 @@ fn total_row(
         annex_name.to_owned(),
         String::new(),
         String::new(),
-        crate::vouchers::money(usd_total),
-        crate::vouchers::money(mn_total),
+        crate::contabilidad::importes::money(usd_total),
+        crate::contabilidad::importes::money(mn_total),
     ]
 }

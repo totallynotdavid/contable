@@ -1,5 +1,5 @@
 use super::comprobantes::carga_csv::{self, Numbering, Outputs, Sources};
-use crate::{contabilidad::comprobantes, vouchers::cents};
+use crate::{contabilidad::comprobantes, contabilidad::importes::cents};
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{collections::HashMap, error::Error, io::Write, path::Path};
 

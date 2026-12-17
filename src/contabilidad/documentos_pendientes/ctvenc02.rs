@@ -464,9 +464,9 @@ fn detail_record(entry: &Entry, options: &Options<'_>) -> Result<Vec<String>, Bo
         .overdue_days
         .map_or_else(String::new, |days| days.to_string());
     row[21] = entry.bucket.clone();
-    row[22] = crate::vouchers::money(entry.totals.debit);
-    row[23] = crate::vouchers::money(entry.totals.credit);
-    row[24] = crate::vouchers::money(balance(&entry.totals)?);
+    row[22] = crate::contabilidad::importes::money(entry.totals.debit);
+    row[23] = crate::contabilidad::importes::money(entry.totals.credit);
+    row[24] = crate::contabilidad::importes::money(balance(&entry.totals)?);
     row[27] = entry
         .days_until_due
         .map_or_else(String::new, |days| days.to_string());
@@ -484,18 +484,18 @@ fn summary_record(
     row[14] = group.annex.clone();
     row[15] = group.annex_name.clone();
     row[21] = group.bucket.clone();
-    row[22] = crate::vouchers::money(group.totals.debit);
-    row[23] = crate::vouchers::money(group.totals.credit);
-    row[24] = crate::vouchers::money(balance(&group.totals)?);
+    row[22] = crate::contabilidad::importes::money(group.totals.debit);
+    row[23] = crate::contabilidad::importes::money(group.totals.credit);
+    row[24] = crate::contabilidad::importes::money(balance(&group.totals)?);
     Ok(row)
 }
 
 fn total_record(totals: &Totals, options: &Options<'_>) -> Result<Vec<String>, Box<dyn Error>> {
     let mut row = base_record("grand_total", options);
     row[21] = "Total".to_owned();
-    row[22] = crate::vouchers::money(totals.debit);
-    row[23] = crate::vouchers::money(totals.credit);
-    row[24] = crate::vouchers::money(balance(totals)?);
+    row[22] = crate::contabilidad::importes::money(totals.debit);
+    row[23] = crate::contabilidad::importes::money(totals.credit);
+    row[24] = crate::contabilidad::importes::money(balance(totals)?);
     Ok(row)
 }
 

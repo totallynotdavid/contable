@@ -1,6 +1,6 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{anexos, comprobantes::conversion::convert_amount, ctregc22, pdb, tipo_cambio},
-    vouchers::{cents, money},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},

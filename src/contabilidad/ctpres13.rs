@@ -1,10 +1,11 @@
 use crate::{
+    contabilidad::importes::money,
     contabilidad::{
         centros_costo,
         comprobantes::{conversion, valid_date},
         ctpres30, tipo_cambio,
     },
-    vouchers::{column, deleted, money},
+    vouchers::{column, deleted},
 };
 use std::{
     collections::{BTreeMap, HashMap},

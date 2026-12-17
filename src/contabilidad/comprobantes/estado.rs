@@ -1,8 +1,8 @@
 use super::metadata::VoucherMetadata;
 use super::{translate_accounts, translate_journal, valid_date, validate_finalization_entries};
 use crate::{
-    contabilidad::periodos,
-    vouchers::{self, cents, column},
+    contabilidad::{importes::cents, periodos},
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, HashSet},

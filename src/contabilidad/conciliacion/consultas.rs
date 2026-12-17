@@ -1,10 +1,8 @@
-use crate::{
-    contabilidad::{
-        comprobantes,
-        conciliacion::{estado, estados_cuenta, movimientos_contables},
-        tipos_documento,
-    },
-    vouchers::{cents, money},
+use crate::contabilidad::{
+    comprobantes,
+    conciliacion::{estado, estados_cuenta, movimientos_contables},
+    importes::{cents, money},
+    tipos_documento,
 };
 use std::{collections::HashMap, error::Error, io::Write, path::Path};
 

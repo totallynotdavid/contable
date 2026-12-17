@@ -1,6 +1,7 @@
 use crate::{
+    contabilidad::importes::{cents, money},
     contabilidad::{centros_costo, plan_de_cuentas},
-    vouchers::{self, cents, column, money},
+    vouchers::{self, column},
 };
 use std::{
     cmp::Ordering,

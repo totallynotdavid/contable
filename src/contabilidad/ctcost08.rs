@@ -1,5 +1,6 @@
 use super::{balance_comprobacion, centros_costo};
-use crate::vouchers::{self, cents, column, money};
+use crate::contabilidad::importes::{cents, money};
+use crate::vouchers::{self, column};
 use std::{
     collections::{BTreeMap, HashMap},
     error::Error,

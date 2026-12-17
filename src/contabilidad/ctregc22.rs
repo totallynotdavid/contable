@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::ctregc27,
-    vouchers::{cents, money},
+    contabilidad::importes::{cents, money},
 };
 use std::{error::Error, io::Write, path::Path};
 

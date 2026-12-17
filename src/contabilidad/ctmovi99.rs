@@ -476,7 +476,7 @@ pub fn generar(
             "US" => 1,
             value => return Err(format!("unsupported closing currency {value}").into()),
         };
-        let value = vouchers::cents(&row[amount])?;
+        let value = crate::contabilidad::importes::cents(&row[amount])?;
         let signed = match &row[side] {
             "D" => value,
             "H" => value.checked_neg().ok_or("closing balance overflow")?,
@@ -819,7 +819,7 @@ fn saldos_no_cero(balance_report: &[u8]) -> Result<Vec<Vec<String>>, Box<dyn Err
         let row = row?;
         let mut nonzero = false;
         for index in balances {
-            nonzero |= vouchers::cents(&row[index])? != 0;
+            nonzero |= crate::contabilidad::importes::cents(&row[index])? != 0;
         }
         if nonzero {
             findings.push(

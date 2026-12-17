@@ -1,7 +1,8 @@
+use crate::contabilidad::importes::{cents, money};
 use crate::contabilidad::{
     comprobantes, consolidacion, ctcier01, ctutil22, periodos, plan_de_cuentas,
 };
-use crate::vouchers::{self, cents, column, money};
+use crate::vouchers::{self, column};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
