@@ -513,11 +513,8 @@ fn parse_rate(value: &str, label: &str, row: usize, required: bool) -> Result<()
         }
         return Ok(());
     }
-    let rate = tipo_cambio::rate_units(value)
+    tipo_cambio::custom_rate_units(value)
         .map_err(|error| format!("row {row}: invalid {label}: {error}"))?;
-    if rate <= 0 {
-        return Err(format!("row {row}: {label} must be positive").into());
-    }
     Ok(())
 }
 
