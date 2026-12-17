@@ -953,3 +953,7 @@ pub(super) fn emitir_ctlibr103(
         io::stdout().lock(),
     )
 }
+
+pub(super) fn plantilla_ctlibr103() -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctlibr103::plantilla_rubros(io::stdout().lock())
+}
