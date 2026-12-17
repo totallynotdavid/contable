@@ -34,6 +34,14 @@ registration, modification, finalization, reopening, deletion, and lookup
 commands. The voucher lifecycle and ledger rules remain in
 [contabilidad/comprobantes.rs](../src/contabilidad/comprobantes.rs).
 
+[tipo_cambio.rs](../src/cli/tipo_cambio.rs) parses exchange-rate catalog,
+resolution, and voucher-conversion commands. The accounting rules remain in
+[tipo_cambio.rs](../src/contabilidad/tipo_cambio.rs),
+[ctcamb01.rs](../src/contabilidad/ctcamb01.rs),
+[ctcamb02.rs](../src/contabilidad/ctcamb02.rs),
+[ctcamb03.rs](../src/contabilidad/ctcamb03.rs), and
+[conversion.rs](../src/contabilidad/comprobantes/conversion.rs).
+
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
 
