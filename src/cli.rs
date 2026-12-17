@@ -1,4 +1,5 @@
 mod conciliacion;
+mod consolidacion;
 mod ctfoes;
 mod ctmovi40;
 mod ctmovi61;
@@ -8503,71 +8504,6 @@ fn cargar_transferencia_ctutil07(
     )
 }
 
-fn ejecutar_consolidacion(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let periods = Path::new(&args[4]);
-    let states = Path::new(&args[5]);
-    let journal = Path::new(&args[6]);
-    let accounts = Path::new(&args[7]);
-    let rates = Path::new(&args[8]);
-    let month = &args[9].to_string_lossy();
-    let kind = &args[3].to_string_lossy();
-    let output = Path::new(&args[10]);
-    let centers = optional_path(args, 11);
-    let annexes = optional_path(args, 12);
-    let document_types = optional_path(args, 13);
-    if args.len() == 18 {
-        let distribution_enabled =
-            contabilidad::parametros_generales::habilitado(Path::new(&args[17]), "PUDISCOS")?;
-        contabilidad::consolidacion::ejecutar_con_transferencias_distribucion(
-            periods,
-            states,
-            journal,
-            accounts,
-            rates,
-            month,
-            kind,
-            output,
-            centers,
-            annexes,
-            document_types,
-            Some(Path::new(&args[15])),
-            distribution_enabled,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 16 {
-        contabilidad::consolidacion::ejecutar_con_transferencias(
-            periods,
-            states,
-            journal,
-            accounts,
-            rates,
-            month,
-            kind,
-            output,
-            centers,
-            annexes,
-            document_types,
-            Some(Path::new(&args[15])),
-            io::stdout().lock(),
-        )
-    } else {
-        contabilidad::consolidacion::ejecutar(
-            periods,
-            states,
-            journal,
-            accounts,
-            rates,
-            month,
-            kind,
-            output,
-            centers,
-            annexes,
-            document_types,
-            io::stdout().lock(),
-        )
-    }
-}
-
 fn ejecutar_ctplex01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy();
     let usage = "usage: contable ctplex01 crear | importar LEGACY_EXPORT.csv | listar ACCOUNTS.csv [QUERY] | consultar ACCOUNTS.csv CODE | agregar ACCOUNTS.csv CODE DESCRIPTION TYPE | modificar ACCOUNTS.csv CODE DESCRIPTION TYPE | eliminar ACCOUNTS.csv CODE";
@@ -10902,59 +10838,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if ((11..=14).contains(&args.len())
-        || (args.len() == 16 && args[14] == "--transfers")
-        || (args.len() == 18 && args[14] == "--transfers" && args[16] == "--general-tables"))
-        && args[1] == "consolidacion"
-        && args[2] == "ejecutar"
-    {
-        ejecutar_consolidacion(&args)
-    } else if (8..=11).contains(&args.len()) && args[1] == "consolidacion" && args[2] == "verificar"
-    {
-        contabilidad::consolidacion::verificar_con_referencias(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            &args[7].to_string_lossy(),
-            optional_path(&args, 8),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            io::stdout().lock(),
-        )
-    } else if (9..=12).contains(&args.len())
-        && args[1] == "consolidacion"
-        && (args[2] == "previo" || args[2] == "definitivo")
-    {
-        let command = if args[2] == "previo" {
-            contabilidad::consolidacion::previo
-        } else {
-            contabilidad::consolidacion::definitivo
-        };
-        command(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            Path::new(&args[6]),
-            Path::new(&args[7]),
-            &args[8].to_string_lossy(),
-            optional_path(&args, 9),
-            optional_path(&args, 10),
-            optional_path(&args, 11),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 5 && args[1] == "consolidacion" && args[2] == "consultar" {
-        contabilidad::periodos::consultar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
-        )
-    } else if args.len() == 5 && args[1] == "consolidacion" && args[2] == "reabrir" {
-        contabilidad::consolidacion::reabrir(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            io::stdout().lock(),
-        )
+    } else if let Some(result) = consolidacion::ejecutar(&args) {
+        result
     } else if (9..=12).contains(&args.len()) && args[1] == "comprobantes" && args[2] == "finalizar"
     {
         contabilidad::comprobantes::finalizar(
@@ -14059,9 +13944,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       contable ctlibr1013 RUBRICS JOURNAL ACCOUNTS YYYY-MM MN|US");
         eprintln!("       contable ctlibr102 RUBRICS JOURNAL ACCOUNTS YYYY MN|US");
         eprintln!("       contable ctlibr103 RUBRICS JOURNAL ACCOUNTS WIP.csv YYYY MN|US");
-        eprintln!(
-            "       contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
-        );
+        eprintln!("       {}", consolidacion::USAGE);
         eprintln!(
             "       contable ctcons01 previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] | ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
         );
