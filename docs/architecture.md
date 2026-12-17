@@ -129,7 +129,7 @@ catalog. Its `consulta-sql` path reads raw CTCOMC, CTTABL, CPCARX, and UTFREC
 CSV projections and emits the recovered SQL column order, subjournal filter,
 date/status filters, and XML/PDF join combinations. Its
 [`sql.rs`](../src/contabilidad/ctmovi02/sql.rs) module owns that projection;
-SQL collation and NULL values in exports without the `\\N` sentinel remain
+SQL collation and NULL values in exports without the `\N` sentinel remain
 unverified. Shared SQL export text, date, and `LIKE` behavior lives in
 [`sql_compat.rs`](../src/contabilidad/sql_compat.rs). CTMOVI02 and CTMOVI03 use
 that module for their SQL projections, while CTBALC16 and CTBALC17 use its SQL
