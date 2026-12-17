@@ -57,6 +57,14 @@ impl MesContable {
         format!("{}-01", self.code())
     }
 
+    pub(crate) fn year(self) -> u16 {
+        self.year
+    }
+
+    pub(crate) fn month(self) -> u8 {
+        self.month
+    }
+
     fn previous(self) -> Option<Self> {
         if self.month == 1 {
             if self.year == 1 {

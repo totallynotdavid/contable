@@ -2196,6 +2196,7 @@ with the manual's January opening and optional ACM rules. Its Typst template
 the workpaper and accepts the short or extended company name. Subtotals and
 legacy presentation parity remain unverified.
 [balance_general_doce_meses.rs](../src/contabilidad/balance_general_doce_meses.rs)
+uses `MesContable` for the selected month and journal period prefixes, then
 builds an annual opening balance and monthly CSV workpaper. Its Typst template
 [balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
 renders the workpaper and accepts the short or extended company name. The
