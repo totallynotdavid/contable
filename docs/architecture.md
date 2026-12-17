@@ -1599,7 +1599,11 @@ plus annex and document identity. Required posting controls remain grouping
 dimensions. Conflicting optional journal fields are blanked within a group.
 Separate MN or US vouchers and one combined bimonetary voucher are supported;
 the currencies balance independently. It parses journal month prefixes as
-`MesContable` before comparing them with the prior-year cutoff.
+`MesContable` before comparing them with the prior-year cutoff. Its
+`generar-registrar` command sends the generated template through the shared
+automatic registrar, which validates the target dataset, assigns the subjournal
+number, and writes journal, pending state, and numbering files together. It
+accepts source-year and target-year catalogs separately.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
 rows. CTMOVI25 uses the enum for opening-entry grouping. The Table 55 and Table
