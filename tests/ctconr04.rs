@@ -174,11 +174,32 @@ fn report(history: &Path, banks: &Path, currency: &str, start: &str, end: &str) 
         .unwrap()
 }
 
+fn legacy_report(history: &Path, banks: &Path, currency: &str, start: &str, end: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctconr04"])
+        .arg(history)
+        .arg(banks)
+        .args([currency, start, end])
+        .output()
+        .unwrap()
+}
+
 fn available(tool: &str, args: &[&str]) -> bool {
     Command::new(tool)
         .args(args)
         .output()
         .is_ok_and(|output| output.status.success())
+}
+
+#[test]
+fn legacy_ctconr04_alias_routes_to_the_same_report() {
+    let (_dir, history, banks) = fixture();
+    let current = report(&history, &banks, "MN", "011", "011");
+    let legacy = legacy_report(&history, &banks, "MN", "011", "011");
+
+    assert!(current.status.success());
+    assert!(legacy.status.success());
+    assert_eq!(legacy.stdout, current.stdout);
 }
 
 #[test]
