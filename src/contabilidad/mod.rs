@@ -290,6 +290,7 @@ pub mod ctregc44;
 pub mod ctregc45;
 pub mod ctregu01;
 pub mod ctregu02;
+pub mod ctregu03;
 pub mod ctregu04;
 pub mod ctregu10;
 pub mod ctregv11;
