@@ -3062,6 +3062,10 @@ balance, and catalog validation.
 [ctmovi57.rs](../src/contabilidad/ctmovi57.rs) expose those shared generators
 under the legacy module names from the menu; they keep the accounting rules in
 their single owning implementations.
+[ctmovi17.rs](../src/contabilidad/ctmovi17.rs) maps the SQL menu's honorarios
+module name to the CTMOVI57 generator. The recovered SQL form has overlapping
+receipt fields and the contribution-calculation control; its posting handler
+is not recovered.
 [cthono01.rs](../src/contabilidad/cthono01.rs) reads Table 54, active chart
 accounts, provider annexes, and the native journal. It selects configured
 subjournals for one month, maps CTP/CTR/CTS account roles to the 28-field
