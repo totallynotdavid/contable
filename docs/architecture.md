@@ -19,6 +19,10 @@ accounting workflows. Those workflows use the shared voucher registrar in
 [ctfoes.rs](../src/cli/ctfoes.rs) owns routing and argument parsing for the
 CTFOES bank-reconciliation command family. The accounting workflows remain in
 the matching modules under [conciliacion](../src/contabilidad/conciliacion).
+[conciliacion.rs](../src/cli/conciliacion.rs) owns the CTCON command routing and
+argument adapters, including the shared adapters used by the general
+`conciliacion` commands. Reconciliation calculations and CSV updates remain in
+the accounting modules.
 
 [acerca.rs](../src/acerca.rs) reports the Contable package version and the
 canonical path of an existing directory supplied as the dataset root.
