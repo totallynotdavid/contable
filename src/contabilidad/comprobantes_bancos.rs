@@ -1,7 +1,10 @@
 use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
-        comprobantes::{self, conversion::TipoConversion},
+        comprobantes::{
+            self,
+            conversion::{SeleccionTasa, TipoConversion, TipoConversionDiaria},
+        },
         cuentas_bancos, plan_de_cuentas, subdiarios, tipos_documento,
     },
     vouchers::{column, deleted},
@@ -148,7 +151,8 @@ fn selected_conversion<'a>(
             }
             Ok(TipoConversion::Diaria {
                 tasas: rates,
-                tipo: conversion,
+                tipo: TipoConversionDiaria::from_code(conversion)
+                    .ok_or("conversion_type must be M, V, F, or C")?,
             })
         }
         "F" => {
@@ -161,7 +165,8 @@ fn selected_conversion<'a>(
             Ok(TipoConversion::Fecha {
                 tasas: rates,
                 fecha: rate_date,
-                seleccion: selection,
+                seleccion: SeleccionTasa::from_code(selection)
+                    .ok_or("F conversion needs a rate date and buy or sell selection")?,
             })
         }
         "C" => {

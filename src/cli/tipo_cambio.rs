@@ -26,15 +26,22 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
         && args[2] == "convertir"
         && matches!(args[5].to_str(), Some("M" | "V"))
     {
-        Some(contabilidad::comprobantes::conversion::convertir(
-            Path::new(&args[6]),
-            &args[4].to_string_lossy(),
-            contabilidad::comprobantes::conversion::TipoConversion::Diaria {
-                tasas: Path::new(&args[3]),
-                tipo: &args[5].to_string_lossy(),
+        Some(
+            match contabilidad::comprobantes::conversion::TipoConversionDiaria::from_code(
+                &args[5].to_string_lossy(),
+            ) {
+                Some(tipo) => contabilidad::comprobantes::conversion::convertir(
+                    Path::new(&args[6]),
+                    &args[4].to_string_lossy(),
+                    contabilidad::comprobantes::conversion::TipoConversion::Diaria {
+                        tasas: Path::new(&args[3]),
+                        tipo,
+                    },
+                    io::stdout().lock(),
+                ),
+                None => Err("conversion_type must be M, V, F, or C".into()),
             },
-            io::stdout().lock(),
-        ))
+        )
     } else if args.len() == 7
         && args[1] == "comprobantes"
         && args[2] == "convertir"
@@ -53,16 +60,23 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
         && args[2] == "convertir"
         && args[5] == "F"
     {
-        Some(contabilidad::comprobantes::conversion::convertir(
-            Path::new(&args[8]),
-            &args[4].to_string_lossy(),
-            contabilidad::comprobantes::conversion::TipoConversion::Fecha {
-                tasas: Path::new(&args[3]),
-                fecha: &args[6].to_string_lossy(),
-                seleccion: &args[7].to_string_lossy(),
+        Some(
+            match contabilidad::comprobantes::conversion::SeleccionTasa::from_code(
+                &args[7].to_string_lossy(),
+            ) {
+                Some(seleccion) => contabilidad::comprobantes::conversion::convertir(
+                    Path::new(&args[8]),
+                    &args[4].to_string_lossy(),
+                    contabilidad::comprobantes::conversion::TipoConversion::Fecha {
+                        tasas: Path::new(&args[3]),
+                        fecha: &args[6].to_string_lossy(),
+                        seleccion,
+                    },
+                    io::stdout().lock(),
+                ),
+                None => Err("rate selection must be buy or sell".into()),
             },
-            io::stdout().lock(),
-        ))
+        )
     } else if args.len() == 7
         && args[1] == "ctcamb01"
         && args[2] == "importar"

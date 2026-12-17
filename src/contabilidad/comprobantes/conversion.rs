@@ -13,16 +13,69 @@ use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
 pub enum TipoConversion<'a> {
     Diaria {
         tasas: &'a Path,
-        tipo: &'a str,
+        tipo: TipoConversionDiaria,
     },
     Fecha {
         tasas: &'a Path,
         fecha: &'a str,
-        seleccion: &'a str,
+        seleccion: SeleccionTasa,
     },
     Especial {
         tasa: &'a str,
     },
+}
+
+#[derive(Clone, Copy)]
+pub enum TipoConversionDiaria {
+    Compra,
+    Venta,
+}
+
+impl TipoConversionDiaria {
+    pub fn from_code(value: &str) -> Option<Self> {
+        match value {
+            "M" => Some(Self::Compra),
+            "V" => Some(Self::Venta),
+            _ => None,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            Self::Compra => "M",
+            Self::Venta => "V",
+        }
+    }
+
+    fn selection(self) -> SeleccionTasa {
+        match self {
+            Self::Compra => SeleccionTasa::Compra,
+            Self::Venta => SeleccionTasa::Venta,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum SeleccionTasa {
+    Compra,
+    Venta,
+}
+
+impl SeleccionTasa {
+    pub fn from_code(value: &str) -> Option<Self> {
+        match value {
+            "buy" => Some(Self::Compra),
+            "sell" => Some(Self::Venta),
+            _ => None,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            Self::Compra => "buy",
+            Self::Venta => "sell",
+        }
+    }
 }
 
 pub(crate) fn seleccionar<'a>(
@@ -48,20 +101,21 @@ pub(crate) fn seleccionar<'a>(
             }
             TipoConversion::Diaria {
                 tasas: rates_path.ok_or("M/V conversion requires a rate CSV")?,
-                tipo: kind,
+                tipo: TipoConversionDiaria::from_code(kind)
+                    .ok_or("conversion_type must be M, V, F, or C")?,
             }
         }
         "F" => {
-            if !super::valid_date(date)
-                || !matches!(selection, "buy" | "sell")
-                || !custom_rate.is_empty()
-            {
+            let Some(seleccion) = SeleccionTasa::from_code(selection) else {
+                return Err("F conversion needs a rate date and buy or sell selection".into());
+            };
+            if !super::valid_date(date) || !custom_rate.is_empty() {
                 return Err("F conversion needs a rate date and buy or sell selection".into());
             }
             TipoConversion::Fecha {
                 tasas: rates_path.ok_or("F conversion requires a rate CSV")?,
                 fecha: date,
-                seleccion: selection,
+                seleccion,
             }
         }
         "C" => {
@@ -267,16 +321,12 @@ fn resolve_voucher_rate(
 ) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
     let metadata = match tipo {
         TipoConversion::Diaria { tasas, tipo } => {
-            let selection = match tipo {
-                "M" => "buy",
-                "V" => "sell",
-                _ => return Err("daily conversion type must be M or V".into()),
-            };
+            let selection = tipo.selection();
             ConversionMetadata {
-                kind: tipo.to_owned(),
-                rate: tipo_cambio::resolver_tasa(tasas, voucher_date, "US", selection)?,
+                kind: tipo.code().to_owned(),
+                rate: tipo_cambio::resolver_tasa(tasas, voucher_date, "US", selection.code())?,
                 date: voucher_date.to_owned(),
-                selection: selection.to_owned(),
+                selection: selection.code().to_owned(),
             }
         }
         TipoConversion::Fecha {
@@ -287,7 +337,7 @@ fn resolve_voucher_rate(
             kind: "F".to_owned(),
             rate: rate_fecha_value(tasas, fecha, seleccion)?,
             date: fecha.to_owned(),
-            selection: seleccion.to_owned(),
+            selection: seleccion.code().to_owned(),
         },
         TipoConversion::Especial { tasa } => {
             tipo_cambio::rate_units(tasa)?;
@@ -310,11 +360,12 @@ pub(crate) fn resolved_rate_units(
     resolve_voucher_rate(voucher_date, *tipo).map(|(rate, _)| rate)
 }
 
-fn rate_fecha_value(tasas: &Path, fecha: &str, seleccion: &str) -> Result<String, Box<dyn Error>> {
-    if !matches!(seleccion, "buy" | "sell") {
-        return Err("rate selection must be buy or sell".into());
-    }
-    tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion)
+fn rate_fecha_value(
+    tasas: &Path,
+    fecha: &str,
+    seleccion: SeleccionTasa,
+) -> Result<String, Box<dyn Error>> {
+    tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion.code())
 }
 
 pub fn convertir_detalle(
@@ -449,13 +500,16 @@ pub fn convertir_detalle_con_moneda(
                     )
                     .into());
                 }
-                let (rate, metadata) = rate_diaria(tasas, &row[date], &row[conversion_type])?;
+                let conversion = TipoConversionDiaria::from_code(&row[conversion_type])
+                    .ok_or("daily conversion type must be M or V")?;
+                let (rate, metadata) = rate_diaria(tasas, &row[date], conversion)?;
                 (Some(rate), Some(metadata))
             }
             "F" => {
                 if custom_rate.is_empty() {
-                    let (rate, metadata) =
-                        rate_fecha(tasas, &row[rate_date], &row[rate_selection])?;
+                    let selection = SeleccionTasa::from_code(&row[rate_selection])
+                        .ok_or("rate selection must be buy or sell")?;
+                    let (rate, metadata) = rate_fecha(tasas, &row[rate_date], selection)?;
                     (Some(rate), Some(metadata))
                 } else {
                     return Err(format!(
@@ -560,22 +614,18 @@ pub fn convertir_detalle_con_moneda(
 fn rate_diaria(
     tasas: &Path,
     fecha: &str,
-    tipo: &str,
+    tipo: TipoConversionDiaria,
 ) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
-    let seleccion = match tipo {
-        "M" => "buy",
-        "V" => "sell",
-        _ => return Err("daily conversion type must be M or V".into()),
-    };
-    let rate = tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion)?;
+    let seleccion = tipo.selection();
+    let rate = tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion.code())?;
     let units = tipo_cambio::rate_units(&rate)?;
     Ok((
         units,
         ConversionMetadata {
-            kind: tipo.to_owned(),
+            kind: tipo.code().to_owned(),
             rate,
             date: fecha.to_owned(),
-            selection: seleccion.to_owned(),
+            selection: seleccion.code().to_owned(),
         },
     ))
 }
@@ -583,12 +633,9 @@ fn rate_diaria(
 fn rate_fecha(
     tasas: &Path,
     fecha: &str,
-    seleccion: &str,
+    seleccion: SeleccionTasa,
 ) -> Result<(i128, ConversionMetadata), Box<dyn Error>> {
-    if !matches!(seleccion, "buy" | "sell") {
-        return Err("rate selection must be buy or sell".into());
-    }
-    let rate = tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion)?;
+    let rate = tipo_cambio::resolver_tasa(tasas, fecha, "US", seleccion.code())?;
     let units = tipo_cambio::rate_units(&rate)?;
     Ok((
         units,
@@ -596,7 +643,7 @@ fn rate_fecha(
             kind: "F".to_owned(),
             rate,
             date: fecha.to_owned(),
-            selection: seleccion.to_owned(),
+            selection: seleccion.code().to_owned(),
         },
     ))
 }

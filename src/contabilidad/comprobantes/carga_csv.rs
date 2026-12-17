@@ -1397,7 +1397,8 @@ fn convert_group(
     let conversion = match kind {
         "M" | "V" => conversion::TipoConversion::Diaria {
             tasas: rates.ok_or("M/V conversion requires a rate CSV")?,
-            tipo: kind,
+            tipo: conversion::TipoConversionDiaria::from_code(kind)
+                .ok_or("conversion_type must be M, V, F, or C")?,
         },
         "C" => conversion::TipoConversion::Especial {
             tasa: &group.first[5],
@@ -1405,7 +1406,8 @@ fn convert_group(
         "F" => conversion::TipoConversion::Fecha {
             tasas: rates.ok_or("F conversion requires a rate CSV")?,
             fecha: &group.first[8],
-            seleccion: &group.first[37],
+            seleccion: conversion::SeleccionTasa::from_code(&group.first[37])
+                .ok_or("F conversion needs a rate date and buy or sell selection")?,
         },
         _ => unreachable!("conversion kind was validated"),
     };
