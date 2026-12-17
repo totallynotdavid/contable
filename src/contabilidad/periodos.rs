@@ -340,6 +340,16 @@ pub(crate) fn registrar_estado(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
+    registrar_estado_mes(path, month, status, snapshot_sha256, out)
+}
+
+pub(crate) fn registrar_estado_mes(
+    path: &Path,
+    month: MesContable,
+    status: EstadoPeriodo,
+    snapshot_sha256: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     validar_snapshot_hash(snapshot_sha256)?;
     let mut periods = leer(path)?;
     require_open(&periods, month)?;

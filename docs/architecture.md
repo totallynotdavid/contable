@@ -467,9 +467,11 @@ same month code when writing CSV. Consolidation cutoffs, exchange-rate month
 selection, CTMOVI25 opening checks, and CTMOVI99 closing checks use the same
 type, so they share its calendar validation.
 Public period checks accept `YYYY-MM` strings. In-crate accounting workflows
-parse those values at their inputs and pass `MesContable` to typed period checks.
-Period checks therefore receive validated months rather than string values
-passed between accounting modules.
+parse those values at their inputs and pass `MesContable` through period
+validation, prior-month checks, automatic-posting selection, balance snapshots,
+and period-state writes. Period checks therefore receive validated months
+rather than string values passed between accounting modules. Report callers not
+yet migrated keep the string wrapper.
 The fingerprint covers the states, journal, chart, rates, and optional
 cost-center, annex, and document-type catalogs used by consolidation. `P`
 records a preview and leaves the month open; `D` records a definitive close

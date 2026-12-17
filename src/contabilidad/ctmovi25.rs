@@ -154,16 +154,15 @@ fn validar_precondiciones(
     prior_annexes: Option<&Path>,
     prior_document_types: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
-    let prior_month = period.prior_month.code();
     validar_cierre_orden(prior_journal, closing_rules, period.prior_month)?;
     periodos::validar_definitivo_mes(prior_periods, period.prior_month)?;
-    consolidacion::verificar_meses_hasta(
+    consolidacion::verificar_meses_hasta_mes(
         prior_periods,
         prior_states,
         prior_journal,
         prior_accounts,
         prior_rates,
-        &prior_month,
+        period.prior_month,
         prior_cost_centers,
         prior_annexes,
         prior_document_types,

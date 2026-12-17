@@ -208,13 +208,13 @@ pub fn registrar_manual(
             .iter()
             .any(|rule| rule.sequence == "013" && rule.operation != "X");
     if is_first_manual {
-        consolidacion::verificar_meses_hasta(
+        consolidacion::verificar_meses_hasta_mes(
             periods,
             states,
             journal,
             accounts_path,
             rates,
-            &month_code,
+            month,
             cost_centers,
             annexes,
             document_types,
@@ -359,14 +359,14 @@ pub fn generar(
             let prior_month = MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;
             periodos::validar_consolidado_mes(periods, prior_month)?;
         }
-        let november = MesContable::parse(&format!("{closing_year:04}-11"))?.code();
-        consolidacion::verificar_meses_hasta(
+        let november = MesContable::parse(&format!("{closing_year:04}-11"))?;
+        consolidacion::verificar_meses_hasta_mes(
             periods,
             states,
             journal,
             accounts_path,
             rates,
-            &november,
+            november,
             cost_centers,
             annexes,
             document_types,
@@ -390,13 +390,13 @@ pub fn generar(
                 MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;
             periodos::validar_consolidado_mes(periods, selected_month)?;
         }
-        consolidacion::verificar_meses_hasta(
+        consolidacion::verificar_meses_hasta_mes(
             periods,
             states,
             journal,
             accounts_path,
             rates,
-            &month_code,
+            month,
             cost_centers,
             annexes,
             document_types,
