@@ -2,6 +2,7 @@ use crate::{
     contabilidad::balance_comprobacion,
     contabilidad::importes::{cents, money},
     contabilidad::lado_asiento::LadoAsiento,
+    contabilidad::periodos::MesContable,
     vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{
@@ -53,7 +54,7 @@ pub fn emitir(
     if !matches!(form, "80" | "132") {
         return Err("form must be 80 or 132 columns".into());
     }
-    let selected_month = parse_month(month)?;
+    let selected_month = MesContable::parse(month)?;
 
     balance_comprobacion::emitir(
         periods,
@@ -75,8 +76,7 @@ pub fn emitir(
     let account_data = fs::read(accounts)?;
     let account_map = load_accounts(&account_data, format_table)?;
     let format_names = load_format_names(formats, format_table)?;
-    let month_data =
-        accumulate_months(journal, &month[..4], selected_month, currency, &account_map)?;
+    let month_data = accumulate_months(journal, selected_month, currency, &account_map)?;
     let measure_name = if measure == "S" {
         "saldo_del_mes"
     } else {
@@ -98,7 +98,7 @@ pub fn emitir(
     .into_iter()
     .map(str::to_owned)
     .collect::<Vec<_>>();
-    for number in 1..=selected_month {
+    for number in 1..=selected_month.month() {
         header.push(format!("month_{number:02}"));
     }
     writer.write_record(header)?;
@@ -135,7 +135,11 @@ pub fn emitir(
             money(values.opening),
         ];
         let mut balance = values.opening;
-        for movement in values.movement.iter().take(selected_month) {
+        for movement in values
+            .movement
+            .iter()
+            .take(usize::from(selected_month.month()))
+        {
             if measure == "S" {
                 balance = balance
                     .checked_add(*movement)
@@ -151,26 +155,9 @@ pub fn emitir(
     Ok(())
 }
 
-fn parse_month(month: &str) -> Result<usize, Box<dyn Error>> {
-    let bytes = month.as_bytes();
-    if bytes.len() != 7
-        || bytes[4] != b'-'
-        || !bytes[..4].iter().all(u8::is_ascii_digit)
-        || !bytes[5..].iter().all(u8::is_ascii_digit)
-    {
-        return Err("month must be YYYY-MM".into());
-    }
-    let month_number = usize::from(bytes[5] - b'0') * 10 + usize::from(bytes[6] - b'0');
-    if !(1..=12).contains(&month_number) {
-        return Err("month must be YYYY-MM".into());
-    }
-    Ok(month_number)
-}
-
 fn accumulate_months(
     journal: &Path,
-    selected_year: &str,
-    selected_month: usize,
+    selected_month: MesContable,
     currency: &str,
     accounts: &HashMap<String, Account>,
 ) -> Result<BTreeMap<String, AccountMonths>, Box<dyn Error>> {
@@ -193,8 +180,8 @@ fn accumulate_months(
         }
         let date = &row[date];
         let period = date.get(..7).ok_or("journal date must use YYYY-MM-DD")?;
-        let (year, month_number) = parse_period(period)?;
-        if year != selected_year || month_number > selected_month {
+        let period = parse_period(period)?;
+        if period.year() != selected_month.year() || period.month() > selected_month.month() {
             continue;
         }
         if &row[source_currency] != currency {
@@ -216,13 +203,13 @@ fn accumulate_months(
             amount.checked_neg().ok_or("monthly movement overflow")?
         };
         let account_months = totals.entry(code.to_owned()).or_default();
-        if month_number == 1 && &row[subjournal] == "00" {
+        if period.month() == 1 && &row[subjournal] == "00" {
             account_months.opening = account_months
                 .opening
                 .checked_add(signed)
                 .ok_or("opening balance overflow")?;
         } else {
-            let movement = &mut account_months.movement[month_number - 1];
+            let movement = &mut account_months.movement[usize::from(period.month() - 1)];
             *movement = movement
                 .checked_add(signed)
                 .ok_or("monthly movement overflow")?;
@@ -231,21 +218,12 @@ fn accumulate_months(
     Ok(totals)
 }
 
-fn parse_period(period: &str) -> Result<(&str, usize), Box<dyn Error>> {
+fn parse_period(period: &str) -> Result<MesContable, Box<dyn Error>> {
     let bytes = period.as_bytes();
-    if bytes.len() != 7
-        || bytes[4] != b'-'
-        || !bytes[..4].iter().all(u8::is_ascii_digit)
-        || !bytes[5..].iter().all(u8::is_ascii_digit)
-    {
+    if bytes.len() != 7 || bytes[4] != b'-' {
         return Err("journal date must use YYYY-MM-DD".into());
     }
-    let year = &period[..4];
-    let month = usize::from(bytes[5] - b'0') * 10 + usize::from(bytes[6] - b'0');
-    if !(1..=12).contains(&month) {
-        return Err("invalid journal period".into());
-    }
-    Ok((year, month))
+    MesContable::parse(period).map_err(|_| "invalid journal period".into())
 }
 
 fn load_accounts(
