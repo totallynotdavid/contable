@@ -161,6 +161,7 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
             "type,code,name,reference,ruc,currency,status\n",
             "C,A1,Customer One,,20100000001,MN,V\n",
             "C,A2,Customer Two,,20100000002,US,V\n",
+            "C,A3,Customer Three,,20100000003,MN,V\n",
         ),
     )
     .unwrap();
@@ -181,6 +182,8 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
             "2024-03-02,00,000001,MN,201,H,30.00,,,,\n",
             "2024-03-02,00,000001,US,120102,D,3.00,A2,,,\n",
             "2024-03-02,00,000001,US,201,H,3.00,,,,\n",
+            "2024-03-02,00,000001,MN,120102,H,5.00,A3,,,\n",
+            "2024-03-02,00,000001,MN,201,D,5.00,,,,\n",
             "2024-03-02,00,000001,MN,120301,D,20.00,A1,FA,INV-1,2024-03-02\n",
             "2024-03-02,00,000001,MN,201,H,20.00,,,,\n",
             "2024-03-02,00,000001,US,120301,D,2.00,A1,FA,INV-1,2024-03-02\n",
@@ -267,7 +270,8 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
     assert!(candidates.contains(
         "55,120301,Document receivables,3,C,A1,,FA,INV-2,2024-03-02,,,,,US,0.00,MN,30.00"
     ));
-    assert_eq!(candidates.lines().count(), 6);
+    assert!(candidates.contains("55,120102,Annex receivables,2,C,A3,,,,,,,,,US,0.00,MN,-5.00"));
+    assert_eq!(candidates.lines().count(), 7);
 
     let candidate_file = dir.join("difference-change-posting-candidates.csv");
     let posting_candidates = format!(
