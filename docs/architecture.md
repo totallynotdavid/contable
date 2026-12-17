@@ -74,8 +74,9 @@ index. It does not open or print the listed files.
 [salida.rs](../src/contabilidad/salida.rs) owns publication of new output
 directories. It writes each file to a unique sibling staging directory, checks
 that the destination is still absent, rejects duplicate output filenames, then
-renames the completed directory. It removes the staging directory when a write
-or rename fails.
+renames the completed directory. A staged writer can validate files that depend
+on earlier staged files before publication. Failed writes and validation remove
+the staging directory.
 
 For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 owns voucher validation, lookup, copy, and deletion operations. Its

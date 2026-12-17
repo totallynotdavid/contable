@@ -18,20 +18,7 @@ where
     N: AsRef<OsStr>,
     D: AsRef<[u8]>,
 {
-    ensure_destination_absent(output_dir)?;
-    let parent = output_dir
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    if !parent.is_dir() {
-        return Err(format!("output parent {} is not a directory", parent.display()).into());
-    }
-    output_dir
-        .file_name()
-        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?;
-    let staging = create_staging_directory(parent)?;
-
-    let result = (|| {
+    write_new_directory_with(output_dir, |staging| {
         for (file_name, data) in files {
             let file_name = Path::new(file_name.as_ref());
             if !matches!(file_name.components().next(), Some(Component::Normal(_)))
@@ -55,6 +42,29 @@ where
             };
             output.write_all(data.as_ref())?;
         }
+        Ok(())
+    })
+}
+
+pub(crate) fn write_new_directory_with(
+    output_dir: &Path,
+    write_files: impl FnOnce(&Path) -> Result<(), Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    ensure_destination_absent(output_dir)?;
+    let parent = output_dir
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if !parent.is_dir() {
+        return Err(format!("output parent {} is not a directory", parent.display()).into());
+    }
+    output_dir
+        .file_name()
+        .ok_or_else(|| format!("{} has no directory name", output_dir.display()))?;
+    let staging = create_staging_directory(parent)?;
+
+    let result = (|| {
+        write_files(&staging)?;
         ensure_destination_absent(output_dir)?;
         fs::rename(&staging, output_dir)?;
         Ok(())
@@ -84,4 +94,44 @@ fn create_staging_directory(parent: &Path) -> Result<std::path::PathBuf, Box<dyn
         }
     }
     Err("could not create a unique staging directory".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write_new_directory_with;
+    use std::{
+        error::Error,
+        fs,
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    fn temp_dir() -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "contable-salida-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn failed_staged_write_does_not_publish_partial_directory() {
+        let parent = temp_dir();
+        let output = parent.join("bundle");
+
+        let result = write_new_directory_with(&output, |staging| {
+            fs::write(staging.join("journal.csv"), "partial data")?;
+            Err::<(), Box<dyn Error>>("injected write failure".into())
+        });
+
+        assert!(result.is_err());
+        assert!(!output.exists());
+        assert_eq!(fs::read_dir(&parent).unwrap().count(), 0);
+        fs::remove_dir_all(parent).unwrap();
+    }
 }

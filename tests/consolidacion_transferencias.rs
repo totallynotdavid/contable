@@ -175,6 +175,21 @@ fn consolidation_generates_cost_center_transfers_only_for_eligible_details() {
         "{}",
         String::from_utf8_lossy(&consolidated.stderr)
     );
+    for name in ["journal.csv", "states.csv", "periods.csv", "balances.csv"] {
+        assert!(
+            output_dir.join(name).is_file(),
+            "consolidation bundle is missing {name}"
+        );
+    }
+    assert!(
+        String::from_utf8(consolidated.stdout)
+            .unwrap()
+            .starts_with(concat!(
+                "month,type,parity_status,fixed_destination_details,",
+                "cost_center_transfer_details,journal_file,states_file,periods_file,",
+                "balances_file\n2024-03,previo,partial,0,2,"
+            ))
+    );
 
     let mut reader = csv::Reader::from_path(output_dir.join("journal.csv")).unwrap();
     let headers = reader.headers().unwrap().clone();
