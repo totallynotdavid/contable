@@ -82,7 +82,11 @@ For a native journal, [comprobantes.rs](../src/contabilidad/comprobantes.rs)
 owns voucher validation, lookup, copy, and deletion operations. Its
 [`registro.rs`](../src/contabilidad/comprobantes/registro.rs) module owns
 addition, registration, editing, automatic numbering, and fixed-destination
-row generation. The parent re-exports that API for existing accounting callers.
+row generation. Its `registrar_secuencia` API validates an ordered voucher set
+against successive in-memory journal and state snapshots before the caller
+publishes the final files. CTREGU04 uses this path to register its generated
+currency vouchers together. The parent re-exports that API for accounting
+callers.
 It also re-exports the shared CSV-to-validator adapters in
 [`adaptador_ledger.rs`](../src/contabilidad/comprobantes/adaptador_ledger.rs).
 That adapter maps account and journal CSV rows to the voucher validator in

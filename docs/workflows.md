@@ -10890,11 +10890,29 @@ contable ctregu04 generar-asientos \
 The output directory must not exist. The command writes `MM0001-us.csv` for US
 residuals and `MM0002-mn.csv` for MN residuals, omitting a currency with no
 candidates. Its manifest lists the currency, voucher number, and file path. The
-selected date supplies the voucher date. Register each file separately through
+selected date supplies the voucher date. This command leaves registration to
 the standard `contable comprobantes registrar` workflow. Register the second
 voucher using the journal and state files produced by the first registration.
 The `generar-asiento` command remains available when a single currency is
 selected explicitly.
+
+To generate and register every candidate currency in one operation, use:
+
+```sh
+contable ctregu04 generar-registrar \
+  exchange-difference-candidates.csv periods.csv states.csv journal.csv \
+  accounts.csv exchange-difference-parameters.csv subjournals.csv \
+  2024-03-31 journal.next.csv states.next.csv \
+  cost-centers.csv annexes.csv document-types.csv \
+  > exchange-difference-registered.csv
+```
+
+Use `-` for any optional catalog that is not present. The command registers
+the generated vouchers as pending entries in US-then-MN order. It validates
+each voucher against the current journal state, open period, chart, subjournal,
+and supplied catalogs. It writes the new journal and state files only after all
+vouchers pass. The output CSV lists each registered subjournal, voucher, and
+currency. The original generated status remains unverified.
 
 The template reverses each candidate's nonzero balance in the selected
 currency. A debit residual is offset through Table 55 `XGP`; a credit residual
