@@ -8915,6 +8915,8 @@ Show balances in moneda nacional and US dollars in one row per account:
 ```sh
 contable balance-comprobacion monedas periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 --exchange-rate > balance-monedas.csv
+contable ctbala09 periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 --exchange-rate > ctbala09.csv
 contable balance-comprobacion monedas periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 101000 101999 > balance-rango.csv
 typst compile --root / --input data=/tmp/balance-monedas.csv \
