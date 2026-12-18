@@ -2271,8 +2271,9 @@ rules from the `asientos-cierre listar` output.
 [anexos.rs](../src/contabilidad/anexos.rs) owns the native annex and Table 07
 catalogs, with imports from CAN and CAO plus annex maintenance.
 [ctanex01.rs](../src/contabilidad/ctanex01.rs) routes the legacy §4.2.1 name
-to the shared CSV annex commands, including typed person and service-provider
-fields.
+to shared CSV annex maintenance and adapts the recovered e-CONCAR batch annex
+sheet into the native annex dataset. Annex validation and persistence stay in
+[anexos.rs](../src/contabilidad/anexos.rs).
 [ctanex06.rs](../src/contabilidad/ctanex06.rs) implements the menu-mapped
 §4.2.2 report's type filter, code/name ordering, spacing, and page-by-type
 selection.
