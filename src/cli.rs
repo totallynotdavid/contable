@@ -4974,6 +4974,7 @@ const CTCUEN04_USAGE: &str =
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
+const CTDOCU11_USAGE: &str = "contable ctdocu11 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
 const CTBALA08_CONSULTA_USAGE: &str = "contable ctbala08 consulta PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] < account-selections.txt";
 const CTBALA08_EXPLORAR_USAGE: &str = "contable ctbala08 explorar PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ROOT_ACCOUNT|- MAX_LEVELS(1-6) [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA08_MOVIMIENTOS_USAGE: &str = "contable ctbala08 movimientos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM MN|US ACCOUNT [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
@@ -5605,6 +5606,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctcuafp1::route(&mut args);
     contabilidad::ctdetra01::route(&mut args);
     contabilidad::ctbala09::route(&mut args);
+    contabilidad::ctdocu11::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -9700,6 +9702,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable balance-comprobacion ocho PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTBALA08_USAGE}");
+        eprintln!("       {CTDOCU11_USAGE}");
         eprintln!("       {CTBALA08_CONSULTA_USAGE}");
         eprintln!("       {CTBALA08_EXPLORAR_USAGE}");
         eprintln!("       {CTBALA08_MOVIMIENTOS_USAGE}");
