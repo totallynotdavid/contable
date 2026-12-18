@@ -2673,10 +2673,31 @@ fn emitir_registro_ventas(
 }
 
 fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_141(args, "ctcpl514")
+}
+
+fn emitir_ctple514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_141(args, "ctple514")
+}
+
+fn emitir_ctple515(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_142(args, "ctple515")
+}
+
+fn emitir_ctcpl514_simplificado(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_142(args, "ctcpl514-simplificado")
+}
+
+fn emitir_ple_141(
+    args: &[std::ffi::OsString],
+    command: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(args.len(), 8 | 9) {
-        return Err("usage: contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]".into());
+        return Err(format!("usage: contable {command} SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]").into());
     }
-    contabilidad::ctcpl514::emitir_con_regimen(
+    contabilidad::ctple514::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -2688,13 +2709,14 @@ fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
-fn emitir_ctcpl514_simplificado(
+fn emitir_ple_142(
     args: &[std::ffi::OsString],
+    command: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(args.len(), 8 | 9) {
-        return Err("usage: contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]".into());
+        return Err(format!("usage: contable {command} SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]").into());
     }
-    contabilidad::ctcpl514::emitir_simplificado_con_regimen(
+    contabilidad::ctple515::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -8925,6 +8947,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ventas_por_cliente(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
         emitir_ctcpl514(&args)
+    } else if args.len() >= 3 && args[1] == "ctple514" {
+        emitir_ctple514(&args)
+    } else if args.len() >= 3 && args[1] == "ctple515" {
+        emitir_ctple515(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514-simplificado" {
         emitir_ctcpl514_simplificado(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
@@ -10329,6 +10355,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       contable reportes historial DIRECTORY");
         eprintln!(
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
+        );
+        eprintln!(
+            "       contable ctple514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
+        );
+        eprintln!(
+            "       contable ctple515 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
             "       contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
