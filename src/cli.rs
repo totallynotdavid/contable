@@ -7000,7 +7000,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         && args[2] == "validar"
         && (args.len() != 16 || args[13] == "--references")
     {
-        contabilidad::ctmovi25::validar(
+        contabilidad::asientos_apertura::validar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7032,7 +7032,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         let cost_centers = args.get(13).and_then(|_| optional_path(&args, 13));
         let annexes = references.and_then(|index| optional_path(&args, index + 1));
         let document_types = references.and_then(|index| optional_path(&args, index + 2));
-        contabilidad::ctmovi25::generar(
+        contabilidad::asientos_apertura::generar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7049,7 +7049,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if args.len() == 26 && args[1] == "asientos-apertura" && args[2] == "generar-registrar" {
-        contabilidad::ctmovi25::generar_y_registrar(
+        contabilidad::asientos_apertura::generar_y_registrar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
