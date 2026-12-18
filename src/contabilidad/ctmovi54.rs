@@ -58,6 +58,14 @@ const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
 
 struct Prepared {
     input: Vec<u8>,
+    issues: Vec<RowIssue>,
+}
+
+struct RowIssue {
+    source_row: usize,
+    subjournal: String,
+    voucher: String,
+    errors: Vec<String>,
 }
 
 pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -76,6 +84,14 @@ pub fn validar(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(input_path, rate_selection, sources.annexes)?;
+    if !prepared.issues.is_empty() {
+        write_validation_issues(&prepared.issues, &mut out)?;
+        return Err(format!(
+            "CTMOVI54 found {} invalid purchase row(s)",
+            prepared.issues.len()
+        )
+        .into());
+    }
     carga_csv::validar_desde_entrada(
         sources,
         numbering,
@@ -95,6 +111,14 @@ pub fn importar(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(input_path, rate_selection, sources.annexes)?;
+    if !prepared.issues.is_empty() {
+        write_validation_issues(&prepared.issues, &mut out)?;
+        return Err(format!(
+            "CTMOVI54 found {} invalid purchase row(s)",
+            prepared.issues.len()
+        )
+        .into());
+    }
     carga_csv::importar_desde_entrada(
         sources,
         numbering,
@@ -128,7 +152,7 @@ fn preparar(
     if rows.is_empty() {
         return Err("CTMOVI54 CSV has no voucher details".into());
     }
-    validate_suppliers(&rows, annexes_path)?;
+    let mut row_errors = validate_suppliers(&rows, annexes_path)?;
 
     let mut writer = Writer::from_writer(Vec::new());
     let mut output_headers = carga_csv::INPUT_HEADERS.to_vec();
@@ -138,49 +162,80 @@ fn preparar(
 
     for (index, row) in rows.iter().enumerate() {
         let row_number = index + 2;
-        let values = map_row(row, row_number, rate_selection)?;
-        writer.write_record(values)?;
+        match map_row(row, row_number, rate_selection) {
+            Ok(values) => writer.write_record(values)?,
+            Err(error) => row_errors[index].push(error.to_string()),
+        }
     }
     writer.flush()?;
+    let issues = rows
+        .iter()
+        .zip(row_errors)
+        .enumerate()
+        .filter_map(|(index, (row, errors))| {
+            (!errors.is_empty()).then(|| RowIssue {
+                source_row: index + 2,
+                subjournal: cell(row, 0).to_owned(),
+                voucher: cell(row, 1).to_owned(),
+                errors,
+            })
+        })
+        .collect();
     Ok(Prepared {
         input: writer.into_inner()?,
+        issues,
     })
+}
+
+fn write_validation_issues(issues: &[RowIssue], out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = Writer::from_writer(out);
+    writer.write_record(["source_row", "subjournal", "voucher", "status", "errors"])?;
+    for issue in issues {
+        writer.write_record([
+            issue.source_row.to_string(),
+            issue.subjournal.clone(),
+            issue.voucher.clone(),
+            "invalid".to_owned(),
+            issue.errors.join("; "),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 fn validate_suppliers(
     rows: &[StringRecord],
     annexes_path: Option<&Path>,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
+    let mut row_errors = vec![Vec::new(); rows.len()];
     let mut suppliers = None;
     for (index, row) in rows.iter().enumerate() {
         let row_number = index + 2;
         let supplier = cell(row, 9);
         let excluded = cell(row, 41);
         if !matches!(excluded, "" | "S") {
-            return Err(format!(
+            row_errors[index].push(format!(
                 "row {row_number}: Excluir del Registro de Compras must be blank or S"
-            )
-            .into());
+            ));
         }
         if cell(row, 40) != "1" && cell(row, 40) != "2" {
-            return Err(
-                format!("row {row_number}: Columna Registro Compras must be 1 or 2").into(),
-            );
+            row_errors[index].push(format!(
+                "row {row_number}: Columna Registro Compras must be 1 or 2"
+            ));
         }
         if excluded == "S" {
             if !supplier.is_empty() {
-                return Err(format!(
+                row_errors[index].push(format!(
                     "row {row_number}: excluded purchase rows must have an empty supplier code"
-                )
-                .into());
+                ));
             }
             continue;
         }
         if supplier.is_empty() {
-            return Err(format!(
+            row_errors[index].push(format!(
                 "row {row_number}: Código de proveedor is required for purchase-register rows"
-            )
-            .into());
+            ));
+            continue;
         }
         let annexes_path = annexes_path.ok_or(
             "supplier codes require the ANNEXES CSV so CTMOVI54 can verify provider type P",
@@ -193,13 +248,12 @@ fn validate_suppliers(
             .as_ref()
             .is_some_and(|suppliers| suppliers.contains_key(supplier))
         {
-            return Err(format!(
+            row_errors[index].push(format!(
                 "row {row_number}: supplier annex {supplier} is missing or is not type P"
-            )
-            .into());
+            ));
         }
     }
-    Ok(())
+    Ok(row_errors)
 }
 
 fn map_row(
