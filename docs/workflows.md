@@ -6259,11 +6259,13 @@ contable ctplan01 modificar accounts.csv journal.csv 101103 "Caja principal" A >
 contable ctplan01 eliminar accounts.csv journal.csv 101103 > accounts-new.csv
 ```
 
-The supplied journal is checked for account references. A referenced account
-cannot be deleted or changed to type `X`. An account with posting settings also
-cannot be changed to type `X`. The commands only check that journal; include
-every journal that can reference the chart in the supplied file. Write the
-output to a different file from the inputs.
+The supplied journal is checked for account references. Rows marked
+`_deleted=true` do not count as references; when the marker column is absent,
+every row is active. A referenced account cannot be deleted or changed to type
+`X`. An account with posting settings also cannot be changed to type `X`. The
+commands only check that journal; include every journal that can reference the
+chart in the supplied file. Write the output to a different file from the
+inputs.
 
 Configure fixed destinations, cost-center requirements, and manual registration
 mode:
