@@ -1190,6 +1190,9 @@ CTMOVI35-prefixed validation strings. [ctmovi49.rs](../src/contabilidad/ctmovi49
 exposes the CSV batch workflow under the form/menu name, while
 [ctmovi35.rs](../src/contabilidad/ctmovi35.rs) remains a compatibility route.
 Both use the shared loader.
+[ctmovi47.rs](../src/contabilidad/ctmovi47.rs) also routes its legacy menu
+name to the shared CSV batch loader. It provides the generic native voucher
+template; the CTMOVI47 Excel workbook fields and mapping remain unrecovered.
 [ctmovi32.rs](../src/contabilidad/ctmovi32.rs) adapts the manual's normalized
 15-field CC and 17-field CD interface CSVs into the voucher batch importer. It
 validates voucher keys and detail sequence, normalizes AAMMDD dates with an

@@ -7255,6 +7255,26 @@ CTMOVI01, CTMOVI03, and `comprobantes` share the same CSV schemas, validations,
 and voucher-state updates. Use `comprobantes` for generic journal commands
 such as totals or batch import.
 
+The SQL menu names CTMOVI47 as a voucher import from Excel. Use its CSV route
+for the same portable batch-import workflow:
+
+```sh
+contable ctmovi47 carga-csv plantilla > voucher-import.csv
+contable ctmovi47 carga-csv validar periods.csv states.csv journal.csv \
+  voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
+  centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+contable ctmovi47 carga-csv importar periods.csv states.csv journal.csv \
+  voucher-import.csv accounts.csv subjournals.csv auto numbering.csv rates.csv \
+  journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv
+```
+
+`ctmovi47` uses the shared native voucher CSV contract and validation. It does
+not read an Excel workbook. The recovered CTMOVI47 workbook schema and its
+column mapping are unavailable, so this route does not claim workbook-format
+parity. The `importar` command writes new journal, state, and numbering files.
+Add `--exercise-year YYYY` to constrain vouchers to one accounting year.
+
 The voucher CSV usually has the same columns, in the same order, as the
 journal. It must contain one voucher. It may contain rows in multiple
 currencies; each currency group must balance independently.
