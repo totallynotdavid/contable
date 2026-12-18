@@ -364,6 +364,13 @@ interactive pagination, and populated-result comparison remain unverified. The
 same CLI also filters CTELIM01's native seven-column audit CSV so deletion
 history produced by the replacement is queryable.
 
+The recovered SQL menu maps CTGYP11 to “Por Linea de Venta.” Its `ctgyp11`
+route reads the supported CTCOST path for a selected line, currency, and
+year-to-month cutoff, then emits monthly debit and credit by account through
+CSV and Typst. The recovered form also has CBA modes and Table 22/24 choices.
+Those calculations, summary modes, SQL persistence, and printed layout remain
+unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific

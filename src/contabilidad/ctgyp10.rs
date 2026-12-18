@@ -37,6 +37,24 @@ fn emitir_movimientos(
     line_code: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    emitir_rango(
+        cost_path,
+        initial_period,
+        final_period,
+        currency,
+        line_code,
+        out,
+    )
+}
+
+pub(crate) fn emitir_rango(
+    cost_path: &Path,
+    initial_period: &str,
+    final_period: &str,
+    currency: &str,
+    line_code: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let periods = period_range(initial_period, final_period)?;
     if !matches!(currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
@@ -152,11 +170,15 @@ fn read_costs(
         account_movement.debit = account_movement
             .debit
             .checked_add(debit_amount)
-            .ok_or_else(|| format!("CTGYP10 debit total overflow at CTCOST row {row_number}"))?;
+            .ok_or_else(|| {
+                format!("line report debit total overflow at CTCOST row {row_number}")
+            })?;
         account_movement.credit = account_movement
             .credit
             .checked_add(credit_amount)
-            .ok_or_else(|| format!("CTGYP10 credit total overflow at CTCOST row {row_number}"))?;
+            .ok_or_else(|| {
+                format!("line report credit total overflow at CTCOST row {row_number}")
+            })?;
     }
     Ok(movements)
 }
@@ -215,11 +237,11 @@ fn write_workpaper(
             total.debit = total
                 .debit
                 .checked_add(movement.debit)
-                .ok_or("CTGYP10 monthly debit total overflow")?;
+                .ok_or("line report monthly debit total overflow")?;
             total.credit = total
                 .credit
                 .checked_add(movement.credit)
-                .ok_or("CTGYP10 monthly credit total overflow")?;
+                .ok_or("line report monthly credit total overflow")?;
             writer.write_record([
                 "detail",
                 "partial",

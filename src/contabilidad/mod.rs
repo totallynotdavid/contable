@@ -163,6 +163,7 @@ pub mod ctgyp07;
 pub mod ctgyp08;
 pub mod ctgyp09;
 pub mod ctgyp10;
+pub mod ctgyp11;
 pub mod ctgyp13;
 pub mod ctgyp15b;
 pub mod ctgyp30;
