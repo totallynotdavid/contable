@@ -14,7 +14,7 @@ use std::{
     io::Write,
     path::Path,
 };
-use time::{Date, format_description::parse_borrowed};
+use time::{Date, OffsetDateTime, format_description::parse_borrowed};
 
 const HEADERS: [&str; 35] = [
     "SubDiario",
@@ -111,11 +111,15 @@ pub fn registrar(
     outputs: Outputs<'_>,
     document_references: Option<(&Path, &Path)>,
     general_tables_output: Option<&Path>,
+    general_tables_audit_output: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
     if general_tables_output.is_some_and(|path| path == Path::new("-")) {
         return Err("general-table output must be a file path, not -".into());
+    }
+    if general_tables_audit_output.is_some_and(|path| path == Path::new("-")) {
+        return Err("general-table audit output must be a file path, not -".into());
     }
     if document_references.is_none() && !prepared.document_references.is_empty() {
         return Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into());
@@ -140,6 +144,12 @@ pub fn registrar(
     if let Some(destination) = general_tables_output {
         additional_outputs.push((destination, prepared.general_tables.as_slice()));
     }
+    let general_tables_audit = general_tables_audit_output
+        .map(|_| general_tables_audit(&prepared.added_general_tables))
+        .transpose()?;
+    if let (Some(destination), Some(data)) = (general_tables_audit_output, &general_tables_audit) {
+        additional_outputs.push((destination, data.as_slice()));
+    }
     carga_csv::importar_desde_entrada_con_salidas(
         sources,
         Numbering::Preserve,
@@ -157,6 +167,17 @@ struct PreparedPurchases {
     vouchers: Vec<(String, String)>,
     document_references: Vec<Reference>,
     general_tables: Vec<u8>,
+    added_general_tables: Vec<AddedGeneralTable>,
+}
+
+struct AddedGeneralTable {
+    table: &'static str,
+    code: &'static str,
+}
+
+struct PurchaseGeneralTables {
+    csv: Vec<u8>,
+    added: Vec<AddedGeneralTable>,
 }
 
 fn preparar_entrada(
@@ -168,7 +189,7 @@ fn preparar_entrada(
     let row_errors = validate_purchases(&purchases);
     let source_tables = TableCatalog::read(general_tables_path)?;
     let general_tables = general_tables_with_purchase_defaults(&source_tables)?;
-    let tables = TableCatalog::read_data(&general_tables)?;
+    let tables = TableCatalog::read_data(&general_tables.csv)?;
     let account_data = fs::read(accounts_path)?;
     let accounts = plan_de_cuentas::load_account_settings(&account_data)?;
     let config = PurchaseConfig::load(&tables, &accounts)?;
@@ -211,7 +232,8 @@ fn preparar_entrada(
         input: prepared.into_inner()?,
         vouchers,
         document_references,
-        general_tables,
+        general_tables: general_tables.csv,
+        added_general_tables: general_tables.added,
     })
 }
 
@@ -591,13 +613,16 @@ impl TableCatalog {
     }
 }
 
-fn general_tables_with_purchase_defaults(tables: &TableCatalog) -> Result<Vec<u8>, Box<dyn Error>> {
+fn general_tables_with_purchase_defaults(
+    tables: &TableCatalog,
+) -> Result<PurchaseGeneralTables, Box<dyn Error>> {
     let defaults = [
         ("COM01", "Cuenta Compras MN"),
         ("COM02", "Cuenta Compras US"),
         ("COM03", "Cuenta contable de costo o gasto"),
     ];
     let mut writer = Writer::from_writer(Vec::new());
+    let mut added = Vec::new();
     writer.write_record(["table", "code", "name"])?;
     for entry in &tables.entries {
         writer.write_record([&entry.table, &entry.code, &entry.description])?;
@@ -614,6 +639,26 @@ fn general_tables_with_purchase_defaults(tables: &TableCatalog) -> Result<Vec<u8
         };
         let description = format!("         {account:<14}{label}");
         writer.write_record(["53", code, description.as_str()])?;
+        added.push(AddedGeneralTable { table: "53", code });
+    }
+    writer.flush()?;
+    Ok(PurchaseGeneralTables {
+        csv: writer.into_inner()?,
+        added,
+    })
+}
+
+fn general_tables_audit(rows: &[AddedGeneralTable]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(["table", "code", "TDATE", "THORA"])?;
+    if !rows.is_empty() {
+        let date_format = parse_borrowed::<3>("[day]/[month]/[year]")?;
+        let time_format = parse_borrowed::<2>("[hour repr:12]:[minute]:")?;
+        let date = OffsetDateTime::now_local()?.date().format(&date_format)?;
+        for row in rows {
+            let time = OffsetDateTime::now_local()?.time().format(&time_format)?;
+            writer.write_record([row.table, row.code, &date, &time])?;
+        }
     }
     writer.flush()?;
     Ok(writer.into_inner()?)
