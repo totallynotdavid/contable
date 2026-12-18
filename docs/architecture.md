@@ -2386,6 +2386,8 @@ name. The adjustment calculation, net rubric formula, exact account selection,
 and legacy layout remain unverified; the
 workflow and CSV contract are in
 [workflows](workflows.md#emit-the-historical-and-adjusted-profit-and-loss-report).
+[ctgyp02.rs](../src/contabilidad/ctgyp02.rs) exposes the recovered SQL menu
+name for that same workpaper and report contract.
 [ctgyp07.rs](../src/contabilidad/ctgyp07.rs) implements the recovered CTGYP07
 menu entry. It validates the selected month range, selects Function or Nature
 account assignments, and emits monthly debit/credit columns. Its

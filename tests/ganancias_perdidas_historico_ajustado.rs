@@ -150,6 +150,27 @@ impl Fixture {
             .output()
             .unwrap()
     }
+
+    fn emit_ctgyp02(
+        &self,
+        table: &str,
+        columns: &str,
+        include_zero: &str,
+        language: &str,
+    ) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .args(["ctgyp02", "historico-ajustado"])
+            .arg(&self.periods)
+            .arg(&self.states)
+            .arg(&self.journal)
+            .arg(&self.accounts)
+            .arg(&self.rates)
+            .arg(&self.formats)
+            .arg(&self.adjustments)
+            .args(["2024-02", "MN", table, columns, include_zero, language])
+            .output()
+            .unwrap()
+    }
 }
 
 impl Drop for Fixture {
@@ -164,6 +185,16 @@ fn assert_success(output: &Output) {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn sql_menu_ctgyp02_reuses_the_historical_adjusted_workpaper() {
+    let fixture = Fixture::new();
+    let expected = fixture.emit("11", "ambos", "S", "es");
+    let alias = fixture.emit_ctgyp02("11", "ambos", "S", "es");
+    assert_success(&expected);
+    assert_success(&alias);
+    assert_eq!(alias.stdout, expected.stdout);
 }
 
 fn compile_report(
