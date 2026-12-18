@@ -3,6 +3,8 @@
 #if source == none { panic("Provide --input data=/path/to/afpnet-period.csv") }
 #if period == none { panic("Provide --input period=YYYYMM") }
 #if period.match(regex("^[0-9]{6}$")) == none { panic("Period must be YYYYMM") }
+#let period-month = int(period.slice(4, 6))
+#if period-month < 1 or period-month > 12 { panic("Period month must be between 01 and 12") }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()

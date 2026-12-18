@@ -2,8 +2,11 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
 
 const BANKS: &str = concat!(
     "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
@@ -39,15 +42,22 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-estados-mantenimiento-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = loop {
+            let path = std::env::temp_dir().join(format!(
+                "contable-estados-mantenimiento-{}-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos(),
+                NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("cannot create temp dir {}: {error}", path.display()),
+            }
+        };
         let fixture = Self {
             banks: dir.join("bank-accounts.csv"),
             types: dir.join("document-types.csv"),
