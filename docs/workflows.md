@@ -7538,14 +7538,17 @@ exist as a type-P annex. Rows marked `S` in `Excluir del Registro de Compras`
 must leave the supplier code blank. Column `Columna Registro Compras` accepts
 1 or 2 and both source choices are retained in detail metadata. For converted
 rows, the selected currency amount is the taxable amount plus the untaxed
-amount; `buy` or `sell` supplies the shared rate selection for F conversion.
+amount. For F conversion, `Tipo Cambio para F` selects the rate per detail row:
+`M` uses the buy rate and `V` uses the sell rate. The final `buy` or `sell`
+argument is a fallback for rows with a blank field, and a populated field must
+agree with it. Pass `-` when rows select different rates or all F rows provide
+their own selection.
 For nonconverted rows, the importer carries the MN and US taxable amounts and
 adds the untaxed amount to the selected currency. The three source amount
-columns remain in metadata. The FAQ does not describe these amount formulas or
-the meaning of `Tipo Cambio para F`; those values and calculations remain
-unverified. The CLI preserves that F field without interpreting it and imports
-all vouchers as pending because the FAQ does not specify finalization behavior.
-The exact SQL import result and legacy Excel output have not been compared.
+columns remain in metadata. The FAQ does not describe the amount formulas or
+conversion calculation. It imports all vouchers as pending because it does not
+specify finalization behavior. The exact SQL import result and legacy Excel
+output have not been compared.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:

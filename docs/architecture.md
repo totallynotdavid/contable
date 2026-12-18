@@ -1214,10 +1214,11 @@ cash-purchase loader with a 42-column CSV template. It maps voucher rows through
 the shared registrar, verifies included supplier codes against type-P annexes,
 and stores purchase-register choices and the three source amount fields as
 detail metadata. Converted rows use the shared rate engine; nonconverted rows
-retain MN and US amounts. The manual does not define amount calculation,
-conversion-rate-source mapping, or import finalization, so those rules remain
-partial. The source's `Tipo Cambio para F` value is preserved without assigning
-it meaning; an explicit `buy` or `sell` selection is required for F conversion.
+retain MN and US amounts. `Tipo Cambio para F` selects the buy rate with `M` or
+the sell rate with `V` for each detail row, following the recovered CTMOVI61
+mass-import validator. A file-level `buy` or `sell` value is a fallback for
+blank fields. The FAQ does not define amount formulas, conversion calculations,
+or import finalization, so those rules remain partial.
 [ctmovi60.rs](../src/contabilidad/ctmovi60.rs) owns voucher-detail document
 reference maintenance. The shared
 [ctdocf.rs](../src/contabilidad/comprobantes/ctdocf.rs) module owns its CSV
