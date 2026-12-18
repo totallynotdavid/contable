@@ -2966,6 +2966,9 @@ split. Format 8.3 rejects older purchase rows with nonzero combined tax amounts.
 It maps DUA/DSI customs-office codes and document numbers without requiring an
 issue year because the format has no issue-year field. Unsupported document
 categories and RER sequence mapping remain partial.
+[ctlib582.rs](../src/contabilidad/ctlib582.rs) exposes the fixed 8.3 purchase
+export under its recovered SQL menu name. The route requires an explicit tax
+regime because its legacy default is not established.
 [ctcpl535.rs](../src/contabilidad/ctcpl535.rs) combines monthly CTREGC22 rows
 with CTCPL530 additions in a sortable CSV and Typst report. It keeps archive
 and addition counts and totals separate. Additions retain their own amount and

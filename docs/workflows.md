@@ -3603,6 +3603,19 @@ rows only when their combined tax amount is nonzero, because the split cannot
 be recovered from that value. The 8.3 field layout is based on [SUNAT RS
 108-2020, Anexo IV, Format 8.3](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
 
+The recovered SQL menu names the simplified PLE 8.3 export `CTLIB582`. Its
+`ctlib582` route fixes the format to 8.3 and accepts an explicit `GENERAL` or
+`RER` regime because the legacy default is not recovered:
+
+```sh
+contable ctlib582 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN GENERAL \
+  20123456789 ./ple
+```
+
+It uses the same partial inputs, restrictions, and 8.3 CSV/Typst review as
+CTCPL534. The SQL selection path and regime default remain unverified.
+
 Review the purchase register with its additional PLE documents using CTCPL535:
 
 ```sh

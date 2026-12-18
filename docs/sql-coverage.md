@@ -442,6 +442,11 @@ shares the partial 42-field generator in `ctcpl533`. CSV archive loading,
 legacy selection details, SQL persistence, and populated comparisons remain
 unverified.
 
+`CTLIB582` maps the SQL menu's simplified PLE 8.3 purchase export to `ctlib582`
+and the existing partial CTCPL534 writer. The route fixes the format to 8.3
+and requires an explicit tax regime; the legacy regime default, SQL selection,
+persistence, and populated comparison remain unverified.
+
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
 draft, and registration workflows. SQL persistence and legacy calculation and
