@@ -2291,6 +2291,8 @@ builds an annual opening balance and monthly CSV workpaper. Its Typst template
 renders the workpaper and accepts the short or extended company name. The
 invocation and CSV behavior are in
 [workflows](workflows.md#emit-the-general-balance-through-each-month-of-the-fiscal-year-up-to-the-selected-month).
+[ctbala16.rs](../src/contabilidad/ctbala16.rs) routes the recovered SQL menu
+name to this shared workflow.
 CTBALA03, CTBALA04, and the general-balance account loaders skip `_deleted=true`
 chart rows before reading format or adjustment settings.
 [ganancias_perdidas.rs](../src/contabilidad/ganancias_perdidas.rs) owns the
