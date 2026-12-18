@@ -5592,6 +5592,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctmant02::route(&mut args);
     contabilidad::ctmovi03::route(&mut args);
     contabilidad::ctmovi05::route(&mut args);
+    contabilidad::ctplab01::route(&mut args);
     contabilidad::ctplan01::route(&mut args);
     contabilidad::ctplan02::route(&mut args);
     contabilidad::ctplan05::route(&mut args);
@@ -10296,6 +10297,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctplex03 listar|agrupar EXTERNAL_ACCOUNTS.csv [COMPANY_ACCOUNTS.csv] START END"
         );
         eprintln!("       {PLAN_CUENTAS_SUNAT_USAGE}");
+        eprintln!("       {}", contabilidad::ctplab01::USAGE);
         eprintln!("       {SUNAT_CPE_USAGE}");
         eprintln!("       {CTPRXM_USAGE}");
         eprintln!("       {}", ctmovi61::USAGE);

@@ -255,6 +255,7 @@ pub mod ctpdb02;
 pub mod ctpdb04;
 pub mod ctpdt01;
 pub mod ctpdt02;
+pub mod ctplab01;
 pub mod ctplan01;
 pub mod ctplan02;
 pub mod ctplan05;
