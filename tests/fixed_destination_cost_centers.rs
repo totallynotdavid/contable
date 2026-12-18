@@ -26,7 +26,7 @@ fn cli(args: &[&str]) -> Output {
 }
 
 #[test]
-fn fixed_destination_rows_follow_destination_cost_center_settings() {
+fn fixed_destination_requires_a_source_center_for_required_destination() {
     let dir = temp_dir();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
@@ -48,7 +48,7 @@ fn fixed_destination_rows_follow_destination_cost_center_settings() {
         &voucher,
         concat!(
             "date,subjournal,voucher,currency,account,side,amount,sequence,cost_center\n",
-            "2024-03-15,01,000001,MN,610101,+,10.00,1,CC01\n",
+            "2024-03-15,01,000001,MN,610101,+,10.00,1,\n",
             "2024-03-15,01,000001,MN,201001,-,10.00,2,\n",
         ),
     )
@@ -58,7 +58,7 @@ fn fixed_destination_rows_follow_destination_cost_center_settings() {
         concat!(
             "code,name,type,requires_cost_center,registration_mode,",
             "debit_destination,credit_destination,balance_level,reference_currency\n",
-            "610101,Source expense,G,true,M,610201,791101,1,MN\n",
+            "610101,Source expense,G,false,M,610201,791101,1,MN\n",
             "610201,Destination requiring center,G,true,M,,,1,MN\n",
             "791101,Destination without center,G,false,M,,,1,MN\n",
             "201001,Offset account,P,false,M,,,1,MN\n",
@@ -141,30 +141,11 @@ fn fixed_destination_rows_follow_destination_cost_center_settings() {
         output_dir.to_str().unwrap(),
         cost_centers.to_str().unwrap(),
     ]);
+    assert!(!consolidated.status.success());
     assert!(
-        consolidated.status.success(),
-        "{}",
         String::from_utf8_lossy(&consolidated.stderr)
+            .contains("fixed destination account 610201 requires a cost center")
     );
-
-    let mut reader = csv::Reader::from_path(output_dir.join("journal.csv")).unwrap();
-    let headers = reader.headers().unwrap().clone();
-    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
-    let rows = reader.records().map(Result::unwrap).collect::<Vec<_>>();
-    assert!(rows.iter().any(|row| {
-        row.get(field("automatic_origin")) == Some("fixed_destination")
-            && row.get(field("account")) == Some("610201")
-            && row.get(field("side")) == Some("+")
-            && row.get(field("amount")) == Some("10.00")
-            && row.get(field("cost_center")) == Some("CC01")
-    }));
-    assert!(rows.iter().any(|row| {
-        row.get(field("automatic_origin")) == Some("fixed_destination")
-            && row.get(field("account")) == Some("791101")
-            && row.get(field("side")) == Some("-")
-            && row.get(field("amount")) == Some("10.00")
-            && row.get(field("cost_center")) == Some("")
-    }));
 
     fs::remove_dir_all(dir).unwrap();
 }
