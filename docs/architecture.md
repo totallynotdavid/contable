@@ -705,6 +705,9 @@ NIIF adjustments because the corresponding legacy rules are not established.
 The review workpaper retains zero-value accounts, while the PDT export omits
 rows without information and skips SUNAT account `89`, matching its import
 instructions and the recovered handler at `decompiled.vb:521877–521959`.
+[ctbals01.rs](../src/contabilidad/ctbals01.rs) exposes the SQL menu's §11.5.3
+balance preview under its legacy name and delegates to the same CSV preview
+workflow. SQL persistence and legacy output-file parity remain unverified.
 [ctbals03.rs](../src/contabilidad/ctbals03.rs) exposes the SQL menu's §11.5.2
 SUNAT account assignment under its legacy module name and delegates to the
 same CSV mapping implementation.

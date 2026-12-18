@@ -7880,6 +7880,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() >= 2 && args[1] == "ctbals01" {
+        contabilidad::ctbals01::run(&args[2..], io::stdout().lock())
     } else if args.len() >= 4 && args[1] == "ctbals02" {
         contabilidad::ctbals02::run(&args[2..], io::stdout().lock())
     } else if args.len() >= 3 && args[1] == "ctbals03" {
@@ -10304,6 +10306,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {PLAN_CUENTAS_SUNAT_DELETE_ASSIGNMENT_USAGE}");
         eprintln!(
             "       contable ctbals03 inicializar | asignar COMPANY_ACCOUNTS SUNAT_ACCOUNTS ASSIGNMENTS COMPANY_CODE SUNAT_CODE | listar COMPANY_ACCOUNTS SUNAT_ACCOUNTS ASSIGNMENTS | eliminar ASSIGNMENTS COMPANY_CODE"
+        );
+        eprintln!(
+            "       {}",
+            contabilidad::ctbals01::USAGE.trim_start_matches("usage: ")
         );
         eprintln!("       {PLAN_CUENTAS_SUNAT_PENDING_USAGE}");
         eprintln!("       {PLAN_CUENTAS_SUNAT_PREVIEW_USAGE}");

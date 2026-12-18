@@ -78,10 +78,22 @@ contable plan-cuentas-sunat previo PERIODS STATES JOURNAL ACCOUNTS RATES \
   > sunat-preview.csv
 ```
 
-Both commands require December to be consolidated and verify finalized vouchers
-through that month. `previo` requires a mapping for every company account used
-in the selected year. It emits every SUNAT account once per currency with
-these columns:
+The SQL menu item CTBALS01 exposes the same preview under its legacy name:
+
+```sh
+contable ctbals01 previo PERIODS STATES JOURNAL ACCOUNTS RATES \
+  SUNAT_ACCOUNTS ASSIGNMENTS YYYY COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- \
+  > sunat-preview.csv
+```
+
+This route emits the shared CSV preview. SQL persistence and the legacy output
+file layout remain unverified.
+
+All three commands require December to be consolidated and verify finalized
+vouchers through that month. `pendientes` lists used company accounts without
+SUNAT mappings. Both preview commands require mappings for every company
+account used in the selected year. They emit every SUNAT account once per
+currency with these columns:
 
 ```csv
 sunat_account,sunat_name,indicator,currency,opening_debit,opening_credit,movement_debit,movement_credit,transfer_debit,transfer_credit,rei_debit,rei_credit,additions,deductions
