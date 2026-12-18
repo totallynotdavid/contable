@@ -157,9 +157,7 @@ fn validate_account_entries(
             return Err(format!("row {}: account {code} requires an area", i + 2).into());
         }
         if !area_code.is_empty() && (area_catalog.is_some() || require_area_catalog) {
-            if matches!(source, EntrySource::Manual | EntrySource::Finalization)
-                && !settings.requires_area
-            {
+            if matches!(source, EntrySource::Manual) && !settings.requires_area {
                 return Err(
                     format!("row {}: account {code} is not configured for areas", i + 2).into(),
                 );

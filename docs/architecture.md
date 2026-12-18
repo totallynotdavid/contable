@@ -98,9 +98,9 @@ codes and balances using integer cents. Account-linked detail requirements are
 validated in [detalle.rs](../src/contabilidad/comprobantes/detalle.rs), while
 account type, cost-center, area, registration-mode, and payment-method rules
 live in [cuentas.rs](../src/contabilidad/comprobantes/cuentas.rs). Generic
-voucher registration and finalization validate nonblank area codes
-against the Table 26 catalog. Journal checks apply the lookup when the catalog
-is provided. The chart
+voucher registration validates nonblank area codes against the Table 26
+catalog. Finalization and journal checks apply the lookup when the catalog is
+provided. The chart
 loader parses account types as code-preserving `TipoCuenta` variants, keeping
 the unresolved `M` code opaque. It stores account status as `EstadoCuenta`,
 registration mode as `ModoRegistroCuenta`, reference currency as an optional

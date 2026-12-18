@@ -64,7 +64,7 @@ pub fn finalizar_con_areas(
         annexes,
         document_types,
         areas,
-        true,
+        false,
         out,
     )
 }

@@ -8105,9 +8105,13 @@ or modify, registration, finalization, journal checks, journal ledger, and
 consolidation commands whenever the journal contains center codes. Append
 `areas.csv` after cost centers, annexes, and document types for journal checks,
 voucher add or modify, registration, finalization, and CSV voucher transfers.
-A nonblank `area` requires `requires_area=true` and a matching Table 26 code;
-accounts with `requires_area=true` must have an area. The catalog is needed only
-when a voucher uses area codes. Accounts with `registration_mode=A` cannot be
+A nonblank `area` on a new voucher entry requires `requires_area=true` and a
+matching Table 26 code; accounts with `requires_area=true` must have an area.
+For existing rows, a supplied catalog checks code membership without rejecting
+rows solely because the account's current area setting is off. Finalization
+checks area membership when a catalog is supplied and preserves existing area
+assignments. New voucher registration and CSV transfer require the catalog
+when a line uses an area code. Accounts with `registration_mode=A` cannot be
 entered manually by add or modify commands. Configured annex, document,
 due-date, second-document-reference, and payment method fields are also
 validated. `payment_method` maps the legacy `DMEDPAG` field and is required for
