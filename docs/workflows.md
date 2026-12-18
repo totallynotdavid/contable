@@ -9338,6 +9338,18 @@ uses `company` by default. Set `use_extended_company=S` with
 name. These values are Typst inputs because the workpaper does not carry
 company settings. Legacy arithmetic and layout parity remain unverified.
 
+The SQL menu names this analysis CTBALA14, “Análisis del Balance General.”
+Its recovered form selects currency, balance format, year and month, and ACM
+inclusion. The `ctbala14` command uses the same CSV workpaper:
+
+```sh
+contable ctbala14 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-03 MN 10 N > balance-general-analysis.csv
+```
+
+The CSV and Typst workflow replaces the form's printer, screen, and spreadsheet
+actions. SQL filters and printed layout remain unverified.
+
 Emit the general balance through each month of the fiscal year up to the
 selected month:
 
