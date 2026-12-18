@@ -7531,6 +7531,12 @@ uses the entered number only as a grouping control and generates the saved
 number; give the commands a numbering CSV input or `-`, and give `importar` a
 new numbering output path.
 
+When CTMOVI54 rejects source rows, `validar` and `importar` write a CSV with
+`source_row`, `subjournal`, `voucher`, `status`, and `errors` for every rejected
+row. The report combines purchase-register checks with the first CTMOVI54
+mapping error found for each row. Shared catalog and voucher checks run after
+all source rows map successfully.
+
 Dates use `DD/MM/YYYY`. The account, subjournal, period, currency, cost-center,
 annex, document, area, and general-table fields pass through the shared voucher
 validator. For rows included in the purchase register, the supplier code must
@@ -7546,9 +7552,10 @@ their own selection.
 For nonconverted rows, the importer carries the MN and US taxable amounts and
 adds the untaxed amount to the selected currency. The three source amount
 columns remain in metadata. The FAQ does not describe the amount formulas or
-conversion calculation. It imports all vouchers as pending because it does not
-specify finalization behavior. The exact SQL import result and legacy Excel
-output have not been compared.
+conversion calculation. Its import summary reports valid, finalized, and
+pending counts, but does not define the finalization rule. The CSV route leaves
+vouchers pending. The exact SQL import result and legacy Excel output have not
+been compared.
 
 Transfer vouchers to another Contable dataset as two CSV files, one with the
 selected journal details and one with their status and voucher metadata:
