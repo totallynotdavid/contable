@@ -1797,7 +1797,10 @@ detail-screen parity remains unimplemented. [ctfasb03.rs](../src/contabilidad/ct
 filters candidates by account range and prepares the account-and-annex report
 for [ctfasb03.typ](../reports/ctfasb03.typ), including subtotals and spacing
 selection. The legacy output layout and totals have not been compared with a
-populated Concar result.
+populated Concar result. [ctfasb05.rs](../src/contabilidad/ctfasb05.rs)
+emits the selected candidate's detailed CSV fields and derives its monthly
+voucher number from the manual's currency mapping. The source candidate does
+not retain the legacy glosa, so that field remains blank.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla

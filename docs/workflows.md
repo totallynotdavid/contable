@@ -11553,8 +11553,21 @@ Rows are numbered from 1 in the source candidate CSV. Use the same unchanged
 source file when consulting or deleting a row. Deletion does not change a
 registered voucher; use the regular voucher lifecycle for that. The compact
 grid follows the recovered account, document, balance, adjusted-balance, and
-difference fields. The full legacy detail screen and persistence between
-calculation and report remain unverified.
+difference fields.
+
+Export the selected row's detailed FASB52 fields with CTFASB05. The command
+derives the monthly voucher number from the manual mapping. The original
+calculation candidate does not preserve the legacy glosa, so that output field
+is blank and parity stays partial:
+
+```sh
+contable ctfasb05 consultar fasb52-candidates.csv 1 2024-03 \
+  > fasb52-candidate-detail.csv
+```
+
+The candidate detail export and CTFASB03 report cover the captured CSV data.
+Legacy detail fields that the calculation candidate does not retain remain
+unimplemented.
 
 Prepare and render the account-range report through CTFASB03. The account
 endpoints must exist in the candidate file. Replace the endpoint names below
