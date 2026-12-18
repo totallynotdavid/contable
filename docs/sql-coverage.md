@@ -11,6 +11,12 @@ lookup and maintenance against the active chart. Category-specific account
 validation, user authentication, the CAJ02 relationship, and adjustment
 calculation remain unverified.
 
+The SQL menu lists CTMOVI47 as voucher loading from Excel. The `ctmovi47`
+route exposes the shared CSV batch template and validation workflow, so the
+replacement path has no Office runtime dependency. The CTMOVI47 workbook schema
+and field mapping were not recovered; workbook-format parity remains
+unverified.
+
 The SQL menu maps `CTANAC01` to the §8.4.6 document statement. The legacy
 module route reuses the native `estado-cuenta documento` selection and its
 CSV/Typst report; the date-field and printed-layout parity limits remain open.
