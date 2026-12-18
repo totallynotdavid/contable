@@ -5,6 +5,15 @@ This list is not a complete inventory of the SQL application. It measures only
 the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
+The SQL menu maps CTMOVI37 to `Transfiere Comprobantes`. Recovered SQL form
+metadata shows month or inclusive subjournal/voucher-range selection and a
+destination unit and directory. Its CSV route exports selected vouchers and
+validates finalized hashes and currency balances; destination loading is a
+separate CSV import. The same CTMOVI37 identifier in the CTMENUW decompile
+names a voucher-detail form and does not verify this SQL workflow. Direct
+destination writes, SQL persistence, and populated legacy comparison remain
+unverified.
+
 The SQL menu maps CTAJU01 to ACM adjustment-account maintenance. The `ctaju01`
 route imports CAJ01 rows, keeps the B/N/F account pairs in CSV, and supports
 lookup and maintenance against the active chart. Category-specific account

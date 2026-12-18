@@ -25,6 +25,9 @@ accounting workflows. Those workflows use the shared voucher registrar in
 [comprobantes_import.rs](../src/cli/comprobantes_import.rs) parses the shared
 voucher CSV import, CTMOVI32 and CTMOVI54 imports, and CSV voucher transfers.
 Those adapters pass their inputs to the corresponding accounting workflows.
+[ctmovi37.rs](../src/contabilidad/ctmovi37.rs) exposes the recovered
+CTMOVI37 transfer menu name and routes its CSV export to the shared voucher
+transfer workflow.
 
 The [ctmovi_postings.rs](../src/cli/ctmovi_postings.rs) adapter parses the
 legacy-named purchase and sales voucher generators for CTMOVI07, CTMOVI09,

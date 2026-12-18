@@ -7607,6 +7607,24 @@ new and distinct from each other and the inputs. This CSV pair replaces the
 legacy header/detail DBF transfer files; exact legacy selection/layout parity
 remains open.
 
+The SQL menu's recovered form metadata names this workflow CTMOVI37. Its month
+mode uses the same selection as `comprobantes transferir-csv mes`, and its
+subjournal mode uses the same inclusive voucher range as `comprobantes
+transferir-csv subdiario`:
+
+```sh
+contable ctmovi37 transferir-csv mes states.csv journal.csv 2024-05 \
+  journal-transfer.csv states-transfer.csv
+contable ctmovi37 transferir-csv subdiario states.csv journal.csv \
+  2024 01 000100 000150 journal-transfer.csv states-transfer.csv
+```
+
+The form metadata exposes destination-unit and directory controls, but this
+route only writes the selected source vouchers as a CSV pair. Load that pair
+into the destination dataset with `comprobantes cargar-transferencia`; direct
+destination-unit lookup, automatic destination writes, and comparison with a
+populated legacy transfer remain unverified.
+
 For the recovered CTUTIL07 account-conversion workflow, prepare the selected
 month using the source chart's `PCTAEXT` fields:
 
