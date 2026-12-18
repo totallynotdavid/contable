@@ -815,6 +815,9 @@ pub(crate) fn fixed_destination_rows(
     account_data: &[u8],
 ) -> Result<Vec<csv::StringRecord>, Box<dyn Error>> {
     let accounts = plan_de_cuentas::load_account_settings(account_data)?;
+    for (account, settings) in &accounts {
+        settings.validate_fixed_destination_mode(account)?;
+    }
     let account_column = column(headers, "account")?;
     let side_column = column(headers, "side")?;
     let currency_column = column(headers, "currency")?;
@@ -878,7 +881,6 @@ pub(crate) fn fixed_destination_rows(
         if debit_destination.is_empty() && credit_destination.is_empty() {
             continue;
         }
-        settings.validate_fixed_destination_mode(account_code)?;
         if debit_destination.is_empty() || credit_destination.is_empty() {
             return Err(
                 format!("account {account_code} must configure both fixed destinations").into(),
