@@ -1787,8 +1787,12 @@ the CTCUEP05 identifier for the same FASB 52 title.
 The [ctfasb01.rs](../src/contabilidad/ctfasb01.rs) adapter exposes candidate
 calculation. The [ctfasb04.rs](../src/contabilidad/ctfasb04.rs) adapter exposes
 draft and registered voucher generation under the recovered SQL module name.
-Both use the shared FASB52 workflow; CTFASB02 consultation and CTFASB03 print
-parity are not implemented.
+The [ctfasb02.rs](../src/contabilidad/ctfasb02.rs) adapter lists, consults, and
+removes rows from the generated FASB52 candidate CSV. Its compact listing maps
+the recovered account, document, currency-balance, adjusted-balance, and
+difference columns. Removing a candidate leaves registered vouchers intact.
+The recovered detail screen uses fields beyond the candidate CSV, so exact
+detail-screen parity and CTFASB03 print behavior remain unimplemented.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla

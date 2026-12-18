@@ -11538,6 +11538,24 @@ contable asientos-fasb52 generar-registrar \
 The SQL menu's `CTFASB04` name accepts the same `generar-registrar` and
 `generar-asiento` arguments.
 
+Consult or remove a calculated FASB52 adjustment candidate with CTFASB02. List
+the compact grid, inspect one candidate's complete CSV record, or write a new
+candidate file without a selected row:
+
+```sh
+contable ctfasb02 listar fasb52-candidates.csv > fasb52-grid.csv
+contable ctfasb02 consultar fasb52-candidates.csv 1 > fasb52-candidate.csv
+contable ctfasb02 eliminar fasb52-candidates.csv 1 \
+  > fasb52-candidates.next.csv
+```
+
+Rows are numbered from 1 in the source candidate CSV. Use the same unchanged
+source file when consulting or deleting a row. Deletion does not change a
+registered voucher; use the regular voucher lifecycle for that. The compact
+grid follows the recovered account, document, balance, adjusted-balance, and
+difference fields. The full legacy detail screen and SQL persistence remain
+unverified.
+
 The command reports the registered subjournal and voucher for each currency.
 It writes the new journal and state files only after every generated voucher
 passes registration. Reference files are needed when configured balance levels

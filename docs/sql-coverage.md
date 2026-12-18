@@ -421,7 +421,10 @@ remain unverified; supported fields and export limits are documented in the
 [sales-book workflow](workflows.md#generate-ple-141-and-142-sales-files).
 
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
-to automatic voucher generation. Their routes use the existing CSV candidate,
-draft, and registration workflows. SQL persistence, legacy calculation and
-posting parity, and the separate CTFASB02 consultation and CTFASB03 print
-workflows remain unverified.
+to automatic voucher generation. CTFASB02 lists and consults calculated
+candidates, then removes a selected candidate from a replacement CSV. The
+recovered form deletes its selected calculation row; it does not delete the
+registered voucher. The compact listing maps the recovered grid's account,
+document, currency balances, adjusted balance, and difference. SQL persistence,
+the full detail screen, populated-result comparison, legacy calculation and
+posting parity, and CTFASB03 print behavior remain unverified.
