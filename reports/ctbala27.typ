@@ -8,6 +8,10 @@
 #if previous-month == none or previous-month.match(regex("^[0-9]{4}-(0[1-9]|1[0-2])$")) == none {
   panic("Invalid previous month; expected YYYY-MM")
 }
+#let third-month = sys.inputs.at("third_month", default: "")
+#if third-month != "" and third-month.match(regex("^[0-9]{4}-(0[1-9]|1[0-2])$")) == none {
+  panic("Invalid third month; expected YYYY-MM")
+}
 #let currency = sys.inputs.at("currency", default: none)
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
 #let format-table = sys.inputs.at("table", default: none)
@@ -33,6 +37,8 @@
 #let current-credit = index("current_credit_balance")
 #let previous-debit = index("previous_debit_balance")
 #let previous-credit = index("previous_credit_balance")
+#let third-debit = if third-month == "" { none } else { index("third_debit_balance") }
+#let third-credit = if third-month == "" { none } else { index("third_credit_balance") }
 #let account-pattern = regex("^[0-9]{1,8}$")
 #let amount-pattern = regex("^[0-9]+[.][0-9]{2}$")
 #let entries = rows.slice(1).map(row => {
@@ -49,10 +55,43 @@
   for amount in (row.at(current-debit), row.at(current-credit), row.at(previous-debit), row.at(previous-credit)) {
     if amount != "" and amount.match(amount-pattern) == none { panic("Invalid balance amount " + amount) }
   }
+  if third-month != "" {
+    for amount in (row.at(third-debit), row.at(third-credit)) {
+      if amount != "" and amount.match(amount-pattern) == none { panic("Invalid balance amount " + amount) }
+    }
+  }
   row
 })
 #let display(value) = if value == "" { "–" } else { value }
 #let format-label = if format-table == "10" { "estándar" } else { "alternativo" }
+#let columns = [0.75in, 1.2fr, 0.65in, 1.4fr, 0.35in, 0.85in, 0.85in, 0.85in, 0.85in]
+#let alignments = [left, left, left, left, center, right, right, right, right]
+#let headers = [
+  [*Rubro*], [*Descripción del rubro*], [*Cuenta*], [*Descripción de la cuenta*], [*Tipo*],
+  [*Debe #current-month*], [*Haber #current-month*],
+  [*Debe #previous-month*], [*Haber #previous-month*],
+]
+#if third-month != "" {
+  columns.push(0.85in)
+  columns.push(0.85in)
+  alignments.push(right)
+  alignments.push(right)
+  headers.push([*Debe #third-month*])
+  headers.push([*Haber #third-month*])
+}
+#let cells(row) = {
+  let output = [
+    row.at(format-code), display(row.at(format-name)), row.at(account),
+    row.at(account-name), row.at(account-type),
+    display(row.at(current-debit)), display(row.at(current-credit)),
+    display(row.at(previous-debit)), display(row.at(previous-credit)),
+  ]
+  if third-month != "" {
+    output.push(display(row.at(third-debit)))
+    output.push(display(row.at(third-credit)))
+  }
+  output
+}
 #set document(title: "General anual comparativo")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 0.8cm, y: 1cm))
 #set text(size: 8pt)
@@ -63,36 +102,21 @@
 #align(center)[Tabla #format-table (#format-label) · Moneda: #currency]
 #v(8pt)
 #text(size: 7pt, fill: gray)[
-  Paridad parcial: este reporte compara dos períodos sin porcentajes. Los modos
-  de tres períodos, base cien y valores absolutos/relativos no están
-  implementados. La selección heredada de cuentas, los rubros, las fórmulas,
-  los signos y el diseño impreso siguen sin verificar.
+  Paridad parcial: comparación de dos o tres períodos sin porcentajes. Los
+  modos base cien y valores absolutos/relativos no están implementados. La
+  selección heredada de cuentas, los rubros, las fórmulas, los signos y el
+  diseño impreso siguen sin verificar.
 ]
 #v(6pt)
 #if entries.len() == 0 {
   align(center)[No hay cuentas analíticas asignadas al formato seleccionado.]
 } else {
   table(
-    columns: (0.75in, 1.2fr, 0.65in, 1.4fr, 0.35in, 0.85in, 0.85in, 0.85in, 0.85in),
-    align: (left, left, left, left, center, right, right, right, right),
+    columns: columns,
+    align: alignments,
     stroke: none,
     inset: (x: 3pt, y: 3pt),
-    table.header(
-      repeat: true,
-      [*Rubro*], [*Descripción del rubro*], [*Cuenta*], [*Descripción de la cuenta*], [*Tipo*],
-      [*Debe #current-month*], [*Haber #current-month*],
-      [*Debe #previous-month*], [*Haber #previous-month*],
-    ),
-    ..entries.map(row => (
-      row.at(format-code),
-      display(row.at(format-name)),
-      row.at(account),
-      row.at(account-name),
-      row.at(account-type),
-      display(row.at(current-debit)),
-      display(row.at(current-credit)),
-      display(row.at(previous-debit)),
-      display(row.at(previous-credit)),
-    )).flatten(),
+    table.header(repeat: true, ..headers),
+    ..entries.map(cells).flatten(),
   )
 }

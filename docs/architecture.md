@@ -2303,12 +2303,12 @@ invocation and CSV behavior are in
 name to this shared workflow.
 [ctbala40.rs](../src/contabilidad/ctbala40.rs) maps the annual analysis form
 to the same workpaper; its system date option remains unrepresented.
-[ctbala27.rs](../src/contabilidad/ctbala27.rs) compares the analytical balance
-for two selected periods, keeping debit and credit balances separate. It
-currently supports the form's no-percentage mode only. Its
-[Typst report](../reports/ctbala27.typ) marks parity partial; three-period and
-percentage modes, legacy account selection, rubrics, formulas, signs, and print
-layout remain unverified.
+[ctbala27.rs](../src/contabilidad/ctbala27.rs) compares analytical balances
+for two or three selected periods, keeping debit and credit balances separate.
+It supports the form's no-percentage mode only. Its
+[Typst report](../reports/ctbala27.typ) marks parity partial; base-100 and
+absolute/relative percentage modes, legacy account selection, rubrics, formulas,
+signs, and print layout remain unverified.
 CTBALA03, CTBALA04, and the general-balance account loaders skip `_deleted=true`
 chart rows before reading format or adjustment settings.
 [ganancias_perdidas.rs](../src/contabilidad/ganancias_perdidas.rs) owns the

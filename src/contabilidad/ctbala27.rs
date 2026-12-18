@@ -3,11 +3,12 @@ use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
 use super::balance_general_analitico;
 use crate::vouchers::column;
 
-pub const USAGE: &str = "contable ctbala27 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS CURRENT_MONTH PREVIOUS_MONTH MN|US 10|20 none [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+pub const USAGE: &str = "contable ctbala27 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS CURRENT_MONTH PREVIOUS_MONTH MN|US 10|20 none [COST_CENTERS|-] [--third-period YYYY-MM] [--references ANNEXES DOCUMENT_TYPES]";
 
 pub struct Selection<'a> {
     pub current_month: &'a str,
     pub previous_month: &'a str,
+    pub third_month: Option<&'a str>,
     pub currency: &'a str,
     pub format_table: &'a str,
     pub percentage_mode: &'a str,
@@ -29,6 +30,14 @@ struct ComparativeBalance {
     kind: String,
     current: Option<(String, String)>,
     previous: Option<(String, String)>,
+    third: Option<(String, String)>,
+}
+
+#[derive(Clone, Copy)]
+enum PeriodSlot {
+    Current,
+    Previous,
+    Third,
 }
 
 pub fn emitir(
@@ -46,6 +55,9 @@ pub fn emitir(
 ) -> Result<(), Box<dyn Error>> {
     super::periodos::MesContable::parse(selection.current_month)?;
     super::periodos::MesContable::parse(selection.previous_month)?;
+    if let Some(third_month) = selection.third_month {
+        super::periodos::MesContable::parse(third_month)?;
+    }
     if !matches!(selection.currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
@@ -84,11 +96,27 @@ pub fn emitir(
     )?;
 
     let mut rows = BTreeMap::<(String, String), ComparativeBalance>::new();
-    merge_period(&mut rows, current, true)?;
-    merge_period(&mut rows, previous, false)?;
+    merge_period(&mut rows, current, PeriodSlot::Current)?;
+    merge_period(&mut rows, previous, PeriodSlot::Previous)?;
+    if let Some(third_month) = selection.third_month {
+        let third = balances_for_period(
+            periods,
+            states,
+            journal,
+            accounts,
+            rates,
+            formats,
+            third_month,
+            &selection,
+            cost_centers,
+            annexes,
+            document_types,
+        )?;
+        merge_period(&mut rows, third, PeriodSlot::Third)?;
+    }
 
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record([
+    let mut headers = vec![
         "parity",
         "format_table",
         "format_code",
@@ -101,7 +129,11 @@ pub fn emitir(
         "current_credit_balance",
         "previous_debit_balance",
         "previous_credit_balance",
-    ])?;
+    ];
+    if selection.third_month.is_some() {
+        headers.extend(["third_debit_balance", "third_credit_balance"]);
+    }
+    writer.write_record(headers)?;
     for ((format_code, account), row) in rows {
         let (current_debit, current_credit) =
             row.current.as_ref().map_or(("", ""), |(debit, credit)| {
@@ -111,20 +143,28 @@ pub fn emitir(
             row.previous.as_ref().map_or(("", ""), |(debit, credit)| {
                 (debit.as_str(), credit.as_str())
             });
-        writer.write_record([
-            "partial",
-            selection.format_table,
-            &format_code,
-            &row.format_name,
-            &account,
-            &row.account_name,
-            &row.kind,
-            selection.currency,
-            current_debit,
-            current_credit,
-            previous_debit,
-            previous_credit,
-        ])?;
+        let mut record = vec![
+            "partial".to_owned(),
+            selection.format_table.to_owned(),
+            format_code,
+            row.format_name,
+            account,
+            row.account_name,
+            row.kind,
+            selection.currency.to_owned(),
+            current_debit.to_owned(),
+            current_credit.to_owned(),
+            previous_debit.to_owned(),
+            previous_credit.to_owned(),
+        ];
+        if selection.third_month.is_some() {
+            let (third_debit, third_credit) =
+                row.third.as_ref().map_or(("", ""), |(debit, credit)| {
+                    (debit.as_str(), credit.as_str())
+                });
+            record.extend([third_debit.to_owned(), third_credit.to_owned()]);
+        }
+        writer.write_record(record)?;
     }
     writer.flush()?;
     Ok(())
@@ -198,7 +238,7 @@ fn balances_for_period(
 fn merge_period(
     rows: &mut BTreeMap<(String, String), ComparativeBalance>,
     balances: BTreeMap<(String, String), Balance>,
-    is_current: bool,
+    slot: PeriodSlot,
 ) -> Result<(), Box<dyn Error>> {
     for (key, balance) in balances {
         let format_code = key.0.clone();
@@ -216,10 +256,10 @@ fn merge_period(
         row.account_name.clone_from(&balance.account_name);
         row.kind.clone_from(&balance.kind);
         let amounts = (balance.debit, balance.credit);
-        if is_current {
-            row.current = Some(amounts);
-        } else {
-            row.previous = Some(amounts);
+        match slot {
+            PeriodSlot::Current => row.current = Some(amounts),
+            PeriodSlot::Previous => row.previous = Some(amounts),
+            PeriodSlot::Third => row.third = Some(amounts),
         }
     }
     Ok(())

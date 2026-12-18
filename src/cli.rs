@@ -249,20 +249,58 @@ fn emitir_ctbala10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala27(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let references = args.iter().position(|argument| argument == "--references");
-    if references.is_some_and(|index| !matches!(index, 13 | 14)) {
-        return Err("--references must follow the optional cost-center CSV".into());
+    let mut cursor = 13;
+    let mut cost_center_index = None;
+    let mut third_month_index = None;
+    let mut references_index = None;
+    while cursor < args.len() {
+        match args[cursor].to_str() {
+            Some("--third-period") => {
+                if third_month_index.is_some() {
+                    return Err("--third-period may be supplied only once".into());
+                }
+                if cursor + 1 >= args.len() {
+                    return Err("--third-period needs a YYYY-MM value".into());
+                }
+                if args[cursor + 1]
+                    .to_str()
+                    .is_some_and(|value| value.starts_with("--"))
+                {
+                    return Err("--third-period needs a YYYY-MM value".into());
+                }
+                third_month_index = Some(cursor + 1);
+                cursor += 2;
+            }
+            Some("--references") => {
+                if references_index.is_some() {
+                    return Err("--references may be supplied only once".into());
+                }
+                if cursor + 2 >= args.len() {
+                    return Err("--references needs annex and document type CSV paths".into());
+                }
+                if args[cursor + 1..=cursor + 2]
+                    .iter()
+                    .any(|value| value.to_str().is_some_and(|path| path.starts_with("--")))
+                {
+                    return Err("--references needs annex and document type CSV paths".into());
+                }
+                references_index = Some(cursor);
+                cursor += 3;
+            }
+            Some(value) if value.starts_with("--") => {
+                return Err(format!("unknown CTBALA27 option {value}").into());
+            }
+            _ if cost_center_index.is_none() => {
+                cost_center_index = Some(cursor);
+                cursor += 1;
+            }
+            _ => return Err("unexpected CTBALA27 argument".into()),
+        }
     }
-    if references.is_some_and(|index| args.len() != index + 3) {
-        return Err("--references needs annex and document type CSV paths".into());
-    }
-    let cost_centers = if references == Some(13) {
-        None
-    } else {
-        optional_path(args, 13)
-    };
-    let annexes = references.and_then(|index| optional_path(args, index + 1));
-    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    let cost_centers = cost_center_index.and_then(|index| optional_path(args, index));
+    let annexes = references_index.and_then(|index| optional_path(args, index + 1));
+    let document_types = references_index.and_then(|index| optional_path(args, index + 2));
+    let third_month = third_month_index.map(|index| args[index].to_string_lossy());
     contabilidad::ctbala27::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -273,6 +311,7 @@ fn emitir_ctbala27(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         contabilidad::ctbala27::Selection {
             current_month: &args[8].to_string_lossy(),
             previous_month: &args[9].to_string_lossy(),
+            third_month: third_month.as_deref(),
             currency: &args[10].to_string_lossy(),
             format_table: &args[11].to_string_lossy(),
             percentage_mode: &args[12].to_string_lossy(),
@@ -8527,7 +8566,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctvari06(&args)
     } else if matches!(args.len(), 18 | 19 | 21 | 22) && args[1] == "ctbala03" {
         emitir_ctbala03(&args)
-    } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctbala27" {
+    } else if (13..=19).contains(&args.len()) && args[1] == "ctbala27" {
         emitir_ctbala27(&args)
     } else if args.len() == 14 && args[1] == "ctbala04" {
         emitir_ctbala04(&args)
