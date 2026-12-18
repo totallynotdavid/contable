@@ -2247,39 +2247,6 @@ fn emitir_ctple12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
-fn emitir_ctple531(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    match args[2].to_string_lossy().as_ref() {
-        "crear" if args.len() == 3 => contabilidad::ctple531::crear(io::stdout().lock()),
-        "listar" if matches!(args.len(), 4 | 5) => {
-            let report_month = args.get(4).map(|value| value.to_string_lossy());
-            contabilidad::ctple531::listar(
-                Path::new(&args[3]),
-                report_month.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        "agregar" if args.len() == 11 => contabilidad::ctple531::agregar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            &args[9].to_string_lossy(),
-            &args[10].to_string_lossy(),
-            io::stdout().lock(),
-        ),
-        "eliminar" if args.len() == 7 => contabilidad::ctple531::eliminar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            io::stdout().lock(),
-        ),
-        _ => Err("usage: contable ctple531 crear|listar|agregar|eliminar ...".into()),
-    }
-}
-
 fn emitir_ctcpl510(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy();
     match args[2].to_string_lossy().as_ref() {
@@ -9072,7 +9039,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args.len() == 15 && args[1] == "ctcpl557" {
         emitir_ctcpl557(&args)
     } else if args.len() >= 3 && args[1] == "ctple531" {
-        emitir_ctple531(&args)
+        ple_additional::emitir_ctple531(&args)
+    } else if args.len() >= 3 && args[1] == "ctplm531" {
+        ple_additional::emitir_ctplm531(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl510" {
         emitir_ctcpl510(&args)
     } else if args.len() >= 3 && args[1] == "ctplec01" {
@@ -10473,13 +10442,13 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
-        eprintln!("       contable ctple531 crear > OMISSIONS.csv");
-        eprintln!("       contable ctple531 listar OMISSIONS.csv [REPORT_MONTH]");
+        eprintln!("       contable ctple531|ctplm531 crear > OMISSIONS.csv");
+        eprintln!("       contable ctple531|ctplm531 listar OMISSIONS.csv [REPORT_MONTH]");
         eprintln!(
-            "       contable ctple531 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
+            "       contable ctple531|ctplm531 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
         );
         eprintln!(
-            "       contable ctple531 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
+            "       contable ctple531|ctplm531 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
         );
         eprintln!("       contable ctcpl510 crear > SALES_ADDITIONALS.csv");
         eprintln!("       contable ctcpl510 listar SALES_ADDITIONALS.csv [DECLARATION_PERIOD]");
