@@ -364,6 +364,12 @@ interactive pagination, and populated-result comparison remain unverified. The
 same CLI also filters CTELIM01's native seven-column audit CSV so deletion
 history produced by the replacement is queryable.
 
+The recovered SQL menu maps CTGYP02, “Historico/Ajustado,” to the existing
+historical and adjusted profit-and-loss workpaper. The `ctgyp02` route with
+the `historico-ajustado` subcommand uses the same CSV and Typst contract. Its
+adjustment calculation, net rubric formula, exact account selection, SQL
+persistence, and legacy layout remain unverified.
+
 The recovered SQL menu maps CTGYP11 to “Por Linea de Venta.” Its `ctgyp11`
 route reads the supported CTCOST path for a selected line, currency, and
 year-to-month cutoff, then emits monthly debit and credit by account through

@@ -9627,6 +9627,9 @@ typst compile --root / \
   /tmp/ganancias-perdidas-ajustado.pdf
 ```
 
+The SQL menu entry uses `ctgyp02 historico-ajustado` with the same argument
+sequence and this report template.
+
 The adjustment CSV has `month,currency,account,side,amount` columns. Use a
 nonnegative amount and side `D`, `H`, `+`, or `-`. The command accepts tables
 `11`, `13`, `21`, and `23`; choose `mes`, `acumulado`, or `ambos`, `S` or `N`
