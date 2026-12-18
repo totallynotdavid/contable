@@ -9600,6 +9600,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         contabilidad::ctmedi01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctcuen05") {
         contabilidad::ctcuen05::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctfasb02") {
+        contabilidad::ctfasb02::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctregu10") {
         contabilidad::ctregu10::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri01") {
@@ -9900,6 +9902,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable ctfasb01 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {}", contabilidad::ctfasb02::USAGE);
         eprintln!(
             "       contable ctfasb04 generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES] | generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM JOURNAL_OUT STATES_OUT [--references ANNEXES DOCUMENT_TYPES]"
         );
