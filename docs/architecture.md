@@ -58,6 +58,11 @@ generated files remain in
 registration, modification, finalization, reopening, deletion, and lookup
 commands. The voucher lifecycle and ledger rules remain in
 [contabilidad/comprobantes.rs](../src/contabilidad/comprobantes.rs).
+The recovered CTELIM01 batch workflow has a dedicated adapter in
+[ctelim01.rs](../src/cli/ctelim01.rs) and CSV selection, deletion, and audit
+logic in [contabilidad/ctelim01.rs](../src/contabilidad/ctelim01.rs). It reuses
+the shared voucher deletion checks; legacy authentication and audit formatting
+remain unverified.
 
 [tipo_cambio.rs](../src/cli/tipo_cambio.rs) parses exchange-rate catalog,
 resolution, and voucher-conversion commands. The accounting rules remain in

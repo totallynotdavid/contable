@@ -8383,6 +8383,28 @@ The `ctmovi05` route has the same copy-to-new-files behavior. It does not show
 an interactive confirmation prompt; legacy prompt and screen parity remain
 unverified.
 
+Use CTELIM01 to preview a month of vouchers by status and optionally narrow the
+list by subjournal and voucher. Save the selected rows, then delete that exact
+selection:
+
+```sh
+contable ctelim01 previsualizar states.csv journal.csv 2025 01 todos - - \
+  > deletion-selection.csv
+contable ctelim01 eliminar periods.csv states.csv journal.csv \
+  deletion-selection.csv deletion-log.csv operator 2025-01-31 \
+  journal-new.csv states-new.csv deletion-log-new.csv
+```
+
+The selection CSV contains `date,subjournal,voucher,status,journal_hash`. Keep
+the hash column when editing the selection. The delete command rejects a
+selection if a selected voucher or its journal details changed after preview,
+verifies each month is open, and checks finalized vouchers against their stored
+hash and currency balances. It writes the remaining journal and status rows
+plus an appended deletion log to new files; the inputs stay unchanged. Pass
+`-` instead of `deletion-log.csv` to start a new log. The actor value is audit
+attribution, not authentication. Legacy password checks, audit format, and
+confirmation screen parity remain unverified.
+
 ## List voucher status and details
 
 List voucher status for one month or a full year, or search by exact subjournal
