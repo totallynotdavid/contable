@@ -200,6 +200,7 @@ pub mod ctlist10;
 pub mod ctlist11;
 pub mod ctlist12;
 pub mod ctlist14;
+pub mod ctlogc01;
 pub mod ctmanb01;
 pub mod ctmanb04;
 pub mod ctmant02;

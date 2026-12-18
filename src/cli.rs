@@ -8,6 +8,7 @@ mod ctcost;
 mod ctelim01;
 mod ctfoes;
 mod ctlibr;
+mod ctlogc01;
 mod ctmovi02;
 mod ctmovi25;
 mod ctmovi40;
@@ -5757,6 +5758,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         result
     } else if let Some(result) = ctelim01::ejecutar(&args) {
         result
+    } else if let Some(result) = ctlogc01::ejecutar(&args) {
+        result
     } else if args.len() == 12 && args[1] == "ctmovi03" && args[2] == "consulta-sql" {
         let year = args[7].to_string_lossy();
         let month = args[8].to_string_lossy();
@@ -9594,6 +9597,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTCHEQ09_USAGE}");
         eprintln!("       {CTCHEQ10_USAGE}");
         eprintln!("       {}", ctelim01::USAGE.trim_start_matches("usage: "));
+        eprintln!("       {}", ctlogc01::USAGE.trim_start_matches("usage: "));
         eprintln!("       {CTCHEQ04_USAGE}");
         eprintln!("       {CTCHEQ05_USAGE}");
         eprintln!("       {CTCHEQ06_USAGE}");
