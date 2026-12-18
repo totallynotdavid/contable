@@ -9,7 +9,7 @@ use std::{
 };
 
 const SELECTION_HEADERS: [&str; 5] = ["date", "subjournal", "voucher", "status", "journal_hash"];
-const LOG_HEADERS: [&str; 7] = [
+pub(super) const AUDIT_LOG_HEADERS: [&str; 7] = [
     "deleted_on",
     "deleted_by",
     "date",
@@ -233,12 +233,12 @@ fn append_deletion_log(
         let data = fs::read(path)?;
         let mut reader = csv::Reader::from_reader(data.as_slice());
         let headers = reader.headers()?.clone();
-        if headers.iter().ne(LOG_HEADERS) {
+        if headers.iter().ne(AUDIT_LOG_HEADERS) {
             return Err("deletion log columns must be deleted_on,deleted_by,date,subjournal,voucher,status,detail_count".into());
         }
         for (index, row) in reader.records().enumerate() {
             let row = row?;
-            if row.len() != LOG_HEADERS.len() {
+            if row.len() != AUDIT_LOG_HEADERS.len() {
                 return Err(format!(
                     "deletion log row {} has the wrong number of columns",
                     index + 2
@@ -250,7 +250,7 @@ fn append_deletion_log(
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(LOG_HEADERS)?;
+    writer.write_record(AUDIT_LOG_HEADERS)?;
     for row in existing {
         writer.write_record(&row)?;
     }

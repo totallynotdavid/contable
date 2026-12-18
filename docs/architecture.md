@@ -66,7 +66,9 @@ remain unverified.
 [ctlogc01.rs](../src/cli/ctlogc01.rs) routes the CTLOGC01 deletion-log inquiry
 to [contabilidad/ctlogc01.rs](../src/contabilidad/ctlogc01.rs), which filters
 normalized `LG_*` log CSV rows and exports the recovered grid columns. Legacy
-matching, user-name lookup, and interactive pagination remain unverified.
+matching, user-name lookup, and interactive pagination remain unverified. Its
+`auditoria` command queries the native audit CSV produced by CTELIM01; the
+shared seven-column contract is owned by `ctelim01`.
 
 [tipo_cambio.rs](../src/cli/tipo_cambio.rs) parses exchange-rate catalog,
 resolution, and voucher-conversion commands. The accounting rules remain in

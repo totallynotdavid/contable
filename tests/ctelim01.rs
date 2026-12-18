@@ -155,6 +155,26 @@ fn previews_and_deletes_selected_vouchers_with_audit_rows() {
             "2025-01-31,CAPTURE,2025-01-11,01,000002,P,2\n",
         )
     );
+    let log_view = fixture.run(&[
+        "ctlogc01",
+        "auditoria",
+        "deletion-log-out.csv",
+        "01",
+        "01",
+        "-",
+    ]);
+    assert!(
+        log_view.status.success(),
+        "{}",
+        String::from_utf8_lossy(&log_view.stderr)
+    );
+    let log_rows = csv::Reader::from_reader(log_view.stdout.as_slice())
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert_eq!(log_rows.len(), 2);
+    assert_eq!(log_rows[0].get(1), Some("CAPTURE"));
+    assert_eq!(log_rows[0].get(2), Some("2025-01-10"));
     assert_eq!(
         fs::read(fixture.path("states.csv")).unwrap(),
         original_states

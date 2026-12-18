@@ -6,19 +6,31 @@ pub(super) fn ejecutar(args: &[std::ffi::OsString]) -> Option<Result<(), Box<dyn
         return None;
     }
 
-    let result = if args.len() == 7 && args[2] == "consultar" {
-        contabilidad::ctlogc01::consultar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            io::stdout().lock(),
-        )
+    let result = if args.len() == 7 {
+        let month = args[4].to_string_lossy();
+        let subjournal = args[5].to_string_lossy();
+        let voucher = args[6].to_string_lossy();
+        match args[2].to_str() {
+            Some("consultar") => contabilidad::ctlogc01::consultar(
+                Path::new(&args[3]),
+                &month,
+                &subjournal,
+                &voucher,
+                io::stdout().lock(),
+            ),
+            Some("auditoria") => contabilidad::ctlogc01::consultar_auditoria(
+                Path::new(&args[3]),
+                &month,
+                &subjournal,
+                &voucher,
+                io::stdout().lock(),
+            ),
+            _ => Err(super::usage_error(USAGE)),
+        }
     } else {
         Err(super::usage_error(USAGE))
     };
     Some(result)
 }
 
-pub(super) const USAGE: &str =
-    "usage: contable ctlogc01 consultar DELETION_LOG.csv MM SUBJOURNAL|- VOUCHER|-";
+pub(super) const USAGE: &str = "usage: contable ctlogc01 consultar LEGACY_LOG.csv MM SUBJOURNAL|- VOUCHER|- | auditoria CTELIM_AUDIT.csv MM SUBJOURNAL|- VOUCHER|-";
