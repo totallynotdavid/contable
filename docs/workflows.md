@@ -7655,11 +7655,27 @@ contable ctmovi37 transferir-csv subdiario states.csv journal.csv \
   2024 01 000100 000150 journal-transfer.csv states-transfer.csv
 ```
 
-The form metadata exposes destination-unit and directory controls, but this
-route only writes the selected source vouchers as a CSV pair. Load that pair
-into the destination dataset with `comprobantes cargar-transferencia`; direct
-destination-unit lookup, automatic destination writes, and comparison with a
-populated legacy transfer remain unverified.
+To select and load vouchers in one command, provide the destination dataset and
+new output paths:
+
+```sh
+contable ctmovi37 transferir-a mes source/states.csv source/journal.csv 2024-05 \
+  destination/periods.csv destination/states.csv destination/journal.csv \
+  destination/accounts.csv destination/subjournals.csv \
+  destination/journal.next.csv destination/states.next.csv \
+  destination/cost-centers.csv destination/annexes.csv \
+  destination/document-types.csv destination/areas.csv
+```
+
+Use `-` for an optional destination catalog. The `subdiario` form accepts the
+same source and destination files, with `YYYY SUBJOURNAL VOUCHER_START
+VOUCHER_END` in place of the month. The command applies the existing transfer
+selection, finalized-hash, balance, destination-catalog, and voucher-import
+checks. It writes full new destination journal and state CSVs, leaving both
+datasets' source files unchanged. Review the outputs, then use them as the
+destination dataset's current journal and state files. Existing-file
+replacement, destination-unit lookup, SQL persistence, and populated legacy
+transfer parity remain unverified.
 
 For the recovered CTUTIL07 account-conversion workflow, prepare the selected
 month using the source chart's `PCTAEXT` fields:

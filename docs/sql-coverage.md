@@ -23,11 +23,13 @@ remain unverified.
 The SQL menu maps CTMOVI37 to `Transfiere Comprobantes`. Recovered SQL form
 metadata shows month or inclusive subjournal/voucher-range selection and a
 destination unit and directory. Its CSV route exports selected vouchers and
-validates finalized hashes and currency balances; destination loading is a
-separate CSV import. The same CTMOVI37 identifier in the CTMENUW decompile
-names a voucher-detail form and does not verify this SQL workflow. Direct
-destination writes, SQL persistence, and populated legacy comparison remain
-unverified.
+validates finalized hashes and currency balances. The `transferir-a` route
+performs that selection and loads the vouchers against an explicit destination
+dataset and its catalogs, producing complete new journal and state CSV
+snapshots. The same CTMOVI37 identifier in the CTMENUW decompile names a
+voucher-detail form and does not verify this SQL workflow. Existing-file
+replacement, destination-unit lookup, SQL persistence, and populated legacy
+comparison remain unverified.
 
 The SQL menu maps CTAJU01 to ACM adjustment-account maintenance. The `ctaju01`
 route imports CAJ01 rows, keeps the B/N/F account pairs in CSV, and supports
