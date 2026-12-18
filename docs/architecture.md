@@ -1626,8 +1626,8 @@ voucher writer. It applies the same period, preview, and sequence checks as
 generation and writes pending journal and state outputs. Users must consolidate
 each registered voucher before generating the next one. Separate generation
 and registration commands remain available for reviewable CSV templates.
-[ctmovi25.rs](../src/contabilidad/ctmovi25.rs) implements the documented
-opening-entry workflow mapped to legacy CTMOVI25 by recovered menu strings.
+[asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) implements the
+manual-driven opening-entry workflow.
 It validates the documented prerequisites, requires prior-year journal data,
 and checks prior December's
 definitive consolidation, repeats consolidation checks for every month with
@@ -1642,25 +1642,27 @@ dimensions. Conflicting optional journal fields are blanked within a group.
 Separate MN or US vouchers and one combined bimonetary voucher are supported;
 the currencies balance independently. It parses journal month prefixes as
 `MesContable` before comparing them with the prior-year cutoff. Its
-`generar-registrar` command sends the generated template through the shared
-automatic registrar, which validates the target dataset, assigns the subjournal
-number, and writes journal, pending state, and numbering files together. It
-accepts source-year and target-year catalogs separately.
-Its `reconstruir-saldos` command validates consolidated history through a
-cutoff and writes one native balance snapshot per recorded month from the
-journal. The root `balances.csv` contains the cutoff snapshot. This rebuilds
-Contable's derived CSV reports; the legacy CBA0213, CCT0213, CCA0213, and
-CCM0213 accumulator-file behavior remains unported.
+`generar-registrar` sends the generated template through the shared automatic
+registrar, which validates the target dataset, assigns the subjournal number,
+and writes journal, pending state, and numbering files together. It accepts
+source-year and target-year catalogs separately.
+[ctmovi25.rs](../src/contabilidad/ctmovi25.rs) exposes balance-snapshot rebuild
+through the recovered CTMOVI25 command name. It validates consolidated history
+through a cutoff and writes one native balance snapshot per recorded month
+from the journal. The root `balances.csv` contains the cutoff snapshot. This
+rebuilds Contable's derived CSV reports; the legacy CBA0213, CCT0213, CCA0213,
+and CCM0213 accumulator-file behavior remains unported.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
-rows. CTMOVI25 uses the enum for opening-entry grouping. The Table 55 and Table
-58 adjustment workflows use the shared dimensions builder for their candidates.
+rows. `asientos_apertura` uses the enum for opening-entry grouping. Table 55
+and Table 58 adjustment workflows use the shared dimensions builder.
 [ctutil22.rs](../src/contabilidad/ctutil22.rs) maintains account equivalences
-in the `source_account,target_account` CSV used by CTMOVI25 and CTUTIL30. It
-validates both charts, excludes title accounts, and requires matching account
-type, annex type, and reference currency, with a target balance level no lower
-than the source. Its list and lookup commands include active source accounts,
-chart names, and settings; updates write a complete CSV to standard output.
+in the `source_account,target_account` CSV used by `asientos_apertura` and
+CTUTIL30. It validates both charts, excludes title accounts, and requires
+matching account type, annex type, and reference currency, with a target
+balance level no lower than the source. Its list and lookup commands include
+active source accounts, chart names, and settings; updates write a complete CSV
+to standard output.
 Direct legacy table import and the original account-maintenance screen remain
 unimplemented.
 
