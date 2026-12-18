@@ -8405,12 +8405,14 @@ plus an appended deletion log to new files; the inputs stay unchanged. Pass
 attribution, not authentication. Legacy password checks, audit format, and
 confirmation screen parity remain unverified.
 
-Query a normalized CSV export of the legacy deletion-log table:
+Query deletion history from a normalized legacy log export or CTELIM01 audit:
 
 ```sh
 contable ctlogc01 consultar deletion-log.csv 00 - - > deletion-log-view.csv
 contable ctlogc01 consultar deletion-log.csv 01 01 000123 \
   > deletion-log-view.csv
+contable ctlogc01 auditoria deletion-log-out.csv 01 - - \
+  > native-deletion-audit.csv
 ```
 
 The input columns, in order, are `LG_ITEM`, `LG_CSUBDIA`, `LG_CCOMPRO`,
@@ -8422,6 +8424,10 @@ subjournal, and voucher, the recovered index key. Month `00` includes all rows.
 Other months filter `LG_DCOMPRO`; `-` selects all subjournals or vouchers, and
 nonempty values match exactly. User-name lookup, amount formatting, legacy
 wildcard matching, and page controls remain unverified, so parity is partial.
+Use `auditoria` with the seven-column audit CSV produced by CTELIM01 to filter
+native deletion history. Its input columns are `deleted_on`, `deleted_by`,
+`date`, `subjournal`, `voucher`, `status`, and `detail_count`. It preserves
+append order and returns those native audit columns.
 
 ## List voucher status and details
 
