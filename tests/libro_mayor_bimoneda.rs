@@ -60,19 +60,19 @@ fn emits_and_renders_mn_and_us_balances_through_the_cli() {
     fs::write(
         &journal,
         concat!(
-            "date,subjournal,voucher,currency,account,side,amount,memo\n",
-            "2024-01-15,00,000001,MN,101,D,100.00,Cobro\n",
-            "2024-01-15,00,000001,MN,201,H,100.00,Cuenta por pagar\n",
-            "2024-01-15,00,000001,US,101,D,25.00,Collection\n",
-            "2024-01-15,00,000001,US,201,H,25.00,Payable\n",
+            "date,subjournal,voucher,currency,account,side,amount,memo,exchange_rate\n",
+            "2024-01-15,00,000001,MN,101,D,100.00,Cobro,3.700000\n",
+            "2024-01-15,00,000001,MN,201,H,100.00,Cuenta por pagar,3.700000\n",
+            "2024-01-15,00,000001,US,101,D,25.00,Collection,\n",
+            "2024-01-15,00,000001,US,201,H,25.00,Payable,\n",
         ),
     )
     .unwrap();
     fs::write(
         &states,
         concat!(
-            "date,subjournal,voucher,status,finalized_hash,description\n",
-            "2024-01-15,00,000001,P,,Cobro de cliente\n",
+            "date,subjournal,voucher,status,finalized_hash,description,exchange_rate\n",
+            "2024-01-15,00,000001,P,,Cobro de cliente,3.710000\n",
         ),
     )
     .unwrap();
@@ -90,6 +90,10 @@ fn emits_and_renders_mn_and_us_balances_through_the_cli() {
     let transaction_currency = headers
         .iter()
         .position(|value| value == "currency")
+        .unwrap();
+    let exchange_rate = headers
+        .iter()
+        .position(|value| value == "exchange_rate")
         .unwrap();
     let record_type = headers
         .iter()
@@ -118,7 +122,9 @@ fn emits_and_renders_mn_and_us_balances_through_the_cli() {
         .collect::<Vec<_>>();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].get(transaction_currency), Some("MN"));
+    assert_eq!(rows[0].get(exchange_rate), Some("3.700000"));
     assert_eq!(rows[1].get(transaction_currency), Some("US"));
+    assert_eq!(rows[1].get(exchange_rate), Some("3.710000"));
     assert_eq!(rows[0].get(mn_debit), Some("100.00"));
     assert_eq!(rows[0].get(mn_balance), Some("100.00"));
     assert_eq!(rows[0].get(us_balance), Some("0.00"));
@@ -154,6 +160,7 @@ fn emits_and_renders_mn_and_us_balances_through_the_cli() {
     for expected in [
         "Libro Mayor Bimoneda",
         "Caja y bancos",
+        "3.700000",
         "Cobro de cliente",
         "Paridad parcial",
         "100.00",
