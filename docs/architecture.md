@@ -569,6 +569,9 @@ reuses the analytical balances for the eight-digit report's account range and
 currency selection. Its Typst report groups detail rows by the first two
 account digits and accepts an optional extended company name. The manual's
 exact grouping layout remains unverified.
+[ctbala18.rs](../src/contabilidad/ctbala18.rs) routes the SQL menu's eight-digit
+balance name to this shared report. The SQL filter contract and printed layout
+remain unverified.
 [ctbala08.rs](../src/contabilidad/ctbala08.rs) reuses the same consolidated
 balances for the manual's `none`, two-digit, three-digit, combined two/three,
 and four-digit subtotal choices. Its CSV and
