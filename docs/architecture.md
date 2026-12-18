@@ -3128,10 +3128,11 @@ review the settlement voucher before preparing the PLAME input.
 AFP Net contributions by month and employee code. It emits the 137-byte
 Windows-1252 text layout shown in the supplied 2015 manual, with a fixed `I`
 worker marker and AFP code. It does not calculate contributions from
-honorarios vouchers; legacy importer acceptance remains unverified.
+honorarios vouchers; legacy importer acceptance remains unverified. The
+`ctcuafp01.typ` report renders the selected-period CSV for review and marks its
+legacy workbook layout parity unverified.
 [ctcuafp1.rs](../src/contabilidad/ctcuafp1.rs) exposes the SQL menu's legacy
-module name and routes to that same CSV and text-export workflow. The SQL
-screen's Excel output option is not implemented.
+module name and routes to the same CSV maintenance and text-export workflow.
 [ctcuar06.rs](../src/contabilidad/ctcuar06.rs) imports the file's R2 and R6
 rows into general-table CSV, decoding Windows-1252 text and preserving the date
 field. It replaces active R2/R6 rows; the relation between those tables and
