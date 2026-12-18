@@ -5,6 +5,7 @@ mod conciliacion;
 mod consolidacion;
 mod ctarea;
 mod ctcost;
+mod ctctl3;
 mod ctelim01;
 mod ctfoes;
 mod ctlibr;
@@ -5759,6 +5760,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if let Some(result) = ctelim01::ejecutar(&args) {
         result
     } else if let Some(result) = ctlogc01::ejecutar(&args) {
+        result
+    } else if let Some(result) = ctctl3::ejecutar(&args) {
         result
     } else if args.len() == 12 && args[1] == "ctmovi03" && args[2] == "consulta-sql" {
         let year = args[7].to_string_lossy();
