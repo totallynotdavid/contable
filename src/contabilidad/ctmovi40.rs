@@ -373,6 +373,30 @@ fn preparar(
         if details.is_empty() {
             return Err(format!("header row {}: voucher has no detail rows", voucher.line).into());
         }
+        if voucher.source_status == "F" {
+            let mut debit_total = 0_i128;
+            for detail in &details {
+                if field(&detail.row, &detail_columns, "DDH")? != "D" {
+                    continue;
+                }
+                let amount = field(&detail.row, &detail_columns, "DIMPORT")?;
+                nonnegative_amount(amount, detail.line, "DIMPORT", false)?;
+                debit_total = debit_total
+                    .checked_add(cents(amount)?)
+                    .ok_or("finalized debit total overflow")?;
+            }
+            let source_total = cents(&voucher.source_total)
+                .map_err(|error| format!("header row {}: invalid CTOTAL: {error}", voucher.line))?;
+            if source_total != debit_total {
+                return Err(format!(
+                    "header row {}: CTOTAL {} does not equal finalized debit DIMPORT total {}",
+                    voucher.line,
+                    voucher.source_total,
+                    crate::contabilidad::importes::money(debit_total)
+                )
+                .into());
+            }
+        }
         details.sort_by_key(|detail| detail.sequence);
         for (index, detail) in details.iter().enumerate() {
             if detail.sequence != (index + 1) as u32 {
