@@ -1,7 +1,7 @@
 mod configuracion;
 
 use super::formatos_cuenta;
-use crate::vouchers::{column, deleted};
+use crate::vouchers::{column, deleted, journal_row_is_deleted};
 use configuracion::valid_account_code;
 pub(crate) use configuracion::{
     AccountSettings, ChartAccountLabel, EstadoCuenta, ModoRegistroCuenta, TipoCuenta,
@@ -903,10 +903,15 @@ pub fn eliminar(
 
 fn referenced(path: &Path, account: &str) -> Result<bool, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
-    let index = column(reader.headers()?, "account")?;
+    let headers = reader.headers()?.clone();
+    let index = column(&headers, "account")?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut found = false;
-    for row in reader.records() {
+    for (row_index, row) in reader.records().enumerate() {
         let row = row?;
+        if journal_row_is_deleted(&row, deleted_column, row_index + 2)? {
+            continue;
+        }
         found |= &row[index] == account;
     }
     Ok(found)
