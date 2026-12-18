@@ -8405,6 +8405,24 @@ plus an appended deletion log to new files; the inputs stay unchanged. Pass
 attribution, not authentication. Legacy password checks, audit format, and
 confirmation screen parity remain unverified.
 
+Query a normalized CSV export of the legacy deletion-log table:
+
+```sh
+contable ctlogc01 consultar deletion-log.csv 00 - - > deletion-log-view.csv
+contable ctlogc01 consultar deletion-log.csv 01 01 000123 \
+  > deletion-log-view.csv
+```
+
+The input columns, in order, are `LG_ITEM`, `LG_CSUBDIA`, `LG_CCOMPRO`,
+`LG_CSECUEN`, `LG_DCOMPRO`, `LG_CGLOSA`, `LG_CCODMON`, `LG_DIMPORT`,
+`LG_CUSER`, `LG_CUSUCRE`, `LG_TIPUSE`, `LG_DFECELI`, and `LG_DFECCRE`. The
+`LG_DCOMPRO` date uses `YYYY-MM-DD`. The output projects the 11 columns shown
+by CTLOGC01 and sorts rows by item,
+subjournal, and voucher, the recovered index key. Month `00` includes all rows.
+Other months filter `LG_DCOMPRO`; `-` selects all subjournals or vouchers, and
+nonempty values match exactly. User-name lookup, amount formatting, legacy
+wildcard matching, and page controls remain unverified, so parity is partial.
+
 ## List voucher status and details
 
 List voucher status for one month or a full year, or search by exact subjournal

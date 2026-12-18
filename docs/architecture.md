@@ -63,6 +63,10 @@ The recovered CTELIM01 batch workflow has a dedicated adapter in
 logic in [contabilidad/ctelim01.rs](../src/contabilidad/ctelim01.rs). It reuses
 the shared voucher deletion checks; legacy authentication and audit formatting
 remain unverified.
+[ctlogc01.rs](../src/cli/ctlogc01.rs) routes the CTLOGC01 deletion-log inquiry
+to [contabilidad/ctlogc01.rs](../src/contabilidad/ctlogc01.rs), which filters
+normalized `LG_*` log CSV rows and exports the recovered grid columns. Legacy
+matching, user-name lookup, and interactive pagination remain unverified.
 
 [tipo_cambio.rs](../src/cli/tipo_cambio.rs) parses exchange-rate catalog,
 resolution, and voucher-conversion commands. The accounting rules remain in

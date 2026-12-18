@@ -350,6 +350,12 @@ and copy-on-write configuration commands. The exact SQL query, field mapping,
 saved defaults, ordering, opening treatment, and printed layout remain
 unverified.
 
+The recovered CTLOGC01 menu inquiry reads normalized deletion-log rows with the
+13 `LG_*` fields and exports its 11 grid columns as CSV. It filters the voucher
+date month, subjournal, and voucher, then orders by the recovered item,
+subjournal, and voucher index. User-name resolution, wildcard matching,
+interactive pagination, and populated-result comparison remain unverified.
+
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,
 CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
