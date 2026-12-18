@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 35] = [
+pub(crate) const HEADERS: [&str; 35] = [
     "period",
     "cuo",
     "entry_number",
@@ -139,7 +139,7 @@ pub(crate) fn emitir_simplificado_con_regimen(
     )
 }
 
-fn period_records(
+pub(crate) fn period_records(
     sales_register: &Path,
     voucher_map: &Path,
     additions: &Path,
@@ -304,7 +304,7 @@ fn is_ple_correction_entry_number(value: &str) -> bool {
         && bytes[1..].iter().all(u8::is_ascii_alphanumeric)
 }
 
-fn write_outputs(
+pub(crate) fn write_outputs(
     output_dir: &Path,
     month: &str,
     company_ruc: &str,
@@ -410,7 +410,7 @@ fn validate_simplified_record(row: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_selection(month: &str, company_ruc: &str) -> Result<(), Box<dyn Error>> {
+pub(crate) fn validate_selection(month: &str, company_ruc: &str) -> Result<(), Box<dyn Error>> {
     let bytes = month.as_bytes();
     if bytes.len() != 7
         || bytes[4] != b'-'

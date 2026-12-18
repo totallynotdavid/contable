@@ -2648,6 +2648,23 @@ fn emitir_ctple514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     emitir_ple_141(args, "ctple514")
 }
 
+fn emitir_ctplec11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    const COMMAND: &str = "ctplec11";
+    if !matches!(args.len(), 8 | 9) {
+        return Err(format!("usage: contable {COMMAND} SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]").into());
+    }
+    contabilidad::ctplec11::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        Path::new(&args[7]),
+        parse_ctcpl514_regimen(args)?,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple515(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     emitir_ple_142(args, "ctple515")
 }
@@ -9124,6 +9141,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctcpl514(&args)
     } else if args.len() >= 3 && args[1] == "ctple514" {
         emitir_ctple514(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec11" {
+        emitir_ctplec11(&args)
     } else if args.len() >= 3 && args[1] == "ctple515" {
         emitir_ctple515(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514-simplificado" {
@@ -10584,6 +10603,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctple514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
+        );
+        eprintln!(
+            "       contable ctplec11 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
             "       contable ctple515 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
