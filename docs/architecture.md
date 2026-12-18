@@ -2919,6 +2919,9 @@ customs-office series in the archive document number. Credit and debit note
 rows require reference document fields in the metadata. Unsupported categories
 fail before output. The Typst review is available, while exact CONCAR parity
 remains open.
+[ctlib581.rs](../src/contabilidad/ctlib581.rs) exposes that partial PLE 8.1
+generator under the recovered SQL menu identifier. It shares its CSV inputs,
+optional journal/account lookup, and output limits.
 [ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity,
 classification, period, and state fields from CTGND rows and optional CTLIBC82
 corrections for the selected reporting month. It retains source keys in the

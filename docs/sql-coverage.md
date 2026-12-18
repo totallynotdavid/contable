@@ -437,6 +437,11 @@ through `ctplec03` and `ctple503` to `ctcpl530`. These paths cover the native
 CSV maintenance operations; version-specific SQL field rules, persistence,
 and populated comparisons remain unverified.
 
+`CTLIB581` maps the SQL menu's 8.1 PLE 5.2 purchase export to `ctlib581`, which
+shares the partial 42-field generator in `ctcpl533`. CSV archive loading,
+legacy selection details, SQL persistence, and populated comparisons remain
+unverified.
+
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
 draft, and registration workflows. SQL persistence and legacy calculation and

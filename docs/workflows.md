@@ -3506,6 +3506,10 @@ typst compile --root . --input data=./ple/LE20123456789202502000801000001111-rev
   reports/ctcpl533.typ purchase-ple-review.pdf
 ```
 
+The SQL menu's `CTLIB581` 8.1 PLE 5.2 export uses the same supported generator
+under `ctlib581`, with the same CSV inputs and options. SQL loading and legacy
+selection details remain unverified.
+
 The command reads the CTREGC22 monthly archive, CTCPL530 state-9 additions, and
 the shared PLE voucher map. It emits a 42-field PLE 8.1 text file and a CSV
 review copy. The Typst report replaces the legacy spreadsheet review. The
