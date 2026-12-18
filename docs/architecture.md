@@ -579,6 +579,11 @@ then emits the active lines of each voucher from the journal CSV. Legacy
 selection and ordering remain open. Its `consulta` route lets a user open a
 listed account, return to its parent, or exit while writing each view to one
 CSV stream; it reuses the same six-level tree and consolidated totals.
+[ctdocu11.rs](../src/contabilidad/ctdocu11.rs) exposes the recovered CTDOCU11
+menu name by routing to the CTBALA08 CSV report. The recovered form has a
+balance-month field, `Buscar`, `Consulta`, and `Generar Balance` actions, and a
+grid. Its query fields and result contract remain unknown, so the route does
+not claim grid or calculation parity.
 [ctbaex08.rs](../src/contabilidad/ctbaex08.rs) groups consolidated account
 balances by each chart row's imported `legacy_PCTAEXT` code and external-chart
 description. It derives selected-month movements from active journal rows and

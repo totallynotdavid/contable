@@ -9871,6 +9871,13 @@ other currency. `query_selected_line` identifies the lines that matched the
 account and currency. The CSV preserves the source journal columns and marks
 parity partial; legacy selection, order, and screen layout remain unverified.
 
+The recovered menu also names CTDOCU11 `Balance de Comprobación`. Its form
+shows a balance-month field, `Buscar`, `Consulta`, and `Generar Balance` actions,
+and a grid. The `ctdocu11` command accepts the same arguments as the CTBALA08
+report above and routes to its CSV and Typst workflow. The recovered form does
+not establish the grid query or result contract, so this route does not claim
+CTDOCU11 calculation or screen parity.
+
 Emit the recovered CTBAEX08 external trial-balance workpaper:
 
 ```sh
