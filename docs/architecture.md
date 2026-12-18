@@ -3238,7 +3238,9 @@ SQL menu module name for this migration.
 packages and loads the native chart, annexes, exchange rates, and general-table
 CSV files between installations. Its manifest records each file's byte length
 and SHA-256 digest; verification checks both before loading a package into a
-new dataset directory.
+new dataset directory. [ctmant02.rs](../src/contabilidad/ctmant02.rs) exposes
+the recovered CTMANT02 command name and routes its bundle operations to this
+shared implementation.
 
 [ctback01.rs](../src/contabilidad/ctback01.rs) creates, verifies, and restores
 compressed snapshots of CSV dataset directories. It checks ZIP members against

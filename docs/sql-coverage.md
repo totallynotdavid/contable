@@ -5,6 +5,12 @@ This list is not a complete inventory of the SQL application. It measures only
 the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
+The SQL menu maps CTMANT02 to transfer of the chart, annexes, exchange rates,
+and general tables. Its legacy-named route uses the verified four-file CSV
+bundle with a SHA-256 manifest. The bundle can be loaded into a new dataset;
+direct DBF file transfer, SQL persistence, and populated legacy comparison
+remain unverified.
+
 The SQL menu maps CTMOVI37 to `Transfiere Comprobantes`. Recovered SQL form
 metadata shows month or inclusive subjournal/voucher-range selection and a
 destination unit and directory. Its CSV route exports selected vouchers and
