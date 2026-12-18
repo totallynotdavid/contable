@@ -12199,6 +12199,9 @@ voucher map contains `structured_cuo`, the report includes field 20 and emits
 20 fields per row. Its file name identifies book 050200. Remaining current
 schema fields and legacy identifier mapping remain unverified.
 
+The SQL menu entry CTPLE552 exposes this export as `ctple552` with the same
+arguments.
+
 ## Generate the PLE format 6.1 Libro Mayor file
 
 Use the latest definitively consolidated month, select MN or US, and optionally

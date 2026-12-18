@@ -2135,8 +2135,9 @@ exposes the same exporter through [ctple551.rs](../src/contabilidad/ctple551.rs)
 movements by month, currency, and subjournal range.
 [ctlibr52.typ](../reports/ctlibr52.typ) renders a readable workpaper
 separate from the official PLE 5.2 text generated through
-[ctple52.rs](../src/contabilidad/ctple52.rs). Its grouping and legacy report
-parity remain unverified.
+[ctple52.rs](../src/contabilidad/ctple52.rs). The SQL menu's CTPLE552 command
+exposes the same exporter through [ctple552.rs](../src/contabilidad/ctple552.rs).
+Its grouping and legacy report parity remain unverified.
 [ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
 from the consolidated trial balance to bank details from
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs). It emits ledger
