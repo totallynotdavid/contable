@@ -9373,6 +9373,19 @@ contable ctbala16 periods.csv states.csv journal.csv accounts.csv rates.csv \
   formats.csv 2024-06 MN 10 S 80 > balance-12.csv
 ```
 
+The recovered SQL form names an annual analysis CTBALA40. It selects a month,
+currency, Table 10 or 20, and ending balances or monthly movement. The
+`ctbala40` command routes those choices to the same twelve-month workpaper:
+
+```sh
+contable ctbala40 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-06 MN 10 M 80 > balance-annual-analysis.csv
+```
+
+The form also offers a system date print option. The shared Typst report does
+not yet represent that option. The SQL filters and printed layout remain
+unverified.
+
 The selected month needs a `P` or `D` consolidation record. Choose Table `10`
 or `20`, currency `MN` or `US`, measure `S` for each month's ending balance or
 `M` for monthly net movement, and form `80` or `132`. Values are signed (debit

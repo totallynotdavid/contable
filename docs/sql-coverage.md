@@ -97,6 +97,13 @@ prior balance, monthly debit and credit movement, and ending balance by
 account. SQL filters, exact account selection, subtotals, sign presentation,
 and printed layout remain unverified.
 
+The recovered SQL form maps CTBALA40, “Análisis del Balance General Anual,”
+to the twelve-month general-balance report. It selects month, currency, Table
+10 or 20, and ending balance or monthly movement. The `ctbala40` command uses
+the shared workpaper with an explicit 80- or 132-column output form. The system
+date option is not represented. SQL filters, printed layout, and populated-
+result comparison remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact
