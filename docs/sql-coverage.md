@@ -116,6 +116,13 @@ The e-CONCAR PRO `CTTRI02` form exposes the prior-month coefficient editor as
 to CTTRI01's purchase workpaper calculation. SQL dialog formatting and
 populated-result comparison remain unverified.
 
+The recovered SQL menu lists CTBALS01 as “Generación Archivo Previo Balance
+Comprobación SUNAT.” Manual §11.5.3 describes the December preview. The
+`ctbals01 previo` route invokes the shared CSV preview, which requires December
+consolidation, validates finalized voucher hashes and balances through
+year-end, and requires mappings for used company accounts. SQL persistence, the
+legacy output-file layout, and populated-result comparison remain unverified.
+
 The recovered SQL menu also maps CTBALS03 (§11.5.2, `frmCTBALS03`) to company
 account-to-SUNAT account assignment. The `ctbals03` Rust route uses the shared
 CSV mapping workflow. SQL storage, interactive grid behavior, and comparison
