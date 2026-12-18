@@ -706,12 +706,7 @@ pub(crate) fn minimum_mn_to_us(minimum_mn: i128, rate: i128) -> Result<i128, &'s
 
 fn round_ratio(numerator: i128, denominator: i128) -> Result<i128, &'static str> {
     let absolute = numerator.checked_abs().ok_or("amount overflow")?;
-    let rounded_up = denominator / 2 + denominator % 2;
-    let quotient = absolute / denominator;
-    let remainder = absolute % denominator;
-    let result = quotient
-        .checked_add(i128::from(remainder >= rounded_up))
-        .ok_or("amount overflow")?;
+    let result = round_ratio_to_even(absolute, denominator)?;
     if numerator < 0 {
         result.checked_neg().ok_or("amount overflow")
     } else {
