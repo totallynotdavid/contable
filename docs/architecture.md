@@ -2229,6 +2229,9 @@ legacy net formula and presentation are not established.
 voucher key, real date, and real period for omissions from earlier Diario and
 Mayor books. It validates that the correcting voucher exists in the selected
 month and marks the CSV register partial; it does not generate a PLE file.
+[ctplm531.rs](../src/contabilidad/ctplm531.rs) exposes the same omission store
+under the recovered Libro Mayor SQL menu identifier; both routes share the
+same native schema and validations.
 [libro-diario.typ](../reports/libro-diario.typ) and
 [libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
 [libro_mayor_bimoneda.rs](../src/contabilidad/libro_mayor_bimoneda.rs) emits

@@ -3423,6 +3423,8 @@ explicit period when the operator changes the default. Adding a record checks
 that the correcting voucher exists in the selected report month. This CSV is a
 partial register for the later PLE workflow; it does not generate an electronic
 book. Deletion by voucher key is a Contable maintenance operation.
+The recovered menu exposes this same register as `CTPLE531` and `CTPLM531`;
+`ctplm531` uses the same CSV contract as `ctple531`.
 
 Maintain the additional 14.1 sales records used for PLE omissions and
 corrections with CTCPL510:

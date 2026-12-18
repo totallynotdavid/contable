@@ -430,6 +430,11 @@ PLE 4.0 and rejects `structured_cuo`.
 `CTPLE561` and `CTPLEC61` expose the PLE 5.0 and 4.0 Libro Mayor export through
 the existing `ctple61` writer.
 
+`CTPLE531` and `CTPLM531` are the recovered SQL menu names for Diario/Mayor
+omission records. Both now expose the existing partial CSV register through
+`ctple531` and `ctplm531`. The menu label is shared; SQL persistence and legacy
+selection behavior remain unverified.
+
 The SQL menu's `CTPLEC01` and `CTPLE501` sales-addition maintenance entries
 route through `ctplec01` and `ctple501` to the canonical CSV store shared with
 `ctcpl510`. `CTPLEC03` and `CTPLE503` similarly route purchase corrections
