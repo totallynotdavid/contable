@@ -1784,6 +1784,11 @@ review; legacy calculation, posting, and print parity remain unverified.
 [ctcuen05.rs](../src/contabilidad/ctcuen05.rs) exposes the Table 58
 configuration commands under the SQL module name; the recovered VB6 form uses
 the CTCUEP05 identifier for the same FASB 52 title.
+The [ctfasb01.rs](../src/contabilidad/ctfasb01.rs) adapter exposes candidate
+calculation. The [ctfasb04.rs](../src/contabilidad/ctfasb04.rs) adapter exposes
+draft and registered voucher generation under the recovered SQL module name.
+Both use the shared FASB52 workflow; CTFASB02 consultation and CTFASB03 print
+parity are not implemented.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla

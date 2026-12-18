@@ -11501,6 +11501,9 @@ contable asientos-fasb52 calcular \
   --references annexes.csv document-types.csv > fasb52-candidates.csv
 ```
 
+The SQL menu's `CTFASB01` name accepts the same `calcular` arguments and emits
+the same candidate CSV.
+
 The importer keeps active Table 58 account, rate type, gain, loss, subjournal,
 and closing-currency settings. The table must identify subjournal `56` and
 closing currency `UZ`. Calculation requires preview consolidation for the
@@ -11531,6 +11534,9 @@ contable asientos-fasb52 generar-registrar \
   journal-next.csv states-next.csv \
   --references annexes.csv document-types.csv
 ```
+
+The SQL menu's `CTFASB04` name accepts the same `generar-registrar` and
+`generar-asiento` arguments.
 
 The command reports the registered subjournal and voucher for each currency.
 It writes the new journal and state files only after every generated voucher

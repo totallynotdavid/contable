@@ -419,3 +419,9 @@ The SQL menu names the PLE 5.2 sales-register exports `CTPLE514` and
 workflows for PLE 14.1 and simplified PLE 14.2. SQL data loading and persistence
 remain unverified; supported fields and export limits are documented in the
 [sales-book workflow](workflows.md#generate-ple-141-and-142-sales-files).
+
+The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
+to automatic voucher generation. Their routes use the existing CSV candidate,
+draft, and registration workflows. SQL persistence, legacy calculation and
+posting parity, and the separate CTFASB02 consultation and CTFASB03 print
+workflows remain unverified.
