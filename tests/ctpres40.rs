@@ -35,6 +35,7 @@ impl Fixture {
                 "2025-02,MN,cost-center,10,,400,130.00\n",
                 "2025-01,MN,cost-center,10,,600,90.00\n",
                 "2025-02,MN,cost-center,10,,600,60.00\n",
+                "2025-01,MN,cost-center,20,,400,55.00\n",
             ),
         )
         .unwrap();
@@ -51,16 +52,19 @@ impl Fixture {
                 "2025-02-15,01,000002,101,D,MN,10.00,,false\n",
                 "2025-02-20,01,000003,400,H,MN,900.00,10,false\n",
                 "2025-02-20,01,000003,101,D,MN,900.00,,false\n",
+                "2025-01-20,01,000004,400,H,MN,55.00,20,false\n",
+                "2025-01-20,01,000004,101,D,MN,55.00,,false\n",
             ),
         )
         .unwrap();
         let states = dir.join("states.csv");
         let hash_jan = voucher_hash(&journal, "000001");
         let hash_feb = voucher_hash(&journal, "000002");
+        let hash_selected_center = voucher_hash(&journal, "000004");
         fs::write(
             &states,
             format!(
-                "date,subjournal,voucher,status,finalized_hash\n2025-01-15,01,000001,F,{hash_jan}\n2025-02-15,01,000002,F,{hash_feb}\n2025-02-20,01,000003,P,\n"
+                "date,subjournal,voucher,status,finalized_hash\n2025-01-15,01,000001,F,{hash_jan}\n2025-02-15,01,000002,F,{hash_feb}\n2025-02-20,01,000003,P,\n2025-01-20,01,000004,F,{hash_selected_center}\n"
             ),
         )
         .unwrap();
@@ -68,10 +72,10 @@ impl Fixture {
         fs::write(
             &accounts,
             concat!(
-                "code,name,type,requires_cost_center,legacy_PINGEGR,_deleted\n",
-                "400,Sales,P,true,I,false\n",
-                "600,Operating expense,G,true,G,false\n",
-                "101,Cash,A,false,,false\n",
+                "code,name,type,requires_cost_center,legacy_PINGEGR,cost_format,alternate_costs_format,_deleted\n",
+                "400,Sales,P,true,I,C1,A1,false\n",
+                "600,Operating expense,G,true,G,C2,A2,false\n",
+                "101,Cash,A,false,,,,false\n",
             ),
         )
         .unwrap();
@@ -88,6 +92,15 @@ impl Fixture {
     }
 
     fn run(&self) -> Output {
+        self.run_with(&[])
+    }
+
+    fn run_with(&self, options: &[&str]) -> Output {
+        let center_range = if options.contains(&"--selected-centers") {
+            ["-", "-"]
+        } else {
+            ["10", "10"]
+        };
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args([
                 "ctpres40",
@@ -100,9 +113,10 @@ impl Fixture {
                 "MN",
                 "2025-02",
                 "-",
-                "10",
-                "10",
+                center_range[0],
+                center_range[1],
             ])
+            .args(options)
             .current_dir(&self.dir)
             .output()
             .unwrap()
@@ -227,4 +241,130 @@ fn rejects_finalized_journal_rows_changed_after_their_hash_was_saved() {
     let output = fixture.run();
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("voucher changed since finalization"));
+}
+
+#[test]
+fn selected_center_checklist_filters_budget_and_records_the_selection() {
+    let fixture = Fixture::new();
+    let selected = fixture.dir.join("selected-centers.csv");
+    fs::write(&selected, "code,name\n20,Other center\n").unwrap();
+    let output = fixture.run_with(&["--selected-centers", selected.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    let column = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    assert_eq!(&rows[0][column("center_selection")], "selected");
+    assert_eq!(&rows[0][column("selected_centers")], "20");
+    let sales = rows
+        .iter()
+        .find(|row| {
+            &row[column("record_type")] == "detail_month"
+                && &row[column("period")] == "2025-01"
+                && &row[column("account")] == "400"
+        })
+        .unwrap();
+    assert_eq!(&sales[column("budget")], "55.00");
+    assert_eq!(&sales[column("execution")], "55.00");
+}
+
+#[test]
+fn include_unclassified_uses_the_recovered_account_prefix_rule() {
+    let fixture = Fixture::new();
+    fs::write(
+        &fixture.accounts,
+        concat!(
+            "code,name,type,requires_cost_center,cost_format,alternate_costs_format,_deleted\n",
+            "400,Sales,P,true,C1,A1,false\n",
+            "600,Operating expense,G,true,C2,A2,false\n",
+            "700,Other income,P,true,C3,A3,false\n",
+            "101,Cash,A,false,,,false\n",
+        ),
+    )
+    .unwrap();
+    let budget = fs::read_to_string(&fixture.budget).unwrap();
+    fs::write(
+        &fixture.budget,
+        format!("{budget}2025-01,MN,cost-center,10,,700,44.00\n"),
+    )
+    .unwrap();
+    let output = fixture.run_with(&["--include-unclassified"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    let column = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    assert_eq!(&rows[0][column("account_mode")], "all-cost-center-accounts");
+    assert!(rows.iter().any(|row| {
+        &row[column("record_type")] == "detail_month"
+            && &row[column("period")] == "2025-01"
+            && &row[column("account")] == "700"
+    }));
+}
+
+#[test]
+fn rubric_table_modes_emit_grouped_monthly_and_ytd_totals() {
+    let fixture = Fixture::new();
+    let general_tables = fixture.dir.join("general-tables.csv");
+    fs::write(
+        &general_tables,
+        "table,code,name\n12,C1,Cost rubric one\n12,C2,Cost rubric two\n72,A1,Alternate rubric one\n72,A2,Alternate rubric two\n",
+    )
+    .unwrap();
+    for (table, code, name) in [
+        ("12", "C1", "COST RUBRIC ONE"),
+        ("72", "A1", "ALTERNATE RUBRIC ONE"),
+    ] {
+        let output = fixture.run_with(&["--rubric-table", table, general_tables.to_str().unwrap()]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+        let headers = reader.headers().unwrap().clone();
+        let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+        let column = |name: &str| headers.iter().position(|header| header == name).unwrap();
+        assert_eq!(&rows[0][column("rubric_table")], table);
+        let monthly_rubric = rows
+            .iter()
+            .find(|row| {
+                &row[column("record_type")] == "rubric_total_month"
+                    && &row[column("rubric_code")] == code
+                    && &row[column("rubric_name")] == name
+                    && &row[column("period")] == "2025-01"
+            })
+            .unwrap();
+        assert_eq!(&monthly_rubric[column("execution")], "100.00");
+        assert_eq!(&monthly_rubric[column("budget")], "120.00");
+        let ytd_rubric = rows
+            .iter()
+            .find(|row| {
+                &row[column("record_type")] == "rubric_total_ytd"
+                    && &row[column("rubric_code")] == code
+                    && &row[column("rubric_name")] == name
+            })
+            .unwrap();
+        assert_eq!(&ytd_rubric[column("ytd_execution")], "150.00");
+        assert_eq!(&ytd_rubric[column("ytd_budget")], "250.00");
+        if table == "12" {
+            let csv_path = fixture.dir.join("ctpres40-rubrics.csv");
+            fs::write(&csv_path, &output.stdout).unwrap();
+            let pdf_path = fixture.dir.join("ctpres40-rubrics.pdf");
+            let rendered = compile_report(&csv_path, &pdf_path);
+            assert!(
+                rendered.status.success(),
+                "{}",
+                String::from_utf8_lossy(&rendered.stderr)
+            );
+        }
+    }
 }
