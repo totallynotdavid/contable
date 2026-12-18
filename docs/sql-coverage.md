@@ -423,8 +423,10 @@ remain unverified; supported fields and export limits are documented in the
 The SQL menu entry `CTPLE551` routes to the official PLE 5.1 Diario exporter
 through `ctple551`. It shares the `ctple51` CSV inputs and output checks. SQL
 menu selection, persistence, and populated SQL comparison remain unverified.
-`CTPLE552` similarly routes PLE 5.2 Diario Simplificado through `ctple552` and
-the `ctple52` exporter.
+`CTPLEC51` uses `ctplec51` for the PLE 4.0 schema and rejects voucher maps with
+`structured_cuo`. `CTPLE552` similarly routes PLE 5.2 Diario Simplificado
+through `ctple552` and the `ctple52` exporter. `CTPLEC52` uses `ctplec52` for
+PLE 4.0 and rejects `structured_cuo`.
 
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,

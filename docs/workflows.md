@@ -12160,7 +12160,8 @@ account and does not allow both amount fields to be nonzero. Different line
 memos on repeated account rows cause an error.
 
 The SQL menu entry CTPLE551 exposes this export as `ctple551` with the same
-arguments.
+arguments. CTPLEC51 exposes the PLE 4.0 version as `ctplec51`. Its voucher
+map must omit `structured_cuo` so the output keeps the 13-field format.
 
 Without `structured_cuo`, the output has thirteen fields separated by `|` and
 follows the 2014 SUNAT format 5.1 structure named by the supplied manual for
@@ -12200,7 +12201,8 @@ voucher map contains `structured_cuo`, the report includes field 20 and emits
 schema fields and legacy identifier mapping remain unverified.
 
 The SQL menu entry CTPLE552 exposes this export as `ctple552` with the same
-arguments.
+arguments. CTPLEC52 exposes the PLE 4.0 version as `ctplec52`. Its voucher
+map must omit `structured_cuo` so the output keeps the 13-field format.
 
 ## Generate the PLE format 6.1 Libro Mayor file
 

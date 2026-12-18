@@ -2131,12 +2131,16 @@ currency, subjournal, glosa, totals, company-name, and print-date options.
 The official PLE 5.1 text file is generated through
 [ctple51.rs](../src/contabilidad/ctple51.rs). The SQL menu's CTPLE551 command
 exposes the same exporter through [ctple551.rs](../src/contabilidad/ctple551.rs).
+The PLE 4.0 SQL menu route uses [ctplec51.rs](../src/contabilidad/ctplec51.rs),
+which rejects voucher maps with `structured_cuo`.
 [ctlibr52.rs](../src/contabilidad/ctlibr52.rs) selects consolidated journal
 movements by month, currency, and subjournal range.
 [ctlibr52.typ](../reports/ctlibr52.typ) renders a readable workpaper
 separate from the official PLE 5.2 text generated through
 [ctple52.rs](../src/contabilidad/ctple52.rs). The SQL menu's CTPLE552 command
 exposes the same exporter through [ctple552.rs](../src/contabilidad/ctple552.rs).
+The PLE 4.0 SQL menu route uses [ctplec52.rs](../src/contabilidad/ctplec52.rs),
+which rejects voucher maps with `structured_cuo`.
 Its grouping and legacy report parity remain unverified.
 [ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
 from the consolidated trial balance to bank details from
