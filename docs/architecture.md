@@ -3122,6 +3122,10 @@ documents before using the PLE file.
 [ctple514.rs](../src/contabilidad/ctple514.rs) and
 [ctple515.rs](../src/contabilidad/ctple515.rs) expose the SQL menu identifiers
 for the full and simplified exporters through this implementation.
+[ctplec11.rs](../src/contabilidad/ctplec11.rs) exposes the older SQL menu's
+PLE 4.0 14.1 export. It converts the 35-field sales rows to the 34-field 2015
+schema by combining ICBPER and other taxes in field 23. SQL loading, selection,
+and legacy output parity remain unverified.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1, Diario Simplificado 5.2, and Libro Mayor 6.1 records.
 [ctple51.rs](../src/contabilidad/ctple51.rs),

@@ -4153,6 +4153,24 @@ The SQL menu names these exports `CTPLE514` and `CTPLE515`. Use `ctple514` for
 PLE 14.1 or `ctple515` for simplified PLE 14.2. Both commands accept the same
 CSV inputs and options as `ctcpl514`.
 
+The SQL menu also exposes the 14.1 PLE 4.0 schema as `CTPLEC11`:
+
+```sh
+contable ctplec11 sales-register.csv ple-vouchers.csv sales-additions.csv \
+  2025-03 20123456789 ./ple-40
+typst compile --root / --input data=./ple-40/LE2012345678920250300140100001111-review.csv \
+  --input month=2025-03 --input ruc=20123456789 \
+  reports/ctplec11.typ sales-ple-40-review.pdf
+```
+
+CTPLEC11 uses the 34-field 14.1 structure in [SUNAT Resolution 361-2015,
+Annex 1](https://www.sunat.gob.pe/legislacion/superin/2015/anexo1-361-2015.pdf).
+It combines ICBPER and other-tax amounts in field 23. It shares the CSV input,
+regime selection, and supported sales rows with `ctcpl514`; SQL loading,
+legacy selection, and printed output parity remain unverified. Use a separate
+output directory from PLE 5.2 because both versions use the same official
+filename pattern.
+
 Maintain voucher-number counters against the same catalog. The SQL edition's
 CTNUME01 module name provides the same CSV workflow. The original
 `numeracion-comprobantes` command remains available with identical arguments:

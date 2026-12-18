@@ -419,6 +419,9 @@ The SQL menu names the PLE 5.2 sales-register exports `CTPLE514` and
 workflows for PLE 14.1 and simplified PLE 14.2. SQL data loading and persistence
 remain unverified; supported fields and export limits are documented in the
 [sales-book workflow](workflows.md#generate-ple-141-and-142-sales-files).
+`CTPLEC11` uses `ctplec11` for the 34-field PLE 4.0 14.1 format documented in
+SUNAT Resolution 361-2015, Annex 1. It merges ICBPER and other taxes in field
+23; SQL loading, selection, and populated-result parity remain unverified.
 
 The SQL menu entry `CTPLE551` routes to the official PLE 5.1 Diario exporter
 through `ctple551`. It shares the `ctple51` CSV inputs and output checks. SQL
