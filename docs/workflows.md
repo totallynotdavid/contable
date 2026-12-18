@@ -6274,14 +6274,13 @@ contable ctplan01 configurar accounts.csv 601101 false M 921101 791101 > account
 
 The command adds missing settings columns and preserves existing chart fields.
 Use `-` for an empty destination. Destination codes must exist and cannot be
-title accounts or the source account itself. An account can require a cost
-center and configure fixed destinations at the same time. During monthly
-consolidation, a generated destination row carries the source cost center when
-the destination account requires one. If the destination does not require a
-cost center, its generated row leaves that field empty. A required destination
-center must be present on the source row. A destination account cannot be
-deleted or changed to a title account. The recovered chart form stores these
-settings separately; exact legacy cost-center propagation remains unverified.
+title accounts or the source account itself. Manual §4.1 says an account marked
+as requiring a cost center must not also have fixed debit or credit destinations.
+The command rejects that combination, and consolidation also rejects it when
+found in imported chart data. A fixed-destination account may target an account
+that requires a cost center. In that case, the generated destination row carries
+the source center, which must be present; otherwise the generated row clears the
+center. This propagation remains unverified against legacy output.
 
 Set or clear a company's external-account reference shown by the recovered
 CTPLAN01 form:

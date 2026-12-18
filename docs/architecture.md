@@ -121,7 +121,9 @@ type. Generic journal validation preserves other nonempty currency codes.
 parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent
 [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs) owns chart import,
-lookup, edits, and setup commands.
+lookup, edits, and setup commands. Chart maintenance and fixed-destination
+generation reject an account configured to require a cost center and also use
+fixed destinations, as prohibited by manual §4.1.
 The shared `BalanceLevel` keeps the absent level distinct from explicit level
 1 while serializing both to their original CSV values. The
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) module uses

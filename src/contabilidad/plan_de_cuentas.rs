@@ -341,7 +341,11 @@ pub fn configurar(
         }
         writer.flush()?;
     }
-    load_account_settings(&updated)?;
+    let settings = load_account_settings(&updated)?;
+    settings
+        .get(account)
+        .ok_or("unknown account")?
+        .validate_fixed_destination_mode(account)?;
     out.write_all(&updated)?;
     Ok(())
 }

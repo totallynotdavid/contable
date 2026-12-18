@@ -236,6 +236,21 @@ impl AccountSettings {
         self.balance_level.includes_annex()
     }
 
+    pub(crate) fn validate_fixed_destination_mode(
+        &self,
+        account: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        if self.requires_cost_center
+            && (!self.debit_destination.is_empty() || !self.credit_destination.is_empty())
+        {
+            return Err(format!(
+                "account {account} cannot require a cost center and configure fixed destinations"
+            )
+            .into());
+        }
+        Ok(())
+    }
+
     pub(super) fn has_chart_controls(&self) -> bool {
         self.balance_level != BalanceLevel::Unspecified
             || !self.annex_type.is_empty()
