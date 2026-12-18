@@ -53,6 +53,12 @@ the accounting modules.
 reopen, verification, and bundle-generation commands. The accounting rules and
 generated files remain in
 [contabilidad/consolidacion.rs](../src/contabilidad/consolidacion.rs).
+[ctctl3.rs](../src/cli/ctctl3.rs) routes the recovered monthly consolidation
+register and selected-month inquiry to
+[contabilidad/ctctl3.rs](../src/contabilidad/ctctl3.rs). It projects the
+canonical period ledger through the shared parser in `periodos.rs`; SQL
+persistence, company-name lookup, and per-month historical definitive audit
+rows remain unported.
 
 [comprobantes.rs](../src/cli/comprobantes.rs) parses voucher creation,
 registration, modification, finalization, reopening, deletion, and lookup

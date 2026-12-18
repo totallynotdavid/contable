@@ -121,6 +121,7 @@ pub mod ctcpl533;
 pub mod ctcpl534;
 pub mod ctcpl535;
 pub mod ctcpl557;
+pub mod ctctl3;
 pub mod ctcuafp01;
 pub mod ctcuafp1;
 pub mod ctcuar06;

@@ -324,6 +324,25 @@ pub fn consultar(path: &Path, month: &str, out: impl Write) -> Result<(), Box<dy
     Ok(())
 }
 
+pub fn listar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let periods = leer(path)?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(AUDIT_HEADERS)?;
+    for (month, period) in periods {
+        let month_code = month.code();
+        writer.write_record([
+            month_code.as_str(),
+            period.status.code(),
+            period.date.as_str(),
+            period.time.as_str(),
+            period.user.as_str(),
+            period.reported_kind(),
+        ])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 fn require_open(
     periods: &BTreeMap<MesContable, Period>,
     month: MesContable,

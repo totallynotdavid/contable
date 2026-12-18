@@ -8994,6 +8994,22 @@ the selected preview fields for a preview month. The `type` is `PREVIO`,
 blank date, time, and user. Exact legacy timestamp and user semantics remain
 unverified.
 
+List the stored monthly consolidation register or inspect one selected month
+through the legacy CTCTL3 command:
+
+```sh
+contable ctctl3 listar periods.csv > consolidation-register.csv
+contable ctctl3 consultar periods.csv 2024-03
+```
+
+Both commands emit `month,status,date,time,user,type`. `listar` emits the
+records present in the canonical period ledger in month order; it does not
+reconstruct older definitive audit entries that this ledger does not retain.
+`consultar` uses the same selected-month rules as `consolidacion consultar`.
+The dataset supplies company context, so the CSV omits the company-name label
+shown by the legacy detail dialog. SQL storage, exact grid ordering and layout,
+and populated legacy comparison remain unverified; CTCTL3 parity is partial.
+
 Emit cumulative analytical balances through a consolidated month:
 
 ```sh
