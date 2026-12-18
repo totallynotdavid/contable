@@ -2892,6 +2892,10 @@ the total, and keeps status 8/9, voucher sequence, currency, and reference
 fields for the separate 14.1 text generator. An optional customer identity
 number supports additions without a matching monthly archive row; prior CSV
 files remain readable. Exact legacy validation remains open.
+[ctplec01.rs](../src/contabilidad/ctplec01.rs) and
+[ctple501.rs](../src/contabilidad/ctple501.rs) expose that same canonical
+sales-additional store under the recovered SQL menu names for PLE 4.0 and 5.2.
+They do not claim version-specific SQL field parity.
 [ctcpl530.rs](../src/contabilidad/ctcpl530.rs) maintains purchase PLE
 corrections with CSV CRUD operations. It derives the rectified period from the
 document date, accepts the reporting month explicitly, limits records to state
@@ -2899,6 +2903,10 @@ document date, accepts the reporting month explicitly, limits records to state
 customs-office code for a DUA/DSI reference into CTCPL533. It reads the previous
 42-column CSV schema and writes the current schema with the added field.
 Legacy rate selection and amount formula remain open.
+[ctplec03.rs](../src/contabilidad/ctplec03.rs) and
+[ctple503.rs](../src/contabilidad/ctple503.rs) expose that purchase-additional
+store under the recovered SQL menu names for PLE 4.0 and 5.2. SQL persistence
+and exact version-specific field parity remain unverified.
 [ctcpl533.rs](../src/contabilidad/ctcpl533.rs)
 emits a partial PLE 8.1 text file and same-field CSV review from the CTREGC22
 archive plus CTCPL530 corrections. Archive rows require explicit PLE base

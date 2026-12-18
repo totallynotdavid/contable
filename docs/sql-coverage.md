@@ -430,6 +430,13 @@ PLE 4.0 and rejects `structured_cuo`.
 `CTPLE561` and `CTPLEC61` expose the PLE 5.0 and 4.0 Libro Mayor export through
 the existing `ctple61` writer.
 
+The SQL menu's `CTPLEC01` and `CTPLE501` sales-addition maintenance entries
+route through `ctplec01` and `ctple501` to the canonical CSV store shared with
+`ctcpl510`. `CTPLEC03` and `CTPLE503` similarly route purchase corrections
+through `ctplec03` and `ctple503` to `ctcpl530`. These paths cover the native
+CSV maintenance operations; version-specific SQL field rules, persistence,
+and populated comparisons remain unverified.
+
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
 draft, and registration workflows. SQL persistence and legacy calculation and

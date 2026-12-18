@@ -3452,6 +3452,11 @@ The native register marks each row partial and keeps the legacy fields in CSV
 for PLE 14.1 generation. Legacy field mapping and validation parity remain
 open.
 
+The recovered SQL menu also names this maintenance flow `CTPLEC01` (PLE 4.0)
+and `CTPLE501` (PLE 5.2). The `ctplec01` and `ctple501` commands expose the
+same canonical CSV operations under those module names. Version-specific SQL
+storage and exact legacy field parity remain unverified.
+
 Maintain purchase corrections for the PLE 8.1 register with CTCPL530:
 
 ```sh
@@ -3481,6 +3486,11 @@ selection are recovered. `modificar` takes an entry with the existing key;
 `eliminar` accepts the same rectified month, original subjournal, voucher,
 sequence type, and sequence as `consultar`. The CSV is marked partial. CTCPL533
 consumes state-9 rows for the supported portion of PLE 8.1.
+
+The SQL menu names this maintenance flow `CTPLEC03` (PLE 4.0) and `CTPLE503`
+(PLE 5.2). The `ctplec03` and `ctple503` commands expose the same canonical
+CSV operations under those module names. SQL persistence and version-specific
+field parity remain unverified.
 
 Generate a partial PLE 8.1 purchase register with CTCPL533:
 
