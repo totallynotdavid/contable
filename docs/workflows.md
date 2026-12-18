@@ -161,8 +161,10 @@ unassigned area. Area codes contain one to three ASCII letters or digits,
 matching the Table 26 key length, and names contain at most 60 characters. Add
 creates an unassigned area, while modify preserves its group. Group assignment
 requires a code present in the imported Table 91 catalog. Area codes are used by
-the journal `area` field and the cost-by-area reports. Deletion checks the
-supplied journal for area references; combine all relevant years in that file.
+the journal `area` field and the cost-by-area reports. Deletion checks active
+rows in the supplied journal for area references; `_deleted=true` rows are
+ignored, a missing marker means every row is active, and invalid marker values
+are errors. Combine all relevant years in that file.
 The Table 91 labels and Table 26 links are now represented.
 
 Maintain cash-flow rubrics with CTFLUJ01 and assign their areas with CTFLUJ02:
