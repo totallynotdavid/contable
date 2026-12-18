@@ -1242,9 +1242,10 @@ periods, catalogs, balances, and existing voucher keys before finalizing them.
 sidecar for both imports and owns the shared reference key and edit contract.
 CTMOVI62 records Table 56 XANUL sales in a separate
 audit CSV and emits a zero-value receivable detail, keeping the voucher balanced
-without posting the legacy one-sided amount. Its registration can emit a new
-general-table CSV with recovered VEN01/VEN02/VEN03 defaults, preserving the
-source catalog. The
+without posting the legacy one-sided amount. The sidecar records the recovered
+legacy status, conversion type and flag, debit/credit totals, and the one-sided
+receivable detail mapping. Its registration can emit a new general-table CSV
+with recovered VEN01/VEN02/VEN03 defaults, preserving the source catalog. The
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and

@@ -51,12 +51,16 @@ const HEADERS: [&str; 31] = [
     "Anexo de Referencia",
 ];
 
-const VOIDED_SALES_METADATA_HEADERS: [&str; 5] = [
+const VOIDED_SALES_METADATA_HEADERS: [&str; 9] = [
     "source_row",
     "record_status",
     "legacy_status",
     "legacy_receivable_side",
     "resolved_receivable_account",
+    "legacy_conversion_type",
+    "legacy_conversion_flag",
+    "legacy_debit_total",
+    "legacy_credit_total",
 ];
 
 const AMOUNT_FIELDS: [(usize, &str); 8] = [
@@ -329,6 +333,10 @@ fn write_voided_sale(
         "F".to_owned(),
         receivable_side.to_owned(),
         receivable_account.to_owned(),
+        "M".to_owned(),
+        "N".to_owned(),
+        "1000.00".to_owned(),
+        "1000.00".to_owned(),
     ];
     output.extend(sale.iter().map(str::to_owned));
     writer.write_record(output)?;
