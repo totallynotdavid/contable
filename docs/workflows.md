@@ -9830,6 +9830,24 @@ rubrics. Those rubric mappings and formulas are not represented in this
 movement workpaper. CSV and Typst output are marked partial, and account names
 and legacy layout are not reconstructed.
 
+## Emit CTGYP10 annual line movements
+
+```sh
+contable ctgyp10 movimientos CTCOST.csv 202401 202412 MN L001 \
+  > ctgyp10.csv
+typst compile --root / --input data=ctgyp10.csv \
+  reports/ctgyp10.typ ctgyp10.pdf
+```
+
+The command filters CTCOST by `CT_CENCOS`, the inclusive `YYYYMM` range, and
+currency. The range must stay within one year. It emits monthly debit and
+credit totals by account and a monthly total row. Deleted CTCOST rows are
+omitted. The report preserves both sides instead of deriving a net amount.
+The form offers Table 62 or 64, detail or summary output, consolidated
+summaries, and optional zero rubrics. The Table 62/64 account mapping,
+consolidated calculation, zero-rubro behavior, and legacy layout remain
+unverified. CSV and Typst output are marked partial.
+
 Emit the partial CTGYP15b workpaper for one delegation:
 
 ```sh
