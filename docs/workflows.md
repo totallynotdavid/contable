@@ -13714,9 +13714,9 @@ report marks parity partial.
 ## Report monthly budget execution with CTPRES40
 
 CTPRES40 compares finalized execution and budget by month from January through
-the selected limit. Its recovered form offers a cost-center range and a
-checklist; this route implements the inclusive range and writes a long-form CSV
-that is readable as a Typst report:
+the selected limit. It supports the recovered center range or checklist, the
+unclassified-account option, and account grouping by Table 12 or 72 rubric. The
+command writes a long-form CSV for Typst:
 
 ```sh
 contable ctpres40 budget.csv journal.csv states.csv accounts.csv cost-centers.csv rates.csv \
@@ -13724,9 +13724,27 @@ contable ctpres40 budget.csv journal.csv states.csv accounts.csv cost-centers.cs
 typst compile --root / --input data=ctpres40.csv reports/ctpres40.typ ctpres40.pdf
 ```
 
-The chart must retain the imported `legacy_PINGEGR` column. The report includes
-only cost-center accounts classified as income (`I`) or expense (`G`), and it
-uses finalized voucher rows after checking their stored hashes and balance.
+For a checked center list, pass `- -` in place of the center range and provide
+a CSV with a `code` column:
+
+```sh
+contable ctpres40 budget.csv journal.csv states.csv accounts.csv cost-centers.csv rates.csv \
+  MN 2025-06 2025-06-30 - - --selected-centers selected-centers.csv > ctpres40.csv
+```
+
+`--include-unclassified` uses the recovered all-account mode: it includes
+cost-center accounts even when `PINGEGR` is unset and classifies every included
+account code starting with `7` as income; other codes are expenses.
+`--rubric-table 12 GENERAL_TABLES.csv` groups by imported `cost_format`, while
+`--rubric-table 72 GENERAL_TABLES.csv` groups by
+`alternate_costs_format`. The catalog must use `table,code,name` columns.
+
+Without `--include-unclassified`, the chart must retain the imported
+`legacy_PINGEGR` column, and the report includes only cost-center accounts
+classified as income (`I`) or expense (`G`). With the flag, all cost-center
+accounts use the recovered prefix rule: account codes beginning with `7` are
+income; all others are expenses. Both modes use finalized voucher rows after
+checking their stored hashes and balance.
 Income credits and expense debits increase their respective totals. Income
 debits and expense credits reduce them. The month percentage is
 `100 - execution × 100 / budget`; the accumulated percentage is
@@ -13736,10 +13754,8 @@ Pass `- -` for rates and rate date when the budget and output currencies match.
 Otherwise, the supplied US sale rate converts each budget row at the selected
 date. Journal rows are selected by their currency column; the source DBF's
 simultaneous MN and US amounts are not reconstructed. The exact annual scope,
-exchange-day mapping, SQL rounding, and layout remain unverified. The recovered
-controls for individually checked centers, accounts without an income/expense
-classification, and rubric subtotals are not implemented. CSV rows and the
-Typst report mark this route partial.
+exchange-day mapping, SQL rounding, and printed layout remain unverified. CSV
+rows and the Typst report mark this route partial.
 
 ## Build the CTPCDCB consolidated-balance workpaper
 

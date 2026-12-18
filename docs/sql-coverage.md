@@ -8,8 +8,10 @@ its entry points remain unassessed.
 The recovered SQL-backed `frmCTPRES40` report is implemented as
 [`ctpres40`](../src/contabilidad/ctpres40.rs). It compares monthly execution and
 cost-center budgets through a selected month, validates finalized voucher
-hashes, and emits CSV and Typst output. Its SQL currency pairing, rate-day map,
-optional rubric/account modes, and exact layout remain unverified; see the
+hashes, and emits CSV and Typst output. It accepts checked cost-center lists,
+the unclassified-account prefix rule, and Table 12/72 rubric grouping. Its SQL
+simultaneous currency pairing, rate-day map, annual scope, and exact layout
+remain unverified; see the
 [CTPRES40 workflow](workflows.md#report-monthly-budget-execution-with-ctpres40).
 
 The SQL menu maps CTMANT02 to transfer of the chart, annexes, exchange rates,
