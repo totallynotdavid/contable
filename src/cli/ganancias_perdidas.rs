@@ -255,7 +255,12 @@ pub(super) fn emitir_ganancias_perdidas_historico_ajustado(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::ganancias_perdidas_historico_ajustado::emitir(
+    let emitir = if args[1] == "ctgyp02" {
+        contabilidad::ctgyp02::emitir
+    } else {
+        contabilidad::ganancias_perdidas_historico_ajustado::emitir
+    };
+    emitir(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
