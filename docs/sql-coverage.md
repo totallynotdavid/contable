@@ -413,3 +413,9 @@ CTPLAN and CTTABL joins, inclusive center and voucher-date ranges, Table 13/23
 rubric choice, two grouping orders, and signed subtotals. The SQL query's exact
 server behavior, populated-result comparison, and original PRN/Excel layout
 remain unverified; see `sql-coverage.csv` for the feature record.
+
+The SQL menu names the PLE 5.2 sales-register exports `CTPLE514` and
+`CTPLE515`. The `ctple514` and `ctple515` routes use the existing CSV and Typst
+workflows for PLE 14.1 and simplified PLE 14.2. SQL data loading and persistence
+remain unverified; supported fields and export limits are documented in the
+[sales-book workflow](workflows.md#generate-ple-141-and-142-sales-files).

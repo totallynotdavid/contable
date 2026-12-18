@@ -4102,6 +4102,10 @@ legacy mapping and output parity remain unverified. The Typst report shows the
 supported reference fields, labels this slice partial, and does not alter the
 official PLE file.
 
+The SQL menu names these exports `CTPLE514` and `CTPLE515`. Use `ctple514` for
+PLE 14.1 or `ctple515` for simplified PLE 14.2. Both commands accept the same
+CSV inputs and options as `ctcpl514`.
+
 Maintain voucher-number counters against the same catalog. The SQL edition's
 CTNUME01 module name provides the same CSV workflow. The original
 `numeracion-comprobantes` command remains available with identical arguments:

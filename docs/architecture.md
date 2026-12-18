@@ -3069,6 +3069,9 @@ workflow](workflows.md#generate-ple-141-and-142-sales-files) documents the RER
 field mapping and its remaining parity gaps. Base archive rows are written
 with state 1, so users must confirm that their source contains no annulled
 documents before using the PLE file.
+[ctple514.rs](../src/contabilidad/ctple514.rs) and
+[ctple515.rs](../src/contabilidad/ctple515.rs) expose the SQL menu identifiers
+for the full and simplified exporters through this implementation.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1, Diario Simplificado 5.2, and Libro Mayor 6.1 records.
 [ctple51.rs](../src/contabilidad/ctple51.rs),
