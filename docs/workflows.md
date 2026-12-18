@@ -9387,6 +9387,32 @@ The form also offers a system date print option. The shared Typst report does
 not yet represent that option. The SQL filters and printed layout remain
 unverified.
 
+## Compare annual general balances with CTBALA27
+
+The recovered `CTBALA27` form selects two or three periods and offers no
+percentages, base-100 percentages, or absolute and relative values. The
+`ctbala27` command currently implements two selected periods without
+percentages. It applies the shared analytical-balance workflow to each period
+and joins rows by balance format and account. Debit and credit balances remain
+separate; an account missing from one period has blank amounts for that period.
+
+```sh
+contable ctbala27 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-06 2023-06 MN 10 none > balance-comparativo.csv
+typst compile --root / --input data=balance-comparativo.csv \
+  --input current_month=2024-06 --input previous_month=2023-06 \
+  --input currency=MN --input table=10 --input company="Contable S.A.C." \
+  reports/ctbala27.typ balance-comparativo.pdf
+```
+
+Pass a cost-center CSV after `none` when required by the journal; pass `-` if
+there is no center file. Append `--references ANNEXES DOCUMENT_TYPES` after the
+center argument when those catalogs are needed. The Typst report labels each
+period's debit and credit columns. Three-period comparison
+and percentage calculations are not implemented. Legacy account selection,
+rubric mapping, formulas, signs, ordering, and printed layout remain
+unverified.
+
 The selected month needs a `P` or `D` consolidation record. Choose Table `10`
 or `20`, currency `MN` or `US`, measure `S` for each month's ending balance or
 `M` for monthly net movement, and form `80` or `132`. Values are signed (debit
