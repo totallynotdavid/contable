@@ -9848,6 +9848,22 @@ summaries, and optional zero rubrics. The Table 62/64 account mapping,
 consolidated calculation, zero-rubro behavior, and legacy layout remain
 unverified. CSV and Typst output are marked partial.
 
+## Emit CTGYP11 line movements through the selected month
+
+```sh
+contable ctgyp11 movimientos CTCOST.csv 202402 MN L001 > ctgyp11.csv
+typst compile --root / --input data=ctgyp11.csv \
+  reports/ctgyp11.typ ctgyp11.pdf
+```
+
+The command reads the CTCOST path for the selected line, currency, and year.
+It emits monthly account debit and credit from January through the selected
+month. Deleted CTCOST rows are omitted. The SQL menu names the module “Por
+Linea de Venta”; the recovered form also offers Tables 22/24, detail or summary
+output, and CBA data paths. This workpaper does not implement the CBA paths,
+table mapping, formulas, summary modes, or exact printed layout. CSV and Typst
+output are marked partial.
+
 Emit the partial CTGYP15b workpaper for one delegation:
 
 ```sh

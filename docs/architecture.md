@@ -2435,6 +2435,11 @@ debit and credit totals by account in CSV for
 [Typst rendering](../reports/ctgyp10.typ). Its Table 62/64 mapping, summary
 and consolidated modes, zero-rubro behavior, and exact layout remain
 unverified.
+The SQL menu's [CTGYP11 adapter](../src/contabilidad/ctgyp11.rs) selects a
+line and cutoff month, then calls the same CTCOST movement aggregator for
+January through that month. The adapter keeps the recovered module name and
+produces a separate [Typst report](../reports/ctgyp11.typ). Its CBA modes and
+Table 22/24 calculations remain unported.
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its
