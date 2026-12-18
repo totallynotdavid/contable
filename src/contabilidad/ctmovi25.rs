@@ -359,6 +359,8 @@ pub fn generar_y_registrar(
         current_document_types,
         None,
         None,
+        false,
+        None,
         &additional_inputs,
         out,
     )

@@ -1315,7 +1315,7 @@ contable ctrgnd01 registrar periods.csv states.csv journal.csv \
   non-domiciled-other-taxes.csv non-domiciled-expenses.csv \
   non-domiciled-settings.csv CTGND.csv \
   purchase-entry.csv journal-next.csv states-next.csv CTGND-next.csv \
-  igv-payment-documents.csv
+  igv-payment-documents.csv areas.csv
 ```
 
 Use `-` for an optional cost-center or document-type catalog. `ANNEXES.csv` is
@@ -1326,9 +1326,10 @@ match `ND_CNUMIDP` and `ND_CNACIOP`. The profile must also explicitly set
 residence fields to this status. See the annex person details below. The
 command checks that the CTGND subjournal, voucher number, and date match the
 voucher template, checks the configured document, subjournal, reference
-currency, and tagged account roles, then delegates account and balance checks
-to the shared voucher registrar. All three outputs must be new paths; the
-source files stay unchanged.
+currency, tagged account roles, and area codes against Table 26, then delegates
+account and balance checks to the shared voucher registrar. Pass `-` for the
+optional IGV-document list when supplying only the final areas catalog. All
+three outputs must be new paths; the source files stay unchanged.
 `ctrgnd01 validar` checks an existing CTGND file against the parameter
 catalogs and, when supplied, the eligible Table 06 IGV payment documents.
 `listar` and `consultar` select the stored rows.
@@ -7163,6 +7164,7 @@ contable ctplan05 accounts.csv caja
 ```sh
 contable journal-check journal.csv accounts.csv
 contable journal-check journal.csv accounts.csv centers.csv annexes.csv document-types.csv
+contable journal-check journal.csv accounts.csv - - - areas.csv
 contable journal-totals journal.csv accounts.csv
 ```
 
@@ -7173,7 +7175,12 @@ fields. A nonblank annex code must exist under the account's configured annex
 type. A document type must exist in Table 06 or 15 according to the account's
 bank-reconciliation setting. Account settings make document references and due
 dates mandatory when enabled; when optional values are supplied, references
-must be complete and catalog-valid, and dates must be valid.
+must be complete and catalog-valid, and dates must be valid. `areas.csv` is the
+fourth optional catalog after centers, annexes, and document types. Existing
+rows must include an area when the account has `requires_area=true`; when the
+catalog is supplied, every nonblank area must exist in Table 26. New voucher
+entries also reject a nonblank area for an account that is not configured for
+areas.
 
 Generate a ledger of the journal's movements:
 
@@ -7211,7 +7218,7 @@ Register one balanced voucher and its pending status in an open month:
 ```sh
 contable comprobantes registrar periods.csv states.csv journal.csv voucher.csv \
   accounts.csv journal-new.csv states-new.csv subjournals.csv \
-  - annexes.csv document-types.csv
+  - annexes.csv document-types.csv areas.csv
 ```
 
 Register a voucher with automatic numbering:
@@ -7219,7 +7226,7 @@ Register a voucher with automatic numbering:
 ```sh
 contable comprobantes registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
-  states-new.csv numbering-new.csv subjournals.csv
+  states-new.csv numbering-new.csv subjournals.csv - - - areas.csv
 ```
 
 The same voucher-entry commands are available under the legacy CTMOVI01 and
@@ -7232,10 +7239,10 @@ CTMOVI03 names. Use the same arguments as `comprobantes` for `agregar`,
 ```sh
 contable ctmovi01 registrar periods.csv states.csv journal.csv voucher.csv \
   accounts.csv journal-new.csv states-new.csv subjournals.csv \
-  - annexes.csv document-types.csv
+  - annexes.csv document-types.csv areas.csv
 contable ctmovi01 registrar-auto periods.csv states.csv journal.csv \
   voucher-template.csv accounts.csv numbering.csv journal-new.csv \
-  states-new.csv numbering-new.csv subjournals.csv
+  states-new.csv numbering-new.csv subjournals.csv - - - areas.csv
 contable ctmovi03 registrar periods.csv states.csv journal.csv voucher.csv \
   accounts.csv journal-new.csv states-new.csv subjournals.csv
 ```
@@ -7600,7 +7607,7 @@ Load the converted pair into the destination dataset:
 contable ctutil07 cargar-transferencia periods-target.csv states-target.csv \
   journal-target.csv accounts.csv subjournals.csv journal-transfer.csv \
   states-transfer.csv journal-new.csv states-new.csv centers.csv \
-  annexes-merged.csv document-types.csv
+  annexes-merged.csv document-types.csv areas.csv
 ```
 
 The command removes existing destination journal details and state rows whose
@@ -7610,8 +7617,10 @@ summary's `replaced_existing` field shows whether the destination already had
 that voucher key. The target and transfer journal schemas and state schemas
 must match exactly. Every transferred voucher needs one matching P/F state
 row. The import validates the target period, subjournal, accounts, supported
-references, and per-currency balance before writing either output. Finalized
-hashes are checked before import. All output paths must be new and distinct
+references, supplied area codes against Table 26, and per-currency balance
+before writing either output. Append `areas.csv` after document types when
+transferred details contain areas. Finalized hashes are checked before import.
+All output paths must be new and distinct
 from every input. The recovered key replacement behavior is implemented, but
 exact legacy data and output parity remain unverified.
 
@@ -8091,18 +8100,22 @@ remain unverified.
 
 `cost_center` is required and enabled only when its account has
 `requires_cost_center=true`. Any nonblank center code must exist in the supplied
-cost-center CSV. Pass that file as the optional final argument to voucher add or
-modify, registration, finalization, journal checks, journal ledger, and
-consolidation commands whenever the journal contains center codes. Accounts
-with `registration_mode=A` cannot be entered manually by add or modify commands.
-Configured annex, document, due-date, second-document-reference, and payment
-method fields are also validated. `payment_method` maps the legacy `DMEDPAG`
-field and is required for accounts with `requires_payment_method=S`. It is
-limited to eight bytes, matching the legacy detail field. The PGP table's
-per-program method restrictions are not imported, so the code is not checked
-against those restrictions yet. Pass `-` for the optional cost-center catalog
-when supplying annex or document type catalogs. Consolidation applies fixed
-destinations and can apply the optional transfer table. See
+cost-center CSV. Pass that file as the first optional reference to voucher add
+or modify, registration, finalization, journal checks, journal ledger, and
+consolidation commands whenever the journal contains center codes. Append
+`areas.csv` after cost centers, annexes, and document types for journal checks,
+voucher add or modify, registration, finalization, and CSV voucher transfers.
+A nonblank `area` requires `requires_area=true` and a matching Table 26 code;
+accounts with `requires_area=true` must have an area. The catalog is needed only
+when a voucher uses area codes. Accounts with `registration_mode=A` cannot be
+entered manually by add or modify commands. Configured annex, document,
+due-date, second-document-reference, and payment method fields are also
+validated. `payment_method` maps the legacy `DMEDPAG` field and is required for
+accounts with `requires_payment_method=S`. It is limited to eight bytes,
+matching the legacy detail field. The PGP table's per-program method
+restrictions are not imported, so the code is not checked against those
+restrictions yet. Pass `-` for omitted catalogs before `areas.csv`. Consolidation
+applies fixed destinations and can apply the optional transfer table. See
 [Run monthly consolidation](#run-monthly-consolidation) for its command and
 current parity limits.
 
@@ -8275,7 +8288,7 @@ Replace an existing pending voucher with corrected lines:
 ```sh
 contable comprobantes modificar periods.csv states.csv journal.csv voucher.csv \
   accounts.csv subjournals.csv \
-  - annexes.csv document-types.csv > journal-new.csv
+  - annexes.csv document-types.csv areas.csv > journal-new.csv
 ```
 
 The status file must contain the voucher as pending (`P`), with a blank
@@ -8290,7 +8303,7 @@ Finalize a pending voucher using a status CSV with columns
 
 ```sh
 contable comprobantes finalizar periods.csv states.csv journal.csv accounts.csv \
-  01 000001 - annexes.csv document-types.csv > states-new.csv
+  01 000001 - annexes.csv document-types.csv areas.csv > states-new.csv
 ```
 
 The selected voucher must be pending (`P`), have valid accounts and dates, and
@@ -10982,11 +10995,13 @@ contable ctregu04 generar-registrar \
   exchange-difference-candidates.csv periods.csv states.csv journal.csv \
   accounts.csv exchange-difference-parameters.csv subjournals.csv \
   2024-03-31 journal.next.csv states.next.csv \
-  cost-centers.csv annexes.csv document-types.csv \
+  cost-centers.csv annexes.csv document-types.csv areas.csv \
   > exchange-difference-registered.csv
 ```
 
-Use `-` for any optional catalog that is not present. The command registers
+Use `-` for any optional catalog that is not present. Append `areas.csv` after
+the document-type catalog when the current journal contains area codes. The
+command registers
 the generated vouchers as pending entries in US-then-MN order. It validates
 each voucher against the current journal state, open period, chart, subjournal,
 and supplied catalogs. It writes the new journal and state files only after all

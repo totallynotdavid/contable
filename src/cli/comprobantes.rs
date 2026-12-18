@@ -7,8 +7,8 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
     }
 
     match args.get(2).and_then(|command| command.to_str()) {
-        Some("finalizar") if (9..=12).contains(&args.len()) => {
-            Some(contabilidad::comprobantes::finalizar(
+        Some("finalizar") if (9..=13).contains(&args.len()) => {
+            Some(contabilidad::comprobantes::finalizar_con_areas(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
                 Path::new(&args[5]),
@@ -18,10 +18,11 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 9),
                 super::optional_path(args, 10),
                 super::optional_path(args, 11),
+                super::optional_path(args, 12),
                 io::stdout().lock(),
             ))
         }
-        Some("modificar") if (9..=12).contains(&args.len()) => {
+        Some("modificar") if (9..=13).contains(&args.len()) => {
             Some(contabilidad::comprobantes::modificar(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -32,6 +33,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 9),
                 super::optional_path(args, 10),
                 super::optional_path(args, 11),
+                super::optional_path(args, 12),
                 None,
                 io::stdout().lock(),
             ))
@@ -47,7 +49,24 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 9),
                 super::optional_path(args, 10),
                 super::optional_path(args, 11),
+                None,
                 Some(super::payment_program_context(args, 12)),
+                io::stdout().lock(),
+            ))
+        }
+        Some("modificar") if args.len() == 19 && args[13] == "--payment-program" => {
+            Some(contabilidad::comprobantes::modificar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                super::optional_path(args, 9),
+                super::optional_path(args, 10),
+                super::optional_path(args, 11),
+                super::optional_path(args, 12),
+                Some(super::payment_program_context(args, 13)),
                 io::stdout().lock(),
             ))
         }
@@ -73,7 +92,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
             Path::new(&args[8]),
             Path::new(&args[9]),
         )),
-        Some("registrar") if (11..=14).contains(&args.len()) => {
+        Some("registrar") if (11..=15).contains(&args.len()) => {
             Some(contabilidad::comprobantes::registrar(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -86,6 +105,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 11),
                 super::optional_path(args, 12),
                 super::optional_path(args, 13),
+                super::optional_path(args, 14),
                 None,
                 io::stdout().lock(),
             ))
@@ -103,11 +123,30 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 11),
                 super::optional_path(args, 12),
                 super::optional_path(args, 13),
+                None,
                 Some(super::payment_program_context(args, 14)),
                 io::stdout().lock(),
             ))
         }
-        Some("registrar-auto") if (13..=16).contains(&args.len()) => {
+        Some("registrar") if args.len() == 21 && args[15] == "--payment-program" => {
+            Some(contabilidad::comprobantes::registrar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                super::optional_path(args, 11),
+                super::optional_path(args, 12),
+                super::optional_path(args, 13),
+                super::optional_path(args, 14),
+                Some(super::payment_program_context(args, 15)),
+                io::stdout().lock(),
+            ))
+        }
+        Some("registrar-auto") if (13..=17).contains(&args.len()) => {
             Some(contabilidad::comprobantes::registrar_automatico(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -122,6 +161,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 13),
                 super::optional_path(args, 14),
                 super::optional_path(args, 15),
+                super::optional_path(args, 16),
                 None,
                 io::stdout().lock(),
             ))
@@ -141,11 +181,32 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 13),
                 super::optional_path(args, 14),
                 super::optional_path(args, 15),
+                None,
                 Some(super::payment_program_context(args, 16)),
                 io::stdout().lock(),
             ))
         }
-        Some("agregar") if (8..=11).contains(&args.len()) => {
+        Some("registrar-auto") if args.len() == 23 && args[17] == "--payment-program" => {
+            Some(contabilidad::comprobantes::registrar_automatico(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                Path::new(&args[11]),
+                Path::new(&args[12]),
+                super::optional_path(args, 13),
+                super::optional_path(args, 14),
+                super::optional_path(args, 15),
+                super::optional_path(args, 16),
+                Some(super::payment_program_context(args, 17)),
+                io::stdout().lock(),
+            ))
+        }
+        Some("agregar") if (8..=12).contains(&args.len()) => {
             Some(contabilidad::comprobantes::agregar(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -155,6 +216,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 8),
                 super::optional_path(args, 9),
                 super::optional_path(args, 10),
+                super::optional_path(args, 11),
                 None,
                 io::stdout().lock(),
             ))
@@ -169,11 +231,27 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 8),
                 super::optional_path(args, 9),
                 super::optional_path(args, 10),
+                None,
                 Some(super::payment_program_context(args, 11)),
                 io::stdout().lock(),
             ))
         }
-        Some("agregar-auto") if (11..=14).contains(&args.len()) => {
+        Some("agregar") if args.len() == 18 && args[12] == "--payment-program" => {
+            Some(contabilidad::comprobantes::agregar(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                super::optional_path(args, 8),
+                super::optional_path(args, 9),
+                super::optional_path(args, 10),
+                super::optional_path(args, 11),
+                Some(super::payment_program_context(args, 12)),
+                io::stdout().lock(),
+            ))
+        }
+        Some("agregar-auto") if (11..=15).contains(&args.len()) => {
             Some(contabilidad::comprobantes::agregar_automatico(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
@@ -186,6 +264,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 11),
                 super::optional_path(args, 12),
                 super::optional_path(args, 13),
+                super::optional_path(args, 14),
                 None,
                 io::stdout().lock(),
             ))
@@ -203,7 +282,26 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
                 super::optional_path(args, 11),
                 super::optional_path(args, 12),
                 super::optional_path(args, 13),
+                None,
                 Some(super::payment_program_context(args, 14)),
+                io::stdout().lock(),
+            ))
+        }
+        Some("agregar-auto") if args.len() == 21 && args[15] == "--payment-program" => {
+            Some(contabilidad::comprobantes::agregar_automatico(
+                Path::new(&args[3]),
+                Path::new(&args[4]),
+                Path::new(&args[5]),
+                Path::new(&args[6]),
+                Path::new(&args[7]),
+                Path::new(&args[8]),
+                Path::new(&args[9]),
+                Path::new(&args[10]),
+                super::optional_path(args, 11),
+                super::optional_path(args, 12),
+                super::optional_path(args, 13),
+                super::optional_path(args, 14),
+                Some(super::payment_program_context(args, 15)),
                 io::stdout().lock(),
             ))
         }

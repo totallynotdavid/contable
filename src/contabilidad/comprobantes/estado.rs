@@ -24,12 +24,72 @@ pub fn finalizar(
     document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    finalizar_with_area_policy(
+        periods,
+        states,
+        journal,
+        accounts,
+        subjournal,
+        voucher,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        false,
+        out,
+    )
+}
+
+pub fn finalizar_con_areas(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    subjournal: &str,
+    voucher: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    areas: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    finalizar_with_area_policy(
+        periods,
+        states,
+        journal,
+        accounts,
+        subjournal,
+        voucher,
+        cost_centers,
+        annexes,
+        document_types,
+        areas,
+        true,
+        out,
+    )
+}
+
+fn finalizar_with_area_policy(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    subjournal: &str,
+    voucher: &str,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    areas: Option<&Path>,
+    require_area_catalog: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let states_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
     let account_data = fs::read(accounts)?;
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     let finalized = finalizar_desde_datos(
         periods,
         &states_data,
@@ -40,6 +100,8 @@ pub fn finalizar(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        area_data.as_deref(),
+        require_area_catalog,
     )?;
     let mut out = out;
     out.write_all(&finalized)?;
@@ -56,6 +118,8 @@ pub(crate) fn finalizar_desde_datos(
     cost_centers: Option<&[u8]>,
     annexes: Option<&[u8]>,
     document_types: Option<&[u8]>,
+    areas: Option<&[u8]>,
+    require_area_catalog: bool,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(states);
     let headers = reader.headers()?.clone();
@@ -137,7 +201,15 @@ pub(crate) fn finalizar_desde_datos(
     }
     let chart = translate_accounts(accounts)?;
     let details = translate_journal(&selected)?;
-    validate_finalization_entries(accounts, &selected, cost_centers, annexes, document_types)?;
+    validate_finalization_entries(
+        accounts,
+        &selected,
+        cost_centers,
+        annexes,
+        document_types,
+        areas,
+        require_area_catalog,
+    )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher cannot be finalized".into());
     }

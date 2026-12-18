@@ -3,8 +3,8 @@ use super::{
     COST_CENTER_TRANSFER_ORIGIN, EstadoComprobanteTipo, FIXED_DESTINATION_ORIGIN,
     append_csv_columns, estado, prepare_detail_conversion_schema,
     require_detail_conversion_metadata_for_modify, split_voucher_metadata, translate_accounts,
-    translate_journal, valid_date, validate_account_types_with_references, validate_manual_entries,
-    validate_new_voucher_details, write_new_files,
+    translate_journal, valid_date, validate_account_types_with_area_references,
+    validate_manual_entries, validate_new_voucher_details, write_new_files,
 };
 use crate::{
     contabilidad::{
@@ -72,6 +72,7 @@ pub fn agregar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -83,6 +84,7 @@ pub fn agregar(
         cost_centers,
         annexes,
         document_types,
+        areas,
         payment_program.as_ref(),
         Operacion::Agregar {
             periods,
@@ -106,6 +108,7 @@ pub fn registrar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -121,8 +124,10 @@ pub fn registrar(
         cost_centers,
         annexes,
         document_types,
+        areas,
         payment_program,
         false,
+        true,
         out,
     )
 }
@@ -137,6 +142,8 @@ pub(crate) fn registrar_secuencia(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
+    require_area_catalog: bool,
 ) -> Result<(Vec<u8>, Vec<u8>, Vec<(String, String)>), Box<dyn Error>> {
     if vouchers.is_empty() {
         return Err("registration sequence has no vouchers".into());
@@ -147,6 +154,7 @@ pub(crate) fn registrar_secuencia(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     let mut journal_data = fs::read(journal)?;
     let mut state_data = fs::read(states)?;
     let mut registered = Vec::with_capacity(vouchers.len());
@@ -168,6 +176,8 @@ pub(crate) fn registrar_secuencia(
             cost_center_data.as_deref(),
             annex_data.as_deref(),
             document_type_data.as_deref(),
+            area_data.as_deref(),
+            require_area_catalog,
             None,
             Operacion::Agregar {
                 periods,
@@ -196,6 +206,7 @@ pub(crate) fn registrar_cierre(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     registrar_internal(
@@ -210,8 +221,10 @@ pub(crate) fn registrar_cierre(
         cost_centers,
         annexes,
         document_types,
+        areas,
         None,
         true,
+        false,
         out,
     )
 }
@@ -229,6 +242,7 @@ pub(crate) fn registrar_cierre_desde_datos(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     additional_inputs: &[&Path],
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -244,10 +258,12 @@ pub(crate) fn registrar_cierre_desde_datos(
         cost_centers,
         annexes,
         document_types,
+        areas,
         None,
         None,
         additional_inputs,
         true,
+        false,
         out,
     )
 }
@@ -264,8 +280,10 @@ fn registrar_internal(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     permitir_asiento_cierre: bool,
+    require_area_catalog: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let voucher_template = fs::read(voucher)?;
@@ -281,10 +299,12 @@ fn registrar_internal(
         cost_centers,
         annexes,
         document_types,
+        areas,
         payment_program,
         Some(voucher),
         &[],
         permitir_asiento_cierre,
+        require_area_catalog,
         out,
     )
 }
@@ -302,10 +322,12 @@ fn registrar_internal_desde_datos(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     voucher_input: Option<&Path>,
     additional_inputs: &[&Path],
     permitir_asiento_cierre: bool,
+    require_area_catalog: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let state_data = fs::read(states)?;
@@ -322,6 +344,7 @@ fn registrar_internal_desde_datos(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     let payment_program_data = payment_program
         .as_ref()
         .map(PaymentProgramContext::load)
@@ -334,6 +357,8 @@ fn registrar_internal_desde_datos(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        area_data.as_deref(),
+        require_area_catalog,
         payment_program_data,
         Operacion::Agregar {
             periods,
@@ -347,6 +372,7 @@ fn registrar_internal_desde_datos(
         .chain(cost_centers)
         .chain(annexes)
         .chain(document_types)
+        .chain(areas)
         .collect();
     inputs.extend(voucher_input);
     inputs.extend(additional_inputs.iter().copied());
@@ -376,6 +402,7 @@ pub fn registrar_automatico(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -394,7 +421,9 @@ pub fn registrar_automatico(
         cost_centers,
         annexes,
         document_types,
+        areas,
         payment_program,
+        true,
         Some(voucher),
         &[],
         out,
@@ -416,7 +445,9 @@ pub(crate) fn registrar_automatico_desde_datos(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
+    require_area_catalog: bool,
     voucher_input: Option<&Path>,
     additional_inputs: &[&Path],
     out: impl Write,
@@ -429,6 +460,7 @@ pub(crate) fn registrar_automatico_desde_datos(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     let payment_program_data = payment_program
         .as_ref()
         .map(PaymentProgramContext::load)
@@ -450,6 +482,8 @@ pub(crate) fn registrar_automatico_desde_datos(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        area_data.as_deref(),
+        require_area_catalog,
         payment_program_data,
         Operacion::Agregar {
             periods,
@@ -463,6 +497,7 @@ pub(crate) fn registrar_automatico_desde_datos(
         .chain(cost_centers)
         .chain(annexes)
         .chain(document_types)
+        .chain(areas)
         .collect();
     inputs.extend(voucher_input);
     inputs.extend(additional_inputs.iter().copied());
@@ -509,6 +544,7 @@ pub fn agregar_automatico(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -519,6 +555,7 @@ pub fn agregar_automatico(
     let numbering_data = numeracion_comprobantes::read_or_empty(numbering)?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     let payment_program_data = payment_program
         .as_ref()
         .map(PaymentProgramContext::load)
@@ -537,6 +574,8 @@ pub fn agregar_automatico(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        area_data.as_deref(),
+        true,
         payment_program_data,
         Operacion::Agregar {
             periods,
@@ -548,6 +587,7 @@ pub fn agregar_automatico(
         .chain(cost_centers)
         .chain(annexes)
         .chain(document_types)
+        .chain(areas)
         .collect();
     if let Some(context) = &payment_program {
         input_paths.extend([context.settings.as_path(), context.methods.as_path()]);
@@ -580,6 +620,7 @@ pub fn modificar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<PaymentProgramContext>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -591,6 +632,7 @@ pub fn modificar(
         cost_centers,
         annexes,
         document_types,
+        areas,
         payment_program.as_ref(),
         Operacion::Modificar {
             periods,
@@ -623,6 +665,7 @@ fn guardar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     payment_program: Option<&PaymentProgramContext>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
@@ -639,6 +682,7 @@ fn guardar(
     let cost_center_data = cost_centers.map(fs::read).transpose()?;
     let annex_data = annexes.map(fs::read).transpose()?;
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     let payment_program_data = payment_program
         .map(PaymentProgramContext::load)
         .transpose()?;
@@ -650,6 +694,8 @@ fn guardar(
         cost_center_data.as_deref(),
         annex_data.as_deref(),
         document_type_data.as_deref(),
+        area_data.as_deref(),
+        true,
         payment_program_data,
         operation,
     )
@@ -1009,6 +1055,8 @@ pub(super) fn guardar_datos(
     cost_center_data: Option<&[u8]>,
     annex_data: Option<&[u8]>,
     document_type_data: Option<&[u8]>,
+    area_data: Option<&[u8]>,
+    require_area_catalog: bool,
     payment_program: Option<PaymentProgramData>,
     operation: Operacion<'_>,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
@@ -1099,7 +1147,13 @@ pub(super) fn guardar_datos(
             &voucher_rows,
         )?;
     }
-    validate_manual_entries(account_data, &source_voucher_data, cost_center_data)?;
+    validate_manual_entries(
+        account_data,
+        &source_voucher_data,
+        cost_center_data,
+        area_data,
+        require_area_catalog,
+    )?;
     validate_new_voucher_details(
         account_data,
         &source_voucher_data,
@@ -1128,12 +1182,13 @@ pub(super) fn guardar_datos(
     let merged = merged.into_inner()?;
     let chart = translate_accounts(account_data)?;
     let details = translate_journal(&merged)?;
-    validate_account_types_with_references(
+    validate_account_types_with_area_references(
         account_data,
         &merged,
         cost_center_data,
         annex_data,
         document_type_data,
+        area_data,
     )?;
     if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
         return Err("unbalanced voucher; run journal-check for details".into());

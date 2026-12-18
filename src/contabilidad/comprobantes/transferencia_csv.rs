@@ -84,6 +84,7 @@ pub fn cargar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     cargar_con_politica(
@@ -99,6 +100,7 @@ pub fn cargar(
         cost_centers,
         annexes,
         document_types,
+        areas,
         false,
         out,
     )
@@ -117,6 +119,7 @@ pub(crate) fn cargar_reemplazando(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     cargar_con_politica(
@@ -132,6 +135,7 @@ pub(crate) fn cargar_reemplazando(
         cost_centers,
         annexes,
         document_types,
+        areas,
         true,
         out,
     )
@@ -150,6 +154,7 @@ fn cargar_con_politica(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     reemplazar_existentes: bool,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -158,6 +163,7 @@ fn cargar_con_politica(
     let cost_centers_data = cost_centers.map(fs::read).transpose()?;
     let annexes_data = annexes.map(fs::read).transpose()?;
     let document_types_data = document_types.map(fs::read).transpose()?;
+    let areas_data = areas.map(fs::read).transpose()?;
 
     let mut journal_data = fs::read(journal)?;
     let mut target_journal_reader = csv::Reader::from_reader(journal_data.as_slice());
@@ -382,6 +388,8 @@ fn cargar_con_politica(
             cost_centers_data.as_deref(),
             annexes_data.as_deref(),
             document_types_data.as_deref(),
+            areas_data.as_deref(),
+            true,
             None,
             Operacion::Agregar {
                 periods,
@@ -413,6 +421,7 @@ fn cargar_con_politica(
     inputs.extend(cost_centers);
     inputs.extend(annexes);
     inputs.extend(document_types);
+    inputs.extend(areas);
     write_new_files(
         &[
             (journal_output, &journal_data),

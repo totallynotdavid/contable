@@ -594,6 +594,8 @@ pub fn generar_y_registrar(
         None,
         annexes,
         document_types,
+        None,
+        false,
     )?;
     if templates.len() != registered.len()
         || templates
