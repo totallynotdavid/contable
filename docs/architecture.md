@@ -1403,8 +1403,12 @@ selects buy or sell because the manual does not name a side. Whole-voucher
 rates remain in voucher state; converted 5.2 rows retain resolved rate inputs
 in journal detail columns, while voucher state keeps only the conversion flag
 and source-currency marker when the source is known for that path. The
-manual's MN-to-US multiplication wording conflicts with the native rate
-convention; legacy output parity remains unverified.
+recovered `frmCTCOPI071.GrabaDetalle2` and `frmCTMOVI622` handlers divide MN
+amounts by the rate, multiply US amounts by it, and round with
+`Math.Round(..., 2)` (decompiled source lines 44574–44630 and 130604–130636).
+The shared engine uses fixed-point midpoint-to-even rounding for those rules.
+The manual's MN-to-US multiplication wording conflicts with the recovered
+handlers; live legacy-result parity remains unverified.
 [conciliacion.rs](../src/contabilidad/conciliacion.rs) imports Table 16
 reconciliation categories. Its `estados_cuenta` child verifies native statement
 headers and movements against bank-account and Table 15 CSVs. It derives

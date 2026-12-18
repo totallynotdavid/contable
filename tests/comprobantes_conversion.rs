@@ -317,3 +317,59 @@ fn converts_standard_vouchers_and_registers_the_bimonetary_template() {
 
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn rounds_conversion_midpoints_to_even_in_both_currency_directions() {
+    let dir = temp_dir();
+    let rates = dir.join("rates.csv");
+    fs::write(
+        &rates,
+        concat!(
+            "date,currency,buy,sell\n",
+            "2025-01-15,US,2.000000,2.000000\n",
+            "2025-01-16,US,2.500000,2.500000\n",
+        ),
+    )
+    .unwrap();
+
+    let voucher_mn = dir.join("voucher-mn.csv");
+    fs::write(
+        &voucher_mn,
+        concat!(
+            "date,subjournal,voucher,account,side,amount\n",
+            "2025-01-15,01,000001,101,D,0.05\n",
+            "2025-01-15,01,000001,201,H,0.05\n",
+        ),
+    )
+    .unwrap();
+    let mn_to_us = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "MN",
+        "M",
+        voucher_mn.to_str().unwrap(),
+    ]);
+    assert_converted(&mn_to_us, "us_amount", "0.02");
+
+    let voucher_us = dir.join("voucher-us.csv");
+    fs::write(
+        &voucher_us,
+        concat!(
+            "date,subjournal,voucher,account,side,amount\n",
+            "2025-01-16,01,000002,101,D,0.01\n",
+            "2025-01-16,01,000002,201,H,0.01\n",
+        ),
+    )
+    .unwrap();
+    let us_to_mn = cli(&[
+        "comprobantes",
+        "convertir",
+        rates.to_str().unwrap(),
+        "US",
+        "M",
+        voucher_us.to_str().unwrap(),
+    ]);
+    assert_converted(&us_to_mn, "mn_amount", "0.02");
+    fs::remove_dir_all(dir).unwrap();
+}

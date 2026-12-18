@@ -7999,10 +7999,12 @@ rate, rate date, and buy/sell/custom selection. All rows must belong to the
 same dated voucher. Registration stores that header metadata in the voucher
 state. The native rate convention is moneda
 nacional per US dollar: MN amounts divide by the rate and US amounts multiply
-by it. Results round to cents, with half values away from zero. The manual's
-page 107 describes multiplication for MN-to-US conversion, which conflicts
-with the rate convention used elsewhere in the native accounting calculations;
-legacy parity remains unverified.
+by it. Conversion rounds exact midpoint values to even cents. This matches the
+recovered `Math.Round(..., 2)` calls in `frmCTCOPI071.GrabaDetalle2` and
+`frmCTMOVI622` (decompiled source lines 44574–44630 and 130604–130636). The
+manual's page 107 describes multiplication for MN-to-US conversion; the
+recovered handlers divide by the rate. Live legacy-result parity remains
+unverified.
 
 For standard-without-conversion vouchers, select a conversion type per detail
 line or enter both currency amounts manually:
