@@ -1,6 +1,19 @@
 use crate::contabilidad;
 use std::{error::Error, ffi::OsString, io, path::Path};
 
+pub(super) fn route(args: &mut [OsString]) {
+    if args.get(1).is_some_and(|command| command == "ctmovi25")
+        && args.get(2).is_some_and(|operation| {
+            matches!(
+                operation.to_str(),
+                Some("validar" | "generar" | "generar-registrar")
+            )
+        })
+    {
+        args[1] = OsString::from("asientos-apertura");
+    }
+}
+
 pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> {
     if args.get(1).is_none_or(|value| value != "ctmovi25")
         || args

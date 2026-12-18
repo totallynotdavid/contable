@@ -11435,6 +11435,18 @@ contable asientos-apertura validar \
   > opening-plan.csv
 ```
 
+The legacy CTMOVI25 module name accepts the same opening actions. For example:
+
+```sh
+contable ctmovi25 validar \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  2025-01-01 - --references prior-annexes.csv prior-document-types.csv \
+  > opening-plan.csv
+```
+
+`ctmovi25 reconstruir-saldos` is a separate native snapshot-rebuild command.
+
 The command requires at least one journal entry in the prior fiscal year, as
 well as a definitively consolidated prior December (§5.14.1, p.177). It repeats
 the consolidation checks for each month with active journal rows or voucher
