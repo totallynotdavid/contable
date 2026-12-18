@@ -694,7 +694,10 @@ the independent SUNAT chart used by PDT Renta Anual §11.5.1. It validates the
 native code, description, and indicator fields and provides CSV import,
 maintenance, lookup, and alphabetical ordering. It also maintains a separate
 CSV that assigns each company account to one SUNAT account and resolves the
-names for listing. [plan_cuentas_sunat/previo.rs](../src/contabilidad/plan_cuentas_sunat/previo.rs)
+names for listing. [ctplab01.rs](../src/contabilidad/ctplab01.rs) maps the
+SQL menu command to these shared chart operations. SQL persistence and screen
+behavior remain unverified.
+[plan_cuentas_sunat/previo.rs](../src/contabilidad/plan_cuentas_sunat/previo.rs)
 verifies the selected December consolidation, lists used accounts without a
 mapping, and aggregates mapped opening and current-year values by SUNAT account
 and currency. [ctbals02.rs](../src/contabilidad/ctbals02.rs) maintains that
