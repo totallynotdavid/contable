@@ -5,6 +5,7 @@ mod conciliacion;
 mod consolidacion;
 mod ctarea;
 mod ctcost;
+mod ctelim01;
 mod ctfoes;
 mod ctlibr;
 mod ctmovi02;
@@ -5754,6 +5755,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     }
     let result = if let Some(result) = comprobantes::ejecutar(&args) {
         result
+    } else if let Some(result) = ctelim01::ejecutar(&args) {
+        result
     } else if args.len() == 12 && args[1] == "ctmovi03" && args[2] == "consulta-sql" {
         let year = args[7].to_string_lossy();
         let month = args[8].to_string_lossy();
@@ -9590,6 +9593,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTCHEQ02_USAGE}");
         eprintln!("       {CTCHEQ09_USAGE}");
         eprintln!("       {CTCHEQ10_USAGE}");
+        eprintln!("       {}", ctelim01::USAGE.trim_start_matches("usage: "));
         eprintln!("       {CTCHEQ04_USAGE}");
         eprintln!("       {CTCHEQ05_USAGE}");
         eprintln!("       {CTCHEQ06_USAGE}");
