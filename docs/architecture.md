@@ -1967,8 +1967,13 @@ accounts used in the special area-cost reports.
 catalog and lists, looks up, adds, modifies, or removes raw CTG rows while
 preserving source order and unknown fields. Add and modify stamp `TDATE` and
 `THORA` from the local system clock when both columns exist. The CSV uses ISO
-dates and 24-hour times; locale-specific formatting, table-specific defaults,
-and validation remain outside the raw-row commands.
+dates and 24-hour times; locale-specific formatting and table-specific defaults
+remain outside the raw-row commands. It enforces the manual's fixed-table rules
+for Tables 08, 09, 15–19, 27, 90, and 91; reserves Table 59 for purchase
+parameters and Table 93 for supported parameter workflows; restricts Table 00
+additions to setup; and prevents adding Table 03 currencies or deleting its
+predefined MN, ME, and UZ codes. Supported special editors such as
+`parametros-generales` retain their narrower update paths.
 [tablas-generales.typ](../reports/tablas-generales.typ) renders the selected
 catalog as a readable PDF; print, screen, and text layout parity remain
 unverified. The sample menu names this workflow `CTTABL03`;
@@ -1978,7 +1983,7 @@ general-table editor under its legacy module name. It uses Table 00 rows to
 validate selected table codes and delegates raw CSV maintenance to
 `tablas_generales.rs`; listing sorts active rows by `TCLAVE` per the recovered
 SQL queries. SQL collation, locale-specific timestamp formatting, SQL-specific
-defaults, and table-level validation remain partial.
+defaults, and remaining table-level validation remain partial.
 [ctmedi01.rs](../src/contabilidad/ctmedi01.rs) restricts the shared table
 editor to Table 51, preserving the SQL menu's payment-method module name.
 CPPAGP01 imports these entries for its program selections, and voucher
