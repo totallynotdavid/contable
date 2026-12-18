@@ -2286,6 +2286,8 @@ with the manual's January opening and optional ACM rules. Its Typst template
 [balance-general-analisis.typ](../reports/balance-general-analisis.typ) renders
 the workpaper and accepts the short or extended company name. Subtotals and
 legacy presentation parity remain unverified.
+[ctbala14.rs](../src/contabilidad/ctbala14.rs) routes the recovered SQL menu
+name to this shared balance-analysis workpaper.
 [balance_general_doce_meses.rs](../src/contabilidad/balance_general_doce_meses.rs)
 uses `MesContable` for the selected month and journal period prefixes, then
 builds an annual opening balance and monthly CSV workpaper. Its Typst template

@@ -90,6 +90,13 @@ explicit Table 10 or 20 choice because the recovered form does not expose that
 setting. SQL filters, the default account format, persistence, and printed
 layout remain unverified.
 
+The recovered SQL menu maps CTBALA14 to “Análisis del Balance General.” Its
+form selects currency, balance format, year/month, and ACM inclusion. The
+`ctbala14` command routes to the shared balance-analysis workpaper, which emits
+prior balance, monthly debit and credit movement, and ending balance by
+account. SQL filters, exact account selection, subtotals, sign presentation,
+and printed layout remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact
