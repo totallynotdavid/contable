@@ -9851,6 +9851,29 @@ summaries, and optional zero rubrics. The Table 62/64 account mapping,
 consolidated calculation, zero-rubro behavior, and legacy layout remain
 unverified. CSV and Typst output are marked partial.
 
+## Emit CTCOST90 cost-center and rubric comparison
+
+```sh
+contable ctcost90 comparar CTCOMD.csv CTPLAN.csv CTTABL.csv \
+  2025-01-01 2025-12-31 001 999 MN 13 centro > ctcost90.csv
+typst compile --root / --input data=ctcost90.csv \
+  reports/ctcost90.typ ctcost90.pdf
+```
+
+Use ISO inclusive date bounds, inclusive cost-center bounds, currency `MN` or
+`US`, rubric table `13` or `23`, and grouping `centro` or `rubro`. The command
+reads `DFECCOM2`, `DCENCOS`, and voucher detail from `CTCOMD.csv`; it joins
+active `PCUENTA` rows with `PVTIPCTA` other than `X`, using `PFORGNA` for Table
+13 and `PFOR05` for Table 23. `CTTABL.csv` supplies Table 05 center names and
+selected rubric names. Credit amounts are negative, matching the recovered
+report's D/H sign rule. Duplicate active account or selected table keys are
+rejected to avoid multiplying totals.
+
+The recovered form also writes a fixed-width PRN report or an Excel workbook.
+This route emits a signed CSV hierarchy and Typst PDF instead. SQL persistence,
+server collation, duplicate-join behavior, exact report layout, and comparison
+against populated legacy results remain unverified; output is marked partial.
+
 ## Emit CTGYP11 line movements through the selected month
 
 ```sh

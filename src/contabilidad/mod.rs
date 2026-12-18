@@ -114,6 +114,7 @@ pub mod ctcost41;
 pub mod ctcost42;
 pub mod ctcost43;
 pub mod ctcost44;
+pub mod ctcost90;
 pub mod ctcpl510;
 pub mod ctcpl514;
 pub mod ctcpl530;
