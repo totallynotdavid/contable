@@ -13496,8 +13496,11 @@ period movements without an opening row or totals.
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa
 sources. The report keeps MN and US movements and balances in separate columns.
-Each movement also records its source currency. Supply `-` for the states path
-when selecting `movimientos` glosa.
+Each movement also records its source currency and the detail exchange rate
+from `DTIPCAM` when the journal export includes `exchange_rate`. If the detail
+rate is blank, the report uses the selected voucher's `exchange_rate` from the
+states CSV when supplied. Supply `-` for the states path when selecting
+`movimientos` glosa without voucher metadata.
 
 ```sh
 contable ctmayo01 journal.csv accounts.csv states.csv \
@@ -13510,9 +13513,9 @@ typst compile --input data=ctmayo01.csv \
 Set the print-date flag to `N` and use `-` as the date to omit it. If journal
 rows need reference validation, append the optional cost-center catalog before
 `--references annexes.csv document-types.csv`. The CSV/Typst output is partial;
-the manual does not establish opening balances, ordering, signs, or exact
-printed columns, and no populated legacy comparison is available. The native
-`libro-mayor-bimoneda` command remains available with the same arguments.
+opening balances, ordering, signs, remaining printed columns, and populated
+legacy comparison remain unverified. The native `libro-mayor-bimoneda`
+command remains available with the same arguments.
 
 ## Emit the CTMAYO03 account-annex movement
 
