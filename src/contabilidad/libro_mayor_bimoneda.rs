@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-const HEADERS: [&str; 20] = [
+const HEADERS: [&str; 21] = [
     "record_type",
     "scope",
     "account_start",
@@ -23,6 +23,7 @@ const HEADERS: [&str; 20] = [
     "account_name",
     "date",
     "currency",
+    "exchange_rate",
     "subjournal",
     "voucher",
     "memo",
@@ -68,8 +69,15 @@ struct Movement {
     voucher: String,
     memo: String,
     currency: String,
+    exchange_rate: String,
     debit: i128,
     credit: i128,
+}
+
+#[derive(Default)]
+struct VoucherMetadata {
+    description: String,
+    exchange_rate: String,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -160,17 +168,18 @@ pub fn emitir(
             return Err(format!("unknown account {account}").into());
         }
     }
-    let descriptions = match glosa {
-        Glosa::Principal => load_descriptions(&fs::read(
-            states.ok_or("states CSV is required for the principal glosa")?,
-        )?)?,
-        Glosa::Movement => HashMap::new(),
+    let voucher_metadata = match states {
+        Some(path) => load_voucher_metadata(&fs::read(path)?)?,
+        None if matches!(glosa, Glosa::Principal) => {
+            return Err("states CSV is required for the principal glosa".into());
+        }
+        None => HashMap::new(),
     };
     let mut movements = select_movements(
         &journal_data,
         selection,
         glosa,
-        &descriptions,
+        &voucher_metadata,
         &account_names,
     )?;
     movements.sort_by(|left, right| {
@@ -239,38 +248,44 @@ fn load_account_names(data: &[u8]) -> Result<BTreeMap<String, String>, Box<dyn E
     Ok(accounts)
 }
 
-fn load_descriptions(
+fn load_voucher_metadata(
     data: &[u8],
-) -> Result<HashMap<(String, String, String), String>, Box<dyn Error>> {
+) -> Result<HashMap<(String, String, String), VoucherMetadata>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let description = optional_column(&headers, "description")?;
-    let Some(description) = description else {
+    let exchange_rate = optional_column(&headers, "exchange_rate")?;
+    if description.is_none() && exchange_rate.is_none() {
         return Ok(HashMap::new());
-    };
+    }
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let mut descriptions = HashMap::new();
+    let mut metadata = HashMap::new();
     for row in reader.records() {
         let row = row?;
-        descriptions.insert(
-            (
+        let entry = metadata
+            .entry((
                 row[date].to_owned(),
                 row[subjournal].to_owned(),
                 row[voucher].to_owned(),
-            ),
-            row[description].to_owned(),
-        );
+            ))
+            .or_insert_with(VoucherMetadata::default);
+        if let Some(description) = description {
+            entry.description = row[description].to_owned();
+        }
+        if let Some(exchange_rate) = exchange_rate {
+            entry.exchange_rate = row[exchange_rate].to_owned();
+        }
     }
-    Ok(descriptions)
+    Ok(metadata)
 }
 
 fn select_movements(
     data: &[u8],
     selection: Selection<'_>,
     glosa: Glosa,
-    descriptions: &HashMap<(String, String, String), String>,
+    voucher_metadata: &HashMap<(String, String, String), VoucherMetadata>,
     accounts: &BTreeMap<String, String>,
 ) -> Result<Vec<Movement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
@@ -283,6 +298,7 @@ fn select_movements(
     let side = column(&headers, "side")?;
     let amount = column(&headers, "amount")?;
     let memo = optional_column(&headers, "memo")?;
+    let exchange_rate = optional_column(&headers, "exchange_rate")?;
     let is_deleted = headers.iter().position(|header| header == "_deleted");
     let mut movements = Vec::new();
     for (index, row) in reader.records().enumerate() {
@@ -320,16 +336,25 @@ fn select_movements(
             "H" | "-" => (0, value),
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
+        let voucher_key = (
+            row[date].to_owned(),
+            subjournal_code.to_owned(),
+            voucher_code.to_owned(),
+        );
+        let metadata = voucher_metadata.get(&voucher_key);
         let memo = match glosa {
-            Glosa::Principal => descriptions
-                .get(&(
-                    row[date].to_owned(),
-                    subjournal_code.to_owned(),
-                    voucher_code.to_owned(),
-                ))
-                .cloned()
+            Glosa::Principal => metadata
+                .map(|values| values.description.clone())
                 .unwrap_or_default(),
             Glosa::Movement => value_at(&row, memo).to_owned(),
+        };
+        let detail_rate = value_at(&row, exchange_rate);
+        let exchange_rate = if detail_rate.is_empty() {
+            metadata
+                .map(|values| values.exchange_rate.as_str())
+                .unwrap_or("")
+        } else {
+            detail_rate
         };
         movements.push(Movement {
             source_row: row_number,
@@ -340,6 +365,7 @@ fn select_movements(
             voucher: voucher_code.to_owned(),
             memo,
             currency: currency.to_owned(),
+            exchange_rate: exchange_rate.to_owned(),
             debit,
             credit,
         });
@@ -437,6 +463,7 @@ fn write_movement(
         movement.account_name.clone(),
         movement.date.clone(),
         movement.currency.clone(),
+        movement.exchange_rate.clone(),
         movement.subjournal.clone(),
         movement.voucher.clone(),
         movement.memo.clone(),
@@ -462,12 +489,12 @@ fn write_total(
     row[1] = "partial".to_owned();
     row[7] = account.to_owned();
     row[8] = account_name.to_owned();
-    row[14] = money(totals.mn.debit);
-    row[15] = money(totals.mn.credit);
-    row[16] = money(totals.mn.balance);
-    row[17] = money(totals.us.debit);
-    row[18] = money(totals.us.credit);
-    row[19] = money(totals.us.balance);
+    row[15] = money(totals.mn.debit);
+    row[16] = money(totals.mn.credit);
+    row[17] = money(totals.mn.balance);
+    row[18] = money(totals.us.debit);
+    row[19] = money(totals.us.credit);
+    row[20] = money(totals.us.balance);
     writer.write_record(row)?;
     Ok(())
 }

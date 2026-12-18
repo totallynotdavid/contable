@@ -2206,8 +2206,11 @@ month and marks the CSV register partial; it does not generate a PLE file.
 [libro_mayor_bimoneda.rs](../src/contabilidad/libro_mayor_bimoneda.rs) emits
 the section 7.5.1 ledger across MN and US in one workpaper. It validates the
 native journal, applies the account range and selected principal or movement
-glosa, and keeps separate running balances and totals by currency. Its Typst
-report marks legacy sign, order, and layout parity as partial.
+glosa, passes through the detail exchange rate when present, and falls back to
+the voucher state's exchange rate when the detail value is blank. The recovered
+detail handler reads `DTIPCAM` (`decompiled.vb:91107–91230`). Its Typst report
+marks legacy opening balances, signs, order, and remaining layout parity as
+partial.
 [ctmayo01.rs](../src/contabilidad/ctmayo01.rs) exposes this workflow under the
 SQL menu's legacy command name.
 [ctmayo02.rs](../src/contabilidad/ctmayo02.rs) adapts that validated ledger

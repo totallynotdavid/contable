@@ -5,7 +5,8 @@
 #let headings = rows.first()
 #let expected = (
   "record_type", "scope", "account_start", "account_end", "glosa", "print_date",
-  "report_date", "account", "account_name", "date", "currency", "subjournal", "voucher",
+  "report_date", "account", "account_name", "date", "currency", "exchange_rate",
+  "subjournal", "voucher",
   "memo", "mn_debit", "mn_credit", "mn_balance", "us_debit", "us_credit", "us_balance",
 )
 #if headings != expected { panic("CSV columns do not match the bimonetary ledger") }
@@ -84,6 +85,7 @@
   row.at(index("account_name")),
   row.at(index("date")),
   row.at(index("currency")),
+  row.at(index("exchange_rate")),
   row.at(index("subjournal")),
   row.at(index("voucher")),
   row.at(index("memo")),
@@ -108,12 +110,12 @@
   align(center)[No hay movimientos para las cuentas seleccionadas.]
 } else {
   table(
-    columns: (0.7fr, 0.7fr, 1.2fr, 0.75fr, 0.4fr, 0.45fr, 0.55fr, 1.4fr, 0.7fr, 0.7fr, 0.75fr, 0.7fr, 0.7fr, 0.75fr),
-    align: (left, left, left, left, center, center, center, left, right, right, right, right, right, right),
+    columns: (0.7fr, 0.7fr, 1.2fr, 0.75fr, 0.4fr, 0.55fr, 0.45fr, 0.55fr, 1.4fr, 0.7fr, 0.7fr, 0.75fr, 0.7fr, 0.7fr, 0.75fr),
+    align: (left, left, left, left, center, right, center, center, left, right, right, right, right, right, right),
     stroke: none,
     inset: (x: 2pt, y: 3pt),
     table.header(repeat: true,
-      [*Tipo*], [*Cuenta*], [*Descripción*], [*Fecha*], [*Moneda*], [*Sub.*], [*Comp.*], [*Glosa*],
+      [*Tipo*], [*Cuenta*], [*Descripción*], [*Fecha*], [*Moneda*], [*Cambio*], [*Sub.*], [*Comp.*], [*Glosa*],
       [*Debe MN*], [*Haber MN*], [*Saldo MN*], [*Debe US*], [*Haber US*], [*Saldo US*],
     ),
     ..display-rows.map(row => row).flatten(),
