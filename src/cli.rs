@@ -8637,6 +8637,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ganancias_perdidas::emitir_ctgyp_comparativo(&args)
     } else if args.len() == 8 && args[1] == "ctgyp09" {
         contabilidad::ctgyp09::run(&args)
+    } else if args.len() == 8 && args[1] == "ctgyp10" {
+        contabilidad::ctgyp10::run(&args)
     } else if matches!(args.len(), 12 | 14) && args[1] == "ctgyp15b" {
         ganancias_perdidas::emitir_ctgyp15b(&args)
     } else if matches!(args.len(), 16 | 19) && args[1] == "ctgyp13" {
@@ -9891,6 +9893,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!("       {}", contabilidad::ctgyp30::USAGE);
         eprintln!("       {}", contabilidad::ctgyp09::USAGE);
+        eprintln!("       {}", contabilidad::ctgyp10::USAGE);
         eprintln!("       {CTGYP15B_USAGE}");
         eprintln!(
             "       contable ctgyp08 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS GENERAL_TABLES COST_CENTERS YYYY-MM MN|US funcion|naturaleza estandar|alternativo LINE mes|acumulado|ambos [--references ANNEXES DOCUMENT_TYPES]"
