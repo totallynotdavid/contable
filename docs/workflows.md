@@ -11036,6 +11036,52 @@ the currencies present in the candidate file. It does not infer a company's
 transaction currency from its full journal. The legacy condition and exact
 generated line details remain unverified.
 
+## Maintain ACM adjustment accounts
+
+Import the recovered CAJ01 account pairs to CSV. The import checks both
+account codes against the active chart:
+
+```sh
+contable export cp1252 CAJ01.DBF > CAJ01.csv
+contable ctaju01 importar CAJ01.csv accounts.csv > adjustment-accounts.csv
+```
+
+The native CSV uses these columns:
+
+```csv
+account_type,account_to_adjust,adjustment_account,created_on,created_by
+```
+
+`account_type` is `B` for Balance, `N` for Ganancias y Pérdidas por Naturaleza,
+or `F` for Ganancias y Pérdidas por Función. The key combines `account_type`
+and `account_to_adjust`. `created_on` uses `YYYY-MM-DD`; `created_by` keeps the
+legacy user code. Add and modify require a three-column, one-row `ENTRY.csv`,
+an active chart CSV, and the user code to record:
+
+```csv
+account_type,account_to_adjust,adjustment_account
+B,33601,33018
+```
+
+```sh
+contable ctaju01 crear > adjustment-accounts.csv
+contable ctaju01 agregar adjustment-accounts.csv accounts.csv ENTRY.csv \
+  SIST > adjustment-accounts.next.csv
+contable ctaju01 consultar adjustment-accounts.csv B 33601
+contable ctaju01 modificar adjustment-accounts.csv accounts.csv B 33601 ENTRY.csv \
+  SIST > adjustment-accounts.next.csv
+contable ctaju01 eliminar adjustment-accounts.csv B 33601 \
+  > adjustment-accounts.next.csv
+contable ctaju01 listar adjustment-accounts.csv
+```
+
+The module checks that both account codes exist in the active chart. It stamps
+the current local date and the supplied user code on add and modify, matching
+the recovered form's date and user fields. The user code is not authenticated.
+The recovered form also applies category-specific account rules, but those
+rules are not fully recovered. CTAJU03/04 calculation and posting behavior
+remains unported.
+
 The manual describes the CTFACT inflation-index table as monthly wholesale
 price indices and says inflation adjustment is out of use (§4.9, p.78; §5.14.5,
 p.185). Preserve its yearly row and 13 index fields without deriving an
