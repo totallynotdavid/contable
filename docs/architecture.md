@@ -1738,6 +1738,12 @@ index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/c
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla
 Índices Inflación”. The manual says this table and inflation adjustment are
 out of use; no adjustment calculation is implemented.
+[ctaju01.rs](../src/contabilidad/ctaju01.rs) imports and maintains the recovered
+CAJ01 adjustment-account rows as CSV, keyed by account type and account to
+adjust. It checks both accounts against the active chart and stamps changes
+with the supplied user code and local date. The recovered form offers B, N, and
+F categories; category-specific account rules, user authentication, the CAJ02
+table relationship, and CTAJU03/04 calculations remain unverified.
 [comprobantes.rs](../src/contabilidad/comprobantes.rs) assigns the number and
 writes the pending state and journal rows.
 The native inputs cannot prove that the legacy final closing voucher was left

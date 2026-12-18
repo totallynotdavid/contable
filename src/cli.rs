@@ -431,6 +431,49 @@ fn emitir_ctfact(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::
     }
 }
 
+fn emitir_ctaju01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::ctaju01;
+
+    match (args[2].to_str(), args.len()) {
+        (Some("crear"), 3) => ctaju01::crear(io::stdout().lock()),
+        (Some("importar"), 5) => ctaju01::importar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        (Some("listar"), 4) => ctaju01::listar(Path::new(&args[3]), io::stdout().lock()),
+        (Some("consultar"), 6) => ctaju01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("agregar"), 7) => ctaju01::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("modificar"), 9) => ctaju01::modificar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            Path::new(&args[7]),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        (Some("eliminar"), 6) => ctaju01::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTAJU01_USAGE.into()),
+    }
+}
+
 fn emitir_ctpres13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let rate_path = if args[5] == "-" {
         None
@@ -4941,6 +4984,7 @@ const CTBALA35_USAGE: &str = "contable ctbala35 PERIODS STATES JOURNAL ACCOUNTS 
 const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS SELECTIONS YYYY-MM_START YYYY-MM_END MN|US balance|function|nature account|rubric annual|monthly|daily bar-3d|bar-2d|line-3d|line-2d|area-3d|area-2d|step-3d|step-2d|combination-3d|combination-2d|pie-2d|xy-2d|line|bar|pie TITLE X_TITLE Y_TITLE none|thousands [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]";
 const CTPRES11_USAGE: &str = "contable ctpres11 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [CENTER|XXXXXX|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM CENTER|XXXXXX ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM CENTER|XXXXXX ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
 const CTFACT_USAGE: &str = "contable ctfact|ctfact01 crear | importar CTFACT.csv | listar INDEXES.csv | consultar INDEXES.csv YEAR | agregar INDEXES.csv ENTRY.csv | modificar INDEXES.csv YEAR ENTRY.csv | eliminar INDEXES.csv YEAR";
+const CTAJU01_USAGE: &str = "contable ctaju01 crear | importar CAJ01.csv ACCOUNTS.csv | listar ADJUSTMENTS.csv | consultar ADJUSTMENTS.csv B|N|F ACCOUNT_TO_ADJUST | agregar ADJUSTMENTS.csv ACCOUNTS.csv ENTRY.csv AUDIT_USER | modificar ADJUSTMENTS.csv ACCOUNTS.csv B|N|F ACCOUNT_TO_ADJUST ENTRY.csv AUDIT_USER | eliminar ADJUSTMENTS.csv B|N|F ACCOUNT_TO_ADJUST";
 const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only [--general-tables CTG.csv]";
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
 const CTPRES15_USAGE: &str = "contable ctpres15 PERIODS STATES BUDGET.csv JOURNAL.csv ACCOUNTS.csv FORMATS.csv RATES.csv COST_CENTERS.csv|- ANNEXES.csv|- DOCUMENT_TYPES.csv|- MN|US YYYY-MM RATE_DATE|- funcion|naturaleza standard|alternate S|N";
@@ -6976,6 +7020,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[25]),
             io::stdout().lock(),
         )
+    } else if args.len() >= 3 && args[1] == "ctaju01" {
+        emitir_ctaju01(&args)
     } else if args.len() >= 3 && matches!(args[1].to_str(), Some("ctfact" | "ctfact01")) {
         emitir_ctfact(&args)
     } else if args.len() == 8 && args[1] == "asientos-fasb52" && args[2] == "aplicar-equivalencias"
@@ -9618,6 +9664,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!("       {}", contabilidad::ctcuen05::USAGE);
         eprintln!("       {CTFACT_USAGE}");
+        eprintln!("       {CTAJU01_USAGE}");
         eprintln!(
             "       contable ctnume01|numeracion-comprobantes listar NUMBERING.csv [QUERY] | agregar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | modificar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | eliminar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL | ultimo-real CTCOMC.csv YYYY-MM SUBJOURNAL"
         );

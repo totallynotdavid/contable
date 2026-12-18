@@ -5,6 +5,12 @@ This list is not a complete inventory of the SQL application. It measures only
 the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
+The SQL menu maps CTAJU01 to ACM adjustment-account maintenance. The `ctaju01`
+route imports CAJ01 rows, keeps the B/N/F account pairs in CSV, and supports
+lookup and maintenance against the active chart. Category-specific account
+validation, user authentication, the CAJ02 relationship, and adjustment
+calculation remain unverified.
+
 The SQL menu maps `CTANAC01` to the §8.4.6 document statement. The legacy
 module route reuses the native `estado-cuenta documento` selection and its
 CSV/Typst report; the date-field and printed-layout parity limits remain open.
