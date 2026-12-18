@@ -71,6 +71,12 @@ shared cumulative CSV/Typst balance report and optional ending-balance ratio.
 Sign and rounding parity, the printed layout, SQL query behavior, and
 comparison with populated legacy results remain unverified.
 
+The recovered SQL menu lists CTBALA18 as “Comprobación a 8 dígitos.” The
+`ctbala18` command routes to the shared eight-digit balance report, which uses
+inclusive account bounds, selects MN or US, and groups detail rows by their
+first two account digits. The SQL filter contract, printed layout, and
+populated-result comparison remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact

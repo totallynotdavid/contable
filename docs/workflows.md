@@ -9790,6 +9790,16 @@ synthetic subtotals. The manual includes an extended company-name option.
 Pass `--input company_extended=NAME` to print the full company name. Legacy
 output parity and the exact two-digit grouping layout remain unverified.
 
+The recovered SQL menu calls the eight-digit report CTBALA18, “Comprobación a
+8 dígitos.” Its legacy-named command accepts the same inputs:
+
+```sh
+contable ctbala18 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  2024-03 10100000 10199999 MN > balance-ocho.csv
+```
+
+The SQL menu confirms the module title, but not its filters or printed layout.
+
 Emit cumulative balances grouped by two, three, or four leading account digits:
 
 ```sh
