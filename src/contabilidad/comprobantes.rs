@@ -555,6 +555,73 @@ pub(crate) fn preparar_eliminacion(
     if subjournal.is_empty() || voucher.is_empty() {
         return Err("subjournal and voucher are required".into());
     }
+    let selected = [(subjournal.to_owned(), voucher.to_owned())];
+    let (journal, states, _) = preparar_eliminaciones(periods, states, journal, &selected)?;
+    Ok((journal, states))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ComprobanteEliminado {
+    pub(crate) date: String,
+    pub(crate) subjournal: String,
+    pub(crate) voucher: String,
+    pub(crate) status: String,
+    pub(crate) detail_count: usize,
+    pub(crate) journal_hash: String,
+}
+
+pub(crate) fn voucher_fingerprints(
+    journal: &Path,
+    selected: &[(String, String)],
+) -> Result<HashMap<(String, String), String>, Box<dyn Error>> {
+    let selected_keys = selected.iter().cloned().collect::<HashSet<_>>();
+    let data = fs::read(journal)?;
+    let mut reader = csv::Reader::from_reader(data.as_slice());
+    let headers = reader.headers()?.clone();
+    let subjournal_column = column(&headers, "subjournal")?;
+    let voucher_column = column(&headers, "voucher")?;
+    let mut rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
+    for row in reader.records() {
+        let row = row?;
+        let key = (
+            row[subjournal_column].to_owned(),
+            row[voucher_column].to_owned(),
+        );
+        if selected_keys.contains(&key) {
+            rows.entry(key).or_default().push(row);
+        }
+    }
+
+    let mut fingerprints = HashMap::new();
+    for key in selected {
+        let mut details = csv::Writer::from_writer(Vec::new());
+        details.write_record(&headers)?;
+        for row in rows.get(key).into_iter().flatten() {
+            details.write_record(row)?;
+        }
+        fingerprints.insert(key.clone(), voucher_hash(&details.into_inner()?));
+    }
+    Ok(fingerprints)
+}
+
+pub(crate) fn preparar_eliminaciones(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    selected: &[(String, String)],
+) -> Result<(Vec<u8>, Vec<u8>, Vec<ComprobanteEliminado>), Box<dyn Error>> {
+    if selected.is_empty() {
+        return Err("at least one voucher is required".into());
+    }
+    let mut selected_keys = HashSet::new();
+    for (subjournal, voucher) in selected {
+        if subjournal.is_empty() || voucher.is_empty() {
+            return Err("subjournal and voucher are required".into());
+        }
+        if !selected_keys.insert((subjournal.clone(), voucher.clone())) {
+            return Err(format!("duplicate voucher selection {subjournal}/{voucher}").into());
+        }
+    }
 
     let state_data = fs::read(states)?;
     let mut state_reader = csv::Reader::from_reader(state_data.as_slice());
@@ -566,7 +633,7 @@ pub(crate) fn preparar_eliminacion(
     let state_hash = column(&state_headers, "finalized_hash")?;
     let mut states_seen = HashSet::new();
     let mut state_rows = Vec::new();
-    let mut selected_state = None;
+    let mut selected_states = HashMap::new();
     for row in state_reader.records() {
         let row = row?;
         let key = (
@@ -581,15 +648,31 @@ pub(crate) fn preparar_eliminacion(
         if !states_seen.insert(key.clone()) {
             return Err("duplicate voucher status".into());
         }
-        if (key.0.as_str(), key.1.as_str()) == (subjournal, voucher) {
-            selected_state = Some((state_rows.len(), row[state_date].to_owned(), status, hash));
+        if selected_keys.contains(&key) {
+            selected_states.insert(
+                key.clone(),
+                (state_rows.len(), row[state_date].to_owned(), status, hash),
+            );
         }
         state_rows.push(row);
     }
-    let (selected_index, selected_date, selected_status, selected_hash) =
-        selected_state.ok_or("voucher status not found")?;
-    let selected_month = periodos::MesContable::parse(&selected_date[..7])?;
-    periodos::validar_abierto_mes(periods, selected_month)?;
+    for key in &selected_keys {
+        if !selected_states.contains_key(key) {
+            if selected.len() == 1 {
+                return Err("voucher status not found".into());
+            }
+            return Err(format!("voucher status not found for {}/{}", key.0, key.1).into());
+        }
+    }
+    for key in selected {
+        let date = &selected_states[key].1;
+        let selected_month = periodos::MesContable::parse(&date[..7])?;
+        periodos::validar_abierto_mes(periods, selected_month)?;
+    }
+    let selected_state_rows = selected_states
+        .values()
+        .map(|(index, _, _, _)| *index)
+        .collect::<HashSet<_>>();
 
     let journal_data = fs::read(journal)?;
     let mut journal_reader = csv::Reader::from_reader(journal_data.as_slice());
@@ -597,37 +680,60 @@ pub(crate) fn preparar_eliminacion(
     let journal_date = column(&journal_headers, "date")?;
     let journal_subjournal = column(&journal_headers, "subjournal")?;
     let journal_voucher = column(&journal_headers, "voucher")?;
-    let mut removed_rows = Vec::new();
+    let mut removed_rows = HashMap::<(String, String), Vec<csv::StringRecord>>::new();
     let mut journal_output_data = csv::Writer::from_writer(Vec::new());
     journal_output_data.write_record(&journal_headers)?;
     for (index, row) in journal_reader.records().enumerate() {
         let row = row?;
-        if &row[journal_subjournal] == subjournal && &row[journal_voucher] == voucher {
-            if !valid_date(&row[journal_date]) || row[journal_date] != selected_date {
+        let key = (
+            row[journal_subjournal].to_owned(),
+            row[journal_voucher].to_owned(),
+        );
+        if selected_keys.contains(&key) {
+            let selected_date = &selected_states[&key].1;
+            if !valid_date(&row[journal_date]) || row[journal_date] != *selected_date {
                 return Err(
                     format!("row {}: voucher date does not match its status", index + 2).into(),
                 );
             }
-            removed_rows.push(row);
+            removed_rows.entry(key).or_default().push(row);
         } else {
             journal_output_data.write_record(&row)?;
         }
     }
 
-    if selected_status.is_finalized() {
-        validar_comprobante_finalizado(&journal_headers, &removed_rows, &selected_hash)?;
+    let mut deletions = Vec::with_capacity(selected.len());
+    for key in selected {
+        let (_, date, status, hash) = &selected_states[key];
+        let rows = removed_rows.remove(key).unwrap_or_default();
+        if status.is_finalized() {
+            validar_comprobante_finalizado(&journal_headers, &rows, hash)?;
+        }
+        let mut details = csv::Writer::from_writer(Vec::new());
+        details.write_record(&journal_headers)?;
+        for row in &rows {
+            details.write_record(row)?;
+        }
+        deletions.push(ComprobanteEliminado {
+            date: date.clone(),
+            subjournal: key.0.clone(),
+            voucher: key.1.clone(),
+            status: status.code().to_owned(),
+            detail_count: rows.len(),
+            journal_hash: voucher_hash(&details.into_inner()?),
+        });
     }
 
     let mut states_output_data = csv::Writer::from_writer(Vec::new());
     states_output_data.write_record(&state_headers)?;
     for (index, row) in state_rows.iter().enumerate() {
-        if index != selected_index {
+        if !selected_state_rows.contains(&index) {
             states_output_data.write_record(row)?;
         }
     }
     let journal_output_bytes = journal_output_data.into_inner()?;
     let states_output_bytes = states_output_data.into_inner()?;
-    Ok((journal_output_bytes, states_output_bytes))
+    Ok((journal_output_bytes, states_output_bytes, deletions))
 }
 
 fn seleccionar(
