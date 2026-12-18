@@ -183,6 +183,7 @@ pub mod cthonp01;
 pub mod ctinte03;
 pub mod ctinte04;
 pub mod ctlib581;
+pub mod ctlib582;
 pub mod ctlibc82;
 pub mod ctlibr101;
 pub mod ctlibr1013;
