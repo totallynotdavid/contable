@@ -420,6 +420,10 @@ workflows for PLE 14.1 and simplified PLE 14.2. SQL data loading and persistence
 remain unverified; supported fields and export limits are documented in the
 [sales-book workflow](workflows.md#generate-ple-141-and-142-sales-files).
 
+The SQL menu entry `CTPLE551` routes to the official PLE 5.1 Diario exporter
+through `ctple551`. It shares the `ctple51` CSV inputs and output checks. SQL
+menu selection, persistence, and populated SQL comparison remain unverified.
+
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
 draft, and registration workflows. SQL persistence and legacy calculation and

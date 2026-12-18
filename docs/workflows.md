@@ -12159,6 +12159,9 @@ account lines within each voucher and nets debit against credit because format
 account and does not allow both amount fields to be nonzero. Different line
 memos on repeated account rows cause an error.
 
+The SQL menu entry CTPLE551 exposes this export as `ctple551` with the same
+arguments.
+
 Without `structured_cuo`, the output has thirteen fields separated by `|` and
 follows the 2014 SUNAT format 5.1 structure named by the supplied manual for
 PLE 4.0 and 5.0. When the map has that column, the output has 20 fields, with

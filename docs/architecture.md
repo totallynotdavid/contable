@@ -2129,7 +2129,8 @@ fields, annex, document references, glosa, and debit/credit amounts to a CSV
 workpaper. [ctlibr51.typ](../reports/ctlibr51.typ) renders it with the manual's
 currency, subjournal, glosa, totals, company-name, and print-date options.
 The official PLE 5.1 text file is generated through
-[ctple51.rs](../src/contabilidad/ctple51.rs).
+[ctple51.rs](../src/contabilidad/ctple51.rs). The SQL menu's CTPLE551 command
+exposes the same exporter through [ctple551.rs](../src/contabilidad/ctple551.rs).
 [ctlibr52.rs](../src/contabilidad/ctlibr52.rs) selects consolidated journal
 movements by month, currency, and subjournal range.
 [ctlibr52.typ](../reports/ctlibr52.typ) renders a readable workpaper
