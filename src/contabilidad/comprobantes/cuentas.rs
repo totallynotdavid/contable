@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{centros_costo, plan_de_cuentas},
+    contabilidad::{areas, centros_costo, plan_de_cuentas},
     vouchers::{self, column},
 };
 use std::error::Error;
@@ -9,7 +9,30 @@ pub(crate) fn validate_account_types_with_cost_centers(
     journal: &[u8],
     cost_centers: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, journal, EntrySource::Existing, cost_centers)
+    validate_account_entries(
+        accounts,
+        journal,
+        EntrySource::Existing,
+        cost_centers,
+        None,
+        false,
+    )
+}
+
+pub(crate) fn validate_account_types_with_areas(
+    accounts: &[u8],
+    journal: &[u8],
+    cost_centers: Option<&[u8]>,
+    area_data: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    validate_account_entries(
+        accounts,
+        journal,
+        EntrySource::Existing,
+        cost_centers,
+        area_data,
+        false,
+    )
 }
 
 pub(crate) fn validate_payment_method_value(
@@ -40,16 +63,34 @@ pub(crate) fn validate_account_types_for_finalization(
     accounts: &[u8],
     journal: &[u8],
     cost_centers: Option<&[u8]>,
+    area_data: Option<&[u8]>,
+    require_area_catalog: bool,
 ) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, journal, EntrySource::Finalization, cost_centers)
+    validate_account_entries(
+        accounts,
+        journal,
+        EntrySource::Finalization,
+        cost_centers,
+        area_data,
+        require_area_catalog,
+    )
 }
 
 pub(crate) fn validate_manual_entries(
     accounts: &[u8],
     voucher: &[u8],
     cost_centers: Option<&[u8]>,
+    area_data: Option<&[u8]>,
+    require_area_catalog: bool,
 ) -> Result<(), Box<dyn Error>> {
-    validate_account_entries(accounts, voucher, EntrySource::Manual, cost_centers)
+    validate_account_entries(
+        accounts,
+        voucher,
+        EntrySource::Manual,
+        cost_centers,
+        area_data,
+        require_area_catalog,
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -64,11 +105,14 @@ fn validate_account_entries(
     journal: &[u8],
     source: EntrySource,
     cost_center_data: Option<&[u8]>,
+    area_data: Option<&[u8]>,
+    require_area_catalog: bool,
 ) -> Result<(), Box<dyn Error>> {
     let accounts_by_code = plan_de_cuentas::load_account_settings(accounts)?;
     let cost_centers = cost_center_data
         .map(centros_costo::load_centers)
         .transpose()?;
+    let area_catalog = area_data.map(areas::load).transpose()?;
     let mut reader = csv::Reader::from_reader(journal);
     let headers = reader.headers()?.clone();
     let account = column(&headers, "account")?;
@@ -111,6 +155,19 @@ fn validate_account_entries(
         let area_code = area.map(|index| &row[index]).unwrap_or("");
         if settings.requires_area && area_code.is_empty() {
             return Err(format!("row {}: account {code} requires an area", i + 2).into());
+        }
+        if !area_code.is_empty() && (area_catalog.is_some() || require_area_catalog) {
+            if matches!(source, EntrySource::Manual) && !settings.requires_area {
+                return Err(
+                    format!("row {}: account {code} is not configured for areas", i + 2).into(),
+                );
+            }
+            let areas = area_catalog
+                .as_ref()
+                .ok_or("area CSV is required for journal entries with areas")?;
+            if !areas.contains_key(area_code) {
+                return Err(format!("row {}: unknown area {area_code}", i + 2).into());
+            }
         }
         if !center.is_empty() {
             if !settings.requires_cost_center {

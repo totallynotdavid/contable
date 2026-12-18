@@ -89,6 +89,7 @@ pub fn registrar_generado(
         cost_centers,
         annexes,
         document_types,
+        None,
         out,
     )
 }
@@ -146,6 +147,7 @@ pub fn generar_y_registrar(
         cost_centers,
         annexes,
         document_types,
+        None,
         &additional_inputs,
         out,
     )
@@ -301,6 +303,7 @@ pub fn registrar_manual(
         cost_centers,
         annexes,
         document_types,
+        None,
         &mut out,
     )
 }

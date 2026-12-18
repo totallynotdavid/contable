@@ -339,6 +339,7 @@ fn validar_desde_entrada_interno(
     let cost_centers = sources.cost_centers;
     let annexes = sources.annexes;
     let document_types = sources.document_types;
+    let areas = sources.areas;
     let batch = build(
         sources,
         numbering,
@@ -354,6 +355,7 @@ fn validar_desde_entrada_interno(
         annexes,
         annexes_override,
         document_types,
+        areas,
         finalized_vouchers,
     )?;
     write_summary(&batch.assignments, &mut out)
@@ -443,6 +445,7 @@ fn importar_desde_entrada_interno(
     let cost_centers = sources.cost_centers;
     let annexes = sources.annexes;
     let document_types = sources.document_types;
+    let areas = sources.areas;
     let batch = build(
         sources,
         numbering,
@@ -458,6 +461,7 @@ fn importar_desde_entrada_interno(
         annexes,
         annexes_override,
         document_types,
+        areas,
         finalized_vouchers,
     )?;
     write_import(batch, numbering, outputs, additional_outputs, out)
@@ -471,6 +475,7 @@ fn finalize_imported_vouchers(
     annexes: Option<&Path>,
     annexes_override: Option<&[u8]>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     vouchers: &[(String, String)],
 ) -> Result<Batch, Box<dyn Error>> {
     if vouchers.is_empty() {
@@ -483,6 +488,7 @@ fn finalize_imported_vouchers(
         None => annexes.map(fs::read).transpose()?,
     };
     let document_type_data = document_types.map(fs::read).transpose()?;
+    let area_data = areas.map(fs::read).transpose()?;
     for (subjournal, voucher) in vouchers {
         batch.states = comprobantes::finalizar_desde_datos(
             periods,
@@ -494,6 +500,8 @@ fn finalize_imported_vouchers(
             cost_center_data.as_deref(),
             annex_data.as_deref(),
             document_type_data.as_deref(),
+            area_data.as_deref(),
+            true,
         )?;
     }
     Ok(batch)
@@ -627,6 +635,8 @@ fn build(
             cost_centers.as_deref(),
             annexes.as_deref(),
             document_types.as_deref(),
+            area_data.as_deref(),
+            true,
             None,
             Operacion::Agregar {
                 periods: sources.periods,

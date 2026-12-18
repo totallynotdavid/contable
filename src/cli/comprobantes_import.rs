@@ -26,7 +26,7 @@ pub(super) fn dispatch(
                 ("transferir-csv", Some("mes"), 9) | ("transferir-csv", Some("subdiario"), 12) => {
                     transferir_comprobantes_csv(args)
                 }
-                ("cargar-transferencia", _, 15) => cargar_transferencia_csv(args),
+                ("cargar-transferencia", _, 15 | 16) => cargar_transferencia_csv(args),
                 _ => return None,
             }
         }
@@ -322,6 +322,7 @@ fn cargar_transferencia_csv(args: &[std::ffi::OsString]) -> Result<(), Box<dyn s
         optional_path(args, 12),
         optional_path(args, 13),
         optional_path(args, 14),
+        optional_path(args, 15),
         io::stdout().lock(),
     )
 }

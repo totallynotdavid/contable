@@ -783,6 +783,7 @@ pub fn registrar(
     settings: &Path,
     records_out: &Path,
     igv_documents: Option<&Path>,
+    areas: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let mut existing = read(records)?;
@@ -831,6 +832,7 @@ pub fn registrar(
     input_paths.push(annexes);
     input_paths.extend(document_types);
     input_paths.extend(igv_documents);
+    input_paths.extend(areas);
     for (index, path) in final_paths.iter().enumerate() {
         if path.exists() {
             return Err(format!("output already exists: {}", path.display()).into());
@@ -885,6 +887,7 @@ pub fn registrar(
             cost_centers,
             Some(annexes),
             document_types,
+            areas,
             None,
             &mut sink,
         )?;

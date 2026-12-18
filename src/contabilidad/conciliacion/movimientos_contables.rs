@@ -134,6 +134,7 @@ pub fn acumular(
         cost_centers_path,
         annexes_path,
         Some(document_types_path),
+        None,
         io::sink(),
     )? {
         return Err("journal contains an unbalanced voucher".into());

@@ -458,6 +458,7 @@ pub fn generar_y_registrar(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let templates = voucher_templates(
@@ -481,6 +482,8 @@ pub fn generar_y_registrar(
         cost_centers,
         annexes,
         document_types,
+        areas,
+        true,
     )?;
 
     let mut inputs = vec![
@@ -495,6 +498,7 @@ pub fn generar_y_registrar(
     inputs.extend(cost_centers);
     inputs.extend(annexes);
     inputs.extend(document_types);
+    inputs.extend(areas);
     comprobantes::write_new_files(
         &[
             (journal_output, &journal_data),

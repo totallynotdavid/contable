@@ -41,7 +41,7 @@ pub(crate) use cuentas::{
 };
 use estado::EstadoComprobante;
 pub(crate) use estado::EstadoComprobanteTipo;
-pub use estado::{finalizar, reabrir};
+pub use estado::{finalizar, finalizar_con_areas, reabrir};
 pub(crate) use estado::{finalizar_desde_datos, validar_comprobante_finalizado, voucher_hash};
 pub(crate) use metadata::append_csv_columns;
 use metadata::{
@@ -109,6 +109,7 @@ pub fn run(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    areas: Option<&Path>,
     out: impl Write,
 ) -> Result<bool, Box<dyn Error>> {
     let accounts = fs::read(accounts)?;
@@ -116,14 +117,16 @@ pub fn run(
     let cost_centers = cost_centers.map(fs::read).transpose()?;
     let annexes = annexes.map(fs::read).transpose()?;
     let document_types = document_types.map(fs::read).transpose()?;
+    let areas = areas.map(fs::read).transpose()?;
     let legacy_accounts = translate_accounts(&accounts)?;
     let legacy_journal = translate_journal(&journal)?;
-    validate_account_types_with_references(
+    validate_account_types_with_area_references(
         &accounts,
         &journal,
         cost_centers.as_deref(),
         annexes.as_deref(),
         document_types.as_deref(),
+        areas.as_deref(),
     )?;
     if totals {
         movements::summarize_bytes(&legacy_journal, &legacy_accounts, out)?;
@@ -140,7 +143,25 @@ pub(crate) fn validate_account_types_with_references(
     annexes: Option<&[u8]>,
     document_types: Option<&[u8]>,
 ) -> Result<(), Box<dyn Error>> {
-    cuentas::validate_account_types_with_cost_centers(accounts, journal, cost_centers)?;
+    validate_account_types_with_area_references(
+        accounts,
+        journal,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+    )
+}
+
+pub(crate) fn validate_account_types_with_area_references(
+    accounts: &[u8],
+    journal: &[u8],
+    cost_centers: Option<&[u8]>,
+    annexes: Option<&[u8]>,
+    document_types: Option<&[u8]>,
+    areas: Option<&[u8]>,
+) -> Result<(), Box<dyn Error>> {
+    cuentas::validate_account_types_with_areas(accounts, journal, cost_centers, areas)?;
     detalle::validar(accounts, journal, annexes, document_types)
 }
 
@@ -150,8 +171,16 @@ pub(crate) fn validate_finalization_entries(
     cost_centers: Option<&[u8]>,
     annexes: Option<&[u8]>,
     document_types: Option<&[u8]>,
+    areas: Option<&[u8]>,
+    require_area_catalog: bool,
 ) -> Result<(), Box<dyn Error>> {
-    cuentas::validate_account_types_for_finalization(accounts, journal, cost_centers)?;
+    cuentas::validate_account_types_for_finalization(
+        accounts,
+        journal,
+        cost_centers,
+        areas,
+        require_area_catalog,
+    )?;
     detalle::validar(accounts, journal, annexes, document_types)
 }
 

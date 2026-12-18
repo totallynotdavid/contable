@@ -2684,7 +2684,7 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[10]),
             Path::new(&args[11]),
         ),
-        (Some("registrar"), 22 | 23) => {
+        (Some("registrar"), 22 | 23 | 24) => {
             if args[10].to_string_lossy() == "-" {
                 return Err("ANNEXES.csv is required for CTGND registration".into());
             }
@@ -2714,6 +2714,7 @@ fn ejecutar_ctrgnd01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
                 Path::new(&args[16]),
                 Path::new(&args[21]),
                 optional_path(22),
+                optional_path(23),
                 io::stdout().lock(),
             )
         }
@@ -3335,7 +3336,7 @@ fn ejecutar_ctcond01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 const CTCOND01_USAGE: &str = "contable ctcond01 inicializar documentos|subdiarios|parametros|otros-impuestos|monedas-referencia|cuentas-gasto | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv INCOME_TAX_ACCOUNT BENEFICIARY_ANNEX_TYPE | validar DOCUMENTS SUBJOURNALS SETTINGS OTHER_TAXES REFERENCE_CURRENCIES EXPENSES ACCOUNTS ANNEX_TYPES DOCUMENT_TYPES SUBJOURNAL_CATALOG";
-const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | plantilla-comprobante VOUCHER_TEMPLATE.csv | documentos-igv GENERAL_TABLES.csv | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv [IGV_DOCUMENTS.csv|-] | eliminar-comprobante PERIODS STATES JOURNAL CTGND.csv SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT CTGND_OUT | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES.csv DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES NONDOM_OTHER_TAXES NONDOM_EXPENSES NONDOM_SETTINGS CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT [IGV_DOCUMENTS.csv|-]";
+const CTRGND01_USAGE: &str = "contable ctrgnd01 inicializar | plantilla | plantilla-comprobante VOUCHER_TEMPLATE.csv | documentos-igv GENERAL_TABLES.csv | listar CTGND.csv [QUERY] | consultar CTGND.csv SUBJOURNAL VOUCHER ND_TIPREG ND_CTIPORG | validar CTGND.csv NONDOM_DOCUMENTS.csv NONDOM_SUBJOURNALS.csv REFERENCE_CURRENCIES.csv [IGV_DOCUMENTS.csv|-] | eliminar-comprobante PERIODS STATES JOURNAL CTGND.csv SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT CTGND_OUT | registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES.csv DOCUMENT_TYPES|- NONDOM_DOCUMENTS REFERENCE_CURRENCIES NONDOM_OTHER_TAXES NONDOM_EXPENSES NONDOM_SETTINGS CTGND ENTRY JOURNAL_OUT STATES_OUT CTGND_OUT [IGV_DOCUMENTS.csv|-] [AREAS.csv|-]";
 const CTRGND02_USAGE: &str =
     "contable ctrgnd02 comprobante CTGND.csv JOURNAL.csv SUBJOURNAL VOUCHER";
 
@@ -4984,15 +4985,15 @@ const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str = concat!(
     "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER | ",
     "contable ctmovi03 convertir-detalle [MN|US] RATES VOUCHER"
 );
-const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
-const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS] [ANNEXES] [DOCUMENT_TYPES]";
+const COMPROBANTES_REGISTRAR_USAGE: &str = "contable comprobantes registrar PERIODS STATES JOURNAL VOUCHER ACCOUNTS JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [AREAS|-]";
+const COMPROBANTES_REGISTRAR_AUTO_USAGE: &str = "contable comprobantes registrar-auto PERIODS STATES JOURNAL VOUCHER ACCOUNTS NUMERATION JOURNAL_OUT STATES_OUT NUMERATION_OUT SUBJOURNALS [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [AREAS|-]";
 const COMPROBANTES_CARGA_CSV_USAGE: &str = "contable comprobantes carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY] | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] [--exercise-year YYYY]";
 const CTMOVI35_USAGE: &str = "contable ctmovi35 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY";
 const CTMOVI49_USAGE: &str = "contable ctmovi49 carga-csv plantilla | validar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY | importar PERIODS STATES JOURNAL INPUT.csv ACCOUNTS SUBJOURNALS keep|auto NUMBERING.csv|- RATES.csv|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [BANK_ACCOUNTS|- BANK_SUBJOURNALS|-] --exercise-year YYYY";
 const CTMOVI32_USAGE: &str = "contable ctmovi32 validar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-] | importar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-]";
 const CTMOVI54_USAGE: &str = "contable ctmovi54 plantilla | validar INPUT.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS keep|auto NUMBERING|- RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv buy|sell|- | importar INPUT.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS keep|auto NUMBERING|- RATES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv buy|sell|-";
 const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
-const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|-";
+const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- [AREAS|-]";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
 const CTBANC01_USAGE: &str = "contable ctbanc01 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD MN|US|XX";
 const CTBANC02_USAGE: &str = "contable ctbanc02 JOURNAL ACCOUNTS BANK_ACCOUNTS YYYY-MM-DD YYYY-MM-DD BANK_START BANK_END document-date|document-type|voucher-date S|N";
@@ -5282,6 +5283,7 @@ fn cargar_transferencia_ctutil07(
         optional_path(args, 12),
         optional_path(args, 13),
         optional_path(args, 14),
+        optional_path(args, 15),
         io::stdout().lock(),
     )
 }
@@ -5577,7 +5579,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             }
         }
     }
-    if (4..=7).contains(&args.len()) && (args[1] == "journal-check" || args[1] == "journal-totals")
+    if (4..=8).contains(&args.len()) && (args[1] == "journal-check" || args[1] == "journal-totals")
     {
         match contabilidad::comprobantes::run(
             Path::new(&args[2]),
@@ -5586,6 +5588,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             optional_path(&args, 4),
             optional_path(&args, 5),
             optional_path(&args, 6),
+            optional_path(&args, 7),
             io::stdout().lock(),
         ) {
             Ok(true) => return 0,
@@ -6676,7 +6679,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[12]),
             io::stdout().lock(),
         )
-    } else if args.len() == 15 && args[1] == "ctutil07" && args[2] == "cargar-transferencia" {
+    } else if matches!(args.len(), 15 | 16)
+        && args[1] == "ctutil07"
+        && args[2] == "cargar-transferencia"
+    {
         cargar_transferencia_ctutil07(&args)
     } else if args.len() == 9 && args[1] == "ctinte03" && args[2] == "consolidar" {
         contabilidad::ctinte03::consolidar(
@@ -7440,7 +7446,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[8]),
             io::stdout().lock(),
         )
-    } else if (13..=16).contains(&args.len())
+    } else if (13..=17).contains(&args.len())
         && args[1] == "ctregu04"
         && args[2] == "generar-registrar"
     {
@@ -7463,6 +7469,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             optional_path(13),
             optional_path(14),
             optional_path(15),
+            optional_path(16),
             io::stdout().lock(),
         )
     } else if args.len() == 9
@@ -9618,7 +9625,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable asientos-diferencia-cambio aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | modificar PARAMETERS.csv KEY ACCOUNT DESCRIPTION | eliminar PARAMETERS.csv KEY | generar-diferencia PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM | generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR"
         );
         eprintln!(
-            "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR | generar-registrar CANDIDATES PERIODS STATES JOURNAL ACCOUNTS PARAMETERS SUBJOURNALS YYYY-MM-DD JOURNAL_OUT STATES_OUT [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]"
+            "       contable ctregu04 generar-asiento CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD MN|US | generar-asientos CANDIDATES JOURNAL ACCOUNTS PARAMETERS YYYY-MM-DD OUTPUT_DIR | generar-registrar CANDIDATES PERIODS STATES JOURNAL ACCOUNTS PARAMETERS SUBJOURNALS YYYY-MM-DD JOURNAL_OUT STATES_OUT [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [AREAS|-]"
         );
         eprintln!(
             "       contable ctregu02 consultar|eliminar CANDIDATES.csv ACCOUNT ANNEX DOCUMENT_TYPE DOCUMENT_NUMBER"
