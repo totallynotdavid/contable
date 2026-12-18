@@ -2429,6 +2429,12 @@ The recovered CTGYP09 form's [movement workpaper](../src/contabilidad/ctgyp09.rs
 filters CTCOST by line and month, then writes monthly and January-to-month
 debit/credit totals by account for the [Typst report](../reports/ctgyp09.typ).
 Table 62/64 rubric mapping and report formulas remain outside this workpaper.
+The [CTGYP10 movement workpaper](../src/contabilidad/ctgyp10.rs) filters
+CTCOST by line, same-year month range, and currency, then preserves monthly
+debit and credit totals by account in CSV for
+[Typst rendering](../reports/ctgyp10.typ). Its Table 62/64 mapping, summary
+and consolidated modes, zero-rubro behavior, and exact layout remain
+unverified.
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its
