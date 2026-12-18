@@ -12686,12 +12686,15 @@ legacy results remain unverified.
 CTTRI08 edits the rate or value on an existing Table LI row. List the two
 parameter groups, then save one value at a time by its displayed ID or key:
 
+The legacy module name is available directly as `cttri08`; it forwards to the
+same CSV workflow as `cttri01 cttri08`.
+
 ```sh
-contable cttri01 cttri08 regimenes listar CTTABL.csv > CTTRI08-regimes.csv
-contable cttri01 cttri08 otros listar CTTABL.csv > CTTRI08-other.csv
-contable cttri01 cttri08 regimenes guardar ID TASA CTTABL.csv \
+contable cttri08 regimenes listar CTTABL.csv > CTTRI08-regimes.csv
+contable cttri08 otros listar CTTABL.csv > CTTRI08-other.csv
+contable cttri08 regimenes guardar ID TASA CTTABL.csv \
   > CTTABL-next.csv
-contable cttri01 cttri08 otros guardar TCLAVE VALOR CTTABL-next.csv \
+contable cttri08 otros guardar TCLAVE VALOR CTTABL-next.csv \
   > CTTABL-final.csv
 ```
 
