@@ -5589,6 +5589,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctmovi01::route(&mut args);
     contabilidad::ctmanb01::route(&mut args);
     contabilidad::ctmanb04::route(&mut args);
+    contabilidad::ctmant02::route(&mut args);
     contabilidad::ctmovi03::route(&mut args);
     contabilidad::ctmovi05::route(&mut args);
     contabilidad::ctplan01::route(&mut args);
@@ -9431,6 +9432,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTMOVI54_USAGE}");
         eprintln!("       {COMPROBANTES_TRANSFERIR_CSV_USAGE}");
         eprintln!("       {}", contabilidad::ctmovi37::USAGE);
+        eprintln!("       {}", contabilidad::ctmant02::USAGE);
         eprintln!("       {COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_USAGE}");
         eprintln!("       {COMPROBANTES_REGISTRAR_AUTO_USAGE}");
@@ -10151,6 +10153,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR | cargar BUNDLE_DIR NEW_DATASET_DIR"
         );
+        eprintln!("       {}", contabilidad::ctmant02::USAGE);
         eprintln!(
             "       contable ctplec22 SALES_REGISTER.csv SALES_ADDITIONALS.csv YYYY-MM MN|US ORDER(1,2,4,5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
         );
