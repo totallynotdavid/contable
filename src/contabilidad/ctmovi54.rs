@@ -236,16 +236,14 @@ fn map_row(
         parse_rate(cell(row, 5), "Tipo de Cambio", row_number, true)?;
     }
     let conversion_date = optional_date(row, 8, "Fecha Tipo de Cambio", row_number)?;
+    let f_rate_field = cell(row, 38);
+    if !matches!(f_rate_field, "" | "-" | "M" | "V") {
+        return Err(format!("row {row_number}: Tipo Cambio para F must be blank, M, or V").into());
+    }
     if conversion_flag == "S" && conversion_kind == "F" {
         if conversion_date.is_empty() {
             return Err(format!(
                 "row {row_number}: Fecha Tipo de Cambio is required for F conversion"
-            )
-            .into());
-        }
-        if rate_selection.is_none() {
-            return Err(format!(
-                "row {row_number}: F conversion needs an explicit buy or sell rate selection"
             )
             .into());
         }
@@ -302,9 +300,9 @@ fn map_row(
         parse_amount(row, 29, "Base Imponible Documento Referencia", row_number)?;
     let _document_reference_igv = parse_amount(row, 30, "IGV Documento Provisión", row_number)?;
     let selected_rate = if conversion_flag == "S" && conversion_kind == "F" {
-        rate_selection.unwrap_or_default()
+        select_f_rate(f_rate_field, rate_selection, row_number)?
     } else {
-        ""
+        String::new()
     };
 
     let mut output = vec![String::new(); carga_csv::INPUT_HEADERS.len() + 5 + 7];
@@ -347,7 +345,7 @@ fn map_row(
     output[34] = cell(row, 35).to_owned();
     output[35] = cell(row, 36).to_owned();
     output[36] = cell(row, 37).to_owned();
-    output[37] = selected_rate.to_owned();
+    output[37] = selected_rate;
     output[38] = String::new();
     output[39] = cell(row, 39).to_owned();
 
@@ -408,6 +406,38 @@ fn map_row(
     validate_text(cell(row, 34), "Tipo de Tasa", 5, false, row_number)?;
     validate_text(cell(row, 38), "Tipo Cambio para F", 1, false, row_number)?;
     Ok(output)
+}
+
+fn select_f_rate(
+    field: &str,
+    fallback: Option<&str>,
+    row_number: usize,
+) -> Result<String, Box<dyn Error>> {
+    let field_selection = match field {
+        "M" => Some("buy"),
+        "V" => Some("sell"),
+        "" | "-" => None,
+        _ => {
+            return Err(
+                format!("row {row_number}: Tipo Cambio para F must be blank, M, or V").into(),
+            );
+        }
+    };
+    if let Some(selection) = field_selection {
+        if fallback.is_some_and(|fallback| fallback != selection) {
+            return Err(format!(
+                "row {row_number}: file-level rate selection conflicts with Tipo Cambio para F"
+            )
+            .into());
+        }
+        return Ok(selection.to_owned());
+    }
+    fallback.map(str::to_owned).ok_or_else(|| {
+        format!(
+            "row {row_number}: F conversion needs Tipo Cambio para F M or V, or a file-level buy or sell selection"
+        )
+        .into()
+    })
 }
 
 fn cell(row: &StringRecord, index: usize) -> &str {
