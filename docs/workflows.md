@@ -3512,6 +3512,24 @@ The SQL menu's `CTLIB581` 8.1 PLE 5.2 export uses the same supported generator
 under `ctlib581`, with the same CSV inputs and options. SQL loading and legacy
 selection details remain unverified.
 
+Generate the PLE 4.0 purchase register exposed by SQL menu module CTPLEC33:
+
+```sh
+contable ctplec33 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN 20123456789 ./ple-40
+typst compile --root . --input data=./ple-40/LE20123456789202502000801000001111-review.csv \
+  --input month=2025-02 --input ruc=20123456789 \
+  reports/ctplec33.typ purchase-ple-40-review.pdf
+```
+
+CTPLEC33 uses the 41-field 8.1 structure in [SUNAT Resolution 361-2015,
+Annex 2](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
+It combines the current archive's ICBPER and other-tax amounts in field 22 and
+keeps the payment-method indicator in field 40. Use a separate output
+directory from the PLE 5.2 export because both versions use the same official
+filename pattern. SQL loading, selection details, and printed legacy parity
+remain unverified.
+
 The command reads the CTREGC22 monthly archive, CTCPL530 state-9 additions, and
 the shared PLE voucher map. It emits a 42-field PLE 8.1 text file and a CSV
 review copy. The Typst report replaces the legacy spreadsheet review. The

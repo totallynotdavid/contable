@@ -447,6 +447,12 @@ shares the partial 42-field generator in `ctcpl533`. CSV archive loading,
 legacy selection details, SQL persistence, and populated comparisons remain
 unverified.
 
+`CTPLEC33` routes the SQL menu's 8.1 PLE 4.0 export through `ctplec33`. It
+emits the 41-field structure from SUNAT Resolution 361-2015, Annex 2, section
+8.1; field 22 combines ICBPER and other taxes, and field 40 carries the payment
+method indicator. SQL loading, selection details, and populated-result parity
+remain unverified; see `sql-coverage.csv`.
+
 `CTLIB582` maps the SQL menu's simplified PLE 8.3 purchase export to `ctlib582`
 and the existing partial CTCPL534 writer. The route fixes the format to 8.3
 and requires an explicit tax regime; the legacy regime default, SQL selection,

@@ -2925,6 +2925,13 @@ remains open.
 [ctlib581.rs](../src/contabilidad/ctlib581.rs) exposes that partial PLE 8.1
 generator under the recovered SQL menu identifier. It shares its CSV inputs,
 optional journal/account lookup, and output limits.
+[ctplec33.rs](../src/contabilidad/ctplec33.rs) exposes the older PLE 4.0
+purchase register under its recovered SQL menu name. It converts the shared
+42-field records to the 41-field 2015 schema by combining ICBPER with other
+taxes, then shifts later fields to their 2015 positions, with the payment-method
+indicator at field 40. The 2015 field contract is documented in [SUNAT
+Resolution 361-2015, Annex 2, section 8.1](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
+SQL loading, legacy selection, and printed parity remain unverified.
 [ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity,
 classification, period, and state fields from CTGND rows and optional CTLIBC82
 corrections for the selected reporting month. It retains source keys in the
