@@ -156,6 +156,7 @@ pub mod ctfact;
 pub mod ctfact01;
 pub mod ctfasb01;
 pub mod ctfasb02;
+pub mod ctfasb03;
 pub mod ctfasb04;
 pub mod ctfluj01;
 pub mod ctfluj02;
