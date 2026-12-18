@@ -2535,7 +2535,9 @@ CTTRI08 views over existing Table LI rows. It updates only `TDESCRI`, combining
 the read-only 30-character description with the supplied rate or value. It
 does not add or delete rows or change audit fields. The output is a staged
 `CTTABL.csv`; it does not update SQL Server. Value formatting and comparison
-with populated SQL results remain open.
+with populated SQL results remain open. The top-level
+[cttri08 route](../src/contabilidad/cttri08.rs) forwards the legacy command name
+to that shared implementation.
 [ctbalc01.rs](../src/contabilidad/ctbalc01.rs) reconstructs the SQL balance
 consultation from journal and chart CSVs. It emits selected-month opening,
 debit, credit, and closing amounts for posting accounts, title-account prefix
