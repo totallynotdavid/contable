@@ -1,4 +1,4 @@
-use super::ctmovi25;
+use super::asientos_apertura;
 use std::{error::Error, io::Write, path::Path};
 
 pub fn plantilla(mut out: impl Write) -> Result<(), Box<dyn Error>> {
@@ -23,7 +23,7 @@ pub fn validar(
     prior_document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    ctmovi25::validar_con_equivalencias(
+    asientos_apertura::validar_con_equivalencias(
         prior_periods,
         prior_states,
         prior_journal,
@@ -59,7 +59,7 @@ pub fn generar(
     prior_document_types: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    ctmovi25::generar_con_equivalencias(
+    asientos_apertura::generar_con_equivalencias(
         prior_periods,
         prior_states,
         prior_journal,

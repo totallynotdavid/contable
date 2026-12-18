@@ -1,5 +1,6 @@
 pub mod anexos;
 pub mod areas;
+pub mod asientos_apertura;
 pub mod asientos_diferencia_cambio;
 pub mod asientos_fasb52;
 pub mod balance_comprobacion;
