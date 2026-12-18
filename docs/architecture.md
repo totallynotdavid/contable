@@ -1787,12 +1787,17 @@ the CTCUEP05 identifier for the same FASB 52 title.
 The [ctfasb01.rs](../src/contabilidad/ctfasb01.rs) adapter exposes candidate
 calculation. The [ctfasb04.rs](../src/contabilidad/ctfasb04.rs) adapter exposes
 draft and registered voucher generation under the recovered SQL module name.
+The related recovered CB screens use separate adapters:
 The [ctfasb02.rs](../src/contabilidad/ctfasb02.rs) adapter lists, consults, and
 removes rows from the generated FASB52 candidate CSV. Its compact listing maps
 the recovered account, document, currency-balance, adjusted-balance, and
 difference columns. Removing a candidate leaves registered vouchers intact.
 The recovered detail screen uses fields beyond the candidate CSV, so exact
-detail-screen parity and CTFASB03 print behavior remain unimplemented.
+detail-screen parity remains unimplemented. [ctfasb03.rs](../src/contabilidad/ctfasb03.rs)
+filters candidates by account range and prepares the account-and-annex report
+for [ctfasb03.typ](../reports/ctfasb03.typ), including subtotals and spacing
+selection. The legacy output layout and totals have not been compared with a
+populated Concar result.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla

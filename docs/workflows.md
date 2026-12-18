@@ -11553,8 +11553,25 @@ Rows are numbered from 1 in the source candidate CSV. Use the same unchanged
 source file when consulting or deleting a row. Deletion does not change a
 registered voucher; use the regular voucher lifecycle for that. The compact
 grid follows the recovered account, document, balance, adjusted-balance, and
-difference fields. The full legacy detail screen and SQL persistence remain
-unverified.
+difference fields. The full legacy detail screen and persistence between
+calculation and report remain unverified.
+
+Prepare and render the account-range report through CTFASB03. The account
+endpoints must exist in the candidate file. Replace the endpoint names below
+with account codes from that file; the spacing argument accepts `1` or `2`:
+
+```sh
+contable ctfasb03 preparar fasb52-candidates.csv 2024-03 ACCOUNT_START ACCOUNT_END 1 \
+  > fasb52-report.csv
+typst compile --root . --input data=fasb52-report.csv \
+  reports/ctfasb03.typ fasb52-report.pdf
+```
+
+The CSV includes filtered detail rows, subtotals by account and annex, and a
+grand total. The Typst report uses the selected line spacing and labels its
+legacy parity as unverified. The recovered form accepts account endpoints and
+spacing; its exact printed layout and total behavior have not been compared
+with populated legacy output.
 
 The command reports the registered subjournal and voucher for each currency.
 It writes the new journal and state files only after every generated voucher
