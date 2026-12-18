@@ -9391,10 +9391,11 @@ unverified.
 
 The recovered `CTBALA27` form selects two or three periods and offers no
 percentages, base-100 percentages, or absolute and relative values. The
-`ctbala27` command currently implements two selected periods without
-percentages. It applies the shared analytical-balance workflow to each period
-and joins rows by balance format and account. Debit and credit balances remain
-separate; an account missing from one period has blank amounts for that period.
+`ctbala27` command compares two periods without percentages by default. Add
+`--third-period YYYY-MM` to compare three selected periods. Each period uses
+the shared analytical-balance workflow, and rows join by balance format and
+account. Debit and credit balances remain separate; an account missing from a
+period has blank amounts for that period.
 
 ```sh
 contable ctbala27 periods.csv states.csv journal.csv accounts.csv rates.csv \
@@ -9405,13 +9406,24 @@ typst compile --root / --input data=balance-comparativo.csv \
   reports/ctbala27.typ balance-comparativo.pdf
 ```
 
+For three selected periods, add the third month to both commands:
+
+```sh
+contable ctbala27 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-06 2023-06 MN 10 none --third-period 2022-06 \
+  > balance-comparativo.csv
+typst compile --root / --input data=balance-comparativo.csv \
+  --input current_month=2024-06 --input previous_month=2023-06 \
+  --input third_month=2022-06 --input currency=MN --input table=10 \
+  --input company="Contable S.A.C." reports/ctbala27.typ balance-comparativo.pdf
+```
+
 Pass a cost-center CSV after `none` when required by the journal; pass `-` if
 there is no center file. Append `--references ANNEXES DOCUMENT_TYPES` after the
 center argument when those catalogs are needed. The Typst report labels each
-period's debit and credit columns. Three-period comparison
-and percentage calculations are not implemented. Legacy account selection,
-rubric mapping, formulas, signs, ordering, and printed layout remain
-unverified.
+selected period's debit and credit columns. Base-100 and absolute/relative
+percentage calculations are not implemented. Legacy account selection, rubric
+mapping, formulas, signs, ordering, and printed layout remain unverified.
 
 The selected month needs a `P` or `D` consolidation record. Choose Table `10`
 or `20`, currency `MN` or `US`, measure `S` for each month's ending balance or
