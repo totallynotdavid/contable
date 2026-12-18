@@ -261,100 +261,180 @@ fn map_row(
     row_number: usize,
     rate_selection: Option<&str>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
+    let mut errors = Vec::new();
     let subjournal = cell(row, 0);
     let voucher = cell(row, 1);
     let currency = cell(row, 3);
     let conversion_kind = cell(row, 6);
     let conversion_flag = cell(row, 7);
+    let currency_valid = matches!(currency, "MN" | "US");
     if subjournal.is_empty() || subjournal.chars().count() > 4 {
-        return Err(format!("row {row_number}: Sub Diario must contain 1 to 4 characters").into());
+        errors.push(format!(
+            "row {row_number}: Sub Diario must contain 1 to 4 characters"
+        ));
     }
     if voucher.is_empty() {
-        return Err(format!("row {row_number}: Número de Comprobante is required").into());
+        errors.push(format!(
+            "row {row_number}: Número de Comprobante is required"
+        ));
     }
-    if !matches!(currency, "MN" | "US") {
-        return Err(format!("row {row_number}: Código de Moneda must be MN or US").into());
+    if !currency_valid {
+        errors.push(format!(
+            "row {row_number}: Código de Moneda must be MN or US"
+        ));
     }
-    let date = required_date(row, 2, "Fecha de Comprobante", row_number)?;
+    let date = collect_validation(
+        required_date(row, 2, "Fecha de Comprobante", row_number),
+        &mut errors,
+    )
+    .unwrap_or_default();
     let description = cell(row, 4);
-    validate_text(description, "Glosa Principal", 40, true, row_number)?;
-    if !matches!(conversion_kind, "C" | "M" | "V" | "F") {
-        return Err(format!("row {row_number}: Tipo de Conversión must be C, M, V, or F").into());
+    collect_validation(
+        validate_text(description, "Glosa Principal", 40, true, row_number),
+        &mut errors,
+    );
+    let conversion_kind_valid = matches!(conversion_kind, "C" | "M" | "V" | "F");
+    if !conversion_kind_valid {
+        errors.push(format!(
+            "row {row_number}: Tipo de Conversión must be C, M, V, or F"
+        ));
     }
-    if !matches!(conversion_flag, "S" | "N") {
-        return Err(
-            format!("row {row_number}: Flag de Conversión de Moneda must be S or N").into(),
-        );
+    let conversion_flag_valid = matches!(conversion_flag, "S" | "N");
+    if !conversion_flag_valid {
+        errors.push(format!(
+            "row {row_number}: Flag de Conversión de Moneda must be S or N"
+        ));
     }
     if conversion_kind == "C" {
-        parse_rate(cell(row, 5), "Tipo de Cambio", row_number, true)?;
+        collect_validation(
+            parse_rate(cell(row, 5), "Tipo de Cambio", row_number, true),
+            &mut errors,
+        );
     }
-    let conversion_date = optional_date(row, 8, "Fecha Tipo de Cambio", row_number)?;
+    let conversion_date = collect_validation(
+        optional_date(row, 8, "Fecha Tipo de Cambio", row_number),
+        &mut errors,
+    )
+    .unwrap_or_default();
     let f_rate_field = cell(row, 38);
-    if !matches!(f_rate_field, "" | "-" | "M" | "V") {
-        return Err(format!("row {row_number}: Tipo Cambio para F must be blank, M, or V").into());
+    let f_rate_field_valid = matches!(f_rate_field, "" | "-" | "M" | "V");
+    if !f_rate_field_valid {
+        errors.push(format!(
+            "row {row_number}: Tipo Cambio para F must be blank, M, or V"
+        ));
     }
     if conversion_flag == "S" && conversion_kind == "F" {
-        if conversion_date.is_empty() {
-            return Err(format!(
+        if cell(row, 8).is_empty() {
+            errors.push(format!(
                 "row {row_number}: Fecha Tipo de Cambio is required for F conversion"
-            )
-            .into());
+            ));
         }
     }
 
     let account = cell(row, 10);
-    validate_text(account, "Cuenta Contable", 12, true, row_number)?;
+    collect_validation(
+        validate_text(account, "Cuenta Contable", 12, true, row_number),
+        &mut errors,
+    );
     let side = cell(row, 13);
     if !matches!(side, "D" | "H") {
-        return Err(format!("row {row_number}: Debe / Haber must be D or H").into());
+        errors.push(format!("row {row_number}: Debe / Haber must be D or H"));
     }
-    let taxed_mn = required_amount(row, 14, "Adquisiciones Gravadas Soles", row_number)?;
-    let taxed_us = required_amount(row, 15, "Adquisiciones Gravadas Dólares", row_number)?;
-    let untaxed = parse_amount(row, 16, "Importe no gravado Soles o Dólares", row_number)?;
+    let taxed_mn = collect_validation(
+        required_amount(row, 14, "Adquisiciones Gravadas Soles", row_number),
+        &mut errors,
+    );
+    let taxed_us = collect_validation(
+        required_amount(row, 15, "Adquisiciones Gravadas Dólares", row_number),
+        &mut errors,
+    );
+    let untaxed = collect_validation(
+        parse_amount(row, 16, "Importe no gravado Soles o Dólares", row_number),
+        &mut errors,
+    );
+    let amount_fields_valid = taxed_mn.is_some() && taxed_us.is_some() && untaxed.is_some();
+    let taxed_mn = taxed_mn.unwrap_or_default();
+    let taxed_us = taxed_us.unwrap_or_default();
+    let untaxed = untaxed.unwrap_or_default();
     let mn_amount = taxed_mn + if currency == "MN" { untaxed } else { 0 };
     let us_amount = taxed_us + if currency == "US" { untaxed } else { 0 };
-    if mn_amount > MAX_AMOUNT_CENTS || us_amount > MAX_AMOUNT_CENTS {
-        return Err(format!(
-            "row {row_number}: combined detail amount is outside its allowed range"
-        )
-        .into());
-    }
     let original_amount = if currency == "MN" {
         mn_amount
     } else {
         us_amount
     };
-    if original_amount == 0 {
-        return Err(format!("row {row_number}: purchase detail amount must be positive").into());
+    if amount_fields_valid && currency_valid {
+        if mn_amount > MAX_AMOUNT_CENTS || us_amount > MAX_AMOUNT_CENTS {
+            errors.push(format!(
+                "row {row_number}: combined detail amount is outside its allowed range"
+            ));
+        } else if original_amount == 0 {
+            errors.push(format!(
+                "row {row_number}: purchase detail amount must be positive"
+            ));
+        }
     }
 
-    let document_date = optional_date(row, 19, "Fecha de Documento", row_number)?;
-    let due_date = optional_date(row, 20, "Fecha de Vencimiento", row_number)?;
-    let reference_date = optional_date(row, 27, "Fecha Documento de Referencia", row_number)?;
-    let operation_date = optional_date(row, 33, "Fecha de Operación", row_number)?;
-    let _tax_rate = optional_amount(row, 35, "Tasa Detracción/Percepción", row_number, 99_999)?;
-    let _tax_base_usd = parse_amount(
-        row,
-        36,
-        "Importe Base Detracción/Percepción dólares",
-        row_number,
-    )?;
-    let _tax_base_mn = parse_amount(
-        row,
-        37,
-        "Importe Base Detracción/Percepción Soles",
-        row_number,
-    )?;
-    let igv_rate = parse_amount(row, 39, "Tasa IGV", row_number)?;
-    if !matches!(igv_rate, 0 | 1_000 | 1_800) {
-        return Err(format!("row {row_number}: Tasa IGV must be 0, 10, or 18").into());
+    let document_date = collect_validation(
+        optional_date(row, 19, "Fecha de Documento", row_number),
+        &mut errors,
+    )
+    .unwrap_or_default();
+    let due_date = collect_validation(
+        optional_date(row, 20, "Fecha de Vencimiento", row_number),
+        &mut errors,
+    )
+    .unwrap_or_default();
+    let reference_date = collect_validation(
+        optional_date(row, 27, "Fecha Documento de Referencia", row_number),
+        &mut errors,
+    )
+    .unwrap_or_default();
+    let operation_date = collect_validation(
+        optional_date(row, 33, "Fecha de Operación", row_number),
+        &mut errors,
+    )
+    .unwrap_or_default();
+    collect_validation(
+        optional_amount(row, 35, "Tasa Detracción/Percepción", row_number, 99_999),
+        &mut errors,
+    );
+    collect_validation(
+        parse_amount(
+            row,
+            36,
+            "Importe Base Detracción/Percepción dólares",
+            row_number,
+        ),
+        &mut errors,
+    );
+    collect_validation(
+        parse_amount(
+            row,
+            37,
+            "Importe Base Detracción/Percepción Soles",
+            row_number,
+        ),
+        &mut errors,
+    );
+    let igv_rate = collect_validation(parse_amount(row, 39, "Tasa IGV", row_number), &mut errors);
+    if igv_rate.is_some_and(|rate| !matches!(rate, 0 | 1_000 | 1_800)) {
+        errors.push(format!("row {row_number}: Tasa IGV must be 0, 10, or 18"));
     }
-    let _document_reference_base =
-        parse_amount(row, 29, "Base Imponible Documento Referencia", row_number)?;
-    let _document_reference_igv = parse_amount(row, 30, "IGV Documento Provisión", row_number)?;
-    let selected_rate = if conversion_flag == "S" && conversion_kind == "F" {
-        select_f_rate(f_rate_field, rate_selection, row_number)?
+    collect_validation(
+        parse_amount(row, 29, "Base Imponible Documento Referencia", row_number),
+        &mut errors,
+    );
+    collect_validation(
+        parse_amount(row, 30, "IGV Documento Provisión", row_number),
+        &mut errors,
+    );
+    let selected_rate = if conversion_flag == "S" && conversion_kind == "F" && f_rate_field_valid {
+        collect_validation(
+            select_f_rate(f_rate_field, rate_selection, row_number),
+            &mut errors,
+        )
+        .unwrap_or_default()
     } else {
         String::new()
     };
@@ -417,49 +497,39 @@ fn map_row(
     output[detail_start + 4] = cell(row, 14).to_owned();
     output[detail_start + 5] = cell(row, 15).to_owned();
     output[detail_start + 6] = cell(row, 16).to_owned();
-    validate_text(cell(row, 9), "Código de proveedor", 18, false, row_number)?;
-    validate_text(cell(row, 11), "Código de Anexo", 18, false, row_number)?;
-    validate_text(
-        cell(row, 12),
-        "Código de Centro de Costo",
-        6,
-        false,
-        row_number,
-    )?;
-    validate_text(cell(row, 18), "Número de Documento", 20, false, row_number)?;
-    validate_text(cell(row, 22), "Glosa Detalle", 30, false, row_number)?;
-    validate_text(
-        cell(row, 23),
-        "Código de Anexo Auxiliar",
-        18,
-        false,
-        row_number,
-    )?;
-    validate_text(cell(row, 24), "Medio de Pago", 8, false, row_number)?;
-    validate_text(
-        cell(row, 26),
-        "Número de Documento de Referencia",
-        20,
-        false,
-        row_number,
-    )?;
-    validate_text(
-        cell(row, 28),
-        "Nro. Maq. Registradora Tipo Doc. Ref.",
-        20,
-        false,
-        row_number,
-    )?;
-    validate_text(
-        cell(row, 32),
-        "Numero Serie Caja Registradora",
-        15,
-        false,
-        row_number,
-    )?;
-    validate_text(cell(row, 34), "Tipo de Tasa", 5, false, row_number)?;
-    validate_text(cell(row, 38), "Tipo Cambio para F", 1, false, row_number)?;
-    Ok(output)
+    for (index, label, max, required) in [
+        (9, "Código de proveedor", 18, false),
+        (11, "Código de Anexo", 18, false),
+        (12, "Código de Centro de Costo", 6, false),
+        (18, "Número de Documento", 20, false),
+        (22, "Glosa Detalle", 30, false),
+        (23, "Código de Anexo Auxiliar", 18, false),
+        (24, "Medio de Pago", 8, false),
+        (26, "Número de Documento de Referencia", 20, false),
+        (28, "Nro. Maq. Registradora Tipo Doc. Ref.", 20, false),
+        (32, "Numero Serie Caja Registradora", 15, false),
+        (34, "Tipo de Tasa", 5, false),
+    ] {
+        collect_validation(
+            validate_text(cell(row, index), label, max, required, row_number),
+            &mut errors,
+        );
+    }
+    if errors.is_empty() {
+        Ok(output)
+    } else {
+        Err(errors.join("; ").into())
+    }
+}
+
+fn collect_validation<T>(result: Result<T, Box<dyn Error>>, errors: &mut Vec<String>) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(error) => {
+            errors.push(error.to_string());
+            None
+        }
+    }
 }
 
 fn select_f_rate(

@@ -7533,9 +7533,9 @@ new numbering output path.
 
 When CTMOVI54 rejects source rows, `validar` and `importar` write a CSV with
 `source_row`, `subjournal`, `voucher`, `status`, and `errors` for every rejected
-row. The report combines purchase-register checks with the first CTMOVI54
-mapping error found for each row. Shared catalog and voucher checks run after
-all source rows map successfully.
+row. The report combines purchase-register checks with CTMOVI54 source-field
+errors that can be evaluated independently for each row. Shared
+catalog and voucher checks run after all source rows map successfully.
 
 Dates use `DD/MM/YYYY`. The account, subjournal, period, currency, cost-center,
 annex, document, area, and general-table fields pass through the shared voucher
