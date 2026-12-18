@@ -7255,12 +7255,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             contabilidad::asientos_fasb52::CONFIGURATION_USAGE,
         )
     } else if (args.len() == 10 || args.len() == 13)
-        && args[1] == "asientos-fasb52"
+        && matches!(args[1].to_str(), Some("asientos-fasb52" | "ctfasb01"))
         && args[2] == "calcular"
         && (args.len() != 13 || args[10] == "--references")
     {
         let references = (args.len() == 13).then_some(10);
-        contabilidad::asientos_fasb52::calcular(
+        contabilidad::ctfasb01::calcular(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7273,12 +7273,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if (args.len() == 13 || args.len() == 16)
-        && args[1] == "asientos-fasb52"
+        && matches!(args[1].to_str(), Some("asientos-fasb52" | "ctfasb04"))
         && args[2] == "generar-registrar"
         && (args.len() != 16 || args[13] == "--references")
     {
         let references = (args.len() == 16).then_some(13);
-        contabilidad::asientos_fasb52::generar_y_registrar(
+        contabilidad::ctfasb04::generar_y_registrar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7294,12 +7294,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if (args.len() == 12 || args.len() == 15)
-        && args[1] == "asientos-fasb52"
+        && matches!(args[1].to_str(), Some("asientos-fasb52" | "ctfasb04"))
         && args[2] == "generar-asiento"
         && (args.len() != 15 || args[12] == "--references")
     {
         let references = (args.len() == 15).then_some(12);
-        contabilidad::asientos_fasb52::generar_asiento(
+        contabilidad::ctfasb04::generar_asiento(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -9896,6 +9896,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES] | generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM JOURNAL_OUT STATES_OUT [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctfasb01 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctfasb04 generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES] | generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM JOURNAL_OUT STATES_OUT [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {}", contabilidad::ctcuen05::USAGE);
         eprintln!("       {CTFACT_USAGE}");
