@@ -1,4 +1,4 @@
-use crate::vouchers::{column, deleted};
+use crate::vouchers::{column, deleted, journal_row_is_deleted};
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 const AREA_HEADERS: [&str; 3] = ["code", "name", "group_code"];
@@ -254,8 +254,12 @@ pub fn eliminar(
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
     if let Some(index) = headers.iter().position(|name| name == "area") {
-        for row in reader.records() {
+        let deleted_column = headers.iter().position(|name| name == "_deleted");
+        for (row_number, row) in reader.records().enumerate() {
             let row = row?;
+            if journal_row_is_deleted(&row, deleted_column, row_number + 2)? {
+                continue;
+            }
             if row.get(index) == Some(code) {
                 return Err(format!("area {code} is used by the journal").into());
             }
