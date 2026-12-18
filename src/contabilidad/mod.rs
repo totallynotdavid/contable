@@ -51,6 +51,7 @@ pub mod ctbala10;
 pub mod ctbala14;
 pub mod ctbala16;
 pub mod ctbala18;
+pub mod ctbala27;
 pub mod ctbala34;
 pub mod ctbala35;
 pub mod ctbala40;

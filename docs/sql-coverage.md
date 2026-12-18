@@ -105,6 +105,14 @@ format values. It also requires an explicit 80- or 132-column output form. The
 system date option is not represented. SQL filters, printed layout, and
 populated-result comparison remain unverified.
 
+The recovered `CTBALA27` form selects two or three comparison periods and one
+of three percentage modes: no percentages, base 100, or absolute and relative
+values. The `ctbala27` route currently compares two selected periods without
+percentages, using the shared analytical balance and preserving debit and
+credit amounts. Three-period and percentage calculations, SQL filtering,
+legacy account selection and rubrics, printed layout, and populated-result
+comparison remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact

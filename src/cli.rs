@@ -248,6 +248,42 @@ fn emitir_ctbala10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctbala27(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let references = args.iter().position(|argument| argument == "--references");
+    if references.is_some_and(|index| !matches!(index, 13 | 14)) {
+        return Err("--references must follow the optional cost-center CSV".into());
+    }
+    if references.is_some_and(|index| args.len() != index + 3) {
+        return Err("--references needs annex and document type CSV paths".into());
+    }
+    let cost_centers = if references == Some(13) {
+        None
+    } else {
+        optional_path(args, 13)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctbala27::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        contabilidad::ctbala27::Selection {
+            current_month: &args[8].to_string_lossy(),
+            previous_month: &args[9].to_string_lossy(),
+            currency: &args[10].to_string_lossy(),
+            format_table: &args[11].to_string_lossy(),
+            percentage_mode: &args[12].to_string_lossy(),
+        },
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctgraf01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let cost_centers = optional_path(args, 20);
     let annexes = optional_path(args, 21);
@@ -4973,6 +5009,7 @@ const CTCUEN04_USAGE: &str =
     "contable ctcuen04 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
+const CTBALA27_USAGE: &str = contabilidad::ctbala27::USAGE;
 const CTBALA14_USAGE: &str = "contable ctbala14 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA16_USAGE: &str = "contable ctbala16 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|M 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA34_USAGE: &str = "contable ctbala34 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
@@ -8489,6 +8526,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctvari06(&args)
     } else if matches!(args.len(), 18 | 19 | 21 | 22) && args[1] == "ctbala03" {
         emitir_ctbala03(&args)
+    } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctbala27" {
+        emitir_ctbala27(&args)
     } else if args.len() == 14 && args[1] == "ctbala04" {
         emitir_ctbala04(&args)
     } else if args.len() == 14 && args[1] == "ctbala10" {
@@ -9745,6 +9784,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!("       {CTBALA16_USAGE}");
         eprintln!("       {CTBALA40_USAGE}");
+        eprintln!("       {CTBALA27_USAGE}");
         eprintln!(
             "       contable ctbala03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20|31 S|N S|N S|N S|N dos-columnas|continuo S|N es|en [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
