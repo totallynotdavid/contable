@@ -7,7 +7,8 @@
   "record_type", "parity", "currency", "budget_currency", "month_limit", "rate_date",
   "cost_center_start", "cost_center_end", "period", "account", "account_name",
   "execution", "budget", "variance_percent", "ytd_execution", "ytd_budget",
-  "ytd_variance", "ytd_percent_variance",
+  "ytd_variance", "ytd_percent_variance", "center_selection", "selected_centers",
+  "account_mode", "rubric_table", "rubric_code", "rubric_name",
 )
 #if headings.len() != expected.len() or headings.zip(expected).any(((actual, wanted)) => actual != wanted) {
   panic("CSV columns do not match the CTPRES40 workpaper")
@@ -23,8 +24,8 @@
   panic("CTPRES40 currency is invalid")
 }
 #let report-rows = data-rows.filter(row => row.at(0) != "criteria")
-#let monthly-types = ("detail_month", "income_total_month", "expense_total_month", "contribution_margin_month")
-#let ytd-types = ("detail_ytd", "income_total_ytd", "expense_total_ytd", "contribution_margin_ytd")
+#let monthly-types = ("detail_month", "rubric_total_month", "income_total_month", "expense_total_month", "contribution_margin_month")
+#let ytd-types = ("detail_ytd", "rubric_total_ytd", "income_total_ytd", "expense_total_ytd", "contribution_margin_ytd")
 #let valid-types = ("section", ..monthly-types, ..ytd-types)
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
 #let percent-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
@@ -49,17 +50,26 @@
 #let ytd-rows = report-rows.filter(row => row.at(0) in ytd-types)
 #let label(row) = if row.at(0) == "detail_month" or row.at(0) == "detail_ytd" {
   row.at(9) + " · " + row.at(10)
+} else if row.at(0) == "rubric_total_month" or row.at(0) == "rubric_total_ytd" {
+  strong(row.at(10))
 } else {
   row.at(10)
 }
+#let account-label = if criteria.at(20) == "all-cost-center-accounts" {
+  "todas las cuentas con centro de costo, clasificadas por prefijo"
+} else {
+  "cuentas clasificadas por PINGEGR"
+}
+#let rubric-label = if criteria.at(21) == "" { "sin subtotales" } else { "Tabla " + criteria.at(21) }
 #set document(title: "Ejecución presupuestal mensual · CTPRES40")
 #set page(paper: "a3", flipped: true, numbering: "1", margin: (x: 1cm, y: 1cm))
 #set text(size: 8pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Ejecución presupuestal mensual · CTPRES40]]
-#align(center)[Límite: #criteria.at(4) · Moneda: #criteria.at(2) · Centros: #criteria.at(6)–#criteria.at(7) · Día T. Cambio: #criteria.at(5)]
+#let center-label = if criteria.at(18) == "selected" { criteria.at(19) } else { criteria.at(6) + "–" + criteria.at(7) }
+#align(center)[Límite: #criteria.at(4) · Moneda: #criteria.at(2) · Centros: #center-label · Día T. Cambio: #criteria.at(5)]
 #v(5pt)
 #block(fill: rgb("#fff1c2"), inset: 6pt)[
-  *Reporte parcial.* Incluye comprobantes finalizados y cuentas marcadas con `PINGEGR` de ingresos o gastos, dentro del rango de centros indicado. El libro normalizado selecciona líneas por moneda. No representa los importes simultáneos MN/US del detalle original; tampoco incluye selección individual de centros, cuentas sin clasificar ni subtotales por rubro. La conversión, el filtro anual y la presentación legacy requieren comparación con datos poblados.
+  *Reporte parcial.* Incluye comprobantes finalizados y centros por rango o selección explícita. Usa #account-label y #rubric-label. El libro normalizado selecciona líneas por moneda y no representa los importes simultáneos MN/US del detalle original. La conversión, el filtro anual y la presentación legacy requieren comparación con datos poblados.
 ]
 #v(5pt)
 #heading(level: 2)[Ejecución y presupuesto por mes]
