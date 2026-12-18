@@ -9374,8 +9374,9 @@ contable ctbala16 periods.csv states.csv journal.csv accounts.csv rates.csv \
 ```
 
 The recovered SQL form names an annual analysis CTBALA40. It selects a month,
-currency, Table 10 or 20, and ending balances or monthly movement. The
-`ctbala40` command routes those choices to the same twelve-month workpaper:
+currency, balance format, and ending balances or monthly movement. The form's
+format values are unavailable, so `ctbala40` requires an explicit Table 10 or
+20 selection and routes it to the same twelve-month workpaper:
 
 ```sh
 contable ctbala40 periods.csv states.csv journal.csv accounts.csv rates.csv \
