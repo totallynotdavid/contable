@@ -128,6 +128,11 @@ account-to-SUNAT account assignment. The `ctbals03` Rust route uses the shared
 CSV mapping workflow. SQL storage, interactive grid behavior, and comparison
 with populated legacy assignments remain unverified.
 
+The recovered SQL menu lists CTPLAB01 as “Mantenimiento Plan Cuentas SUNAT.”
+The `ctplab01` route exposes the chart import, validation, list, ordering,
+lookup, and maintenance commands from the shared CSV workflow. SQL persistence,
+screen behavior, and populated legacy comparison remain unverified.
+
 The SQL menu's `CTNUME01` route uses the shared §4.6 voucher-number counter
 workflow through `ctnume01`. It operates on the native CSV counter file and
 keeps automatic voucher registration on the same numbering implementation.

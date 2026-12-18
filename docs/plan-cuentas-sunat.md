@@ -21,6 +21,14 @@ SUNAT plan as the input source. The manual does not specify its download file
 format, so this command accepts the native CSV schema and does not parse an
 Excel or DBF source.
 
+The SQL menu item CTPLAB01 exposes the chart operations under its legacy name:
+
+```sh
+contable ctplab01 importar downloaded-plan.csv > sunat-accounts.csv
+```
+
+Use the same operation names and arguments as `plan-cuentas-sunat`.
+
 Maintain the chart by writing each result to a new file:
 
 ```sh
