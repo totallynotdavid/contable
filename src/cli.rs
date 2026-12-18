@@ -5937,6 +5937,11 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         contabilidad::historial_reportes::listar(Path::new(&args[3]), io::stdout().lock())
     } else if args.len() >= 3 && args[1] == "usuarios" {
         contabilidad::usuarios::run(&args[2..])
+    } else if args
+        .get(1)
+        .is_some_and(|command| command == "ctmovi37-direct")
+    {
+        contabilidad::ctmovi37::transferir_a(&args)
     } else if let Some(result) = comprobantes_import::dispatch(&args, legacy_import_module) {
         result
     } else if (4..=5).contains(&args.len()) && args[1] == "ctmovi40" && args[2] == "plantilla" {
