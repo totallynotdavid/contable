@@ -150,9 +150,13 @@ and a starter century mapping for the interface files.
 dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape
 voucher report with a visible partial-parity notice. The optional `--subjournal`
 selects one exact `CSUBDIA` code for preview, validation, and import, matching
-the legacy form's selector. Known gaps include duplicate-key handling, legacy
-conversion behavior, `CTOTAL` comparison, exact print layout, and comparison
-with populated SQL results.
+the legacy form's selector. For finalized vouchers, it checks `CTOTAL` against
+the sum of debit `DIMPORT` amounts. The recovered `RSLIB06.fCalculaDH3` query
+sums `DIMPORT` where `DDH='D'`, and `fGrabaTotal` stores that debit total in
+`CTOTAL` at finalization (decompiled source lines 235132–235141 and
+235493–235507). Pending totals are retained without a line comparison. Known
+gaps include duplicate-key handling, legacy conversion behavior, exact print
+layout, and comparison with populated SQL results.
 
 The SQL FAQ `CTMOVI54` documents cash-purchase voucher loading from a 42-column
 Excel sheet. `ctmovi54` replaces the workbook dependency with a CSV template and

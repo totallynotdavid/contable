@@ -7498,10 +7498,14 @@ contable ctmovi40 importar 2016 CC000116.csv CD000116.csv year-map.csv \
 `previsualizar` emits the normalized import rows as CSV before catalog and
 period validation. It accepts the same optional subjournal filter and makes no
 dataset changes. `reports/ctmovi40.typ` formats the preview as a landscape
-voucher report and labels parity as partial. It displays the source `CTOTAL`
-without comparing it to detail amounts. Use `validar` for the shared voucher
-checks. The legacy screen, total formulas, and exact print layout remain
-unverified.
+voucher report and labels parity as partial. For finalized vouchers, the
+preview compares source `CTOTAL` with the sum of debit `DIMPORT` amounts.
+Recovered `RSLIB06.fCalculaDH3` sums `DIMPORT` where `DDH='D'`, and
+`fGrabaTotal` stores the rounded debit total in `CTOTAL` at finalization
+(decompiled source lines 235132–235141 and 235493–235507). Pending voucher
+totals are not compared because the manual and recovered code do not establish
+them before finalization. Use `validar` for the shared voucher checks. The
+legacy screen and exact print layout remain unverified.
 
 The CC export columns are `CSUBDIA,CCOMPRO,CFECCOM,CCODMON,CSITUA,CTIPCAM,
 CGLOSA,CTOTAL,CTIPO,CFLAG,CFECCAM,CORIG,CFORM,CTIPCOM,CEXTOR`. The CD export
@@ -7527,7 +7531,8 @@ the shared voucher checks, and finalizes source `CSITUA=F` vouchers with a new
 native hash. It preserves `CORIG`, `CFORM`, `CTIPCOM`, `CEXTOR`, `CTIPO`,
 `CTIPCAM`, `CFLAG`, `CFECCAM`, and `CTOTAL` in `legacy_*` fields. `CEXTOR` is
 accepted only when blank or `N`. The import does not recalculate converted
-amounts or compare `CTOTAL` with detail totals. The optional `--anexos` input
+amounts. For `CSITUA=F`, it checks `CTOTAL` against debit `DIMPORT` totals;
+pending voucher totals remain unchanged without a line comparison. The optional `--anexos` input
 accepts the 22-column CAN export and an annex-type catalog with `code,name`
 columns. CAN columns are `AVANEXO,ACODANE,ADESANE,AREFANE,ARUC,ACODMON,AESTADO,
 ATIPTRA,APATERNO,AMATERNO,ANOMBRE,AFORMSUS,ATELEFO,APROVIN,ADEPART,APAIS,
@@ -7545,8 +7550,8 @@ populated legacy comparison. The importer preserves all 15 CD columns that do
 not map to native fields in `legacy_*` metadata without assigning them
 accounting behavior. The line's `DCODMON` is retained in `legacy_dcodmon`
 because the native journal stores monetary amounts by currency instead of
-carrying a line-currency code. Populated SQL result parity, conversion behavior,
-and `CTOTAL` comparison remain open. This is partial coverage.
+carrying a line-currency code. Populated SQL result parity and conversion
+behavior remain open. This is partial coverage.
 
 Replace the SQL FAQ's Excel cash-purchase sheet with a UTF-8 CSV using CTMOVI54:
 
