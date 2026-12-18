@@ -4,7 +4,7 @@ use super::{
         ctdocf::{self, Reference},
         write_new_files,
     },
-    plan_de_cuentas,
+    plan_de_cuentas, tablas_generales,
 };
 use crate::contabilidad::importes::cents;
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
@@ -143,12 +143,16 @@ pub fn registrar(
     outputs: Outputs<'_>,
     document_references: Option<(&Path, &Path)>,
     general_tables_output: Option<&Path>,
+    general_tables_audit_output: Option<&Path>,
     voided_sales_output: Option<&Path>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar_entrada(sources.input, sources.general_tables, sources.accounts)?;
     if general_tables_output.is_some_and(|path| path == Path::new("-")) {
         return Err("general-table output must be a file path, not -".into());
+    }
+    if general_tables_audit_output.is_some_and(|path| path == Path::new("-")) {
+        return Err("general-table audit output must be a file path, not -".into());
     }
     if document_references.is_none() && !prepared.document_references.is_empty() {
         return Err("modified-document references require --ctdocf INPUT.csv|- OUTPUT.csv".into());
@@ -181,6 +185,12 @@ pub fn registrar(
     if let Some(destination) = general_tables_output {
         additional_outputs.push((destination, prepared.general_tables.as_slice()));
     }
+    let general_tables_audit = general_tables_audit_output
+        .map(|_| tablas_generales::audit_insertions(&prepared.added_general_tables))
+        .transpose()?;
+    if let (Some(destination), Some(data)) = (general_tables_audit_output, &general_tables_audit) {
+        additional_outputs.push((destination, data.as_slice()));
+    }
     if let Some(destination) = voided_sales_output {
         additional_outputs.push((destination, prepared.voided_sales.as_slice()));
     }
@@ -201,6 +211,7 @@ struct PreparedSales {
     vouchers: Vec<(String, String)>,
     document_references: Vec<Reference>,
     general_tables: Vec<u8>,
+    added_general_tables: Vec<(&'static str, &'static str)>,
     voided_sales: Vec<u8>,
     voided_rows: usize,
 }
@@ -314,7 +325,8 @@ fn preparar_entrada(
         input: prepared.into_inner()?,
         vouchers,
         document_references,
-        general_tables,
+        general_tables: general_tables.csv,
+        added_general_tables: general_tables.added,
         voided_sales: voided_sales.into_inner()?,
         voided_rows,
     })
@@ -680,7 +692,14 @@ impl TableCatalog {
     }
 }
 
-fn general_tables_with_sales_defaults(tables: &TableCatalog) -> Result<Vec<u8>, Box<dyn Error>> {
+struct SalesGeneralTables {
+    csv: Vec<u8>,
+    added: Vec<(&'static str, &'static str)>,
+}
+
+fn general_tables_with_sales_defaults(
+    tables: &TableCatalog,
+) -> Result<SalesGeneralTables, Box<dyn Error>> {
     let mut defaults = Vec::new();
     for (code, currency, description) in [
         ("VEN01", Some("MN"), "Cuentas por Cobrar Soles"),
@@ -702,15 +721,20 @@ fn general_tables_with_sales_defaults(tables: &TableCatalog) -> Result<Vec<u8>, 
     }
 
     let mut writer = Writer::from_writer(Vec::new());
+    let mut added = Vec::new();
     writer.write_record(["table", "code", "name"])?;
     for entry in &tables.entries {
         writer.write_record([&entry.table, &entry.code, &entry.description])?;
     }
     for (code, description) in defaults {
         writer.write_record(["56", code, description.as_str()])?;
+        added.push(("56", code));
     }
     writer.flush()?;
-    Ok(writer.into_inner()?)
+    Ok(SalesGeneralTables {
+        csv: writer.into_inner()?,
+        added,
+    })
 }
 
 struct SalesConfig {

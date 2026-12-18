@@ -7721,7 +7721,8 @@ contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
 added by this import. It records the local `dd/MM/yyyy` date and preserves the
 recovered six-character time slice from `dd/MM/yyyy hh:mm:ss tt`, which yields
 `hh:mm:` with a trailing colon. Existing catalog rows do not receive audit
-rows. The audit file joins the journal and state files in the same output write.
+rows. The audit file joins the journal and state files in the same registrar
+output batch.
 
 Populated SQL results have not been compared, so conversion, posting, and
 numbering parity remain partial.
@@ -7803,11 +7804,16 @@ contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
   accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv \
   journal-ventas.csv states-ventas.csv \
-  --general-tables-out general-tables-ventas.csv > import-ventas.csv
+  --general-tables-out general-tables-ventas.csv \
+  --general-tables-audit-out sales-default-audit.csv > import-ventas.csv
 ```
 
-The three-column general-table projection does not preserve legacy audit
-timestamps.
+`--general-tables-audit-out` writes `table,code,TDATE,THORA` rows for defaults
+added by this import. It records the local `dd/MM/yyyy` date and preserves the
+recovered six-character time slice from `dd/MM/yyyy hh:mm:ss tt`, which yields
+`hh:mm:` with a trailing colon. Existing catalog rows do not receive audit
+rows. The audit file joins the journal and state files in the same registrar
+output batch.
 
 `--voided-sales-out` is required when a batch contains an identity number that
 matches the first eight characters in Table 56 `XANUL`. Its CSV has the 31

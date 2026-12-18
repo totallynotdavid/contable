@@ -7,7 +7,23 @@ use std::{
     io::Write,
     path::Path,
 };
-use time::OffsetDateTime;
+use time::{OffsetDateTime, format_description::parse_borrowed};
+
+pub(crate) fn audit_insertions(rows: &[(&str, &str)]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(["table", "code", "TDATE", "THORA"])?;
+    if !rows.is_empty() {
+        let date_format = parse_borrowed::<3>("[day]/[month]/[year]")?;
+        let time_format = parse_borrowed::<2>("[hour repr:12]:[minute]:")?;
+        let date = OffsetDateTime::now_local()?.date().format(&date_format)?;
+        for (table, code) in rows {
+            let time = OffsetDateTime::now_local()?.time().format(&time_format)?;
+            writer.write_record([*table, *code, &date, &time])?;
+        }
+    }
+    writer.flush()?;
+    Ok(writer.into_inner()?)
+}
 
 #[derive(Default)]
 pub(crate) struct CodeCatalog {

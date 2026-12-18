@@ -4,7 +4,7 @@ use crate::contabilidad::{
 };
 use std::{error::Error, ffi::OsString, io, path::Path};
 
-pub(super) const USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv [--voided-sales-out CSV] | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv] [--voided-sales-out CSV]";
+pub(super) const USAGE: &str = "contable ctmovi62 plantilla | validar SALES.csv | preparar SALES.csv GENERAL_TABLES.csv ACCOUNTS.csv [--voided-sales-out CSV] | registrar SALES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv] [--general-tables-audit-out AUDIT_OUT.csv] [--voided-sales-out CSV]";
 
 pub(super) fn matches(args: &[OsString]) -> bool {
     args.get(1).is_some_and(|command| command == "ctmovi62")
@@ -27,8 +27,12 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
             io::stdout().lock(),
         )
     } else if args.len() >= 17 && args[2] == "registrar" {
-        let (document_references, general_tables_output, voided_sales_output) =
-            registration_options(args)?;
+        let (
+            document_references,
+            general_tables_output,
+            general_tables_audit_output,
+            voided_sales_output,
+        ) = registration_options(args)?;
         let sources = Sources {
             periods: Path::new(&args[4]),
             states: Path::new(&args[5]),
@@ -56,6 +60,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
             outputs,
             document_references,
             general_tables_output,
+            general_tables_audit_output,
             voided_sales_output,
             io::stdout().lock(),
         )
@@ -66,9 +71,18 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
 
 fn registration_options(
     args: &[OsString],
-) -> Result<(Option<(&Path, &Path)>, Option<&Path>, Option<&Path>), Box<dyn Error>> {
+) -> Result<
+    (
+        Option<(&Path, &Path)>,
+        Option<&Path>,
+        Option<&Path>,
+        Option<&Path>,
+    ),
+    Box<dyn Error>,
+> {
     let mut document_references = None;
     let mut general_tables_output = None;
+    let mut general_tables_audit_output = None;
     let mut voided_sales_output = None;
     let mut index = 17;
     while index < args.len() {
@@ -84,6 +98,12 @@ fn registration_options(
                 general_tables_output = Some(Path::new(&args[index + 1]));
                 index += 2;
             }
+            Some("--general-tables-audit-out")
+                if index + 1 < args.len() && general_tables_audit_output.is_none() =>
+            {
+                general_tables_audit_output = Some(Path::new(&args[index + 1]));
+                index += 2;
+            }
             Some("--voided-sales-out")
                 if index + 1 < args.len() && voided_sales_output.is_none() =>
             {
@@ -96,6 +116,7 @@ fn registration_options(
     Ok((
         document_references,
         general_tables_output,
+        general_tables_audit_output,
         voided_sales_output,
     ))
 }
