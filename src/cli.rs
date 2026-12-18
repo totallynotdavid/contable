@@ -2782,6 +2782,42 @@ fn emitir_ctlib581(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctplec33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    const USAGE: &str = "usage: contable ctplec33 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]";
+    if args.len() != 10 && args.len() != 14 {
+        return Err(USAGE.into());
+    }
+    if args.len() == 14 {
+        if args[10] != "--journal" || args[12] != "--accounts" {
+            return Err(USAGE.into());
+        }
+        return contabilidad::ctplec33::emitir_con_cuentas(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[11]),
+            Path::new(&args[13]),
+            io::stdout().lock(),
+        );
+    }
+    contabilidad::ctplec33::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        Path::new(&args[9]),
+        io::stdout().lock(),
+    )
+}
+
 fn ejecutar_ctlibc82(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctlibc82;
     let command = args
@@ -9056,6 +9092,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ple_additional::emitir_ctple503(&args)
     } else if args.len() >= 3 && args[1] == "ctlib581" {
         emitir_ctlib581(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec33" {
+        emitir_ctplec33(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
     } else if args.len() >= 3 && args[1] == "ctregv14" {
@@ -10558,6 +10596,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctlib581 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]"
+        );
+        eprintln!(
+            "       contable ctplec33 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]"
         );
         eprintln!(
             "       contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM [CTLIBC82.csv]"
