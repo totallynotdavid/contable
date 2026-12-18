@@ -820,6 +820,49 @@ fn emitir_ctpres17(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctpres40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let mut selected_centers_path: Option<PathBuf> = None;
+    let mut include_unclassified = false;
+    let mut rubric_table: Option<String> = None;
+    let mut general_tables_path: Option<PathBuf> = None;
+    let mut index = 13;
+    while index < args.len() {
+        match args[index].as_os_str() {
+            value if value == std::ffi::OsStr::new("--selected-centers") => {
+                if selected_centers_path.is_some() || index + 1 >= args.len() {
+                    return Err(
+                        "--selected-centers requires one CSV path and may be used once".into(),
+                    );
+                }
+                selected_centers_path = Some(PathBuf::from(&args[index + 1]));
+                index += 2;
+            }
+            value if value == std::ffi::OsStr::new("--include-unclassified") => {
+                if include_unclassified {
+                    return Err("--include-unclassified may be used once".into());
+                }
+                include_unclassified = true;
+                index += 1;
+            }
+            value if value == std::ffi::OsStr::new("--rubric-table") => {
+                if rubric_table.is_some() || index + 2 >= args.len() {
+                    return Err("--rubric-table requires 12|72 and a general-table CSV".into());
+                }
+                rubric_table = Some(args[index + 1].to_string_lossy().into_owned());
+                general_tables_path = Some(PathBuf::from(&args[index + 2]));
+                index += 3;
+            }
+            _ => {
+                return Err(
+                    format!("unknown CTPRES40 option {}", args[index].to_string_lossy()).into(),
+                );
+            }
+        }
+    }
+    let currency = args[8].to_string_lossy();
+    let month_limit = args[9].to_string_lossy();
+    let rate_date = args[10].to_string_lossy();
+    let cost_center_start = args[11].to_string_lossy();
+    let cost_center_end = args[12].to_string_lossy();
     contabilidad::ctpres40::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -828,11 +871,15 @@ fn emitir_ctpres40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[6]),
         optional_path(args, 7),
         contabilidad::ctpres40::Selection {
-            currency: &args[8].to_string_lossy(),
-            month_limit: &args[9].to_string_lossy(),
-            rate_date: &args[10].to_string_lossy(),
-            cost_center_start: &args[11].to_string_lossy(),
-            cost_center_end: &args[12].to_string_lossy(),
+            currency: &currency,
+            month_limit: &month_limit,
+            rate_date: &rate_date,
+            cost_center_start: &cost_center_start,
+            cost_center_end: &cost_center_end,
+            selected_centers_path: selected_centers_path.as_deref(),
+            include_unclassified,
+            rubric_table: rubric_table.as_deref(),
+            general_tables_path: general_tables_path.as_deref(),
         },
         io::stdout().lock(),
     )
@@ -5098,7 +5145,7 @@ const CTPROA05_USAGE: &str = "contable ctproa05 PERIODS.csv STATES.csv PROJECT_B
 const CTPRES12_USAGE: &str = "contable ctpres12 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTPCDCB_USAGE: &str = "contable ctpcdcb BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- CTANAR.csv ANNEXES.csv MN|US YYYY-MM_LIMIT RATE_DATE|- CENTER_START CENTER_END REFERENCE_ANNEX_START|- REFERENCE_ANNEX_END|-";
 const CTPRES17_USAGE: &str = "contable ctpres17 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
-const CTPRES40_USAGE: &str = "contable ctpres40 BUDGET.csv JOURNAL.csv STATES.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- CENTER_START CENTER_END";
+const CTPRES40_USAGE: &str = "contable ctpres40 BUDGET.csv JOURNAL.csv STATES.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- CENTER_START CENTER_END [--selected-centers CENTERS.csv] [--include-unclassified] [--rubric-table 12|72 GENERAL_TABLES.csv]";
 const CTCUEN02_USAGE: &str =
     "contable ctcuen02 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_2_OR_3_DIGITS MONTH_START MONTH_END";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
@@ -8625,7 +8672,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctpcdcb(&args)
     } else if args.len() == 15 && args[1] == "ctpres17" {
         emitir_ctpres17(&args)
-    } else if args.len() == 13 && args[1] == "ctpres40" {
+    } else if args.len() >= 13 && args[1] == "ctpres40" {
         emitir_ctpres40(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"

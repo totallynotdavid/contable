@@ -11,14 +11,14 @@ use crate::{
     vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
     path::Path,
 };
 
-const HEADERS: [&str; 18] = [
+const HEADERS: [&str; 24] = [
     "record_type",
     "parity",
     "currency",
@@ -37,6 +37,12 @@ const HEADERS: [&str; 18] = [
     "ytd_budget",
     "ytd_variance",
     "ytd_percent_variance",
+    "center_selection",
+    "selected_centers",
+    "account_mode",
+    "rubric_table",
+    "rubric_code",
+    "rubric_name",
 ];
 
 #[derive(Clone, Copy)]
@@ -46,6 +52,10 @@ pub struct Selection<'a> {
     pub rate_date: &'a str,
     pub cost_center_start: &'a str,
     pub cost_center_end: &'a str,
+    pub selected_centers_path: Option<&'a Path>,
+    pub include_unclassified: bool,
+    pub rubric_table: Option<&'a str>,
+    pub general_tables_path: Option<&'a Path>,
 }
 
 #[derive(Clone)]
@@ -53,6 +63,43 @@ struct Account {
     name: String,
     income_expense: String,
     requires_cost_center: bool,
+    rubric_code: String,
+    rubric_name: String,
+}
+
+#[derive(Clone)]
+enum CenterFilter {
+    Range {
+        start: String,
+        end: String,
+    },
+    List {
+        codes: Vec<String>,
+        membership: HashSet<String>,
+    },
+}
+
+impl CenterFilter {
+    fn includes(&self, center: &str) -> bool {
+        match self {
+            Self::Range { start, end } => center >= start.as_str() && center <= end.as_str(),
+            Self::List { membership, .. } => membership.contains(center),
+        }
+    }
+
+    fn selection_name(&self) -> &'static str {
+        match self {
+            Self::Range { .. } => "range",
+            Self::List { .. } => "selected",
+        }
+    }
+
+    fn selected_codes(&self) -> String {
+        match self {
+            Self::Range { .. } => String::new(),
+            Self::List { codes, .. } => codes.join("|"),
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -84,13 +131,36 @@ pub fn emitir(
         .first()
         .map(|row| row.currency.clone())
         .ok_or("budget file contains no entries")?;
-    let accounts = load_accounts(&fs::read(accounts_path)?)?;
     let centers = centros_costo::load_centers(&fs::read(centers_path)?)?;
-    for endpoint in [selection.cost_center_start, selection.cost_center_end] {
-        if !centers.contains_key(endpoint) {
-            return Err(format!("unknown cost-center range endpoint {endpoint}").into());
+    let center_filter = match selection.selected_centers_path {
+        Some(path) => {
+            let codes = load_selected_centers(path, &centers)?;
+            let membership = codes.iter().cloned().collect();
+            CenterFilter::List { codes, membership }
         }
-    }
+        None => {
+            for endpoint in [selection.cost_center_start, selection.cost_center_end] {
+                if !centers.contains_key(endpoint) {
+                    return Err(format!("unknown cost-center range endpoint {endpoint}").into());
+                }
+            }
+            CenterFilter::Range {
+                start: selection.cost_center_start.to_owned(),
+                end: selection.cost_center_end.to_owned(),
+            }
+        }
+    };
+    let rubric_names = match (selection.rubric_table, selection.general_tables_path) {
+        (Some(table), Some(path)) => Some(load_rubric_names(path, table)?),
+        (None, None) => None,
+        _ => return Err("rubric table and general-table CSV must be supplied together".into()),
+    };
+    let accounts = load_accounts(
+        &fs::read(accounts_path)?,
+        selection.include_unclassified,
+        selection.rubric_table,
+        rubric_names.as_ref(),
+    )?;
 
     let rate = if budget_currency == selection.currency {
         None
@@ -109,8 +179,7 @@ pub fn emitir(
     for row in budget_rows {
         if row.basis != "cost-center"
             || row.period.get(..4) != Some(selected_year)
-            || row.cost_center.as_str() < selection.cost_center_start
-            || row.cost_center.as_str() > selection.cost_center_end
+            || !center_filter.includes(&row.cost_center)
         {
             continue;
         }
@@ -143,6 +212,7 @@ pub fn emitir(
         states_path,
         &accounts,
         selection,
+        &center_filter,
         limit_month,
         &mut grouped,
     )?;
@@ -152,6 +222,7 @@ pub fn emitir(
         &accounts,
         &budget_currency,
         selection,
+        &center_filter,
         limit_month,
         out,
     )
@@ -162,7 +233,11 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
     if !matches!(selection.currency, "MN" | "US") {
         return Err("currency must be MN or US".into());
     }
-    if selection.cost_center_start.is_empty()
+    if selection.selected_centers_path.is_some() {
+        if selection.cost_center_start != "-" || selection.cost_center_end != "-" {
+            return Err("selected centers require - for both range endpoints".into());
+        }
+    } else if selection.cost_center_start.is_empty()
         || selection.cost_center_end.is_empty()
         || selection.cost_center_start == "-"
         || selection.cost_center_end == "-"
@@ -176,10 +251,18 @@ fn validate_selection(selection: Selection<'_>) -> Result<(), Box<dyn Error>> {
     {
         return Err("rate date must be - or a valid date in the limit month".into());
     }
+    if !matches!(selection.rubric_table, None | Some("12") | Some("72")) {
+        return Err("rubric table must be 12 or 72".into());
+    }
     Ok(())
 }
 
-fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error>> {
+fn load_accounts(
+    data: &[u8],
+    include_unclassified: bool,
+    rubric_table: Option<&str>,
+    rubric_names: Option<&HashMap<String, String>>,
+) -> Result<BTreeMap<String, Account>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let code = column(&headers, "code")?;
@@ -188,8 +271,29 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
     let income_expense = headers
         .iter()
         .position(|header| header == "legacy_PINGEGR")
-        .or_else(|| headers.iter().position(|header| header == "PINGEGR"))
-        .ok_or("accounts CSV needs the imported legacy_PINGEGR field")?;
+        .or_else(|| headers.iter().position(|header| header == "PINGEGR"));
+    if income_expense.is_none() && !include_unclassified {
+        return Err("accounts CSV needs the imported legacy_PINGEGR field".into());
+    }
+    let rubric_column = match rubric_table {
+        Some("12") => Some(
+            headers
+                .iter()
+                .position(|header| header == "cost_format")
+                .or_else(|| headers.iter().position(|header| header == "legacy_PFORRE1"))
+                .or_else(|| headers.iter().position(|header| header == "PFORRE1"))
+                .ok_or("Table 12 grouping needs the imported legacy_PFORRE1 field")?,
+        ),
+        Some("72") => Some(
+            headers
+                .iter()
+                .position(|header| header == "alternate_costs_format")
+                .or_else(|| headers.iter().position(|header| header == "legacy_PFOR02"))
+                .or_else(|| headers.iter().position(|header| header == "PFOR02"))
+                .ok_or("Table 72 grouping needs the imported legacy_PFOR02 field")?,
+        ),
+        _ => None,
+    };
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut accounts = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
@@ -213,19 +317,105 @@ fn load_accounts(data: &[u8]) -> Result<BTreeMap<String, Account>, Box<dyn Error
         {
             return Err(format!("account row {} has an invalid code or no name", index + 2).into());
         }
+        let income_expense = if include_unclassified {
+            if account_code.starts_with('7') {
+                "I"
+            } else {
+                "G"
+            }
+        } else {
+            row[income_expense.expect("configured accounts require PINGEGR")].trim()
+        };
+        let rubric_code = rubric_column
+            .map(|column| row[column].trim().to_owned())
+            .unwrap_or_default();
+        let rubric_name = rubric_names
+            .and_then(|names| names.get(&rubric_code))
+            .cloned()
+            .unwrap_or_default();
         let account = Account {
             name: account_name,
-            income_expense: row[income_expense].trim().to_owned(),
+            income_expense: income_expense.to_owned(),
             requires_cost_center: plan_de_cuentas::cost_center_enabled(
                 &row[cost_center],
                 &account_code,
             )?,
+            rubric_code,
+            rubric_name,
         };
         if accounts.insert(account_code.clone(), account).is_some() {
             return Err(format!("duplicate account {account_code}").into());
         }
     }
     Ok(accounts)
+}
+
+fn load_selected_centers(
+    path: &Path,
+    centers: &BTreeMap<String, String>,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    let headers = reader.headers()?.clone();
+    let code = column(&headers, "code")?;
+    let mut selected = Vec::new();
+    let mut seen = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "selected-center row {} has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        let center = row[code].trim();
+        if center.is_empty() || !centers.contains_key(center) {
+            return Err(format!("unknown selected cost center {center}").into());
+        }
+        if !seen.insert(center.to_owned()) {
+            return Err(format!("duplicate selected cost center {center}").into());
+        }
+        selected.push(center.to_owned());
+    }
+    if selected.is_empty() {
+        return Err("selected-center CSV contains no centers".into());
+    }
+    Ok(selected)
+}
+
+fn load_rubric_names(
+    path: &Path,
+    selected_table: &str,
+) -> Result<HashMap<String, String>, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(["table", "code", "name"]) {
+        return Err("general-table catalog columns must be table,code,name".into());
+    }
+    let mut names = HashMap::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.len() != 3 {
+            return Err(format!(
+                "general-table row {} has the wrong number of columns",
+                index + 2
+            )
+            .into());
+        }
+        if row[0].trim() != selected_table {
+            continue;
+        }
+        let code = row[1].trim();
+        if code.is_empty() {
+            continue;
+        }
+        if names
+            .insert(code.to_owned(), row[2].trim().to_uppercase())
+            .is_some()
+        {
+            return Err(format!("duplicate Table {selected_table} rubric {code}").into());
+        }
+    }
+    Ok(names)
 }
 
 fn load_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, Box<dyn Error>> {
@@ -268,6 +458,7 @@ fn accumulate_execution(
     states_path: &Path,
     accounts: &BTreeMap<String, Account>,
     selection: Selection<'_>,
+    center_filter: &CenterFilter,
     limit_month: usize,
     grouped: &mut BTreeMap<String, AccountMonths>,
 ) -> Result<(), Box<dyn Error>> {
@@ -352,7 +543,7 @@ fn accumulate_execution(
             continue;
         }
         let cost_center = row[center].trim();
-        if cost_center < selection.cost_center_start || cost_center > selection.cost_center_end {
+        if !center_filter.includes(cost_center) {
             continue;
         }
         let amount = cents(row[amount].trim())
@@ -389,6 +580,7 @@ fn write_report(
     accounts: &BTreeMap<String, Account>,
     budget_currency: &str,
     selection: Selection<'_>,
+    center_filter: &CenterFilter,
     limit_month: usize,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
@@ -403,10 +595,17 @@ fn write_report(
     criteria[5] = selection.rate_date.to_owned();
     criteria[6] = selection.cost_center_start.to_owned();
     criteria[7] = selection.cost_center_end.to_owned();
+    criteria[18] = center_filter.selection_name().to_owned();
+    criteria[19] = center_filter.selected_codes();
+    criteria[20] = if selection.include_unclassified {
+        "all-cost-center-accounts".to_owned()
+    } else {
+        "ping-egr".to_owned()
+    };
+    criteria[21] = selection.rubric_table.unwrap_or("").to_owned();
     writer.write_record(criteria)?;
 
-    let mut income = Vec::new();
-    let mut expenses = Vec::new();
+    let mut report_accounts = Vec::new();
     let mut income_total = AccountMonths::default();
     let mut expense_total = AccountMonths::default();
     let mut rows = grouped.into_iter().collect::<Vec<_>>();
@@ -432,18 +631,30 @@ fn write_report(
         match account.income_expense.as_str() {
             "I" => {
                 add_months(&mut income_total, &values)?;
-                income.push((code, values, account.name.clone()));
             }
             "G" => {
                 add_months(&mut expense_total, &values)?;
-                expenses.push((code, values, account.name.clone()));
             }
             _ => {}
         }
+        report_accounts.push((code, values, account.clone()));
     }
 
     let margin = subtract_months(&income_total, &expense_total)?;
-    let report_accounts = income.into_iter().chain(expenses).collect::<Vec<_>>();
+    report_accounts.sort_by(|left, right| {
+        (
+            &left.2.income_expense,
+            &left.2.rubric_code,
+            numeric_account(&left.0),
+            &left.0,
+        )
+            .cmp(&(
+                &right.2.income_expense,
+                &right.2.rubric_code,
+                numeric_account(&right.0),
+                &right.0,
+            ))
+    });
     for month in 0..limit_month {
         let period = format!("{}-{:02}", &selection.month_limit[..4], month + 1);
         write_section(
@@ -454,22 +665,20 @@ fn write_report(
             selection,
             budget_currency,
         )?;
-        for (code, values, name) in report_accounts
+        let income = report_accounts
             .iter()
-            .filter(|(code, _, _)| accounts[code].income_expense == "I")
-        {
-            write_month_row(
-                &mut writer,
-                "detail_month",
-                code,
-                name,
-                &period,
-                values.execution[month],
-                values.budget[month],
-                selection,
-                budget_currency,
-            )?;
-        }
+            .filter(|(_, _, account)| account.income_expense == "I")
+            .cloned()
+            .collect::<Vec<_>>();
+        write_category_month(
+            &mut writer,
+            &income,
+            month,
+            &period,
+            selection,
+            budget_currency,
+            selection.rubric_table.is_some(),
+        )?;
         write_month_row(
             &mut writer,
             "income_total_month",
@@ -489,22 +698,20 @@ fn write_report(
             selection,
             budget_currency,
         )?;
-        for (code, values, name) in report_accounts
+        let expenses = report_accounts
             .iter()
-            .filter(|(code, _, _)| accounts[code].income_expense == "G")
-        {
-            write_month_row(
-                &mut writer,
-                "detail_month",
-                code,
-                name,
-                &period,
-                values.execution[month],
-                values.budget[month],
-                selection,
-                budget_currency,
-            )?;
-        }
+            .filter(|(_, _, account)| account.income_expense == "G")
+            .cloned()
+            .collect::<Vec<_>>();
+        write_category_month(
+            &mut writer,
+            &expenses,
+            month,
+            &period,
+            selection,
+            budget_currency,
+            selection.rubric_table.is_some(),
+        )?;
         write_month_row(
             &mut writer,
             "expense_total_month",
@@ -529,19 +736,32 @@ fn write_report(
         )?;
     }
 
-    for (code, values, name) in report_accounts {
-        let (execution, budget) = sums_to(&values, limit_month)?;
-        write_ytd_row(
-            &mut writer,
-            "detail_ytd",
-            &code,
-            &name,
-            execution,
-            budget,
-            selection,
-            budget_currency,
-        )?;
-    }
+    let income = report_accounts
+        .iter()
+        .filter(|(_, _, account)| account.income_expense == "I")
+        .cloned()
+        .collect::<Vec<_>>();
+    write_category_ytd(
+        &mut writer,
+        &income,
+        limit_month,
+        selection,
+        budget_currency,
+        selection.rubric_table.is_some(),
+    )?;
+    let expenses = report_accounts
+        .iter()
+        .filter(|(_, _, account)| account.income_expense == "G")
+        .cloned()
+        .collect::<Vec<_>>();
+    write_category_ytd(
+        &mut writer,
+        &expenses,
+        limit_month,
+        selection,
+        budget_currency,
+        selection.rubric_table.is_some(),
+    )?;
     let (income_execution, income_budget) = sums_to(&income_total, limit_month)?;
     write_ytd_row(
         &mut writer,
@@ -577,6 +797,204 @@ fn write_report(
     )?;
     writer.flush()?;
     Ok(())
+}
+
+fn write_category_month<W: Write>(
+    writer: &mut csv::Writer<W>,
+    accounts: &[(String, AccountMonths, Account)],
+    month: usize,
+    period: &str,
+    selection: Selection<'_>,
+    budget_currency: &str,
+    with_rubrics: bool,
+) -> Result<(), Box<dyn Error>> {
+    if !with_rubrics {
+        for (code, values, account) in accounts {
+            write_month_row(
+                writer,
+                "detail_month",
+                code,
+                &account.name,
+                period,
+                values.execution[month],
+                values.budget[month],
+                selection,
+                budget_currency,
+            )?;
+        }
+        return Ok(());
+    }
+
+    let mut start = 0;
+    while start < accounts.len() {
+        let rubric_code = accounts[start].2.rubric_code.clone();
+        let rubric_name = accounts[start].2.rubric_name.clone();
+        let mut end = start + 1;
+        while end < accounts.len() && accounts[end].2.rubric_code == rubric_code {
+            end += 1;
+        }
+        let mut total = AccountMonths::default();
+        for (code, values, account) in &accounts[start..end] {
+            add_months(&mut total, values)?;
+            write_rubric_month_row(
+                writer,
+                "detail_month",
+                code,
+                &account.name,
+                &rubric_code,
+                &rubric_name,
+                period,
+                values.execution[month],
+                values.budget[month],
+                selection,
+                budget_currency,
+            )?;
+        }
+        write_rubric_month_row(
+            writer,
+            "rubric_total_month",
+            "",
+            &rubric_total_label(&rubric_code, &rubric_name),
+            &rubric_code,
+            &rubric_name,
+            period,
+            total.execution[month],
+            total.budget[month],
+            selection,
+            budget_currency,
+        )?;
+        start = end;
+    }
+    Ok(())
+}
+
+fn write_category_ytd<W: Write>(
+    writer: &mut csv::Writer<W>,
+    accounts: &[(String, AccountMonths, Account)],
+    limit_month: usize,
+    selection: Selection<'_>,
+    budget_currency: &str,
+    with_rubrics: bool,
+) -> Result<(), Box<dyn Error>> {
+    if !with_rubrics {
+        for (code, values, account) in accounts {
+            let (execution, budget) = sums_to(values, limit_month)?;
+            write_ytd_row(
+                writer,
+                "detail_ytd",
+                code,
+                &account.name,
+                execution,
+                budget,
+                selection,
+                budget_currency,
+            )?;
+        }
+        return Ok(());
+    }
+
+    let mut start = 0;
+    while start < accounts.len() {
+        let rubric_code = accounts[start].2.rubric_code.clone();
+        let rubric_name = accounts[start].2.rubric_name.clone();
+        let mut end = start + 1;
+        while end < accounts.len() && accounts[end].2.rubric_code == rubric_code {
+            end += 1;
+        }
+        let mut total = AccountMonths::default();
+        for (code, values, account) in &accounts[start..end] {
+            add_months(&mut total, values)?;
+            let (execution, budget) = sums_to(values, limit_month)?;
+            write_rubric_ytd_row(
+                writer,
+                "detail_ytd",
+                code,
+                &account.name,
+                &rubric_code,
+                &rubric_name,
+                execution,
+                budget,
+                selection,
+                budget_currency,
+            )?;
+        }
+        let (execution, budget) = sums_to(&total, limit_month)?;
+        write_rubric_ytd_row(
+            writer,
+            "rubric_total_ytd",
+            "",
+            &rubric_total_label(&rubric_code, &rubric_name),
+            &rubric_code,
+            &rubric_name,
+            execution,
+            budget,
+            selection,
+            budget_currency,
+        )?;
+        start = end;
+    }
+    Ok(())
+}
+
+fn write_rubric_month_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    record_type: &str,
+    code: &str,
+    name: &str,
+    rubric_code: &str,
+    rubric_name: &str,
+    period: &str,
+    execution: i128,
+    budget: i128,
+    selection: Selection<'_>,
+    budget_currency: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut row = base_row(record_type, code, name, selection, budget_currency);
+    row[8] = period.to_owned();
+    row[11] = money(execution);
+    row[12] = money(budget);
+    row[13] = percent_string(monthly_variance_percent(execution, budget)?)?;
+    row[22] = rubric_code.to_owned();
+    row[23] = rubric_name.to_owned();
+    writer.write_record(row)?;
+    Ok(())
+}
+
+fn write_rubric_ytd_row<W: Write>(
+    writer: &mut csv::Writer<W>,
+    record_type: &str,
+    code: &str,
+    name: &str,
+    rubric_code: &str,
+    rubric_name: &str,
+    execution: i128,
+    budget: i128,
+    selection: Selection<'_>,
+    budget_currency: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut row = base_row(record_type, code, name, selection, budget_currency);
+    row[11] = money(execution);
+    row[12] = money(budget);
+    row[14] = money(execution);
+    row[15] = money(budget);
+    row[16] = money(
+        execution
+            .checked_sub(budget)
+            .ok_or("YTD variance overflow")?,
+    );
+    row[17] = percent_string(ytd_percent_variance(execution, budget)?)?;
+    row[22] = rubric_code.to_owned();
+    row[23] = rubric_name.to_owned();
+    writer.write_record(row)?;
+    Ok(())
+}
+
+fn rubric_total_label(code: &str, name: &str) -> String {
+    match (code.is_empty(), name.is_empty()) {
+        (true, _) => "TOTAL SIN RUBRO".to_owned(),
+        (false, true) => format!("TOTAL RUBRO {code}"),
+        (false, false) => format!("TOTAL RUBRO {code} · {name}"),
+    }
 }
 
 fn numeric_account(code: &str) -> u64 {
