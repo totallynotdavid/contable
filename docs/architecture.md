@@ -2442,6 +2442,13 @@ line and cutoff month, then calls the same CTCOST movement aggregator for
 January through that month. The adapter keeps the recovered module name and
 produces a separate [Typst report](../reports/ctgyp11.typ). Its CBA modes and
 Table 22/24 calculations remain unported.
+The recovered SQL form [CTCOST90](../src/contabilidad/ctcost90.rs) joins
+CTCOMD details to CTPLAN accounts and Table 05 plus Table 13/23 labels. It
+filters inclusive voucher-date and cost-center ranges, applies the selected
+currency and grouping order, and writes signed account and hierarchy totals
+for [Typst rendering](../reports/ctcost90.typ). SQL persistence, SQL collation,
+duplicate-join behavior, populated-result comparison, and the original print
+and spreadsheet layouts remain unverified.
 The menu-named [ctgyp08.rs](../src/contabilidad/ctgyp08.rs) command reuses this
 engine and its one-line selection; legacy multi-line output and screen choices
 remain unverified. The report preserves debit and credit and marks its

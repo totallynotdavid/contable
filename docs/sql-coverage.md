@@ -392,3 +392,9 @@ workflows. Probe evidence is in the supplied Concar folder under
 `verification/step10-sql-workflows/`; those screenshots and logs are not copied
 into this repository. The supplied SQL backup has no populated CTMOVI40
 interface rows suitable for a result comparison.
+
+The recovered SQL form CTCOST90 now has a CSV/Typst route for its CTCOMD to
+CTPLAN and CTTABL joins, inclusive center and voucher-date ranges, Table 13/23
+rubric choice, two grouping orders, and signed subtotals. The SQL query's exact
+server behavior, populated-result comparison, and original PRN/Excel layout
+remain unverified; see `sql-coverage.csv` for the feature record.
