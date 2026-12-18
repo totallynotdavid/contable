@@ -13711,6 +13711,36 @@ The manual does not define these calculation details, opening treatment,
 consolidated-voucher selection, account ordering, or the printed layout. The
 report marks parity partial.
 
+## Report monthly budget execution with CTPRES40
+
+CTPRES40 compares finalized execution and budget by month from January through
+the selected limit. Its recovered form offers a cost-center range and a
+checklist; this route implements the inclusive range and writes a long-form CSV
+that is readable as a Typst report:
+
+```sh
+contable ctpres40 budget.csv journal.csv states.csv accounts.csv cost-centers.csv rates.csv \
+  MN 2025-06 2025-06-30 001 099 > ctpres40.csv
+typst compile --root / --input data=ctpres40.csv reports/ctpres40.typ ctpres40.pdf
+```
+
+The chart must retain the imported `legacy_PINGEGR` column. The report includes
+only cost-center accounts classified as income (`I`) or expense (`G`), and it
+uses finalized voucher rows after checking their stored hashes and balance.
+Income credits and expense debits increase their respective totals. Income
+debits and expense credits reduce them. The month percentage is
+`100 - execution × 100 / budget`; the accumulated percentage is
+`execution × 100 / budget - 100`. A zero budget yields zero percent.
+
+Pass `- -` for rates and rate date when the budget and output currencies match.
+Otherwise, the supplied US sale rate converts each budget row at the selected
+date. Journal rows are selected by their currency column; the source DBF's
+simultaneous MN and US amounts are not reconstructed. The exact annual scope,
+exchange-day mapping, SQL rounding, and layout remain unverified. The recovered
+controls for individually checked centers, accounts without an income/expense
+classification, and rubric subtotals are not implemented. CSV rows and the
+Typst report mark this route partial.
+
 ## Build the CTPCDCB consolidated-balance workpaper
 
 CTPCDCB exposes a month, currency, exchange-rate day, cost-center range, and

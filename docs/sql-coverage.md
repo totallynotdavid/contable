@@ -5,6 +5,13 @@ This list is not a complete inventory of the SQL application. It measures only
 the observed forms in `step10-sql-workflows/README.md`; the full module tree and
 its entry points remain unassessed.
 
+The recovered SQL-backed `frmCTPRES40` report is implemented as
+[`ctpres40`](../src/contabilidad/ctpres40.rs). It compares monthly execution and
+cost-center budgets through a selected month, validates finalized voucher
+hashes, and emits CSV and Typst output. Its SQL currency pairing, rate-day map,
+optional rubric/account modes, and exact layout remain unverified; see the
+[CTPRES40 workflow](workflows.md#report-monthly-budget-execution-with-ctpres40).
+
 The SQL menu maps CTMANT02 to transfer of the chart, annexes, exchange rates,
 and general tables. Its legacy-named route uses the verified four-file CSV
 bundle with a SHA-256 manifest. The bundle can be loaded into a new dataset;
