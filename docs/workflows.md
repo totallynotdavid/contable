@@ -13671,6 +13671,20 @@ must not exist, and its parent must already exist. Use the destination CSV paths
 as inputs on the receiving installation. Loading does not merge into an existing
 dataset.
 
+The legacy CTMANT02 name accepts the same native bundle operations:
+
+```sh
+contable ctmant02 exportar contable-config-31 \
+  accounts.csv annexes.csv exchange-rates.csv general-tables.csv
+contable ctmant02 verificar contable-config-31
+contable ctmant02 cargar contable-config-31 receiving-company
+```
+
+Manual §12.13.1 and the recovered CTMANT02 form describe transferring the same
+four catalogs to a selected unit and directory. The portable route writes a
+CSV bundle and manifest instead of legacy DBF files; exact DBF filenames and
+layout remain unported.
+
 ## Back up a dataset with CTBACK01
 
 Create a compressed, verifiable snapshot of one dataset directory:
