@@ -427,6 +427,8 @@ menu selection, persistence, and populated SQL comparison remain unverified.
 `structured_cuo`. `CTPLE552` similarly routes PLE 5.2 Diario Simplificado
 through `ctple552` and the `ctple52` exporter. `CTPLEC52` uses `ctplec52` for
 PLE 4.0 and rejects `structured_cuo`.
+`CTPLE561` and `CTPLEC61` expose the PLE 5.0 and 4.0 Libro Mayor export through
+the existing `ctple61` writer.
 
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,

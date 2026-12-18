@@ -2142,6 +2142,9 @@ exposes the same exporter through [ctple552.rs](../src/contabilidad/ctple552.rs)
 The PLE 4.0 SQL menu route uses [ctplec52.rs](../src/contabilidad/ctplec52.rs),
 which rejects voucher maps with `structured_cuo`.
 Its grouping and legacy report parity remain unverified.
+[ctple561.rs](../src/contabilidad/ctple561.rs) and
+[ctplec61.rs](../src/contabilidad/ctplec61.rs) expose the SQL PLE 5.0 and 4.0
+menu entries for the same 13-field Libro Mayor exporter.
 [ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
 from the consolidated trial balance to bank details from
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs). It emits ledger

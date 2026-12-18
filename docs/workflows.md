@@ -12230,6 +12230,8 @@ SUNAT schema acceptance, cross-book-reference mapping, legacy row ordering,
 states 8/9 for prior-period adjustments, and exact legacy output parity remain
 unverified. The CONCAR manual describes this generator in §7.5.7.2 (pp.265–267);
 the 13-field structure comes from page 17 of the linked 2014 SUNAT specification.
+The SQL menu entries CTPLE561 and CTPLEC61 expose the same exporter as
+`ctple561` and `ctplec61`.
 
 ## Emit the cash movement workpaper
 
