@@ -4,7 +4,7 @@ use crate::contabilidad::{
 };
 use std::{error::Error, ffi::OsString, io, path::Path};
 
-pub(super) const USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv]";
+pub(super) const USAGE: &str = "contable ctmovi61 plantilla | validar PURCHASES.csv | preparar PURCHASES.csv GENERAL_TABLES.csv ACCOUNTS.csv | registrar PURCHASES.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES JOURNAL_OUT STATES_OUT [--ctdocf CTDOCF.csv|- CTDOCF_OUT.csv] [--general-tables-out TABLES_OUT.csv] [--general-tables-audit-out AUDIT_OUT.csv]";
 
 pub(super) fn matches(args: &[OsString]) -> bool {
     args.get(1).is_some_and(|command| command == "ctmovi61")
@@ -23,7 +23,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
             io::stdout().lock(),
         )
     } else if args.len() >= 17 && args[2] == "registrar" {
-        let (document_references, general_tables_output) = registration_options(args)?;
+        let options = registration_options(args)?;
         let sources = Sources {
             periods: Path::new(&args[4]),
             states: Path::new(&args[5]),
@@ -49,8 +49,9 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         contabilidad::ctmovi61::registrar(
             sources,
             outputs,
-            document_references,
-            general_tables_output,
+            options.document_references,
+            options.general_tables_output,
+            options.general_tables_audit_output,
             io::stdout().lock(),
         )
     } else {
@@ -58,27 +59,39 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn registration_options(
-    args: &[OsString],
-) -> Result<(Option<(&Path, &Path)>, Option<&Path>), Box<dyn Error>> {
-    match args.get(17..).unwrap_or_default() {
-        [] => Ok((None, None)),
-        [flag, source, destination] if flag == "--ctdocf" => {
-            Ok((Some((Path::new(source), Path::new(destination))), None))
+struct RegistrationOptions<'a> {
+    document_references: Option<(&'a Path, &'a Path)>,
+    general_tables_output: Option<&'a Path>,
+    general_tables_audit_output: Option<&'a Path>,
+}
+
+fn registration_options(args: &[OsString]) -> Result<RegistrationOptions<'_>, Box<dyn Error>> {
+    let mut options = RegistrationOptions {
+        document_references: None,
+        general_tables_output: None,
+        general_tables_audit_output: None,
+    };
+    let mut index = 17;
+    while index < args.len() {
+        match args[index].to_str() {
+            Some("--ctdocf") if options.document_references.is_none() => {
+                let source = args.get(index + 1).ok_or(USAGE)?;
+                let destination = args.get(index + 2).ok_or(USAGE)?;
+                options.document_references = Some((Path::new(source), Path::new(destination)));
+                index += 3;
+            }
+            Some("--general-tables-out") if options.general_tables_output.is_none() => {
+                let destination = args.get(index + 1).ok_or(USAGE)?;
+                options.general_tables_output = Some(Path::new(destination));
+                index += 2;
+            }
+            Some("--general-tables-audit-out") if options.general_tables_audit_output.is_none() => {
+                let destination = args.get(index + 1).ok_or(USAGE)?;
+                options.general_tables_audit_output = Some(Path::new(destination));
+                index += 2;
+            }
+            _ => return Err(USAGE.into()),
         }
-        [flag, destination] if flag == "--general-tables-out" => {
-            Ok((None, Some(Path::new(destination))))
-        }
-        [
-            document_flag,
-            source,
-            destination,
-            tables_flag,
-            tables_output,
-        ] if document_flag == "--ctdocf" && tables_flag == "--general-tables-out" => Ok((
-            Some((Path::new(source), Path::new(destination))),
-            Some(Path::new(tables_output)),
-        )),
-        _ => Err(USAGE.into()),
     }
+    Ok(options)
 }
