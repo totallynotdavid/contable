@@ -19,6 +19,7 @@ mod ctmovi61;
 mod ctmovi62;
 mod ctmovi_postings;
 mod ganancias_perdidas;
+mod ple_additional;
 mod tipo_cambio;
 
 use crate::{acerca, contabilidad, export, movements, raw, sunat_consulta_cpe, vouchers};
@@ -9019,8 +9020,16 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctple531(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl510" {
         emitir_ctcpl510(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec01" {
+        ple_additional::emitir_ctplec01(&args)
+    } else if args.len() >= 3 && args[1] == "ctple501" {
+        ple_additional::emitir_ctple501(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl530" {
         emitir_ctcpl530(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec03" {
+        ple_additional::emitir_ctplec03(&args)
+    } else if args.len() >= 3 && args[1] == "ctple503" {
+        ple_additional::emitir_ctple503(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
     } else if args.len() >= 3 && args[1] == "ctregv14" {
@@ -10420,6 +10429,17 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctcpl510 consultar|eliminar SALES_ADDITIONALS.csv DECLARATION_PERIOD VOUCHER_SUBJOURNAL VOUCHER SEQUENCE_TYPE SEQUENCE"
         );
         eprintln!("       contable ctcpl510 agregar|modificar SALES_ADDITIONALS.csv ENTRY.csv");
+        eprintln!("       contable ctplec01|ctple501 crear > SALES_ADDITIONALS.csv");
+        eprintln!(
+            "       contable ctplec01|ctple501 listar SALES_ADDITIONALS.csv [DECLARATION_PERIOD]"
+        );
+        eprintln!("       contable ctplec01|ctple501 buscar SALES_ADDITIONALS.csv QUERY");
+        eprintln!(
+            "       contable ctplec01|ctple501 consultar|eliminar SALES_ADDITIONALS.csv DECLARATION_PERIOD VOUCHER_SUBJOURNAL VOUCHER SEQUENCE_TYPE SEQUENCE"
+        );
+        eprintln!(
+            "       contable ctplec01|ctple501 agregar|modificar SALES_ADDITIONALS.csv ENTRY.csv"
+        );
         eprintln!("       contable ctcpl530 crear > PURCHASE_ADDITIONALS.csv");
         eprintln!("       contable ctcpl530 listar PURCHASE_ADDITIONALS.csv [RECTIFIED_PERIOD]");
         eprintln!("       contable ctcpl530 buscar PURCHASE_ADDITIONALS.csv QUERY");
@@ -10427,6 +10447,17 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctcpl530 consultar|eliminar PURCHASE_ADDITIONALS.csv RECTIFIED_PERIOD ORIGINAL_SUBJOURNAL ORIGINAL_VOUCHER SEQUENCE_TYPE SEQUENCE"
         );
         eprintln!("       contable ctcpl530 agregar|modificar PURCHASE_ADDITIONALS.csv ENTRY.csv");
+        eprintln!("       contable ctplec03|ctple503 crear > PURCHASE_ADDITIONALS.csv");
+        eprintln!(
+            "       contable ctplec03|ctple503 listar PURCHASE_ADDITIONALS.csv [RECTIFIED_PERIOD]"
+        );
+        eprintln!("       contable ctplec03|ctple503 buscar PURCHASE_ADDITIONALS.csv QUERY");
+        eprintln!(
+            "       contable ctplec03|ctple503 consultar|eliminar PURCHASE_ADDITIONALS.csv RECTIFIED_PERIOD ORIGINAL_SUBJOURNAL ORIGINAL_VOUCHER SEQUENCE_TYPE SEQUENCE"
+        );
+        eprintln!(
+            "       contable ctplec03|ctple503 agregar|modificar PURCHASE_ADDITIONALS.csv ENTRY.csv"
+        );
         eprintln!("       contable ctregv12 crear > SALES_REGISTER.csv");
         eprintln!("       contable ctregv12 listar SALES_REGISTER.csv");
         eprintln!("       contable ctregv12 buscar SALES_REGISTER.csv QUERY");
