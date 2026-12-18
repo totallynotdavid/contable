@@ -1646,12 +1646,14 @@ the currencies balance independently. It parses journal month prefixes as
 registrar, which validates the target dataset, assigns the subjournal number,
 and writes journal, pending state, and numbering files together. It accepts
 source-year and target-year catalogs separately.
-[ctmovi25.rs](../src/contabilidad/ctmovi25.rs) exposes balance-snapshot rebuild
-through the recovered CTMOVI25 command name. It validates consolidated history
-through a cutoff and writes one native balance snapshot per recorded month
-from the journal. The root `balances.csv` contains the cutoff snapshot. This
-rebuilds Contable's derived CSV reports; the legacy CBA0213, CCT0213, CCA0213,
-and CCM0213 accumulator-file behavior remains unported.
+[ctmovi25.rs](../src/cli/ctmovi25.rs) routes the legacy CTMOVI25 opening-entry
+commands to `asientos_apertura.rs`; its accounting rules stay in
+[contabilidad/ctmovi25.rs](../src/contabilidad/ctmovi25.rs). The CLI adapter also
+retains `ctmovi25 reconstruir-saldos` as a native balance-snapshot rebuild
+command. The rebuild validates consolidated history through a cutoff and writes
+one balance snapshot per recorded month from the journal. The root
+`balances.csv` contains the cutoff snapshot. The legacy CBA0213, CCT0213,
+CCA0213, and CCM0213 accumulator-file behavior remains unported.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
 rows. `asientos_apertura` uses the enum for opening-entry grouping. Table 55
