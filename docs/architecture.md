@@ -1241,6 +1241,9 @@ path sends those rows through the shared CSV voucher importer, which checks
 periods, catalogs, balances, and existing voucher keys before finalizing them.
 [ctdocf.rs](../src/contabilidad/comprobantes/ctdocf.rs) writes the CTDOCF
 sidecar for both imports and owns the shared reference key and edit contract.
+Both import workflows call
+[tablas_generales.rs](../src/contabilidad/tablas_generales.rs) to write the
+legacy audit fields for inserted defaults.
 CTMOVI62 records Table 56 XANUL sales in a separate
 audit CSV and emits a zero-value receivable detail, keeping the voucher balanced
 without posting the legacy one-sided amount. The sidecar records the recovered
