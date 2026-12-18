@@ -7807,10 +7807,14 @@ timestamps.
 `--voided-sales-out` is required when a batch contains an identity number that
 matches the first eight characters in Table 56 `XANUL`. Its CSV has the 31
 sales columns plus `source_row`, `record_status`, `legacy_status`,
-`legacy_receivable_side`, and `resolved_receivable_account`. The source sale
-total remains in that audit row. The
+`legacy_receivable_side`, `resolved_receivable_account`,
+`legacy_conversion_type`, `legacy_conversion_flag`, `legacy_debit_total`, and
+`legacy_credit_total`. The sidecar records the recovered legacy header values:
+status `F`, conversion type `M`, conversion flag `N`, and debit/credit totals
+`1000.00`. It also records the receivable account and side for the one-sided
+legacy detail. The source sale total remains in that audit row. The canonical
 journal detail uses M conversion and amount zero, so the imported voucher does
-not change ledger balances. This preserves the voided sale and voucher identity
+not change ledger balances. This preserves the legacy header and detail facts
 without posting the legacy one-sided amount. Other zero-total sales rows remain
 invalid. Populated SQL results have not been compared, so posting, conversion,
 and reference parity remain partial.
