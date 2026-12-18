@@ -180,6 +180,21 @@ pub(crate) fn validar_consolidado_mes(
     .into())
 }
 
+pub(crate) fn validar_previo_mes(path: &Path, month: MesContable) -> Result<(), Box<dyn Error>> {
+    let periods = leer(path)?;
+    if periods
+        .get(&month)
+        .is_some_and(|period| period.status == EstadoPeriodo::Previo)
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "accounting month {} has no preview consolidation",
+        month.code()
+    )
+    .into())
+}
+
 pub fn validar_reapertura(path: &Path, month: &str) -> Result<(), Box<dyn Error>> {
     let month = MesContable::parse(month)?;
     validar_reapertura_mes(path, month)

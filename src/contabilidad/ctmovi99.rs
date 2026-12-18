@@ -443,6 +443,9 @@ pub fn generar(
         verificar_saldos_diario(journal, accounts_path, month)?;
         validar_asientos_apertura(closing_year, opening_entries)?;
     } else {
+        if matches!(sequence.as_str(), "015" | "016") {
+            periodos::validar_previo_mes(periods, month)?;
+        }
         for month_number in 1..=12 {
             let selected_month =
                 MesContable::parse(&format!("{closing_year:04}-{month_number:02}"))?;

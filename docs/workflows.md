@@ -10742,11 +10742,13 @@ manual places both manual entries after the preview following `012`. The
 command checks that each detail row uses the configured voucher number, the
 December date, and subjournal `99`.
 
-Sequences `015` and `016`
-retain the period and sequence checks but do not check the fingerprint; the
-manual does not specify whether previews are required around those later
-steps, so that parity remains open. Pass the same optional cost-center, annex,
-and document-type catalogs to the generator that were used for the preview.
+Sequences `015` and `016` require December to remain in preview status, but do
+not check its fingerprint. The manual places these generated entries after
+manual entries `013` and `014` and before the definitive consolidation, without
+requiring another preview between them. The normal sequence checks still
+require earlier non-omitted vouchers. Pass the same optional cost-center,
+annex, and document-type catalogs to the generator that were used for the
+preview.
 Sequence `017` follows the manual's year-end order: consolidate
 December definitively, generate the next year's opening entry, reopen December
 to the November boundary, generate `017`, then consolidate December
