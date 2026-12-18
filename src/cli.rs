@@ -5607,6 +5607,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctdetra01::route(&mut args);
     contabilidad::ctbala09::route(&mut args);
     contabilidad::ctdocu11::route(&mut args);
+    contabilidad::cttri08::route(&mut args);
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -9445,6 +9446,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {}", contabilidad::ctmedi01::USAGE);
         eprintln!("       {}", contabilidad::ctregu10::USAGE);
         eprintln!("       {}", contabilidad::cttri01::USAGE);
+        eprintln!("       {}", contabilidad::cttri08::USAGE);
         eprintln!("       {}", contabilidad::cttri02::USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI09_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI07_USAGE);
