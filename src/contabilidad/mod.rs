@@ -292,6 +292,8 @@ pub mod ctple551;
 pub mod ctple552;
 pub mod ctple61;
 pub mod ctplec22;
+pub mod ctplec51;
+pub mod ctplec52;
 pub(crate) mod ctplecaja;
 pub mod ctplex01;
 pub mod ctplex03;

@@ -3093,6 +3093,23 @@ fn emitir_ctple51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
+fn emitir_ctplec51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctplec51::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple551(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple551::emitir(
         Path::new(&args[2]),
@@ -3129,6 +3146,23 @@ fn emitir_ctple52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
 
 fn emitir_ctple552(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple552::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctplec52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctplec52::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -9005,10 +9039,14 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctplec22(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
         emitir_ctple51(&args)
+    } else if args.len() == 13 && args[1] == "ctplec51" {
+        emitir_ctplec51(&args)
     } else if args.len() == 13 && args[1] == "ctple551" {
         emitir_ctple551(&args)
     } else if args.len() == 13 && args[1] == "ctple52" {
         emitir_ctple52(&args)
+    } else if args.len() == 13 && args[1] == "ctplec52" {
+        emitir_ctplec52(&args)
     } else if args.len() == 13 && args[1] == "ctple552" {
         emitir_ctple552(&args)
     } else if args.len() == 13 && args[1] == "ctple61" {
@@ -10459,10 +10497,16 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctple51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
         );
         eprintln!(
+            "       contable ctplec51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
             "       contable ctple551 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctple52 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctplec52 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctple552 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"

@@ -51,6 +51,18 @@ pub(crate) struct VoucherReference {
     structured_cuo: Option<String>,
 }
 
+pub(crate) fn validar_mapa_ple_40(path: &Path) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader
+        .headers()?
+        .iter()
+        .any(|header| header == "structured_cuo")
+    {
+        return Err("PLE 4.0 does not accept the structured_cuo field".into());
+    }
+    Ok(())
+}
+
 struct Movement {
     source_row: usize,
     date: String,
