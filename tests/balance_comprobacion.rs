@@ -395,6 +395,32 @@ fn emits_cumulative_balances_only_after_consolidation() {
         .unwrap(),
         report_csv
     );
+    let module_report = |command: &str| {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .arg(command)
+            .arg(&periods)
+            .arg(&states)
+            .arg(&journal)
+            .arg(&accounts)
+            .arg(&rates)
+            .args(["2024-02", "-", "-", "MN", "none", "1"])
+            .output()
+            .unwrap()
+    };
+    let ctbala08 = module_report("ctbala08");
+    let ctdocu11 = module_report("ctdocu11");
+    assert!(
+        ctbala08.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctbala08.stderr)
+    );
+    assert!(
+        ctdocu11.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctdocu11.stderr)
+    );
+    assert_eq!(ctdocu11.stdout, ctbala08.stdout);
+    assert!(String::from_utf8_lossy(&ctdocu11.stdout).contains("partial"));
     let unfiltered_with_centers = balance_report(
         &periods,
         &states,
