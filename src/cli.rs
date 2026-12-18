@@ -4976,6 +4976,7 @@ const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_S
 const CTBALA14_USAGE: &str = "contable ctbala14 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA16_USAGE: &str = "contable ctbala16 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|M 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA34_USAGE: &str = "contable ctbala34 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const CTBALA40_USAGE: &str = "contable ctbala40 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|M 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA18_USAGE: &str = "contable ctbala18 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
 const CTDOCU11_USAGE: &str = "contable ctdocu11 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
@@ -5616,6 +5617,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctbala14::route(&mut args);
     contabilidad::ctbala16::route(&mut args);
     contabilidad::ctbala34::route(&mut args);
+    contabilidad::ctbala40::route(&mut args);
     contabilidad::ctbala18::route(&mut args);
     contabilidad::ctdocu11::route(&mut args);
     contabilidad::cttri08::route(&mut args);
@@ -9742,6 +9744,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable balance-general doce-meses PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|M 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTBALA16_USAGE}");
+        eprintln!("       {CTBALA40_USAGE}");
         eprintln!(
             "       contable ctbala03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20|31 S|N S|N S|N S|N dos-columnas|continuo S|N es|en [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
