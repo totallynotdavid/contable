@@ -669,8 +669,14 @@ characters, and that `TDESCRI` has 1–60 characters. Changes preserve other CTG
 columns. Add and modify write the local system date as ISO `YYYY-MM-DD` to
 `TDATE` and the local 24-hour time as `HH:MM:SS` to `THORA`; the input table
 must contain both columns. Both list commands sort active rows by `TCLAVE`, as
-the recovered SQL form does. Legacy collation, locale-specific timestamp
-formatting, table-specific rules, and populated SQL result parity remain open.
+the recovered SQL form does. Manual §4.3.1 restrictions apply to every raw-row
+maintenance route: Table 00 definitions cannot be added here; Table 03 currency
+codes cannot be added, and MN, ME, and UZ cannot be deleted; Tables 08, 09,
+15–19, 27, 90, and 91 are fixed; Table 59 is maintained by purchase parameters;
+and Table 93 uses only its supported parameter workflows. Use CTTABE01 for the
+dedicated Table 00 setup flow. Legacy collation, locale-specific timestamp
+formatting, other table-specific rules, and populated SQL result parity remain
+open.
 
 The legacy `CTMEDI01` route fixes the same maintenance commands to Table 51,
 which stores payment-method codes and names:

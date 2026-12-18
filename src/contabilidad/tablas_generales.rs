@@ -227,10 +227,56 @@ pub(crate) fn lookup_description(
     Ok(Some(rows[index][columns.description].trim_end().to_owned()))
 }
 
+#[derive(Clone, Copy)]
+enum TableMutation {
+    Add,
+    Modify,
+    Delete,
+}
+
+fn validate_user_mutation(
+    table: &str,
+    code: &str,
+    operation: TableMutation,
+) -> Result<(), Box<dyn Error>> {
+    let message = match (table, operation) {
+        ("00", TableMutation::Add) => {
+            Some("new Table 00 definitions must use the CTTABE01 setup workflow".to_owned())
+        }
+        ("03", TableMutation::Add) => {
+            Some("Table 03 currency codes are predefined and cannot be added".to_owned())
+        }
+        ("03", TableMutation::Delete)
+            if ["MN", "ME", "UZ"]
+                .iter()
+                .any(|reserved| code.eq_ignore_ascii_case(reserved)) =>
+        {
+            Some(format!(
+                "predefined Table 03 currency {code} cannot be deleted"
+            ))
+        }
+        ("08" | "09" | "15" | "16" | "17" | "18" | "19" | "27" | "90" | "91", _) => Some(format!(
+            "Table {table} is fixed and cannot be maintained by users"
+        )),
+        ("59", _) => Some(
+            "Table 59 is maintained by purchase parameters and cannot be edited directly".into(),
+        ),
+        ("93", _) => {
+            Some("Table 93 is consultant-managed; use its supported parameter workflows".into())
+        }
+        _ => None,
+    };
+    match message {
+        Some(message) => Err(message.into()),
+        None => Ok(()),
+    }
+}
+
 pub fn agregar(path: &Path, entry_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
     let (headers, mut rows, columns) = read_general_table(path)?;
     let entry = stamp_audit_fields(&read_entry(entry_path, &headers)?, columns)?;
     let (table, code) = row_key(&entry, columns)?;
+    validate_user_mutation(&table, &code, TableMutation::Add)?;
     if row_is_deleted(&entry, columns.deleted)? {
         return Err("new general-table entry cannot be deleted".into());
     }
@@ -251,6 +297,7 @@ pub fn modificar(
     let (headers, mut rows, columns) = read_general_table(path)?;
     let table = table.trim();
     let code = code.trim_end();
+    validate_user_mutation(table, code, TableMutation::Modify)?;
     let index = find_active_row(&rows, columns, table, code)?;
     let replacement = stamp_audit_fields(&read_entry(entry_path, &headers)?, columns)?;
     let (replacement_table, replacement_code) = row_key(&replacement, columns)?;
@@ -270,6 +317,7 @@ pub fn eliminar(
     code: &str,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    validate_user_mutation(table.trim(), code.trim_end(), TableMutation::Delete)?;
     let (headers, mut rows, columns) = read_general_table(path)?;
     let index = find_active_row(&rows, columns, table.trim(), code.trim_end())?;
     rows.remove(index);
