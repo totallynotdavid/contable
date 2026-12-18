@@ -1575,11 +1575,13 @@ optional cost-center, annex, and document-type catalogs. Registering another
 voucher changes the journal or states and makes that fingerprint stale until a
 new preview consolidation runs. The generic voucher-registration path cannot
 enforce the final preview after sequence 012 before manual entries 013 and 014.
-Sequences 015 and 016 use the existing period and sequence checks without the
-fingerprint gate; their exact preview transitions remain unverified. This is a
-native calculation; the manual and empty sample journal do not establish exact
-legacy aggregation or line ordering. The generator reserves sequences 013 and
-014 for manual entries and rejects requests to generate them, per §5.14.4.
+Sequences 015 and 016 require December to remain in preview status but do not
+check its fingerprint. The manual places these generated entries after manual
+entries 013 and 014 and before definitive consolidation, without specifying a
+new preview between them. This is a native calculation; the manual and empty
+sample journal do not establish exact legacy aggregation or line ordering. The
+generator reserves sequences 013 and 014 for manual entries and rejects
+requests to generate them, per §5.14.4.
 `X` operation sequences are not generated. Sequence 017 follows the manual's
 reopen step: it
 requires the November `REAPERTURA` boundary, validates earlier months through
