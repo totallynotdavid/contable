@@ -83,6 +83,13 @@ which accepts a selected month, Table 10 or 20, measure `S` or `M`, currency
 MN or US, and an 80- or 132-column form. The SQL query filters, printed
 layout, and populated-result comparison remain unverified.
 
+The recovered SQL menu maps CTBALA34 to “General Analítico.” Its form selects
+currency and year/month, and offers an extended-company name option. The
+`ctbala34` route uses the shared analytical balance workpaper, which requires an
+explicit Table 10 or 20 choice because the recovered form does not expose that
+setting. SQL filters, the default account format, persistence, and printed
+layout remain unverified.
+
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented
 §5.4 CSV contract and voucher registration path. SQL persistence and exact

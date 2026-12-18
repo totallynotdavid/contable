@@ -9200,6 +9200,21 @@ Typst report uses `company` by default. Set `use_extended_company=S` with
 values as Typst inputs. The report marks its unresolved account selection,
 arithmetic, subtotals, sign presentation, and print layout as partial parity.
 
+The SQL menu names CTBALA34 “General Analítico.” The `ctbala34` command routes
+to this workpaper:
+
+```sh
+contable ctbala34 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  formats.csv 2024-03 MN 10 > balance-general.csv
+```
+
+The recovered form exposes currency, year and month, and an extended-company
+name option. It does not expose a Table 10 or 20 choice. The portable command
+requires that choice because the recovered form does not establish which
+account format it uses. CSV and Typst output replace the legacy printer, screen,
+and spreadsheet actions. SQL filters, the default account format, persistence,
+and printed layout remain unverified.
+
 Maintain the rubrics for cost-register Format 10.1:
 
 ```sh

@@ -4974,6 +4974,7 @@ const CTCUEN04_USAGE: &str =
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTBALA16_USAGE: &str = "contable ctbala16 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|M 80|132 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const CTBALA34_USAGE: &str = "contable ctbala34 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA18_USAGE: &str = "contable ctbala18 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START ACCOUNT_END MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTBALA08_USAGE: &str = "contable ctbala08 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
 const CTDOCU11_USAGE: &str = "contable ctdocu11 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM ACCOUNT_START|- ACCOUNT_END|- MN|US none|2|3|2+3|4 1|2 [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-] [--company-name NAME]";
@@ -5612,6 +5613,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctdetra01::route(&mut args);
     contabilidad::ctbala09::route(&mut args);
     contabilidad::ctbala16::route(&mut args);
+    contabilidad::ctbala34::route(&mut args);
     contabilidad::ctbala18::route(&mut args);
     contabilidad::ctdocu11::route(&mut args);
     contabilidad::cttri08::route(&mut args);
@@ -9729,6 +9731,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable balance-general analitico PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {CTBALA34_USAGE}");
         eprintln!(
             "       contable balance-general analisis PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );

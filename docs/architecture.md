@@ -2278,6 +2278,8 @@ format and emits a CSV workpaper. Its Typst template
 prints the assigned rubro, account balances, and selected company name without
 inferred format totals. Legacy arithmetic, exact account selection, subtotals,
 sign presentation, and print layout remain unverified.
+[ctbala34.rs](../src/contabilidad/ctbala34.rs) routes the recovered SQL menu
+name to this shared workpaper and requires an explicit account format table.
 [balance_general_analisis.rs](../src/contabilidad/balance_general_analisis.rs)
 emits prior balance, selected-month movement, and current balance by account,
 with the manual's January opening and optional ACM rules. Its Typst template
