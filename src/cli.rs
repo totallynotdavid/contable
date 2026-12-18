@@ -819,6 +819,25 @@ fn emitir_ctpres17(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctpres40(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctpres40::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        optional_path(args, 7),
+        contabilidad::ctpres40::Selection {
+            currency: &args[8].to_string_lossy(),
+            month_limit: &args[9].to_string_lossy(),
+            rate_date: &args[10].to_string_lossy(),
+            cost_center_start: &args[11].to_string_lossy(),
+            cost_center_end: &args[12].to_string_lossy(),
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctcost07(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && args.len() != 13 {
@@ -5079,6 +5098,7 @@ const CTPROA05_USAGE: &str = "contable ctproa05 PERIODS.csv STATES.csv PROJECT_B
 const CTPRES12_USAGE: &str = "contable ctpres12 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
 const CTPCDCB_USAGE: &str = "contable ctpcdcb BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- CTANAR.csv ANNEXES.csv MN|US YYYY-MM_LIMIT RATE_DATE|- CENTER_START CENTER_END REFERENCE_ANNEX_START|- REFERENCE_ANNEX_END|-";
 const CTPRES17_USAGE: &str = "contable ctpres17 BUDGET.csv JOURNAL.csv ACCOUNTS.csv COST_CENTERS.csv|- RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- 2|3|8 S|N CENTER_START|- CENTER_END|- 1|2";
+const CTPRES40_USAGE: &str = "contable ctpres40 BUDGET.csv JOURNAL.csv STATES.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_LIMIT RATE_DATE|- CENTER_START CENTER_END";
 const CTCUEN02_USAGE: &str =
     "contable ctcuen02 JOURNAL ACCOUNTS YEAR MN|US ACCOUNT_2_OR_3_DIGITS MONTH_START MONTH_END";
 const COMPROBANTES_RELACION_USAGE: &str = "contable comprobantes relacion STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable comprobantes relacion STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
@@ -8605,6 +8625,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctpcdcb(&args)
     } else if args.len() == 15 && args[1] == "ctpres17" {
         emitir_ctpres17(&args)
+    } else if args.len() == 13 && args[1] == "ctpres40" {
+        emitir_ctpres40(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
         && args[2] == "rubros"
@@ -9870,6 +9892,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTPRES12_USAGE}");
         eprintln!("       {CTPCDCB_USAGE}");
         eprintln!("       {CTPRES17_USAGE}");
+        eprintln!("       {CTPRES40_USAGE}");
         eprintln!(
             "       contable ganancias-perdidas mes-acumulado PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );

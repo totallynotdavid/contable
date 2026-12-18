@@ -3258,6 +3258,14 @@ uses the shared conversion routine for budget amounts and emits a workpaper for
 [ctpres12.typ](../reports/ctpres12.typ). Journal-date selection, normal-side
 signs, opening treatment, voucher status selection, and legacy layout remain
 unverified. Its account map uses active chart rows.
+[ctpres40.rs](../src/contabilidad/ctpres40.rs) implements the recovered
+month-by-month execution report over finalized vouchers and cost-center
+budgets. It requires `legacy_PINGEGR` to preserve the source chart's income or
+expense classification, and uses the native journal currency rows and an
+explicit inclusive center range. Its long-form CSV feeds
+[ctpres40.typ](../reports/ctpres40.typ). SQL's simultaneous MN/US line amounts,
+the exchange-day mapping, checked-center selection, extra account and rubric
+options, annual scoping, and printed layout remain unverified or unsupported.
 [ctpres17.rs](../src/contabilidad/ctpres17.rs) shares that selection and
 aggregation for §9.5, then reports execution minus budget as the signed
 remaining balance. Its [Typst report](../reports/ctpres17.typ) marks parity
