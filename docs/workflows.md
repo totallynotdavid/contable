@@ -6126,6 +6126,31 @@ remain available for review. When an older annex CSV lacks these native
 columns, the matching maintenance command adds them and copies the imported CAO
 values first.
 
+The recovered e-CONCAR CTANEX01 batch loader can use a portable CSV template:
+
+```sh
+contable ctanex01 plantilla-carga > carga-anexos.csv
+contable tablas-generales emitir CTG.csv > general-tables.csv
+contable ctanex01 importar-csv carga-anexos.csv annexes.csv annex-types.csv \
+  general-tables.csv > annexes.next.csv
+```
+
+The source columns match the recovered 15-column template. The importer checks
+annex types, duplicate source keys, identity document formats, Table R2
+nationality codes, residency fields, and the 2,000-row limit before it writes
+any output. For domiciled people it resolves the Table R2 code whose name is
+`PERUANO`. It maps person fields into the native annex profile, sets status to
+`V`, and maps non-RUC identity numbers to the legacy ARUC slot while retaining
+the identity document fields. Existing `(type, code)` rows keep their main
+annex values. The importer fills a missing person profile and includes new
+annexes in the replacement CSV. Use a separate output file and replace the
+current dataset only after the command succeeds.
+
+The portable dataset stores the old CTANCO and AFP profile values in the
+annex CSV; it does not write the legacy companion DBF tables. Legacy audit
+user/date fields, exact validation messages, workbook formatting, and SQL
+side-effect parity remain unverified.
+
 List and maintain these person details:
 
 ```sh

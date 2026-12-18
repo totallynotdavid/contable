@@ -6766,6 +6766,16 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[6].to_string_lossy(),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctanex01" && args[2] == "plantilla-carga" {
+        contabilidad::ctanex01::plantilla_carga(io::stdout().lock())
+    } else if args.len() == 7 && args[1] == "ctanex01" && args[2] == "importar-csv" {
+        contabilidad::ctanex01::importar_carga(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if args.len() == 6 && args[1] == "ctanex03" && args[2] == "agregar" {
         contabilidad::ctanex03::agregar(
             Path::new(&args[3]),
@@ -10180,6 +10190,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       contable ctanex08 validar SOURCE.csv CURRENT.csv ANNEX_TYPES.csv");
         eprintln!(
             "       contable ctanex08 importar SOURCE.csv CURRENT.csv ANNEX_TYPES.csv OUTPUT_DIR"
+        );
+        eprintln!("       contable ctanex01 plantilla-carga");
+        eprintln!(
+            "       contable ctanex01 importar-csv SOURCE.csv ANNEXES.csv ANNEX_TYPES.csv GENERAL_TABLES.csv"
         );
         eprintln!("       contable ctanex01 prestadores listar|modificar ...");
         eprintln!("       contable ctanex01 personas listar ANNEXES.csv");

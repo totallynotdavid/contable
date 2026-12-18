@@ -17,6 +17,23 @@ const HEADERS: [&str; 7] = [
     "status",
 ];
 const TYPE_HEADERS: [&str; 2] = ["code", "name"];
+const CTANEX01_IMPORT_HEADERS: [&str; 15] = [
+    "Tipo Anexo",
+    "Código Anexo",
+    "Razon Social o Descripción",
+    "Direccion de Referencia",
+    "Tipo de Persona",
+    "Apellido Paterno",
+    "Apellido Materno",
+    "Nombres",
+    "RUC",
+    "Tipo Documento Identidad",
+    "Número Documento Identidad",
+    "Tipo",
+    "Moneda",
+    "Nacionalidad",
+    "¿Domiciliado?",
+];
 const PERSON_HEADERS: [&str; 9] = [
     "person_type",
     "paternal_surname",
@@ -1319,6 +1336,351 @@ pub(crate) fn importar_sql_can(data: &[u8], types_data: &[u8]) -> Result<Vec<u8>
         &mut output,
     )?;
     Ok(output)
+}
+
+pub(crate) fn plantilla_ctanex01_carga(mut out: impl Write) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(CTANEX01_IMPORT_HEADERS)?;
+    writer.flush()?;
+    Ok(())
+}
+
+pub(crate) fn importar_ctanex01_carga(
+    source_path: &Path,
+    annexes_path: &Path,
+    types_path: &Path,
+    general_tables_path: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let types = read_types(types_path)?;
+    let mut table = read(annexes_path)?;
+    validate_types(&table, &types)?;
+    let (nationality_codes, peruano_code) = load_ctanex01_nationalities(general_tables_path)?;
+    let source_data = fs::read(source_path)?;
+    let mut reader = csv::ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .from_reader(source_data.as_slice());
+    if reader.headers()?.iter().ne(CTANEX01_IMPORT_HEADERS) {
+        return Err(format!(
+            "CTANEX01 source columns must be {}",
+            CTANEX01_IMPORT_HEADERS.join(",")
+        )
+        .into());
+    }
+
+    ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
+    ensure_profile_columns(&mut table, &LEGACY_CAO_PENSION_FIELDS)?;
+    ensure_native_profile_columns(&mut table, &["tax_residency_status"]);
+    ensure_native_profile_columns(
+        &mut table,
+        &[
+            "pension_system",
+            "pension_institution",
+            "commission_type",
+            "cuspp",
+        ],
+    );
+
+    let mut source_keys = HashSet::new();
+    let mut imported = 0usize;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.iter().all(|field| field.trim().is_empty()) {
+            continue;
+        }
+        if row.len() != CTANEX01_IMPORT_HEADERS.len() {
+            return Err(format!(
+                "row {row_number}: expected {} CTANEX01 fields",
+                CTANEX01_IMPORT_HEADERS.len()
+            )
+            .into());
+        }
+        imported += 1;
+        if imported > 2_000 {
+            return Err("CTANEX01 accepts at most 2000 annexes per import".into());
+        }
+
+        let kind = row[0].trim();
+        let code = row[1].trim();
+        let mut name = row[2].trim().to_owned();
+        let reference = row[3].trim();
+        let person_type = row[4].trim();
+        let paternal_surname = row[5].trim();
+        let maternal_surname = row[6].trim();
+        let given_names = row[7].trim();
+        let supplied_ruc = row[8].trim();
+        let document_type = row[9].trim();
+        let document_number = row[10].trim();
+        let national_foreign_type = row[11].trim();
+        let currency = row[12].trim();
+        let supplied_nationality = row[13].trim();
+        let domicile = row[14].trim();
+
+        validate_new_type(kind, &types).map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_text(code, "annex code", 18, true)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        if kind == "0" && code.chars().count() > 8 {
+            return Err(format!("row {row_number}: type 0 annex code exceeds 8 characters").into());
+        }
+        if !source_keys.insert((kind.to_owned(), code.to_owned())) {
+            return Err(format!("row {row_number}: duplicate source annex {kind}/{code}").into());
+        }
+        if !matches!(person_type, "N" | "J" | "D") {
+            return Err(format!("row {row_number}: person type must be N, J, or D").into());
+        }
+        if !matches!(
+            document_type,
+            "0" | "1" | "4" | "6" | "7" | "A" | "B" | "C" | "D" | "E" | "F"
+        ) {
+            return Err(format!(
+                "row {row_number}: unsupported identity document type {document_type}"
+            )
+            .into());
+        }
+        validate_ctanex01_document_number(document_type, document_number)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        if document_type == "6" {
+            if supplied_ruc.len() != 11 || !supplied_ruc.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(format!(
+                    "row {row_number}: RUC must contain 11 digits for document type 6"
+                )
+                .into());
+            }
+        } else if !supplied_ruc.is_empty() {
+            return Err(
+                format!("row {row_number}: RUC must be empty unless document type is 6").into(),
+            );
+        }
+        if !matches!(national_foreign_type, "N" | "E") {
+            return Err(format!("row {row_number}: Tipo must be N or E").into());
+        }
+        if !matches!(currency, "" | "MN" | "US") {
+            return Err(format!("row {row_number}: currency must be empty, MN, or US").into());
+        }
+        if !matches!(domicile, "SI" | "NO") {
+            return Err(format!("row {row_number}: ¿Domiciliado? must be SI or NO").into());
+        }
+        if domicile == "SI" {
+            if person_type == "D" {
+                return Err(format!(
+                    "row {row_number}: a non-domiciled person cannot be marked SI"
+                )
+                .into());
+            }
+            if !supplied_nationality.is_empty() {
+                return Err(format!(
+                    "row {row_number}: nationality must be empty for a domiciled person"
+                )
+                .into());
+            }
+        } else if supplied_nationality.is_empty()
+            || !nationality_codes.contains_key(supplied_nationality)
+        {
+            return Err(format!("row {row_number}: nationality must be a code in Table R2 for a non-domiciled person").into());
+        }
+
+        if document_type == "1" || (document_type == "6" && person_type == "N") {
+            for (field, label) in [
+                (paternal_surname, "paternal surname"),
+                (maternal_surname, "maternal surname"),
+                (given_names, "given names"),
+            ] {
+                validate_text(field, label, 30, true)
+                    .map_err(|error| format!("row {row_number}: {error}"))?;
+            }
+        } else if person_type != "D"
+            && matches!(document_type, "0" | "4" | "7" | "A" | "C" | "D" | "E" | "F")
+            && [paternal_surname, maternal_surname, given_names]
+                .iter()
+                .all(|field| field.is_empty())
+        {
+            return Err(format!(
+                "row {row_number}: at least one surname or given name is required"
+            )
+            .into());
+        }
+        if person_type == "D"
+            && (!paternal_surname.is_empty()
+                || !maternal_surname.is_empty()
+                || !given_names.is_empty())
+        {
+            return Err(format!(
+                "row {row_number}: non-domiciled person must not include surnames or given names"
+            )
+            .into());
+        }
+        validate_text(paternal_surname, "paternal surname", 20, false)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_text(maternal_surname, "maternal surname", 20, false)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_text(given_names, "given names", 30, false)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_text(reference, "annex reference", 40, false)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+
+        if name.is_empty() && person_type == "N" && !paternal_surname.is_empty() {
+            name = [paternal_surname, maternal_surname, given_names]
+                .into_iter()
+                .filter(|field| !field.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+        validate_text(&name, "annex name", 40, true)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+
+        let key = (kind.to_owned(), code.to_owned());
+        let nationality = if domicile == "SI" {
+            peruano_code
+                .as_deref()
+                .ok_or_else(|| "general tables are missing the Table R2 PERUANO code".to_owned())?
+        } else {
+            supplied_nationality
+        };
+        let profile = [
+            ("person_type", person_type),
+            (
+                "paternal_surname",
+                if person_type == "N" {
+                    paternal_surname
+                } else {
+                    ""
+                },
+            ),
+            (
+                "maternal_surname",
+                if person_type == "N" {
+                    maternal_surname
+                } else {
+                    ""
+                },
+            ),
+            (
+                "given_names",
+                if person_type == "N" { given_names } else { "" },
+            ),
+            ("identity_document_type", document_type),
+            ("identity_document_number", document_number),
+            ("nationality", nationality),
+            ("national_foreign_type_code", national_foreign_type),
+            (
+                "tax_residency_status",
+                if domicile == "SI" {
+                    "domiciled"
+                } else {
+                    "non_domiciled"
+                },
+            ),
+        ];
+        if let Some(existing) = table.records.get_mut(&key) {
+            if ctanex01_person_profile_missing(&table.legacy_headers, existing) {
+                apply_ctanex01_person_profile(&table.legacy_headers, existing, &profile)
+                    .map_err(|error| format!("row {row_number}: {error}"))?;
+            }
+            continue;
+        }
+        let ruc = if document_type == "6" {
+            supplied_ruc
+        } else {
+            document_number
+        };
+        let mut annex = new_annex(
+            kind,
+            code,
+            &name,
+            reference,
+            ruc,
+            currency,
+            "V",
+            table.legacy_headers.len(),
+        )
+        .map_err(|error| format!("row {row_number}: {error}"))?;
+        apply_ctanex01_person_profile(&table.legacy_headers, &mut annex, &profile)
+            .map_err(|error| format!("row {row_number}: {error}"))?;
+        validate_entry(&annex).map_err(|error| format!("row {row_number}: {error}"))?;
+        table.records.insert(key, annex);
+    }
+    write(table, out)
+}
+
+fn ctanex01_person_profile_missing(headers: &[String], annex: &Annex) -> bool {
+    CAO_PERSON_FIELDS.iter().all(|(field, _)| {
+        headers
+            .iter()
+            .position(|header| header == field)
+            .and_then(|index| annex.legacy.get(index))
+            .is_none_or(String::is_empty)
+    })
+}
+
+fn apply_ctanex01_person_profile(
+    headers: &[String],
+    annex: &mut Annex,
+    profile: &[(&str, &str)],
+) -> Result<(), Box<dyn Error>> {
+    for (field, value) in profile {
+        let position = headers
+            .iter()
+            .position(|header| header == field)
+            .ok_or_else(|| format!("missing native annex field {field}"))?;
+        annex.legacy[position] = (*value).to_owned();
+    }
+    Ok(())
+}
+
+fn load_ctanex01_nationalities(
+    path: &Path,
+) -> Result<(BTreeMap<String, String>, Option<String>), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader.headers()?.iter().ne(["table", "code", "name"]) {
+        return Err("CTANEX01 general table columns must be table,code,name".into());
+    }
+    let mut nationalities = BTreeMap::new();
+    let mut peruano_code = None;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        if row.len() != 3 {
+            return Err(format!("row {}: invalid general-table row", index + 2).into());
+        }
+        if row[0].trim() != "R2" {
+            continue;
+        }
+        let code = row[1].trim().to_owned();
+        let name = row[2].trim().to_owned();
+        if code.is_empty() || code.chars().count() > 8 {
+            return Err(format!("row {}: invalid Table R2 nationality code", index + 2).into());
+        }
+        if name == "PERUANO" {
+            peruano_code = Some(code.clone());
+        }
+        if nationalities.insert(code.clone(), name).is_some() {
+            return Err(format!("row {}: duplicate Table R2 code {code}", index + 2).into());
+        }
+    }
+    Ok((nationalities, peruano_code))
+}
+
+fn validate_ctanex01_document_number(
+    document_type: &str,
+    document_number: &str,
+) -> Result<(), Box<dyn Error>> {
+    if document_number.is_empty() {
+        return Err("identity document number is required".into());
+    }
+    let numeric = document_number.bytes().all(|byte| byte.is_ascii_digit());
+    let valid = match document_type {
+        "0" => document_number.chars().count() <= 15,
+        "1" => numeric && document_number.len() == 8,
+        "4" | "7" => document_number.chars().count() <= 12,
+        "6" => numeric && document_number.len() == 11,
+        "A" => numeric && document_number.len() == 15,
+        "B" | "C" | "D" | "E" | "F" => document_number.chars().count() == 15,
+        _ => false,
+    };
+    if !valid {
+        return Err(format!("invalid identity document number for type {document_type}").into());
+    }
+    Ok(())
 }
 
 fn row_key(table: &AnnexTable, row: &str) -> Result<(String, String), Box<dyn Error>> {
