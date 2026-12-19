@@ -51,6 +51,27 @@ impl JournalAmounts {
         }
     }
 
+    pub(crate) fn for_currency_trimmed(
+        &self,
+        row: &csv::StringRecord,
+        currency: &str,
+    ) -> Result<i128, Box<dyn Error>> {
+        if !matches!(currency, "MN" | "US") {
+            return Err("currency must be MN or US".into());
+        }
+        if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount) {
+            let column = if currency == "MN" { mn } else { us };
+            return parse_optional_trimmed(&row[column]);
+        }
+        let (Some(source_currency), Some(amount)) = (self.currency, self.amount) else {
+            return Ok(0);
+        };
+        if row[source_currency].trim() != currency {
+            return Ok(0);
+        }
+        parse_optional_trimmed(&row[amount])
+    }
+
     pub(crate) fn both(
         &self,
         row: &csv::StringRecord,

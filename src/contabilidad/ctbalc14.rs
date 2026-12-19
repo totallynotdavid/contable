@@ -1,6 +1,6 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{anexos, plan_de_cuentas},
+    contabilidad::importes::money,
+    contabilidad::{anexos, comprobantes, plan_de_cuentas},
     vouchers::{column, deleted},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
@@ -196,16 +196,7 @@ fn collect_movements(
     let annex = column(&headers, "annex")?;
     let document_type = column(&headers, "document_type")?;
     let document_number = column(&headers, "document_number")?;
-    let source_currency = optional_column(&headers, "currency");
-    let amount = optional_column(&headers, "amount");
-    let mn_amount = optional_column(&headers, "mn_amount");
-    let us_amount = optional_column(&headers, "us_amount");
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let cost_center = optional_column(&headers, "cost_center");
     let document_date = optional_column(&headers, "document_date");
     let due_date = optional_column(&headers, "due_date");
@@ -256,15 +247,15 @@ fn collect_movements(
             continue;
         }
 
-        let value = amount_for_currency(
-            &row,
-            currency,
-            source_currency,
-            amount,
-            mn_amount,
-            us_amount,
-        )
-        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        let value = amounts
+            .for_currency_trimmed(&row, currency)
+            .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        if value < 0 {
+            return Err(format!(
+                "journal row {row_number}: selected currency amount cannot be negative"
+            )
+            .into());
+        }
         let (debit, credit) = match row[side].trim() {
             "D" => (value, 0),
             "H" => (0, value),
@@ -315,36 +306,6 @@ fn collect_movements(
             .then(left.source_order.cmp(&right.source_order))
     });
     Ok((movements, debit_total, credit_total))
-}
-
-fn amount_for_currency(
-    row: &csv::StringRecord,
-    currency: &str,
-    source_currency: Option<usize>,
-    amount: Option<usize>,
-    mn_amount: Option<usize>,
-    us_amount: Option<usize>,
-) -> Result<i128, Box<dyn Error>> {
-    let value = if let (Some(mn), Some(us)) = (mn_amount, us_amount) {
-        if currency == "MN" { &row[mn] } else { &row[us] }
-    } else {
-        let row_currency = source_currency
-            .map(|index| row[index].trim())
-            .unwrap_or_default();
-        if row_currency != currency {
-            return Ok(0);
-        }
-        &row[amount.ok_or("journal amount column is missing")?]
-    };
-    let value = value.trim();
-    if value.is_empty() {
-        return Ok(0);
-    }
-    let value = cents(value)?;
-    if value < 0 {
-        return Err("selected currency amount cannot be negative".into());
-    }
-    Ok(value)
 }
 
 fn write_workpaper(
