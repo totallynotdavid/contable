@@ -508,6 +508,16 @@ pub fn ejecutar_con_transferencias_distribucion(
         _ => return Err("consolidation type must be previo or definitivo".into()),
     };
     let month_value = MesContable::parse(month)?;
+    let original_periods = fs::read(periods)?;
+    let original_inputs_sha256 = snapshot_sha256(
+        states,
+        journal,
+        accounts,
+        rates,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
     periodos::validar_abierto_mes(periods, month_value)?;
     verificar_con_referencias_mes(
         states,
@@ -560,7 +570,7 @@ pub fn ejecutar_con_transferencias_distribucion(
             document_types,
             std::io::sink(),
         )?;
-        let snapshot_sha256 = snapshot_sha256(
+        let output_snapshot_sha256 = snapshot_sha256(
             &states_path,
             &journal_path,
             accounts,
@@ -574,7 +584,7 @@ pub fn ejecutar_con_transferencias_distribucion(
             periods,
             month_value,
             status,
-            &snapshot_sha256,
+            &output_snapshot_sha256,
             &mut period_data,
         )?;
         write_new_file(&periods_path, &period_data)?;
@@ -593,6 +603,24 @@ pub fn ejecutar_con_transferencias_distribucion(
             &mut balances,
         )?;
         write_new_file(&balances_path, &balances)?;
+
+        if fs::read(periods)? != original_periods
+            || transfers.map(fs::read).transpose()? != transfer_data
+            || snapshot_sha256(
+                states,
+                journal,
+                accounts,
+                rates,
+                cost_centers,
+                annexes,
+                document_types,
+            )? != original_inputs_sha256
+        {
+            return Err(
+                "consolidation inputs differ from the captured snapshot; retry with a stable dataset"
+                    .into(),
+            );
+        }
 
         let output_journal = output_dir.join("journal.csv");
         let output_states = output_dir.join("states.csv");
