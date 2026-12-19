@@ -1,6 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{comprobantes, subdiarios},
+    contabilidad::importes::money,
+    contabilidad::{
+        comprobantes::{self, JournalAmounts},
+        subdiarios,
+    },
     vouchers::{self, column},
 };
 use std::{
@@ -233,9 +236,8 @@ fn group_movements(
     let voucher = column(&headers, "voucher")?;
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex = match level {
         Level::Account => None,
@@ -281,16 +283,22 @@ fn group_movements(
         }
         let annex_code = annex.map(|index| row[index].trim()).unwrap_or("");
         let center_code = cost_center.map(|index| row[index].trim()).unwrap_or("");
-        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
-        groups
+        let entries = journal_amounts.entries_by_currency(&row, row_number)?;
+        if entries.is_empty() {
+            return Err(format!("row {row_number}: journal detail has no currency amount").into());
+        }
+        let totals = groups
             .entry((
                 account_code.to_owned(),
                 annex_code.to_owned(),
                 center_code.to_owned(),
             ))
-            .or_insert_with(Totals::default)
-            .add(&row[currency], &row[side], value)
-            .map_err(|error| format!("row {row_number}: {error}"))?;
+            .or_insert_with(Totals::default);
+        for (currency, value) in entries {
+            totals
+                .add(&currency, &row[side], value)
+                .map_err(|error| format!("row {row_number}: {error}"))?;
+        }
     }
     Ok(groups)
 }

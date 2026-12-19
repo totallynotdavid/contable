@@ -3425,6 +3425,8 @@ typst compile --root / --input data=subjournal-annex-summary.csv \
 ```
 
 The summary skips journal rows marked `_deleted=true`.
+It accepts `currency,amount` and `mn_amount,us_amount` journal schemas and
+keeps MN and US totals separate.
 
 ## User-defined ratios
 

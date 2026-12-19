@@ -2293,8 +2293,8 @@ and a partial-parity notice; legacy signs, accumulation, account selection,
 and spreadsheet layout have not been compared.
 [ctdiar06.rs](../src/contabilidad/ctdiar06.rs) groups one subjournal's entries
 by account, optional annex, and optional cost center, with both currencies
-split into debit and credit totals. It omits `_deleted=true` rows from
-aggregation. The
+split into debit and credit totals. It reads either single-currency or
+bimonetary amount columns and omits `_deleted=true` rows from aggregation. The
 [Typst report](../reports/ctdiar06.typ) keeps the output partial because the
 legacy net formula and presentation are not established.
 [ctple531.rs](../src/contabilidad/ctple531.rs) stores the correction month,
