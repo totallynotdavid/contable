@@ -1,5 +1,4 @@
 use crate::{
-    contabilidad::importes::{cents, money},
     contabilidad::{centros_costo, comprobantes, plan_de_cuentas},
     vouchers::column,
 };
@@ -403,7 +402,7 @@ pub(crate) fn posting_rows(
     validate_references(&transfers, centers, account_data, 2)?;
     let account = column(headers, "account")?;
     let side = column(headers, "side")?;
-    let amount = column(headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(headers)?;
     let subjournal = column(headers, "subjournal")?;
     let voucher = column(headers, "voucher")?;
     let center = column(headers, "cost_center")?;
@@ -450,7 +449,8 @@ pub(crate) fn posting_rows(
         let Some(configurations) = by_center.get(cost_center) else {
             continue;
         };
-        let source_amount = cents(&source[amount])
+        let (source_mn, source_us) = amounts
+            .both(source, row_index + 2)
             .map_err(|error| format!("journal row {}: {error}", row_index + 2))?;
         let scaled_sides = match source[side].as_ref() {
             "D" => ("D", "H"),
@@ -461,20 +461,8 @@ pub(crate) fn posting_rows(
         };
         let key = (source[subjournal].to_owned(), source[voucher].to_owned());
         for configuration in configurations {
-            let scaled = source_amount
-                .checked_mul(i128::from(configuration.factor))
-                .ok_or("cost-center transfer amount overflow")?;
-            let quotient = scaled / 100;
-            let remainder = scaled % 100;
-            let transfer_amount = match remainder {
-                50.. => quotient
-                    .checked_add(1)
-                    .ok_or("cost-center transfer amount overflow")?,
-                -99..=-50 => quotient
-                    .checked_sub(1)
-                    .ok_or("cost-center transfer amount overflow")?,
-                _ => quotient,
-            };
+            let transfer_mn = scale_transfer_amount(source_mn, configuration.factor)?;
+            let transfer_us = scale_transfer_amount(source_us, configuration.factor)?;
             let sequence_value = next
                 .entry(key.clone())
                 .or_insert(comprobantes::AUTOMATIC_SEQUENCE_START);
@@ -500,7 +488,7 @@ pub(crate) fn posting_rows(
             let mut debit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
             debit_fields[account] = configuration.debit_account.clone();
             debit_fields[side] = scaled_sides.0.to_owned();
-            debit_fields[amount] = money(transfer_amount);
+            amounts.write_both(&mut debit_fields, (transfer_mn, transfer_us))?;
             if distribution_enabled && !configuration.legacy_tt_cosdis.trim().is_empty() {
                 debit_fields[center] = configuration.legacy_tt_cosdis.clone();
             }
@@ -509,7 +497,7 @@ pub(crate) fn posting_rows(
             let mut credit_fields: Vec<_> = source.iter().map(str::to_owned).collect();
             credit_fields[account] = configuration.credit_account.clone();
             credit_fields[side] = scaled_sides.1.to_owned();
-            credit_fields[amount] = money(transfer_amount);
+            amounts.write_both(&mut credit_fields, (transfer_mn, transfer_us))?;
             if distribution_enabled && !configuration.legacy_tt_cosdis.trim().is_empty() {
                 credit_fields[center] = configuration.legacy_tt_cosdis.clone();
             }
@@ -523,6 +511,23 @@ pub(crate) fn posting_rows(
         }
     }
     Ok(generated)
+}
+
+fn scale_transfer_amount(amount: i128, factor: u8) -> Result<i128, Box<dyn Error>> {
+    let scaled = amount
+        .checked_mul(i128::from(factor))
+        .ok_or("cost-center transfer amount overflow")?;
+    let quotient = scaled / 100;
+    let remainder = scaled % 100;
+    match remainder {
+        50.. => quotient
+            .checked_add(1)
+            .ok_or_else(|| "cost-center transfer amount overflow".into()),
+        -99..=-50 => quotient
+            .checked_sub(1)
+            .ok_or_else(|| "cost-center transfer amount overflow".into()),
+        _ => Ok(quotient),
+    }
 }
 
 fn new_row(

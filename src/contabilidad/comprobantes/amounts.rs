@@ -1,4 +1,4 @@
-use crate::contabilidad::importes::cents;
+use crate::contabilidad::importes::{cents, money};
 use std::error::Error;
 
 pub(crate) struct JournalAmounts {
@@ -126,6 +126,30 @@ impl JournalAmounts {
             )
             .into()),
         }
+    }
+
+    pub(crate) fn write_both(
+        &self,
+        row: &mut [String],
+        amounts: (i128, i128),
+    ) -> Result<(), Box<dyn Error>> {
+        if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
+            && (!row[mn].is_empty() || !row[us].is_empty() || self.currency.is_none())
+        {
+            row[mn] = money(amounts.0);
+            row[us] = money(amounts.1);
+            return Ok(());
+        }
+
+        let (Some(currency), Some(amount)) = (self.currency, self.amount) else {
+            return Err("journal has no amount columns to write".into());
+        };
+        row[amount] = match row[currency].trim() {
+            "MN" => money(amounts.0),
+            "US" => money(amounts.1),
+            value => return Err(format!("unsupported source currency {value}").into()),
+        };
+        Ok(())
     }
 }
 

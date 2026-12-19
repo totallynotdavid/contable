@@ -1,7 +1,8 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{
-        comprobantes::{self, EstadoComprobanteTipo},
+        comprobantes::{self, EstadoComprobanteTipo, JournalAmounts},
+        lado_asiento::LadoAsiento,
         periodos::{self, EstadoPeriodo, MesContable},
         plan_de_cuentas, tipo_cambio,
     },
@@ -675,9 +676,8 @@ fn escribir_saldos_cuenta_verificados(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let annex = headers.iter().position(|header| header == "annex");
     let deleted = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<(String, String, String), Balances>::new();
@@ -702,34 +702,24 @@ fn escribir_saldos_cuenta_verificados(
         let account_settings = account_settings
             .get(account_code)
             .ok_or_else(|| format!("journal row {}: unknown account {account_code}", index + 2))?;
-        let currency_index = match row.get(currency) {
-            Some("MN") => 0,
-            Some("US") => 1,
-            Some(value) => {
-                return Err(
-                    format!("journal row {}: unsupported currency {value}", index + 2).into(),
-                );
-            }
-            None => return Err(format!("journal row {}: currency is required", index + 2).into()),
+        let (mn_amount, us_amount) = amounts
+            .both(&row, index + 2)
+            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let side_code = row
+            .get(side)
+            .ok_or("journal debit/credit side is missing")?;
+        let accounting_side = LadoAsiento::from_detail_code(side_code).ok_or_else(|| {
+            format!(
+                "journal row {}: invalid debit/credit side {side_code}",
+                index + 2
+            )
+        })?;
+        let sign = |amount: i128| match accounting_side {
+            LadoAsiento::Debe => Ok(amount),
+            LadoAsiento::Haber => amount.checked_neg().ok_or("account balance overflow"),
         };
-        let signed_amount = match row.get(side) {
-            Some("D" | "+") => cents(row.get(amount).ok_or("journal amount is missing")?)?,
-            Some("H" | "-") => cents(row.get(amount).ok_or("journal amount is missing")?)?
-                .checked_neg()
-                .ok_or("account balance overflow")?,
-            Some(value) => {
-                return Err(format!(
-                    "journal row {}: invalid debit/credit side {value}",
-                    index + 2
-                )
-                .into());
-            }
-            None => {
-                return Err(
-                    format!("journal row {}: debit/credit side is required", index + 2).into(),
-                );
-            }
-        };
+        let mn_amount = sign(mn_amount)?;
+        let us_amount = sign(us_amount)?;
         let key = (
             account_code.to_owned(),
             account_settings.annex_type.clone(),
@@ -740,16 +730,22 @@ fn escribir_saldos_cuenta_verificados(
                 .to_owned(),
         );
         let balance = totals.entry(key).or_default();
-        let (prior, current) = match currency_index {
-            0 => (&mut balance.mn_prior, &mut balance.mn_current),
-            _ => (&mut balance.us_prior, &mut balance.us_current),
-        };
-        *current = current
-            .checked_add(signed_amount)
+        balance.mn_current = balance
+            .mn_current
+            .checked_add(mn_amount)
+            .ok_or("account balance overflow")?;
+        balance.us_current = balance
+            .us_current
+            .checked_add(us_amount)
             .ok_or("account balance overflow")?;
         if row_month < month {
-            *prior = prior
-                .checked_add(signed_amount)
+            balance.mn_prior = balance
+                .mn_prior
+                .checked_add(mn_amount)
+                .ok_or("account balance overflow")?;
+            balance.us_prior = balance
+                .us_prior
+                .checked_add(us_amount)
                 .ok_or("account balance overflow")?;
         }
     }
