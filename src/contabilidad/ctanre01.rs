@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{anexos, comprobantes, plan_de_cuentas},
     vouchers::{self, column},
 };
@@ -70,8 +70,10 @@ struct Movement {
     cost_center: String,
     glosa: String,
     currency: String,
-    debit: i128,
-    credit: i128,
+    mn_debit: i128,
+    mn_credit: i128,
+    us_debit: i128,
+    us_credit: i128,
 }
 
 struct VoucherState {
@@ -113,11 +115,8 @@ impl CurrencyTotals {
 
 impl Totals {
     fn add_movement(&mut self, movement: &Movement) -> Result<(), Box<dyn Error>> {
-        match movement.currency.as_str() {
-            "MN" => self.mn.add(movement.debit, movement.credit),
-            "US" => self.us.add(movement.debit, movement.credit),
-            _ => Err("currency must be MN or US".into()),
-        }
+        self.mn.add(movement.mn_debit, movement.mn_credit)?;
+        self.us.add(movement.us_debit, movement.us_credit)
     }
 
     fn add_totals(&mut self, other: Self) -> Result<(), Box<dyn Error>> {
@@ -411,9 +410,9 @@ fn load_movements(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
+    let currency = optional_column(&headers, "currency");
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let reference_annex = column(&headers, "reference_annex")?;
     let sequence = optional_column(&headers, "sequence");
     let cost_center = optional_column(&headers, "cost_center");
@@ -475,17 +474,29 @@ fn load_movements(
         let annex_identity = annexes
             .get(&(selection.annex_type.to_owned(), annex_code.to_owned()))
             .ok_or_else(|| format!("row {row_number}: unknown reference annex {annex_code}"))?;
-        let raw_amount = cents(row[amount].trim())
-            .map_err(|error| format!("row {row_number}: invalid amount: {error}"))?;
-        let (debit, credit) = match row[side].trim() {
-            "D" | "+" => (raw_amount, 0),
-            "H" | "-" => (0, raw_amount),
-            _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
-        };
-        let currency_code = row[currency].trim();
-        if !matches!(currency_code, "MN" | "US") {
+        let [mn_amount, us_amount] = amounts.amounts_by_currency(&row, row_number)?;
+        if mn_amount.is_none() && us_amount.is_none() {
+            return Err(format!("row {row_number}: journal detail has no currency amount").into());
+        }
+        let currency_code = value_at(&row, currency).trim();
+        if !amounts.uses_bimonetary_amounts(&row) && !matches!(currency_code, "MN" | "US") {
             return Err(format!("row {row_number}: currency must be MN or US").into());
         }
+        let (mn_debit, mn_credit, us_debit, us_credit) = match row[side].trim() {
+            "D" | "+" => (
+                mn_amount.unwrap_or_default(),
+                0,
+                us_amount.unwrap_or_default(),
+                0,
+            ),
+            "H" | "-" => (
+                0,
+                mn_amount.unwrap_or_default(),
+                0,
+                us_amount.unwrap_or_default(),
+            ),
+            _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
+        };
         if state.date != posting_date {
             return Err(
                 format!("row {row_number}: voucher status date does not match detail").into(),
@@ -504,8 +515,10 @@ fn load_movements(
             cost_center: value_at(&row, cost_center).trim().to_owned(),
             glosa: value_at(&row, movement_glosa).trim().to_owned(),
             currency: currency_code.to_owned(),
-            debit,
-            credit,
+            mn_debit,
+            mn_credit,
+            us_debit,
+            us_credit,
         });
     }
     Ok(movements)
@@ -594,27 +607,11 @@ fn detail_row(movement: &Movement, running: Totals) -> Vec<String> {
     row[17] = movement.cost_center.clone();
     row[18] = movement.glosa.clone();
     row[19] = movement.currency.clone();
-    row[20] = money(if movement.currency == "MN" {
-        movement.debit
-    } else {
-        0
-    });
-    row[21] = money(if movement.currency == "MN" {
-        movement.credit
-    } else {
-        0
-    });
+    row[20] = money(movement.mn_debit);
+    row[21] = money(movement.mn_credit);
     row[22] = money(running.mn.balance);
-    row[23] = money(if movement.currency == "US" {
-        movement.debit
-    } else {
-        0
-    });
-    row[24] = money(if movement.currency == "US" {
-        movement.credit
-    } else {
-        0
-    });
+    row[23] = money(movement.us_debit);
+    row[24] = money(movement.us_credit);
     row[25] = money(running.us.balance);
     row
 }

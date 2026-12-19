@@ -55,7 +55,7 @@
     if row.at(index("date")).match(date-pattern) == none or row.at(index("subjournal")) == "" or row.at(index("voucher")) == "" {
       panic("CTANRE01 detail is missing a valid voucher key")
     }
-    if row.at(index("currency")) != "MN" and row.at(index("currency")) != "US" {
+    if row.at(index("currency")) != "" and row.at(index("currency")) != "MN" and row.at(index("currency")) != "US" {
       panic("Invalid CTANRE01 detail currency")
     }
   }
