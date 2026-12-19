@@ -2854,6 +2854,9 @@ It selects finalized journal detail, omits `_deleted=true` rows, and preserves
 the requested native currency. The [Typst report](../reports/ctanac03.typ)
 renders either currency mode; the date basis and legacy calculations remain
 unverified.
+[ctdocu05.rs](../src/contabilidad/ctdocu05.rs) routes the SQL menu's
+`CTDOCU05` name to the §8.4.4 single-currency report without duplicating its
+accounting logic.
 [ctanac02.rs](../src/contabilidad/ctanac02.rs) builds the §8.4.7 statement for
 one annex, a Table 04 cost title, cost-center and account ranges, and voucher
 dates. It reads finalized journal rows, omits `_deleted=true` rows, selects

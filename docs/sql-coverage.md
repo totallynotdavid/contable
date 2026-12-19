@@ -1,9 +1,9 @@
 # SQL distribution coverage
 
-The supplied post-login smoke sweep reached 12 representative SQL workflows.
-This list is not a complete inventory of the SQL application. It measures only
-the observed forms in `step10-sql-workflows/README.md`; the full module tree and
-its entry points remain unassessed.
+The post-login smoke sweep reached 12 representative SQL workflows. The
+expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 105 of the 402
+unique module IDs in the recovered SQL menu tree. The remaining IDs still need
+explicit route and parity assessment.
 
 The recovered SQL-backed `frmCTPRES40` report is implemented as
 [`ctpres40`](../src/contabilidad/ctpres40.rs). It compares monthly execution and
