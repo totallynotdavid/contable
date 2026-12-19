@@ -11082,7 +11082,8 @@ and debit-minus-credit running balances. The manual does not define these
 status and balance rules. The CSV
 and Typst report mark parity partial because the opening balance, exact sort,
 calculations, and printed layout have not been compared with populated legacy
-output.
+output. Journal rows may use `currency,amount` or `mn_amount,us_amount`; a
+bimonetary row can have no single `currency` label in the output CSV.
 
 Build the §8.4.12 annual reference-annex/cost-center/account workpaper:
 
