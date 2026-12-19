@@ -14232,10 +14232,10 @@ debits and expense credits reduce them. The month percentage is
 
 Pass `- -` for rates and rate date when the budget and output currencies match.
 Otherwise, the supplied US sale rate converts each budget row at the selected
-date. Journal rows are selected by their currency column; the source DBF's
-simultaneous MN and US amounts are not reconstructed. The exact annual scope,
-exchange-day mapping, SQL rounding, and printed layout remain unverified. CSV
-rows and the Typst report mark this route partial.
+date. Journal execution accepts `currency,amount` or `mn_amount,us_amount` rows
+and selects the requested currency's stored amount. The SQL-specific currency
+pairing, annual scope, exchange-day mapping, rounding, and printed layout remain
+unverified. CSV rows and the Typst report mark this route partial.
 
 ## Build the CTPCDCB consolidated-balance workpaper
 
