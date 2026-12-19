@@ -1403,7 +1403,8 @@ exposes that legacy module path for the same report.
 Whole-voucher and per-line conversion metadata preserve source currency in
 voucher state for [ctmovi08.rs](../src/contabilidad/ctmovi08.rs), the manual's
 conditional report. It uses that marker or infers currency when the journal
-contains only one; older multi-currency vouchers without a marker remain
+contains only one. It reads either `currency,amount` or `mn_amount,us_amount`
+journal columns. Older multi-currency vouchers without a marker remain
 unreportable. Its [Typst report](../reports/ctmovi08.typ) supports the manual's
 one- or two-voucher page modes, signature counts, and optional detail glosas;
 exact legacy layout remains unverified. The

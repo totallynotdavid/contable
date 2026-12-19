@@ -1,6 +1,5 @@
 use crate::contabilidad::{
-    importes::{cents, money},
-    lado_asiento::LadoAsiento,
+    comprobantes::JournalAmounts, importes::money, lado_asiento::LadoAsiento,
 };
 use crate::vouchers::{column, journal_row_is_deleted};
 use std::{
@@ -77,10 +76,9 @@ pub fn emitir(
     let date = column(&headers, "date")?;
     let subjournal_column = column(&headers, "subjournal")?;
     let voucher_column = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let sequence = optional_column(&headers, "sequence");
     let memo = optional_column(&headers, "memo").or_else(|| optional_column(&headers, "glosa"));
     let deleted_column = headers.iter().position(|header| header == "_deleted");
@@ -103,15 +101,16 @@ pub fn emitir(
         let Some(selected) = vouchers.get(&key) else {
             continue;
         };
+        let row_number = index + 2;
         if row[date] != selected.date || row[account].is_empty() {
-            return Err(format!("row {}: invalid voucher detail", index + 2).into());
+            return Err(format!("row {row_number}: invalid voucher detail").into());
         }
-        if !matches!(&row[currency], "MN" | "US") {
-            return Err(format!("row {}: invalid currency", index + 2).into());
+        let entries = amounts.entries_by_currency(&row, row_number)?;
+        if entries.is_empty() {
+            return Err(format!("row {row_number}: missing currency amount").into());
         }
         LadoAsiento::from_detail_code(&row[side])
-            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
-        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
+            .ok_or_else(|| format!("row {row_number}: invalid debit/credit side"))?;
         let line_number = line_numbers.entry(key.clone()).or_default();
         *line_number += 1;
         let sequence_value = sequence.map_or("", |column| &row[column]);
@@ -120,22 +119,27 @@ pub fn emitir(
         } else {
             sequence_value.to_owned()
         };
-        currencies
-            .entry(key.clone())
-            .or_default()
-            .insert(row[currency].to_owned());
-        details.entry(key).or_default().push(Detalle {
-            sequence: sequence_value,
-            currency: row[currency].to_owned(),
-            account: row[account].to_owned(),
-            side: row[side].to_owned(),
-            amount: money(value),
-            memo: if print_glosa == "S" {
-                memo.map_or_else(String::new, |column| row[column].to_owned())
-            } else {
-                String::new()
-            },
-        });
+        for (currency, value) in entries {
+            if !matches!(currency.as_str(), "MN" | "US") {
+                return Err(format!("row {row_number}: invalid currency").into());
+            }
+            currencies
+                .entry(key.clone())
+                .or_default()
+                .insert(currency.clone());
+            details.entry(key.clone()).or_default().push(Detalle {
+                sequence: sequence_value.clone(),
+                currency,
+                account: row[account].to_owned(),
+                side: row[side].to_owned(),
+                amount: money(value),
+                memo: if print_glosa == "S" {
+                    memo.map_or_else(String::new, |column| row[column].to_owned())
+                } else {
+                    String::new()
+                },
+            });
+        }
     }
 
     for (key, voucher) in &mut vouchers {
