@@ -9144,9 +9144,11 @@ rows include account, currency, debit or credit, and available annex, cost
 center, document, area, and glosa fields. The report uses a stored `sequence`
 when present, otherwise it numbers detail rows in journal order. It reads `memo`
 or `glosa` for the detail description. Finalized hashes and currency balances
-are checked before output. Since the native format does not identify the source
-currency, the report lists the currency stored on each journal line. Its field
-layout and output parity with CONCAR remain unverified.
+are checked before output. Voucher rows include `source_currency` and
+`rate_selection` when those state columns hold values. The report does not
+infer missing source currency or rate selection; detail rows retain the currency
+stored in the journal. Its field layout and output parity with CONCAR remain
+unverified.
 The recovered SQL menu names this workflow `CTMOVI06`; `ctmovi06` exposes the
 same report under that legacy module name.
 

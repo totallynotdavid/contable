@@ -1387,7 +1387,9 @@ journal detail fields, and per-currency totals. The
 [reporte-comprobantes.typ](../reports/reporte-comprobantes.typ) template renders
 the voucher summaries and details with one- or two-line spacing. It uses a
 stored sequence when available and otherwise numbers lines in journal order.
-The source currency and exact legacy layout remain unverified. The
+The report reads stored source currency and rate selection from voucher state
+when available, and does not infer missing values. Exact legacy layout remains
+unverified. The
 [ctmovi06.rs](../src/contabilidad/ctmovi06.rs) module exposes this report under
 the recovered SQL menu name. SQL selection and printed layout remain
 unverified. The
