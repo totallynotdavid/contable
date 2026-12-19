@@ -1,6 +1,6 @@
 use super::{
     AUTOMATIC_ORIGIN_COLUMN, AUTOMATIC_SEQUENCE_START, AUTOMATIC_SOURCE_ACCOUNT_COLUMN,
-    COST_CENTER_TRANSFER_ORIGIN, EstadoComprobanteTipo, FIXED_DESTINATION_ORIGIN,
+    COST_CENTER_TRANSFER_ORIGIN, EstadoComprobanteTipo, FIXED_DESTINATION_ORIGIN, JournalAmounts,
     append_csv_columns, estado, prepare_detail_conversion_schema,
     require_detail_conversion_metadata_for_modify, split_voucher_metadata, translate_accounts,
     translate_journal, valid_date, validate_account_types_with_area_references,
@@ -866,8 +866,6 @@ pub(crate) fn fixed_destination_rows(
     }
     let account_column = column(headers, "account")?;
     let side_column = column(headers, "side")?;
-    let currency_column = column(headers, "currency")?;
-    let amount_column = column(headers, "amount")?;
     let origin_column = headers
         .iter()
         .position(|header| header == AUTOMATIC_ORIGIN_COLUMN);
@@ -891,6 +889,8 @@ pub(crate) fn fixed_destination_rows(
     {
         return Ok(Vec::new());
     }
+    let amounts = JournalAmounts::from_headers(headers)?;
+    let currency_column = headers.iter().position(|header| header == "currency");
     let source_account_column = source_account_column
         .ok_or("journal needs automatic_source_account to identify destination origins")?;
     let sequence_column =
@@ -938,10 +938,13 @@ pub(crate) fn fixed_destination_rows(
             )
             .into());
         }
-        if MonedaAsiento::from_code(&source[currency_column]).is_none() {
+        if currency_column.is_some_and(|column| MonedaAsiento::from_code(&source[column]).is_none())
+        {
             return Err(format!("voucher row {} has an invalid currency", index + 2).into());
         }
-        cents(&source[amount_column])?;
+        amounts
+            .both(source, index + 2)
+            .map_err(|error| format!("voucher row {}: {error}", index + 2))?;
         let source_side = LadoAsiento::from_detail_code(&source[side_column])
             .ok_or_else(|| format!("voucher row {} has an invalid side", index + 2))?;
         let debit_side = source_side

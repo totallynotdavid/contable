@@ -9226,20 +9226,22 @@ The command verifies the rate, voucher references, balances, and finalized
 hashes before and after posting. It copies each selected source detail to the
 configured debit and credit destination accounts. The debit destination keeps
 the source side; the credit destination reverses it. Generated detail numbers
-start at 8000 for each voucher. The output adds `automatic_origin` and
-`automatic_source_account` columns and marks generated rows
-`fixed_destination`; the source-account column identifies the class-6 row that
-generated each destination detail. A later run replaces those rows before
+start at 8000 for each voucher. When a source row stores `mn_amount` and
+`us_amount`, fixed destinations preserve both values. The output adds
+`automatic_origin` and `automatic_source_account` columns and marks generated
+rows `fixed_destination`; the source-account column identifies the class-6 row
+that generated each destination detail. A later run replaces those rows before
 regenerating them. The command refuses a sequence collision, including
 unmarked 8000-series lines in imported legacy data.
 
 `balances.csv` groups finalized journal details by account and annex. It stores
 the prior-month and selected-month net debit-minus-credit balances in MN and
-US. The account chart supplies each row's annex type. Contable validates
-consolidated voucher history through the selected month before writing the
-snapshot. Accounts and annexes with no journal details are omitted. Opening
-balances must be present in the journal. CTANAR accumulator mapping and
-populated legacy balance parity remain unverified.
+US. It accepts journals with `currency,amount` rows or bimonetary
+`mn_amount,us_amount` rows. The account chart supplies each row's annex type.
+Contable validates consolidated voucher history through the selected month
+before writing the snapshot. Accounts and annexes with no journal details are
+omitted. Opening balances must be present in the journal. CTANAR accumulator
+mapping and populated legacy balance parity remain unverified.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
@@ -9250,20 +9252,22 @@ cost-center catalog in the first optional slot. Add
 element-6 line with a cost center, the command applies every matching transfer
 row, writing one element-9 detail on the source side and one account-79 detail
 on the opposite side. It excludes subjournals whose code begins with `9`. Each
-pair keeps the source detail's dimensions and currency. The amount is the
-source amount times the configured percentage, rounded half up to cents. The
-current native output emits one pair per source-detail and transfer-row match,
-after the fixed-destination rows, using the shared 8000–9999 sequence range.
-It marks these rows `automatic_origin=cost_center_transfer`; rerunning with
-`--transfers` replaces them. Without the option, existing transfer rows are
-preserved. Voucher copying omits both kinds of generated row.
+pair keeps the source detail's dimensions and currency. A single-currency row
+scales its `amount`; a bimonetary row scales `mn_amount` and `us_amount`
+independently by the configured percentage. Each result is rounded half up to
+cents. The current native output emits one pair per source-detail and
+transfer-row match, after the fixed-destination rows, using the shared
+8000–9999 sequence range. It marks these rows
+`automatic_origin=cost_center_transfer`; rerunning with `--transfers` replaces
+them. Without the option, existing transfer rows are preserved. Voucher
+copying omits both kinds of generated row.
 
 The manual confirms the element-6, center, percentage, element-9 and 79 rules,
 the 9X exclusion, and the distribution-center example. The recovered handler
 confirms generated details during consolidation. Legacy aggregation, rounding,
 line order, and exact generated fields are not established. The native
-per-detail arithmetic and distribution-center assignment are parity choices
-that remain partial.
+per-detail arithmetic, independent scaling of bimonetary rows, and
+distribution-center assignment are parity choices that remain partial.
 
 `previo` records `P` and leaves the month open. `definitivo` records `D` and
 closes it. Account balances remain derived from the journal when reports run;
