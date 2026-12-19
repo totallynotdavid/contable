@@ -2,7 +2,8 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
-        comprobantes, consolidacion,
+        comprobantes::{self, JournalAmounts},
+        consolidacion,
         lado_asiento::LadoAsiento,
         moneda::MonedaAsiento,
         periodos, plan_de_cuentas, subdiarios, tipo_cambio,
@@ -1199,9 +1200,8 @@ fn calculate_balances(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let annex = headers.iter().position(|header| header == "annex");
     let document_type = headers.iter().position(|header| header == "document_type");
@@ -1266,18 +1266,8 @@ fn calculate_balances(
             MonedaAsiento::from_code(&currency)
                 .ok_or_else(|| format!("invalid reference currency on account {account_code}"))?
         };
-        let currency_index = match &row[currency] {
-            "MN" => 0,
-            "US" => 1,
-            value => return Err(format!("unsupported currency {value}").into()),
-        };
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
-        let amount = cents(&row[amount])?;
-        let signed = if side.is_debit() {
-            amount
-        } else {
-            amount.checked_neg().ok_or("FASB52 balance overflow")?
-        };
+        let amounts_by_currency = amounts.amounts_by_currency(&row, index + 2)?;
         let key = candidate_key(
             account_code,
             settings,
@@ -1285,10 +1275,20 @@ fn calculate_balances(
             &row,
             &dimensions,
         )?;
-        let balance = &mut balances.entry(key).or_default()[currency_index];
-        *balance = balance
-            .checked_add(signed)
-            .ok_or("FASB52 balance overflow")?;
+        for (currency_index, amount) in amounts_by_currency.into_iter().enumerate() {
+            let Some(amount) = amount else {
+                continue;
+            };
+            let signed = if side.is_debit() {
+                amount
+            } else {
+                amount.checked_neg().ok_or("FASB52 balance overflow")?
+            };
+            let balance = &mut balances.entry(key.clone()).or_default()[currency_index];
+            *balance = balance
+                .checked_add(signed)
+                .ok_or("FASB52 balance overflow")?;
+        }
     }
     Ok(balances)
 }
