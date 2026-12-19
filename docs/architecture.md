@@ -3454,7 +3454,9 @@ account ordering, and legacy report layout remain unverified.
 [ctpres12.rs](../src/contabilidad/ctpres12.rs) compares the selected month's
 budget and journal execution with the year-to-date accumulation. A cost-center
 break selects center budgets; otherwise it selects income-format budgets. It
-uses the shared conversion routine for budget amounts and emits a workpaper for
+reads the selected native journal amount from `currency,amount` or
+`mn_amount,us_amount` columns. It uses the shared conversion routine for budget
+amounts and emits a workpaper for
 [ctpres12.typ](../reports/ctpres12.typ). Journal-date selection, normal-side
 signs, opening treatment, voucher status selection, and legacy layout remain
 unverified. Its account map uses active chart rows.
