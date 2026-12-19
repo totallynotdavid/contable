@@ -3024,8 +3024,9 @@ typst compile --root / --input data=libro-diario-52.csv \
 
 The selected month must be consolidated. Choose `MN` or `US` and an inclusive
 subjournal range. The CSV and Typst report list matching journal movements
-and preserve input row order. Generate official PLE 5.2 text separately with
-`ctple52` below. Current-schema and legacy parity remain unverified.
+and preserve input row order. The journal accepts either `currency,amount` or
+`mn_amount,us_amount` columns. Generate official PLE 5.2 text separately with
+`ctple52` below. Legacy selection and report-layout parity remain unverified.
 
 Create the Format 3.2 cash and bank account balance workpaper:
 

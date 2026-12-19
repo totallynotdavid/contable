@@ -161,10 +161,20 @@ fn select_movements(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if amounts.has_bimonetary_columns() {
+        (
+            optional_column(&headers, "currency")?,
+            optional_column(&headers, "amount")?,
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let memo = optional_column(&headers, "memo")?;
     let deleted_column = headers.iter().position(|name| name == "_deleted");
     let month_prefix = format!("{}-", selection.month);
@@ -177,7 +187,17 @@ fn select_movements(
             continue;
         }
         let book = row[subjournal].trim();
-        if row.get(currency) != Some(selection.currency)
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        let has_selected_currency = if bimonetary {
+            amounts.has_amount_for_currency(&row, selection.currency)
+        } else if let Some(currency) = currency {
+            row.get(currency) == Some(selection.currency)
+        } else {
+            return Err(
+                format!("journal row {row_number}: journal detail has no currency amount").into(),
+            );
+        };
+        if !has_selected_currency
             || !row[date].starts_with(&month_prefix)
             || book < selection.subjournal_start
             || book > selection.subjournal_end
@@ -197,7 +217,14 @@ fn select_movements(
         if account_code.is_empty() || !account_names.contains_key(account_code) {
             return Err(format!("row {row_number}: unknown account {account_code}").into());
         }
-        let amount = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let amount = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, selection.currency, row_number)?
+                .ok_or_else(|| format!("row {row_number}: selected currency amount is missing"))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?
+        };
         let (debit, credit) = match &row[side] {
             "D" | "+" => (amount, 0),
             "H" | "-" => (0, amount),
