@@ -16,6 +16,11 @@ pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>>
     out.write_record(["_deleted", "PCUENTA"])?;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
+        if row.len() != headers.len() {
+            return Err(
+                format!("account row {} has the wrong number of columns", index + 2).into(),
+            );
+        }
         if let Some(column) = is_deleted {
             if vouchers::deleted(&row[column])
                 .map_err(|error| format!("account row {}: {error}", index + 2))?
@@ -48,6 +53,9 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
     let mut dates = HashMap::new();
     for (i, row) in reader.records().enumerate() {
         let row = row?;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {} has the wrong number of columns", i + 2).into());
+        }
         if vouchers::journal_row_is_deleted(&row, deleted_column, i + 2)? {
             continue;
         }
