@@ -1,9 +1,12 @@
 use super::{contabilidad, optional_path};
 use std::{error::Error, ffi::OsString, io, path::Path};
 
+pub const CTCOST28_USAGE: &str = "usage: contable ctcost28 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS ANNEXES DOCUMENT_TYPES YYYY-MM MN|US CENTER_START CENTER_END detallado|resumen voucher|document [--annex-range TYPE_START CODE_START TYPE_END CODE_END]";
+
 pub(super) fn dispatch(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> {
     let command = args.get(1)?.to_str()?;
     let result = match command {
+        "ctcost28" => emitir_ctcost28(args),
         "ctcost13" => emitir_ctcost13(args),
         "ctcost30" if matches!(args.len(), 15 | 18) => emitir_ctcost30(args),
         "ctcost31" if matches!(args.len(), 14 | 17) => emitir_ctcost31(args),
@@ -14,6 +17,54 @@ pub(super) fn dispatch(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
         _ => return None,
     };
     Some(result)
+}
+
+fn emitir_ctcost28(args: &[OsString]) -> Result<(), Box<dyn Error>> {
+    if !matches!(args.len(), 17 | 22) {
+        return Err(CTCOST28_USAGE.into());
+    }
+    let annex_type_start;
+    let annex_code_start;
+    let annex_type_end;
+    let annex_code_end;
+    let annex_range = if args.len() == 22 {
+        if args[17] != "--annex-range" {
+            return Err("--annex-range must follow the report options".into());
+        }
+        annex_type_start = args[18].to_string_lossy().into_owned();
+        annex_code_start = args[19].to_string_lossy().into_owned();
+        annex_type_end = args[20].to_string_lossy().into_owned();
+        annex_code_end = args[21].to_string_lossy().into_owned();
+        Some(contabilidad::ctcost28::AnnexRange {
+            type_start: &annex_type_start,
+            code_start: &annex_code_start,
+            type_end: &annex_type_end,
+            code_end: &annex_code_end,
+        })
+    } else {
+        None
+    };
+    contabilidad::ctcost28::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        Path::new(&args[9]),
+        Path::new(&args[10]),
+        contabilidad::ctcost28::Selection {
+            month: &args[11].to_string_lossy(),
+            currency: &args[12].to_string_lossy(),
+            center_start: &args[13].to_string_lossy(),
+            center_end: &args[14].to_string_lossy(),
+            detail_mode: &args[15].to_string_lossy(),
+            date_basis: &args[16].to_string_lossy(),
+            annex_range,
+        },
+        io::stdout().lock(),
+    )
 }
 
 fn emitir_ctcost13(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {

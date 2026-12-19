@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 112 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 92 are indexed and 310 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 114 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 93 are indexed and 309 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -508,3 +508,11 @@ The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
 draft, and registration workflows. SQL persistence and legacy calculation and
 posting parity remain unverified.
+
+The SQL menu's `CTCOST28` form exposes a monthly annex-rubric-account report
+with currency, cost-center range, optional annex type/code range, and detailed
+or rubric-summary modes. `ctcost28` writes a CSV workpaper and Typst report.
+The form does not identify its date basis, so the command requires voucher or
+document date explicitly. SQL row selection, summary grouping, signs, ordering,
+and printed layout remain unverified; see
+the [CTCOST28 workflow](workflows.md#emit-the-sql-menus-monthly-annex-rubric-account-report).
