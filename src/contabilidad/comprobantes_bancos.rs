@@ -2,7 +2,7 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         comprobantes::{
-            self,
+            self, JournalAmounts,
             conversion::{SeleccionTasa, TipoConversion, TipoConversionDiaria},
         },
         cuentas_bancos, plan_de_cuentas, subdiarios, tipos_documento,
@@ -329,22 +329,12 @@ pub fn generar(
     {
         return Err("journal has duplicate columns".into());
     }
-    for name in [
-        "date",
-        "subjournal",
-        "voucher",
-        "currency",
-        "account",
-        "side",
-        "amount",
-    ] {
+    for name in ["date", "subjournal", "voucher", "account", "side"] {
         if !journal_columns.contains(name) {
             return Err(format!("journal is missing {name} column").into());
         }
     }
-    if journal_columns.contains("mn_amount") || journal_columns.contains("us_amount") {
-        return Err("journal cannot use reserved bimonetary amount columns".into());
-    }
+    JournalAmounts::from_headers(&journal_headers)?;
     if journal_columns.contains("voucher_description") {
         return Err("voucher_description is reserved for voucher header metadata".into());
     }
@@ -366,9 +356,12 @@ pub fn generar(
 
     let mut input_headers = csv::StringRecord::new();
     for header in &journal_headers {
-        if header != "currency" {
+        if !matches!(header, "currency" | "mn_amount" | "us_amount") {
             input_headers.push_field(header);
         }
+    }
+    if !input_headers.iter().any(|header| header == "amount") {
+        input_headers.push_field("amount");
     }
     if has_voucher_description
         && !input_headers
