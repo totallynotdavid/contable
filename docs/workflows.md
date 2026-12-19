@@ -8761,8 +8761,11 @@ contable ctmovi02 adjuntos listar ATTACHMENT_CATALOG.csv ./proceso 01 000001 \
   > attachments.csv
 ```
 
-The native status CSV has one row per voucher currency. Pending vouchers with
-no detail rows have a blank currency and blank totals. Its columns are:
+The native status CSV has one row per voucher currency. Journal amounts can use
+`currency,amount` or `mn_amount,us_amount`; both native currencies are totaled
+independently. Deleted detail rows remain in finalized hash checks but do not
+enter totals. Pending vouchers with no active detail rows have a blank currency
+and blank totals. Its columns are:
 
 ```csv
 subjournal,voucher,date,currency,debit_total,credit_total,description,conversion,status,conversion_type,exchange_rate,exchange_date,rate_selection,source_currency
@@ -9176,7 +9179,9 @@ subjournal name; pass `-` or omit it to show the code only. Voucher ranges
 compare stored text values, so use endpoints with a consistent width. The CSV
 contains voucher rows, detail rows, and debit/credit totals by currency. Detail
 rows include account, currency, debit or credit, and available annex, cost
-center, document, area, and glosa fields. The report uses a stored `sequence`
+center, document, area, and glosa fields. A bimonetary journal row produces one
+report detail row for each populated currency, with the source sequence shared
+by both rows. Deleted rows are omitted. The report uses a stored `sequence`
 when present, otherwise it numbers detail rows in journal order. It reads `memo`
 or `glosa` for the detail description. Finalized hashes and currency balances
 are checked before output. Voucher rows include `source_currency` and
