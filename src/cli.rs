@@ -10806,6 +10806,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable ctcost30 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END rubro|cuenta S|N [--references ANNEXES DOCUMENT_TYPES]"
         );
+        eprintln!("       {}", contabilidad::ctcost13::USAGE);
         eprintln!(
             "       contable ctcost31 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END S|N [--references ANNEXES DOCUMENT_TYPES]"
         );

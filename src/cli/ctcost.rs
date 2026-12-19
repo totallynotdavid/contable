@@ -4,6 +4,7 @@ use std::{error::Error, ffi::OsString, io, path::Path};
 pub(super) fn dispatch(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> {
     let command = args.get(1)?.to_str()?;
     let result = match command {
+        "ctcost13" => emitir_ctcost13(args),
         "ctcost30" if matches!(args.len(), 15 | 18) => emitir_ctcost30(args),
         "ctcost31" if matches!(args.len(), 14 | 17) => emitir_ctcost31(args),
         "ctcost32" if matches!(args.len(), 15 | 18) => emitir_ctcost32(args),
@@ -13,6 +14,22 @@ pub(super) fn dispatch(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
         _ => return None,
     };
     Some(result)
+}
+
+fn emitir_ctcost13(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 9 {
+        return Err(contabilidad::ctcost13::USAGE.into());
+    }
+    contabilidad::ctcost13::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        &args[4].to_string_lossy(),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        io::stdout().lock(),
+    )
 }
 
 fn emitir_ctcost30(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
