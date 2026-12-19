@@ -13863,7 +13863,8 @@ year. The report carries opening amounts into account and general totals and
 marks parity partial because equivalence to the legacy account accumulators,
 their signs, and the printed layout remains unverified. The extended company
 name is supplied to Typst because a native company profile is not yet
-represented in the CSV data model.
+represented in the CSV data model. Shared-ledger rows labeled `MN/US` contribute
+the selected currency columns.
 
 ## Emit the CTMAYO07 ledger between months
 
@@ -13904,10 +13905,11 @@ Pass `STATES.csv` and select `principal` to use voucher descriptions. Set the
 print-date flag to `S` and supply `YYYY-MM-DD` to include a report date. For
 reference validation, optionally pass a cost-center path before
 `--references`, then provide the annex and document-type CSV paths.
-The workpaper includes movement rows and separate debit and credit totals. It
-does not emit an opening or net balance. The recovered query, opening rule,
-accumulator use, ordering, and printed layout remain unverified, so the report
-marks parity partial.
+The workpaper includes movement rows and separate debit and credit totals. Rows
+labeled `MN/US` contribute the selected currency columns. It does not emit an
+opening or net balance. The recovered query, opening rule, accumulator use,
+ordering, and printed layout remain unverified, so the report marks parity
+partial.
 
 ## Emit the CTMAYO06 summarized ledger
 
@@ -13926,9 +13928,9 @@ typst compile --root . --input data=../ctmayo06.csv \
 Use `standard` or `6.1` for the heading mode, and `1` or `2` for row spacing.
 The form defaults to class-separated sheets and standard headings. The native
 workpaper uses the shared validated ledger, reports per-account debit, credit,
-and net movement totals, and marks parity partial. The exact SQL accumulator,
-class mapping, standard and 6.1 headings, and printed layout remain
-unverified.
+and net movement totals, and includes selected currency columns from rows
+labeled `MN/US`. It marks parity partial. The exact SQL accumulator, class
+mapping, standard and 6.1 headings, and printed layout remain unverified.
 
 ## Emit the CTMAYO43 flat ledger between months
 
@@ -13958,8 +13960,9 @@ validation uses `--cost-centers CSV|-` and
 The recovered form exposes the currency, month range, glosa, order-account
 checkbox, and CTMAYO44 field selector. Its query, field identifiers, saved
 defaults, opening treatment, ordering, and printed layout are not established.
-The CSV/Typst workpaper therefore marks parity partial and emits only selected
-period movements without an opening row or totals.
+Rows labeled `MN/US` contribute the selected currency columns. The CSV/Typst
+workpaper marks parity partial and emits only selected period movements without
+an opening row or totals.
 
 ## Emit the CTMAYO01 bimonetary Libro Mayor
 
@@ -14047,9 +14050,10 @@ Use `principal`, `movimientos`, or `ambas`. The principal glosa comes from
 the voucher state file; the movement glosa comes from journal rows. Pass `-`
 for the states file when selecting movement glosas only. Use `N -` to omit
 the date, or `S YYYY-MM-DD` to print the supplied date. The ledger includes
-all selected journal rows and calculates a running balance in the selected
-currency. Exact columns, ordering, date defaults, and legacy parity remain
-unverified, so the report marks itself partial.
+all selected journal rows, including rows labeled `MN/US`, and calculates a
+running balance in the selected currency. Exact columns, ordering, date
+defaults, and legacy parity remain unverified, so the report marks itself
+partial.
 
 ## Maintain budgets with CTPRES30
 
