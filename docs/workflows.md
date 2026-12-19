@@ -10185,6 +10185,15 @@ and legacy layout are not reconstructed.
 
 ## Emit CTGYP10 annual line movements
 
+List the line selector values from annexes of type `L`:
+
+```sh
+contable ctgyp10 lineas ANEXOS.csv > ctgyp10-lineas.csv
+```
+
+The CSV contains `code,name` rows ordered by code. The recovered form fills its
+line selector from type-`L` annex codes and descriptions.
+
 ```sh
 contable ctgyp10 movimientos CTCOST.csv 202401 202412 MN L001 \
   > ctgyp10.csv
