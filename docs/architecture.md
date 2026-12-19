@@ -2309,8 +2309,10 @@ not recovered.
 [libro_mayor_bimoneda.rs](../src/contabilidad/libro_mayor_bimoneda.rs) emits
 the section 7.5.1 ledger across MN and US in one workpaper. It validates the
 native journal, applies the account range and selected principal or movement
-glosa, passes through the detail exchange rate when present, and falls back to
-the voucher state's exchange rate when the detail value is blank. The recovered
+glosa, reads `currency,amount` or `mn_amount,us_amount` columns, and passes
+through the detail exchange rate when present. The shared journal translator
+expands populated currency amounts into currency-specific balance-check rows.
+It falls back to the voucher state's rate when the detail value is blank. The
 detail handler reads `DTIPCAM` (`decompiled.vb:91107–91230`). Its Typst report
 marks legacy opening balances, signs, order, and remaining layout parity as
 partial.

@@ -3,8 +3,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     dir: PathBuf,
@@ -17,8 +20,9 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        let fixture_id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "contable-ctpres40-{}-{}",
+            "contable-ctpres40-{}-{}-{fixture_id}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)

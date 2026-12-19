@@ -13915,11 +13915,13 @@ period movements without an opening row or totals.
 
 Section 7.5.1 selects an inclusive account range and one of the two glosa
 sources. The report keeps MN and US movements and balances in separate columns.
-Each movement also records its source currency and the detail exchange rate
-from `DTIPCAM` when the journal export includes `exchange_rate`. If the detail
-rate is blank, the report uses the selected voucher's `exchange_rate` from the
-states CSV when supplied. Supply `-` for the states path when selecting
-`movimientos` glosa without voucher metadata.
+The journal accepts `currency,amount` or `mn_amount,us_amount` columns. A row
+with both amounts uses one workpaper row with `MN/US` in its currency field;
+single-currency rows retain their `MN` or `US` label. Each movement records the
+detail exchange rate from `DTIPCAM` when the journal export includes
+`exchange_rate`. If the detail rate is blank, the report uses the selected
+voucher's `exchange_rate` from the states CSV when supplied. Supply `-` for the
+states path when selecting `movimientos` glosa without voucher metadata.
 
 ```sh
 contable ctmayo01 journal.csv accounts.csv states.csv \
