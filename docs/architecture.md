@@ -2432,7 +2432,8 @@ legacy presentation parity remain unverified.
 name to this shared balance-analysis workpaper.
 [balance_general_doce_meses.rs](../src/contabilidad/balance_general_doce_meses.rs)
 uses `MesContable` for the selected month and journal period prefixes, then
-builds an annual opening balance and monthly CSV workpaper. Its Typst template
+builds an annual opening balance and monthly CSV workpaper from `currency,amount`
+or `mn_amount,us_amount` journal columns. Its Typst template
 [balance-general-doce-meses.typ](../reports/balance-general-doce-meses.typ)
 renders the workpaper and accepts the short or extended company name. The
 invocation and CSV behavior are in
