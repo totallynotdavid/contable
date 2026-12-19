@@ -251,6 +251,10 @@ fn exercise_result_row(
         "naturaleza" => "13",
         _ => return Err("result format must be funcion or naturaleza".into()),
     };
+    // The recovered SQL expression subtracts BUSDEBE from itself in US mode.
+    if currency == "US" {
+        return Ok(None);
+    }
     let current_totals = collect_exercise_result_totals(balance_data, month, currency)?;
     let current = ganancias_perdidas_rubros::calcular_resultado_ejercicio(
         account_data,
