@@ -3333,8 +3333,9 @@ Choose `MN` or `US`, an inclusive subjournal range, account digits `2`, `3`,
 or `12`, `standard` or `5.1` headings, and `S` or `N` for separate subjournal
 pages. The native report filters the selected month using journal `date`, keeps
 debit and credit totals separate, and omits rows marked `_deleted=true`. The
-legacy checkbox is screen-only; Typst interprets it as page breaks. The legacy
-date field, SQL query and collation, accumulator rules, heading fields, and
+report accepts `currency,amount` and `mn_amount,us_amount` journal schemas.
+The legacy checkbox is screen-only; Typst interprets it as page breaks. The
+legacy date field, SQL query and collation, accumulator rules, heading fields, and
 printed layout remain unverified; the output marks parity partial.
 
 Emit the Format 3.17 inventory and balance trial balance:

@@ -57,10 +57,29 @@ impl JournalAmounts {
         currency: &str,
         row_number: usize,
     ) -> Result<Option<i128>, Box<dyn Error>> {
+        self.amount_for_currency_with_trimmed_code(row, currency, row_number, false)
+    }
+
+    pub(crate) fn amount_for_currency_if_present_trimmed(
+        &self,
+        row: &csv::StringRecord,
+        currency: &str,
+        row_number: usize,
+    ) -> Result<Option<i128>, Box<dyn Error>> {
+        self.amount_for_currency_with_trimmed_code(row, currency, row_number, true)
+    }
+
+    fn amount_for_currency_with_trimmed_code(
+        &self,
+        row: &csv::StringRecord,
+        currency: &str,
+        row_number: usize,
+        trim_code: bool,
+    ) -> Result<Option<i128>, Box<dyn Error>> {
         if !matches!(currency, "MN" | "US") {
             return Err("currency must be MN or US".into());
         }
-        let Some((value, field)) = self.source_amount(row, currency) else {
+        let Some((value, field)) = self.source_amount(row, currency, trim_code) else {
             if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
                 && self.currency.is_none()
                 && row[mn].is_empty()
@@ -82,13 +101,22 @@ impl JournalAmounts {
     }
 
     pub(crate) fn has_amount_for_currency(&self, row: &csv::StringRecord, currency: &str) -> bool {
-        self.source_amount(row, currency).is_some()
+        self.source_amount(row, currency, false).is_some()
+    }
+
+    pub(crate) fn has_amount_for_currency_trimmed(
+        &self,
+        row: &csv::StringRecord,
+        currency: &str,
+    ) -> bool {
+        self.source_amount(row, currency, true).is_some()
     }
 
     fn source_amount<'a>(
         &self,
         row: &'a csv::StringRecord,
         currency: &str,
+        trim_code: bool,
     ) -> Option<(&'a str, &'static str)> {
         if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
             && (!row[mn].is_empty() || !row[us].is_empty())
@@ -103,7 +131,13 @@ impl JournalAmounts {
         let (Some(source_currency), Some(amount)) = (self.currency, self.amount) else {
             return None;
         };
-        (&row[source_currency] == currency).then_some((&row[amount], "amount"))
+        let source_currency = &row[source_currency];
+        let matches = if trim_code {
+            source_currency.trim() == currency
+        } else {
+            source_currency == currency
+        };
+        matches.then_some((&row[amount], "amount"))
     }
 
     pub(crate) fn for_currency_trimmed(
