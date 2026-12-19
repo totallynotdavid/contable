@@ -492,11 +492,13 @@ typst compile --root / --input data=/path/to/annual-net-account.csv \
   reports/ctbala10.typ annual-net-account.pdf
 ```
 
-The report keeps journal amounts through each selected month, groups by the
-selected account prefix, and emits the month-end net balance. The CSV preserves
-cents; `S` or `N` controls only displayed decimals. Vertical percentages use
-the net total for the month; horizontal percentages use each account's total
-over the selected months. The recovered form also exposes spacing and a title.
+The report reads the selected MN or US amount from either `currency,amount` or
+`mn_amount,us_amount`. It keeps journal amounts through each selected month,
+groups by the selected account prefix, and emits the month-end net balance. The
+CSV preserves cents. `S` or `N` controls only displayed decimals. Vertical
+percentages use the net total for the month; horizontal percentages use each
+account's total over the selected months. The recovered form also exposes
+spacing and a title.
 Opening balances, status filters, the legacy grouping and percentage formulas,
 and printed layout still need comparison with populated CONCAR output.
 
@@ -513,13 +515,14 @@ typst compile --root / --input data=inventory-balances.csv \
 
 The month uses `YYYY-MM` because each CSV company is selected directly. Choose
 `MN` or `US`, the number of annexes to detail (0–99), whether to include
-documents and opening amounts, and the company-name options. Use `-` for a
-missing cost-center, annex, or document-type catalog. The command requires a
-consolidated month and rejects periods after 2010, matching the manual's stated
-validity range (manual §7.15.14, pp.376–377). The opening option includes
-prior-year entries and subjournals 00 and 92; annexes are ranked by absolute
-net balance. These rules, currency treatment, and the printed layout remain
-unverified against a populated legacy report.
+documents and opening amounts, and the company-name options. The journal may use
+`currency,amount` or `mn_amount,us_amount`; the command selects the requested
+currency. Use `-` for a missing cost-center, annex, or document-type catalog.
+The command requires a consolidated month and rejects periods after 2010,
+matching the manual's stated validity range (manual §7.15.14, pp.376–377). The
+opening option includes prior-year entries and subjournals 00 and 92; annexes
+are ranked by absolute net balance. These rules, currency treatment, and the
+printed layout remain unverified against a populated legacy report.
 
 Print the annual month-by-account movement report with CTCUEN04:
 

@@ -1,7 +1,11 @@
 use crate::{
-    contabilidad::importes::{cents, money},
     contabilidad::{
-        anexos, comprobantes, consolidacion, lado_asiento::LadoAsiento, periodos, plan_de_cuentas,
+        anexos,
+        comprobantes::{self, JournalAmounts},
+        consolidacion,
+        importes::money,
+        lado_asiento::LadoAsiento,
+        periodos, plan_de_cuentas,
     },
     vouchers::{column, journal_row_is_deleted},
 };
@@ -242,10 +246,9 @@ fn collect_balances(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let annex_type = headers.iter().position(|header| header == "annex_type");
     let annex = headers.iter().position(|header| header == "annex");
     let document_type = headers.iter().position(|header| header == "document_type");
@@ -272,7 +275,9 @@ fn collect_balances(
             return Err(format!("journal row {} has an invalid date", index + 2).into());
         }
         let row_month = &row_date[..7];
-        if row_month > selection.month || row[currency] != *selection.currency {
+        if row_month > selection.month
+            || !amounts.has_amount_for_currency_trimmed(&row, selection.currency)
+        {
             continue;
         }
         let opening_subjournal = matches!(row[subjournal].as_ref(), "00" | "92");
@@ -300,8 +305,9 @@ fn collect_balances(
             )
             .into());
         }
-        let amount =
-            cents(&row[amount]).map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let amount = amounts
+            .amount_for_currency_if_present_trimmed(&row, selection.currency, index + 2)?
+            .ok_or_else(|| format!("journal row {} has no selected currency amount", index + 2))?;
         if amount <= 0 {
             return Err(format!("journal row {} amount must be positive", index + 2).into());
         }
