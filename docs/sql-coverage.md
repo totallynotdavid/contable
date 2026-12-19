@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 118 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 98 are indexed and 304 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 120 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 100 are indexed and 302 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -385,6 +385,12 @@ legacy command name. It shares the `libro-mayor-bimoneda` CSV and Typst route,
 which keeps MN and US amounts separate. Opening balances, signs, printed
 columns, and populated SQL comparison remain unverified.
 
+The SQL menu title maps CTMAYO02 to section 7.5.2's Libro Mayor. The native
+`ctmayo02` report selects one currency, account range, and glosa, and uses the
+selected year's subjournal `00` rows for account openings. Rows labeled `MN/US`
+contribute selected-currency amounts. SQL selection, opening accumulation,
+signs, and printed layout remain unverified.
+
 The SQL menu title maps CTMAYO04 to the §7.5.6 account-digit ledger. The
 `ctmayo04` route accepts an inclusive month range and selected currency,
 reconstructs opening and monthly debit/credit balances, and reads selected
@@ -396,6 +402,12 @@ The `ctmayo03` workpaper groups December movements by account and annex,
 retains journal document fields, and fills separate MN/US amount columns from
 either journal schema. SQL selection, opening balances, posting-state behavior,
 signs, and printed layout remain unverified.
+
+The SQL menu title maps CTMAYO05 to section 7.5.5's large-format ledger. The
+native `ctmayo05` report selects a currency, account range, glosa mode, and
+optional print date; rows labeled `MN/US` contribute the selected currency
+columns. Exact SQL columns, ordering, date defaults, and printed layout remain
+unverified.
 
 The SQL menu's `CTMAYO07` form selects a currency, account endpoints, month
 endpoints, glosa, and an optional print date. Its CLI filters the shared ledger
