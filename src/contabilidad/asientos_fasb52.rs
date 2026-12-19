@@ -20,7 +20,7 @@ use std::{
 
 const PARAMETER_HEADERS: [&str; 4] = ["key", "value", "rate_type", "description"];
 pub const CONFIGURATION_USAGE: &str = "contable asientos-fasb52 crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY";
-const CANDIDATE_HEADERS: [&str; 24] = [
+pub(crate) const CANDIDATE_HEADERS: [&str; 24] = [
     "subjournal",
     "account",
     "account_name",

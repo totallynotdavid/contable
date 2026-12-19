@@ -1233,7 +1233,7 @@ fn review_csv(records: &[PLERecord]) -> Result<Vec<u8>, Box<dyn Error>> {
     Ok(writer.into_inner()?)
 }
 
-fn write_output_pair(
+pub(crate) fn write_output_pair(
     text_path: &Path,
     text: &[u8],
     review_path: &Path,

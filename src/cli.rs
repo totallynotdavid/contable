@@ -19,6 +19,7 @@ mod ctmovi61;
 mod ctmovi62;
 mod ctmovi_postings;
 mod ganancias_perdidas;
+mod ple_additional;
 mod tipo_cambio;
 
 use crate::{acerca, contabilidad, export, movements, raw, sunat_consulta_cpe, vouchers};
@@ -2246,39 +2247,6 @@ fn emitir_ctple12(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
-fn emitir_ctple531(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    match args[2].to_string_lossy().as_ref() {
-        "crear" if args.len() == 3 => contabilidad::ctple531::crear(io::stdout().lock()),
-        "listar" if matches!(args.len(), 4 | 5) => {
-            let report_month = args.get(4).map(|value| value.to_string_lossy());
-            contabilidad::ctple531::listar(
-                Path::new(&args[3]),
-                report_month.as_deref(),
-                io::stdout().lock(),
-            )
-        }
-        "agregar" if args.len() == 11 => contabilidad::ctple531::agregar(
-            Path::new(&args[3]),
-            Path::new(&args[4]),
-            Path::new(&args[5]),
-            &args[6].to_string_lossy(),
-            &args[7].to_string_lossy(),
-            &args[8].to_string_lossy(),
-            &args[9].to_string_lossy(),
-            &args[10].to_string_lossy(),
-            io::stdout().lock(),
-        ),
-        "eliminar" if args.len() == 7 => contabilidad::ctple531::eliminar(
-            Path::new(&args[3]),
-            &args[4].to_string_lossy(),
-            &args[5].to_string_lossy(),
-            &args[6].to_string_lossy(),
-            io::stdout().lock(),
-        ),
-        _ => Err("usage: contable ctple531 crear|listar|agregar|eliminar ...".into()),
-    }
-}
-
 fn emitir_ctcpl510(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy();
     match args[2].to_string_lossy().as_ref() {
@@ -2673,10 +2641,19 @@ fn emitir_registro_ventas(
 }
 
 fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_141(args, "ctcpl514")
+}
+
+fn emitir_ctple514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_141(args, "ctple514")
+}
+
+fn emitir_ctplec11(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    const COMMAND: &str = "ctplec11";
     if !matches!(args.len(), 8 | 9) {
-        return Err("usage: contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]".into());
+        return Err(format!("usage: contable {COMMAND} SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]").into());
     }
-    contabilidad::ctcpl514::emitir_con_regimen(
+    contabilidad::ctplec11::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -2688,13 +2665,43 @@ fn emitir_ctcpl514(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctple515(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_142(args, "ctple515")
+}
+
 fn emitir_ctcpl514_simplificado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_ple_142(args, "ctcpl514-simplificado")
+}
+
+fn emitir_ple_141(
+    args: &[std::ffi::OsString],
+    command: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(args.len(), 8 | 9) {
-        return Err("usage: contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]".into());
+        return Err(format!("usage: contable {command} SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]").into());
     }
-    contabilidad::ctcpl514::emitir_simplificado_con_regimen(
+    contabilidad::ctple514::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &args[5].to_string_lossy(),
+        &args[6].to_string_lossy(),
+        Path::new(&args[7]),
+        parse_ctcpl514_regimen(args)?,
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ple_142(
+    args: &[std::ffi::OsString],
+    command: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 8 | 9) {
+        return Err(format!("usage: contable {command} SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]").into());
+    }
+    contabilidad::ctple515::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -2744,6 +2751,78 @@ fn emitir_ctcpl533(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         );
     }
     contabilidad::ctcpl533::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        Path::new(&args[9]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctlib581(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    const USAGE: &str = "usage: contable ctlib581 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]";
+    if args.len() != 10 && args.len() != 14 {
+        return Err(USAGE.into());
+    }
+    if args.len() == 14 {
+        if args[10] != "--journal" || args[12] != "--accounts" {
+            return Err(USAGE.into());
+        }
+        return contabilidad::ctlib581::emitir_con_cuentas(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[11]),
+            Path::new(&args[13]),
+            io::stdout().lock(),
+        );
+    }
+    contabilidad::ctlib581::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        Path::new(&args[9]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctplec33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    const USAGE: &str = "usage: contable ctplec33 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]";
+    if args.len() != 10 && args.len() != 14 {
+        return Err(USAGE.into());
+    }
+    if args.len() == 14 {
+        if args[10] != "--journal" || args[12] != "--accounts" {
+            return Err(USAGE.into());
+        }
+        return contabilidad::ctplec33::emitir_con_cuentas(
+            Path::new(&args[2]),
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            Path::new(&args[11]),
+            Path::new(&args[13]),
+            io::stdout().lock(),
+        );
+    }
+    contabilidad::ctplec33::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -2944,6 +3023,25 @@ fn emitir_ctcpl534(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctlib582(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 11 {
+        return Err("usage: contable ctlib582 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US GENERAL|RER RUC OUTPUT_DIR".into());
+    }
+    contabilidad::ctlib582::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        &args[6].to_string_lossy(),
+        &args[7].to_string_lossy(),
+        "8.3",
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        Path::new(&args[10]),
+        io::stdout().lock(),
+    )
+}
+
 fn ejecutar_ctdetr01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 8 || args[2] != "migrar" {
         return Err("usage: contable ctdetr01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR".into());
@@ -3071,8 +3169,146 @@ fn emitir_ctple51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     )
 }
 
+fn emitir_ctplec51(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctplec51::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple551(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple551::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple553(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple553::emitir(
+        Path::new(&args[7]),
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        Path::new(&args[13]),
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctple52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctple52::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple552(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple552::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple561(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple561::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctple562(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctple562::emitir(
+        Path::new(&args[7]),
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        &args[12].to_string_lossy(),
+        Path::new(&args[13]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctplec61(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctplec61::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        &args[7].to_string_lossy(),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &args[11].to_string_lossy(),
+        Path::new(&args[12]),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctplec52(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    contabilidad::ctplec52::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
         Path::new(&args[4]),
@@ -7233,12 +7469,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             contabilidad::asientos_fasb52::CONFIGURATION_USAGE,
         )
     } else if (args.len() == 10 || args.len() == 13)
-        && args[1] == "asientos-fasb52"
+        && matches!(args[1].to_str(), Some("asientos-fasb52" | "ctfasb01"))
         && args[2] == "calcular"
         && (args.len() != 13 || args[10] == "--references")
     {
         let references = (args.len() == 13).then_some(10);
-        contabilidad::asientos_fasb52::calcular(
+        contabilidad::ctfasb01::calcular(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7251,12 +7487,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if (args.len() == 13 || args.len() == 16)
-        && args[1] == "asientos-fasb52"
+        && matches!(args[1].to_str(), Some("asientos-fasb52" | "ctfasb04"))
         && args[2] == "generar-registrar"
         && (args.len() != 16 || args[13] == "--references")
     {
         let references = (args.len() == 16).then_some(13);
-        contabilidad::asientos_fasb52::generar_y_registrar(
+        contabilidad::ctfasb04::generar_y_registrar(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -7272,12 +7508,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if (args.len() == 12 || args.len() == 15)
-        && args[1] == "asientos-fasb52"
+        && matches!(args[1].to_str(), Some("asientos-fasb52" | "ctfasb04"))
         && args[2] == "generar-asiento"
         && (args.len() != 15 || args[12] == "--references")
     {
         let references = (args.len() == 15).then_some(12);
-        contabilidad::asientos_fasb52::generar_asiento(
+        contabilidad::ctfasb04::generar_asiento(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -8892,11 +9128,27 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     } else if args.len() == 15 && args[1] == "ctcpl557" {
         emitir_ctcpl557(&args)
     } else if args.len() >= 3 && args[1] == "ctple531" {
-        emitir_ctple531(&args)
+        ple_additional::emitir_ctple531(&args)
+    } else if args.len() >= 3 && args[1] == "ctplm531" {
+        ple_additional::emitir_ctplm531(&args)
+    } else if args.len() >= 3 && args[1] == "ctplea11" {
+        ple_additional::emitir_ctplea11(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl510" {
         emitir_ctcpl510(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec01" {
+        ple_additional::emitir_ctplec01(&args)
+    } else if args.len() >= 3 && args[1] == "ctple501" {
+        ple_additional::emitir_ctple501(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl530" {
         emitir_ctcpl530(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec03" {
+        ple_additional::emitir_ctplec03(&args)
+    } else if args.len() >= 3 && args[1] == "ctple503" {
+        ple_additional::emitir_ctple503(&args)
+    } else if args.len() >= 3 && args[1] == "ctlib581" {
+        emitir_ctlib581(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec33" {
+        emitir_ctplec33(&args)
     } else if args.len() >= 3 && args[1] == "ctregv12" {
         ejecutar_ctregv12(&args)
     } else if args.len() >= 3 && args[1] == "ctregv14" {
@@ -8925,6 +9177,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ventas_por_cliente(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
         emitir_ctcpl514(&args)
+    } else if args.len() >= 3 && args[1] == "ctple514" {
+        emitir_ctple514(&args)
+    } else if args.len() >= 3 && args[1] == "ctplec11" {
+        emitir_ctplec11(&args)
+    } else if args.len() >= 3 && args[1] == "ctple515" {
+        emitir_ctple515(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514-simplificado" {
         emitir_ctcpl514_simplificado(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl533" {
@@ -8939,14 +9197,32 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ejecutar_ctrgnd02(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl534" {
         emitir_ctcpl534(&args)
+    } else if args.len() >= 3 && args[1] == "ctlib582" {
+        emitir_ctlib582(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl535" {
         emitir_ctcpl535(&args)
     } else if args.len() >= 3 && args[1] == "ctplec22" {
         emitir_ctplec22(&args)
     } else if args.len() == 13 && args[1] == "ctple51" {
         emitir_ctple51(&args)
+    } else if args.len() == 13 && args[1] == "ctplec51" {
+        emitir_ctplec51(&args)
+    } else if args.len() == 13 && args[1] == "ctple551" {
+        emitir_ctple551(&args)
+    } else if args.len() == 14 && args[1] == "ctple553" {
+        emitir_ctple553(&args)
     } else if args.len() == 13 && args[1] == "ctple52" {
         emitir_ctple52(&args)
+    } else if args.len() == 13 && args[1] == "ctplec52" {
+        emitir_ctplec52(&args)
+    } else if args.len() == 13 && args[1] == "ctple552" {
+        emitir_ctple552(&args)
+    } else if args.len() == 13 && args[1] == "ctple561" {
+        emitir_ctple561(&args)
+    } else if args.len() == 14 && args[1] == "ctple562" {
+        emitir_ctple562(&args)
+    } else if args.len() == 13 && args[1] == "ctplec61" {
+        emitir_ctplec61(&args)
     } else if args.len() == 13 && args[1] == "ctple61" {
         emitir_ctple61(&args)
     } else if args.len() == 8 && args[1] == "ctdiar01" {
@@ -9574,6 +9850,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         contabilidad::ctmedi01::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctcuen05") {
         contabilidad::ctcuen05::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctfasb02") {
+        contabilidad::ctfasb02::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctfasb03") {
+        contabilidad::ctfasb03::run(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctfasb05") {
+        contabilidad::ctfasb05::run(&args)
     } else if args.get(1).is_some_and(|value| value == "ctregu10") {
         contabilidad::ctregu10::run(&args)
     } else if args.get(1).is_some_and(|value| value == "cttri01") {
@@ -9870,6 +10152,15 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable asientos-fasb52 aplicar-equivalencias PARAMETERS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | crear | importar CTG.csv | listar PARAMETERS.csv | consultar PARAMETERS.csv KEY | agregar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | modificar PARAMETERS.csv KEY VALUE RATE_TYPE DESCRIPTION | eliminar PARAMETERS.csv KEY | calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES] | generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES] | generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM JOURNAL_OUT STATES_OUT [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!(
+            "       contable ctfasb01 calcular PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS YYYY-MM [--references ANNEXES DOCUMENT_TYPES]"
+        );
+        eprintln!("       {}", contabilidad::ctfasb02::USAGE);
+        eprintln!("       {}", contabilidad::ctfasb03::USAGE);
+        eprintln!("       {}", contabilidad::ctfasb05::USAGE);
+        eprintln!(
+            "       contable ctfasb04 generar-asiento PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM OUTPUT_DIR [--references ANNEXES DOCUMENT_TYPES] | generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES PARAMETERS SUBJOURNALS YYYY-MM JOURNAL_OUT STATES_OUT [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {}", contabilidad::ctcuen05::USAGE);
         eprintln!("       {CTFACT_USAGE}");
@@ -10250,13 +10541,13 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
-        eprintln!("       contable ctple531 crear > OMISSIONS.csv");
-        eprintln!("       contable ctple531 listar OMISSIONS.csv [REPORT_MONTH]");
+        eprintln!("       contable ctple531|ctplm531|ctplea11 crear > OMISSIONS.csv");
+        eprintln!("       contable ctple531|ctplm531|ctplea11 listar OMISSIONS.csv [REPORT_MONTH]");
         eprintln!(
-            "       contable ctple531 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
+            "       contable ctple531|ctplm531|ctplea11 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
         );
         eprintln!(
-            "       contable ctple531 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
+            "       contable ctple531|ctplm531|ctplea11 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
         );
         eprintln!("       contable ctcpl510 crear > SALES_ADDITIONALS.csv");
         eprintln!("       contable ctcpl510 listar SALES_ADDITIONALS.csv [DECLARATION_PERIOD]");
@@ -10265,6 +10556,17 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctcpl510 consultar|eliminar SALES_ADDITIONALS.csv DECLARATION_PERIOD VOUCHER_SUBJOURNAL VOUCHER SEQUENCE_TYPE SEQUENCE"
         );
         eprintln!("       contable ctcpl510 agregar|modificar SALES_ADDITIONALS.csv ENTRY.csv");
+        eprintln!("       contable ctplec01|ctple501 crear > SALES_ADDITIONALS.csv");
+        eprintln!(
+            "       contable ctplec01|ctple501 listar SALES_ADDITIONALS.csv [DECLARATION_PERIOD]"
+        );
+        eprintln!("       contable ctplec01|ctple501 buscar SALES_ADDITIONALS.csv QUERY");
+        eprintln!(
+            "       contable ctplec01|ctple501 consultar|eliminar SALES_ADDITIONALS.csv DECLARATION_PERIOD VOUCHER_SUBJOURNAL VOUCHER SEQUENCE_TYPE SEQUENCE"
+        );
+        eprintln!(
+            "       contable ctplec01|ctple501 agregar|modificar SALES_ADDITIONALS.csv ENTRY.csv"
+        );
         eprintln!("       contable ctcpl530 crear > PURCHASE_ADDITIONALS.csv");
         eprintln!("       contable ctcpl530 listar PURCHASE_ADDITIONALS.csv [RECTIFIED_PERIOD]");
         eprintln!("       contable ctcpl530 buscar PURCHASE_ADDITIONALS.csv QUERY");
@@ -10272,6 +10574,17 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctcpl530 consultar|eliminar PURCHASE_ADDITIONALS.csv RECTIFIED_PERIOD ORIGINAL_SUBJOURNAL ORIGINAL_VOUCHER SEQUENCE_TYPE SEQUENCE"
         );
         eprintln!("       contable ctcpl530 agregar|modificar PURCHASE_ADDITIONALS.csv ENTRY.csv");
+        eprintln!("       contable ctplec03|ctple503 crear > PURCHASE_ADDITIONALS.csv");
+        eprintln!(
+            "       contable ctplec03|ctple503 listar PURCHASE_ADDITIONALS.csv [RECTIFIED_PERIOD]"
+        );
+        eprintln!("       contable ctplec03|ctple503 buscar PURCHASE_ADDITIONALS.csv QUERY");
+        eprintln!(
+            "       contable ctplec03|ctple503 consultar|eliminar PURCHASE_ADDITIONALS.csv RECTIFIED_PERIOD ORIGINAL_SUBJOURNAL ORIGINAL_VOUCHER SEQUENCE_TYPE SEQUENCE"
+        );
+        eprintln!(
+            "       contable ctplec03|ctple503 agregar|modificar PURCHASE_ADDITIONALS.csv ENTRY.csv"
+        );
         eprintln!("       contable ctregv12 crear > SALES_REGISTER.csv");
         eprintln!("       contable ctregv12 listar SALES_REGISTER.csv");
         eprintln!("       contable ctregv12 buscar SALES_REGISTER.csv QUERY");
@@ -10331,10 +10644,25 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctcpl514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
+            "       contable ctple514 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
+        );
+        eprintln!(
+            "       contable ctplec11 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
+        );
+        eprintln!(
+            "       contable ctple515 SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
+        );
+        eprintln!(
             "       contable ctcpl514-simplificado SALES_REGISTER.csv VOUCHER_MAP.csv SALES_ADDITIONS.csv YYYY-MM RUC OUTPUT_DIR [GENERAL|RER]"
         );
         eprintln!(
             "       contable ctcpl533 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]"
+        );
+        eprintln!(
+            "       contable ctlib581 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]"
+        );
+        eprintln!(
+            "       contable ctplec33 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US RUC OUTPUT_DIR [--journal JOURNAL.csv --accounts ACCOUNTS.csv]"
         );
         eprintln!(
             "       contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM [CTLIBC82.csv]"
@@ -10353,6 +10681,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTRGND02_USAGE}");
         eprintln!(
             "       contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctlib582 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US GENERAL|RER RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctcpl535 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv YYYY-MM MN|US ORDER(1-6)"
@@ -10374,7 +10705,31 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctple51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
         );
         eprintln!(
+            "       contable ctplec51 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple551 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple553 BANK_ACCOUNTS JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
             "       contable ctple52 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctplec52 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple552 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP YYYY-MM MN|US PLAN_CODE principal|movimientos RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple561 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP MN|US PLAN_CODE principal|movimientos S|N RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctple562 BANK_ACCOUNTS JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP MN|US PLAN_CODE principal|movimientos S|N RUC OUTPUT_DIR"
+        );
+        eprintln!(
+            "       contable ctplec61 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP MN|US PLAN_CODE principal|movimientos S|N RUC OUTPUT_DIR"
         );
         eprintln!(
             "       contable ctple61 JOURNAL ACCOUNTS PERIODS STATES VOUCHER_MAP MN|US PLAN_CODE principal|movimientos S|N RUC OUTPUT_DIR"

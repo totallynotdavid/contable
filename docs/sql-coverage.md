@@ -413,3 +413,62 @@ CTPLAN and CTTABL joins, inclusive center and voucher-date ranges, Table 13/23
 rubric choice, two grouping orders, and signed subtotals. The SQL query's exact
 server behavior, populated-result comparison, and original PRN/Excel layout
 remain unverified; see `sql-coverage.csv` for the feature record.
+
+The SQL menu names the PLE 5.2 sales-register exports `CTPLE514` and
+`CTPLE515`. The `ctple514` and `ctple515` routes use the existing CSV and Typst
+workflows for PLE 14.1 and simplified PLE 14.2. SQL data loading and persistence
+remain unverified; supported fields and export limits are documented in the
+[sales-book workflow](workflows.md#generate-ple-141-and-142-sales-files).
+`CTPLEC11` uses `ctplec11` for the 34-field PLE 4.0 14.1 format documented in
+SUNAT Resolution 361-2015, Annex 1. It merges ICBPER and other taxes in field
+23; SQL loading, selection, and populated-result parity remain unverified.
+
+The SQL menu entry `CTPLE551` routes to the official PLE 5.1 Diario exporter
+through `ctple551`. It shares the `ctple51` CSV inputs and output checks. SQL
+menu selection, persistence, and populated SQL comparison remain unverified.
+`CTPLEC51` uses `ctplec51` for the PLE 4.0 schema and rejects voucher maps with
+`structured_cuo`. `CTPLE552` similarly routes PLE 5.2 Diario Simplificado
+through `ctple552` and the `ctple52` exporter. `CTPLEC52` uses `ctplec52` for
+PLE 4.0 and rejects `structured_cuo`.
+`CTPLE561` and `CTPLEC61` expose the PLE 5.0 and 4.0 Libro Mayor export through
+the existing `ctple61` writer.
+`CTPLE553` and `CTPLE562` expose cash-and-bank variants for PLE 5.1 and 6.1.
+They select rows whose ledger account appears in the bank-account CSV. That
+selection is an interim interpretation of the menu titles; the legacy rule
+and populated SQL comparison remain unverified.
+
+`CTPLE531` and `CTPLM531` are the recovered SQL menu names for Diario/Mayor
+omission records. Both now expose the existing partial CSV register through
+`ctple531` and `ctplm531`. The menu label is shared; SQL persistence and legacy
+selection behavior remain unverified.
+`CTPLEA11` exposes the common omission fields through `ctplea11` in a separate
+CSV file. Its book-specific fields, selection, and SQL persistence are not
+recovered.
+
+The SQL menu's `CTPLEC01` and `CTPLE501` sales-addition maintenance entries
+route through `ctplec01` and `ctple501` to the canonical CSV store shared with
+`ctcpl510`. `CTPLEC03` and `CTPLE503` similarly route purchase corrections
+through `ctplec03` and `ctple503` to `ctcpl530`. These paths cover the native
+CSV maintenance operations; version-specific SQL field rules, persistence,
+and populated comparisons remain unverified.
+
+`CTLIB581` maps the SQL menu's 8.1 PLE 5.2 purchase export to `ctlib581`, which
+shares the partial 42-field generator in `ctcpl533`. CSV archive loading,
+legacy selection details, SQL persistence, and populated comparisons remain
+unverified.
+
+`CTPLEC33` routes the SQL menu's 8.1 PLE 4.0 export through `ctplec33`. It
+emits the 41-field structure from SUNAT Resolution 361-2015, Annex 2, section
+8.1; field 22 combines ICBPER and other taxes, and field 40 carries the payment
+method indicator. SQL loading, selection details, and populated-result parity
+remain unverified; see `sql-coverage.csv`.
+
+`CTLIB582` maps the SQL menu's simplified PLE 8.3 purchase export to `ctlib582`
+and the existing partial CTCPL534 writer. The route fixes the format to 8.3
+and requires an explicit tax regime; the legacy regime default, SQL selection,
+persistence, and populated comparison remain unverified.
+
+The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
+to automatic voucher generation. Their routes use the existing CSV candidate,
+draft, and registration workflows. SQL persistence and legacy calculation and
+posting parity remain unverified.

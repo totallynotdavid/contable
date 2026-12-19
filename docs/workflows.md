@@ -3423,6 +3423,19 @@ explicit period when the operator changes the default. Adding a record checks
 that the correcting voucher exists in the selected report month. This CSV is a
 partial register for the later PLE workflow; it does not generate an electronic
 book. Deletion by voucher key is a Contable maintenance operation.
+The recovered menu exposes this same register as `CTPLE531` and `CTPLM531`;
+`ctplm531` uses the same CSV contract as `ctple531`.
+The Caja y Bancos omission menu entry is `CTPLEA11`. Use a separate CSV file
+with `ctplea11` until its distinct legacy fields are recovered:
+
+```sh
+contable ctplea11 crear > cash-bank-omissions.csv
+contable ctplea11 agregar cash-bank-omissions.csv journal.csv subjournals.csv \
+  2025-03 03 000145 2025-02-18 - > cash-bank-omissions-next.csv
+```
+
+This route uses the common partial omission fields above. It does not claim
+parity with CTPLEA11's SQL storage or book-specific selection rules.
 
 Maintain the additional 14.1 sales records used for PLE omissions and
 corrections with CTCPL510:
@@ -3451,6 +3464,11 @@ eight digits with identity type `1` or eleven digits with type `6`. Older
 The native register marks each row partial and keeps the legacy fields in CSV
 for PLE 14.1 generation. Legacy field mapping and validation parity remain
 open.
+
+The recovered SQL menu also names this maintenance flow `CTPLEC01` (PLE 4.0)
+and `CTPLE501` (PLE 5.2). The `ctplec01` and `ctple501` commands expose the
+same canonical CSV operations under those module names. Version-specific SQL
+storage and exact legacy field parity remain unverified.
 
 Maintain purchase corrections for the PLE 8.1 register with CTCPL530:
 
@@ -3482,6 +3500,11 @@ selection are recovered. `modificar` takes an entry with the existing key;
 sequence type, and sequence as `consultar`. The CSV is marked partial. CTCPL533
 consumes state-9 rows for the supported portion of PLE 8.1.
 
+The SQL menu names this maintenance flow `CTPLEC03` (PLE 4.0) and `CTPLE503`
+(PLE 5.2). The `ctplec03` and `ctple503` commands expose the same canonical
+CSV operations under those module names. SQL persistence and version-specific
+field parity remain unverified.
+
 Generate a partial PLE 8.1 purchase register with CTCPL533:
 
 ```sh
@@ -3495,6 +3518,28 @@ typst compile --root . --input data=./ple/LE20123456789202502000801000001111-rev
   --input month=2025-02 --input ruc=20123456789 \
   reports/ctcpl533.typ purchase-ple-review.pdf
 ```
+
+The SQL menu's `CTLIB581` 8.1 PLE 5.2 export uses the same supported generator
+under `ctlib581`, with the same CSV inputs and options. SQL loading and legacy
+selection details remain unverified.
+
+Generate the PLE 4.0 purchase register exposed by SQL menu module CTPLEC33:
+
+```sh
+contable ctplec33 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN 20123456789 ./ple-40
+typst compile --root . --input data=./ple-40/LE20123456789202502000801000001111-review.csv \
+  --input month=2025-02 --input ruc=20123456789 \
+  reports/ctplec33.typ purchase-ple-40-review.pdf
+```
+
+CTPLEC33 uses the 41-field 8.1 structure in [SUNAT Resolution 361-2015,
+Annex 2](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
+It combines the current archive's ICBPER and other-tax amounts in field 22 and
+keeps the payment-method indicator in field 40. Use a separate output
+directory from the PLE 5.2 export because both versions use the same official
+filename pattern. SQL loading, selection details, and printed legacy parity
+remain unverified.
 
 The command reads the CTREGC22 monthly archive, CTCPL530 state-9 additions, and
 the shared PLE voucher map. It emits a 42-field PLE 8.1 text file and a CSV
@@ -3588,6 +3633,19 @@ with earlier combined-tax archives for PLE 8.1. PLE 8.3 rejects older selected
 rows only when their combined tax amount is nonzero, because the split cannot
 be recovered from that value. The 8.3 field layout is based on [SUNAT RS
 108-2020, Anexo IV, Format 8.3](https://www.sunat.gob.pe/legislacion/superin/2020/anexos-108-2020.pdf).
+
+The recovered SQL menu names the simplified PLE 8.3 export `CTLIB582`. Its
+`ctlib582` route fixes the format to 8.3 and accepts an explicit `GENERAL` or
+`RER` regime because the legacy default is not recovered:
+
+```sh
+contable ctlib582 purchases-2025-02.csv purchase-additions.csv \
+  voucher-map.csv purchase-ple-metadata.csv 2025-02 MN GENERAL \
+  20123456789 ./ple
+```
+
+It uses the same partial inputs, restrictions, and 8.3 CSV/Typst review as
+CTCPL534. The SQL selection path and regime default remain unverified.
 
 Review the purchase register with its additional PLE documents using CTCPL535:
 
@@ -4101,6 +4159,28 @@ The field layout follows [SUNAT RS 108-2020, PLE 14.2]
 legacy mapping and output parity remain unverified. The Typst report shows the
 supported reference fields, labels this slice partial, and does not alter the
 official PLE file.
+
+The SQL menu names these exports `CTPLE514` and `CTPLE515`. Use `ctple514` for
+PLE 14.1 or `ctple515` for simplified PLE 14.2. Both commands accept the same
+CSV inputs and options as `ctcpl514`.
+
+The SQL menu also exposes the 14.1 PLE 4.0 schema as `CTPLEC11`:
+
+```sh
+contable ctplec11 sales-register.csv ple-vouchers.csv sales-additions.csv \
+  2025-03 20123456789 ./ple-40
+typst compile --root / --input data=./ple-40/LE2012345678920250300140100001111-review.csv \
+  --input month=2025-03 --input ruc=20123456789 \
+  reports/ctplec11.typ sales-ple-40-review.pdf
+```
+
+CTPLEC11 uses the 34-field 14.1 structure in [SUNAT Resolution 361-2015,
+Annex 1](https://www.sunat.gob.pe/legislacion/superin/2015/anexo1-361-2015.pdf).
+It combines ICBPER and other-tax amounts in field 23. It shares the CSV input,
+regime selection, and supported sales rows with `ctcpl514`; SQL loading,
+legacy selection, and printed output parity remain unverified. Use a separate
+output directory from PLE 5.2 because both versions use the same official
+filename pattern.
 
 Maintain voucher-number counters against the same catalog. The SQL edition's
 CTNUME01 module name provides the same CSV workflow. The original
@@ -11497,6 +11577,9 @@ contable asientos-fasb52 calcular \
   --references annexes.csv document-types.csv > fasb52-candidates.csv
 ```
 
+The SQL menu's `CTFASB01` name accepts the same `calcular` arguments and emits
+the same candidate CSV.
+
 The importer keeps active Table 58 account, rate type, gain, loss, subjournal,
 and closing-currency settings. The table must identify subjournal `56` and
 closing currency `UZ`. Calculation requires preview consolidation for the
@@ -11527,6 +11610,57 @@ contable asientos-fasb52 generar-registrar \
   journal-next.csv states-next.csv \
   --references annexes.csv document-types.csv
 ```
+
+The SQL menu's `CTFASB04` name accepts the same `generar-registrar` and
+`generar-asiento` arguments.
+
+Consult or remove a calculated FASB52 adjustment candidate with CTFASB02. List
+the compact grid, inspect one candidate's complete CSV record, or write a new
+candidate file without a selected row:
+
+```sh
+contable ctfasb02 listar fasb52-candidates.csv > fasb52-grid.csv
+contable ctfasb02 consultar fasb52-candidates.csv 1 > fasb52-candidate.csv
+contable ctfasb02 eliminar fasb52-candidates.csv 1 \
+  > fasb52-candidates.next.csv
+```
+
+Rows are numbered from 1 in the source candidate CSV. Use the same unchanged
+source file when consulting or deleting a row. Deletion does not change a
+registered voucher; use the regular voucher lifecycle for that. The compact
+grid follows the recovered account, document, balance, adjusted-balance, and
+difference fields.
+
+Export the selected row's detailed FASB52 fields with CTFASB05. The command
+derives the monthly voucher number from the manual mapping. The original
+calculation candidate does not preserve the legacy glosa, so that output field
+is blank and parity stays partial:
+
+```sh
+contable ctfasb05 consultar fasb52-candidates.csv 1 2024-03 \
+  > fasb52-candidate-detail.csv
+```
+
+The candidate detail export and CTFASB03 report cover the captured CSV data.
+Legacy detail fields that the calculation candidate does not retain remain
+unimplemented.
+
+Prepare and render the account-range report through CTFASB03. The account
+endpoints must exist in the candidate file. Replace the endpoint names below
+with account codes from that file; the spacing argument accepts `1` or `2`:
+
+```sh
+contable ctfasb03 preparar fasb52-candidates.csv 2024-03 ACCOUNT_START ACCOUNT_END 1 \
+  > fasb52-report.csv
+typst compile --root . --input data=fasb52-report.csv \
+  reports/ctfasb03.typ fasb52-report.pdf
+```
+
+The CSV includes filtered detail rows, subtotals by account and annex, and a
+grand total. The Typst report uses the selected line spacing and labels its
+legacy parity as unverified. The recovered form accepts account endpoints and
+spacing; its exact printed layout and total behavior have not been compared
+with populated legacy output.
 
 The command reports the registered subjournal and voucher for each currency.
 It writes the new journal and state files only after every generated voucher
@@ -12101,6 +12235,25 @@ account lines within each voucher and nets debit against credit because format
 account and does not allow both amount fields to be nonzero. Different line
 memos on repeated account rows cause an error.
 
+The SQL menu entry CTPLE551 exposes this export as `ctple551` with the same
+arguments. CTPLEC51 exposes the PLE 4.0 version as `ctplec51`. Its voucher
+map must omit `structured_cuo` so the output keeps the 13-field format.
+
+The SQL menu title for CTPLE553 adds “con Caja y Bancos”. Use the same inputs
+with the bank-account registry before the journal path:
+
+```sh
+mkdir -p ./ple
+contable ctple553 bank-accounts.csv journal.csv accounts.csv periods.csv \
+  states.csv ple-vouchers.csv 2025-03 MN 03 principal 20123456789 ./ple
+```
+
+The command selects journal rows whose account appears in the registry's
+`ledger_account` column, then writes the PLE 5.1 structure above. This account
+selection is an interim interpretation of the menu title. The recovered
+material does not establish the legacy selection rule or confirm the output
+against a populated legacy file, so treat the route as partial.
+
 Without `structured_cuo`, the output has thirteen fields separated by `|` and
 follows the 2014 SUNAT format 5.1 structure named by the supplied manual for
 PLE 4.0 and 5.0. When the map has that column, the output has 20 fields, with
@@ -12138,6 +12291,10 @@ voucher map contains `structured_cuo`, the report includes field 20 and emits
 20 fields per row. Its file name identifies book 050200. Remaining current
 schema fields and legacy identifier mapping remain unverified.
 
+The SQL menu entry CTPLE552 exposes this export as `ctple552` with the same
+arguments. CTPLEC52 exposes the PLE 4.0 version as `ctplec52`. Its voucher
+map must omit `structured_cuo` so the output keeps the 13-field format.
+
 ## Generate the PLE format 6.1 Libro Mayor file
 
 Use the latest definitively consolidated month, select MN or US, and optionally
@@ -12164,6 +12321,23 @@ SUNAT schema acceptance, cross-book-reference mapping, legacy row ordering,
 states 8/9 for prior-period adjustments, and exact legacy output parity remain
 unverified. The CONCAR manual describes this generator in §7.5.7.2 (pp.265–267);
 the 13-field structure comes from page 17 of the linked 2014 SUNAT specification.
+The SQL menu entries CTPLE561 and CTPLEC61 expose the same exporter as
+`ctple561` and `ctplec61`.
+
+CTPLE562 adds “con Caja y Bancos” to the Libro Mayor menu title. Pass the bank
+account registry before the journal path:
+
+```sh
+mkdir -p ./ple
+contable ctple562 bank-accounts.csv journal.csv accounts.csv periods.csv \
+  states.csv ple-vouchers.csv MN 03 principal N 20123456789 ./ple
+```
+
+The command selects journal rows whose account appears in `ledger_account`
+and writes the same PLE 6.1 structure. This account selection is an interim
+interpretation of the menu title. The recovered material does not establish
+the legacy selection rule or confirm the output against a populated legacy
+file, so treat the route as partial.
 
 ## Emit the cash movement workpaper
 

@@ -1784,6 +1784,23 @@ review; legacy calculation, posting, and print parity remain unverified.
 [ctcuen05.rs](../src/contabilidad/ctcuen05.rs) exposes the Table 58
 configuration commands under the SQL module name; the recovered VB6 form uses
 the CTCUEP05 identifier for the same FASB 52 title.
+The [ctfasb01.rs](../src/contabilidad/ctfasb01.rs) adapter exposes candidate
+calculation. The [ctfasb04.rs](../src/contabilidad/ctfasb04.rs) adapter exposes
+draft and registered voucher generation under the recovered SQL module name.
+The related recovered CB screens use separate adapters:
+The [ctfasb02.rs](../src/contabilidad/ctfasb02.rs) adapter lists, consults, and
+removes rows from the generated FASB52 candidate CSV. Its compact listing maps
+the recovered account, document, currency-balance, adjusted-balance, and
+difference columns. Removing a candidate leaves registered vouchers intact.
+The recovered detail screen uses fields beyond the candidate CSV, so exact
+detail-screen parity remains unimplemented. [ctfasb03.rs](../src/contabilidad/ctfasb03.rs)
+filters candidates by account range and prepares the account-and-annex report
+for [ctfasb03.typ](../reports/ctfasb03.typ), including subtotals and spacing
+selection. The legacy output layout and totals have not been compared with a
+populated Concar result. [ctfasb05.rs](../src/contabilidad/ctfasb05.rs)
+emits the selected candidate's detailed CSV fields and derives its monthly
+voucher number from the manual's currency mapping. The source candidate does
+not retain the legacy glosa, so that field remains blank.
 [ctfact.rs](../src/contabilidad/ctfact.rs) imports and maintains CTFACT's year,
 index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/ctfact01.rs)
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla
@@ -2112,13 +2129,28 @@ fields, annex, document references, glosa, and debit/credit amounts to a CSV
 workpaper. [ctlibr51.typ](../reports/ctlibr51.typ) renders it with the manual's
 currency, subjournal, glosa, totals, company-name, and print-date options.
 The official PLE 5.1 text file is generated through
-[ctple51.rs](../src/contabilidad/ctple51.rs).
+[ctple51.rs](../src/contabilidad/ctple51.rs). The SQL menu's CTPLE551 command
+exposes the same exporter through [ctple551.rs](../src/contabilidad/ctple551.rs).
+The CTPLE553 route in [ctple553.rs](../src/contabilidad/ctple553.rs) filters
+those movements to ledger accounts configured in the bank-account CSV.
+Its exact legacy selection rule remains unverified.
+The PLE 4.0 SQL menu route uses [ctplec51.rs](../src/contabilidad/ctplec51.rs),
+which rejects voucher maps with `structured_cuo`.
 [ctlibr52.rs](../src/contabilidad/ctlibr52.rs) selects consolidated journal
 movements by month, currency, and subjournal range.
 [ctlibr52.typ](../reports/ctlibr52.typ) renders a readable workpaper
 separate from the official PLE 5.2 text generated through
-[ctple52.rs](../src/contabilidad/ctple52.rs). Its grouping and legacy report
-parity remain unverified.
+[ctple52.rs](../src/contabilidad/ctple52.rs). The SQL menu's CTPLE552 command
+exposes the same exporter through [ctple552.rs](../src/contabilidad/ctple552.rs).
+The PLE 4.0 SQL menu route uses [ctplec52.rs](../src/contabilidad/ctplec52.rs),
+which rejects voucher maps with `structured_cuo`.
+Its grouping and legacy report parity remain unverified.
+[ctple561.rs](../src/contabilidad/ctple561.rs) and
+[ctplec61.rs](../src/contabilidad/ctplec61.rs) expose the SQL PLE 5.0 and 4.0
+menu entries for the same 13-field Libro Mayor exporter.
+[ctple562.rs](../src/contabilidad/ctple562.rs) filters PLE 6.1 rows to ledger
+accounts configured in the bank-account CSV. Its exact legacy selection rule
+remains unverified.
 [ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
 from the consolidated trial balance to bank details from
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs). It emits ledger
@@ -2203,6 +2235,13 @@ legacy net formula and presentation are not established.
 voucher key, real date, and real period for omissions from earlier Diario and
 Mayor books. It validates that the correcting voucher exists in the selected
 month and marks the CSV register partial; it does not generate a PLE file.
+[ctplm531.rs](../src/contabilidad/ctplm531.rs) exposes the same omission store
+under the recovered Libro Mayor SQL menu identifier; both routes share the
+same native schema and validations.
+[ctplea11.rs](../src/contabilidad/ctplea11.rs) exposes that common CSV contract
+under the Caja y Bancos omission menu name. Keep its file separate from the
+Diario/Mayor register; a distinct legacy schema and SQL persistence path are
+not recovered.
 [libro-diario.typ](../reports/libro-diario.typ) and
 [libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
 [libro_mayor_bimoneda.rs](../src/contabilidad/libro_mayor_bimoneda.rs) emits
@@ -2866,6 +2905,10 @@ the total, and keeps status 8/9, voucher sequence, currency, and reference
 fields for the separate 14.1 text generator. An optional customer identity
 number supports additions without a matching monthly archive row; prior CSV
 files remain readable. Exact legacy validation remains open.
+[ctplec01.rs](../src/contabilidad/ctplec01.rs) and
+[ctple501.rs](../src/contabilidad/ctple501.rs) expose that same canonical
+sales-additional store under the recovered SQL menu names for PLE 4.0 and 5.2.
+They do not claim version-specific SQL field parity.
 [ctcpl530.rs](../src/contabilidad/ctcpl530.rs) maintains purchase PLE
 corrections with CSV CRUD operations. It derives the rectified period from the
 document date, accepts the reporting month explicitly, limits records to state
@@ -2873,6 +2916,10 @@ document date, accepts the reporting month explicitly, limits records to state
 customs-office code for a DUA/DSI reference into CTCPL533. It reads the previous
 42-column CSV schema and writes the current schema with the added field.
 Legacy rate selection and amount formula remain open.
+[ctplec03.rs](../src/contabilidad/ctplec03.rs) and
+[ctple503.rs](../src/contabilidad/ctple503.rs) expose that purchase-additional
+store under the recovered SQL menu names for PLE 4.0 and 5.2. SQL persistence
+and exact version-specific field parity remain unverified.
 [ctcpl533.rs](../src/contabilidad/ctcpl533.rs)
 emits a partial PLE 8.1 text file and same-field CSV review from the CTREGC22
 archive plus CTCPL530 corrections. Archive rows require explicit PLE base
@@ -2885,6 +2932,16 @@ customs-office series in the archive document number. Credit and debit note
 rows require reference document fields in the metadata. Unsupported categories
 fail before output. The Typst review is available, while exact CONCAR parity
 remains open.
+[ctlib581.rs](../src/contabilidad/ctlib581.rs) exposes that partial PLE 8.1
+generator under the recovered SQL menu identifier. It shares its CSV inputs,
+optional journal/account lookup, and output limits.
+[ctplec33.rs](../src/contabilidad/ctplec33.rs) exposes the older PLE 4.0
+purchase register under its recovered SQL menu name. It converts the shared
+42-field records to the 41-field 2015 schema by combining ICBPER with other
+taxes, then shifts later fields to their 2015 positions, with the payment-method
+indicator at field 40. The 2015 field contract is documented in [SUNAT
+Resolution 361-2015, Annex 2, section 8.1](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
+SQL loading, legacy selection, and printed parity remain unverified.
 [ctlibr82.rs](../src/contabilidad/ctlibr82.rs) pre-fills PLE 8.2 identity,
 classification, period, and state fields from CTGND rows and optional CTLIBC82
 corrections for the selected reporting month. It retains source keys in the
@@ -2929,6 +2986,9 @@ split. Format 8.3 rejects older purchase rows with nonzero combined tax amounts.
 It maps DUA/DSI customs-office codes and document numbers without requiring an
 issue year because the format has no issue-year field. Unsupported document
 categories and RER sequence mapping remain partial.
+[ctlib582.rs](../src/contabilidad/ctlib582.rs) exposes the fixed 8.3 purchase
+export under its recovered SQL menu name. The route requires an explicit tax
+regime because its legacy default is not established.
 [ctcpl535.rs](../src/contabilidad/ctcpl535.rs) combines monthly CTREGC22 rows
 with CTCPL530 additions in a sortable CSV and Typst report. It keeps archive
 and addition counts and totals separate. Additions retain their own amount and
@@ -3069,6 +3129,13 @@ workflow](workflows.md#generate-ple-141-and-142-sales-files) documents the RER
 field mapping and its remaining parity gaps. Base archive rows are written
 with state 1, so users must confirm that their source contains no annulled
 documents before using the PLE file.
+[ctple514.rs](../src/contabilidad/ctple514.rs) and
+[ctple515.rs](../src/contabilidad/ctple515.rs) expose the SQL menu identifiers
+for the full and simplified exporters through this implementation.
+[ctplec11.rs](../src/contabilidad/ctplec11.rs) exposes the older SQL menu's
+PLE 4.0 14.1 export. It converts the 35-field sales rows to the 34-field 2015
+schema by combining ICBPER and other taxes in field 23. SQL loading, selection,
+and legacy output parity remain unverified.
 [ctple.rs](../src/contabilidad/ctple.rs) writes official pipe-delimited
 Diario 5.1, Diario Simplificado 5.2, and Libro Mayor 6.1 records.
 [ctple51.rs](../src/contabilidad/ctple51.rs),

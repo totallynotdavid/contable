@@ -51,6 +51,18 @@ pub(crate) struct VoucherReference {
     structured_cuo: Option<String>,
 }
 
+pub(crate) fn validar_mapa_ple_40(path: &Path) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_path(path)?;
+    if reader
+        .headers()?
+        .iter()
+        .any(|header| header == "structured_cuo")
+    {
+        return Err("PLE 4.0 does not accept the structured_cuo field".into());
+    }
+    Ok(())
+}
+
 struct Movement {
     source_row: usize,
     date: String,
@@ -75,6 +87,81 @@ pub(crate) fn emitir_formato(
     glosa: &str,
     ruc: &str,
     output_dir: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    emitir_formato_interno(
+        formato,
+        journal,
+        accounts,
+        periods,
+        states,
+        voucher_map,
+        month,
+        currency,
+        chart_code,
+        glosa,
+        ruc,
+        output_dir,
+        None,
+        out,
+    )
+}
+
+pub(crate) fn emitir_formato_caja_bancos(
+    formato: FormatoDiario,
+    bank_accounts: &Path,
+    journal: &Path,
+    accounts: &Path,
+    periods: &Path,
+    states: &Path,
+    voucher_map: &Path,
+    month: &str,
+    currency: &str,
+    chart_code: &str,
+    glosa: &str,
+    ruc: &str,
+    output_dir: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let eligible_accounts: HashSet<String> =
+        crate::contabilidad::cuentas_bancos::load_by_ledger_account(bank_accounts)?
+            .into_keys()
+            .collect();
+    if eligible_accounts.is_empty() {
+        return Err("bank account CSV has no ledger account mappings".into());
+    }
+    emitir_formato_interno(
+        formato,
+        journal,
+        accounts,
+        periods,
+        states,
+        voucher_map,
+        month,
+        currency,
+        chart_code,
+        glosa,
+        ruc,
+        output_dir,
+        Some(&eligible_accounts),
+        out,
+    )
+}
+
+fn emitir_formato_interno(
+    formato: FormatoDiario,
+    journal: &Path,
+    accounts: &Path,
+    periods: &Path,
+    states: &Path,
+    voucher_map: &Path,
+    month: &str,
+    currency: &str,
+    chart_code: &str,
+    glosa: &str,
+    ruc: &str,
+    output_dir: &Path,
+    eligible_accounts: Option<&HashSet<String>>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validate_month(month)?;
@@ -118,6 +205,9 @@ pub(crate) fn emitir_formato(
         &voucher_references,
         &state_descriptions,
     )?;
+    if let Some(eligible_accounts) = eligible_accounts {
+        movements.retain(|movement| eligible_accounts.contains(&movement.account));
+    }
     movements.sort_by(|left, right| {
         (
             &left.date,
@@ -140,7 +230,12 @@ pub(crate) fn emitir_formato(
         aggregate_account_movements(movements)?
     };
     if movements.is_empty() {
-        return Err("no finalized journal lines match the selected month and currency".into());
+        return Err(if eligible_accounts.is_some() {
+            "no finalized cash or bank account journal lines match the selected month and currency"
+        } else {
+            "no finalized journal lines match the selected month and currency"
+        }
+        .into());
     }
 
     let mut output = Vec::new();
