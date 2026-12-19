@@ -37,7 +37,7 @@ impl JournalAmounts {
             && (!row[mn].is_empty() || !row[us].is_empty())
         {
             let column = if currency == "MN" { mn } else { us };
-            return parse_optional(&row[column]);
+            return parse_optional_whitespace_blank(&row[column]);
         }
         let (Some(source_currency), Some(amount)) = (self.currency, self.amount) else {
             return Ok(0);
@@ -78,6 +78,34 @@ impl JournalAmounts {
             .into()),
         }
     }
+
+    pub(crate) fn both_trimmed(
+        &self,
+        row: &csv::StringRecord,
+        row_number: usize,
+    ) -> Result<(i128, i128), Box<dyn Error>> {
+        if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
+            && (!row[mn].is_empty() || !row[us].is_empty())
+        {
+            return Ok((
+                parse_optional_trimmed_with_context(&row[mn], row_number, "mn_amount")?,
+                parse_optional_trimmed_with_context(&row[us], row_number, "us_amount")?,
+            ));
+        }
+        let (Some(currency), Some(amount)) = (self.currency, self.amount) else {
+            return Ok((0, 0));
+        };
+        let source_amount = cents(row[amount].trim())
+            .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        match row[currency].trim() {
+            "MN" => Ok((source_amount, 0)),
+            "US" => Ok((0, source_amount)),
+            _ => Err(format!(
+                "journal row {row_number}: currency must be MN or US when dual-currency amounts are empty"
+            )
+            .into()),
+        }
+    }
 }
 
 fn optional_column(
@@ -97,6 +125,20 @@ fn optional_column(
 }
 
 fn parse_optional(value: &str) -> Result<i128, Box<dyn Error>> {
+    if value.is_empty() {
+        return Ok(0);
+    }
+    cents(value).map_err(|error| error.into())
+}
+
+fn parse_optional_whitespace_blank(value: &str) -> Result<i128, Box<dyn Error>> {
+    if value.trim().is_empty() {
+        return Ok(0);
+    }
+    cents(value).map_err(|error| error.into())
+}
+
+fn parse_optional_trimmed(value: &str) -> Result<i128, Box<dyn Error>> {
     if value.trim().is_empty() {
         return Ok(0);
     }
@@ -110,4 +152,13 @@ fn parse_optional_with_context(
 ) -> Result<i128, Box<dyn Error>> {
     parse_optional(value)
         .map_err(|error| format!("journal row {row}: invalid {field}: {error}").into())
+}
+
+fn parse_optional_trimmed_with_context(
+    value: &str,
+    row: usize,
+    field: &str,
+) -> Result<i128, Box<dyn Error>> {
+    parse_optional_trimmed(value)
+        .map_err(|error| format!("journal row {row} {field}: {error}").into())
 }

@@ -146,6 +146,9 @@ maps `currency` and `amount` into the matching native currency. It serves
 [CTBANC01](../src/contabilidad/ctbanc01.rs),
 [CTCOST13](../src/contabilidad/ctcost13.rs), and
 [CTDOCU30](../src/contabilidad/ctdocu30.rs).
+Its methods preserve the input handling of their report callers: `for_currency`
+leaves nonempty amount text unchanged, `both` parses exact amount text, and
+CTCOST13 uses `both_trimmed` because its legacy reader trims amount cells.
 [lado_asiento.rs](../src/contabilidad/lado_asiento.rs) defines the shared
 debit/credit side contract. It parses native journal `D`/`H` values separately
 from legacy detail aliases `D`/`H`/`+`/`-`.
