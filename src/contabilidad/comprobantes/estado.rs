@@ -1,7 +1,10 @@
 use super::metadata::VoucherMetadata;
-use super::{translate_accounts, translate_journal, valid_date, validate_finalization_entries};
+use super::{
+    JournalAmounts, translate_accounts, translate_journal, valid_date,
+    validate_finalization_entries,
+};
 use crate::{
-    contabilidad::{importes::cents, lado_asiento::LadoAsiento, periodos},
+    contabilidad::{lado_asiento::LadoAsiento, periodos},
     vouchers::{self, column},
 };
 use std::{
@@ -248,26 +251,33 @@ pub(crate) fn validar_comprobante_finalizado(
         return Err("voucher changed since finalization".into());
     }
 
-    let currency = column(headers, "currency")?;
+    let amounts = JournalAmounts::from_headers(headers)?;
     let side = column(headers, "side")?;
-    let amount = column(headers, "amount")?;
+    let currency_column = headers.iter().position(|header| header == "currency");
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals: BTreeMap<String, (i128, i128)> = BTreeMap::new();
     for (index, row) in rows.iter().enumerate() {
         if vouchers::journal_row_is_deleted(row, deleted_column, index + 2)? {
             continue;
         }
-        if row[currency].is_empty() {
+        if !amounts.uses_bimonetary_amounts(row)
+            && currency_column.is_some_and(|column| row[column].is_empty())
+        {
             return Err("voucher detail has no currency".into());
         }
-        let value = cents(&row[amount]).map_err(|error| format!("voucher detail: {error}"))?;
-        let total = totals.entry(row[currency].to_owned()).or_default();
-        let side_total = LadoAsiento::from_detail_code(&row[side])
-            .ok_or("voucher detail has an invalid debit/credit side")?
-            .total_mut(total);
-        *side_total = side_total
-            .checked_add(value)
-            .ok_or("amount total overflow")?;
+        let entries = amounts.entries_by_currency(row, index + 2)?;
+        if entries.is_empty() || entries.iter().any(|(currency, _)| currency.is_empty()) {
+            return Err("voucher detail has no currency".into());
+        }
+        let accounting_side = LadoAsiento::from_detail_code(&row[side])
+            .ok_or("voucher detail has an invalid debit/credit side")?;
+        for (currency, value) in entries {
+            let total = totals.entry(currency).or_default();
+            let side_total = accounting_side.total_mut(total);
+            *side_total = side_total
+                .checked_add(value)
+                .ok_or("amount total overflow")?;
+        }
     }
     if totals.values().any(|(debit, credit)| debit != credit) {
         return Err("finalized voucher is unbalanced".into());
