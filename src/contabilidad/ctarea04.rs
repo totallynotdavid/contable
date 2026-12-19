@@ -128,9 +128,19 @@ fn accumulate(
     let headers = reader.headers()?.clone();
     let document_date = column(&headers, "document_date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     for (index, record) in reader.records().enumerate() {
@@ -141,12 +151,25 @@ fn accumulate(
         {
             continue;
         }
-        let row_currency = &row[currency];
-        if !matches!(row_currency, "MN" | "US") {
-            return Err(format!("row {row_number}: unsupported currency {row_currency}").into());
-        }
-        if row_currency != selection.currency {
-            continue;
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !amounts.has_amount_for_currency(&row, selection.currency) {
+                continue;
+            }
+        } else if let Some(currency) = currency {
+            let row_currency = &row[currency];
+            if !matches!(row_currency, "MN" | "US") {
+                return Err(
+                    format!("row {row_number}: unsupported currency {row_currency}").into(),
+                );
+            }
+            if row_currency != selection.currency {
+                continue;
+            }
+        } else {
+            return Err(
+                format!("journal row {row_number}: journal detail has no currency amount").into(),
+            );
         }
         let date = &row[document_date];
         if !comprobantes::valid_date(date) {
@@ -156,7 +179,14 @@ fn accumulate(
         if month < selection.month_start || month > selection.month_end {
             continue;
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let value = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, selection.currency, row_number)?
+                .ok_or_else(|| format!("row {row_number}: selected currency amount is missing"))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?
+        };
         if value < 0 {
             return Err(format!("row {row_number}: amount must not be negative").into());
         }

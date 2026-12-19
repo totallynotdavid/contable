@@ -357,7 +357,7 @@ chart and filters the journal to accounts whose `requires_area` setting is
 income/expense sign formula and screen behavior remain open. All CTAREA journal
 workpapers skip rows marked `_deleted=true`.
 
-CTAREA01, CTAREA02, and CTAREA03 accept either `currency,amount` or
+CTAREA01–08 accept either `currency,amount` or
 `mn_amount,us_amount` journal fields. Each report emits the selected currency;
 the dual-currency path reads that currency's stored amount without converting
 it.
