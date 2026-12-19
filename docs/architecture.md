@@ -2201,8 +2201,10 @@ remain unverified. The legacy split-by-subjournal option is screen-only; the
 Typst report adapts it to page breaks.
 [ctlibr51.rs](../src/contabilidad/ctlibr51.rs) emits the selected voucher
 fields, annex, document references, glosa, and debit/credit amounts to a CSV
-workpaper. [ctlibr51.typ](../reports/ctlibr51.typ) renders it with the manual's
-currency, subjournal, glosa, totals, company-name, and print-date options.
+workpaper. It reads either `currency,amount` or `mn_amount,us_amount` journal
+columns for the selected currency. [ctlibr51.typ](../reports/ctlibr51.typ)
+renders it with the manual's currency, subjournal, glosa, totals, company-name,
+and print-date options.
 The official PLE 5.1 text file is generated through
 [ctple51.rs](../src/contabilidad/ctple51.rs). The SQL menu's CTPLE551 command
 exposes the same exporter through [ctple551.rs](../src/contabilidad/ctple551.rs).
@@ -2229,7 +2231,9 @@ remains unverified.
 [ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
 from the consolidated trial balance to bank details from
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs). It emits ledger
-account totals and bank-detail balances in the selected currency.
+account totals and bank-detail balances in the selected currency. The detail
+reader accepts either `currency,amount` or `mn_amount,us_amount` journal
+columns.
 [ctlibr32.typ](../reports/ctlibr32.typ) renders the Format 3.2 workpaper with
 the extended-company-name option. Bank detail allocation and legacy layout
 remain unverified.
@@ -3251,9 +3255,10 @@ printed parity remain unverified.
 [ctlibr11.rs](../src/contabilidad/ctlibr11.rs) validates the selected
 consolidated month, accumulates prior class-10 journal lines as each account's
 opening balance, and emits current-month movements, running balances, and
-account totals. It omits `_deleted=true` rows from opening balances, movements,
-and its optional contra-account summary. That summary groups non-class-10 lines
-from vouchers with selected cash movements.
+account totals. It reads either `currency,amount` or `mn_amount,us_amount`
+journal columns for the selected currency. It omits `_deleted=true` rows from
+opening balances, movements, and its optional contra-account summary. That
+summary groups non-class-10 lines from vouchers with selected cash movements.
 [ctlibr11.typ](../reports/ctlibr11.typ) renders the partial workpaper.
 [ctple11.rs](../src/contabilidad/ctple11.rs) converts its movements to the 19
 required Format 1.1 fields. A row-numbered

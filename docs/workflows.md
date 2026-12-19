@@ -3009,7 +3009,9 @@ Choose `MN` or `US`, an inclusive subjournal range, `principal` or
 company name, and print date. Pass `-` for `states.csv` when using movement
 glosas. If print date is `N`, pass `-` for the date; otherwise pass an explicit
 `YYYY-MM-DD` value. This CSV and PDF are a readable workpaper. Use the `ctple51`
-command below to generate official PLE 5.1 text.
+command below to generate official PLE 5.1 text. The journal accepts either
+`currency,amount` or `mn_amount,us_amount` columns. A bimonetary row is
+included only when it has an amount for the selected currency.
 
 Prepare a partial workpaper for the simplified Libro Diario, Format 5.2:
 
@@ -3041,9 +3043,11 @@ The month must be consolidated. Choose an inclusive ledger-account range,
 currency `MN` or `US`, and `S` or `N` for the extended company name. The native
 command takes `YYYY-MM` so the year is explicit. It emits account balances from
 the consolidated trial balance and detail balances by matching journal annex,
-ledger account, and bank currency. It includes every chart account in the range,
-including accounts without movement. The legacy report's year selection, bank
-detail allocation, ordering, and printed layout remain unverified. Append a
+ledger account, and bank currency. Detail amounts come from either
+`currency,amount` or `mn_amount,us_amount` journal columns. It includes every
+chart account in the range, including accounts without movement. The legacy
+report's year selection, bank detail allocation, ordering, and printed layout
+remain unverified. Append a
 cost-center CSV after the extended-name option when the journal uses centers;
 append `--references ANNEXES DOCUMENT_TYPES` after that when chart settings
 require those catalogs.
@@ -12581,7 +12585,9 @@ print date. Use `-` for the report date when print date is `N`. The final flag
 prints the optional contra-account summary when set to `S`. That summary adds
 non-class-10 lines once for each voucher that contains a selected cash
 movement. Rows marked `_deleted=true` are excluded from opening balances,
-selected movements, and contra totals.
+selected movements, and contra totals. The journal accepts either
+`currency,amount` or `mn_amount,us_amount` columns; bimonetary rows use the
+selected currency amount.
 
 This is a partial readable workpaper. To emit the SUNAT Format 1.1 PLE file,
 prepare one mapped row per movement:
