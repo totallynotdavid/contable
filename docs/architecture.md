@@ -962,7 +962,9 @@ data enters through CSV. Optional M/V/C/F exchange conversion reuses the shared
 voucher converter and emits its standard bimonetary voucher shape. It reads the
 same Table 93 `PUDETRA` setting for detraction postings. The external
 SISALM/MODCOM DBF layout, item valuation, and exact legacy output remain
-unverified.
+unverified. [ctmovc81.rs](../src/contabilidad/ctmovc81.rs) exposes the recovered
+SQL menu's “Comprobante Compras - Parte de Entrada” name over this CSV workflow.
+Its SQL selection and source-field mapping remain unverified.
 [ctmovi36.rs](../src/contabilidad/ctmovi36.rs) exposes the recovered import
 purchase form as CSV input and delegates purchase lines, account settings,
 taxes, and conversion to CTMOVI09. It retains customs declaration, liquidation,

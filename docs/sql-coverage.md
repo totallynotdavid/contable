@@ -1,7 +1,7 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The
-expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 107 of the 402
+expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 108 of the 402
 unique module IDs in the recovered SQL menu tree. The remaining IDs still need
 explicit route and parity assessment.
 

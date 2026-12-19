@@ -1929,6 +1929,10 @@ This CSV boundary replaces the Windows-only link to Real Systems warehouse
 software. The recovered manual and binary do not establish the external PE
 file schema, item-cost calculation, or exact voucher layout. Those parity
 details remain open; the command does not claim to read SISALM or MODCOM DBFs.
+The SQL menu's `CTMOVC81` entry exposes this §5.10.3 flow through the
+`ctmovc81` command with the same arguments as `ctmovi38`. The recovered SQL
+form has purchase header, supplier, currency-conversion, and PE-date controls;
+its SQL query and source-field mapping remain unverified.
 The optional header columns use the shared voucher conversion rules: M selects
 the daily buy rate and V the daily sell rate on the voucher date, C uses
 `custom_rate`, and F uses `rate_date` with `rate_selection` set to `buy` or
