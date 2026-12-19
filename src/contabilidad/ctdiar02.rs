@@ -125,7 +125,14 @@ pub fn emitir(
             return Err(format!("unknown subjournal {code}").into());
         }
     }
-    let account_names = load_account_names(&fs::read(accounts)?)?;
+    let journal_data = fs::read(journal)?;
+    let account_data = fs::read(accounts)?;
+    let details = comprobantes::translate_journal(&journal_data)?;
+    let chart = comprobantes::translate_accounts(&account_data)?;
+    if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
+        return Err("unbalanced voucher; run journal-check for details".into());
+    }
+    let account_names = load_account_names(&account_data)?;
     let descriptions = match glosa {
         Glosa::Principal => load_descriptions(&fs::read(
             states.ok_or("states CSV is required for the principal glosa")?,
@@ -133,7 +140,7 @@ pub fn emitir(
         Glosa::Movement => HashMap::new(),
     };
 
-    let mut movements = select_movements(&fs::read(journal)?, &selection, glosa, &descriptions)?;
+    let mut movements = select_movements(&journal_data, &selection, glosa, &descriptions)?;
     movements.sort_by(|left, right| {
         (&left.subjournal, &left.voucher, left.source_row).cmp(&(
             &right.subjournal,
