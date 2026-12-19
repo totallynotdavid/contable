@@ -8742,6 +8742,18 @@ contable ctmovi02 adjuntos listar ATTACHMENT_CATALOG.csv ./proceso 01 000001 \
   > attachments.csv
 ```
 
+The native status CSV has one row per voucher currency. Pending vouchers with
+no detail rows have a blank currency and blank totals. Its columns are:
+
+```csv
+subjournal,voucher,date,currency,debit_total,credit_total,description,conversion,status,conversion_type,exchange_rate,exchange_date,rate_selection,source_currency
+```
+
+The conversion type, rate, rate date, rate selection, and source currency come
+from voucher state when present. A missing conversion flag is `N`; other absent
+metadata remains blank. This native status output is separate from the SQL-shaped
+document projection below.
+
 The SQL-shaped document export starts with these columns:
 
 ```csv
