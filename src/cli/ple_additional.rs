@@ -5,7 +5,13 @@ macro_rules! sales_additional_handler {
     ($handler:ident, $module:ident, $command:literal) => {
         pub(super) fn $handler(args: &[OsString]) -> Result<(), Box<dyn Error>> {
             let text = |index: usize| args[index].to_string_lossy();
-            match args[2].to_string_lossy().as_ref() {
+            let action = args.get(2).and_then(|value| value.to_str()).ok_or_else(|| {
+                format!(
+                    "usage: contable {} crear|listar|buscar|consultar|agregar|modificar|eliminar ...",
+                    $command
+                )
+            })?;
+            match action {
                 "crear" if args.len() == 3 => {
                     contabilidad::$module::crear(io::stdout().lock())
                 }
@@ -68,7 +74,13 @@ macro_rules! purchase_additional_handler {
     ($handler:ident, $module:ident, $command:literal) => {
         pub(super) fn $handler(args: &[OsString]) -> Result<(), Box<dyn Error>> {
             let text = |index: usize| args[index].to_string_lossy();
-            match args[2].to_string_lossy().as_ref() {
+            let action = args.get(2).and_then(|value| value.to_str()).ok_or_else(|| {
+                format!(
+                    "usage: contable {} crear|listar|buscar|consultar|agregar|modificar|eliminar ...",
+                    $command
+                )
+            })?;
+            match action {
                 "crear" if args.len() == 3 => {
                     contabilidad::$module::crear(io::stdout().lock())
                 }
@@ -130,7 +142,16 @@ macro_rules! purchase_additional_handler {
 macro_rules! omission_handler {
     ($handler:ident, $module:ident, $command:literal) => {
         pub(super) fn $handler(args: &[OsString]) -> Result<(), Box<dyn Error>> {
-            match args[2].to_string_lossy().as_ref() {
+            let action = args
+                .get(2)
+                .and_then(|value| value.to_str())
+                .ok_or_else(|| {
+                    format!(
+                        "usage: contable {} crear|listar|agregar|eliminar ...",
+                        $command
+                    )
+                })?;
+            match action {
                 "crear" if args.len() == 3 => contabilidad::$module::crear(io::stdout().lock()),
                 "listar" if matches!(args.len(), 4 | 5) => {
                     let report_month = args.get(4).map(|value| value.to_string_lossy());
