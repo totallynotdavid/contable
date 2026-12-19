@@ -2546,6 +2546,8 @@ report aggregates each document's MN and US amounts into one row; annex
 balances remain grouped by journal currency.
 [documentos-vencimiento.typ](../reports/documentos-vencimiento.typ) renders
 the due-date portfolio CSV.
+[ctdocu08.rs](../src/contabilidad/ctdocu08.rs) routes the SQL menu's
+`CTDOCU08` name to the §8.3.6 due-date report without duplicating its query.
 [ctdocu19.rs](../src/contabilidad/ctdocu19.rs) lists annex identities and
 browses current balances from the native consolidation snapshot or exported
 CTANAR rows for accounts with balance level 3. The browse can sort by annex

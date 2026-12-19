@@ -10642,6 +10642,19 @@ not name the date field; this implementation applies it to the due date based
 on the report title. Those choices and the resulting amounts remain partial
 until compared with a populated legacy report.
 
+The SQL menu's `CTDOCU08` entry uses the same “Pendientes por Vencimiento”
+title and report:
+
+```sh
+contable ctdocu08 states.csv journal.csv accounts.csv table-94.csv \
+  annexes.csv document-types.csv 2024-03-31 cobrar C A000 A999 \
+  2024-01-01 2024-03-31 > due-dates.csv
+```
+
+The route uses the same §8.3.6 CSV and Typst workflow. Its accounting cutoff,
+due-date interpretation, and Table 94 portfolio mapping remain partial as
+described above.
+
 Build the §8.4.6 account statement by document:
 
 ```sh
