@@ -5730,10 +5730,12 @@ The optional cost-center and annex paths let the existing voucher validator
 check the full journal; use `-` when that catalog is not used. The command
 selects journal rows by voucher date where the account has
 `bank_reconciliation=S`. Each such account must map to one bank account through
-`ledger_account`. The journal currency must match the bank account currency;
-currency conversion is not available. The Table 15 side must match the journal
-side, and the document type must be one of `EN`, `CH`, `NA`, `ND`, `XA`, or
-`XC`.
+`ledger_account`. For `currency,amount` journals, the journal currency must
+match the bank account currency. For `mn_amount,us_amount` journals,
+accumulation selects the matching bank-currency column and rejects a row that
+has only the other currency. Currency conversion is not available. The Table 15
+side must match the journal side, and the document type must be one of `EN`,
+`CH`, `NA`, `ND`, `XA`, or `XC`.
 
 The output carries the voucher date and document date separately, plus the
 voucher key, sequence, bank, account, document reference, side, currency and
