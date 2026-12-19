@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-const REPORT_COLUMNS: usize = 33;
+const REPORT_COLUMNS: usize = 37;
 
 #[derive(Default)]
 struct Comprobante {
@@ -46,6 +46,10 @@ struct Detalle {
     area: String,
     memo: String,
     reference_annex: String,
+    conversion_type: String,
+    rate_date: String,
+    rate_selection: String,
+    exchange_rate: String,
 }
 
 pub fn emitir(
@@ -112,6 +116,10 @@ pub fn emitir(
     let memo_column = optional_column(&journal_headers, "memo")
         .or_else(|| optional_column(&journal_headers, "glosa"));
     let reference_annex_column = optional_column(&journal_headers, "reference_annex");
+    let line_conversion_type_column = optional_column(&journal_headers, "conversion_type");
+    let line_rate_date_column = optional_column(&journal_headers, "rate_date");
+    let line_rate_selection_column = optional_column(&journal_headers, "rate_selection");
+    let line_exchange_rate_column = optional_column(&journal_headers, "exchange_rate");
     let mut details: BTreeMap<_, Vec<Detalle>> = BTreeMap::new();
     let mut line_numbers: BTreeMap<(String, String), usize> = BTreeMap::new();
     for (index, row) in journal_reader.records().enumerate() {
@@ -156,6 +164,10 @@ pub fn emitir(
             area: value_at(&row, area_column).to_owned(),
             memo: value_at(&row, memo_column).to_owned(),
             reference_annex: value_at(&row, reference_annex_column).to_owned(),
+            conversion_type: value_at(&row, line_conversion_type_column).to_owned(),
+            rate_date: value_at(&row, line_rate_date_column).to_owned(),
+            rate_selection: value_at(&row, line_rate_selection_column).to_owned(),
+            exchange_rate: value_at(&row, line_exchange_rate_column).to_owned(),
         };
         if side.is_debit() {
             detail.debit = money(value);
@@ -200,6 +212,10 @@ pub fn emitir(
         "reference_annex",
         "source_currency",
         "rate_selection",
+        "line_conversion_type",
+        "line_rate_date",
+        "line_rate_selection",
+        "line_exchange_rate",
     ])?;
     let mut criteria = blank_record();
     criteria[0] = "criteria".to_owned();
@@ -264,6 +280,10 @@ pub fn emitir(
                 detail_row[28] = detail.area;
                 detail_row[29] = detail.memo;
                 detail_row[30] = detail.reference_annex;
+                detail_row[33] = detail.conversion_type;
+                detail_row[34] = detail.rate_date;
+                detail_row[35] = detail.rate_selection;
+                detail_row[36] = detail.exchange_rate;
                 writer.write_record(detail_row)?;
             }
         }
