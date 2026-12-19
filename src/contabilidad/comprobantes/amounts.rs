@@ -127,6 +127,28 @@ impl JournalAmounts {
         }
     }
 
+    pub(crate) fn entries_by_currency(
+        &self,
+        row: &csv::StringRecord,
+        row_number: usize,
+    ) -> Result<Vec<(String, i128)>, Box<dyn Error>> {
+        if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
+            && (!row[mn].is_empty() || !row[us].is_empty())
+        {
+            return Ok(["MN", "US"]
+                .into_iter()
+                .zip(self.amounts_by_currency(row, row_number)?)
+                .filter_map(|(currency, amount)| amount.map(|amount| (currency.to_owned(), amount)))
+                .collect());
+        }
+        let (Some(currency), Some(amount)) = (self.currency, self.amount) else {
+            return Ok(Vec::new());
+        };
+        let amount =
+            cents(&row[amount]).map_err(|error| format!("journal row {row_number}: {error}"))?;
+        Ok(vec![(row[currency].to_owned(), amount)])
+    }
+
     pub(crate) fn both_trimmed(
         &self,
         row: &csv::StringRecord,

@@ -62,27 +62,22 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
         {
             return Err(format!("row {}: voucher has different dates", i + 2).into());
         }
-        let [mn_amount, us_amount] = amounts.amounts_by_currency(&row, i + 2)?;
-        let mut translated = false;
-        for (currency, amount) in [("MN", mn_amount), ("US", us_amount)] {
-            let Some(amount) = amount else {
-                continue;
-            };
+        let entries = amounts.entries_by_currency(&row, i + 2)?;
+        if entries.is_empty() {
+            return Err(format!("row {}: journal detail has no currency amount", i + 2).into());
+        }
+        for (currency, amount) in entries {
             let amount = money(amount);
             out.write_record([
                 "false",
                 &row[cols[1]],
                 &row[cols[2]],
-                currency,
+                &currency,
                 &row[cols[3]],
                 &row[cols[4]],
                 &amount,
                 area.map(|index| &row[index]).unwrap_or(""),
             ])?;
-            translated = true;
-        }
-        if !translated {
-            return Err(format!("row {}: journal detail has no currency amount", i + 2).into());
         }
     }
     Ok(out.into_inner()?)
