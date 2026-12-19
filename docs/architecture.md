@@ -944,7 +944,9 @@ passes detail rows through the purchase generator in
 receipt, and item keys to prevent reposting and stores the source item values
 for traceability. The legacy manual marks §5.10.1 as out of use; warehouse
 DBF mapping, item-account selection, and populated voucher parity remain
-unverified.
+unverified. [ctmovi41.rs](../src/contabilidad/ctmovi41.rs) exposes the SQL
+menu's order-purchase name over this CSV generator. SQL field mapping and the
+extra tax/detraction controls remain unverified.
 [ctmovi31.rs](../src/contabilidad/ctmovi31.rs) adds the SISPAG order-purchase
 path. Its native input contract requires the Table 93 `SISPAG` switch and a
 normalized supplier-code CSV, then uses CTMOVI07's order, receipt, and
