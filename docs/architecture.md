@@ -2168,7 +2168,8 @@ optional voucher totals. It omits rows marked `_deleted=true`.
 workpaper; legacy order and layout remain unverified. Its account labels come
 from active chart rows.
 [ctdiar03.rs](../src/contabilidad/ctdiar03.rs) groups journal debit and credit
-amounts by the selected account-code prefix and currency, omitting rows marked
+amounts by the selected account-code prefix and currency. It accepts either
+single-currency or bimonetary amount columns and omits rows marked
 `_deleted=true`. Its
 [Typst report](../reports/ctdiar03.typ) is a partial replacement for the
 manual's Libro Diario a 2/3 dígitos report; currency selection, group-name
