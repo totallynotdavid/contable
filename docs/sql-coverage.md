@@ -380,9 +380,9 @@ columns, and populated SQL comparison remain unverified.
 The SQL menu's `CTMAYO07` form selects a currency, account endpoints, month
 endpoints, glosa, and an optional print date. Its CLI filters the shared ledger
 to the inclusive month range and emits CSV and Typst. The native opening uses
-all selected-currency journal rows before the first month. The recovered opening
-calculation, SQL accumulator use, ordering, and printed layout remain
-unverified.
+all selected-currency journal rows before the first month; rows labeled `MN/US`
+contribute the selected currency's columns. The recovered opening calculation,
+SQL accumulator use, ordering, and printed layout remain unverified.
 
 The SQL form for `CTMAYO08` describes a movement listing without netting
 account balances. The native command filters one currency and an inclusive
