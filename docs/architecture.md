@@ -1780,9 +1780,11 @@ semantics.
 [asientos_diferencia_cambio.rs](../src/contabilidad/asientos_diferencia_cambio.rs)
 imports and maintains Table 55 settings, then derives the manual's first-stage
 exchange-regularization candidates from finalized, consolidated journal rows.
-It groups balances by the account's configured balance level and selects rows
-where the reference currency is zero and the other currency is nonzero. It
-emits CSV work files. The [ctregu04.rs](../src/contabilidad/ctregu04.rs)
+It accepts either the `currency,amount` journal columns or the
+`mn_amount,us_amount` columns. It groups balances by the account's configured
+balance level and selects rows where the reference currency is zero and the
+other currency is nonzero. It emits CSV work files. The
+[ctregu04.rs](../src/contabilidad/ctregu04.rs)
 entry creates one registration file per candidate currency or a template for
 one explicitly selected currency. The batch command omits currencies with no
 candidates. Each file reverses its candidate balances and offsets the total to
