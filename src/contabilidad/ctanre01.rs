@@ -479,7 +479,10 @@ fn load_movements(
             return Err(format!("row {row_number}: journal detail has no currency amount").into());
         }
         let currency_code = value_at(&row, currency).trim();
-        if !amounts.uses_bimonetary_amounts(&row) && !matches!(currency_code, "MN" | "US") {
+        let uses_bimonetary_amounts = amounts.uses_bimonetary_amounts(&row);
+        if (!uses_bimonetary_amounts && currency_code.is_empty())
+            || (!currency_code.is_empty() && !matches!(currency_code, "MN" | "US"))
+        {
             return Err(format!("row {row_number}: currency must be MN or US").into());
         }
         let (mn_debit, mn_credit, us_debit, us_credit) = match row[side].trim() {
