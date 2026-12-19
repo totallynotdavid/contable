@@ -181,7 +181,9 @@ fn read_movements(
         if row.len() != headers.len() {
             return Err(format!("ledger row {} has the wrong number of columns", index + 2).into());
         }
-        if &row[record_type] != "movement" || row[row_currency].trim() != currency {
+        if &row[record_type] != "movement"
+            || !libro_mayor_bimoneda::row_includes_currency(&row[row_currency], currency)
+        {
             continue;
         }
 

@@ -387,17 +387,18 @@ SQL accumulator use, ordering, and printed layout remain unverified.
 The SQL form for `CTMAYO08` describes a movement listing without netting
 account balances. The native command filters one currency and an inclusive
 account/month range, preserves debit and credit on each movement, and emits
-separate debit/credit totals. It emits no opening or net balance. The recovered
-query, opening treatment, accumulator use, ordering, printed layout, and
-populated SQL comparison remain unverified.
+separate debit/credit totals. Rows labeled `MN/US` contribute the selected
+currency fields. It emits no opening or net balance. The recovered query,
+opening treatment, accumulator use, ordering, printed layout, and populated SQL
+comparison remain unverified.
 
 The recovered `CTMAYO06` form selects a month, currency, inclusive account
 range, class-separated sheets, standard or 6.1 heading mode, and one- or
 two-line spacing. The native `ctmayo06` route aggregates validated journal
 activity from January through the selected month by account, and groups by the
-chart type when class sheets are enabled. The SQL accumulator, class mapping,
-heading fields, printed layout, and comparison with populated results remain
-unverified.
+chart type when class sheets are enabled. Rows labeled `MN/US` contribute the
+selected currency fields. The SQL accumulator, class mapping, heading fields,
+printed layout, and comparison with populated results remain unverified.
 
 The recovered `CTDIAR05` form selects a month, currency, inclusive subjournal
 range, account digits 2, 3, or 12, standard or 5.1 headings, and optional
@@ -411,11 +412,11 @@ interprets it as page breaks.
 The recovered `CTMAYO43` form selects currency, month range, glosa, order
 accounts, and additional fields from `CTMAYO44`. Its native route filters the
 shared ledger to one currency and an inclusive month range, and emits ordered
-selected columns to CSV and Typst. It includes or omits chart rows of type `O`
-from the explicit checkbox value. `CTMAYO44` exposes the native field catalog
-and copy-on-write configuration commands. The exact SQL query, field mapping,
-saved defaults, ordering, opening treatment, and printed layout remain
-unverified.
+selected columns to CSV and Typst. Rows labeled `MN/US` contribute the selected
+currency fields. It includes or omits chart rows of type `O` from the explicit
+checkbox value. `CTMAYO44` exposes the native field catalog and copy-on-write
+configuration commands. The exact SQL query, field mapping, saved defaults,
+ordering, opening treatment, and printed layout remain unverified.
 
 The recovered CTLOGC01 menu inquiry reads normalized deletion-log rows with the
 13 `LG_*` fields and exports its 11 grid columns as CSV. It filters the voucher
