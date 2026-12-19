@@ -4533,7 +4533,9 @@ printable characters, matching the detail glosa limit in manual §5.1 (p.103).
 A concept may also include native journal columns for document references,
 annex, cost center, area, or payment method. The selected bank subjournal must
 exist in Tables 02 and 42. The bank ledger account must be
-configured for Table 15.
+configured for Table 15. `JOURNAL.csv` can use either `currency,amount` or
+`mn_amount,us_amount`; the generator emits bimonetary voucher rows for either
+input schema.
 `payment_method` must be present exactly when the selected chart account has
 that requirement, for both the bank line and each configured concept account;
 the journal must include the column when any selected account requires it, and
