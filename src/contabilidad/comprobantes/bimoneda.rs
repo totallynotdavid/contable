@@ -1,6 +1,6 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    vouchers::column,
+    contabilidad::{comprobantes::JournalAmounts, importes::money},
+    vouchers::{self, column},
 };
 use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
@@ -82,10 +82,12 @@ pub fn emitir(
     let date = column(&journal_headers, "date")?;
     let subjournal_column = column(&journal_headers, "subjournal")?;
     let voucher_column = column(&journal_headers, "voucher")?;
-    let currency = column(&journal_headers, "currency")?;
     let account = column(&journal_headers, "account")?;
     let side = column(&journal_headers, "side")?;
-    let amount = column(&journal_headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&journal_headers)?;
+    let deleted_column = journal_headers
+        .iter()
+        .position(|header| header == "_deleted");
     let memo = journal_headers
         .iter()
         .position(|name| name == "memo")
@@ -100,20 +102,29 @@ pub fn emitir(
         let Some(selected_voucher) = selected.get(&key) else {
             continue;
         };
-        if row[date] != selected_voucher.date || row[account].is_empty() {
-            return Err(format!("row {}: invalid voucher detail", index + 2).into());
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        let memo = memo
+        if row[date] != selected_voucher.date || row[account].is_empty() {
+            return Err(format!("row {row_number}: invalid voucher detail").into());
+        }
+        let entries = amounts.entries_by_currency(&row, row_number)?;
+        if entries.is_empty() {
+            return Err(format!("row {row_number}: missing currency amount").into());
+        }
+        let memo: String = memo
             .map(|column| row[column].chars().take(glosa_chars).collect())
             .unwrap_or_default();
-        details.entry(key).or_default().push(Detalle {
-            currency: row[currency].to_owned(),
-            account: row[account].to_owned(),
-            side: row[side].to_owned(),
-            amount: money(value),
-            memo,
-        });
+        for (currency, value) in entries {
+            details.entry(key.clone()).or_default().push(Detalle {
+                currency,
+                account: row[account].to_owned(),
+                side: row[side].to_owned(),
+                amount: money(value),
+                memo: memo.clone(),
+            });
+        }
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());
