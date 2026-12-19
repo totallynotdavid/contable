@@ -2207,8 +2207,16 @@ pub fn modificar_prestador(
         .ok_or_else(|| format!("unknown annex {kind}/{code}"))?;
     let non_domiciled = profile_field(&table, annex, "person_type").trim() == "D"
         || profile_field(&table, annex, "tax_residency_status").trim() == "non_domiciled";
-    if kind == "H" && non_domiciled && values[6].trim().is_empty() {
-        return Err("non-domiciled service providers require a road type".into());
+    if kind == "H" && non_domiciled {
+        for index in 6..=12 {
+            if values[index].trim().is_empty() {
+                return Err(format!(
+                    "non-domiciled service providers require {}",
+                    PROVIDER_PROFILE_HEADERS[index]
+                )
+                .into());
+            }
+        }
     }
     ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
     ensure_profile_columns(&mut table, &LEGACY_CAO_PENSION_FIELDS)?;

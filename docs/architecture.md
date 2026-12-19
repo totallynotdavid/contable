@@ -1660,8 +1660,10 @@ department, country, and postal code. The manual describes additional provider
 fields that are absent from the supplied CAO schema. Voucher details carry
 annex codes and validate them against the catalog when supplied; deletion does
 not scan every historical journal. `prestadores modificar` enforces the
-manual's required road type when an H annex is marked non-domiciled; the other
-conditional address-field requirements remain unverified.
+manual's required road type, road name, number, interior, zone type, zone name,
+and reference when an H annex is marked non-domiciled. Those address fields
+remain optional for a domiciled H annex. Stored code meanings and legacy screen
+parity remain unverified.
 [ctanex03.rs](../src/contabilidad/ctanex03.rs) creates a new annex and its
 person profile in one native CSV row from a single-entry CSV. The source's
 person-type choices and identity-document codes are supported; creation audit
