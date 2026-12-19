@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-const REPORT_COLUMNS: usize = 31;
+const REPORT_COLUMNS: usize = 33;
 
 #[derive(Default)]
 struct Comprobante {
@@ -24,6 +24,8 @@ struct Comprobante {
     conversion_type: String,
     exchange_rate: String,
     exchange_date: String,
+    source_currency: String,
+    rate_selection: String,
     observation: String,
     currencies: BTreeSet<String>,
     totals: BTreeMap<String, (String, String)>,
@@ -196,6 +198,8 @@ pub fn emitir(
         "area",
         "memo",
         "reference_annex",
+        "source_currency",
+        "rate_selection",
     ])?;
     let mut criteria = blank_record();
     criteria[0] = "criteria".to_owned();
@@ -231,6 +235,8 @@ pub fn emitir(
         voucher_row[14] = voucher.exchange_rate.clone();
         voucher_row[15] = voucher.exchange_date.clone();
         voucher_row[16] = voucher.observation.clone();
+        voucher_row[31] = voucher.source_currency.clone();
+        voucher_row[32] = voucher.rate_selection.clone();
         writer.write_record(voucher_row)?;
 
         if let Some(voucher_details) = details.remove(&key) {
@@ -323,6 +329,8 @@ fn cargar_metadata(
     let conversion_type = optional_column(&headers, "conversion_type");
     let exchange_rate = optional_column(&headers, "exchange_rate");
     let exchange_date = optional_column(&headers, "exchange_date");
+    let source_currency = optional_column(&headers, "source_currency");
+    let rate_selection = optional_column(&headers, "rate_selection");
     let observation = optional_column(&headers, "observation")
         .or_else(|| optional_column(&headers, "observations"));
     for row in reader.records() {
@@ -331,6 +339,10 @@ fn cargar_metadata(
         let Some(selected_voucher) = selected.get_mut(&key) else {
             continue;
         };
+        let stored_source_currency = value_at(&row, source_currency);
+        if !stored_source_currency.is_empty() && !matches!(stored_source_currency, "MN" | "US") {
+            return Err(format!("invalid source currency for voucher {}/{}", key.0, key.1).into());
+        }
         selected_voucher.description = value_at(&row, description).to_owned();
         selected_voucher.conversion = match value_at(&row, conversion) {
             "" | "N" => "N".to_owned(),
@@ -339,6 +351,8 @@ fn cargar_metadata(
         selected_voucher.conversion_type = value_at(&row, conversion_type).to_owned();
         selected_voucher.exchange_rate = value_at(&row, exchange_rate).to_owned();
         selected_voucher.exchange_date = value_at(&row, exchange_date).to_owned();
+        selected_voucher.source_currency = stored_source_currency.to_owned();
+        selected_voucher.rate_selection = value_at(&row, rate_selection).to_owned();
         selected_voucher.observation = value_at(&row, observation).to_owned();
     }
     Ok(())
