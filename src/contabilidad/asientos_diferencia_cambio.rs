@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{
         balance_dimensions::{BalanceDimensionColumns, BalanceDimensions, BalanceLevel},
         comprobantes, consolidacion,
@@ -478,9 +478,8 @@ fn calcular_saldos_hasta_mes(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let dimensions = BalanceDimensionColumns::from_headers(&headers);
     let mut balances = BTreeMap::<CandidateKey, [i128; 2]>::new();
@@ -504,30 +503,29 @@ fn calcular_saldos_hasta_mes(
         let Some(settings) = accounts_to_regularize.get(account_code) else {
             continue;
         };
-        let currency_index = match &row[currency] {
-            "MN" => 0,
-            "US" => 1,
-            value => {
-                return Err(format!(
-                    "unsupported currency {value} on configured account {account_code}"
-                )
-                .into());
-            }
-        };
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
-        let amount = cents(&row[amount])?;
+        let (mn_amount, us_amount) = amounts
+            .both(&row, index + 2)
+            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
         let signed = if side.is_debit() {
-            amount
+            [mn_amount, us_amount]
         } else {
-            amount
-                .checked_neg()
-                .ok_or("difference-change balance overflow")?
+            [
+                mn_amount
+                    .checked_neg()
+                    .ok_or("difference-change balance overflow")?,
+                us_amount
+                    .checked_neg()
+                    .ok_or("difference-change balance overflow")?,
+            ]
         };
         let key = candidate_key(account_code, settings, &row, &dimensions)?;
-        let balance = &mut balances.entry(key).or_default()[currency_index];
-        *balance = balance
-            .checked_add(signed)
-            .ok_or("difference-change balance overflow")?;
+        let balance = balances.entry(key).or_default();
+        for currency_index in 0..2 {
+            balance[currency_index] = balance[currency_index]
+                .checked_add(signed[currency_index])
+                .ok_or("difference-change balance overflow")?;
+        }
     }
     Ok(balances)
 }
