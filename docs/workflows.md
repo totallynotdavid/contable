@@ -14190,8 +14190,11 @@ converted with the US sale rate. Pass `-` for unused center or rate paths and
 dates. Percentages show execution as a share of budget, so budget equals 100%.
 
 The workpaper sums the current journal's selected-currency rows through the
-month limit. Its native sign convention treats accounts beginning with `7` as
-credit-normal and other accounts as debit-normal, and it uses the journal date.
+month limit. The journal accepts `currency,amount` or `mn_amount,us_amount`
+columns, and the report reads the selected native currency amount without
+converting journal execution. Its native sign convention treats accounts
+beginning with `7` as credit-normal and other accounts as debit-normal, and it
+uses the journal date.
 The manual does not define these calculation details, opening treatment,
 consolidated-voucher selection, account ordering, or the printed layout. The
 report marks parity partial.

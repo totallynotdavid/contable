@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 115 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 95 are indexed and 307 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 116 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 96 are indexed and 306 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -44,6 +44,14 @@ schema. Budget aggregation, journal dates and opening balances, account signs,
 finalized-voucher selection, conversion rules, and printed layout remain
 unverified; see the
 [CTPRES16 workflow](workflows.md#report-analytical-budget-execution-with-ctpres16).
+
+The SQL menu title maps CTPRES12 to the §9.4 budget-execution report. The
+`ctpres12` workpaper compares selected-month and year-to-date budget and
+execution by account or cost center. Its shared execution accumulator reads
+the selected native journal amount from either `currency,amount` or
+`mn_amount,us_amount`; CTPRES17 and CTPCDCB reuse that calculation. The SQL
+query, posting-state selection, signs, opening treatment, conversion details,
+and printed layout remain unverified.
 
 The SQL menu maps CTMANT02 to transfer of the chart, annexes, exchange rates,
 and general tables. Its legacy-named route uses the verified four-file CSV
