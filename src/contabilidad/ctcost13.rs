@@ -1,9 +1,5 @@
 use crate::{
-    contabilidad::{
-        comprobantes,
-        importes::{cents, money},
-        lado_asiento::LadoAsiento,
-    },
+    contabilidad::{comprobantes, importes::money, lado_asiento::LadoAsiento},
     vouchers::{column, deleted, journal_row_is_deleted},
 };
 use std::{
@@ -138,13 +134,6 @@ struct ReportRow<'a> {
     amounts: Totals,
 }
 
-struct AmountColumns {
-    mn: Option<usize>,
-    us: Option<usize>,
-    currency: Option<usize>,
-    amount: Option<usize>,
-}
-
 type MovementKey = (usize, String, String, String);
 type Movements = BTreeMap<MovementKey, Totals>;
 type CenterTotals = BTreeMap<(usize, String, String), Totals>;
@@ -251,7 +240,7 @@ fn collect_movements(
     if source_accounts.is_empty() {
         return Err("journal has no DCTAORI source-account column".into());
     }
-    let amount_columns = amount_columns(&headers)?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut movements = Movements::new();
 
@@ -293,7 +282,7 @@ fn collect_movements(
         }
         let side = LadoAsiento::from_detail_code(row[side].trim())
             .ok_or_else(|| format!("journal row {row_number} has invalid debit/credit side"))?;
-        let (amount_mn, amount_us) = read_amounts(&row, &amount_columns, row_number)?;
+        let (amount_mn, amount_us) = amounts.both(&row, row_number)?;
         for digits in selection.breakdown.widths() {
             let group = center_code.chars().take(*digits).collect::<String>();
             movements
@@ -303,57 +292,6 @@ fn collect_movements(
         }
     }
     Ok(movements)
-}
-
-fn amount_columns(headers: &csv::StringRecord) -> Result<AmountColumns, Box<dyn Error>> {
-    let mn = headers.iter().position(|header| header == "mn_amount");
-    let us = headers.iter().position(|header| header == "us_amount");
-    if mn.is_some() != us.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    let currency = headers.iter().position(|header| header == "currency");
-    let amount = headers.iter().position(|header| header == "amount");
-    if mn.is_none() && (currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
-    Ok(AmountColumns {
-        mn,
-        us,
-        currency,
-        amount,
-    })
-}
-
-fn read_amounts(
-    row: &csv::StringRecord,
-    columns: &AmountColumns,
-    row_number: usize,
-) -> Result<(i128, i128), Box<dyn Error>> {
-    if let (Some(mn), Some(us)) = (columns.mn, columns.us) {
-        return Ok((
-            optional_cents(row.get(mn).unwrap_or_default(), row_number, "mn_amount")?,
-            optional_cents(row.get(us).unwrap_or_default(), row_number, "us_amount")?,
-        ));
-    }
-    let currency_column = columns
-        .currency
-        .ok_or("journal currency column is missing")?;
-    let amount_column = columns.amount.ok_or("journal amount column is missing")?;
-    let currency = row.get(currency_column).unwrap_or_default().trim();
-    let amount = cents(row.get(amount_column).unwrap_or_default().trim())
-        .map_err(|error| format!("journal row {row_number}: {error}"))?;
-    match currency {
-        "MN" => Ok((amount, 0)),
-        "US" => Ok((0, amount)),
-        _ => Err(format!("journal row {row_number} has unsupported currency {currency}").into()),
-    }
-}
-
-fn optional_cents(value: &str, row_number: usize, field: &str) -> Result<i128, Box<dyn Error>> {
-    if value.trim().is_empty() {
-        return Ok(0);
-    }
-    cents(value.trim()).map_err(|error| format!("journal row {row_number} {field}: {error}").into())
 }
 
 fn write_workpaper(

@@ -135,6 +135,10 @@ header and per-line conversion metadata, validation, and CSV schema expansion.
 Shared fixed-decimal amount parsing and formatting lives in
 [importes.rs](../src/contabilidad/importes.rs). Voucher validation, posting,
 accounting reports, and bank reconciliation use it.
+The shared journal amount reader in
+[`comprobantes/amounts.rs`](../src/contabilidad/comprobantes/amounts.rs)
+prefers populated `mn_amount` and `us_amount` fields. When both are empty, it
+maps `currency` and `amount` into the matching native currency.
 [lado_asiento.rs](../src/contabilidad/lado_asiento.rs) defines the shared
 debit/credit side contract. It parses native journal `D`/`H` values separately
 from legacy detail aliases `D`/`H`/`+`/`-`.

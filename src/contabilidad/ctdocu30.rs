@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{anexos, comprobantes},
     vouchers::{self, column},
 };
@@ -477,17 +477,8 @@ fn select_movements(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account_code = column(&headers, "account")?;
-    let currency = optional_column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = optional_column(&headers, "amount")?;
-    let mn_amount = optional_column(&headers, "mn_amount")?;
-    let us_amount = optional_column(&headers, "us_amount")?;
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    if mn_amount.is_none() && (currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let cost_center = optional_column(&headers, "cost_center")?;
     let area = optional_column(&headers, "area")?;
     let annex_type = optional_column(&headers, "annex_type")?;
@@ -610,31 +601,7 @@ fn select_movements(
             ),
             _ => unreachable!(),
         };
-        let (amount_mn, amount_us) = match (mn_amount, us_amount) {
-            (Some(mn_column), Some(us_column))
-                if !row[mn_column].is_empty() || !row[us_column].is_empty() =>
-            {
-                (
-                    parse_optional_amount(&row[mn_column], row_number, "mn_amount")?,
-                    parse_optional_amount(&row[us_column], row_number, "us_amount")?,
-                )
-            }
-            _ if let (Some(currency_column), Some(amount_column)) = (currency, amount) => {
-                let source_amount = cents(&row[amount_column])
-                    .map_err(|error| format!("journal row {row_number}: {error}"))?;
-                match row[currency_column].trim() {
-                    "MN" => (source_amount, 0),
-                    "US" => (0, source_amount),
-                    _ => {
-                        return Err(format!(
-                            "journal row {row_number}: currency must be MN or US when dual-currency amounts are empty"
-                        )
-                        .into());
-                    }
-                }
-            }
-            _ => (0, 0),
-        };
+        let (amount_mn, amount_us) = amounts.both(&row, row_number)?;
         let (signed_mn, signed_us) = match &row[side] {
             "D" | "+" => (
                 amount_mn.checked_neg().ok_or("MN amount overflow")?,
@@ -1157,12 +1124,4 @@ fn has_income_expense_type(data: &[u8]) -> Result<bool, Box<dyn Error>> {
 fn has_column(data: &[u8], name: &str) -> Result<bool, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     Ok(reader.headers()?.iter().any(|header| header == name))
-}
-
-fn parse_optional_amount(value: &str, row: usize, field: &str) -> Result<i128, Box<dyn Error>> {
-    if value.is_empty() {
-        Ok(0)
-    } else {
-        cents(value).map_err(|error| format!("journal row {row}: invalid {field}: {error}").into())
-    }
 }

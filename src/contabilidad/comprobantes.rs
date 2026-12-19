@@ -17,6 +17,7 @@ use std::{
 
 mod adaptador_ledger;
 mod almacenamiento;
+mod amounts;
 pub mod bimoneda;
 pub mod carga_csv;
 pub mod conversion;
@@ -35,6 +36,7 @@ pub mod transferencia_csv;
 pub(crate) use super::fechas::{date_parts, valid_date};
 pub(crate) use adaptador_ledger::{translate_accounts, translate_journal};
 pub(crate) use almacenamiento::{write_new_file_with, write_new_files, write_new_files_with};
+pub(crate) use amounts::JournalAmounts;
 pub(crate) use cuentas::{
     validate_account_types_with_cost_centers, validate_manual_entries,
     validate_payment_method_value,

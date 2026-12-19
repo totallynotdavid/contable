@@ -433,16 +433,7 @@ fn collect_activity(
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let source_currency = optional_column(&headers, "currency")?;
-    let amount = optional_column(&headers, "amount")?;
-    let mn_amount = optional_column(&headers, "mn_amount")?;
-    let us_amount = optional_column(&headers, "us_amount")?;
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let selected_year = &month[..4];
     let selected_month = &month[5..];
@@ -500,15 +491,9 @@ fn collect_activity(
         {
             continue;
         }
-        let value = amount_for_currency(
-            &row,
-            currency,
-            source_currency,
-            amount,
-            mn_amount,
-            us_amount,
-        )
-        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        let value = amounts
+            .for_currency(&row, currency)
+            .map_err(|error| format!("journal row {row_number}: {error}"))?;
         let entry = activity.entry(account_code.to_owned()).or_default();
         let current_period = selected_date.get(0..7) == Some(month);
         match (mode, row[side].trim(), current_period) {
@@ -698,35 +683,6 @@ fn load_balance_prefixes(data: &[u8]) -> Result<BalancePrefixes, Box<dyn Error>>
         return Err("CTTABL Table CG must include at least one I-prefixed account rule".into());
     }
     Ok(prefixes)
-}
-
-fn amount_for_currency(
-    row: &csv::StringRecord,
-    currency: &str,
-    source_currency: Option<usize>,
-    amount: Option<usize>,
-    mn_amount: Option<usize>,
-    us_amount: Option<usize>,
-) -> Result<i128, Box<dyn Error>> {
-    if let (Some(mn), Some(us)) = (mn_amount, us_amount)
-        && (!row[mn].is_empty() || !row[us].is_empty())
-    {
-        return parse_amount(match currency {
-            "MN" => &row[mn],
-            "US" => &row[us],
-            _ => unreachable!(),
-        });
-    }
-    let (Some(source_currency), Some(amount)) = (source_currency, amount) else {
-        return Ok(0);
-    };
-    match row[source_currency].trim() {
-        "MN" | "US" if row[source_currency].trim() == currency => {
-            cents(&row[amount]).map_err(|error| error.into())
-        }
-        "MN" | "US" => Ok(0),
-        value => Err(format!("unsupported source currency {value}").into()),
-    }
 }
 
 fn parse_amount(value: &str) -> Result<i128, Box<dyn Error>> {
@@ -1122,20 +1078,4 @@ fn write_summary<W: Write>(
             amounts: row.amounts,
         },
     )
-}
-
-fn optional_column(
-    headers: &csv::StringRecord,
-    name: &str,
-) -> Result<Option<usize>, Box<dyn Error>> {
-    let mut matches = headers
-        .iter()
-        .enumerate()
-        .filter(|(_, header)| *header == name)
-        .map(|(index, _)| index);
-    let result = matches.next();
-    if matches.next().is_some() {
-        return Err(format!("CSV has more than one {name} column").into());
-    }
-    Ok(result)
 }
