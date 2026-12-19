@@ -1,7 +1,7 @@
-use crate::contabilidad::importes::{cents, money};
+use crate::contabilidad::importes::money;
 use crate::contabilidad::{
-    balance_dimensions::BalanceLevel, comprobantes, consolidacion, ctcier01, ctutil22, periodos,
-    plan_de_cuentas,
+    balance_dimensions::BalanceLevel, comprobantes, consolidacion, ctcier01, ctutil22,
+    lado_asiento::LadoAsiento, periodos, plan_de_cuentas,
 };
 use crate::vouchers::{self, column};
 use std::{
@@ -584,10 +584,9 @@ fn calcular_saldos_de_apertura_mapeado(
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
-    let source_currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let detail_fields: Vec<_> = headers
         .iter()
@@ -595,14 +594,21 @@ fn calcular_saldos_de_apertura_mapeado(
         .filter_map(|(index, name)| {
             (!matches!(
                 name,
-                "_deleted" | "date" | "subjournal" | "voucher" | "currency" | "side" | "amount"
+                "_deleted"
+                    | "date"
+                    | "subjournal"
+                    | "voucher"
+                    | "currency"
+                    | "side"
+                    | "amount"
+                    | "mn_amount"
+                    | "us_amount"
             ))
             .then_some((name.to_owned(), index))
         })
         .collect();
     let mut balances = BTreeMap::<Vec<String>, SaldoApertura>::new();
     let mut totals = [0i128; 2];
-    let both_currencies = currency == "AMBAS";
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
@@ -613,14 +619,17 @@ fn calcular_saldos_de_apertura_mapeado(
                 .get(..7)
                 .ok_or_else(|| format!("row {}: invalid journal date", index + 2))?,
         )?;
-        if row_month > prior_month || (!both_currencies && &row[source_currency] != currency) {
+        if row_month > prior_month {
             continue;
         }
-        let currency_index = match &row[source_currency] {
-            "MN" => 0,
-            "US" => 1,
-            value => return Err(format!("unsupported opening currency {value}").into()),
-        };
+        let (mut mn_amount, mut us_amount) = amounts
+            .both(&row, index + 2)
+            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        if currency == "MN" {
+            us_amount = 0;
+        } else if currency == "US" {
+            mn_amount = 0;
+        }
         let account_code = &row[account];
         let source_settings = prior_accounts
             .get(account_code)
@@ -640,11 +649,14 @@ fn calcular_saldos_de_apertura_mapeado(
             .ok_or_else(|| format!("mapped account {target_code} was not found"))?;
         let account_column = column(&headers, "account")?;
         let group_fields = campos_de_saldo(&headers, target_settings, target_code)?;
-        let amount = cents(&row[amount])?;
-        let signed = match &row[side] {
-            "D" | "+" => amount,
-            "H" | "-" => amount.checked_neg().ok_or("opening balance overflow")?,
-            _ => return Err("invalid debit/credit side".into()),
+        let side = LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("journal row {} has an invalid side", index + 2))?;
+        let signed = match side {
+            LadoAsiento::Debe => [mn_amount, us_amount],
+            LadoAsiento::Haber => [
+                mn_amount.checked_neg().ok_or("opening balance overflow")?,
+                us_amount.checked_neg().ok_or("opening balance overflow")?,
+            ],
         };
         let key: Vec<_> = group_fields
             .iter()
@@ -679,13 +691,14 @@ fn calcular_saldos_de_apertura_mapeado(
                 *value = None;
             }
         }
-        let currency_balance = &mut balance.currencies[currency_index];
-        *currency_balance = currency_balance
-            .checked_add(signed)
-            .ok_or("opening balance overflow")?;
-        totals[currency_index] = totals[currency_index]
-            .checked_add(signed)
-            .ok_or("opening balance overflow")?;
+        for currency_index in 0..2 {
+            balance.currencies[currency_index] = balance.currencies[currency_index]
+                .checked_add(signed[currency_index])
+                .ok_or("opening balance overflow")?;
+            totals[currency_index] = totals[currency_index]
+                .checked_add(signed[currency_index])
+                .ok_or("opening balance overflow")?;
+        }
     }
     Ok(SaldosApertura {
         headers,
@@ -726,13 +739,16 @@ fn escribir_plantilla(
         .map(|(position, (name, _))| (name.as_str(), position))
         .collect();
     let mut output_headers = Vec::new();
+    let mut amount_columns_written = false;
     for name in &saldos.headers {
         match name.as_ref() {
             "currency" => {}
-            "amount" => {
+            "amount" | "mn_amount" | "us_amount" if !amount_columns_written => {
                 output_headers.push("mn_amount".to_owned());
                 output_headers.push("us_amount".to_owned());
+                amount_columns_written = true;
             }
+            "amount" | "mn_amount" | "us_amount" => {}
             _ => output_headers.push(name.to_owned()),
         }
     }
@@ -862,10 +878,9 @@ fn validar_saldos_de_cierre(
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut balances = BTreeMap::new();
     let prior_year = prior_month.year();
@@ -888,19 +903,26 @@ fn validar_saldos_de_cierre(
             continue;
         }
         let account_code = &row[account];
-        let currency_code = &row[currency];
-        let amount = cents(&row[amount])?;
-        let signed = match &row[side] {
-            "D" | "+" => amount,
-            "H" | "-" => amount.checked_neg().ok_or("opening balance overflow")?,
-            _ => return Err("invalid debit/credit side".into()),
+        let (mn_amount, us_amount) = amounts
+            .both(&row, index + 2)
+            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let side = LadoAsiento::from_detail_code(&row[side])
+            .ok_or_else(|| format!("journal row {} has an invalid side", index + 2))?;
+        let signed = match side {
+            LadoAsiento::Debe => [mn_amount, us_amount],
+            LadoAsiento::Haber => [
+                mn_amount.checked_neg().ok_or("opening balance overflow")?,
+                us_amount.checked_neg().ok_or("opening balance overflow")?,
+            ],
         };
-        let balance = balances
-            .entry((account_code.to_owned(), currency_code.to_owned()))
-            .or_insert(0i128);
-        *balance = balance
-            .checked_add(signed)
-            .ok_or("opening balance overflow")?;
+        for (currency, amount) in [("MN", signed[0]), ("US", signed[1])] {
+            let balance = balances
+                .entry((account_code.to_owned(), currency.to_owned()))
+                .or_insert(0i128);
+            *balance = balance
+                .checked_add(amount)
+                .ok_or("opening balance overflow")?;
+        }
     }
     if !has_prior_year_data {
         return Err(format!("prior year {prior_year} has no journal entries").into());

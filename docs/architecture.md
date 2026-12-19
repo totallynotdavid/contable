@@ -1660,7 +1660,9 @@ the sequence and maps the manual's 1/2 spacing choice to compact or expanded
 row padding; exact legacy layout remains unverified.
 [ctmovi99.rs](../src/contabilidad/ctmovi99.rs) implements CTMOVI99's year-end
 closing workflow. Its `generar` command prepares one December closing voucher
-at a time from consolidated, finalized annual journal balances. It validates
+at a time from consolidated, finalized annual journal balances. It accepts
+`currency,amount` and `mn_amount,us_amount` journal layouts and emits a
+bimonetary template. It validates
 the December month and monthly consolidation cutoffs with `MesContable`. It
 reverses source balances for `S` and offsets them to configured targets for
 `T`, preserving detail fields and balancing MN and US separately. It requires
@@ -1703,7 +1705,8 @@ records through December, checks configured closing vouchers before sequence
 017, rejects sequence 017 if it is already posted, checks account-code
 continuity, and requires an open target month. It rejects nonzero closing
 balances on accounts outside the balance types `A` and `P`. Its `generar`
-command emits registration templates from finalized balance-account rows
+command reads single-currency and bimonetary journal rows, then emits
+registration templates from finalized balance-account rows
 grouped by configured balance level: account, account plus annex, or account
 plus annex and document identity. Required posting controls remain grouping
 dimensions. Conflicting optional journal fields are blanked within a group.

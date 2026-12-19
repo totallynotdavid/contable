@@ -11332,14 +11332,15 @@ contable asientos-cierre registrar-generado \
 The generator requires P/D consolidation for each month from January through
 December and verifies finalized voucher hashes for every month with voucher
 data. It reads active journal rows in the selected calendar year, ignoring rows
-marked `_deleted=true`. It sets the template date to December 31, uses subjournal
-`99`, and uses the voucher number from the selected sequence. `S` reverses the
-matched source balances. `T` reverses each matched source balance and posts the
-same signed amount to its target. Account patterns ending in `X` match account
-prefixes. MN and US
-balances are calculated and checked independently. The template retains the
-journal's other detail fields, grouping by account and those fields. `X`
-operation sequences are omissions and do not produce a voucher template.
+marked `_deleted=true`. It accepts `currency,amount` rows or bimonetary
+`mn_amount,us_amount` rows. It sets the template date to December 31, uses
+subjournal `99`, and uses the voucher number from the selected sequence. `S`
+reverses the matched source balances. `T` reverses each matched source balance
+and posts the same signed amount to its target. Account patterns ending in `X`
+match account prefixes. MN and US balances are calculated and checked
+independently. The template retains the journal's other detail fields, grouping
+by account and those fields. `X` operation sequences are omissions and do not
+produce a voucher template.
 Manual §5.14.4 requires closing sequences 013 and 014 to be entered manually;
 the generator rejects those non-omitted sequence numbers. If either sequence is
 configured as `X`, it returns successfully without emitting a voucher template,
@@ -12039,7 +12040,8 @@ contable comprobantes registrar-auto \
 ```
 
 The command checks the same prerequisites as `validar`, then derives balances
-for the selected currencies from finalized prior-year journal rows. It emits
+for the selected currencies from finalized prior-year journal rows. It accepts
+`currency,amount` rows or bimonetary `mn_amount,us_amount` rows. It emits
 balance accounts (`A` and `P`) as a voucher template. The grouping follows the
 account's configured balance level: level 1 by account, level 2 by account and
 annex, and level 3 by account, annex, document type, and document number

@@ -2,6 +2,7 @@ use crate::{
     contabilidad::{
         balance_comprobacion, comprobantes, consolidacion,
         ctcier01::{ClosingRule, load_accounts, number, read, validate_accounts},
+        lado_asiento::LadoAsiento,
         periodos::{self, MesContable},
     },
     vouchers::{self, column},
@@ -485,10 +486,9 @@ pub fn generar(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|name| name == "_deleted");
     let details: Vec<_> = headers
         .iter()
@@ -504,6 +504,8 @@ pub fn generar(
                     | "account"
                     | "side"
                     | "amount"
+                    | "mn_amount"
+                    | "us_amount"
             ))
             .then_some(index)
         })
@@ -567,23 +569,26 @@ pub fn generar(
         if !source_rules.contains_key(&row[account]) {
             continue;
         }
-        let currency_index = match &row[currency] {
-            "MN" => 0,
-            "US" => 1,
-            value => return Err(format!("unsupported closing currency {value}").into()),
-        };
-        let value = crate::contabilidad::importes::cents(&row[amount])?;
-        let signed = match &row[side] {
-            "D" => value,
-            "H" => value.checked_neg().ok_or("closing balance overflow")?,
-            _ => return Err("invalid closing debit/credit side".into()),
+        let (mn_amount, us_amount) = amounts
+            .both(&row, index + 2)
+            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let side = LadoAsiento::from_journal_code(&row[side])
+            .ok_or_else(|| format!("journal row {} has an invalid side", index + 2))?;
+        let signed = match side {
+            LadoAsiento::Debe => [mn_amount, us_amount],
+            LadoAsiento::Haber => [
+                mn_amount.checked_neg().ok_or("closing balance overflow")?,
+                us_amount.checked_neg().ok_or("closing balance overflow")?,
+            ],
         };
         let mut key = vec![row[account].to_owned()];
         key.extend(details.iter().map(|index| row[*index].to_owned()));
-        let balance = &mut balances.entry(key).or_default()[currency_index];
-        *balance = balance
-            .checked_add(signed)
-            .ok_or("closing balance overflow")?;
+        let balance = balances.entry(key).or_default();
+        for currency_index in 0..2 {
+            balance[currency_index] = balance[currency_index]
+                .checked_add(signed[currency_index])
+                .ok_or("closing balance overflow")?;
+        }
     }
     if let Some((previous_sequence, previous_voucher)) = required_prior_vouchers
         .iter()
