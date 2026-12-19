@@ -2980,6 +2980,7 @@ typst compile --root / --input data=diario-resumido.csv \
 The command selects `MN` or `US` and groups account codes at two, three, or
 eight characters, matching the recovered form's account-level choices. It
 sums debit and credit amounts for journal lines in the selected currency and
+accepts both `currency,amount` and `mn_amount,us_amount` journal schemas. It
 omits rows marked `_deleted=true`. CSV and Typst replace the legacy print,
 screen, and text outputs. The workpaper is partial. Currency selection,
 group-name fallback, ordering, and printed layout have not been compared with
