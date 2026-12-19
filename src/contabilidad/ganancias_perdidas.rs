@@ -1,6 +1,5 @@
 use crate::{
-    contabilidad::balance_comprobacion,
-    contabilidad::importes::cents,
+    contabilidad::{balance_comprobacion, comprobantes::JournalAmounts},
     vouchers::{column, deleted},
 };
 use std::{
@@ -183,16 +182,16 @@ fn accumulate(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
-    let source_currency = column(&headers, "currency")?;
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let selected_year = &selected_month[..4];
     let mut totals = BTreeMap::<String, Totals>::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
         if let Some(index) = deleted_column {
             if deleted(&row[index])? {
                 continue;
@@ -200,11 +199,10 @@ fn accumulate(
         }
         let date = &row[date];
         let period = date.get(..7).ok_or("journal date must use YYYY-MM-DD")?;
-        if period.len() != 7
-            || &period[..4] != selected_year
-            || period > selected_month
-            || &row[source_currency] != currency
-        {
+        if period.len() != 7 || &period[..4] != selected_year || period > selected_month {
+            continue;
+        }
+        if !amounts.has_amount_for_currency(&row, currency) {
             continue;
         }
         if date.len() < 10 || date.as_bytes().get(7) != Some(&b'-') {
@@ -221,7 +219,9 @@ fn accumulate(
             continue;
         }
 
-        let amount = cents(&row[amount])?;
+        let amount = amounts
+            .amount_for_currency_if_present(&row, currency, row_number)?
+            .ok_or_else(|| format!("journal row {row_number} has no selected currency amount"))?;
         let (debit, credit) = match &row[side] {
             "D" | "+" => (amount, 0),
             "H" | "-" => (0, amount),
@@ -263,17 +263,17 @@ fn accumulate_by_center(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
-    let source_currency = column(&headers, "currency")?;
     let account_column = column(&headers, "account")?;
     let center_column = column(&headers, "cost_center")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let year = &selected_month[..4];
     let mut totals = BTreeMap::<(String, String), Totals>::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
         if let Some(index) = deleted_column {
             if deleted(&row[index])? {
                 continue;
@@ -283,11 +283,10 @@ fn accumulate_by_center(
         let period = date_value
             .get(..7)
             .ok_or("journal date must use YYYY-MM-DD")?;
-        if period.len() != 7
-            || &period[..4] != year
-            || period > selected_month
-            || &row[source_currency] != currency
-        {
+        if period.len() != 7 || &period[..4] != year || period > selected_month {
+            continue;
+        }
+        if !amounts.has_amount_for_currency(&row, currency) {
             continue;
         }
         if date_value.len() < 10 || date_value.as_bytes().get(7) != Some(&b'-') {
@@ -312,7 +311,9 @@ fn accumulate_by_center(
             continue;
         }
 
-        let amount = cents(&row[amount])?;
+        let amount = amounts
+            .amount_for_currency_if_present(&row, currency, row_number)?
+            .ok_or_else(|| format!("journal row {row_number} has no selected currency amount"))?;
         let total = totals
             .entry((center_code.to_owned(), account_code.to_owned()))
             .or_default();
