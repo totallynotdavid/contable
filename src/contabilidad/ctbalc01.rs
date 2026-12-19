@@ -424,16 +424,7 @@ fn accumulate_annex_balances(
     let voucher = column(&headers, "voucher")?;
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let source_currency = optional_column(&headers, "currency")?;
-    let amount = optional_column(&headers, "amount")?;
-    let mn_amount = optional_column(&headers, "mn_amount")?;
-    let us_amount = optional_column(&headers, "us_amount")?;
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let annex_type = optional_column(&headers, "annex_type")?;
     let annex = optional_column(&headers, "annex")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
@@ -459,15 +450,9 @@ fn accumulate_annex_balances(
             continue;
         }
         let is_opening = voucher_month.as_str() < selected_month;
-        let value = amount_for_currency(
-            &row,
-            currency,
-            source_currency,
-            amount,
-            mn_amount,
-            us_amount,
-        )
-        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        let value = amounts
+            .for_currency(&row, currency)
+            .map_err(|error| format!("journal row {row_number}: {error}"))?;
         if value == 0 {
             continue;
         }
@@ -589,16 +574,7 @@ fn collect_account_movements(
     let voucher = column(&headers, "voucher")?;
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let source_currency = optional_column(&headers, "currency")?;
-    let amount = optional_column(&headers, "amount")?;
-    let mn_amount = optional_column(&headers, "mn_amount")?;
-    let us_amount = optional_column(&headers, "us_amount")?;
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let annex_type = optional_column(&headers, "annex_type")?;
     let annex = optional_column(&headers, "annex")?;
     let cost_center = optional_column(&headers, "cost_center")?;
@@ -636,15 +612,9 @@ fn collect_account_movements(
         if line_date.get(..7) != Some(month) || row[account_column].trim() != account {
             continue;
         }
-        let value = amount_for_currency(
-            &row,
-            currency,
-            source_currency,
-            amount,
-            mn_amount,
-            us_amount,
-        )
-        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        let value = amounts
+            .for_currency(&row, currency)
+            .map_err(|error| format!("journal row {row_number}: {error}"))?;
         if value == 0 {
             continue;
         }
@@ -870,16 +840,7 @@ fn accumulate(
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let source_currency = optional_column(&headers, "currency")?;
-    let amount = optional_column(&headers, "amount")?;
-    let mn_amount = optional_column(&headers, "mn_amount")?;
-    let us_amount = optional_column(&headers, "us_amount")?;
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
-    if mn_amount.is_none() && (source_currency.is_none() || amount.is_none()) {
-        return Err("journal needs currency and amount or both mn_amount and us_amount".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let annex_type = optional_column(&headers, "annex_type")?;
     let annex = optional_column(&headers, "annex")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
@@ -915,15 +876,9 @@ fn accumulate(
         ) {
             continue;
         }
-        let value = amount_for_currency(
-            &row,
-            currency,
-            source_currency,
-            amount,
-            mn_amount,
-            us_amount,
-        )
-        .map_err(|error| format!("journal row {row_number}: {error}"))?;
+        let value = amounts
+            .for_currency(&row, currency)
+            .map_err(|error| format!("journal row {row_number}: {error}"))?;
         let balance = match row[side].trim() {
             "D" | "+" if line_period < month => Balance {
                 opening: value,
@@ -1061,47 +1016,6 @@ fn accumulate_balance_export(
         }
     }
     Ok(balances)
-}
-
-fn amount_for_currency(
-    row: &csv::StringRecord,
-    currency: &str,
-    source_currency: Option<usize>,
-    amount: Option<usize>,
-    mn_amount: Option<usize>,
-    us_amount: Option<usize>,
-) -> Result<i128, Box<dyn Error>> {
-    if let (Some(mn), Some(us)) = (mn_amount, us_amount)
-        && (!row[mn].is_empty() || !row[us].is_empty())
-    {
-        let value = match currency {
-            "MN" => &row[mn],
-            "US" => &row[us],
-            _ => unreachable!(),
-        };
-        return parse_amount(value);
-    }
-    let (Some(source_currency), Some(amount)) = (source_currency, amount) else {
-        return Ok(0);
-    };
-    match row[source_currency].trim() {
-        "MN" | "US" => {
-            if row[source_currency].trim() == currency {
-                cents(&row[amount]).map_err(|error| error.into())
-            } else {
-                Ok(0)
-            }
-        }
-        value => Err(format!("unsupported source currency {value}").into()),
-    }
-}
-
-fn parse_amount(value: &str) -> Result<i128, Box<dyn Error>> {
-    if value.trim().is_empty() {
-        Ok(0)
-    } else {
-        cents(value).map_err(|error| error.into())
-    }
 }
 
 fn sum_balances(values: impl Iterator<Item = Balance>) -> Result<Balance, Box<dyn Error>> {
