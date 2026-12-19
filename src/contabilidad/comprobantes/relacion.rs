@@ -1,7 +1,7 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{lado_asiento::LadoAsiento, moneda::MonedaAsiento},
-    vouchers::column,
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -220,9 +220,11 @@ fn emitir(
     let date = column(&journal_headers, "date")?;
     let subjournal = column(&journal_headers, "subjournal")?;
     let voucher = column(&journal_headers, "voucher")?;
-    let currency = column(&journal_headers, "currency")?;
     let side = column(&journal_headers, "side")?;
-    let amount = column(&journal_headers, "amount")?;
+    let amounts = super::JournalAmounts::from_headers(&journal_headers)?;
+    let deleted_column = journal_headers
+        .iter()
+        .position(|header| header == "_deleted");
     let mut voucher_dates = HashMap::new();
     let mut details: HashMap<_, Vec<csv::StringRecord>> = HashMap::new();
     let mut totals: BTreeMap<_, (i128, i128)> = BTreeMap::new();
@@ -252,18 +254,28 @@ fn emitir(
         if !selected.contains_key(&key) {
             continue;
         }
-        let currency_code = MonedaAsiento::from_code(&row[currency])
-            .ok_or_else(|| format!("row {}: invalid currency", index + 2))?
-            .code();
-        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        let totals = totals
-            .entry((key.0.clone(), key.1.clone(), currency_code.to_owned()))
-            .or_default();
+        let row_number = index + 2;
+        let deleted = vouchers::journal_row_is_deleted(&row, deleted_column, row_number)?;
+        details.entry(key.clone()).or_default().push(row.clone());
+        if deleted {
+            continue;
+        }
+        let entries = amounts.entries_by_currency(&row, row_number)?;
+        if entries.is_empty() {
+            return Err(format!("row {row_number}: missing currency amount").into());
+        }
         let side = LadoAsiento::from_detail_code(&row[side])
-            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
-        let total = side.total_mut(totals);
-        *total = total.checked_add(value).ok_or("amount total overflow")?;
-        details.entry(key).or_default().push(row);
+            .ok_or_else(|| format!("row {row_number}: invalid debit/credit side"))?;
+        for (currency, value) in entries {
+            let currency_code = MonedaAsiento::from_code(&currency)
+                .ok_or_else(|| format!("row {row_number}: invalid currency"))?
+                .code();
+            let totals = totals
+                .entry((key.0.clone(), key.1.clone(), currency_code.to_owned()))
+                .or_default();
+            let total = side.total_mut(totals);
+            *total = total.checked_add(value).ok_or("amount total overflow")?;
+        }
     }
 
     for (key, status) in &selected {

@@ -1,8 +1,5 @@
 use crate::{
-    contabilidad::{
-        importes::{cents, money},
-        periodos,
-    },
+    contabilidad::{importes::money, periodos},
     movements,
     vouchers::{self, column},
 };
@@ -461,9 +458,9 @@ pub fn situacion_con_estado(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut voucher_dates = HashMap::new();
     let mut voucher_rows: HashMap<(String, String), Vec<csv::StringRecord>> = HashMap::new();
     let mut totals: BTreeMap<(String, String, String), (i128, i128)> = BTreeMap::new();
@@ -495,20 +492,34 @@ pub fn situacion_con_estado(
         if !selected.contains_key(&key) {
             continue;
         }
-        if row[currency].is_empty() {
-            return Err(format!("row {}: missing currency", index + 2).into());
+        let row_number = index + 2;
+        let deleted = vouchers::journal_row_is_deleted(&row, deleted_column, row_number)?;
+        voucher_rows
+            .entry(key.clone())
+            .or_default()
+            .push(row.clone());
+        if deleted {
+            continue;
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        let totals = totals
-            .entry((key.0.clone(), key.1.clone(), row[currency].to_owned()))
-            .or_default();
-        let total = match &row[side] {
-            "D" | "+" => &mut totals.0,
-            "H" | "-" => &mut totals.1,
-            _ => return Err(format!("row {}: invalid debit/credit side", index + 2).into()),
+        let entries = amounts.entries_by_currency(&row, row_number)?;
+        if entries.is_empty() {
+            return Err(format!("row {row_number}: missing currency amount").into());
+        }
+        let debit = match &row[side] {
+            "D" | "+" => true,
+            "H" | "-" => false,
+            _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        *total = total.checked_add(value).ok_or("amount total overflow")?;
-        voucher_rows.entry(key).or_default().push(row);
+        for (currency, value) in entries {
+            if currency.is_empty() {
+                return Err(format!("row {row_number}: missing currency").into());
+            }
+            let totals = totals
+                .entry((key.0.clone(), key.1.clone(), currency))
+                .or_default();
+            let total = if debit { &mut totals.0 } else { &mut totals.1 };
+            *total = total.checked_add(value).ok_or("amount total overflow")?;
+        }
     }
 
     for (key, estado) in &selected {
