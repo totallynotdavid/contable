@@ -368,6 +368,7 @@ pub mod ctregv21;
 pub mod ctregv33;
 pub mod ctrgnd01;
 pub mod ctrgnd02;
+pub mod ctrhon01;
 pub mod cttabe01;
 pub mod cttabl01;
 pub mod cttabl03;

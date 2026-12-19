@@ -6651,6 +6651,32 @@ another CTP line; conflicting values stop generation instead of silently
 replacing the receipt identity. Legacy series splitting, the derived fields,
 row order, and exact monthly archive parity remain unverified.
 
+## Query honorarios receipts with CTRHON01
+
+Filter the generated honorarios archive by all periods or one period, with an
+optional exact annex code:
+
+```sh
+contable ctrhon01 consultar honorarios-preview.csv todos - \
+  > honorarios-all.csv
+contable ctrhon01 consultar honorarios-preview.csv 2025/01 H001 \
+  > honorarios-provider.csv
+contable ctrhon01 consultar honorarios-preview.csv actual - \
+  > honorarios-current-period.csv
+typst compile --input data=honorarios-provider.csv \
+  reports/ctrhon01.typ honorarios-provider.pdf
+```
+
+The period uses `YYYY/MM`, matching the recovered form mask. `actual` selects
+the current local month, matching the manual's default when no period is
+entered. The annex filter matches the full `HO_CODANE` value. The query
+preserves archive row order, ignores `_deleted=true` rows, and writes a
+criteria record followed by matching rows with all 28 `HO_*` columns. The PDF
+shows receipt identity and archived amounts. The manual's linked voucher
+status, origin, glosa, birth date, institution, commission type, pension detail,
+and Excel report layout are not available in this archive query; those fields
+and exact legacy parity remain open.
+
 Apply the `honorarios_54` account entries from a CTUTIL50 equivalence plan:
 
 ```sh

@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 111 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 91 are indexed and 311 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 112 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 92 are indexed and 310 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -16,6 +16,14 @@ The SQL menu maps `CTCOMC01` to the cash-purchase report. The `ctcomc01` route
 selects journal cash-purchase metadata by document or voucher date, supports
 the four recovered ordering choices, and writes CSV detail and separate MN/US
 totals for Typst. Its stored-field selection, SQL results, and printed layout
+remain unverified.
+
+The SQL menu maps `CTRHON01` to honorarios receipt consultation. The
+`ctrhon01` route applies the recovered all-period or month (including the
+current-local-month default) and exact annex-code filters to the 28-column
+native honorarios archive, then emits CSV and Typst
+output. The linked voucher detail and Excel report fields are not present in
+that archive; SQL selection, those missing fields, and legacy layout parity
 remain unverified.
 
 The recovered SQL-backed `frmCTPRES40` report is implemented as
