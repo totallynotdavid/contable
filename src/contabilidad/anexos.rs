@@ -2201,8 +2201,14 @@ pub fn modificar_prestador(
 
     let mut table = read(path)?;
     let key = (kind.to_owned(), code.to_owned());
-    if !table.records.contains_key(&key) {
-        return Err(format!("unknown annex {kind}/{code}").into());
+    let annex = table
+        .records
+        .get(&key)
+        .ok_or_else(|| format!("unknown annex {kind}/{code}"))?;
+    let non_domiciled = profile_field(&table, annex, "person_type").trim() == "D"
+        || profile_field(&table, annex, "tax_residency_status").trim() == "non_domiciled";
+    if kind == "H" && non_domiciled && values[6].trim().is_empty() {
+        return Err("non-domiciled service providers require a road type".into());
     }
     ensure_profile_columns(&mut table, &CAO_PERSON_FIELDS)?;
     ensure_profile_columns(&mut table, &LEGACY_CAO_PENSION_FIELDS)?;
