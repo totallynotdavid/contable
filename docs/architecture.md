@@ -1243,6 +1243,9 @@ Both use the shared loader.
 [ctmovi47.rs](../src/contabilidad/ctmovi47.rs) also routes its legacy menu
 name to the shared CSV batch loader. It provides the generic native voucher
 template; the CTMOVI47 Excel workbook fields and mapping remain unrecovered.
+[ctmovi94.rs](../src/contabilidad/ctmovi94.rs) routes the cheque-voucher import
+menu to the same loader with retained or automatic numbering. Its workbook
+fields and cheque-specific validation remain unrecovered.
 [ctmovi32.rs](../src/contabilidad/ctmovi32.rs) adapts the manual's normalized
 15-field CC and 17-field CD interface CSVs into the voucher batch importer. It
 validates voucher keys and detail sequence, normalizes AAMMDD dates with an

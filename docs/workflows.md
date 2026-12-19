@@ -7406,6 +7406,22 @@ column mapping are unavailable, so this route does not claim workbook-format
 parity. The `importar` command writes new journal, state, and numbering files.
 Add `--exercise-year YYYY` to constrain vouchers to one accounting year.
 
+The SQL menu's `CTMOVI94` entry uses the same native CSV batch loader for
+cheque vouchers:
+
+```sh
+contable ctmovi94 carga-csv plantilla > cheque-voucher-import.csv
+contable ctmovi94 carga-csv validar periods.csv states.csv journal.csv \
+  cheque-voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
+  centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+```
+
+The recovered form provides format export, validation, import, and a
+“Respetar numeración de comprobantes” option. `keep` preserves imported
+numbers; `auto` uses the native numbering file. The workbook columns and any
+cheque-specific validation were not recovered, so this route uses the generic
+voucher CSV contract and does not claim Excel-format parity.
+
 The voucher CSV usually has the same columns, in the same order, as the
 journal. It must contain one voucher. It may contain rows in multiple
 currencies; each currency group must balance independently.
