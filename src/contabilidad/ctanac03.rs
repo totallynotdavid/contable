@@ -1,6 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{anexos, comprobantes},
+    contabilidad::importes::money,
+    contabilidad::{
+        anexos,
+        comprobantes::{self, JournalAmounts},
+    },
     vouchers::{self, column},
 };
 use std::{
@@ -72,9 +75,10 @@ struct Movement {
     annex: String,
     annex_name: String,
     cost_center: String,
-    currency: String,
-    debit: i128,
-    credit: i128,
+    mn_debit: i128,
+    mn_credit: i128,
+    us_debit: i128,
+    us_credit: i128,
     glosa: String,
 }
 
@@ -421,9 +425,9 @@ fn load_movements(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
+    let currency = headers.iter().position(|header| header == "currency");
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let annex = column(&headers, "annex")?;
     let sequence = headers.iter().position(|header| header == "sequence");
     let cost_center = headers.iter().position(|header| header == "cost_center");
@@ -465,17 +469,39 @@ fn load_movements(
         if account_info.kind == "X" || account_info.annex_type != selection.annex_type {
             continue;
         }
-        let row_currency = row
-            .get(currency)
-            .ok_or_else(|| format!("row {row_number}: missing currency"))?;
-        if !matches!(row_currency, "MN" | "US") {
-            return Err(format!("row {row_number}: unsupported currency {row_currency}").into());
-        }
-        if selection
-            .currency
-            .is_some_and(|selected| row_currency != selected)
-        {
-            continue;
+        if amounts.uses_bimonetary_amounts(&row) {
+            if let Some(selected) = selection.currency {
+                let other = if selected == "MN" { "US" } else { "MN" };
+                if !amounts.has_amount_for_currency(&row, selected) {
+                    if !amounts.has_amount_for_currency(&row, other) {
+                        return Err(format!(
+                            "row {row_number}: journal detail has no currency amount"
+                        )
+                        .into());
+                    }
+                    continue;
+                }
+            }
+        } else {
+            let Some(currency_column) = currency else {
+                return Err(
+                    format!("row {row_number}: journal detail has no currency amount").into(),
+                );
+            };
+            let row_currency = row
+                .get(currency_column)
+                .ok_or_else(|| format!("row {row_number}: missing currency"))?;
+            if !matches!(row_currency, "MN" | "US") {
+                return Err(
+                    format!("row {row_number}: unsupported currency {row_currency}").into(),
+                );
+            }
+            if selection
+                .currency
+                .is_some_and(|selected| row_currency != selected)
+            {
+                continue;
+            }
         }
         let identity_key = (selection.annex_type.to_owned(), annex_code.to_owned());
         let annex_identity = annex_identities.get(&identity_key).ok_or_else(|| {
@@ -496,13 +522,30 @@ fn load_movements(
         if state.status != "F" {
             continue;
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
-        let (debit, credit) = match &row[side] {
-            "D" | "+" => (value, 0),
-            "H" | "-" => (0, value),
+        let (mn_amount, us_amount) = if let Some(selected) = selection.currency {
+            let amount = amounts
+                .amount_for_currency_if_present(&row, selected, row_number)?
+                .ok_or_else(|| format!("row {row_number}: journal amount is missing"))?;
+            if selected == "MN" {
+                (amount, 0)
+            } else {
+                (0, amount)
+            }
+        } else {
+            if !amounts.has_amount_for_currency(&row, "MN")
+                && !amounts.has_amount_for_currency(&row, "US")
+            {
+                return Err(
+                    format!("row {row_number}: journal detail has no currency amount").into(),
+                );
+            }
+            amounts.both(&row, row_number)?
+        };
+        let (mn_debit, mn_credit, us_debit, us_credit) = match &row[side] {
+            "D" | "+" => (mn_amount, 0, us_amount, 0),
+            "H" | "-" => (0, mn_amount, 0, us_amount),
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let currency = row_currency.to_owned();
         let glosa = if selection.glosa_mode == "principal" {
             state.description.clone()
         } else {
@@ -523,9 +566,10 @@ fn load_movements(
                 .unwrap_or(&annex_identity.name)
                 .clone(),
             cost_center: value_at(&row, cost_center).to_owned(),
-            currency,
-            debit,
-            credit,
+            mn_debit,
+            mn_credit,
+            us_debit,
+            us_credit,
             glosa,
         });
     }
@@ -612,9 +656,11 @@ fn write_report(
         }
         let mut account_total = Totals::default();
         for movement in details {
-            account_total.add(&movement.currency, movement.debit, movement.credit)?;
+            account_total.add("MN", movement.mn_debit, movement.mn_credit)?;
+            account_total.add("US", movement.us_debit, movement.us_credit)?;
             if let Some((_, _, annex_total)) = current_annex.as_mut() {
-                annex_total.add(&movement.currency, movement.debit, movement.credit)?;
+                annex_total.add("MN", movement.mn_debit, movement.mn_credit)?;
+                annex_total.add("US", movement.us_debit, movement.us_credit)?;
             }
             let mut record = detail_record(&movement, headers.len());
             writer.write_record(&mut record)?;
@@ -662,12 +708,17 @@ fn detail_record(movement: &Movement, field_count: usize) -> Vec<String> {
     record[9] = movement.voucher.clone();
     record[10] = movement.sequence.clone();
     record[11] = movement.cost_center.clone();
-    let amount_index = if movement.currency == "MN" { 12 } else { 14 };
-    if movement.debit != 0 {
-        record[amount_index] = money(movement.debit);
+    if movement.mn_debit != 0 {
+        record[12] = money(movement.mn_debit);
     }
-    if movement.credit != 0 {
-        record[amount_index + 1] = money(movement.credit);
+    if movement.mn_credit != 0 {
+        record[13] = money(movement.mn_credit);
+    }
+    if movement.us_debit != 0 {
+        record[14] = money(movement.us_debit);
+    }
+    if movement.us_credit != 0 {
+        record[15] = money(movement.us_credit);
     }
     record[16] = movement.glosa.clone();
     record
