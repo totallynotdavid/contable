@@ -14325,6 +14325,8 @@ with only one. The workpaper shows the budget accumulated through the limit,
 execution before the limit month, execution in that month, execution total,
 remaining budget, and execution as a percentage of budget. If the currencies
 differ, the command converts budget amounts with the selected daily sale rate.
+Journal execution reads the selected native currency from `currency,amount` or
+`mn_amount,us_amount` rows; it does not convert journal amounts.
 For `income` budgets, rows from each stored statement format are summed by
 account because the recovered CTPRES16 form has no statement-format selector.
 The CSV and Typst report mark parity partial: that aggregation choice, journal

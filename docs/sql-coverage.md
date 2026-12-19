@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 114 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 94 are indexed and 308 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 115 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 95 are indexed and 307 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -35,6 +35,15 @@ route accepts either `currency,amount` or `mn_amount,us_amount` journal rows and
 selects the requested currency's stored amount. SQL-specific currency pairing,
 rate-day map, annual scope, and exact layout remain unverified; see the
 [CTPRES40 workflow](workflows.md#report-monthly-budget-execution-with-ctpres40).
+
+The SQL menu maps CTPRES16 to the analytical budget report implemented as
+[`ctpres16`](../src/contabilidad/ctpres16.rs). It compares budget and journal
+execution through an inclusive month and account range, with summary, detail,
+and mixed views. It reads the selected native currency from either journal
+schema. Budget aggregation, journal dates and opening balances, account signs,
+finalized-voucher selection, conversion rules, and printed layout remain
+unverified; see the
+[CTPRES16 workflow](workflows.md#report-analytical-budget-execution-with-ctpres16).
 
 The SQL menu maps CTMANT02 to transfer of the chart, annexes, exchange rates,
 and general tables. Its legacy-named route uses the verified four-file CSV
