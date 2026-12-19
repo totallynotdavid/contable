@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{anexos, comprobantes, plan_de_cuentas},
     vouchers::{self, column},
 };
@@ -56,9 +56,10 @@ struct Movement {
     document_date: String,
     cost_center: String,
     memo: String,
-    currency: String,
-    debit: i128,
-    credit: i128,
+    mn_debit: i128,
+    mn_credit: i128,
+    us_debit: i128,
+    us_credit: i128,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -94,12 +95,9 @@ impl CurrencyTotals {
 }
 
 impl Totals {
-    fn add(&mut self, currency: &str, debit: i128, credit: i128) -> Result<(), Box<dyn Error>> {
-        match currency {
-            "MN" => self.mn.add(debit, credit),
-            "US" => self.us.add(debit, credit),
-            _ => Err("currency must be MN or US".into()),
-        }
+    fn add(&mut self, movement: &Movement) -> Result<(), Box<dyn Error>> {
+        self.mn.add(movement.mn_debit, movement.mn_credit)?;
+        self.us.add(movement.us_debit, movement.us_credit)
     }
 }
 
@@ -221,10 +219,9 @@ fn collect_movements(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
+    let journal_amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let annex = column(&headers, "annex")?;
     let document_type = headers.iter().position(|name| name == "document_type");
     let document_number = headers.iter().position(|name| name == "document_number");
@@ -280,13 +277,18 @@ fn collect_movements(
                     account_code
                 )
             })?;
-        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
-        if value < 0 {
+        let [mn_amount, us_amount] = journal_amounts.amounts_by_currency(&row, index + 2)?;
+        if mn_amount.is_none() && us_amount.is_none() {
+            return Err(format!("row {}: journal detail has no currency amount", index + 2).into());
+        }
+        let mn_amount = mn_amount.unwrap_or_default();
+        let us_amount = us_amount.unwrap_or_default();
+        if mn_amount < 0 || us_amount < 0 {
             return Err(format!("row {}: amount must not be negative", index + 2).into());
         }
-        let (debit, credit) = match &row[side] {
-            "D" | "+" => (value, 0),
-            "H" | "-" => (0, value),
+        let (mn_debit, mn_credit, us_debit, us_credit) = match &row[side] {
+            "D" | "+" => (mn_amount, 0, us_amount, 0),
+            "H" | "-" => (0, mn_amount, 0, us_amount),
             _ => return Err(format!("row {}: invalid debit/credit side", index + 2).into()),
         };
         let key = (account_code.to_owned(), annex_code.to_owned());
@@ -303,9 +305,10 @@ fn collect_movements(
             document_date: value_at(&row, document_date).to_owned(),
             cost_center: value_at(&row, cost_center).to_owned(),
             memo: value_at(&row, memo).to_owned(),
-            currency: row[currency].trim().to_owned(),
-            debit,
-            credit,
+            mn_debit,
+            mn_credit,
+            us_debit,
+            us_credit,
         });
     }
     Ok(grouped)
@@ -366,7 +369,7 @@ fn write_workpaper(
         let annex_name = first.annex_name.clone();
         let mut totals = Totals::default();
         for movement in group {
-            totals.add(&movement.currency, movement.debit, movement.credit)?;
+            totals.add(movement)?;
             writer.write_record([
                 "movement".to_owned(),
                 "partial".to_owned(),
@@ -386,27 +389,11 @@ fn write_workpaper(
                 movement.document_date.clone(),
                 movement.cost_center.clone(),
                 movement.memo.clone(),
-                money(if movement.currency == "MN" {
-                    movement.debit
-                } else {
-                    0
-                }),
-                money(if movement.currency == "MN" {
-                    movement.credit
-                } else {
-                    0
-                }),
+                money(movement.mn_debit),
+                money(movement.mn_credit),
                 money(totals.mn.balance),
-                money(if movement.currency == "US" {
-                    movement.debit
-                } else {
-                    0
-                }),
-                money(if movement.currency == "US" {
-                    movement.credit
-                } else {
-                    0
-                }),
+                money(movement.us_debit),
+                money(movement.us_credit),
                 money(totals.us.balance),
             ])?;
         }

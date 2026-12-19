@@ -2394,6 +2394,7 @@ report.
 [ctmayo03.rs](../src/contabilidad/ctmayo03.rs) emits the section 7.5.4
 December movement by account and annex. It groups each selected account-annex
 pair, keeps MN and US balances separate, and includes journal document fields.
+It reads both amounts from dual-currency journal rows into one movement record.
 [ctmayo03.typ](../reports/ctmayo03.typ) marks opening balances, posting-state
 selection, signs, and layout as unverified.
 [ctmayo04.rs](../src/contabilidad/ctmayo04.rs) groups section 7.5.6 ledger

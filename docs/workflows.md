@@ -14007,9 +14007,11 @@ typst compile --root / --input data=ctmayo03.csv --input month=2025-12 \
 Pass `-` for either optional reference catalog when it is not needed. The
 annex catalog is required to name each account-annex group. The CSV lists
 December journal rows with an annex, grouped by account and annex, then emits
-an annex total. It validates the journal, account references, and supplied
-annex and document catalogs. It includes all rows in the selected month and
-does not add a prior balance. The manual does not establish opening balances,
+an annex total. It accepts `currency,amount` or `mn_amount,us_amount` journal
+columns. A dual-currency journal line fills both MN and US amount columns in one
+movement row. It validates the journal, account references, and supplied annex
+and document catalogs. It includes all rows in the selected month and does not
+add a prior balance. The manual does not establish opening balances,
 posting-state selection, signs, or printed layout, so the CSV and Typst report
 mark parity as partial.
 

@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 117 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 97 are indexed and 305 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 118 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 98 are indexed and 304 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -390,6 +390,12 @@ The SQL menu title maps CTMAYO04 to the §7.5.6 account-digit ledger. The
 reconstructs opening and monthly debit/credit balances, and reads selected
 native amounts from either journal schema. The SQL form, opening accumulator,
 row selection, signs, and printed layout remain unverified.
+
+The SQL menu title maps CTMAYO03 to the §7.5.4 account-annex movement report.
+The `ctmayo03` workpaper groups December movements by account and annex,
+retains journal document fields, and fills separate MN/US amount columns from
+either journal schema. SQL selection, opening balances, posting-state behavior,
+signs, and printed layout remain unverified.
 
 The SQL menu's `CTMAYO07` form selects a currency, account endpoints, month
 endpoints, glosa, and an optional print date. Its CLI filters the shared ledger
