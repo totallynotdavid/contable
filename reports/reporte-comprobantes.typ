@@ -41,6 +41,10 @@
 #let area-index = index("area")
 #let memo-index = index("memo")
 #let reference-annex-index = index("reference_annex")
+#let line-conversion-type-index = index("line_conversion_type")
+#let line-rate-date-index = index("line_rate_date")
+#let line-rate-selection-index = index("line_rate_selection")
+#let line-exchange-rate-index = index("line_exchange_rate")
 #let records = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   row
@@ -87,6 +91,7 @@
   row.at(subjournal-index) == voucher.at(subjournal-index)
   and row.at(voucher-index) == voucher.at(voucher-index)
 )
+#let converted-lines(lines) = lines.filter(row => row.at(line-conversion-type-index) != "")
 #let detail-table(lines) = table(
   columns: (0.3in, 0.62in, 0.58in, 0.48in, 0.38in, 0.65in, 0.65in, 0.5in, 0.75in, 0.66in, 0.66in, 0.45in, 1fr, 0.68in),
   align: (center, left, left, left, center, right, right, left, left, center, center, center, left, left),
@@ -122,6 +127,20 @@
     row.at(credit-index),
   )).flatten(),
 )
+#let conversion-table(lines) = table(
+  columns: (0.55in, 0.65in, 0.8in, 1in, 1fr),
+  align: (center, center, right, center, left),
+  stroke: none,
+  inset: (x: 3pt, y: 2pt),
+  table.header(repeat: true, [*Secu*], [*Tipo*], [*Tasa*], [*Fecha tasa*], [*Selección*]),
+  ..lines.map(row => (
+    row.at(sequence-index),
+    row.at(line-conversion-type-index),
+    row.at(line-exchange-rate-index),
+    row.at(line-rate-date-index),
+    row.at(line-rate-selection-index),
+  )).flatten(),
+)
 #let voucher-heading(voucher) = {
   grid(
     columns: (0.8in, 0.8in, 1fr, 0.8in, 0.8in, 0.8in, 1in, 0.9in),
@@ -143,7 +162,7 @@
   }
   if voucher.at(observation-index) != "" { [Observación: #voucher.at(observation-index)] }
 }
-#let report-note = text(size: 6pt)[Paridad parcial: la moneda de origen y la selección de tasa se muestran desde el estado cuando están guardadas; el informe no las infiere. El diario conserva la moneda de cada línea. El formato y los campos heredados sin equivalencia directa pueden variar.]
+#let report-note = text(size: 6pt)[Paridad parcial: moneda de origen y selección de tasa se muestran desde el estado cuando están guardadas; la tabla de conversión detalla las tasas guardadas por línea. El informe no infiere datos faltantes. El diario conserva la moneda de cada línea. El formato heredado sigue sin verificarse.]
 #set document(title: "Reporte de comprobantes")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 0.8cm, y: 0.8cm))
 #set text(size: 6pt)
@@ -158,6 +177,11 @@
     voucher-heading(voucher)
     let lines = details-for(voucher)
     if lines.len() == 0 { align(center)[Sin líneas de detalle.] } else { detail-table(lines) }
+    let conversions = converted-lines(lines)
+    if conversions.len() > 0 {
+      text(size: 6pt, weight: "bold")[Conversión por detalle]
+      conversion-table(conversions)
+    }
     let voucher-totals = totals-for(voucher)
     if voucher-totals.len() > 0 { totals-table(voucher-totals) }
     if position < vouchers.len() - 1 { line(length: 100%, stroke: 0.3pt) }
