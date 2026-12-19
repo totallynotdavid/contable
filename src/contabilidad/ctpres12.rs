@@ -2,7 +2,7 @@ use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
         centros_costo,
-        comprobantes::{conversion, valid_date},
+        comprobantes::{JournalAmounts, conversion, valid_date},
         ctpres30, plan_de_cuentas, tipo_cambio,
     },
     vouchers::{column, deleted, journal_row_is_deleted},
@@ -374,9 +374,19 @@ fn accumulate_execution(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if journal_amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let center_column = headers.iter().position(|header| header == "cost_center");
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     if selection.break_by_center == "S" && center_column.is_none() {
@@ -399,9 +409,20 @@ fn accumulate_execution(
         }
         if date_value.get(..7).is_none_or(|period| {
             period.get(..4) != Some(&selection.month_limit[..4]) || period > selection.month_limit
-        }) || row[currency].trim() != selection.currency
-        {
+        }) {
             continue;
+        }
+        let bimonetary = journal_amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !journal_amounts.has_amount_for_currency(&row, selection.currency) {
+                continue;
+            }
+        } else if let Some(currency) = currency {
+            if row[currency].trim() != selection.currency {
+                continue;
+            }
+        } else {
+            return Err(format!("journal row {} has no currency amount", index + 2).into());
         }
 
         let account_code = row[account].trim();
@@ -436,8 +457,20 @@ fn accumulate_execution(
             String::new()
         };
         let group_account = output_account(account_code, digits, accounts)?;
-        let amount_value = cents(row[amount].trim())
-            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let amount_value = if bimonetary {
+            journal_amounts
+                .amount_for_currency_if_present(&row, selection.currency, index + 2)?
+                .ok_or_else(|| {
+                    format!(
+                        "journal row {}: selected currency amount is missing",
+                        index + 2
+                    )
+                })?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(row[amount].trim())
+                .map_err(|error| format!("journal row {}: {error}", index + 2))?
+        };
         let normal_amount = match (account_code.starts_with('7'), row[side].trim()) {
             (true, "D" | "+") | (false, "H" | "-") => {
                 amount_value.checked_neg().ok_or("execution overflow")?
