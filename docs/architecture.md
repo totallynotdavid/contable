@@ -967,6 +967,11 @@ SISALM/MODCOM DBF layout, item valuation, and exact legacy output remain
 unverified. [ctmovc81.rs](../src/contabilidad/ctmovc81.rs) exposes the recovered
 SQL menu's “Comprobante Compras - Parte de Entrada” name over this CSV workflow.
 Its SQL selection and source-field mapping remain unverified.
+[ctmovi48.rs](../src/contabilidad/ctmovi48.rs) exposes the recovered SQL menu's
+warehouse-entry accounting form with document-date selection. It reuses the
+CTMOVI38 CSV and CTMOVI09 purchase validation path while preserving PE
+references in journal rows. The SQL query, source-field mapping, selection
+details, and exact legacy output remain unverified.
 [ctmovi36.rs](../src/contabilidad/ctmovi36.rs) exposes the recovered import
 purchase form as CSV input and delegates purchase lines, account settings,
 taxes, and conversion to CTMOVI09. It retains customs declaration, liquidation,

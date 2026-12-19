@@ -1,9 +1,16 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The
-expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 110 of the 402
+expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 111 of the 402
 unique module IDs in the recovered SQL menu tree. The remaining IDs still need
 explicit route and parity assessment.
+
+The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
+`ctmovi48` CSV route selects valued PE item rows by inclusive document-date
+range and delegates purchase validation to CTMOVI09. The SQL query, source
+mapping, selection details, and exact legacy posting output remain unverified;
+see the
+[CTMOVI48 workflow](workflows.md#account-warehouse-entries-by-document-date).
 
 The SQL menu maps `CTCOMC01` to the cash-purchase report. The `ctcomc01` route
 selects journal cash-purchase metadata by document or voucher date, supports

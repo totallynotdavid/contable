@@ -1948,6 +1948,32 @@ carries the shared conversion metadata. The PE item amounts must already be
 valued; this command does not infer warehouse costing or the legacy purchase
 calculation.
 
+## Account warehouse entries by document date
+
+The recovered SQL menu exposes CTMOVI48 as “Contabilizacion Entradas Almacen
+CB.” Its form has inclusive document-date controls. The `ctmovi48` route uses
+the same CSV columns and purchase rules as
+[CTMOVI38](#account-for-warehouse-entry-parts), but filters selected PE items
+by `document_date`:
+
+```sh
+contable ctmovi48 preparar-journal journal.csv > journal-parts.csv
+contable ctmovi48 generar purchase-accounts.csv purchase-documents.csv \
+  purchase-subjournals.csv purchase-settings.csv accounts.csv annexes.csv \
+  document-types.csv subjournals.csv centers.csv areas.csv journal-parts.csv \
+  purchase-header.csv warehouse-parts.csv selected-parts.csv \
+  2025-01-01 2025-01-31 - general-tables.csv \
+  --system-settings CTG.csv > voucher.csv
+```
+
+The dates select rows whose `document_date` falls in the inclusive range. The
+provider must match the purchase header. The journal records the original PE
+number, entry date, and item so it cannot be posted twice through either
+warehouse-entry route. Amounts must already be valued; CTMOVI48 does not import
+warehouse DBFs or calculate item costs. The recovered form does not establish
+the SQL query, source-field mapping, selection details, or exact voucher layout.
+Those parts of the legacy behavior remain unverified.
+
 ## Generate an import purchase voucher
 
 The recovered 2027 menu exposes CTMOVI36 as “Comprobante de Importación.” The

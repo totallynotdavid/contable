@@ -46,14 +46,31 @@ struct PartLine {
     detail: Row,
 }
 
-pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+#[derive(Clone, Copy)]
+enum SelectionDate {
+    EntryPart,
+    Document,
+}
+
+pub fn preparar_journal(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    preparar_journal_para_modulo(path, "ctmovi38", out)
+}
+
+pub(crate) fn preparar_journal_para_modulo(
+    path: &Path,
+    module_name: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     let mut prepared = Vec::new();
     ctmovi09::preparar_journal(path, &mut prepared)?;
     let mut reader = Reader::from_reader(prepared.as_slice());
     let mut headers = reader.headers()?.clone();
     let existing: HashSet<_> = headers.iter().collect();
     if SOURCE_FIELDS.iter().any(|field| existing.contains(field)) {
-        return Err("journal already has CTMOVI38 source-entry columns".into());
+        return Err(format!(
+            "journal already has warehouse-entry source columns; do not run {module_name} preparar-journal again"
+        )
+        .into());
     }
     let original_len = headers.len();
     for field in SOURCE_FIELDS {
@@ -95,15 +112,120 @@ pub fn generar(
     general_settings_path: Option<&Path>,
     entry_date_start: &str,
     entry_date_end: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    generar_con_fecha(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header_path,
+        parts_path,
+        selected_path,
+        rates_path,
+        general_tables_path,
+        general_settings_path,
+        entry_date_start,
+        entry_date_end,
+        SelectionDate::EntryPart,
+        "ctmovi38",
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn generar_por_fecha_documento(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    parts_path: &Path,
+    selected_path: &Path,
+    rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
+    document_date_start: &str,
+    document_date_end: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    generar_con_fecha(
+        purchase_accounts_path,
+        purchase_documents_path,
+        purchase_subjournals_path,
+        settings_path,
+        accounts_path,
+        annexes_path,
+        document_types_path,
+        subjournals_path,
+        cost_centers_path,
+        areas_path,
+        journal_path,
+        header_path,
+        parts_path,
+        selected_path,
+        rates_path,
+        general_tables_path,
+        general_settings_path,
+        document_date_start,
+        document_date_end,
+        SelectionDate::Document,
+        "ctmovi48",
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn generar_con_fecha(
+    purchase_accounts_path: &Path,
+    purchase_documents_path: &Path,
+    purchase_subjournals_path: &Path,
+    settings_path: &Path,
+    accounts_path: &Path,
+    annexes_path: &Path,
+    document_types_path: &Path,
+    subjournals_path: &Path,
+    cost_centers_path: &Path,
+    areas_path: &Path,
+    journal_path: &Path,
+    header_path: &Path,
+    parts_path: &Path,
+    selected_path: &Path,
+    rates_path: Option<&Path>,
+    general_tables_path: Option<&Path>,
+    general_settings_path: Option<&Path>,
+    date_start: &str,
+    date_end: &str,
+    selection_date: SelectionDate,
+    source_module: &str,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    if !comprobantes::valid_date(entry_date_start)
-        || !comprobantes::valid_date(entry_date_end)
-        || entry_date_start > entry_date_end
+    if !comprobantes::valid_date(date_start)
+        || !comprobantes::valid_date(date_end)
+        || date_start > date_end
     {
-        return Err(
-            "entry-part date range must be valid YYYY-MM-DD dates in ascending order".into(),
-        );
+        let basis = match selection_date {
+            SelectionDate::EntryPart => "entry-part",
+            SelectionDate::Document => "document",
+        };
+        return Err(format!(
+            "{basis} date range must be valid YYYY-MM-DD dates in ascending order"
+        )
+        .into());
     }
 
     let header = ctmovi09::read_purchase_header(header_path)?;
@@ -127,13 +249,14 @@ pub fn generar(
         &parts,
         &selected,
         &header["provider"],
-        entry_date_start,
-        entry_date_end,
+        date_start,
+        date_end,
+        selection_date,
     )?;
     if selected_lines.is_empty() {
         return Err("selected entry parts contain no valued item lines".into());
     }
-    reject_posted_parts(journal_path, &selected)?;
+    reject_posted_parts(journal_path, &selected, source_module)?;
 
     let details = selected_lines
         .iter()
@@ -154,7 +277,7 @@ pub fn generar(
         journal_path,
         header.clone(),
         details,
-        "ctmovi38",
+        source_module,
         general_tables_path,
         general_settings_path,
         conversion_rate,
@@ -228,12 +351,17 @@ fn select_parts(
     provider: &str,
     date_start: &str,
     date_end: &str,
+    selection_date: SelectionDate,
 ) -> Result<Vec<PartLine>, Box<dyn Error>> {
     let selected_set: HashSet<_> = selected.iter().map(String::as_str).collect();
-    let mut identities: HashMap<String, (String, String)> = HashMap::new();
+    let mut identities: HashMap<String, (String, String, String)> = HashMap::new();
     let mut item_keys = HashSet::new();
     let mut parts_with_items = HashSet::new();
     let mut lines = Vec::new();
+    let document_date_index = 4 + PART_HEADERS
+        .iter()
+        .position(|field| *field == "document_date")
+        .ok_or("warehouse entry part schema has no document_date field")?;
     let detail_fields = if rows.first().is_some_and(|values| {
         values.len() == PART_HEADERS.len() + ctmovi09::DETAIL_TAX_FIELDS.len()
     }) {
@@ -263,15 +391,35 @@ fn select_parts(
             )
             .into());
         }
-        if let Some((prior_date, prior_provider)) = identities.get(&part) {
-            if *prior_date != date || *prior_provider != row_provider {
+        let filter_date = match selection_date {
+            SelectionDate::EntryPart => date.clone(),
+            SelectionDate::Document => clean(&values[document_date_index]),
+        };
+        if !comprobantes::valid_date(&filter_date) {
+            let label = match selection_date {
+                SelectionDate::EntryPart => "entry_date",
+                SelectionDate::Document => "document_date",
+            };
+            return Err(format!(
+                "warehouse entry parts row {row_number}: {label} must be a valid YYYY-MM-DD date"
+            )
+            .into());
+        }
+        if let Some((prior_date, prior_filter_date, prior_provider)) = identities.get(&part) {
+            if prior_date != &date
+                || prior_filter_date != &filter_date
+                || prior_provider != &row_provider
+            {
                 return Err(format!(
                     "warehouse entry part {part} has inconsistent date or provider values"
                 )
                 .into());
             }
         } else {
-            identities.insert(part.clone(), (date.clone(), row_provider.clone()));
+            identities.insert(
+                part.clone(),
+                (date.clone(), filter_date.clone(), row_provider.clone()),
+            );
         }
         if !item_keys.insert((part.clone(), item.clone())) {
             return Err(format!(
@@ -281,8 +429,8 @@ fn select_parts(
         }
         if !selected_set.contains(part.as_str())
             || row_provider != provider
-            || date.as_str() < date_start
-            || date.as_str() > date_end
+            || filter_date.as_str() < date_start
+            || filter_date.as_str() > date_end
         {
             continue;
         }
@@ -301,12 +449,15 @@ fn select_parts(
     }
 
     for part in selected {
-        let Some((date, row_provider)) = identities.get(part) else {
+        let Some((_, filter_date, row_provider)) = identities.get(part) else {
             return Err(
                 format!("selected entry part {part} was not found in warehouse data").into(),
             );
         };
-        if *row_provider != provider || date.as_str() < date_start || date.as_str() > date_end {
+        if *row_provider != provider
+            || filter_date.as_str() < date_start
+            || filter_date.as_str() > date_end
+        {
             return Err(format!(
                 "selected entry part {part} is outside the supplier or date range"
             )
@@ -319,19 +470,28 @@ fn select_parts(
     Ok(lines)
 }
 
-fn reject_posted_parts(path: &Path, selected: &[String]) -> Result<(), Box<dyn Error>> {
+fn reject_posted_parts(
+    path: &Path,
+    selected: &[String],
+    module_name: &str,
+) -> Result<(), Box<dyn Error>> {
     let mut reader = Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let part_column = headers
         .iter()
         .position(|field| field == SOURCE_FIELDS[0])
-        .ok_or("journal is missing source_entry_part; run ctmovi38 preparar-journal first")?;
+        .ok_or_else(|| {
+            format!(
+                "journal is missing source_entry_part; run {module_name} preparar-journal first"
+            )
+        })?;
     let deleted_column = headers.iter().position(|field| field == "_deleted");
     for field in SOURCE_FIELDS.iter().skip(1) {
         if !headers.iter().any(|header| header == *field) {
-            return Err(
-                format!("journal is missing {field}; run ctmovi38 preparar-journal first").into(),
-            );
+            return Err(format!(
+                "journal is missing {field}; run {module_name} preparar-journal first"
+            )
+            .into());
         }
     }
     let selected: HashSet<_> = selected.iter().map(String::as_str).collect();
