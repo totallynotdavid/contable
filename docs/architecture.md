@@ -152,6 +152,8 @@ also use it. It serves
 [CTAREA07](../src/contabilidad/ctarea07.rs),
 [CTAREA08](../src/contabilidad/ctarea08.rs),
 [CTBALA07](../src/contabilidad/ctbala07.rs),
+[CTBALA10](../src/contabilidad/ctbala10.rs),
+[CTBALA35](../src/contabilidad/ctbala35.rs),
 [CTBALC01](../src/contabilidad/ctbalc01.rs),
 [CTBALC13](../src/contabilidad/ctbalc13.rs),
 [CTBALC18](../src/contabilidad/ctbalc18.rs),
@@ -2435,14 +2437,17 @@ accounts and accepts the short or extended company name. CTFACT adjustment
 calculation and legacy value parity remain open.
 [ctbala10.rs](../src/contabilidad/ctbala10.rs) emits the annual net-account
 balance workpaper for a currency, account range, month range, and account-prefix
-break. It carries signed journal amounts into month-end balances and supports
-the recovered decimal, spacing, and percentage controls. The percentage
-formulas and opening-balance treatment are native choices pending comparison;
-[ctbala10.typ](../reports/ctbala10.typ) keeps that parity status visible.
+break. It reads the selected currency from either `currency,amount` or
+`mn_amount,us_amount` and carries signed amounts into month-end balances. It
+supports the recovered decimal, spacing, and percentage controls. The
+percentage formulas and opening-balance treatment remain native choices
+pending comparison. [ctbala10.typ](../reports/ctbala10.typ) keeps that parity
+status visible.
 [ctbala35.rs](../src/contabilidad/ctbala35.rs) emits the legacy inventory and
-balance report for periods through 2010. It lists account totals and the
-selected highest-balance annexes, with optional document details and opening
-amounts. [ctbala35.typ](../reports/ctbala35.typ) renders the CSV.
+balance report for periods through 2010. It reads the selected currency from
+either `currency,amount` or `mn_amount,us_amount`. It lists account totals and
+the selected highest-balance annexes, with optional document details and
+opening amounts. [ctbala35.typ](../reports/ctbala35.typ) renders the CSV.
 Opening-subjournal selection, annex ranking, conversion behavior, and printed
 parity remain unverified.
 [balance_general_analitico.rs](../src/contabilidad/balance_general_analitico.rs)
