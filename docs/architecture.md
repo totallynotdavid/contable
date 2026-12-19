@@ -143,6 +143,7 @@ maps `currency` and `amount` into the matching native currency. It serves
 [CTBALC01](../src/contabilidad/ctbalc01.rs),
 [CTBALC13](../src/contabilidad/ctbalc13.rs),
 [CTBALC18](../src/contabilidad/ctbalc18.rs),
+[CTBANC01](../src/contabilidad/ctbanc01.rs),
 [CTCOST13](../src/contabilidad/ctcost13.rs), and
 [CTDOCU30](../src/contabilidad/ctdocu30.rs).
 [lado_asiento.rs](../src/contabilidad/lado_asiento.rs) defines the shared
