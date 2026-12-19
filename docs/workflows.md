@@ -10931,7 +10931,8 @@ voucher dates. `principal` prints the voucher description; `movimiento` prints
 the journal memo or glosa. The report validates hashes against raw finalized
 voucher rows, then omits `_deleted=true` rows from detail. It groups by annex
 and account and prints account and annex totals with MN and US amounts in
-separate debit and credit columns. It does not convert currencies. Legacy
+separate debit and credit columns. It accepts `currency,amount` and
+`mn_amount,us_amount` journal schemas and does not convert currencies. Legacy
 filters and printed layout remain partial
 until compared with a populated CTANAC03 result.
 
@@ -10950,9 +10951,10 @@ typst compile --root / --input data=ctanac02.csv \
 The command selects one annex, a Table 04 cost title, inclusive cost-center
 and account ranges, voucher dates, and principal or movement glosa. It includes
 finalized hash-verified vouchers with the selected annex type and omits
-`_deleted=true` rows from report totals. Debits are positive and credits
-negative in separate MN and US amount columns. Rows sort by annex, cost center,
-account, document date, voucher, and detail sequence;
+`_deleted=true` rows from report totals. It accepts `currency,amount` and
+`mn_amount,us_amount` journal schemas. Debits are positive and credits negative
+in separate MN and US amount columns. Rows sort by annex, cost center, account,
+document date, voucher, and detail sequence;
 the report shows account, center, and grand totals. Voucher date controls the
 range while document date appears in the detail, following the recovered
 CTANAC02 handler. Recovered code does not show how the Table 04 title selects

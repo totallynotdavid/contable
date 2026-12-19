@@ -1,6 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{anexos, centros_costo, comprobantes},
+    contabilidad::importes::money,
+    contabilidad::{
+        anexos, centros_costo,
+        comprobantes::{self, JournalAmounts},
+    },
     vouchers::{self, column},
 };
 use std::{
@@ -90,8 +93,8 @@ struct Movement {
     voucher: String,
     sequence: String,
     glosa: String,
-    currency: String,
-    amount: i128,
+    mn_amount: Option<i128>,
+    us_amount: Option<i128>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -101,15 +104,9 @@ struct Totals {
 }
 
 impl Totals {
-    fn add(&mut self, currency: &str, amount: i128) -> Result<(), Box<dyn Error>> {
-        let target = match currency {
-            "MN" => &mut self.mn,
-            "US" => &mut self.us,
-            _ => return Err("currency must be MN or US".into()),
-        };
-        *target = target
-            .checked_add(amount)
-            .ok_or("CTANAC02 total overflow")?;
+    fn add(&mut self, mn: i128, us: i128) -> Result<(), Box<dyn Error>> {
+        self.mn = self.mn.checked_add(mn).ok_or("CTANAC02 total overflow")?;
+        self.us = self.us.checked_add(us).ok_or("CTANAC02 total overflow")?;
         Ok(())
     }
 }
@@ -429,9 +426,8 @@ fn load_movements(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let annex = column(&headers, "annex")?;
     let cost_center = column(&headers, "cost_center")?;
     let sequence = headers.iter().position(|header| header == "sequence");
@@ -498,20 +494,29 @@ fn load_movements(
         if state.status != "F" {
             continue;
         }
-        let raw_amount = row.get(amount).ok_or("missing amount")?;
-        let amount = cents(raw_amount).map_err(|error| format!("row {row_number}: {error}"))?;
+        let [mn_amount, us_amount] = amounts.amounts_by_currency(&row, row_number)?;
+        if mn_amount.is_none() && us_amount.is_none() {
+            return Err(format!("row {row_number}: journal detail has no currency amount").into());
+        }
         let sign = match row.get(side).ok_or("missing debit/credit side")? {
             "D" | "+" => 1,
             "H" | "-" => -1,
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let amount = amount
-            .checked_mul(sign)
-            .ok_or_else(|| format!("row {row_number}: signed amount overflow"))?;
-        let currency = row.get(currency).ok_or("missing currency")?.to_owned();
-        if !matches!(currency.as_str(), "MN" | "US") {
-            return Err(format!("row {row_number}: unsupported currency {currency}").into());
-        }
+        let mn_amount = mn_amount
+            .map(|amount| {
+                amount
+                    .checked_mul(sign)
+                    .ok_or_else(|| format!("row {row_number}: signed amount overflow"))
+            })
+            .transpose()?;
+        let us_amount = us_amount
+            .map(|amount| {
+                amount
+                    .checked_mul(sign)
+                    .ok_or_else(|| format!("row {row_number}: signed amount overflow"))
+            })
+            .transpose()?;
         let doc_date = value_at(&row, document_date).to_owned();
         if !doc_date.is_empty() && !comprobantes::valid_date(&doc_date) {
             return Err(format!("row {row_number}: invalid document date").into());
@@ -539,8 +544,8 @@ fn load_movements(
             } else {
                 value_at(&row, memo).to_owned()
             },
-            currency,
-            amount,
+            mn_amount,
+            us_amount,
         });
     }
     Ok(movements)
@@ -598,8 +603,14 @@ fn write_report(
             let account_name = details[0].account_name.clone();
             let mut account_total = Totals::default();
             for movement in details {
-                account_total.add(&movement.currency, movement.amount)?;
-                center_total.add(&movement.currency, movement.amount)?;
+                account_total.add(
+                    movement.mn_amount.unwrap_or_default(),
+                    movement.us_amount.unwrap_or_default(),
+                )?;
+                center_total.add(
+                    movement.mn_amount.unwrap_or_default(),
+                    movement.us_amount.unwrap_or_default(),
+                )?;
                 let mut record = detail_record(&movement);
                 writer.write_record(&mut record)?;
             }
@@ -622,8 +633,7 @@ fn write_report(
             &center_total,
             selection,
         ))?;
-        grand.add("MN", center_total.mn)?;
-        grand.add("US", center_total.us)?;
+        grand.add(center_total.mn, center_total.us)?;
     }
     writer.write_record(total_record(
         "grand_total",
@@ -682,10 +692,11 @@ fn detail_record(movement: &Movement) -> Vec<String> {
     row[16] = movement.voucher.clone();
     row[17] = movement.sequence.clone();
     row[18] = movement.glosa.clone();
-    if movement.currency == "MN" {
-        row[19] = money(movement.amount);
-    } else {
-        row[20] = money(movement.amount);
+    if let Some(amount) = movement.mn_amount {
+        row[19] = money(amount);
+    }
+    if let Some(amount) = movement.us_amount {
+        row[20] = money(amount);
     }
     row
 }
