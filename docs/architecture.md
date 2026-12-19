@@ -145,7 +145,12 @@ maps `currency` and `amount` into the matching native currency. It serves
 [CTBALC18](../src/contabilidad/ctbalc18.rs),
 [CTBANC01](../src/contabilidad/ctbanc01.rs),
 [CTCOST13](../src/contabilidad/ctcost13.rs), and
-[CTDOCU30](../src/contabilidad/ctdocu30.rs).
+[CTDOCU30](../src/contabilidad/ctdocu30.rs). The consolidation workflow also
+uses it to build balance snapshots. [registro.rs](../src/contabilidad/comprobantes/registro.rs)
+validates fixed-destination amounts, and
+[transferencias.rs](../src/contabilidad/transferencias.rs) scales both stored
+currencies independently. Its `write_both` method preserves the journal's
+amount-column format.
 Its methods preserve the input handling of their report callers: `for_currency`
 leaves nonempty amount text unchanged, `both` parses exact amount text, and
 CTCOST13 uses `both_trimmed` because its legacy reader trims amount cells.
