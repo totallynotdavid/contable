@@ -3095,6 +3095,11 @@ fn ejecutar_ctback01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             Path::new(&args[4]),
             io::stdout().lock(),
         ),
+        Some("crear-lote") if args.len() == 5 => contabilidad::ctback01::crear_lote(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
         Some("verificar") if args.len() == 4 => {
             contabilidad::ctback01::verificar(Path::new(&args[3]), io::stdout().lock())
         }
@@ -3104,7 +3109,7 @@ fn ejecutar_ctback01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             io::stdout().lock(),
         ),
         _ => Err(
-            "usage: contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR".into(),
+            "usage: contable ctback01 crear DATASET_DIR BACKUP.zip | crear-lote SELECTION.csv NEW_BACKUP_DIR | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR".into(),
         ),
     }
 }
@@ -10761,7 +10766,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctdetr01|ctdetra01 migrar GENERAL_TABLES.csv ACCOUNTS.csv ANNEXES.csv VOUCHER_DETAILS.csv OUTPUT_DIR"
         );
         eprintln!(
-            "       contable ctback01 crear DATASET_DIR BACKUP.zip | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR"
+            "       contable ctback01 crear DATASET_DIR BACKUP.zip | crear-lote SELECTION.csv NEW_BACKUP_DIR | verificar BACKUP.zip | restaurar BACKUP.zip NEW_DATASET_DIR"
         );
         eprintln!(
             "       contable transferir-configuracion exportar BUNDLE_DIR ACCOUNTS.csv ANNEXES.csv EXCHANGE_RATES.csv GENERAL_TABLES.csv | verificar BUNDLE_DIR | cargar BUNDLE_DIR NEW_DATASET_DIR"
