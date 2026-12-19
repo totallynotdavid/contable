@@ -1,6 +1,6 @@
 use crate::{
     contabilidad::importes::{cents, money},
-    contabilidad::{balance_comprobacion, plan_de_cuentas},
+    contabilidad::{balance_comprobacion, comprobantes::JournalAmounts, plan_de_cuentas},
     vouchers::{self, column},
 };
 use std::{
@@ -218,9 +218,19 @@ fn collect_movements(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let row_currency = column(&headers, "currency")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
+    let (row_currency, amount) = if journal_amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let is_deleted = headers.iter().position(|name| name == "_deleted");
     let mut opening = BTreeMap::<String, i128>::new();
     let mut movements = BTreeMap::<(String, String), Movement>::new();
@@ -238,8 +248,17 @@ fn collect_movements(
                 continue;
             }
         }
-        if row[row_currency].trim() != currency {
-            continue;
+        let bimonetary = journal_amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !journal_amounts.has_amount_for_currency(&row, currency) {
+                continue;
+            }
+        } else if let Some(row_currency) = row_currency {
+            if row[row_currency].trim() != currency {
+                continue;
+            }
+        } else {
+            return Err(format!("row {}: journal detail has no currency amount", index + 2).into());
         }
         let voucher_date = row[date].trim();
         if voucher_date.len() < 7 || !voucher_date.is_char_boundary(7) {
@@ -286,7 +305,14 @@ fn collect_movements(
         {
             return Err(format!("inconsistent chart details for account {group}").into());
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
+        let value = if bimonetary {
+            journal_amounts
+                .amount_for_currency_if_present(&row, currency, index + 2)?
+                .ok_or_else(|| format!("row {}: selected currency amount is missing", index + 2))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?
+        };
         if value < 0 {
             return Err(format!("row {}: amount must not be negative", index + 2).into());
         }
