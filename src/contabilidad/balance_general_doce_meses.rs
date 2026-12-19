@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::balance_comprobacion,
-    contabilidad::importes::{cents, money},
+    contabilidad::comprobantes::JournalAmounts,
+    contabilidad::importes::money,
     contabilidad::lado_asiento::LadoAsiento,
     contabilidad::periodos::MesContable,
     vouchers::{column, deleted, journal_row_is_deleted},
@@ -166,10 +167,10 @@ fn accumulate_months(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
-    let source_currency = column(&headers, "currency")?;
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
+    let currency_index = if currency == "MN" { 0 } else { 1 };
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<String, AccountMonths>::new();
 
@@ -184,9 +185,10 @@ fn accumulate_months(
         if period.year() != selected_month.year() || period.month() > selected_month.month() {
             continue;
         }
-        if &row[source_currency] != currency {
+        let amounts = journal_amounts.amounts_by_currency(&row, index + 2)?;
+        let Some(amount) = amounts[currency_index] else {
             continue;
-        }
+        };
         let code = &row[account_column];
         let Some(account) = accounts.get(code) else {
             return Err(format!("unknown account {code}").into());
@@ -194,8 +196,6 @@ fn accumulate_months(
         if !matches!(account.kind.as_str(), "A" | "P") || account.format_code.is_empty() {
             continue;
         }
-
-        let amount = cents(&row[amount])?;
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
         let signed = if side.is_debit() {
             amount

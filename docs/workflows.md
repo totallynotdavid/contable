@@ -9743,6 +9743,9 @@ contable ctbala16 periods.csv states.csv journal.csv accounts.csv rates.csv \
   formats.csv 2024-06 MN 10 S 80 > balance-12.csv
 ```
 
+The journal accepts `currency,amount` or `mn_amount,us_amount` columns. The
+report selects the requested currency and keeps the twelve monthly columns.
+
 The recovered SQL form names an annual analysis CTBALA40. It selects a month,
 currency, balance format, and ending balances or monthly movement. The form's
 format values are unavailable, so `ctbala40` requires an explicit Table 10 or
