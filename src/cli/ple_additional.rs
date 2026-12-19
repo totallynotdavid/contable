@@ -174,3 +174,4 @@ purchase_additional_handler!(emitir_ctplec03, ctplec03, "ctplec03");
 purchase_additional_handler!(emitir_ctple503, ctple503, "ctple503");
 omission_handler!(emitir_ctple531, ctple531, "ctple531");
 omission_handler!(emitir_ctplm531, ctplm531, "ctplm531");
+omission_handler!(emitir_ctplea11, ctplea11, "ctplea11");

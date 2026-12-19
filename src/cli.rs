@@ -9095,6 +9095,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ple_additional::emitir_ctple531(&args)
     } else if args.len() >= 3 && args[1] == "ctplm531" {
         ple_additional::emitir_ctplm531(&args)
+    } else if args.len() >= 3 && args[1] == "ctplea11" {
+        ple_additional::emitir_ctplea11(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl510" {
         emitir_ctcpl510(&args)
     } else if args.len() >= 3 && args[1] == "ctplec01" {
@@ -10499,13 +10501,13 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable ctdiar06 JOURNAL ACCOUNTS SUBJOURNALS SUBJOURNAL comprobante|fecha RANGE_START RANGE_END cuenta|cuenta-anexo|cuenta-anexo-centro"
         );
-        eprintln!("       contable ctple531|ctplm531 crear > OMISSIONS.csv");
-        eprintln!("       contable ctple531|ctplm531 listar OMISSIONS.csv [REPORT_MONTH]");
+        eprintln!("       contable ctple531|ctplm531|ctplea11 crear > OMISSIONS.csv");
+        eprintln!("       contable ctple531|ctplm531|ctplea11 listar OMISSIONS.csv [REPORT_MONTH]");
         eprintln!(
-            "       contable ctple531|ctplm531 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
+            "       contable ctple531|ctplm531|ctplea11 agregar OMISSIONS.csv JOURNAL.csv SUBJOURNALS.csv REPORT_MONTH SUBJOURNAL VOUCHER REAL_DATE REAL_PERIOD|-"
         );
         eprintln!(
-            "       contable ctple531|ctplm531 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
+            "       contable ctple531|ctplm531|ctplea11 eliminar OMISSIONS.csv REPORT_MONTH SUBJOURNAL VOUCHER"
         );
         eprintln!("       contable ctcpl510 crear > SALES_ADDITIONALS.csv");
         eprintln!("       contable ctcpl510 listar SALES_ADDITIONALS.csv [DECLARATION_PERIOD]");

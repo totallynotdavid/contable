@@ -296,6 +296,7 @@ pub mod ctple551;
 pub mod ctple552;
 pub mod ctple561;
 pub mod ctple61;
+pub mod ctplea11;
 pub mod ctplec01;
 pub mod ctplec03;
 pub mod ctplec11;
