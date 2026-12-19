@@ -2232,6 +2232,10 @@ month and marks the CSV register partial; it does not generate a PLE file.
 [ctplm531.rs](../src/contabilidad/ctplm531.rs) exposes the same omission store
 under the recovered Libro Mayor SQL menu identifier; both routes share the
 same native schema and validations.
+[ctplea11.rs](../src/contabilidad/ctplea11.rs) exposes that common CSV contract
+under the Caja y Bancos omission menu name. Keep its file separate from the
+Diario/Mayor register; a distinct legacy schema and SQL persistence path are
+not recovered.
 [libro-diario.typ](../reports/libro-diario.typ) and
 [libro-mayor.typ](../reports/libro-mayor.typ) render journal and ledger CSVs.
 [libro_mayor_bimoneda.rs](../src/contabilidad/libro_mayor_bimoneda.rs) emits

@@ -437,6 +437,9 @@ the existing `ctple61` writer.
 omission records. Both now expose the existing partial CSV register through
 `ctple531` and `ctplm531`. The menu label is shared; SQL persistence and legacy
 selection behavior remain unverified.
+`CTPLEA11` exposes the common omission fields through `ctplea11` in a separate
+CSV file. Its book-specific fields, selection, and SQL persistence are not
+recovered.
 
 The SQL menu's `CTPLEC01` and `CTPLE501` sales-addition maintenance entries
 route through `ctplec01` and `ctple501` to the canonical CSV store shared with

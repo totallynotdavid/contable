@@ -3425,6 +3425,17 @@ partial register for the later PLE workflow; it does not generate an electronic
 book. Deletion by voucher key is a Contable maintenance operation.
 The recovered menu exposes this same register as `CTPLE531` and `CTPLM531`;
 `ctplm531` uses the same CSV contract as `ctple531`.
+The Caja y Bancos omission menu entry is `CTPLEA11`. Use a separate CSV file
+with `ctplea11` until its distinct legacy fields are recovered:
+
+```sh
+contable ctplea11 crear > cash-bank-omissions.csv
+contable ctplea11 agregar cash-bank-omissions.csv journal.csv subjournals.csv \
+  2025-03 03 000145 2025-02-18 - > cash-bank-omissions-next.csv
+```
+
+This route uses the common partial omission fields above. It does not claim
+parity with CTPLEA11's SQL storage or book-specific selection rules.
 
 Maintain the additional 14.1 sales records used for PLE omissions and
 corrections with CTCPL510:
