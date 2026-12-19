@@ -11124,7 +11124,8 @@ voucher-date range, and `principal` or `movimiento` glosa. The account's
 `glosa`. The report carries annex, document, and cost-center fields when the
 journal supplies them. Hash checks use raw finalized rows; report totals omit
 `_deleted=true` rows. The report keeps MN and US debit and credit amounts
-separate, without a net balance.
+separate, without a net balance. The journal accepts `currency,amount` or
+`mn_amount,us_amount` columns.
 
 The manual says this format shows charges and credits instead of a net total.
 The recovered CTANRE03 handler indexes by reference-annex type, annex, and
