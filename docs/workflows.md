@@ -12239,6 +12239,21 @@ The SQL menu entry CTPLE551 exposes this export as `ctple551` with the same
 arguments. CTPLEC51 exposes the PLE 4.0 version as `ctplec51`. Its voucher
 map must omit `structured_cuo` so the output keeps the 13-field format.
 
+The SQL menu title for CTPLE553 adds “con Caja y Bancos”. Use the same inputs
+with the bank-account registry before the journal path:
+
+```sh
+mkdir -p ./ple
+contable ctple553 bank-accounts.csv journal.csv accounts.csv periods.csv \
+  states.csv ple-vouchers.csv 2025-03 MN 03 principal 20123456789 ./ple
+```
+
+The command selects journal rows whose account appears in the registry's
+`ledger_account` column, then writes the PLE 5.1 structure above. This account
+selection is an interim interpretation of the menu title. The recovered
+material does not establish the legacy selection rule or confirm the output
+against a populated legacy file, so treat the route as partial.
+
 Without `structured_cuo`, the output has thirteen fields separated by `|` and
 follows the 2014 SUNAT format 5.1 structure named by the supplied manual for
 PLE 4.0 and 5.0. When the map has that column, the output has 20 fields, with
@@ -12308,6 +12323,21 @@ unverified. The CONCAR manual describes this generator in §7.5.7.2 (pp.265–26
 the 13-field structure comes from page 17 of the linked 2014 SUNAT specification.
 The SQL menu entries CTPLE561 and CTPLEC61 expose the same exporter as
 `ctple561` and `ctplec61`.
+
+CTPLE562 adds “con Caja y Bancos” to the Libro Mayor menu title. Pass the bank
+account registry before the journal path:
+
+```sh
+mkdir -p ./ple
+contable ctple562 bank-accounts.csv journal.csv accounts.csv periods.csv \
+  states.csv ple-vouchers.csv MN 03 principal N 20123456789 ./ple
+```
+
+The command selects journal rows whose account appears in `ledger_account`
+and writes the same PLE 6.1 structure. This account selection is an interim
+interpretation of the menu title. The recovered material does not establish
+the legacy selection rule or confirm the output against a populated legacy
+file, so treat the route as partial.
 
 ## Emit the cash movement workpaper
 

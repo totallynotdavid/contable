@@ -2131,6 +2131,9 @@ currency, subjournal, glosa, totals, company-name, and print-date options.
 The official PLE 5.1 text file is generated through
 [ctple51.rs](../src/contabilidad/ctple51.rs). The SQL menu's CTPLE551 command
 exposes the same exporter through [ctple551.rs](../src/contabilidad/ctple551.rs).
+The CTPLE553 route in [ctple553.rs](../src/contabilidad/ctple553.rs) filters
+those movements to ledger accounts configured in the bank-account CSV.
+Its exact legacy selection rule remains unverified.
 The PLE 4.0 SQL menu route uses [ctplec51.rs](../src/contabilidad/ctplec51.rs),
 which rejects voucher maps with `structured_cuo`.
 [ctlibr52.rs](../src/contabilidad/ctlibr52.rs) selects consolidated journal
@@ -2145,6 +2148,9 @@ Its grouping and legacy report parity remain unverified.
 [ctple561.rs](../src/contabilidad/ctple561.rs) and
 [ctplec61.rs](../src/contabilidad/ctplec61.rs) expose the SQL PLE 5.0 and 4.0
 menu entries for the same 13-field Libro Mayor exporter.
+[ctple562.rs](../src/contabilidad/ctple562.rs) filters PLE 6.1 rows to ledger
+accounts configured in the bank-account CSV. Its exact legacy selection rule
+remains unverified.
 [ctlibr32.rs](../src/contabilidad/ctlibr32.rs) joins month-end account balances
 from the consolidated trial balance to bank details from
 [cuentas_bancos.rs](../src/contabilidad/cuentas_bancos.rs). It emits ledger

@@ -432,6 +432,10 @@ through `ctple552` and the `ctple52` exporter. `CTPLEC52` uses `ctplec52` for
 PLE 4.0 and rejects `structured_cuo`.
 `CTPLE561` and `CTPLEC61` expose the PLE 5.0 and 4.0 Libro Mayor export through
 the existing `ctple61` writer.
+`CTPLE553` and `CTPLE562` expose cash-and-bank variants for PLE 5.1 and 6.1.
+They select rows whose ledger account appears in the bank-account CSV. That
+selection is an interim interpretation of the menu titles; the legacy rule
+and populated SQL comparison remain unverified.
 
 `CTPLE531` and `CTPLM531` are the recovered SQL menu names for Diario/Mayor
 omission records. Both now expose the existing partial CSV register through
