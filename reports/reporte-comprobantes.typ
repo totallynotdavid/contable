@@ -24,6 +24,8 @@
 #let conversion-type-index = index("conversion_type")
 #let exchange-rate-index = index("exchange_rate")
 #let exchange-date-index = index("exchange_date")
+#let source-currency-index = index("source_currency")
+#let rate-selection-index = index("rate_selection")
 #let observation-index = index("observation")
 #let sequence-index = index("sequence")
 #let currency-index = index("currency")
@@ -133,9 +135,15 @@
     [*Tipo / tasa* #voucher.at(conversion-type-index) #voucher.at(exchange-rate-index)],
     [*Fecha tasa* #voucher.at(exchange-date-index)],
   )
+  if voucher.at(source-currency-index) != "" or voucher.at(conversion-index) == "S" {
+    align(center)[Moneda de origen: #if voucher.at(source-currency-index) == "" { "No registrada" } else { voucher.at(source-currency-index) }]
+  }
+  if voucher.at(rate-selection-index) != "" {
+    align(center)[Selección de tasa: #voucher.at(rate-selection-index)]
+  }
   if voucher.at(observation-index) != "" { [Observación: #voucher.at(observation-index)] }
 }
-#let report-note = text(size: 6pt)[Paridad parcial: el archivo nativo no identifica la moneda de origen. Se muestran las monedas de cada línea guardada; formato y campos heredados sin equivalencia directa pueden variar.]
+#let report-note = text(size: 6pt)[Paridad parcial: la moneda de origen y la selección de tasa se muestran desde el estado cuando están guardadas; el informe no las infiere. El diario conserva la moneda de cada línea. El formato y los campos heredados sin equivalencia directa pueden variar.]
 #set document(title: "Reporte de comprobantes")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 0.8cm, y: 0.8cm))
 #set text(size: 6pt)
