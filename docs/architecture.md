@@ -3323,6 +3323,13 @@ unverified.
 [cthono03.rs](../src/contabilidad/cthono03.rs) exposes that form's consultation
 and modification modes under their legacy module name, using the shared
 28-field archive implementation.
+[ctrhon01.rs](../src/contabilidad/ctrhon01.rs) exposes the supplemental
+CTRHON01 query over the generated honorarios archive. It applies the recovered
+all-period, current-local-month, or `YYYY/MM` filter and exact annex-code
+filter, ignores deleted archive rows, and exports the original 28 fields to
+CSV for a Typst receipt report. The source archive does not include the linked
+voucher status, origin, glosa, or the receipt's pension-profile detail; those
+fields and the Excel report layout remain unported or unverified.
 [honorarios_plame.rs](../src/contabilidad/honorarios_plame.rs) validates
 monthly provider and receipt rows, supports CSV listing, lookup, add, modify,
 and delete operations, then writes the PLAME `.ps4` and `.4ta` files. Provider

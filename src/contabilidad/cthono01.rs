@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-const OUTPUT_HEADERS: [&str; 28] = [
+pub(crate) const OUTPUT_HEADERS: [&str; 28] = [
     "HO_SUBDIA",
     "HO_COMPRO",
     "HO_FECCOM",

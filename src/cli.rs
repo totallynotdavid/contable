@@ -6742,6 +6742,13 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[7]),
             io::stdout().lock(),
         )
+    } else if args.len() == 6 && args[1] == "ctrhon01" && args[2] == "consultar" {
+        contabilidad::ctrhon01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 6 && args[1] == "cthono02" && args[2] == "listar" {
         contabilidad::cthono02::listar(
             Path::new(&args[3]),
@@ -10076,6 +10083,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable cthono01 aplicar-equivalencias TABLE54.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | generar YYYYMM TABLE_GENERAL.csv ACCOUNTS.csv ANNEXES.csv JOURNAL.csv"
+        );
+        eprintln!(
+            "       contable ctrhon01 consultar HONORARIOS.csv TODOS|ACTUAL|YYYY/MM ANNEX_CODE|-"
         );
         eprintln!(
             "       contable cthono02 listar ARCHIVE.csv YYYYMM MN|US | consultar ARCHIVE.csv DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER | modificar ARCHIVE.csv YYYYMM MN|US DOCUMENT_DATE DOCUMENT_TYPE SERIES NUMBER ENTRY.csv"
