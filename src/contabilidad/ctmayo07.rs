@@ -199,9 +199,8 @@ fn read_movements(
         if row.len() != headers.len() {
             return Err(format!("ledger row {} has the wrong number of columns", index + 2).into());
         }
-        let movement_currency = row[row_currency].trim();
         if &row[record_type] != "movement"
-            || (movement_currency != currency && movement_currency != "MN/US")
+            || !libro_mayor_bimoneda::row_includes_currency(&row[row_currency], currency)
         {
             continue;
         }

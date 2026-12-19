@@ -167,7 +167,7 @@ fn read_movements(
             return Err("CTMAYO02 input must contain one accounting year".into());
         }
         accounting_year = Some(year);
-        if row[row_currency].trim() != currency {
+        if !libro_mayor_bimoneda::row_includes_currency(&row[row_currency], currency) {
             continue;
         }
         let account_code = row[account].trim().to_owned();

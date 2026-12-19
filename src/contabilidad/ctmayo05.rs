@@ -212,7 +212,9 @@ fn read_entries(data: &[u8], currency: &str, glosa: &str) -> Result<Vec<Entry>, 
     let mut entries = Vec::new();
     for row in reader.records() {
         let row = row?;
-        if &row[record_type] != "movement" || row[row_currency].trim() != currency {
+        if &row[record_type] != "movement"
+            || !libro_mayor_bimoneda::row_includes_currency(&row[row_currency], currency)
+        {
             continue;
         }
         entries.push(Entry {

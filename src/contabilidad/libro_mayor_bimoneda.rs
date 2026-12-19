@@ -44,6 +44,11 @@ pub struct Selection<'a> {
     pub report_date: &'a str,
 }
 
+pub(crate) fn row_includes_currency(row_currency: &str, selected_currency: &str) -> bool {
+    let row_currency = row_currency.trim();
+    row_currency == selected_currency || row_currency == "MN/US"
+}
+
 #[derive(Clone, Copy)]
 enum Glosa {
     Principal,

@@ -145,7 +145,12 @@ pub fn emitir(
         if row.len() != headers.len() {
             return Err(format!("ledger row {} has the wrong number of columns", index + 2).into());
         }
-        if row.get(record_type) != Some("movement") || row.get(row_currency) != Some(currency) {
+        if row.get(record_type) != Some("movement")
+            || !libro_mayor_bimoneda::row_includes_currency(
+                row.get(row_currency).unwrap_or_default(),
+                currency,
+            )
+        {
             continue;
         }
         let movement_date = row[date].trim();
