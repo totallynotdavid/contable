@@ -9261,6 +9261,10 @@ states, and periods files as the current accounting data. The balance snapshot
 is a derived artifact. CTCOBR80, CTDOCU09, CTDOCU10, CTDOCU19, and CTANAC04
 accept it directly; other workflows that depend on legacy accumulator tables
 still require their exported CSV input.
+Before publishing the output directory, the command compares the period file,
+the optional transfer table, and all other input files with the contents
+captured for the run. It fails and removes the staged output if any input
+differs at the final check. Retry with the latest dataset.
 
 The command verifies the rate, voucher references, balances, and finalized
 hashes before and after posting. It copies each selected source detail to the
