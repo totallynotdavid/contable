@@ -2,8 +2,11 @@ use std::{
     fs,
     path::PathBuf,
     process::Command,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
 
 const ARCHIVE_COLUMNS: [&str; 31] = [
     "record_type",
@@ -53,16 +56,25 @@ const ANNOTATION_COLUMNS: [&str; 10] = [
 ];
 
 fn workdir() -> PathBuf {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctregc45-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
-    directory
+    loop {
+        let directory = std::env::temp_dir().join(format!(
+            "contable-ctregc45-{}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+            NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&directory) {
+            Ok(()) => return directory,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!(
+                "cannot create CTREGC45 fixture directory {}: {error}",
+                directory.display()
+            ),
+        }
+    }
 }
 
 fn available(tool: &str, args: &[&str]) -> bool {
