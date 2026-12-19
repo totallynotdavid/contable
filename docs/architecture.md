@@ -2214,7 +2214,8 @@ Its exact legacy selection rule remains unverified.
 The PLE 4.0 SQL menu route uses [ctplec51.rs](../src/contabilidad/ctplec51.rs),
 which rejects voucher maps with `structured_cuo`.
 [ctlibr52.rs](../src/contabilidad/ctlibr52.rs) selects consolidated journal
-movements by month, currency, and subjournal range.
+movements by month, currency, and subjournal range. It accepts either
+`currency,amount` or `mn_amount,us_amount` journal columns.
 [ctlibr52.typ](../reports/ctlibr52.typ) renders a readable workpaper
 separate from the official PLE 5.2 text generated through
 [ctple52.rs](../src/contabilidad/ctple52.rs). The SQL menu's CTPLE552 command
