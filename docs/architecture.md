@@ -139,6 +139,9 @@ The shared journal amount reader in
 [`comprobantes/amounts.rs`](../src/contabilidad/comprobantes/amounts.rs)
 prefers populated `mn_amount` and `us_amount` fields. When both are empty, it
 maps `currency` and `amount` into the matching native currency. It serves
+[CTAREA01](../src/contabilidad/ctarea01.rs),
+[CTAREA02](../src/contabilidad/ctarea02.rs),
+[CTAREA03](../src/contabilidad/ctarea03.rs),
 [CTBALA07](../src/contabilidad/ctbala07.rs),
 [CTBALC01](../src/contabilidad/ctbalc01.rs),
 [CTBALC13](../src/contabilidad/ctbalc13.rs),
