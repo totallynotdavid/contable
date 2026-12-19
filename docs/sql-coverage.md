@@ -2,7 +2,7 @@
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
 in [`sql-coverage.csv`](sql-coverage.csv) contains 114 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 93 are indexed and 309 remain
+402 unique IDs in the recovered SQL menu, 94 are indexed and 308 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -26,13 +26,14 @@ output. The linked voucher detail and Excel report fields are not present in
 that archive; SQL selection, those missing fields, and legacy layout parity
 remain unverified.
 
-The recovered SQL-backed `frmCTPRES40` report is implemented as
+The SQL menu maps CTPRES40 to the report implemented as
 [`ctpres40`](../src/contabilidad/ctpres40.rs). It compares monthly execution and
 cost-center budgets through a selected month, validates finalized voucher
 hashes, and emits CSV and Typst output. It accepts checked cost-center lists,
 the unclassified-account prefix rule, and Table 12/72 rubric grouping. Its SQL
-simultaneous currency pairing, rate-day map, annual scope, and exact layout
-remain unverified; see the
+route accepts either `currency,amount` or `mn_amount,us_amount` journal rows and
+selects the requested currency's stored amount. SQL-specific currency pairing,
+rate-day map, annual scope, and exact layout remain unverified; see the
 [CTPRES40 workflow](workflows.md#report-monthly-budget-execution-with-ctpres40).
 
 The SQL menu maps CTMANT02 to transfer of the chart, annexes, exchange rates,
