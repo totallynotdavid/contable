@@ -988,6 +988,11 @@ generation, source currency pairing, and legacy calculation parity remain
 open. It adds an initially blank service-document field for non-domiciled
 suppliers and preserves the configured PDB destination and external-purchase
 flag.
+[ctcomc01.rs](../src/contabilidad/ctcomc01.rs) selects cash-purchase records
+from the journal by stored document or voucher date, applies the recovered
+supplier/type/date/subjournal ordering choices, and writes CSV detail with
+separate MN and US sums. It reuses CTREGC27's cash-purchase parser and stored
+amounts. SQL selection and printed-layout parity remain unverified.
 [ctregc22.rs](../src/contabilidad/ctregc22.rs) lists, searches, consults, and
 modifies the generated archive by voucher/document identity. It supports IGV
 and the non-domiciled service-document number, writes a replacement CSV, and

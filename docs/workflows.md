@@ -2159,6 +2159,32 @@ selection uses journal voucher date; legacy selection and calculation parity
 remain unverified. This CSV is an intermediate register workpaper, not the
 official printed or electronic purchase book.
 
+## Report cash purchases with CTCOMC01
+
+Generate a CSV detail and review report for cash purchases:
+
+```sh
+contable ctmovi43 preparar-journal journal.csv > journal-purchases.csv
+contable ctcomc01 generar journal-purchases.csv 2025-02 documento proveedor > compras-contado.csv
+typst compile --input data=compras-contado.csv reports/ctcomc01.typ compras-contado.pdf
+```
+
+Choose `documento` or `comprobante` to select the month by purchase-document
+date or voucher date. Choose `proveedor`, `tipo`, `fecha`, or `subdiario` to
+order by supplier/document, document type/number, selected date/type/number, or
+subjournal/type/number. The report reads cash-purchase metadata from the journal
+and writes detail plus MN and US totals as CSV. It keeps the recorded taxable
+and unaffected bases, IGV, ISC, perception, ICBPER, other tax, and paid total.
+It does not recalculate amounts. The command defaults to document date and
+supplier order, matching the recovered form defaults.
+
+The report includes rows marked with `cash_purchase_register_column` and uses
+the stored document and voucher dates. The recovered form confirms its month,
+date-basis, and sort controls; the decompile does not establish the full SQL
+selection, printed columns, or exact layout. The totals are sums of stored CSV
+amounts. Treat the report as partial until those rules are compared with a
+populated legacy result.
+
 ## Maintain the legacy COA purchase archives
 
 Review the selected month's purchase rows for the legacy CTCOA01 process:

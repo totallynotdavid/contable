@@ -93,6 +93,7 @@ pub mod ctcoa05;
 pub mod ctcoa06;
 mod ctcoa_archive;
 pub mod ctcobr80;
+pub mod ctcomc01;
 pub mod ctcomco1;
 pub mod ctcomp01;
 pub mod ctcond01;

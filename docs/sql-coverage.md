@@ -1,9 +1,15 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The
-expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 109 of the 402
+expanded index in [`sql-coverage.csv`](sql-coverage.csv) tracks 110 of the 402
 unique module IDs in the recovered SQL menu tree. The remaining IDs still need
 explicit route and parity assessment.
+
+The SQL menu maps `CTCOMC01` to the cash-purchase report. The `ctcomc01` route
+selects journal cash-purchase metadata by document or voucher date, supports
+the four recovered ordering choices, and writes CSV detail and separate MN/US
+totals for Typst. Its stored-field selection, SQL results, and printed layout
+remain unverified.
 
 The recovered SQL-backed `frmCTPRES40` report is implemented as
 [`ctpres40`](../src/contabilidad/ctpres40.rs). It compares monthly execution and
