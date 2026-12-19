@@ -14032,9 +14032,11 @@ The report includes each selected group's opening balance, monthly debit and
 credit, and closing balance. The 2- and 3-digit modes require the matching
 chart title account; 8 digits reports each posted chart account. The final
 month must be consolidated, and the balance validator checks the period
-history through it. The manual and recovered form establish the digit choices
-and month range, but do not settle row inclusion, carry-forward treatment,
-signs, or layout, so the output marks parity as partial.
+history through it. The journal accepts `currency,amount` or
+`mn_amount,us_amount` columns, and the report reads the selected native amount
+without converting journal entries. The manual and recovered form establish
+the digit choices and month range, but do not settle row inclusion,
+carry-forward treatment, signs, or layout, so the output marks parity as partial.
 
 ## Emit the CTMAYO05 large-format ledger
 

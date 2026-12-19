@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 116 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 96 are indexed and 306 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 117 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 97 are indexed and 305 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -384,6 +384,12 @@ The SQL menu's `CTMAYO01` exposes section 7.5.1's bimonetary ledger under the
 legacy command name. It shares the `libro-mayor-bimoneda` CSV and Typst route,
 which keeps MN and US amounts separate. Opening balances, signs, printed
 columns, and populated SQL comparison remain unverified.
+
+The SQL menu title maps CTMAYO04 to the §7.5.6 account-digit ledger. The
+`ctmayo04` route accepts an inclusive month range and selected currency,
+reconstructs opening and monthly debit/credit balances, and reads selected
+native amounts from either journal schema. The SQL form, opening accumulator,
+row selection, signs, and printed layout remain unverified.
 
 The SQL menu's `CTMAYO07` form selects a currency, account endpoints, month
 endpoints, glosa, and an optional print date. Its CLI filters the shared ledger
