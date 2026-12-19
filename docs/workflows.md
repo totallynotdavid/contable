@@ -13882,7 +13882,8 @@ print-date flag to `S` and supply `YYYY-MM-DD` to include a report date. For
 reference validation, optionally pass a cost-center path before `--references`,
 then provide the annex and document-type CSV paths.
 The native report filters journal movements to the selected inclusive months
-and derives opening balances from earlier rows in the selected currency. The
+and derives opening balances from earlier rows in the selected currency. Shared
+ledger rows labeled `MN/US` contribute their selected currency columns. The
 recovered SQL calculation, accumulator use, signs, ordering, and printed layout
 remain unverified, so the output marks parity partial.
 
