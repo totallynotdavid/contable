@@ -1,6 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{balance_comprobacion, lado_asiento::LadoAsiento, plan_de_cuentas},
+    contabilidad::importes::money,
+    contabilidad::{
+        balance_comprobacion, comprobantes::JournalAmounts, lado_asiento::LadoAsiento,
+        plan_de_cuentas,
+    },
     vouchers::{column, deleted},
 };
 use std::{
@@ -152,15 +155,15 @@ fn accumulate_months(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
-    let source_currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
+    let currency_index = if currency == "MN" { 0 } else { 1 };
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let opening_month = format!("{}-01", &month[..4]);
     let mut totals = BTreeMap::<String, AccountTotals>::new();
 
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
         if let Some(index) = deleted_column {
             if deleted(&row[index])? {
@@ -168,9 +171,13 @@ fn accumulate_months(
             }
         }
         let period = &row[date][..7];
-        if &period[..4] != &month[..4] || period > month || &row[source_currency] != currency {
+        if &period[..4] != &month[..4] || period > month {
             continue;
         }
+        let amounts = journal_amounts.amounts_by_currency(&row, index + 2)?;
+        let Some(amount) = amounts[currency_index] else {
+            continue;
+        };
         let code = &row[account];
         let settings = account_settings
             .get(code)
@@ -189,8 +196,6 @@ fn accumulate_months(
         if chart_account.format_code.is_empty() {
             continue;
         }
-
-        let amount = cents(&row[amount])?;
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
         let signed = if side.is_debit() {
             amount
