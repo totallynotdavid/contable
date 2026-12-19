@@ -51,6 +51,61 @@ impl JournalAmounts {
         }
     }
 
+    pub(crate) fn amount_for_currency_if_present(
+        &self,
+        row: &csv::StringRecord,
+        currency: &str,
+        row_number: usize,
+    ) -> Result<Option<i128>, Box<dyn Error>> {
+        if !matches!(currency, "MN" | "US") {
+            return Err("currency must be MN or US".into());
+        }
+        let Some((value, field)) = self.source_amount(row, currency) else {
+            if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
+                && self.currency.is_none()
+                && row[mn].is_empty()
+                && row[us].is_empty()
+            {
+                return Err(format!(
+                    "journal row {row_number}: journal detail has no currency amount"
+                )
+                .into());
+            }
+            return Ok(None);
+        };
+        if field != "amount" {
+            return parse_optional_with_context(value, row_number, field).map(Some);
+        }
+        cents(value)
+            .map(Some)
+            .map_err(|error| format!("journal row {row_number}: {error}").into())
+    }
+
+    pub(crate) fn has_amount_for_currency(&self, row: &csv::StringRecord, currency: &str) -> bool {
+        self.source_amount(row, currency).is_some()
+    }
+
+    fn source_amount<'a>(
+        &self,
+        row: &'a csv::StringRecord,
+        currency: &str,
+    ) -> Option<(&'a str, &'static str)> {
+        if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
+            && (!row[mn].is_empty() || !row[us].is_empty())
+        {
+            let (column, field) = if currency == "MN" {
+                (mn, "mn_amount")
+            } else {
+                (us, "us_amount")
+            };
+            return (!row[column].is_empty()).then_some((&row[column], field));
+        }
+        let (Some(source_currency), Some(amount)) = (self.currency, self.amount) else {
+            return None;
+        };
+        (&row[source_currency] == currency).then_some((&row[amount], "amount"))
+    }
+
     pub(crate) fn for_currency_trimmed(
         &self,
         row: &csv::StringRecord,

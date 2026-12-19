@@ -1,6 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{comprobantes, subdiarios},
+    contabilidad::importes::money,
+    contabilidad::{
+        comprobantes::{self, JournalAmounts},
+        subdiarios,
+    },
     vouchers::{self, column},
 };
 use std::{
@@ -267,10 +270,9 @@ fn select_movements(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let cost_center = optional_column(&headers, "cost_center")?;
     let document_type = optional_column(&headers, "document_type")?;
     let document_number = optional_column(&headers, "document_number")?;
@@ -285,7 +287,7 @@ fn select_movements(
         if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
             continue;
         }
-        if &row[currency] != selection.currency {
+        if !journal_amounts.has_amount_for_currency(&row, selection.currency) {
             continue;
         }
         let book = &row[subjournal];
@@ -302,13 +304,14 @@ fn select_movements(
         if !document_date_value.is_empty() && !comprobantes::valid_date(document_date_value) {
             return Err(format!("row {row_number}: invalid document date").into());
         }
+        let amount = journal_amounts
+            .amount_for_currency_if_present(&row, selection.currency, row_number)?
+            .ok_or_else(|| format!("row {row_number}: missing selected currency amount"))?;
         let (debit, credit) = match &row[side] {
-            "D" | "+" => (cents(&row[amount]), Ok(0)),
-            "H" | "-" => (Ok(0), cents(&row[amount])),
+            "D" | "+" => (amount, 0),
+            "H" | "-" => (0, amount),
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let debit = debit.map_err(|error| format!("row {row_number}: {error}"))?;
-        let credit = credit.map_err(|error| format!("row {row_number}: {error}"))?;
         let glosa = match glosa {
             Glosa::Principal => descriptions
                 .get(&(
