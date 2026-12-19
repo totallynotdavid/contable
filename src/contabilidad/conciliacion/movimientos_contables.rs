@@ -1,7 +1,8 @@
 use crate::{
     contabilidad::{
-        comprobantes, cuentas_bancos,
-        importes::{cents, money},
+        comprobantes::{self, JournalAmounts},
+        cuentas_bancos,
+        importes::money,
         plan_de_cuentas, tipos_documento,
     },
     vouchers::{self, column},
@@ -149,10 +150,10 @@ pub fn acumular(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
+    let currency = headers.iter().position(|name| name == "currency");
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let document_type = headers.iter().position(|name| name == "document_type");
     let document_number = headers.iter().position(|name| name == "document_number");
     let sequence = headers.iter().position(|name| name == "sequence");
@@ -204,10 +205,24 @@ pub fn acumular(
             )
             .into());
         }
-        if row[currency] != *bank_currency {
+        if !amounts.has_amount_for_currency(&row, bank_currency) {
+            let other_currency = if bank_currency == "MN" { "US" } else { "MN" };
+            let journal_currency = if amounts.has_amount_for_currency(&row, other_currency) {
+                other_currency.to_owned()
+            } else {
+                currency
+                    .map(|column| row[column].to_owned())
+                    .unwrap_or_default()
+            };
+            if journal_currency.is_empty() {
+                return Err(format!(
+                    "row {row_number}: journal has no amount for bank account {bank} currency {bank_currency}"
+                )
+                .into());
+            }
             return Err(format!(
                 "row {row_number}: journal currency {} differs from bank account {bank} currency {bank_currency}; conversion is unavailable",
-                &row[currency]
+                journal_currency
             )
             .into());
         }
@@ -247,8 +262,9 @@ pub fn acumular(
         if !date_of_document.is_empty() && !comprobantes::valid_date(&date_of_document) {
             return Err(format!("row {row_number}: invalid document date").into());
         }
-        let amount = cents(&row[amount])
-            .map_err(|error| format!("row {row_number}: invalid amount: {error}"))?;
+        let amount = amounts
+            .amount_for_currency_if_present(&row, bank_currency, row_number)?
+            .ok_or_else(|| format!("row {row_number}: journal amount is missing"))?;
         if amount <= 0 {
             return Err(format!("row {row_number}: amount must be greater than zero").into());
         }
