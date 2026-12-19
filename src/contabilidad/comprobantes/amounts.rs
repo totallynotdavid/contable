@@ -77,22 +77,49 @@ impl JournalAmounts {
         row: &csv::StringRecord,
         row_number: usize,
     ) -> Result<(i128, i128), Box<dyn Error>> {
+        let amounts = self.amounts_by_currency(row, row_number)?;
+        Ok((
+            amounts[0].unwrap_or_default(),
+            amounts[1].unwrap_or_default(),
+        ))
+    }
+
+    pub(crate) fn amounts_by_currency(
+        &self,
+        row: &csv::StringRecord,
+        row_number: usize,
+    ) -> Result<[Option<i128>; 2], Box<dyn Error>> {
         if let (Some(mn), Some(us)) = (self.mn_amount, self.us_amount)
             && (!row[mn].is_empty() || !row[us].is_empty())
         {
-            return Ok((
-                parse_optional_with_context(&row[mn], row_number, "mn_amount")?,
-                parse_optional_with_context(&row[us], row_number, "us_amount")?,
-            ));
+            let mn_amount = if row[mn].is_empty() {
+                None
+            } else {
+                Some(parse_optional_with_context(
+                    &row[mn],
+                    row_number,
+                    "mn_amount",
+                )?)
+            };
+            let us_amount = if row[us].is_empty() {
+                None
+            } else {
+                Some(parse_optional_with_context(
+                    &row[us],
+                    row_number,
+                    "us_amount",
+                )?)
+            };
+            return Ok([mn_amount, us_amount]);
         }
         let (Some(currency), Some(amount)) = (self.currency, self.amount) else {
-            return Ok((0, 0));
+            return Ok([None, None]);
         };
         let source_amount =
             cents(&row[amount]).map_err(|error| format!("journal row {row_number}: {error}"))?;
         match row[currency].trim() {
-            "MN" => Ok((source_amount, 0)),
-            "US" => Ok((0, source_amount)),
+            "MN" => Ok([Some(source_amount), None]),
+            "US" => Ok([None, Some(source_amount)]),
             _ => Err(format!(
                 "journal row {row_number}: currency must be MN or US when dual-currency amounts are empty"
             )

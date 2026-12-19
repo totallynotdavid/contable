@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::importes::{cents, money},
     contabilidad::{
+        comprobantes::JournalAmounts,
         consolidacion,
         lado_asiento::LadoAsiento,
         periodos::{self, MesContable},
@@ -393,13 +394,13 @@ fn acumular(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals: BTreeMap<(String, String), Totals> = BTreeMap::new();
-    for row in reader.records() {
+    for (index, row) in reader.records().enumerate() {
         let row = row?;
+        let row_number = index + 2;
         if let Some(index) = deleted_column {
             if deleted(&row[index])? {
                 continue;
@@ -412,14 +413,17 @@ fn acumular(
             continue;
         }
         let account_code = row[account].to_owned();
-        let currency_code = row[currency].to_owned();
-        if currency_code.is_empty() {
-            return Err("currency is required".into());
-        }
-        let amount = cents(&row[amount])?;
-        let totals = totals.entry((account_code, currency_code)).or_default();
+        let amounts = amounts.amounts_by_currency(&row, row_number)?;
         let side = LadoAsiento::from_detail_code(&row[side]).ok_or("invalid debit/credit side")?;
-        totals.add(side, amount).ok_or("balance total overflow")?;
+        for (currency, amount) in [("MN", amounts[0]), ("US", amounts[1])] {
+            if let Some(amount) = amount {
+                totals
+                    .entry((account_code.clone(), currency.to_owned()))
+                    .or_default()
+                    .add(side, amount)
+                    .ok_or("balance total overflow")?;
+            }
+        }
     }
     Ok(totals)
 }
