@@ -1,6 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{comprobantes, subdiarios},
+    contabilidad::importes::money,
+    contabilidad::{
+        comprobantes::{self, JournalAmounts},
+        subdiarios,
+    },
     vouchers::{self, column},
 };
 use std::{
@@ -115,10 +118,9 @@ pub fn emitir(
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
     let subjournal = column(&headers, "subjournal")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut grouped: BTreeMap<(String, String), Totals> = BTreeMap::new();
 
@@ -128,7 +130,7 @@ pub fn emitir(
         if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
             continue;
         }
-        if row.get(currency) != Some(selection.currency)
+        if !journal_amounts.has_amount_for_currency(&row, selection.currency)
             || row[subjournal] < *selection.subjournal_start
             || row[subjournal] > *selection.subjournal_end
         {
@@ -145,7 +147,9 @@ pub fn emitir(
         if !account_names.contains_key(account_code) {
             return Err(format!("row {row_number}: unknown account {account_code}").into());
         }
-        let amount = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let amount = journal_amounts
+            .amount_for_currency_if_present(&row, selection.currency, row_number)?
+            .ok_or_else(|| format!("row {row_number}: missing selected currency amount"))?;
         let group_code = account_code
             .chars()
             .take(selection.digits as usize)
