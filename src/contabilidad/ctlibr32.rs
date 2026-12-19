@@ -256,10 +256,20 @@ fn load_detail_balances(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency_column = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency_column, amount) = if amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let annex = column(&headers, "annex")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -273,8 +283,21 @@ fn load_detail_balances(
         if &voucher_date[..7] > month {
             continue;
         }
-        if &row[currency_column] != currency {
-            continue;
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !amounts.has_amount_for_currency(&row, currency) {
+                continue;
+            }
+        } else if let Some(currency_column) = currency_column {
+            if &row[currency_column] != currency {
+                continue;
+            }
+        } else {
+            return Err(format!(
+                "journal row {}: journal detail has no currency amount",
+                index + 2
+            )
+            .into());
         }
         let bank_code = &row[annex];
         let Some((ledger_account, bank_currency)) = detail_accounts.get(bank_code) else {
@@ -283,7 +306,14 @@ fn load_detail_balances(
         if &row[account] != *ledger_account || *bank_currency != currency {
             continue;
         }
-        let amount = cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?;
+        let amount = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, currency, index + 2)?
+                .ok_or_else(|| format!("row {}: selected currency amount is missing", index + 2))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {}: {error}", index + 2))?
+        };
         let signed = match &row[side] {
             "D" | "+" => amount,
             "H" | "-" => amount.checked_neg().ok_or("bank balance overflow")?,

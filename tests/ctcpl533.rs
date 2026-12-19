@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicUsize = AtomicUsize::new(0);
 
 const PURCHASE_HEADERS: [&str; 33] = [
     "record_type",
@@ -67,15 +69,16 @@ struct Fixture {
 
 impl Fixture {
     fn new(document_type: &str, document_number: &str) -> Self {
-        let directory = std::env::temp_dir().join(format!(
-            "contable-ctcpl533-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&directory).unwrap();
+        let directory = loop {
+            let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+            let path =
+                std::env::temp_dir().join(format!("contable-ctcpl533-{}-{id}", std::process::id()));
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("create CTCPL533 fixture directory: {error}"),
+            }
+        };
         let fixture = Self {
             purchase_register: directory.join("purchases.csv"),
             additions: directory.join("additions.csv"),

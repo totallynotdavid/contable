@@ -334,10 +334,20 @@ fn select_movements(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if amounts.has_bimonetary_columns() {
+        (
+            optional_column(&headers, "currency")?,
+            optional_column(&headers, "amount")?,
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let annex = optional_column(&headers, "annex")?;
     let document_type = optional_column(&headers, "document_type")?;
     let document_number = optional_column(&headers, "document_number")?;
@@ -353,12 +363,22 @@ fn select_movements(
             continue;
         }
         let book = &row[subjournal];
-        if &row[currency] != selection.currency
-            || book.is_empty()
-            || book < selection.subjournal_start
-            || book > selection.subjournal_end
-        {
+        if book.is_empty() || book < selection.subjournal_start || book > selection.subjournal_end {
             continue;
+        }
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !amounts.has_amount_for_currency(&row, selection.currency) {
+                continue;
+            }
+        } else if let Some(currency) = currency {
+            if row.get(currency) != Some(selection.currency) {
+                continue;
+            }
+        } else {
+            return Err(
+                format!("journal row {row_number}: journal detail has no currency amount").into(),
+            );
         }
         if !valid_subjournals.contains(book) {
             return Err(format!("row {row_number}: unknown subjournal {book}").into());
@@ -373,13 +393,20 @@ fn select_movements(
         if !document_date_value.is_empty() && !comprobantes::valid_date(document_date_value) {
             return Err(format!("row {row_number}: invalid document date").into());
         }
-        let (debit, credit) = match &row[side] {
-            "D" | "+" => (cents(&row[amount]), Ok(0)),
-            "H" | "-" => (Ok(0), cents(&row[amount])),
+        let is_debit = match &row[side] {
+            "D" | "+" => true,
+            "H" | "-" => false,
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let debit = debit.map_err(|error| format!("row {row_number}: {error}"))?;
-        let credit = credit.map_err(|error| format!("row {row_number}: {error}"))?;
+        let value = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, selection.currency, row_number)?
+                .ok_or_else(|| format!("row {row_number}: selected currency amount is missing"))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?
+        };
+        let (debit, credit) = if is_debit { (value, 0) } else { (0, value) };
         let glosa = match glosa {
             Glosa::Principal => descriptions
                 .get(&(
