@@ -7119,6 +7119,32 @@ reference-annex display. Choose `cuenta-anexo-centro` or
 partial because the legacy summary grouping, amount presentation, and layout
 have not been compared with a legacy result.
 
+Emit the SQL menu's monthly annex-rubric-account report:
+
+```sh
+contable ctcost28 periods.csv states.csv journal.csv accounts.csv rates.csv \
+  account-formats.csv centers.csv annexes.csv document-types.csv \
+  2025-03 MN 010 099 detallado voucher \
+  --annex-range 3 000001 3 999999 > cost-center-annex-rubric.csv
+typst compile --root / \
+  --input data=/path/to/cost-center-annex-rubric.csv \
+  --input month=2025-03 --input currency=MN \
+  --input center-start=010 --input center-end=099 \
+  --input detail-mode=detallado --input date-basis=voucher \
+  --input annex-type-start=3 --input annex-code-start=000001 \
+  --input annex-type-end=3 --input annex-code-end=999999 \
+  reports/ctcost28.typ cost-center-annex-rubric.pdf
+```
+
+Select a consolidated month, `MN` or `US`, and inclusive cost-center
+endpoints. Use `detallado` for journal rows or `resumen` for totals by center,
+annex, and Table 12 rubric. The optional `--annex-range` uses inclusive
+type/code endpoints. Choose `voucher` or `document` for the date field. The
+recovered form does not identify the date field or SQL aggregation rules, so
+the CLI makes its date basis explicit. The CSV and PDF mark parity partial;
+legacy row selection, aggregation, signs, ordering, and layout remain
+unverified.
+
 Emit the analytical cost-by-area report:
 
 ```sh

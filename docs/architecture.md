@@ -1937,6 +1937,14 @@ ordering. Recovered code filters on `DFECCOM2`, which the legacy report labels
 as document date. The [Typst report](../reports/ctpvc01.typ) marks the
 workpaper partial; legacy summary grouping, amount presentation, and layout
 parity remain unverified. Its account map excludes deleted chart rows.
+[ctcost28.rs](../src/contabilidad/ctcost28.rs) exposes the SQL menu's monthly
+annex-rubric-account report. Its form metadata supplies month, currency, center
+range, optional annex range, and detail or rubric-summary mode. The command
+requires an explicit voucher-date or document-date basis because the recovered
+form does not establish which one the legacy query uses. It validates the
+selected consolidated month and writes a CSV workpaper for
+[ctcost28.typ](../reports/ctcost28.typ). SQL selection, aggregation, signs,
+ordering, and layout remain unverified.
 [areas.rs](../src/contabilidad/areas.rs) imports the Table 91 area-group catalog
 and Table 26 areas, keeps the sample's group key as `group_code`, and maintains
 the native area catalog. Cost-area reports load area names through the same
