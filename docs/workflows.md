@@ -10699,6 +10699,17 @@ selected currency to journal detail and using voucher date are native choices
 until checked against a populated §8.4.4 result. Legacy calculations and
 printed layout remain unverified.
 
+The SQL menu's `CTDOCU05` entry has the same “Por Anexo-Cuenta” title. Use its
+legacy command name with the same CSV inputs and selection:
+
+```sh
+contable ctdocu05 states.csv journal.csv accounts.csv annexes.csv MN C A1 A9 \
+  2025-01-01 2025-12-31 principal > annex-statement-mn.csv
+```
+
+This route uses the same §8.4.4 workpaper and Typst report. Its SQL query,
+collation, and populated-result parity remain unverified.
+
 Build the §8.4.5 bimonetary account statement by annex:
 
 ```sh

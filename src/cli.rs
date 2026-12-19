@@ -5348,6 +5348,7 @@ const CTDOCU01_USAGE: &str =
 const CTDOCU09_USAGE: &str =
     "contable ctdocu09 CTANAR ACCOUNTS ANNEXES MN|US 2|3 ACCOUNT_START ACCOUNT_END S|N S|N";
 const CTANAC01_USAGE: &str = "contable ctanac01 STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES DOC_TYPE_START DOC_NUMBER_START DOC_TYPE_END DOC_NUMBER_END ACCOUNT_START ACCOUNT_END ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento S|N S|N";
+const CTDOCU05_USAGE: &str = "contable ctdocu05 STATES JOURNAL ACCOUNTS ANNEXES MN|US ANNEX_TYPE ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento";
 const CTANAC02_USAGE: &str = "contable ctanac02 STATES JOURNAL ACCOUNTS ANNEXES COST_CENTERS GENERAL_TABLES ANNEX_TYPE ANNEX_CODE COST_TITLE_CODE COST_START COST_END ACCOUNT_START ACCOUNT_END DATE_START DATE_END principal|movimiento";
 const CTANAC04_USAGE: &str = "contable ctanac04 CTANAR ACCOUNTS ANNEXES ANNEX_TYPE ANNEX_START ANNEX_END ACCOUNT_START ACCOUNT_END MN|US|BIM";
 const CTANAC05_USAGE: &str = "contable ctanac05 STATES JOURNAL ACCOUNTS ANNEXES ANNEX_TYPE ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento";
@@ -6004,6 +6005,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctmovi47::route(&mut args);
     contabilidad::ctanex01::route(&mut args);
     contabilidad::ctanac01::route(&mut args);
+    contabilidad::ctdocu05::route(&mut args);
     contabilidad::ctmovi17::route(&mut args);
     contabilidad::ctcuafp1::route(&mut args);
     contabilidad::ctdetra01::route(&mut args);
@@ -10386,6 +10388,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable estado-cuenta documento STATES JOURNAL ACCOUNTS ANNEXES DOCUMENT_TYPES DOC_TYPE_START DOC_NUMBER_START DOC_TYPE_END DOC_NUMBER_END ACCOUNT_START ACCOUNT_END ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento S|N S|N"
         );
         eprintln!("       {CTANAC01_USAGE}");
+        eprintln!("       {CTDOCU05_USAGE}");
         eprintln!(
             "       contable estado-cuenta anexo-bimoneda STATES JOURNAL ACCOUNTS ANNEXES ANNEX_TYPE ANNEX_START|- ANNEX_END|- DATE_START DATE_END principal|movimiento"
         );
