@@ -11825,9 +11825,11 @@ closing currency `UZ`. Calculation requires preview consolidation for the
 selected month, an open period, finalized vouchers through month end, and a UZ
 rate dated on the month's last day. It uses each account's `M` buy rate or
 `V` sell rate, groups balances at levels 1, 2, or 3, and calculates the other
-currency balance from the configured reference currency. A level 2 bank account
-with blank reference currency uses the matching annex currency. Supply both
-reference files for level 2 or 3 accounts; level 3 calculations require both.
+currency balance from the configured reference currency. It reads either
+`currency,amount` or `mn_amount,us_amount`; populated dual amounts feed their
+respective currency balances. A level 2 bank account with blank reference
+currency uses the matching annex currency. Supply both reference files for
+level 2 or 3 accounts; level 3 calculations require both.
 
 The candidate file reports current and target balances, the adjustment, and
 the configured gain and loss accounts. It emits nonzero signed reference
