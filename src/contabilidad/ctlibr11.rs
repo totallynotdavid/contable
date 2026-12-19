@@ -366,10 +366,20 @@ fn select_movements(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let memo = optional_column(&headers, "memo")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     for (index, row) in reader.records().enumerate() {
@@ -383,8 +393,22 @@ fn select_movements(
             return Err(format!("row {row_number}: invalid voucher date").into());
         }
         let row_month = &movement_date[..7];
-        if row_month > selection.month || row.get(currency) != Some(selection.currency) {
+        if row_month > selection.month {
             continue;
+        }
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !amounts.has_amount_for_currency(&row, selection.currency) {
+                continue;
+            }
+        } else if let Some(currency) = currency {
+            if row.get(currency) != Some(selection.currency) {
+                continue;
+            }
+        } else {
+            return Err(
+                format!("journal row {row_number}: journal detail has no currency amount").into(),
+            );
         }
         let account_code = row[account].trim();
         let Some(account_name) = accounts.get(account_code) else {
@@ -404,7 +428,14 @@ fn select_movements(
             subjournal_code.trim().to_owned(),
             voucher_code.trim().to_owned(),
         );
-        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let value = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, selection.currency, row_number)?
+                .ok_or_else(|| format!("row {row_number}: selected currency amount is missing"))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?
+        };
         let (debit, credit) = match &row[side] {
             "D" | "+" => (value, 0),
             "H" | "-" => (0, value),
@@ -449,10 +480,20 @@ fn load_contra_totals(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<String, (i128, i128)>::new();
     for (index, row) in reader.records().enumerate() {
@@ -465,10 +506,22 @@ fn load_contra_totals(
         if !comprobantes::valid_date(movement_date) {
             return Err(format!("row {row_number}: invalid voucher date").into());
         }
-        if movement_date.get(..7) != Some(selection.month)
-            || row.get(currency) != Some(selection.currency)
-        {
+        if movement_date.get(..7) != Some(selection.month) {
             continue;
+        }
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !amounts.has_amount_for_currency(&row, selection.currency) {
+                continue;
+            }
+        } else if let Some(currency) = currency {
+            if row.get(currency) != Some(selection.currency) {
+                continue;
+            }
+        } else {
+            return Err(
+                format!("journal row {row_number}: journal detail has no currency amount").into(),
+            );
         }
         let voucher_key = (
             movement_date.to_owned(),
@@ -485,7 +538,14 @@ fn load_contra_totals(
         if !accounts.contains_key(account_code) {
             return Err(format!("row {row_number}: unknown contra account {account_code}").into());
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let value = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, selection.currency, row_number)?
+                .ok_or_else(|| format!("row {row_number}: selected currency amount is missing"))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?
+        };
         let total = totals.entry(account_code.to_owned()).or_default();
         match &row[side] {
             "D" | "+" => {
