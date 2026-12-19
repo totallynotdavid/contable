@@ -9695,8 +9695,9 @@ format assignment. `N` excludes accounts marked `inflation_adjustment=S`; `S`
 includes them. For January, subjournal `00` is the previous balance and other
 January entries are the month's movement. Later months carry the selected
 fiscal year's earlier entries into the previous balance. The CSV keeps debit
-and credit balances and monthly movements separate. Append a cost-center CSV
-after `S|N` when the journal uses centers;
+and credit balances and monthly movements separate. It accepts journal rows
+with either `currency,amount` or `mn_amount,us_amount` columns. Append a
+cost-center CSV after `S|N` when the journal uses centers;
 append `--references ANNEXES DOCUMENT_TYPES` after the center when chart
 settings require those catalogs.
 

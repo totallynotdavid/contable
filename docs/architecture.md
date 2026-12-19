@@ -2423,7 +2423,8 @@ sign presentation, and print layout remain unverified.
 name to this shared workpaper and requires an explicit account format table.
 [balance_general_analisis.rs](../src/contabilidad/balance_general_analisis.rs)
 emits prior balance, selected-month movement, and current balance by account,
-with the manual's January opening and optional ACM rules. Its Typst template
+with the manual's January opening and optional ACM rules. It accepts journal
+rows with `currency,amount` or `mn_amount,us_amount` columns. Its Typst template
 [balance-general-analisis.typ](../reports/balance-general-analisis.typ) renders
 the workpaper and accepts the short or extended company name. Subtotals and
 legacy presentation parity remain unverified.
