@@ -290,9 +290,19 @@ fn load_movements(
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
     let area = column(&headers, "area")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
+    let (currency, amount) = if amounts.has_bimonetary_columns() {
+        (
+            headers.iter().position(|header| header == "currency"),
+            headers.iter().position(|header| header == "amount"),
+        )
+    } else {
+        (
+            Some(column(&headers, "currency")?),
+            Some(column(&headers, "amount")?),
+        )
+    };
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let annex = optional_column(&headers, "annex")?;
     let document_type = optional_column(&headers, "document_type")?;
     let document_number = optional_column(&headers, "document_number")?;
@@ -318,8 +328,19 @@ fn load_movements(
         if row_document_date < selection.date_start || row_document_date > selection.date_end {
             continue;
         }
-        if row[currency] != *selection.currency {
-            continue;
+        let bimonetary = amounts.uses_bimonetary_amounts(&row);
+        if bimonetary {
+            if !amounts.has_amount_for_currency(&row, selection.currency) {
+                continue;
+            }
+        } else if let Some(currency) = currency {
+            if row[currency] != *selection.currency {
+                continue;
+            }
+        } else {
+            return Err(
+                format!("journal row {source_row}: journal detail has no currency amount").into(),
+            );
         }
 
         let area_code = &row[area];
@@ -344,7 +365,14 @@ fn load_movements(
             .get(&(settings.annex_type.clone(), annex_code.to_owned()))
             .map(|identity| identity.name.as_str())
             .unwrap_or("");
-        let amount = cents(&row[amount]).map_err(|error| format!("row {source_row}: {error}"))?;
+        let amount = if bimonetary {
+            amounts
+                .amount_for_currency_if_present(&row, selection.currency, source_row)?
+                .ok_or_else(|| format!("row {source_row}: selected currency amount is missing"))?
+        } else {
+            let amount = amount.ok_or("journal has no amount column")?;
+            cents(&row[amount]).map_err(|error| format!("row {source_row}: {error}"))?
+        };
         if amount < 0 {
             return Err(format!("row {source_row}: amount must not be negative").into());
         }
