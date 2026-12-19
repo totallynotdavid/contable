@@ -575,7 +575,8 @@ selected month; its exact record layout and PDB importer acceptance remain
 unverified.
 [balance_comprobacion.rs](../src/contabilidad/balance_comprobacion.rs) verifies
 the contributing months and derives account balances from finalized journal
-rows on demand. It parses the inclusive cutoff and journal month prefixes as
+rows on demand. It reads journal amounts from either the single-currency or
+MN/US columns. It parses the inclusive cutoff and journal month prefixes as
 `MesContable`, then writes a cumulative CSV for the requested month. The
 consolidation bundle also stores an account-and-annex balance snapshot.
 The legacy `ctbala09` route selects the MN/US pivot and optional exchange-rate

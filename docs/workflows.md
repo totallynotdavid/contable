@@ -9350,8 +9350,9 @@ account,name,type,currency,debit,credit,debit_balance,credit_balance
 Debit and credit are cumulative totals through the requested month. The balance
 columns split the net amount by side. The command derives these values from the
 journal on each run and leaves its inputs unchanged. Each currency appears in
-a separate row. The command does not emit subtotal rows. Render the CSV as a
-PDF with Typst:
+a separate row. The journal accepts either `currency,amount` rows or
+`mn_amount,us_amount` rows. The command does not emit subtotal rows. Render the
+CSV as a PDF with Typst:
 
 ```sh
 typst compile --root / --input data=/tmp/balances.csv \
