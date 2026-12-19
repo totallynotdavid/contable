@@ -43,7 +43,9 @@ impl JournalAmounts {
             return Ok(0);
         };
         match row[source_currency].trim() {
-            "MN" | "US" if row[source_currency].trim() == currency => parse_optional(&row[amount]),
+            "MN" | "US" if row[source_currency].trim() == currency => {
+                cents(&row[amount]).map_err(|error| error.into())
+            }
             "MN" | "US" => Ok(0),
             value => Err(format!("unsupported source currency {value}").into()),
         }
