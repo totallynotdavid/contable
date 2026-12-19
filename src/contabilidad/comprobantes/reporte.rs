@@ -1,7 +1,8 @@
+use super::JournalAmounts;
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::lado_asiento::LadoAsiento,
-    vouchers::column,
+    vouchers::{self, column},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -101,10 +102,12 @@ pub fn emitir(
     let date_column = column(&journal_headers, "date")?;
     let subjournal_column = column(&journal_headers, "subjournal")?;
     let voucher_column = column(&journal_headers, "voucher")?;
-    let currency_column = column(&journal_headers, "currency")?;
     let account_column = column(&journal_headers, "account")?;
     let side_column = column(&journal_headers, "side")?;
-    let amount_column = column(&journal_headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&journal_headers)?;
+    let deleted_column = journal_headers
+        .iter()
+        .position(|header| header == "_deleted");
     let sequence_column = optional_column(&journal_headers, "sequence");
     let annex_column = optional_column(&journal_headers, "annex");
     let cost_center_column = optional_column(&journal_headers, "cost_center");
@@ -131,11 +134,17 @@ pub fn emitir(
         let Some(voucher) = selected.get_mut(&key) else {
             continue;
         };
-        if row[date_column] != voucher.date || row[account_column].is_empty() {
-            return Err(format!("row {}: invalid voucher detail", index + 2).into());
+        let row_number = index + 2;
+        if vouchers::journal_row_is_deleted(&row, deleted_column, row_number)? {
+            continue;
         }
-        let value =
-            cents(&row[amount_column]).map_err(|error| format!("row {}: {error}", index + 2))?;
+        if row[date_column] != voucher.date || row[account_column].is_empty() {
+            return Err(format!("row {row_number}: invalid voucher detail").into());
+        }
+        let entries = amounts.entries_by_currency(&row, row_number)?;
+        if entries.is_empty() {
+            return Err(format!("row {row_number}: missing currency amount").into());
+        }
         let line_number = line_numbers.entry(key.clone()).or_default();
         *line_number += 1;
         let generated_sequence = format!("{line_number:03}");
@@ -145,36 +154,37 @@ pub fn emitir(
         } else {
             sequence.to_owned()
         };
-        let currency = row[currency_column].to_owned();
-        voucher.currencies.insert(currency.clone());
         let side = LadoAsiento::from_detail_code(&row[side_column])
-            .ok_or_else(|| format!("row {}: invalid debit/credit side", index + 2))?;
-        let mut detail = Detalle {
-            sequence,
-            currency,
-            account: row[account_column].to_owned(),
-            annex: value_at(&row, annex_column).to_owned(),
-            cost_center: value_at(&row, cost_center_column).to_owned(),
-            debit: String::new(),
-            credit: String::new(),
-            document_type: value_at(&row, document_type_column).to_owned(),
-            document_number: value_at(&row, document_number_column).to_owned(),
-            document_date: value_at(&row, document_date_column).to_owned(),
-            due_date: value_at(&row, due_date_column).to_owned(),
-            area: value_at(&row, area_column).to_owned(),
-            memo: value_at(&row, memo_column).to_owned(),
-            reference_annex: value_at(&row, reference_annex_column).to_owned(),
-            conversion_type: value_at(&row, line_conversion_type_column).to_owned(),
-            rate_date: value_at(&row, line_rate_date_column).to_owned(),
-            rate_selection: value_at(&row, line_rate_selection_column).to_owned(),
-            exchange_rate: value_at(&row, line_exchange_rate_column).to_owned(),
-        };
-        if side.is_debit() {
-            detail.debit = money(value);
-        } else {
-            detail.credit = money(value);
+            .ok_or_else(|| format!("row {row_number}: invalid debit/credit side"))?;
+        for (currency, value) in entries {
+            voucher.currencies.insert(currency.clone());
+            let mut detail = Detalle {
+                sequence: sequence.clone(),
+                currency,
+                account: row[account_column].to_owned(),
+                annex: value_at(&row, annex_column).to_owned(),
+                cost_center: value_at(&row, cost_center_column).to_owned(),
+                debit: String::new(),
+                credit: String::new(),
+                document_type: value_at(&row, document_type_column).to_owned(),
+                document_number: value_at(&row, document_number_column).to_owned(),
+                document_date: value_at(&row, document_date_column).to_owned(),
+                due_date: value_at(&row, due_date_column).to_owned(),
+                area: value_at(&row, area_column).to_owned(),
+                memo: value_at(&row, memo_column).to_owned(),
+                reference_annex: value_at(&row, reference_annex_column).to_owned(),
+                conversion_type: value_at(&row, line_conversion_type_column).to_owned(),
+                rate_date: value_at(&row, line_rate_date_column).to_owned(),
+                rate_selection: value_at(&row, line_rate_selection_column).to_owned(),
+                exchange_rate: value_at(&row, line_exchange_rate_column).to_owned(),
+            };
+            if side.is_debit() {
+                detail.debit = money(value);
+            } else {
+                detail.credit = money(value);
+            }
+            details.entry(key.clone()).or_default().push(detail);
         }
-        details.entry(key).or_default().push(detail);
     }
 
     let mut writer = csv::Writer::from_writer(Vec::new());

@@ -138,7 +138,11 @@ accounting reports, and bank reconciliation use it.
 The shared journal amount reader in
 [`comprobantes/amounts.rs`](../src/contabilidad/comprobantes/amounts.rs)
 prefers populated `mn_amount` and `us_amount` fields. When both are empty, it
-maps `currency` and `amount` into the matching native currency. It serves
+maps `currency` and `amount` into the matching native currency. The voucher
+status summary in [comprobantes.rs](../src/contabilidad/comprobantes.rs),
+relationship report in [relacion.rs](../src/contabilidad/comprobantes/relacion.rs),
+and detail report in [reporte.rs](../src/contabilidad/comprobantes/reporte.rs)
+also use it. It serves
 [CTAREA01](../src/contabilidad/ctarea01.rs),
 [CTAREA02](../src/contabilidad/ctarea02.rs),
 [CTAREA03](../src/contabilidad/ctarea03.rs),
@@ -167,8 +171,10 @@ debit/credit side contract. It parses native journal `D`/`H` values separately
 from legacy detail aliases `D`/`H`/`+`/`-`.
 [moneda.rs](../src/contabilidad/moneda.rs) defines `MonedaAsiento` for voucher
 operations limited to MN and US. Conversion, conversion metadata, restricted
-CSV imports, fixed-destination generation, and voucher status reports use this
-type. Generic journal validation preserves other nonempty currency codes.
+CSV imports, fixed-destination generation, and voucher relationship reports use
+this type. The voucher status summary reads the currency code from legacy rows
+and labels bimonetary amount columns as MN or US. Generic journal validation
+preserves other nonempty currency codes.
 [plan_de_cuentas/configuracion.rs](../src/contabilidad/plan_de_cuentas/configuracion.rs)
 parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent
@@ -1378,7 +1384,8 @@ unverified.
 [relacion.rs](../src/contabilidad/comprobantes/relacion.rs) child filters the
 manual's voucher relationship report by month or subjournal, inclusive voucher
 range, and status. It reports debit and credit totals by currency and checks
-finalized hashes. The
+finalized hashes. It reads either `currency,amount` or `mn_amount,us_amount`
+and omits deleted rows from totals while retaining them for hash checks. The
 [relacion-comprobantes.typ](../reports/relacion-comprobantes.typ) template
 renders the derived CSV; its layout has no verified legacy comparison. Its
 [ctmovi04.rs](../src/contabilidad/ctmovi04.rs) module exposes the recovered SQL
@@ -1402,7 +1409,9 @@ one- or two-voucher page modes, signature counts, and optional detail glosas;
 exact legacy layout remains unverified. The
 [reporte.rs](../src/contabilidad/comprobantes/reporte.rs) sibling reuses the
 same voucher selection and integrity checks, then adds state metadata, native
-journal detail fields, and per-currency totals. The
+journal detail fields, and per-currency totals. It expands each populated
+currency in a bimonetary source row into a detail projection and omits deleted
+rows from report details. The
 [reporte-comprobantes.typ](../reports/reporte-comprobantes.typ) template renders
 the voucher summaries and details with one- or two-line spacing. It uses a
 stored sequence when available and otherwise numbers lines in journal order.
