@@ -2947,8 +2947,10 @@ typst compile --root / --input data=/path/to/ctdiar01.csv \
 ```
 
 The report shows each voucher line in MN and US debit and credit columns. Use
-`S` to add totals by voucher. The manual does not specify row order or exact
-print layout; those remain unverified. Rows marked `_deleted=true` are omitted.
+`S` to add totals by voucher. It accepts `currency,amount` and
+`mn_amount,us_amount` journal schemas. The manual does not specify row order or
+exact print layout; those remain unverified. Rows marked `_deleted=true` are
+omitted.
 
 Emit the single-currency journal report by subjournal:
 
