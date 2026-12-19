@@ -11514,8 +11514,9 @@ and required exchange rates. Deleted journal rows do not contribute to
 candidate balances; finalized voucher hashes still cover their raw details. It
 groups selected accounts at their configured
 balance level and lists rows whose chart reference currency has a zero balance
-while the other currency has a nonzero balance. Review the resulting CSV before
-building a voucher template.
+while the other currency has a nonzero balance. It accepts journal rows with
+either `currency,amount` or `mn_amount,us_amount` columns. Review the resulting
+CSV before building a voucher template.
 
 Consult or remove one regularization candidate by the legacy key fields:
 
