@@ -9160,8 +9160,9 @@ Choose one to three signature lines, `completa` for one voucher per page, or
 `media` for two vouchers per page. Use `S` or `N` to include or hide detail
 glosas. The report uses the state's `source_currency`; when that field is
 blank or absent, it infers a currency only if the voucher has journal rows in
-one currency. A legacy voucher with both currencies and no source marker fails
-with an error. Exact legacy layout and output parity remain unverified.
+one currency. The journal may use `currency,amount` or `mn_amount,us_amount`.
+A voucher with both currencies and no source marker fails with an error. Exact
+legacy layout and output parity remain unverified.
 
 Emit the voucher detail report for one subjournal and inclusive voucher range:
 
