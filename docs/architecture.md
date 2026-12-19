@@ -112,8 +112,10 @@ callers.
 It also re-exports the shared CSV-to-validator adapters in
 [`adaptador_ledger.rs`](../src/contabilidad/comprobantes/adaptador_ledger.rs).
 That adapter maps account and journal CSV rows to the voucher validator in
-[vouchers.rs](../src/vouchers.rs) and checks dates and deleted-row state. The
-shared [fechas.rs](../src/contabilidad/fechas.rs) module validates ISO dates and
+[vouchers.rs](../src/vouchers.rs) and checks dates and deleted-row state.
+It rejects rows whose field count differs from the header before reading
+indexed fields. The shared
+[fechas.rs](../src/contabilidad/fechas.rs) module validates ISO dates and
 extracts year/month values; `comprobantes.rs` re-exports those helpers for
 existing accounting callers. The validator checks account
 codes and balances using integer cents. Account-linked detail requirements are
