@@ -10977,10 +10977,11 @@ Select balance level `2` or `3`, inclusive account and voucher-date ranges,
 principal or movement glosa, the small or large form, and whether to paginate
 by account or print the current UTC date and time. Use `-` for the states file
 when selecting movement glosa or for the cost-center catalog when the journal
-has no cost-center entries. The report omits `_deleted=true` rows from opening
-and movement balances, which keep MN and US separate. Voucher-date selection,
-balance calculations, paper size, and exact printed layout remain unverified
-against legacy output.
+has no cost-center entries. The journal accepts `currency,amount` or
+`mn_amount,us_amount` columns. The report omits `_deleted=true` rows from
+opening and movement balances, which keep MN and US separate. Voucher-date
+selection, balance calculations, paper size, and exact printed layout remain
+unverified against legacy output.
 
 Emit a native §12.14.3 balance-by-project workpaper with CTDOCU26:
 
