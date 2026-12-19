@@ -13777,10 +13777,11 @@ is nonzero. It calculates the result from Table 13 (Nature) by default; pass
 `--resultado funcion` to use Table 11. Monthly mode carries the prior month's
 result as the opening balance. Accumulated mode uses a zero opening balance.
 The CSV records this selection in `result_format`, and the Typst heading shows
-it. The result calculation uses the selected currency's CTBALH debit and credit
-totals. Recovered CTBALA07 SQL subtracts `BUSDEBE` from itself in US mode, which
-zeroes the result. The native report calculates from the US debit and credit
-totals; legacy calculation parity remains unverified.
+it. The SQL path calculates the MN result from the selected Table 11 or 13
+rubrics. In US mode, the recovered SQL subtracts `BUSDEBE` from itself, so the
+report omits the zero synthetic result row. The native journal path calculates
+from the selected currency's debit and credit totals. Other SQL result and
+presentation parity remains unverified.
 `JOURNAL` and `STATES` may be `-` in this mode. Nonzero `X` title accounts
 receive debit and credit subtotals from matching account-code prefixes; the
 title balance is netted after those amounts are aggregated. CSV marks these as
