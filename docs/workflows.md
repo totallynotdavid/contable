@@ -6393,11 +6393,13 @@ provider_road_name,provider_road_number,provider_interior,provider_zone_type,
 provider_zone_name,provider_reference,provider_ubigeo,provider_situation,
 provider_double_tax_treaty`. Widths follow the CAO DBF field definitions.
 For annex type `H`, maintenance requires sex, birth date, nationality,
-EsSalud Vida, and situation. `-` clears optional fields. The importer keeps the
-raw CAO fields under `legacy_cao_*` and maps them to these typed fields. The
-manual does not define the stored domicile, sex, EsSalud, situation, or treaty
-codes; the address requirements for non-domiciled providers therefore remain
-unverified.
+EsSalud Vida, and situation. For a non-domiciled provider, it also requires
+`provider_road_type`, as described by the manual. The validator recognizes
+person type `D` or `tax_residency_status=non_domiciled`. `-` clears optional
+fields. The importer keeps the raw CAO fields under `legacy_cao_*` and maps
+them to these typed fields. The manual does not define the stored domicile,
+sex, EsSalud, situation, or treaty codes. Other non-domiciled address-field
+requirements remain unverified.
 
 List or maintain the honorarios pension profile stored with each annex:
 
