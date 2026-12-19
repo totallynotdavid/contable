@@ -10670,10 +10670,13 @@ accepts inclusive voucher-date and account ranges, optional annex bounds, the
 glosa. The first `S|N` flag includes or omits the current UTC print timestamp;
 the second selects large or standard format. The report calculates balances
 before the start date and carries them into the selected period. MN and US
-amounts stay separate. It reads current journal rows without requiring a
-period-close state, but omits `_deleted=true` rows from opening and period
-balances. The manual does not define the cutoff field or exact grouping and
-layout; balance and presentation parity remain unverified.
+amounts stay separate. The journal accepts `currency,amount` or
+`mn_amount,us_amount` columns. The detail currency label is retained when the
+source provides one and is blank when a row has no single currency label. It
+reads current journal rows without requiring a period-close state, but omits
+`_deleted=true` rows from opening and period balances. The manual does not
+define the cutoff field or exact grouping and layout; balance and presentation
+parity remain unverified.
 
 Render bimonetary account-annex balances from a consolidation snapshot. Exported
 CTANAR CSVs remain accepted for migrated datasets.
