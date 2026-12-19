@@ -1513,6 +1513,26 @@ fn emitir_ctanac04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     )
 }
 
+fn emitir_ctcomc01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let date_basis = args
+        .get(5)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "documento".to_owned());
+    let order = args
+        .get(6)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "proveedor".to_owned());
+    contabilidad::ctcomc01::emitir(
+        Path::new(&args[3]),
+        contabilidad::ctcomc01::Selection {
+            month: &args[4].to_string_lossy(),
+            date_basis: &date_basis,
+            order: &order,
+        },
+        io::stdout().lock(),
+    )
+}
+
 fn emitir_ctanac05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctanac05::emitir(
         Path::new(&args[2]),
@@ -4020,6 +4040,7 @@ const CTTABL03_USAGE: &str = "contable cttabl03 CTG.csv [TABLE_CODE|-]";
 const CTTABL01_USAGE: &str = "contable cttabl01 tablas CTG.csv | listar CTG.csv TABLE_CODE | consultar CTG.csv TABLE_CODE CODE | agregar CTG.csv TABLE_CODE ENTRY.csv | modificar CTG.csv TABLE_CODE CODE ENTRY.csv | eliminar CTG.csv TABLE_CODE CODE";
 
 const CTREGC27_USAGE: &str = "contable ctregc27 generar JOURNAL.csv PURCHASE_SUBJOURNALS.csv UNAFFECTED_ACCOUNTS.csv YYYY-MM MN|US (normal | sin-recalculo | ajustado CENTAVOS_AJUSTE) [--cash-document-types CASH_PURCHASE_DOCUMENT_TYPES.csv]";
+const CTCOMC01_USAGE: &str = "contable ctcomc01 generar JOURNAL.csv YYYY-MM [documento|comprobante [proveedor|tipo|fecha|subdiario]]";
 const DAOT_COMPRAS_USAGE: &str = concat!(
     "contable daot-compras YYYY R|D PURCHASES_01.csv PURCHASES_02.csv ... PURCHASES_12.csv [--annexes ANNEXES.csv]\n",
     "       contable daot-compras buscar WORKPAPER.csv ruc|document_number QUERY",
@@ -9362,6 +9383,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         .is_some_and(|command| command == "transferir-configuracion")
     {
         ejecutar_transferir_configuracion(&args)
+    } else if (5..=7).contains(&args.len()) && args[1] == "ctcomc01" && args[2] == "generar" {
+        emitir_ctcomc01(&args)
     } else if (9..=12).contains(&args.len()) && args[1] == "ctregc27" && args[2] == "generar" {
         let trailing = &args[9..];
         let parsed_options =
@@ -9967,6 +9990,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {}", ctmovi_postings::CTMOVI43_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI45_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI70_USAGE);
+        eprintln!("       {CTCOMC01_USAGE}");
         eprintln!("       {CTREGC27_USAGE}");
         eprintln!("       contable ctcoa01 PURCHASES.csv TABLE_GENERAL.csv YYYY-MM");
         eprintln!(

@@ -165,37 +165,37 @@ struct JournalSchema {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct Compra {
-    source: &'static str,
-    voucher_date: String,
-    subjournal: String,
-    voucher: String,
-    purchase_column: String,
-    currency: String,
-    provider: String,
-    ruc: String,
-    provider_name: String,
-    document_type: String,
-    document_number: String,
-    document_date: String,
-    due_date: String,
-    taxable_base: i128,
-    unaffected_base: i128,
-    igv_rate: String,
-    igv_amount: i128,
-    isc_amount: i128,
-    perception_amount: i128,
-    other_taxes_amount: i128,
-    icbper_amount: i128,
-    other_tax_amount: i128,
-    total_amount: i128,
-    reference_annex: String,
-    deduction_number: String,
-    deduction_date: String,
-    deduction_amount: i128,
-    payment_method: String,
-    external_purchase: String,
-    pdb_destination: String,
+pub(crate) struct Compra {
+    pub(crate) source: &'static str,
+    pub(crate) voucher_date: String,
+    pub(crate) subjournal: String,
+    pub(crate) voucher: String,
+    pub(crate) purchase_column: String,
+    pub(crate) currency: String,
+    pub(crate) provider: String,
+    pub(crate) ruc: String,
+    pub(crate) provider_name: String,
+    pub(crate) document_type: String,
+    pub(crate) document_number: String,
+    pub(crate) document_date: String,
+    pub(crate) due_date: String,
+    pub(crate) taxable_base: i128,
+    pub(crate) unaffected_base: i128,
+    pub(crate) igv_rate: String,
+    pub(crate) igv_amount: i128,
+    pub(crate) isc_amount: i128,
+    pub(crate) perception_amount: i128,
+    pub(crate) other_taxes_amount: i128,
+    pub(crate) icbper_amount: i128,
+    pub(crate) other_tax_amount: i128,
+    pub(crate) total_amount: i128,
+    pub(crate) reference_annex: String,
+    pub(crate) deduction_number: String,
+    pub(crate) deduction_date: String,
+    pub(crate) deduction_amount: i128,
+    pub(crate) payment_method: String,
+    pub(crate) external_purchase: String,
+    pub(crate) pdb_destination: String,
 }
 
 impl Compra {
@@ -257,7 +257,7 @@ impl Compra {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct SubdiarioCompra {
     purchase_column: String,
     pdb_destination: String,
@@ -320,6 +320,65 @@ pub fn generar(
         cash_document_types.as_ref(),
     )?;
     escribir_registro(month, &recalculation.label(), &purchases, &mut out)
+}
+
+pub(crate) fn compras_contado(
+    journal_path: &Path,
+    month: &str,
+    date_basis: &str,
+) -> Result<Vec<Compra>, Box<dyn Error>> {
+    let journal = fs::read(journal_path)?;
+    let schema = indexar_journal(&journal)?;
+    let unaffected_bases = BTreeMap::new();
+    let config = SubdiarioCompra::default();
+    let mut purchases = BTreeMap::new();
+    let mut reader = csv::Reader::from_reader(journal.as_slice());
+    reader.headers()?;
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        validar_largo(&row, schema.field_count, row_number)?;
+        if vouchers::journal_row_is_deleted(&row, schema.deleted_column, row_number)?
+            || row[schema.indexes["cash_purchase_register_column"]].is_empty()
+        {
+            continue;
+        }
+        let selection_date = match date_basis {
+            "documento" => nonempty_or(
+                &row[schema.indexes["purchase_document_date"]],
+                &row[schema.indexes["document_date"]],
+            ),
+            "comprobante" => row[schema.indexes["date"]].to_owned(),
+            _ => return Err("date basis must be documento or comprobante".into()),
+        };
+        if selection_date.get(..7) != Some(month) {
+            continue;
+        }
+        validar_fecha_voucher(&row, &schema.indexes, row_number)?;
+        let purchase = Compra::from_row(
+            &row,
+            &schema.indexes,
+            &config,
+            row[schema.indexes["cash_purchase_register_column"]].to_owned(),
+            true,
+            &unaffected_bases,
+            Recalculation::SinRecalculo,
+            row_number,
+        )?;
+        match purchases.entry(purchase.key()) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(purchase);
+            }
+            std::collections::btree_map::Entry::Occupied(entry) if entry.get() == &purchase => {}
+            std::collections::btree_map::Entry::Occupied(_) => {
+                return Err(format!(
+                    "row {row_number}: repeated cash-purchase document has inconsistent register data"
+                )
+                .into());
+            }
+        }
+    }
+    Ok(purchases.into_values().collect())
 }
 
 fn indexar_journal(data: &[u8]) -> Result<JournalSchema, Box<dyn Error>> {
