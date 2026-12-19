@@ -25,6 +25,15 @@ impl JournalAmounts {
         Ok(amounts)
     }
 
+    pub(crate) fn has_bimonetary_columns(&self) -> bool {
+        self.mn_amount.is_some()
+    }
+
+    pub(crate) fn uses_bimonetary_amounts(&self, row: &csv::StringRecord) -> bool {
+        matches!((self.mn_amount, self.us_amount), (Some(mn), Some(us))
+            if !row[mn].is_empty() || !row[us].is_empty())
+    }
+
     pub(crate) fn for_currency(
         &self,
         row: &csv::StringRecord,
