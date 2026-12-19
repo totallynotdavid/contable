@@ -1,8 +1,9 @@
 use crate::{
-    contabilidad::importes::{cents, money},
     contabilidad::{
-        comprobantes::{conversion, valid_date},
-        ctpres12, ctpres30, plan_de_cuentas, tipo_cambio,
+        comprobantes::{JournalAmounts, conversion, valid_date},
+        ctpres12, ctpres30,
+        importes::money,
+        plan_de_cuentas, tipo_cambio,
     },
     vouchers::{column, deleted, journal_row_is_deleted},
 };
@@ -345,10 +346,9 @@ fn add_execution(
     let mut reader = csv::Reader::from_path(journal_path)?;
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
-    let currency = column(&headers, "currency")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let account_column = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let year = &selection.month_limit[..4];
     for (index, row) in reader.records().enumerate() {
@@ -370,7 +370,7 @@ fn add_execution(
             .ok_or_else(|| format!("journal row {} has an invalid date", index + 2))?;
         if date_value.get(..4) != Some(year)
             || period > selection.month_limit
-            || row[currency].trim() != selection.currency
+            || !journal_amounts.has_amount_for_currency_trimmed(&row, selection.currency)
         {
             continue;
         }
@@ -391,8 +391,14 @@ fn add_execution(
             )
             .into());
         }
-        let amount_value = cents(row[amount].trim())
-            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let Some(amount_value) = journal_amounts.amount_for_currency_if_present_trimmed(
+            &row,
+            selection.currency,
+            index + 2,
+        )?
+        else {
+            continue;
+        };
         let normal_amount = match (account_code.starts_with('7'), row[side].trim()) {
             (true, "D" | "+") | (false, "H" | "-") => amount_value
                 .checked_neg()
