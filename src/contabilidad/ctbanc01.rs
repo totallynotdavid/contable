@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{
         comprobantes,
         cuentas_bancos::{self, BankAccountDetails},
@@ -99,13 +99,9 @@ pub fn emit(
     let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    column(&headers, "amount")?;
     let annex = column(&headers, "annex")?;
-    let mn_amount = headers.iter().position(|header| header == "mn_amount");
-    let us_amount = headers.iter().position(|header| header == "us_amount");
-    if mn_amount.is_some() != us_amount.is_some() {
-        return Err("journal must include both mn_amount and us_amount columns".into());
-    }
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
 
     for (index, record) in reader.records().enumerate() {
@@ -135,30 +131,7 @@ pub fn emit(
             "H" | "-" => "H",
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
-        let (amount_mn, amount_us) = match (mn_amount, us_amount) {
-            (Some(mn_column), Some(us_column))
-                if !record[mn_column].is_empty() || !record[us_column].is_empty() =>
-            {
-                (
-                    parse_optional_amount(&record[mn_column], row_number, "mn_amount")?,
-                    parse_optional_amount(&record[us_column], row_number, "us_amount")?,
-                )
-            }
-            _ => {
-                let source_amount =
-                    cents(&record[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
-                match record[currency].as_ref() {
-                    "MN" => (source_amount, 0),
-                    "US" => (0, source_amount),
-                    _ => {
-                        return Err(format!(
-                            "row {row_number}: currency must be MN or US when dual-currency amounts are empty"
-                        )
-                        .into());
-                    }
-                }
-            }
-        };
+        let (amount_mn, amount_us) = amounts.both(&record, row_number)?;
         let balance = balances
             .get_mut(&bank.code)
             .expect("every selected bank has a balance row");
@@ -200,20 +173,6 @@ impl Bank {
             account_name,
             currency: detail.currency,
         }
-    }
-}
-
-fn parse_optional_amount(value: &str, row: usize, field: &str) -> Result<i128, Box<dyn Error>> {
-    if value.is_empty() {
-        Ok(0)
-    } else {
-        cents(value).map_err(|error| {
-            format!(
-                "row {row_number}: invalid {field}: {error}",
-                row_number = row
-            )
-            .into()
-        })
     }
 }
 
