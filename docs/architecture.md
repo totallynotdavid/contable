@@ -1397,7 +1397,8 @@ under their persisted MN and US currencies. The
 [comprobantes-bimoneda.typ](../reports/comprobantes-bimoneda.typ) report supports
 complete and two-page modes with one to three signature lines. The native
 journal has no required source-currency marker or detail sequence, so the
-bimonetary report prints persisted MN and US rows without pairing them.
+bimonetary report prints persisted MN and US rows without pairing them. It reads
+either `currency,amount` or `mn_amount,us_amount` and omits deleted detail rows.
 The sample menu names this workflow `CTMOVI28`; [ctmovi28.rs](../src/contabilidad/ctmovi28.rs)
 exposes that legacy module path for the same report.
 Whole-voucher and per-line conversion metadata preserve source currency in
