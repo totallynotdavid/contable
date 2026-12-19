@@ -188,7 +188,11 @@ fn validar_cierre_orden(
     let mut closing_vouchers = BTreeSet::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
-        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {line} has the wrong number of columns").into());
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
             continue;
         }
         if row[date]
@@ -503,7 +507,7 @@ fn validar_mapeos_con_diario(
         let row = row?;
         let line = index + 2;
         if row.len() != headers.len() {
-            return Err(format!("row {line}: journal row has the wrong number of columns").into());
+            return Err(format!("journal row {line} has the wrong number of columns").into());
         }
         let row_month = row[date]
             .get(..7)
@@ -611,20 +615,24 @@ fn calcular_saldos_de_apertura_mapeado(
     let mut totals = [0i128; 2];
     for (index, row) in reader.records().enumerate() {
         let row = row?;
-        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {line} has the wrong number of columns").into());
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
             continue;
         }
         let row_month = periodos::MesContable::parse(
             row[date]
                 .get(..7)
-                .ok_or_else(|| format!("row {}: invalid journal date", index + 2))?,
+                .ok_or_else(|| format!("row {line}: invalid journal date"))?,
         )?;
         if row_month > prior_month {
             continue;
         }
         let (mut mn_amount, mut us_amount) = amounts
-            .both(&row, index + 2)
-            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+            .both(&row, line)
+            .map_err(|error| format!("journal row {line}: {error}"))?;
         if currency == "MN" {
             us_amount = 0;
         } else if currency == "US" {
@@ -650,7 +658,7 @@ fn calcular_saldos_de_apertura_mapeado(
         let account_column = column(&headers, "account")?;
         let group_fields = campos_de_saldo(&headers, target_settings, target_code)?;
         let side = LadoAsiento::from_detail_code(&row[side])
-            .ok_or_else(|| format!("journal row {} has an invalid side", index + 2))?;
+            .ok_or_else(|| format!("journal row {line} has an invalid side"))?;
         let signed = match side {
             LadoAsiento::Debe => [mn_amount, us_amount],
             LadoAsiento::Haber => [
@@ -887,14 +895,18 @@ fn validar_saldos_de_cierre(
     let mut has_prior_year_data = false;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
-        if vouchers::journal_row_is_deleted(&row, deleted_column, index + 2)? {
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {line} has the wrong number of columns").into());
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
             continue;
         }
         let row_date = &row[date];
         let row_month = periodos::MesContable::parse(
             row_date
                 .get(..7)
-                .ok_or_else(|| format!("row {}: invalid journal date", index + 2))?,
+                .ok_or_else(|| format!("row {line}: invalid journal date"))?,
         )?;
         if row_month.year() == prior_year {
             has_prior_year_data = true;
@@ -904,10 +916,10 @@ fn validar_saldos_de_cierre(
         }
         let account_code = &row[account];
         let (mn_amount, us_amount) = amounts
-            .both(&row, index + 2)
-            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+            .both(&row, line)
+            .map_err(|error| format!("journal row {line}: {error}"))?;
         let side = LadoAsiento::from_detail_code(&row[side])
-            .ok_or_else(|| format!("journal row {} has an invalid side", index + 2))?;
+            .ok_or_else(|| format!("journal row {line} has an invalid side"))?;
         let signed = match side {
             LadoAsiento::Debe => [mn_amount, us_amount],
             LadoAsiento::Haber => [
