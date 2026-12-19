@@ -138,7 +138,13 @@ accounting reports, and bank reconciliation use it.
 The shared journal amount reader in
 [`comprobantes/amounts.rs`](../src/contabilidad/comprobantes/amounts.rs)
 prefers populated `mn_amount` and `us_amount` fields. When both are empty, it
-maps `currency` and `amount` into the matching native currency.
+maps `currency` and `amount` into the matching native currency. It serves
+[CTBALA07](../src/contabilidad/ctbala07.rs),
+[CTBALC01](../src/contabilidad/ctbalc01.rs),
+[CTBALC13](../src/contabilidad/ctbalc13.rs),
+[CTBALC18](../src/contabilidad/ctbalc18.rs),
+[CTCOST13](../src/contabilidad/ctcost13.rs), and
+[CTDOCU30](../src/contabilidad/ctdocu30.rs).
 [lado_asiento.rs](../src/contabilidad/lado_asiento.rs) defines the shared
 debit/credit side contract. It parses native journal `D`/`H` values separately
 from legacy detail aliases `D`/`H`/`+`/`-`.
