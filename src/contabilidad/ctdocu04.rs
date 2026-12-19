@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::importes::{cents, money},
+    contabilidad::importes::money,
     contabilidad::{anexos, comprobantes, plan_de_cuentas},
     vouchers::{self, column},
 };
@@ -103,8 +103,10 @@ struct Movement {
     currency: String,
     principal_glosa: String,
     movement_glosa: String,
-    debit: i128,
-    credit: i128,
+    mn_debit: i128,
+    mn_credit: i128,
+    us_debit: i128,
+    us_credit: i128,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -141,11 +143,8 @@ impl CurrencyTotals {
 
 impl Totals {
     fn add_movement(&mut self, movement: &Movement) -> Result<(), Box<dyn Error>> {
-        match movement.currency.as_str() {
-            "MN" => self.mn.add(movement.debit, movement.credit),
-            "US" => self.us.add(movement.debit, movement.credit),
-            _ => Err("currency must be MN or US".into()),
-        }
+        self.mn.add(movement.mn_debit, movement.mn_credit)?;
+        self.us.add(movement.us_debit, movement.us_credit)
     }
 
     fn add_totals(&mut self, other: Self) -> Result<(), Box<dyn Error>> {
@@ -338,9 +337,9 @@ fn load_movements(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
+    let currency = optional_column(&headers, "currency");
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
     let sequence = optional_column(&headers, "sequence");
     let annex = optional_column(&headers, "annex");
     let reference_annex = optional_column(&headers, "reference_annex");
@@ -402,14 +401,31 @@ fn load_movements(
             &annex_code,
             selection.account_mode,
         );
-        let value = cents(&row[amount]).map_err(|error| format!("row {source_row}: {error}"))?;
-        let (debit, credit) = match row[side].trim() {
-            "D" | "+" => (value, 0),
-            "H" | "-" => (0, value),
+        let [mn_amount, us_amount] = amounts.amounts_by_currency(&row, source_row)?;
+        if mn_amount.is_none() && us_amount.is_none() {
+            return Err(format!("row {source_row}: journal detail has no currency amount").into());
+        }
+        if mn_amount.is_some_and(|amount| amount < 0) || us_amount.is_some_and(|amount| amount < 0)
+        {
+            return Err(format!("row {source_row}: amount must not be negative").into());
+        }
+        let (mn_debit, mn_credit, us_debit, us_credit) = match row[side].trim() {
+            "D" | "+" => (
+                mn_amount.unwrap_or_default(),
+                0,
+                us_amount.unwrap_or_default(),
+                0,
+            ),
+            "H" | "-" => (
+                0,
+                mn_amount.unwrap_or_default(),
+                0,
+                us_amount.unwrap_or_default(),
+            ),
             _ => return Err(format!("row {source_row}: invalid debit/credit side").into()),
         };
-        let currency_code = row[currency].trim();
-        if !matches!(currency_code, "MN" | "US") {
+        let currency_code = value_at(&row, currency).trim();
+        if !amounts.uses_bimonetary_amounts(&row) && !matches!(currency_code, "MN" | "US") {
             return Err(format!("row {source_row}: currency must be MN or US").into());
         }
         let subjournal_code = row[subjournal].trim().to_owned();
@@ -430,7 +446,7 @@ fn load_movements(
             openings
                 .entry(group)
                 .or_default()
-                .add_amount(currency_code, debit, credit)?;
+                .add_amounts(mn_debit, mn_credit, us_debit, us_credit)?;
             continue;
         }
 
@@ -459,25 +475,25 @@ fn load_movements(
             currency: currency_code.to_owned(),
             principal_glosa,
             movement_glosa,
-            debit,
-            credit,
+            mn_debit,
+            mn_credit,
+            us_debit,
+            us_credit,
         });
     }
     Ok((openings, movements))
 }
 
 impl Totals {
-    fn add_amount(
+    fn add_amounts(
         &mut self,
-        currency: &str,
-        debit: i128,
-        credit: i128,
+        mn_debit: i128,
+        mn_credit: i128,
+        us_debit: i128,
+        us_credit: i128,
     ) -> Result<(), Box<dyn Error>> {
-        match currency {
-            "MN" => self.mn.add(debit, credit),
-            "US" => self.us.add(debit, credit),
-            _ => Err("currency must be MN or US".into()),
-        }
+        self.mn.add(mn_debit, mn_credit)?;
+        self.us.add(us_debit, us_credit)
     }
 }
 
@@ -657,27 +673,11 @@ fn detail_row(movement: &Movement, selection: Selection<'_>, running: Totals) ->
     if matches!(selection.glosa_mode, "movimientos" | "ambas") {
         row[34] = movement.movement_glosa.clone();
     }
-    row[35] = money(if movement.currency == "MN" {
-        movement.debit
-    } else {
-        0
-    });
-    row[36] = money(if movement.currency == "MN" {
-        movement.credit
-    } else {
-        0
-    });
+    row[35] = money(movement.mn_debit);
+    row[36] = money(movement.mn_credit);
     row[37] = money(running.mn.balance);
-    row[38] = money(if movement.currency == "US" {
-        movement.debit
-    } else {
-        0
-    });
-    row[39] = money(if movement.currency == "US" {
-        movement.credit
-    } else {
-        0
-    });
+    row[38] = money(movement.us_debit);
+    row[39] = money(movement.us_credit);
     row[40] = money(running.us.balance);
     row
 }
