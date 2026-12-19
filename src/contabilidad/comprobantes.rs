@@ -72,6 +72,16 @@ pub(crate) const AUTOMATIC_SOURCE_ACCOUNT_COLUMN: &str = "automatic_source_accou
 pub(crate) const COST_CENTER_TRANSFER_ORIGIN: &str = "cost_center_transfer";
 pub(crate) const AUTOMATIC_SEQUENCE_START: u64 = 8000;
 
+struct VoucherHeaderMetadata {
+    description: String,
+    conversion: String,
+    conversion_type: String,
+    exchange_rate: String,
+    exchange_date: String,
+    rate_selection: String,
+    source_currency: String,
+}
+
 const LEGACY_ENTRY_OPERATIONS: &[&str] = &[
     "agregar",
     "agregar-auto",
@@ -351,8 +361,23 @@ pub fn situacion_con_estado(
     let state_conversion = state_headers
         .iter()
         .position(|header| header == "conversion");
+    let state_conversion_type = state_headers
+        .iter()
+        .position(|header| header == "conversion_type");
+    let state_exchange_rate = state_headers
+        .iter()
+        .position(|header| header == "exchange_rate");
+    let state_exchange_date = state_headers
+        .iter()
+        .position(|header| header == "exchange_date");
+    let state_rate_selection = state_headers
+        .iter()
+        .position(|header| header == "rate_selection");
+    let state_source_currency = state_headers
+        .iter()
+        .position(|header| header == "source_currency");
     let mut statuses = HashMap::new();
-    let mut descriptions = HashMap::new();
+    let mut metadata = HashMap::new();
     for row in state_reader.records() {
         let row = row?;
         let key = (
@@ -366,6 +391,12 @@ pub fn situacion_con_estado(
             .map(|index| row[index].to_owned())
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| "N".to_owned());
+        let source_currency = state_source_currency
+            .map(|index| row[index].to_owned())
+            .unwrap_or_default();
+        if !source_currency.is_empty() && !matches!(source_currency.as_str(), "MN" | "US") {
+            return Err(format!("invalid source currency for voucher {}/{}", key.0, key.1).into());
+        }
         if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
             return Err("invalid voucher status row".into());
         }
@@ -384,7 +415,26 @@ pub fn situacion_con_estado(
         {
             return Err("duplicate voucher status".into());
         }
-        descriptions.insert(key, (description, conversion));
+        metadata.insert(
+            key,
+            VoucherHeaderMetadata {
+                description,
+                conversion,
+                conversion_type: state_conversion_type
+                    .map(|index| row[index].to_owned())
+                    .unwrap_or_default(),
+                exchange_rate: state_exchange_rate
+                    .map(|index| row[index].to_owned())
+                    .unwrap_or_default(),
+                exchange_date: state_exchange_date
+                    .map(|index| row[index].to_owned())
+                    .unwrap_or_default(),
+                rate_selection: state_rate_selection
+                    .map(|index| row[index].to_owned())
+                    .unwrap_or_default(),
+                source_currency,
+            },
+        );
     }
 
     let selected: BTreeMap<_, _> = statuses
@@ -485,11 +535,14 @@ pub fn situacion_con_estado(
         "description",
         "conversion",
         "status",
+        "conversion_type",
+        "exchange_rate",
+        "exchange_date",
+        "rate_selection",
+        "source_currency",
     ])?;
     for (key, estado) in ordered {
-        let (description, conversion) = descriptions
-            .get(key)
-            .ok_or("missing voucher status metadata")?;
+        let metadata = metadata.get(key).ok_or("missing voucher status metadata")?;
         let mut currencies: Vec<_> = totals
             .iter()
             .filter(|((sub, number, _), _)| sub == &key.0 && number == &key.1)
@@ -502,9 +555,14 @@ pub fn situacion_con_estado(
                 "",
                 "",
                 "",
-                description,
-                conversion,
+                &metadata.description,
+                &metadata.conversion,
                 estado.status.code(),
+                &metadata.conversion_type,
+                &metadata.exchange_rate,
+                &metadata.exchange_date,
+                &metadata.rate_selection,
+                &metadata.source_currency,
             ])?;
             continue;
         }
@@ -517,9 +575,14 @@ pub fn situacion_con_estado(
                 currency,
                 &money(*debit),
                 &money(*credit),
-                description,
-                conversion,
+                &metadata.description,
+                &metadata.conversion,
                 estado.status.code(),
+                &metadata.conversion_type,
+                &metadata.exchange_rate,
+                &metadata.exchange_date,
+                &metadata.rate_selection,
+                &metadata.source_currency,
             ])?;
         }
     }
