@@ -171,8 +171,10 @@ debit/credit side contract. It parses native journal `D`/`H` values separately
 from legacy detail aliases `D`/`H`/`+`/`-`.
 [moneda.rs](../src/contabilidad/moneda.rs) defines `MonedaAsiento` for voucher
 operations limited to MN and US. Conversion, conversion metadata, restricted
-CSV imports, fixed-destination generation, and voucher status reports use this
-type. Generic journal validation preserves other nonempty currency codes.
+CSV imports, fixed-destination generation, and voucher relationship reports use
+this type. The voucher status summary reads the currency code from legacy rows
+and labels bimonetary amount columns as MN or US. Generic journal validation
+preserves other nonempty currency codes.
 [plan_de_cuentas/configuracion.rs](../src/contabilidad/plan_de_cuentas/configuracion.rs)
 parses the shared account CSV settings used by voucher validation and accounting
 workflows, including the one-to-eight-digit account-code contract. The parent
