@@ -199,7 +199,10 @@ fn read_movements(
         if row.len() != headers.len() {
             return Err(format!("ledger row {} has the wrong number of columns", index + 2).into());
         }
-        if &row[record_type] != "movement" || row[row_currency].trim() != currency {
+        let movement_currency = row[row_currency].trim();
+        if &row[record_type] != "movement"
+            || (movement_currency != currency && movement_currency != "MN/US")
+        {
             continue;
         }
 
