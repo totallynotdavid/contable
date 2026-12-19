@@ -2965,7 +2965,9 @@ Select `MN` or `US`, an inclusive subjournal range, `principal` or
 `movimientos` for the glosa, and `S` or `N` for voucher totals and the extended
 company name. Pass `-` for states when using movement glosas. The CSV groups
 movement, voucher, subjournal, and general totals, omitting `_deleted=true`
-journal rows. Legacy order and print layout remain unverified.
+journal rows. The report accepts both `currency,amount` and `mn_amount,us_amount`
+journal schemas and emits only the selected currency. Legacy order and print
+layout remain unverified.
 
 Emit the journal summarized by account prefix with the CTDIAR03 workpaper:
 

@@ -2155,10 +2155,11 @@ CTCONS01 operations to this workflow.
 [raw.rs](../src/raw.rs) preserves their original bytes.
 [plan-de-cuentas.typ](../reports/plan-de-cuentas.typ) renders a native or
 exported chart as a PDF. [ctdiar02.rs](../src/contabilidad/ctdiar02.rs) filters
-journal rows by currency and inclusive subjournal range. It selects the glosa
-from the stored voucher description or movement memo, and can include voucher,
-subjournal, and general totals. It omits `_deleted=true` rows from movements
-and totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups the report by
+journal rows to the selected currency from either single-currency or
+bimonetary amount columns, then applies the inclusive subjournal range. It
+selects the glosa from the stored voucher description or movement memo. It can
+include voucher, subjournal, and general totals. It omits `_deleted=true` rows
+from movements and totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups the report by
 subjournal and accepts company-name inputs. Legacy layout parity is unverified.
 [ctdiar01.rs](../src/contabilidad/ctdiar01.rs)
 emits each selected voucher line with MN and US debit and credit columns and
