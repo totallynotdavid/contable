@@ -2586,19 +2586,30 @@ fn emitir_ctregv33(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
     emitir_registro_ventas(args, "ctregv33")
 }
 
+fn emitir_ctlist13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_comparativo_ventas_por_cliente(args, "ctlist13")
+}
+
 fn emitir_ventas_por_cliente(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
+    emitir_comparativo_ventas_por_cliente(args, "ventas-por-cliente")
+}
+
+fn emitir_comparativo_ventas_por_cliente(
+    args: &[std::ffi::OsString],
+    command: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() < 6 {
-        return Err("usage: contable ventas-por-cliente MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)".into());
+        return Err(format!("usage: contable {command} MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)").into());
     }
     let archives = args[5..]
         .iter()
         .map(std::path::PathBuf::from)
         .collect::<Vec<_>>();
-    contabilidad::ventas_por_cliente::emitir(
+    contabilidad::ctlist13::emitir(
         &archives,
-        contabilidad::ventas_por_cliente::Selection {
+        contabilidad::ctlist13::Selection {
             currency: &args[2].to_string_lossy(),
             month_start: &args[3].to_string_lossy(),
             month_end: &args[4].to_string_lossy(),
@@ -9173,6 +9184,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctregv21(&args)
     } else if args.len() >= 3 && args[1] == "ctregv33" {
         emitir_ctregv33(&args)
+    } else if args.len() >= 3 && args[1] == "ctlist13" {
+        emitir_ctlist13(&args)
     } else if args.len() >= 3 && args[1] == "ventas-por-cliente" {
         emitir_ventas_por_cliente(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl514" {
@@ -10629,6 +10642,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctregv33 SALES_REGISTER.csv YYYY-MM MN|US ORDER(1-5) TOTAL_BY_DATE(S|N) SUBJOURNAL_SUMMARY(S|N) COMPANY EXTENDED_COMPANY|- USE_EXTENDED(S|N)"
+        );
+        eprintln!(
+            "       contable ctlist13 MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)"
         );
         eprintln!(
             "       contable ventas-por-cliente MN|US YYYY-MM_START YYYY-MM_END SALES_REGISTER.csv... (one archive per month, in order)"

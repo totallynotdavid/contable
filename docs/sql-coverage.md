@@ -60,6 +60,11 @@ rows. The first voucher in the accounting month must exist. Status exports do
 not preserve whether a missing number was deleted or never used; SQL selection
 and persistence and exact report layout remain unverified.
 
+The SQL menu maps `CTLIST13` to manual §7.6.6.9, Comparativo de Ventas por
+Cliente. The `ctlist13` command reads one CTREGV12 monthly CSV archive per month
+and emits the existing dynamic-month customer comparison as CSV for Typst. Its
+grouping key, total selection, and printed layout remain unverified.
+
 The SQL menu maps CTMOVI17 to independent-worker honorarios vouchers. The
 `ctmovi17` route uses the CTMOVI57 CSV generator. Its recovered form has
 overlapping receipt fields and the contribution-calculation control, but the
