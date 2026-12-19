@@ -3529,8 +3529,9 @@ an embedded byte-length and SHA-256 manifest, rejects symbolic links, unsafe
 archive paths, and case-colliding names, and writes restores only to a new
 directory. A restore verifies every member before creating its destination and
 checks each file again while writing. If a write fails, it removes the partial
-destination. The single archive per dataset is the CSV-native CTBACK01
-workflow; legacy DBF group selection and archive naming remain unported.
+destination. `crear-lote` reads company/year dataset selections from CSV and
+writes one archive per selected dataset. Legacy DBF group selection and archive
+naming remain unported.
 
 [sunat_consulta_cpe.rs](../src/sunat_consulta_cpe.rs) handles the e-CONCAR
 invoice viewer's OAuth-backed SUNAT REST query and the older SOAP

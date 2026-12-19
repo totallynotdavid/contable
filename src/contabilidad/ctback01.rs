@@ -4,7 +4,7 @@ use std::{
     collections::{HashMap, HashSet},
     error::Error,
     fs::{self, File, OpenOptions},
-    io::{Read, Write},
+    io::{self, Read, Write},
     path::{Component, Path, PathBuf},
 };
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
@@ -13,6 +13,12 @@ const MANIFEST: &str = "contable-backup-manifest.csv";
 const MANIFEST_HEADERS: [&str; 3] = ["file", "bytes", "sha256"];
 const BUFFER_SIZE: usize = 64 * 1024;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
+
+struct DatasetSelection {
+    company: String,
+    year: String,
+    path: PathBuf,
+}
 
 pub fn crear(
     dataset: &Path,
@@ -62,6 +68,191 @@ pub fn crear(
         return Err(error);
     }
     writeln!(out, "created CSV dataset backup {}", destination.display())?;
+    Ok(())
+}
+
+pub fn crear_lote(
+    manifest_path: &Path,
+    destination: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let selections = leer_seleccion_backup(manifest_path)?;
+    validar_destino_lote(destination, &selections)?;
+
+    fs::create_dir(destination)?;
+    if let Err(error) = escribir_lote_backup(&selections, destination) {
+        if let Err(cleanup_error) = fs::remove_dir_all(destination) {
+            return Err(format!(
+                "{error}; could not remove incomplete backup directory: {cleanup_error}"
+            )
+            .into());
+        }
+        return Err(error);
+    }
+    writeln!(
+        out,
+        "created {} CSV dataset backups in {}",
+        selections.len(),
+        destination.display()
+    )?;
+    Ok(())
+}
+
+fn leer_seleccion_backup(manifest_path: &Path) -> Result<Vec<DatasetSelection>, Box<dyn Error>> {
+    let mut reader = Reader::from_path(manifest_path)?;
+    let headers = reader.headers()?.clone();
+    let mut seen_headers = HashSet::new();
+    if headers
+        .iter()
+        .any(|header| header.is_empty() || !seen_headers.insert(header))
+    {
+        return Err("backup selection has empty or duplicate columns".into());
+    }
+    let company_column = headers
+        .iter()
+        .position(|header| header == "company")
+        .ok_or("backup selection must contain company")?;
+    let year_column = headers
+        .iter()
+        .position(|header| header == "year")
+        .ok_or("backup selection must contain year")?;
+    let dataset_column = headers
+        .iter()
+        .position(|header| header == "dataset")
+        .ok_or("backup selection must contain dataset")?;
+
+    let manifest_parent = manifest_path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut selections = Vec::new();
+    let mut keys = HashSet::new();
+    let mut datasets = HashSet::new();
+    let mut output_names = HashSet::new();
+    for (index, row) in reader.records().enumerate() {
+        let row = row?;
+        let row_number = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!(
+                "backup selection row {row_number} has the wrong number of fields"
+            )
+            .into());
+        }
+        let company = row[company_column].trim();
+        if company.is_empty()
+            || !company
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        {
+            return Err(
+                format!("backup selection row {row_number} has an invalid company slug").into(),
+            );
+        }
+        let year = row[year_column].trim();
+        if year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(
+                format!("backup selection row {row_number} must use a four-digit year").into(),
+            );
+        }
+        let dataset = row[dataset_column].trim();
+        if dataset.is_empty() {
+            return Err(
+                format!("backup selection row {row_number} has an empty dataset path").into(),
+            );
+        }
+        let dataset_path = Path::new(dataset);
+        if dataset_path.is_absolute() {
+            return Err(format!(
+                "backup selection row {row_number} must use a path relative to the selection file"
+            )
+            .into());
+        }
+        let dataset_path = manifest_parent.join(dataset_path).canonicalize()?;
+        if !dataset_path.is_dir() {
+            return Err(
+                format!("backup selection row {row_number} dataset is not a directory").into(),
+            );
+        }
+        if collect_files(&dataset_path)?.is_empty() {
+            return Err(format!(
+                "backup selection row {row_number} dataset contains no regular files"
+            )
+            .into());
+        }
+        let key = (company.to_owned(), year.to_owned());
+        if !keys.insert(key) {
+            return Err(
+                format!("backup selection repeats company {company} and year {year}").into(),
+            );
+        }
+        if !datasets.insert(dataset_path.clone()) {
+            return Err(format!(
+                "backup selection repeats dataset path {}",
+                dataset_path.display()
+            )
+            .into());
+        }
+        let output_name = format!("{company}-{year}.zip");
+        validate_component(&output_name)?;
+        if !output_names.insert(output_name.to_lowercase()) {
+            return Err(format!("backup selection repeats output name {output_name}").into());
+        }
+        selections.push(DatasetSelection {
+            company: company.to_owned(),
+            year: year.to_owned(),
+            path: dataset_path,
+        });
+    }
+    if selections.is_empty() {
+        return Err("backup selection must contain at least one dataset".into());
+    }
+    Ok(selections)
+}
+
+fn validar_destino_lote(
+    destination: &Path,
+    selections: &[DatasetSelection],
+) -> Result<(), Box<dyn Error>> {
+    let destination_parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if !destination_parent.is_dir() {
+        return Err("backup parent directory must already exist".into());
+    }
+    let destination_name = destination
+        .file_name()
+        .filter(|name| !name.is_empty())
+        .ok_or("backup path must name a new output directory")?;
+    validate_component(
+        destination_name
+            .to_str()
+            .ok_or("backup output directory name must be valid UTF-8")?,
+    )?;
+    let output_root = destination_parent.canonicalize()?.join(destination_name);
+    if destination.exists() {
+        return Err("backup output directory already exists".into());
+    }
+    for selection in selections {
+        if output_root.starts_with(&selection.path) {
+            return Err(format!(
+                "backup output directory must be outside dataset {}",
+                selection.path.display()
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+fn escribir_lote_backup(
+    selections: &[DatasetSelection],
+    destination: &Path,
+) -> Result<(), Box<dyn Error>> {
+    for selection in selections {
+        let archive = destination.join(format!("{}-{}.zip", selection.company, selection.year));
+        crear(&selection.path, &archive, io::sink())?;
+    }
     Ok(())
 }
 

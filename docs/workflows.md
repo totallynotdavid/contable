@@ -14472,6 +14472,25 @@ contable ctback01 crear company-2025 company-2025.zip
 contable ctback01 verificar company-2025.zip
 ```
 
+Back up several company/year datasets in one run with a selection CSV:
+
+```csv
+company,year,dataset
+alpha,2024,data/alpha/2024
+alpha,2025,data/alpha/2025
+beta,2025,data/beta/2025
+```
+
+```sh
+contable ctback01 crear-lote backup-selection.csv backup-output
+```
+
+Each dataset path is relative to the selection file. Company values are
+filename slugs made from letters, digits, hyphens, and underscores. The year
+uses four digits. The output directory must be new; the command writes one
+`COMPANY-YEAR.zip` archive for each row and removes the new directory if any
+archive fails.
+
 The source directory represents one company and accounting year. The archive
 preserves its relative file paths and includes a CSV manifest with each file's
 byte length and SHA-256 digest. Creation refuses an existing archive, a backup
@@ -14480,8 +14499,9 @@ that change while the archive is being written. Keep the dataset idle during
 backup so its files describe one consistent accounting state.
 
 This is the CSV-native CTBACK01 workflow. It produces one ZIP archive per
-dataset directory; the legacy routine's multiple DBF archive groups and exact
-archive names are not reproduced.
+dataset directory. Batch mode covers the manual's company and year selection.
+The legacy routine's separate DBF archive groups and exact archive names are
+not reproduced.
 
 ## Restore a dataset with CTBACK01
 

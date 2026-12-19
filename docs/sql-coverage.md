@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 120 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 100 are indexed and 302 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 121 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 101 are indexed and 301 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -58,6 +58,13 @@ and general tables. Its legacy-named route uses the verified four-file CSV
 bundle with a SHA-256 manifest. The bundle can be loaded into a new dataset;
 direct DBF file transfer, SQL persistence, and populated legacy comparison
 remain unverified.
+
+The SQL menu maps CTBACK01 to company/year backup. `ctback01 crear-lote` reads
+dataset selections from CSV and creates one verified ZIP per company/year.
+Manual §12.12 describes three compressed archives per pair; the recovered
+handler processes master, movement, SISPAG, and NIIF data. Legacy archive
+grouping and names, the idle-user check, and populated comparison remain
+unverified.
 
 The SQL menu maps CTMOVI37 to `Transfiere Comprobantes`. Recovered SQL form
 metadata shows month or inclusive subjournal/voucher-range selection and a
