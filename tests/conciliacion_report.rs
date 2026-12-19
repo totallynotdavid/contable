@@ -2,8 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
 
 fn available(tool: &str, args: &[&str]) -> bool {
     Command::new(tool)
@@ -13,16 +16,22 @@ fn available(tool: &str, args: &[&str]) -> bool {
 }
 
 fn workdir() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-reconciliation-report-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
-    dir
+    loop {
+        let dir = std::env::temp_dir().join(format!(
+            "contable-reconciliation-report-{}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+            NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("cannot create fixture directory {}: {error}", dir.display()),
+        }
+    }
 }
 
 fn compile(data: &Path, bank: &str, statement: &str, pdf: &Path) -> Output {
