@@ -1,6 +1,6 @@
 use crate::{
-    contabilidad::comprobantes,
-    contabilidad::importes::{cents, money},
+    contabilidad::comprobantes::{self, JournalAmounts},
+    contabilidad::importes::money,
     vouchers::{self, column},
 };
 use std::{
@@ -70,8 +70,10 @@ struct Movement {
     memo: String,
     currency: String,
     exchange_rate: String,
-    debit: i128,
-    credit: i128,
+    mn_debit: i128,
+    mn_credit: i128,
+    us_debit: i128,
+    us_credit: i128,
 }
 
 #[derive(Default)]
@@ -114,11 +116,8 @@ impl CurrencyTotals {
 
 impl Totals {
     fn add_movement(&mut self, movement: &Movement) -> Result<(), Box<dyn Error>> {
-        match movement.currency.as_str() {
-            "MN" => self.mn.add(movement.debit, movement.credit),
-            "US" => self.us.add(movement.debit, movement.credit),
-            _ => Err("currency must be MN or US".into()),
-        }
+        self.mn.add(movement.mn_debit, movement.mn_credit)?;
+        self.us.add(movement.us_debit, movement.us_credit)
     }
 
     fn add_totals(&mut self, other: Self) -> Result<(), Box<dyn Error>> {
@@ -293,10 +292,9 @@ fn select_movements(
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
-    let currency = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let memo = optional_column(&headers, "memo")?;
     let exchange_rate = optional_column(&headers, "exchange_rate")?;
     let is_deleted = headers.iter().position(|header| header == "_deleted");
@@ -314,10 +312,6 @@ fn select_movements(
         if !comprobantes::valid_date(&row[date]) {
             return Err(format!("row {row_number}: invalid voucher date").into());
         }
-        let currency = row[currency].trim();
-        if !matches!(currency, "MN" | "US") {
-            return Err(format!("row {row_number}: currency must be MN or US").into());
-        }
         let account_code = row[account].trim();
         if account_code < selection.account_start || account_code > selection.account_end {
             continue;
@@ -330,10 +324,20 @@ fn select_movements(
         if subjournal_code.is_empty() || voucher_code.is_empty() {
             return Err(format!("row {row_number}: missing voucher key").into());
         }
-        let value = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
-        let (debit, credit) = match &row[side] {
-            "D" | "+" => (value, 0),
-            "H" | "-" => (0, value),
+        let [mn_amount, us_amount] = journal_amounts.amounts_by_currency(&row, row_number)?;
+        let (currency, mn_amount, us_amount) = match (mn_amount, us_amount) {
+            (Some(mn), Some(us)) => ("MN/US", mn, us),
+            (Some(mn), None) => ("MN", mn, 0),
+            (None, Some(us)) => ("US", 0, us),
+            (None, None) => {
+                return Err(
+                    format!("row {row_number}: journal detail has no currency amount").into(),
+                );
+            }
+        };
+        let (mn_debit, mn_credit, us_debit, us_credit) = match &row[side] {
+            "D" | "+" => (mn_amount, 0, us_amount, 0),
+            "H" | "-" => (0, mn_amount, 0, us_amount),
             _ => return Err(format!("row {row_number}: invalid debit/credit side").into()),
         };
         let voucher_key = (
@@ -366,8 +370,10 @@ fn select_movements(
             memo,
             currency: currency.to_owned(),
             exchange_rate: exchange_rate.to_owned(),
-            debit,
-            credit,
+            mn_debit,
+            mn_credit,
+            us_debit,
+            us_credit,
         });
     }
     Ok(movements)
@@ -398,12 +404,17 @@ fn write_workpaper(
         account_names
             .entry(movement.account.clone())
             .or_insert_with(|| movement.account_name.clone());
-        let key = (movement.account.clone(), movement.currency.clone());
-        let balance = balances.entry(key).or_default();
-        *balance = balance
-            .checked_add(movement.debit)
-            .and_then(|value| value.checked_sub(movement.credit))
-            .ok_or("running balance overflow")?;
+        for (currency, debit, credit) in [
+            ("MN", movement.mn_debit, movement.mn_credit),
+            ("US", movement.us_debit, movement.us_credit),
+        ] {
+            let key = (movement.account.clone(), currency.to_owned());
+            let balance = balances.entry(key).or_default();
+            *balance = balance
+                .checked_add(debit)
+                .and_then(|value| value.checked_sub(credit))
+                .ok_or("running balance overflow")?;
+        }
         let account_total = totals.entry(movement.account.clone()).or_default();
         account_total.add_movement(movement)?;
         write_movement(&mut writer, movement, selection, report_date, &balances)?;
@@ -441,16 +452,6 @@ fn write_movement(
         .get(&(movement.account.clone(), "US".to_owned()))
         .copied()
         .unwrap_or_default();
-    let (mn_debit, mn_credit) = if movement.currency == "MN" {
-        (movement.debit, movement.credit)
-    } else {
-        (0, 0)
-    };
-    let (us_debit, us_credit) = if movement.currency == "US" {
-        (movement.debit, movement.credit)
-    } else {
-        (0, 0)
-    };
     writer.write_record([
         "movement".to_owned(),
         "partial".to_owned(),
@@ -467,11 +468,11 @@ fn write_movement(
         movement.subjournal.clone(),
         movement.voucher.clone(),
         movement.memo.clone(),
-        money(mn_debit),
-        money(mn_credit),
+        money(movement.mn_debit),
+        money(movement.mn_credit),
         money(mn_balance),
-        money(us_debit),
-        money(us_credit),
+        money(movement.us_debit),
+        money(movement.us_credit),
         money(us_balance),
     ])?;
     Ok(())

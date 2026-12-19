@@ -1,7 +1,10 @@
-use crate::vouchers::{self, column};
+use crate::{
+    contabilidad::importes::money,
+    vouchers::{self, column},
+};
 use std::{collections::HashMap, error::Error};
 
-use super::valid_date;
+use super::{JournalAmounts, valid_date};
 
 pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
@@ -31,18 +34,11 @@ pub(crate) fn translate_accounts(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>>
 pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let cols: Vec<usize> = [
-        "date",
-        "subjournal",
-        "voucher",
-        "currency",
-        "account",
-        "side",
-        "amount",
-    ]
-    .iter()
-    .map(|name| column(&headers, name))
-    .collect::<Result<_, _>>()?;
+    let cols: Vec<usize> = ["date", "subjournal", "voucher", "account", "side"]
+        .iter()
+        .map(|name| column(&headers, name))
+        .collect::<Result<_, _>>()?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|name| name == "_deleted");
     let area = headers.iter().position(|name| name == "area");
     let mut out = csv::Writer::from_writer(Vec::new());
@@ -66,16 +62,28 @@ pub(crate) fn translate_journal(data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> 
         {
             return Err(format!("row {}: voucher has different dates", i + 2).into());
         }
-        out.write_record([
-            "false",
-            &row[cols[1]],
-            &row[cols[2]],
-            &row[cols[3]],
-            &row[cols[4]],
-            &row[cols[5]],
-            &row[cols[6]],
-            area.map(|index| &row[index]).unwrap_or(""),
-        ])?;
+        let [mn_amount, us_amount] = amounts.amounts_by_currency(&row, i + 2)?;
+        let mut translated = false;
+        for (currency, amount) in [("MN", mn_amount), ("US", us_amount)] {
+            let Some(amount) = amount else {
+                continue;
+            };
+            let amount = money(amount);
+            out.write_record([
+                "false",
+                &row[cols[1]],
+                &row[cols[2]],
+                currency,
+                &row[cols[3]],
+                &row[cols[4]],
+                &amount,
+                area.map(|index| &row[index]).unwrap_or(""),
+            ])?;
+            translated = true;
+        }
+        if !translated {
+            return Err(format!("row {}: journal detail has no currency amount", i + 2).into());
+        }
     }
     Ok(out.into_inner()?)
 }
