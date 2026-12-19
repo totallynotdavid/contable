@@ -2593,12 +2593,12 @@ The recovered CTGYP09 form's [movement workpaper](../src/contabilidad/ctgyp09.rs
 filters CTCOST by line and month, then writes monthly and January-to-month
 debit/credit totals by account for the [Typst report](../reports/ctgyp09.typ).
 Table 62/64 rubric mapping and report formulas remain outside this workpaper.
-The [CTGYP10 movement workpaper](../src/contabilidad/ctgyp10.rs) filters
-CTCOST by line, same-year month range, and currency, then preserves monthly
-debit and credit totals by account in CSV for
-[Typst rendering](../reports/ctgyp10.typ). Its Table 62/64 mapping, summary
-and consolidated modes, zero-rubro behavior, and exact layout remain
-unverified.
+The [CTGYP10 module](../src/contabilidad/ctgyp10.rs) lists the recovered
+type-`L` annex selector and filters CTCOST movements by line, same-year month
+range, and currency. The workpaper preserves monthly debit and credit totals by
+account in CSV for [Typst rendering](../reports/ctgyp10.typ). Its Table 62/64
+mapping, summary and consolidated modes, zero-rubro behavior, and exact layout
+remain unverified.
 The SQL menu's [CTGYP11 adapter](../src/contabilidad/ctgyp11.rs) selects a
 line and cutoff month, then calls the same CTCOST movement aggregator for
 January through that month. The adapter keeps the recovered module name and

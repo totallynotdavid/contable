@@ -1,9 +1,14 @@
-use crate::contabilidad::importes::{cents, money};
+use crate::contabilidad::{
+    anexos,
+    importes::{cents, money},
+};
 use crate::vouchers::{column, deleted};
-use std::{collections::BTreeMap, error::Error, io::Write, path::Path};
+use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
-pub const USAGE: &str =
-    "contable ctgyp10 movimientos CTCOST.csv START_YYYYMM END_YYYYMM MN|US LINE_CODE";
+pub const USAGE: &str = concat!(
+    "contable ctgyp10 lineas ANEXOS.csv\n",
+    "contable ctgyp10 movimientos CTCOST.csv START_YYYYMM END_YYYYMM MN|US LINE_CODE",
+);
 
 #[derive(Clone, Copy, Default)]
 struct Movement {
@@ -15,18 +20,31 @@ type AccountMovements = BTreeMap<String, Movement>;
 type PeriodMovements = BTreeMap<String, AccountMovements>;
 
 pub fn run(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
-    if args.len() != 8 || args.get(2).is_none_or(|value| value != "movimientos") {
-        return Err(USAGE.into());
+    match args.get(2).and_then(|value| value.to_str()) {
+        Some("lineas") if args.len() == 4 => {
+            emitir_lineas(Path::new(&args[3]), std::io::stdout().lock())
+        }
+        Some("movimientos") if args.len() == 8 => emitir_movimientos(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            std::io::stdout().lock(),
+        ),
+        _ => Err(USAGE.into()),
     }
+}
 
-    emitir_movimientos(
-        Path::new(&args[3]),
-        &args[4].to_string_lossy(),
-        &args[5].to_string_lossy(),
-        &args[6].to_string_lossy(),
-        &args[7].to_string_lossy(),
-        std::io::stdout().lock(),
-    )
+pub fn emitir_lineas(annexes_path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
+    let lines = anexos::load_names(&fs::read(annexes_path)?, "L")?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["code", "name"])?;
+    for (code, name) in lines {
+        writer.write_record([code, name])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 fn emitir_movimientos(
