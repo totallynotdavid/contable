@@ -3110,12 +3110,13 @@ The recovered CTPD3551/CTPD3550 handlers expose the source fields and summary
 key, but not the complete accumulation formula or `3550<RUC>.TXT` layout.
 The [Typst report](../reports/ctpd3550.typ) therefore marks this CSV/PDF as
 partial and does not claim PDT import compatibility.
-[ventas_por_cliente.rs](../src/contabilidad/ventas_por_cliente.rs) compares a
-selected month range from ordered CTREGV12 archives by the recorded currency
-total. It groups by annex type and code, then uses RUC, lowercased name, or the
-document key when those fields are missing. Its dynamic-month CSV
-and [Typst template](../reports/ventas-por-cliente.typ) are native workpapers;
-customer grouping, totals selection, and legacy layout remain unverified.
+[ctlist13.rs](../src/contabilidad/ctlist13.rs) compares a selected month range
+from ordered CTREGV12 archives by the recorded currency total. The `ctlist13`
+command exposes the recovered module name; `ventas-por-cliente` remains an alias.
+The report groups by annex type and code, then uses RUC, lowercased name, or the
+document key when those fields are missing. Its dynamic-month CSV and
+[Typst template](../reports/ctlist13.typ) are native workpapers; customer
+grouping, totals selection, and legacy layout remain unverified.
 [ctplec22.rs](../src/contabilidad/ctplec22.rs) combines the selected monthly
 sales archive with CTCPL510 records for the declaration month. It preserves
 source rows, recovered document sort keys, combined date/subjournal/grand totals,

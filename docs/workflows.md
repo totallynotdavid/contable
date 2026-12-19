@@ -3964,14 +3964,14 @@ uses the CTREGV33 caption and a separate output-layout branch, but its exact
 columns, totals, and printed parity have not been compared with a populated
 legacy report. Its workpaper and Typst output therefore remain partial.
 
-Compare monthly sales by customer with `ventas-por-cliente` (§7.6.6.9):
+Compare monthly sales by customer with CTLIST13 (§7.6.6.9):
 
 ```sh
-contable ventas-por-cliente MN 2025-01 2025-03 \
+contable ctlist13 MN 2025-01 2025-03 \
   sales-2025-01.csv sales-2025-02.csv sales-2025-03.csv \
   > sales-by-customer.csv
 typst compile --root / --input data=sales-by-customer.csv \
-  reports/ventas-por-cliente.typ sales-by-customer.pdf
+  reports/ctlist13.typ sales-by-customer.pdf
 ```
 
 Provide one CTREGV12 monthly archive for each month in the inclusive range, in
@@ -3983,6 +3983,7 @@ period total. These grouping and layout choices are native behavior: the
 manual does not specify the comparison key or printed columns, and no
 populated legacy output is available. The CSV and Typst report mark parity
 partial; the command performs no currency conversion or amount recalculation.
+The `ventas-por-cliente` command remains an alias for the same workflow.
 
 Review the monthly register together with PLE omissions and corrections using
 CTPLEC22:
