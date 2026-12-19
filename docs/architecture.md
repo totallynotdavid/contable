@@ -2754,7 +2754,9 @@ credit with the recovered document fields and total row. Its Typst report
 replaces the spreadsheet output. If a journal supplies `dfeccom2`, the report
 uses it directly; otherwise it falls back to normalized `date`, whose mapping
 to `DFECCOM2` remains unverified. SQL collation, join behavior, and populated
-result comparison remain open.
+result comparison remain open. Journal amount columns use the shared
+`JournalAmounts` schema and currency selector; CTBALC14 also rejects negative
+selected-currency amounts.
 [ctbalc16.rs](../src/contabilidad/ctbalc16.rs) reads one voucher header and its
 detail rows from CTCOMC and CTCOMD CSV projections. It reports the recovered
 header fields and separate MN/US debit and credit totals. Optional UTFREC input
