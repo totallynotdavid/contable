@@ -9187,8 +9187,10 @@ or `glosa` for the detail description. Finalized hashes and currency balances
 are checked before output. Voucher rows include `source_currency` and
 `rate_selection` when those state columns hold values. Detail rows include
 saved per-line conversion type, rate date, selection, and rate when the journal
-has those columns. The report does not infer missing conversion metadata; detail
-rows retain the currency stored in the journal. Its field layout and output
+has those columns. The report does not infer missing conversion metadata. For
+bimonetary rows, the output currency follows the populated `mn_amount` or
+`us_amount` column; legacy rows retain their stored `currency` value. Its field
+layout and output
 parity with CONCAR remain unverified.
 The recovered SQL menu names this workflow `CTMOVI06`; `ctmovi06` exposes the
 same report under that legacy module name.
