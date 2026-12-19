@@ -1,7 +1,9 @@
 use crate::{
-    contabilidad::comprobantes,
-    contabilidad::importes::{cents, money},
     contabilidad::lado_asiento::LadoAsiento,
+    contabilidad::{
+        comprobantes::{self, JournalAmounts},
+        importes::money,
+    },
     vouchers::{column, journal_row_is_deleted},
 };
 use std::{
@@ -74,9 +76,8 @@ pub fn emitir(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|name| name == "_deleted");
     let mut balances = BTreeMap::<String, AccountBalance>::new();
 
@@ -97,7 +98,7 @@ pub fn emitir(
         if date_value
             .get(..7)
             .is_none_or(|period| period > selection.month_end)
-            || row[currency].trim() != selection.currency
+            || !amounts.has_amount_for_currency_trimmed(&row, selection.currency)
         {
             continue;
         }
@@ -120,11 +121,10 @@ pub fn emitir(
             .get(&group_code)
             .cloned()
             .unwrap_or_else(|| format!("Grupo contable {group_code}"));
-        let signed_amount = signed_amount(
-            row[side].trim(),
-            cents(row[amount].trim())
-                .map_err(|error| format!("journal row {}: {error}", index + 2))?,
-        )?;
+        let amount = amounts
+            .amount_for_currency_if_present_trimmed(&row, selection.currency, index + 2)?
+            .ok_or_else(|| format!("journal row {} has no selected currency amount", index + 2))?;
+        let signed_amount = signed_amount(row[side].trim(), amount)?;
         let balance = balances.entry(group_code).or_default();
         if balance.name.is_empty() {
             balance.name = if digits == 0 {
