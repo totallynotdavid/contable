@@ -1883,6 +1883,13 @@ selected month and emits monthly debit and credit by center and alternate cost
 format from Table 72. It rejects missing or unnamed alternate formats. The
 [Typst report](../reports/ctcost35.typ) warns that calculation and presentation
 parity are unverified.
+[ctcost13.rs](../src/contabilidad/ctcost13.rs) maps the SQL menu's single-month
+cost-element report to journal CSV rows. It groups destination center accounts
+(`DCUENTA`) with their source cost accounts (`DCTAORI`) and keeps MN and US
+debit, credit, and net amounts separate. It interprets the account range as
+destination center accounts and groups them by a two- or three-digit prefix.
+The voucher-date period, range target, prefix grouping, net formula, opening
+balance, consolidation, and exact legacy report behavior remain unverified.
 [elementos_costo.rs](../src/contabilidad/elementos_costo.rs) reads the supplied
 journal rows and emits movement and debit/credit balance totals by account and
 cost center for accounts marked as requiring a center. It orders rows by the
