@@ -122,6 +122,11 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
                 "",
                 "N",
                 "F",
+                "",
+                "",
+                "",
+                "",
+                "",
             ],
             vec![
                 "00",
@@ -133,6 +138,11 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
                 "",
                 "N",
                 "F",
+                "",
+                "",
+                "",
+                "",
+                "",
             ],
             vec![
                 "00",
@@ -144,8 +154,28 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
                 "",
                 "N",
                 "P",
+                "",
+                "",
+                "",
+                "",
+                "",
             ],
-            vec!["00", "000004", "2025-01-30", "", "", "", "", "N", "P"],
+            vec![
+                "00",
+                "000004",
+                "2025-01-30",
+                "",
+                "",
+                "",
+                "",
+                "N",
+                "P",
+                "",
+                "",
+                "",
+                "",
+                "",
+            ],
         ]
     );
 
@@ -168,6 +198,11 @@ fn lists_month_year_currency_totals_and_exact_voucher_search() {
             "",
             "N",
             "P",
+            "",
+            "",
+            "",
+            "",
+            "",
         ]]
     );
 
