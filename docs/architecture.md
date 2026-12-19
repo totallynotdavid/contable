@@ -1229,8 +1229,10 @@ Registration accepts an optional `voucher_description` template column and
 copies it to the new state's `description` field. Conversion commands add a
 `voucher_conversion` flag, which registration stores in the new state's
 `conversion` field. Whole-voucher conversion also stores its type, resolved
-rate, rate date, and selection in the state CSV. Per-line conversion parameters
-are not captured. Its `eliminar` command checks the open month, then
+rate, rate date, and selection in the state CSV. Per-line conversion type, rate
+date, selection, and applied rate remain on journal detail rows. The shared
+voucher report exposes those saved values in its CSV and a separate Typst table.
+Its `eliminar` command checks the open month, then
 writes the remaining journal and status rows to separate new files. It verifies
 finalized details before removing them. Its `registrar` and `registrar-auto`
 commands validate a new voucher and add its pending status row while writing

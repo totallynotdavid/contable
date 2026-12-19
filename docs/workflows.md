@@ -7558,7 +7558,11 @@ output. Per-line conversion records a source when all detail rows have the same
 source; mixed manually entered currencies leave it blank. Registration stores
 the value in the state's `source_currency` column. A manually prepared
 bimonetary voucher can set `voucher_source_currency` to `MN` or `US`, repeated
-on each row.
+on each row. Per-line conversion also stores `conversion_type`, `rate_date`,
+`rate_selection`, and `exchange_rate` on the journal detail rows. The voucher
+report exports them as `line_conversion_type`, `line_rate_date`,
+`line_rate_selection`, and `line_exchange_rate`, and prints saved values in a
+separate conversion table.
 
 For manually entered bimonetary amounts, replace `currency,amount` with
 `mn_amount,us_amount`:
@@ -9145,10 +9149,11 @@ center, document, area, and glosa fields. The report uses a stored `sequence`
 when present, otherwise it numbers detail rows in journal order. It reads `memo`
 or `glosa` for the detail description. Finalized hashes and currency balances
 are checked before output. Voucher rows include `source_currency` and
-`rate_selection` when those state columns hold values. The report does not
-infer missing source currency or rate selection; detail rows retain the currency
-stored in the journal. Its field layout and output parity with CONCAR remain
-unverified.
+`rate_selection` when those state columns hold values. Detail rows include
+saved per-line conversion type, rate date, selection, and rate when the journal
+has those columns. The report does not infer missing conversion metadata; detail
+rows retain the currency stored in the journal. Its field layout and output
+parity with CONCAR remain unverified.
 The recovered SQL menu names this workflow `CTMOVI06`; `ctmovi06` exposes the
 same report under that legacy module name.
 
