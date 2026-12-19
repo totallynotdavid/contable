@@ -1,6 +1,8 @@
 use crate::{
-    contabilidad::comprobantes,
-    contabilidad::importes::{cents, money},
+    contabilidad::{
+        comprobantes::{self, JournalAmounts},
+        importes::money,
+    },
     vouchers::{self, column},
 };
 use std::{
@@ -65,9 +67,9 @@ struct Entry {
     voucher: String,
     account: String,
     account_name: String,
-    currency: String,
     side: String,
-    amount: i128,
+    mn_amount: i128,
+    us_amount: i128,
 }
 
 pub fn emitir(
@@ -173,9 +175,8 @@ fn load_entries(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut entries = Vec::new();
     for (index, record) in reader.records().enumerate() {
@@ -199,21 +200,35 @@ fn load_entries(
         let account_name = accounts
             .get(account_code)
             .ok_or_else(|| format!("row {row_number}: unknown account {account_code}"))?;
-        let amount = cents(&row[amount]).map_err(|error| format!("row {row_number}: {error}"))?;
+        let currency_entries = journal_amounts.entries_by_currency(&row, row_number)?;
+        if currency_entries.is_empty() {
+            return Err(format!("row {row_number}: journal detail has no currency amount").into());
+        }
+        let mut check = Totals::default();
+        let (mut mn_amount, mut us_amount) = (0, 0);
+        for (currency, amount) in currency_entries {
+            let selected_amount = match currency.as_str() {
+                "MN" => &mut mn_amount,
+                "US" => &mut us_amount,
+                _ => {
+                    return Err(format!("row {row_number}: unsupported currency {currency}").into());
+                }
+            };
+            check
+                .add(&currency, &row[side], amount)
+                .map_err(|error| format!("row {row_number}: {error}"))?;
+            *selected_amount = amount;
+        }
         let entry = Entry {
             date: row[date].to_owned(),
             subjournal: subjournal_code.to_owned(),
             voucher: row[voucher].to_owned(),
             account: account_code.to_owned(),
             account_name: account_name.clone(),
-            currency: row[currency].to_owned(),
             side: row[side].to_owned(),
-            amount,
+            mn_amount,
+            us_amount,
         };
-        let mut check = Totals::default();
-        check
-            .add(&entry.currency, &entry.side, amount)
-            .map_err(|error| format!("row {row_number}: {error}"))?;
         entries.push(entry);
     }
     entries.sort_by(|left, right| {
@@ -232,14 +247,15 @@ fn collect_totals(
 ) -> Result<BTreeMap<(String, String, String), Totals>, Box<dyn Error>> {
     let mut totals = BTreeMap::new();
     for entry in entries {
-        totals
+        let total = totals
             .entry((
                 entry.date.clone(),
                 entry.subjournal.clone(),
                 entry.voucher.clone(),
             ))
-            .or_insert_with(Totals::default)
-            .add(&entry.currency, &entry.side, entry.amount)?;
+            .or_insert_with(Totals::default);
+        total.add("MN", &entry.side, entry.mn_amount)?;
+        total.add("US", &entry.side, entry.us_amount)?;
     }
     Ok(totals)
 }
@@ -289,34 +305,26 @@ fn write_workpaper(
             entry.voucher.clone(),
             entry.account.clone(),
             entry.account_name.clone(),
-            money(
-                if entry.currency == "MN" && matches!(entry.side.as_str(), "D" | "+") {
-                    entry.amount
-                } else {
-                    0
-                },
-            ),
-            money(
-                if entry.currency == "MN" && matches!(entry.side.as_str(), "H" | "-") {
-                    entry.amount
-                } else {
-                    0
-                },
-            ),
-            money(
-                if entry.currency == "US" && matches!(entry.side.as_str(), "D" | "+") {
-                    entry.amount
-                } else {
-                    0
-                },
-            ),
-            money(
-                if entry.currency == "US" && matches!(entry.side.as_str(), "H" | "-") {
-                    entry.amount
-                } else {
-                    0
-                },
-            ),
+            money(if matches!(entry.side.as_str(), "D" | "+") {
+                entry.mn_amount
+            } else {
+                0
+            }),
+            money(if matches!(entry.side.as_str(), "H" | "-") {
+                entry.mn_amount
+            } else {
+                0
+            }),
+            money(if matches!(entry.side.as_str(), "D" | "+") {
+                entry.us_amount
+            } else {
+                0
+            }),
+            money(if matches!(entry.side.as_str(), "H" | "-") {
+                entry.us_amount
+            } else {
+                0
+            }),
             "partial".to_owned(),
             selection.subjournal_start.to_owned(),
             selection.subjournal_end.to_owned(),

@@ -2163,7 +2163,8 @@ from movements and totals. [ctdiar02.typ](../reports/ctdiar02.typ) groups the re
 subjournal and accepts company-name inputs. Legacy layout parity is unverified.
 [ctdiar01.rs](../src/contabilidad/ctdiar01.rs)
 emits each selected voucher line with MN and US debit and credit columns and
-optional voucher totals. It omits rows marked `_deleted=true`.
+optional voucher totals. It reads either single-currency or bimonetary amount
+columns and omits rows marked `_deleted=true`.
 [ctdiar01.typ](../reports/ctdiar01.typ) renders that
 workpaper; legacy order and layout remain unverified. Its account labels come
 from active chart rows.
