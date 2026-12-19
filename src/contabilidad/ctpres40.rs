@@ -2,10 +2,11 @@ use crate::{
     contabilidad::{
         centros_costo,
         comprobantes::{
-            EstadoComprobanteTipo, conversion, valid_date, validar_comprobante_finalizado,
+            EstadoComprobanteTipo, JournalAmounts, conversion, valid_date,
+            validar_comprobante_finalizado,
         },
         ctpres30,
-        importes::{cents, money},
+        importes::money,
         plan_de_cuentas, tipo_cambio,
     },
     vouchers::{column, deleted, journal_row_is_deleted},
@@ -469,9 +470,8 @@ fn accumulate_execution(
     let subjournal = column(&headers, "subjournal")?;
     let voucher = column(&headers, "voucher")?;
     let account = column(&headers, "account")?;
-    let currency = column(&headers, "currency")?;
+    let amounts = JournalAmounts::from_headers(&headers)?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
     let center = column(&headers, "cost_center")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut rows_by_voucher = HashMap::<(String, String), Vec<csv::StringRecord>>::new();
@@ -524,7 +524,7 @@ fn accumulate_execution(
                 .get(5..7)
                 .and_then(|month| month.parse::<usize>().ok())
                 .is_none_or(|month| month > limit_month)
-            || row[currency].trim() != selection.currency
+            || !amounts.has_amount_for_currency_trimmed(&row, selection.currency)
             || journal_row_is_deleted(&row, deleted_column, index + 2)?
         {
             continue;
@@ -546,8 +546,11 @@ fn accumulate_execution(
         if !center_filter.includes(cost_center) {
             continue;
         }
-        let amount = cents(row[amount].trim())
-            .map_err(|error| format!("journal row {}: {error}", index + 2))?;
+        let Some(amount) =
+            amounts.amount_for_currency_if_present_trimmed(&row, selection.currency, index + 2)?
+        else {
+            continue;
+        };
         let execution = match (account_info.income_expense.as_str(), row[side].trim()) {
             ("I", "D" | "+") | ("G", "H" | "-") => {
                 amount.checked_neg().ok_or("execution overflow")?
