@@ -2460,7 +2460,8 @@ chart rows before reading format or adjustment settings.
 [ganancias_perdidas.rs](../src/contabilidad/ganancias_perdidas.rs) owns the
 shared workpaper loader. It validates consolidation state, maps account
 assignments to the selected standard or alternate format, and accumulates
-debit/credit activity. Function tables select type `G`; Nature tables select
+debit/credit activity from single-currency or bimonetary journal columns.
+Function tables select type `G`; Nature tables select
 account codes starting with `6` through `9`; Tables 71 and 72 select accounts
 with assigned income/expense and alternate-cost rubrics. The shared account map
 excludes deleted chart rows.

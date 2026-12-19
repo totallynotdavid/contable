@@ -9852,8 +9852,9 @@ Accumulated activity covers January through the selected month. January
 subjournal `00` is an opening entry and is excluded from P&L activity. Append a
 cost-center CSV after the column choice when the journal uses centers; append
 `--references ANNEXES DOCUMENT_TYPES` after the center when chart settings
-require those catalogs. Pass `-` when no centers apply. The monthly/accumulated
-Typst report accepts the recovered Spanish titles `ESTADO DE GANANCIAS Y
+require those catalogs. Pass `-` when no centers apply. The reports accept
+`currency,amount` and `mn_amount,us_amount` journal schemas. The
+monthly/accumulated Typst report accepts the recovered Spanish titles `ESTADO DE GANANCIAS Y
 PERDIDAS` and `ESTADO DEL RESULTADO INTEGRAL`, or the English titles `PROFIT
 AND LOST UP` and `STATEMENT OF COMPREHENSIVE INCOME`. It defaults to the first
 title for the selected language. CTGYP05 analysis keeps its fixed title.
