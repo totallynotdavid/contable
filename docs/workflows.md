@@ -3315,8 +3315,9 @@ Choose currency, an inclusive subjournal range, account level (2, 3, or 8),
 and whether to show a report date. Pass `-` as the date when the option is
 `N`; supplying the date explicitly keeps the report reproducible. The report
 separates debit and credit totals by subjournal and account, omitting rows
-marked `_deleted=true`. Currency conversion, grouping labels, order, and layout
-remain partial.
+marked `_deleted=true`. It accepts `currency,amount` and
+`mn_amount,us_amount` journal schemas. Currency conversion, grouping labels,
+order, and layout remain partial.
 
 Summarize one month's journal by subjournal and account prefix with the SQL
 CTDIAR05 form:
