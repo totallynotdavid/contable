@@ -1,6 +1,6 @@
 use crate::{
-    contabilidad::importes::{cents, money},
-    contabilidad::{plan_de_cuentas, subdiarios},
+    contabilidad::importes::money,
+    contabilidad::{comprobantes::JournalAmounts, plan_de_cuentas, subdiarios},
     vouchers::{self, column},
 };
 use std::{
@@ -113,10 +113,9 @@ pub fn emitir(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let subjournal = column(&headers, "subjournal")?;
-    let currency_column = column(&headers, "currency")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
-    let amount = column(&headers, "amount")?;
+    let journal_amounts = JournalAmounts::from_headers(&headers)?;
     let deleted = headers.iter().position(|name| name == "_deleted");
     let mut grouped = BTreeMap::<(String, String), AccountMovement>::new();
 
@@ -133,7 +132,7 @@ pub fn emitir(
         if subjournal_code < subjournal_start || subjournal_code > subjournal_end {
             continue;
         }
-        if row[currency_column].trim() != currency {
+        if !journal_amounts.has_amount_for_currency_trimmed(&row, currency) {
             continue;
         }
         let voucher_date = row[date].trim();
@@ -182,7 +181,14 @@ pub fn emitir(
         }
         entry
             .totals
-            .add(&row[side], cents(&row[amount])?)
+            .add(
+                &row[side],
+                journal_amounts
+                    .amount_for_currency_if_present_trimmed(&row, currency, row_number)?
+                    .ok_or_else(|| {
+                        format!("journal row {row_number} has no selected currency amount")
+                    })?,
+            )
             .map_err(|error| format!("journal row {row_number}: {error}"))?;
     }
 
