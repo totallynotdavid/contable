@@ -282,7 +282,7 @@ fn collect_movements(
         }
         let side = LadoAsiento::from_detail_code(row[side].trim())
             .ok_or_else(|| format!("journal row {row_number} has invalid debit/credit side"))?;
-        let (amount_mn, amount_us) = amounts.both(&row, row_number)?;
+        let (amount_mn, amount_us) = amounts.both_trimmed(&row, row_number)?;
         for digits in selection.breakdown.widths() {
             let group = center_code.chars().take(*digits).collect::<String>();
             movements
