@@ -9368,6 +9368,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ctmovi_postings::ejecutar_ctmovi36(&args)
     } else if args.len() >= 3 && args[1] == "ctmovi38" {
         ctmovi_postings::ejecutar_ctmovi38(&args)
+    } else if args.len() >= 3 && args[1] == "ctmovi48" {
+        ctmovi_postings::ejecutar_ctmovi48(&args)
     } else if args.len() >= 3 && args[1] == "ctmovf09" {
         ctmovi_postings::ejecutar_ctmovf09(&args)
     } else if args.len() >= 3
@@ -9985,6 +9987,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTMOVI32_USAGE}");
         eprintln!("       {}", ctmovi40::USAGE);
         eprintln!("       {CTMOVI54_USAGE}");
+        eprintln!("       {}", ctmovi_postings::CTMOVI38_USAGE);
+        eprintln!("       {}", ctmovi_postings::CTMOVI48_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI36_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVF09_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI43_USAGE);

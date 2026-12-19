@@ -229,14 +229,42 @@ pub(super) const CTMOVI36_USAGE: &str = "contable ctmovi36 preparar-journal JOUR
 pub(super) fn ejecutar_ctmovi38(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use contabilidad::ctmovi38;
+    ejecutar_ctmovi38_con_fecha(args, false)
+}
+
+pub(super) fn ejecutar_ctmovi48(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    ejecutar_ctmovi38_con_fecha(args, true)
+}
+
+fn ejecutar_ctmovi38_con_fecha(
+    args: &[std::ffi::OsString],
+    document_date: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use contabilidad::{ctmovi38, ctmovi48};
+    let usage = if document_date {
+        CTMOVI48_USAGE
+    } else {
+        CTMOVI38_USAGE
+    };
     match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
         (Some(command), 4) if command == "preparar-journal" => {
-            ctmovi38::preparar_journal(Path::new(&args[3]), io::stdout().lock())
+            let prepare = if document_date {
+                ctmovi48::preparar_journal
+            } else {
+                ctmovi38::preparar_journal
+            };
+            prepare(Path::new(&args[3]), io::stdout().lock())
         }
         (Some(command), count) if command == "generar" && (19..=23).contains(&count) => {
             let options = purchase_options(args, 19)?;
-            ctmovi38::generar(
+            let generate = if document_date {
+                ctmovi48::generar
+            } else {
+                ctmovi38::generar
+            };
+            generate(
                 Path::new(&args[3]),
                 Path::new(&args[4]),
                 Path::new(&args[5]),
@@ -259,11 +287,12 @@ pub(super) fn ejecutar_ctmovi38(
                 io::stdout().lock(),
             )
         }
-        _ => Err(CTMOVI38_USAGE.into()),
+        _ => Err(usage.into()),
     }
 }
 
 pub(super) const CTMOVI38_USAGE: &str = "contable ctmovi38 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
+pub(super) const CTMOVI48_USAGE: &str = "contable ctmovi48 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv DOCUMENT_DATE_START DOCUMENT_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
 
 pub(super) fn ejecutar_ctmovf09(
     args: &[std::ffi::OsString],
