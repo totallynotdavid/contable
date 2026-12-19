@@ -275,6 +275,16 @@ emits monthly account debit/credit totals for an explicit same-year range to
 CSV and Typst. Table mapping, summary and consolidated rules, zero-rubro
 behavior, and legacy layout remain unverified.
 
+The SQL menu maps `CTCOST13` to the single-month cost-element report. Its
+`ctcost13` route selects voucher-date journal rows for one month and an
+inclusive destination center-account range. It pairs each center account
+(`DCUENTA`) with its source cost account (`DCTAORI`), keeps MN and US
+debit/credit/net amounts separate, and renders CSV and Typst output. The route
+interprets the range and two/three-digit selector as applying to center-account
+codes and their prefixes. Period-field mapping, range target, prefix grouping,
+net formulas, opening balances, consolidation, SQL persistence, and legacy
+layout remain unverified.
+
 The SQL menu's `CTCHEQ07` route exposes CSV bank-account maintenance from §4.8
 and an explicit command to synchronize active bank codes, descriptions, and
 currencies into type-0 annexes (pp.76–77). The synchronization is not part of

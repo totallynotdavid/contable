@@ -7174,6 +7174,25 @@ keeps debit and credit separate by month, Table 12 rubric, and account. Prefix
 grouping is a native interpretation of the level selector; legacy grouping,
 signs, and subtotal rules remain unverified.
 
+Emit the SQL menu's single-month cost-element report:
+
+```sh
+contable ctcost13 journal.csv accounts.csv 2025-03 90000 99999 both S \
+  > ctcost13.csv
+typst compile --root / --input data=/path/to/ctcost13.csv \
+  reports/ctcost13.typ ctcost13.pdf
+```
+
+The command selects voucher-date rows for one `YYYY-MM` and an inclusive range
+interpreted as destination center accounts (`DCUENTA`). It pairs each center
+account with the source cost account (`DCTAORI`) and keeps MN and US debit,
+credit, and net amounts separate. `2`, `3`, or `both` groups center accounts
+by prefix. `S` starts a page for each center account; `N` keeps them together.
+Replace the example range endpoints with account codes from `accounts.csv`.
+The range target, voucher-date field, prefix grouping, net formula, opening
+balances, consolidation, and exact printed layout remain unverified, so the
+workpaper marks parity partial.
+
 Report movements and balances for cost-center accounts:
 
 ```sh
