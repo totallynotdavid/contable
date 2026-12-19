@@ -9133,11 +9133,12 @@ limits each detail glosa to that many characters; the report reads `memo`, or
 values with a consistent width. The CSV contains
 `criteria`, `voucher`, and `detail` records. Detail rows contain
 `currency,account,side,amount,memo`; criteria rows include the selection and
-presentation settings. Finalized voucher hashes and currency balances are checked before output. The
-native journal format stores amounts by currency but has no required
-source-currency marker or detail sequence, so the report shows the persisted MN
-and US rows separately and does not infer paired amounts. Its layout and output
-parity with CONCAR remain unverified.
+presentation settings. Finalized voucher hashes and currency balances are
+checked before output. The native journal can store amounts as
+`currency,amount` or as `mn_amount,us_amount`. The report shows populated MN and
+US amounts separately, without inferring paired amounts, and omits deleted
+detail rows. The format has no required source-currency marker or detail
+sequence. Its layout and output parity with CONCAR remain unverified.
 
 The sample menu's legacy name for this report is `CTMOVI28`. The equivalent
 module command accepts the same arguments:
