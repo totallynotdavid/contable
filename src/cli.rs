@@ -5440,6 +5440,7 @@ const CTMOVI49_USAGE: &str = "contable ctmovi49 carga-csv plantilla | validar PE
 const CTMOVI32_USAGE: &str = "contable ctmovi32 validar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-] | importar YYYY CC.csv CD.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS RATES|- JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [buy|sell|-]";
 const CTMOVI54_USAGE: &str = "contable ctmovi54 plantilla | validar INPUT.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS keep|auto NUMBERING|- RATES|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv buy|sell|- | importar INPUT.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS keep|auto NUMBERING|- RATES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT|- COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv buy|sell|-";
 const CTMOVC81_USAGE: &str = "contable ctmovc81 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv HEADER.csv WAREHOUSE_PARTS.csv SELECTED_PARTS.csv ENTRY_DATE_START ENTRY_DATE_END [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
+const CTMOVI41_USAGE: &str = "contable ctmovi41 preparar-journal JOURNAL.csv | generar PURCHASE_ACCOUNTS PURCHASE_DOCUMENTS PURCHASE_SUBJOURNALS PURCHASE_SETTINGS ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNALS COST_CENTERS AREAS JOURNAL.csv PURCHASE_HEADER.csv ORDERS.csv WAREHOUSE_RECEIPTS.csv ORDER_LINES.csv SELECTED_RECEIPTS.csv COMPANY ORDER_NUMBER [RATES.csv|-] [GENERAL_TABLES.csv|-] [--system-settings RAW_CTG.csv]";
 const COMPROBANTES_TRANSFERIR_CSV_USAGE: &str = "contable comprobantes transferir-csv mes STATES JOURNAL YYYY-MM JOURNAL_OUT STATES_OUT | subdiario STATES JOURNAL YYYY SUBJOURNAL VOUCHER_START VOUCHER_END JOURNAL_OUT STATES_OUT";
 const COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE: &str = "contable comprobantes cargar-transferencia PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS TRANSFER_JOURNAL TRANSFER_STATES JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- [AREAS|-]";
 const COMPROBANTES_PAGO_USAGE: &str = "append --payment-program SETTINGS METHODS PGP01|PGP02 SP|CO PROGRAM to comprobantes agregar, agregar-auto, modificar, registrar, or registrar-auto";
@@ -6004,6 +6005,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctcons02::route(&mut args);
     contabilidad::ctmovi35::route(&mut args);
     contabilidad::ctmovc81::route(&mut args);
+    contabilidad::ctmovi41::route(&mut args);
     contabilidad::ctmovi37::route(&mut args);
     contabilidad::ctmovi49::route(&mut args);
     contabilidad::ctmovi47::route(&mut args);
@@ -9955,6 +9957,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {}", contabilidad::cttri02::USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI09_USAGE);
         eprintln!("       {}", ctmovi_postings::CTMOVI07_USAGE);
+        eprintln!("       {CTMOVI41_USAGE}");
         eprintln!("       {}", ctmovi_postings::CTMOVI31_USAGE);
         eprintln!("       {CTMOVI32_USAGE}");
         eprintln!("       {}", ctmovi40::USAGE);
