@@ -668,7 +668,7 @@ pub fn ejecutar_con_transferencias_distribucion(
     Ok(())
 }
 
-fn escribir_saldos_documento_verificados(
+pub(crate) fn escribir_saldos_documento_verificados(
     journal: &Path,
     accounts: &Path,
     month: MesContable,
@@ -809,7 +809,7 @@ fn escribir_saldos_cuenta(
     escribir_saldos_cuenta_verificados(journal, accounts, month, out)
 }
 
-fn escribir_saldos_cuenta_verificados(
+pub(crate) fn escribir_saldos_cuenta_verificados(
     journal: &Path,
     accounts: &Path,
     month: MesContable,
