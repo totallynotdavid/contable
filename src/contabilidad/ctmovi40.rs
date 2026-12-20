@@ -90,6 +90,7 @@ pub fn previsualizar(
     details_path: &Path,
     year_map_path: &Path,
     subjournal: Option<&str>,
+    te_currency: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(
@@ -98,6 +99,7 @@ pub fn previsualizar(
         details_path,
         year_map_path,
         subjournal,
+        te_currency,
     )?;
     out.write_all(&prepared.input)?;
     Ok(())
@@ -111,6 +113,7 @@ pub fn validar(
     sources: Sources<'_>,
     annex_import: Option<SqlAnnexImport<'_>>,
     subjournal: Option<&str>,
+    te_currency: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(
@@ -119,6 +122,7 @@ pub fn validar(
         details_path,
         year_map_path,
         subjournal,
+        te_currency,
     )?;
     let annexes_override = preparar_anexos_sql(sources.annexes, annex_import.as_ref())?;
     let mut additional_inputs = vec![headers_path, details_path, year_map_path];
@@ -155,6 +159,7 @@ pub fn importar(
     outputs: Outputs<'_>,
     annex_import: Option<SqlAnnexImport<'_>>,
     subjournal: Option<&str>,
+    te_currency: Option<&str>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let prepared = preparar(
@@ -163,6 +168,7 @@ pub fn importar(
         details_path,
         year_map_path,
         subjournal,
+        te_currency,
     )?;
     let annexes_override = preparar_anexos_sql(sources.annexes, annex_import.as_ref())?;
     let mut additional_inputs = vec![headers_path, details_path, year_map_path];
@@ -226,6 +232,7 @@ fn preparar(
     details_path: &Path,
     year_map_path: &Path,
     subjournal_filter: Option<&str>,
+    te_currency: Option<&str>,
 ) -> Result<PreparedImport, Box<dyn Error>> {
     let exercise = parse_exercise(exercise)?;
     let year_map = load_year_map(year_map_path)?;
@@ -237,13 +244,37 @@ fn preparar(
         "detail",
     )?;
     let has_terminal_amount = detail_columns.contains_key("DTEIMPOR");
+    if let Some(currency) = te_currency {
+        if currency.is_empty() {
+            return Err("--te-currency code cannot be empty".into());
+        }
+        if matches!(currency, "MN" | "US") {
+            return Err("--te-currency must name a third currency, not MN or US".into());
+        }
+        if !has_terminal_amount {
+            return Err("--te-currency requires the optional DTEIMPOR detail column".into());
+        }
+    }
     let has_secondary_dates =
         detail_columns.contains_key("DFECDOC2") || detail_columns.contains_key("DFECVEN2");
-    let detail_metadata_headers = match (has_terminal_amount, has_secondary_dates) {
-        (true, true) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES[..],
-        (false, true) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES[..],
-        (true, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE[..],
-        (false, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS[..],
+    let detail_metadata_headers = match (
+        te_currency.is_some(),
+        has_terminal_amount,
+        has_secondary_dates,
+    ) {
+        (true, true, true) => {
+            &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_CURRENCY_AND_DOCUMENT_DATES[..]
+        }
+        (true, true, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_CURRENCY[..],
+        (false, true, true) => {
+            &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES[..]
+        }
+        (false, false, true) => {
+            &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES[..]
+        }
+        (false, true, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE[..],
+        (false, false, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS[..],
+        (true, false, _) => unreachable!("CTMOVI40 TE currency requires DTEIMPOR"),
     };
 
     let mut selected_headers = Vec::with_capacity(source_headers.len());
@@ -433,6 +464,7 @@ fn preparar(
                 &detail_columns,
                 detail_metadata_headers,
                 &year_map,
+                te_currency,
             )?;
         }
     }
@@ -455,6 +487,7 @@ fn write_import_row(
     columns: &HashMap<String, usize>,
     detail_metadata_headers: &[&str],
     year_map: &HashMap<String, u16>,
+    te_currency: Option<&str>,
 ) -> Result<(), Box<dyn Error>> {
     let row = &detail.row;
     let line = detail.line;
@@ -584,6 +617,12 @@ fn write_import_row(
         .position(|header| *header == "te_amount")
     {
         output[detail_metadata_start + index] = te_amount.unwrap_or_default();
+    }
+    if let Some(index) = detail_metadata_headers
+        .iter()
+        .position(|header| *header == "te_currency")
+    {
+        output[detail_metadata_start + index] = te_currency.unwrap_or_default().to_owned();
     }
     if let Some(index) = detail_metadata_headers
         .iter()
