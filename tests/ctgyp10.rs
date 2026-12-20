@@ -7,6 +7,7 @@ use std::{
 
 struct Fixture {
     dir: std::path::PathBuf,
+    annexes: std::path::PathBuf,
     costs: std::path::PathBuf,
 }
 
@@ -21,21 +22,31 @@ impl Fixture {
                 .as_nanos()
         ));
         fs::create_dir(&dir).unwrap();
+        let annexes = dir.join("annexes.csv");
+        fs::write(
+            &annexes,
+            "type,code,name,reference,ruc,currency,status\nL,L001,Linea 001,,,,\nL,L002,Linea 002,,,,\n",
+        )
+        .unwrap();
         let costs = dir.join("costs.csv");
         fs::write(
             &costs,
             concat!(
                 "CT_CUENTA,CT_CENCOS,CT_FECPRO2,CT_MNDEBE,CT_MNHABER,CT_USDEBE,CT_USHABER,_deleted\n",
-                "601,101,202401,10.00,0.00,3.00,0.00,false\n",
-                "601,101,202401,2.50,1.00,0.00,0.00,false\n",
-                "601,101,202402,0.00,4.00,0.00,1.00,false\n",
-                "401,102,202401,50.00,0.00,0.00,0.00,false\n",
-                "601,101,202401,100.00,0.00,0.00,0.00,true\n",
-                "601,101,202403,500.00,0.00,0.00,0.00,false\n",
+                "601,L001,202401,10.00,0.00,3.00,0.00,false\n",
+                "601,L001,202401,2.50,1.00,0.00,0.00,false\n",
+                "601,L001,202402,0.00,4.00,0.00,1.00,false\n",
+                "401,L002,202401,50.00,0.00,0.00,0.00,false\n",
+                "601,L001,202401,100.00,0.00,0.00,0.00,true\n",
+                "601,L001,202403,500.00,0.00,0.00,0.00,false\n",
             ),
         )
         .unwrap();
-        Self { dir, costs }
+        Self {
+            dir,
+            annexes,
+            costs,
+        }
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -72,11 +83,12 @@ fn emits_partial_monthly_line_movements_and_renders_typst() {
     let output = fixture.run(&[
         "ctgyp10",
         "movimientos",
+        fixture.annexes.to_str().unwrap(),
         fixture.costs.to_str().unwrap(),
         "202401",
         "202402",
         "MN",
-        "101",
+        "L001",
     ]);
     assert!(
         output.status.success(),
@@ -123,11 +135,12 @@ fn rejects_cross_year_comparison_range() {
     let output = fixture.run(&[
         "ctgyp10",
         "movimientos",
+        fixture.annexes.to_str().unwrap(),
         fixture.costs.to_str().unwrap(),
         "202412",
         "202501",
         "MN",
-        "101",
+        "L001",
     ]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("same year"));

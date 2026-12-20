@@ -7,6 +7,7 @@ use std::{
 
 struct Fixture {
     dir: std::path::PathBuf,
+    annexes: std::path::PathBuf,
     costs: std::path::PathBuf,
 }
 
@@ -21,6 +22,12 @@ impl Fixture {
                 .as_nanos()
         ));
         fs::create_dir(&dir).unwrap();
+        let annexes = dir.join("annexes.csv");
+        fs::write(
+            &annexes,
+            "type,code,name,reference,ruc,currency,status\nL,L001,Linea 001,,,,\nL,L002,Linea 002,,,,\n",
+        )
+        .unwrap();
         let costs = dir.join("costs.csv");
         fs::write(
             &costs,
@@ -36,7 +43,11 @@ impl Fixture {
             ),
         )
         .unwrap();
-        Self { dir, costs }
+        Self {
+            dir,
+            annexes,
+            costs,
+        }
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -73,6 +84,7 @@ fn emits_year_to_cutoff_line_movements_and_renders_typst() {
     let output = fixture.run(&[
         "ctgyp11",
         "movimientos",
+        fixture.annexes.to_str().unwrap(),
         fixture.costs.to_str().unwrap(),
         "202402",
         "MN",
@@ -122,6 +134,7 @@ fn rejects_an_invalid_cutoff_period() {
     let output = fixture.run(&[
         "ctgyp11",
         "movimientos",
+        fixture.annexes.to_str().unwrap(),
         fixture.costs.to_str().unwrap(),
         "202413",
         "MN",

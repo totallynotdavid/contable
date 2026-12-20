@@ -10196,16 +10196,18 @@ The CSV contains `code,name` rows ordered by code. The recovered form fills its
 line selector from type-`L` annex codes and descriptions.
 
 ```sh
-contable ctgyp10 movimientos CTCOST.csv 202401 202412 MN L001 \
+contable ctgyp10 movimientos \
+  ANEXOS.csv CTCOST.csv 202401 202412 MN L001 \
   > ctgyp10.csv
 typst compile --root / --input data=ctgyp10.csv \
   reports/ctgyp10.typ ctgyp10.pdf
 ```
 
-The command filters CTCOST by `CT_CENCOS`, the inclusive `YYYYMM` range, and
-currency. The range must stay within one year. It emits monthly debit and
-credit totals by account and a monthly total row. Deleted CTCOST rows are
-omitted. The report preserves both sides instead of deriving a net amount.
+The command requires `L001` to exist in `ANEXOS.csv` with type `L`. It filters
+CTCOST by `CT_CENCOS`, the inclusive `YYYYMM` range, and currency. The range
+must stay within one year. It emits monthly debit and credit totals by account
+and a monthly total row. Deleted CTCOST rows are omitted. The report preserves
+both sides instead of deriving a net amount.
 The form offers Table 62 or 64, detail or summary output, consolidated
 summaries, and optional zero rubrics. The Table 62/64 account mapping,
 consolidated calculation, zero-rubro behavior, and legacy layout remain
@@ -10237,14 +10239,16 @@ against populated legacy results remain unverified; output is marked partial.
 ## Emit CTGYP11 line movements through the selected month
 
 ```sh
-contable ctgyp11 movimientos CTCOST.csv 202402 MN L001 > ctgyp11.csv
+contable ctgyp11 movimientos \
+  ANEXOS.csv CTCOST.csv 202402 MN L001 > ctgyp11.csv
 typst compile --root / --input data=ctgyp11.csv \
   reports/ctgyp11.typ ctgyp11.pdf
 ```
 
-The command reads the CTCOST path for the selected line, currency, and year.
-It emits monthly account debit and credit from January through the selected
-month. Deleted CTCOST rows are omitted. The SQL menu names the module “Por
+The command requires `L001` to exist in `ANEXOS.csv` with type `L`. It reads
+CTCOST for the selected line, currency, and year. It emits monthly account
+debit and credit from January through the selected month. Deleted CTCOST rows
+are omitted. The SQL menu names the module “Por
 Linea de Venta”; the recovered form also offers Tables 22/24, detail or summary
 output, and CBA data paths. This workpaper does not implement the CBA paths,
 table mapping, formulas, summary modes, or exact printed layout. CSV and Typst
