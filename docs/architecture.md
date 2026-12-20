@@ -202,6 +202,9 @@ finalized transitions and checks the finalized content hash.
 [consolidacion.rs](../src/contabilidad/consolidacion.rs) uses the same typed
 status codes and validates finalized hashes against journal rows. Rows marked
 `_deleted=true` are omitted from balance validation and journal aggregation.
+Its `balances.csv` snapshot includes journal rows whose subjournal starts with
+`00` in the balance entering the selected month, even in January. This matches
+the recovered SQL accumulator's prior-balance treatment.
 Finalized-voucher balance checks use the shared journal amount reader to total
 each currency from either `currency,amount` or `mn_amount,us_amount` columns.
 The same rule applies to period discovery, opening and closing balances,
