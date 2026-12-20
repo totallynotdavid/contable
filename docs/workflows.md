@@ -9383,6 +9383,15 @@ legacy comparison remain unverified, so every row is marked partial. The
 report does not carry the configured currency code, and the SQL handler's
 remaining TE selection and layout behavior are unverified.
 
+The snapshot also carries first-row document metadata in `first_glosa`,
+`first_detail_currency`, `first_area`, `account_annex_type`,
+`first_subjournal`, `first_voucher`, `first_us_amount`, and `first_mn_amount`.
+These fields map to CTANAC `A1GLOSA`, `A1CODMON`, `A1AREA`, `A1VANEXO`,
+`A1SUBDIA`, `A1COMPRO`, `A1USIMPO1`, and `A1MNIMPO1`. The journal values come
+from `DXGLOSA`, `DCODMON`, `DAREA`, `DSUBDIA`, `DCOMPRO`, `DUSIMPOR`, and
+`DMNIMPOR`. They use the first matching row in normalized journal order.
+`account_annex_type` comes from chart `PVANEXO`.
+
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
 cost-center catalog in the first optional slot. Add

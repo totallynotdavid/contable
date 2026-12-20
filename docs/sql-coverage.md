@@ -222,7 +222,14 @@ native fields because CTANAC stores only the ending balance and movements.
 When `te_amount` exists, the same fields map to `A1TEDEBE`/`A1TEHABER` and
 `A1TESALDO` (recovered `RSLIB07.CreaCTDOCU` and `CreaCTDOCUTE`, source lines
 236980–237046 and 238674–238716). The SQL result's row ordering, calculation
-timing, and populated-result parity remain open.
+timing, and populated-result parity remain open. The snapshot also carries the
+first journal row's `DXGLOSA`, `DCODMON`, `DAREA`, `DSUBDIA`, `DCOMPRO`,
+`DUSIMPOR`, and `DMNIMPOR` as `first_glosa`, `first_detail_currency`,
+`first_area`, `first_subjournal`, `first_voucher`, `first_us_amount`, and
+`first_mn_amount`. Account `PVANEXO` supplies `account_annex_type`. These map
+to CTANAC `A1GLOSA`, `A1CODMON`, `A1AREA`, `A1SUBDIA`, `A1COMPRO`,
+`A1USIMPO1`, `A1MNIMPO1`, and `A1VANEXO`. The metadata mapping follows
+recovered `RSLIB07.CreaCTDOCU`.
 `previsualizar` emits the normalized batch as CSV before catalog validation or
 dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape
 voucher report with a visible partial-parity notice. The optional `--subjournal`
