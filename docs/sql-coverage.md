@@ -245,10 +245,12 @@ snapshot also exposes `legacy_te_initial_amount` as `0.00`: `fCTANACTE` gives
 238780–238808). A normalized journal may carry the configured `PUTERM` code
 in `te_currency`. When that column is present, active nonzero `te_amount`
 rows need a code; nonblank codes must match and differ from `MN` and `US`.
-Deleted rows do not participate. The code is not checked against Table 03.
+Deleted rows do not participate. CTMOVI40 accepts `--te-currency CODE` when
+`DTEIMPOR` is present, carries the explicit code into the normalized journal,
+and checks it against Table 03 during validation and import. The command does
+not read `PUTERM` automatically, so source-parameter discovery remains open.
 Both snapshots expose `te_currency` when `te_amount` exists and leave it blank
-when the journal has no identity. The CTMOVI40 importer does not populate this
-setting. The snapshot also carries the
+when the journal has no identity. The snapshot also carries the
 first journal row's `DXGLOSA`, `DCODMON`, `DAREA`, `DSUBDIA`, `DCOMPRO`,
 `DUSIMPOR`, and `DMNIMPOR` as `first_glosa`, `first_detail_currency`,
 `first_area`, `first_subjournal`, `first_voucher`, `first_us_amount`, and
