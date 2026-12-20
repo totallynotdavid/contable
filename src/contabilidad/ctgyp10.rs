@@ -7,7 +7,8 @@ use std::{collections::BTreeMap, error::Error, fs, io::Write, path::Path};
 
 pub const USAGE: &str = concat!(
     "contable ctgyp10 lineas ANEXOS.csv\n",
-    "contable ctgyp10 movimientos CTCOST.csv START_YYYYMM END_YYYYMM MN|US LINE_CODE",
+    "contable ctgyp10 movimientos ANEXOS.csv CTCOST.csv ",
+    "START_YYYYMM END_YYYYMM MN|US LINE_CODE",
 );
 
 #[derive(Clone, Copy, Default)]
@@ -24,12 +25,13 @@ pub fn run(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
         Some("lineas") if args.len() == 4 => {
             emitir_lineas(Path::new(&args[3]), std::io::stdout().lock())
         }
-        Some("movimientos") if args.len() == 8 => emitir_movimientos(
+        Some("movimientos") if args.len() == 9 => emitir_movimientos(
             Path::new(&args[3]),
-            &args[4].to_string_lossy(),
+            Path::new(&args[4]),
             &args[5].to_string_lossy(),
             &args[6].to_string_lossy(),
             &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
             std::io::stdout().lock(),
         ),
         _ => Err(USAGE.into()),
@@ -48,6 +50,7 @@ pub fn emitir_lineas(annexes_path: &Path, out: impl Write) -> Result<(), Box<dyn
 }
 
 fn emitir_movimientos(
+    annexes_path: &Path,
     cost_path: &Path,
     initial_period: &str,
     final_period: &str,
@@ -56,6 +59,7 @@ fn emitir_movimientos(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     emitir_rango(
+        annexes_path,
         cost_path,
         initial_period,
         final_period,
@@ -66,6 +70,7 @@ fn emitir_movimientos(
 }
 
 pub(crate) fn emitir_rango(
+    annexes_path: &Path,
     cost_path: &Path,
     initial_period: &str,
     final_period: &str,
@@ -79,6 +84,12 @@ pub(crate) fn emitir_rango(
     }
     if line_code.is_empty() || line_code.chars().count() > 6 {
         return Err("line code must contain 1 to 6 characters".into());
+    }
+    let lines = anexos::load_names(&fs::read(annexes_path)?, "L")?;
+    if !lines.contains_key(line_code) {
+        return Err(
+            format!("line code {line_code} is not present in the type-L annex catalog").into(),
+        );
     }
 
     let movements = read_costs(cost_path, &periods, currency, line_code)?;

@@ -321,10 +321,11 @@ currency labeling, comparison with populated SQL results, and Excel output
 parity remain open.
 
 The recovered `CTGYP10` form selects an `L` annex line and a Table 62 or 64
-format. The `ctgyp10` command filters CTCOST by its matching center code and
+format. The `ctgyp10` command requires the selected line to exist in the
+`ANEXOS.csv` type-`L` catalog, filters CTCOST by its matching center code, and
 emits monthly account debit/credit totals for an explicit same-year range to
 CSV and Typst. Table mapping, summary and consolidated rules, zero-rubro
-behavior, and legacy layout remain unverified.
+behavior, SQL persistence, and legacy layout remain unverified.
 
 The SQL menu maps `CTCOST13` to the single-month cost-element report. Its
 `ctcost13` route selects voucher-date journal rows for one month and an
@@ -472,11 +473,11 @@ adjustment calculation, net rubric formula, exact account selection, SQL
 persistence, and legacy layout remain unverified.
 
 The recovered SQL menu maps CTGYP11 to “Por Linea de Venta.” Its `ctgyp11`
-route reads the supported CTCOST path for a selected line, currency, and
-year-to-month cutoff, then emits monthly debit and credit by account through
-CSV and Typst. The recovered form also has CBA modes and Table 22/24 choices.
-Those calculations, summary modes, SQL persistence, and printed layout remain
-unverified.
+route requires the selected line to exist in the `ANEXOS.csv` type-`L` catalog,
+then reads CTCOST for the selected line, currency, and year-to-month cutoff and
+emits monthly debit and credit by account through CSV and Typst. The recovered
+form also has CBA modes and Table 22/24 choices. Those calculations, summary
+modes, SQL persistence, and printed layout remain unverified.
 
 The 12-form probe set has a Rust path for every observed form. CTMOVI02 reuses
 the voucher inquiry; CTTABL01, CTPRXM, CTMOVI61, CTMOVI62, CTTRI01, CTMAYO40,

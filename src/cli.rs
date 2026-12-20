@@ -9016,9 +9016,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ganancias_perdidas::emitir_ctgyp_comparativo(&args)
     } else if args.len() == 8 && args[1] == "ctgyp09" {
         contabilidad::ctgyp09::run(&args)
-    } else if matches!(args.len(), 4 | 8) && args[1] == "ctgyp10" {
+    } else if matches!(args.len(), 4 | 9) && args[1] == "ctgyp10" {
         contabilidad::ctgyp10::run(&args)
-    } else if args.len() == 7 && args[1] == "ctgyp11" {
+    } else if args.len() == 8 && args[1] == "ctgyp11" {
         contabilidad::ctgyp11::run(&args)
     } else if args.len() == 13 && args[1] == "ctcost90" {
         contabilidad::ctcost90::run(&args)

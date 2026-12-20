@@ -2597,17 +2597,18 @@ The recovered CTGYP09 form's [movement workpaper](../src/contabilidad/ctgyp09.rs
 filters CTCOST by line and month, then writes monthly and January-to-month
 debit/credit totals by account for the [Typst report](../reports/ctgyp09.typ).
 Table 62/64 rubric mapping and report formulas remain outside this workpaper.
-The [CTGYP10 module](../src/contabilidad/ctgyp10.rs) lists the recovered
-type-`L` annex selector and filters CTCOST movements by line, same-year month
-range, and currency. The workpaper preserves monthly debit and credit totals by
-account in CSV for [Typst rendering](../reports/ctgyp10.typ). Its Table 62/64
-mapping, summary and consolidated modes, zero-rubro behavior, and exact layout
-remain unverified.
-The SQL menu's [CTGYP11 adapter](../src/contabilidad/ctgyp11.rs) selects a
-line and cutoff month, then calls the same CTCOST movement aggregator for
-January through that month. The adapter keeps the recovered module name and
-produces a separate [Typst report](../reports/ctgyp11.typ). Its CBA modes and
-Table 22/24 calculations remain unported.
+The [CTGYP10 module](../src/contabilidad/ctgyp10.rs) lists type-`L` annexes,
+requires the selected line to exist in that catalog, and filters CTCOST
+movements by line, same-year month range, and currency. The workpaper preserves
+monthly debit and credit totals by account in CSV for
+[Typst rendering](../reports/ctgyp10.typ). Its Table 62/64 mapping, summary and
+consolidated modes, zero-rubro behavior, and exact layout remain unverified.
+The SQL menu's [CTGYP11 adapter](../src/contabilidad/ctgyp11.rs) validates its
+line against the type-`L` annex catalog, selects a cutoff month, then calls the
+same CTCOST movement aggregator for January through that month. The adapter
+keeps the recovered module name and produces a separate
+[Typst report](../reports/ctgyp11.typ). Its CBA modes and Table 22/24
+calculations remain unported.
 The recovered SQL form [CTCOST90](../src/contabilidad/ctcost90.rs) joins
 CTCOMD details to CTPLAN accounts and Table 05 plus Table 13/23 labels. It
 filters inclusive voucher-date and cost-center ranges, applies the selected
