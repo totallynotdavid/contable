@@ -8,6 +8,7 @@ pub(super) fn dispatch(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
     let result = match command {
         "ctcost28" => emitir_ctcost28(args),
         "ctcost13" => emitir_ctcost13(args),
+        "ctcost14" => emitir_ctcost14(args),
         "ctcost30" if matches!(args.len(), 15 | 18) => emitir_ctcost30(args),
         "ctcost31" if matches!(args.len(), 14 | 17) => emitir_ctcost31(args),
         "ctcost32" if matches!(args.len(), 15 | 18) => emitir_ctcost32(args),
@@ -79,6 +80,28 @@ fn emitir_ctcost13(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> 
         &args[6].to_string_lossy(),
         &args[7].to_string_lossy(),
         &args[8].to_string_lossy(),
+        io::stdout().lock(),
+    )
+}
+
+fn emitir_ctcost14(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 13 {
+        return Err(contabilidad::ctcost14::USAGE.into());
+    }
+    contabilidad::ctcost14::emitir(
+        Path::new(&args[2]),
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        contabilidad::ctcost14::Selection {
+            period_start: &args[5].to_string_lossy(),
+            period_end: &args[6].to_string_lossy(),
+            currency: &args[7].to_string_lossy(),
+            account_start: &args[8].to_string_lossy(),
+            account_end: &args[9].to_string_lossy(),
+            breakdown: &args[10].to_string_lossy(),
+            consolidate_class6: &args[11].to_string_lossy(),
+            page_break: &args[12].to_string_lossy(),
+        },
         io::stdout().lock(),
     )
 }
