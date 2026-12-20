@@ -9304,7 +9304,8 @@ contribute to the entering balance even when the selected month is January.
 This matches the recovered SQL accumulator's `AAMNSALI`/`AAUSSALI` opening
 fields and prior-balance treatment. It accepts journals with
 `currency,amount` rows or bimonetary
-`mn_amount,us_amount` rows. The account chart supplies each row's annex type.
+`mn_amount,us_amount` rows. The account chart supplies each row's annex type
+and balance level. The `balance_level` column maps to CTANAR `AAVNIVEL`.
 Contable validates consolidated voucher history through the selected month
 before writing the snapshot. Accounts and annexes with no journal details are
 omitted. Opening balances must be present in the journal. Other CTANAR
