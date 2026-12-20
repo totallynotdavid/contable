@@ -682,8 +682,9 @@ pub(crate) fn escribir_saldos_documento_verificados(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
+    let has_te_amount = headers.iter().any(|header| header == "te_amount");
     let mut document_columns = None;
-    let mut totals = BTreeMap::<(String, String, String, String), [i128; 2]>::new();
+    let mut totals = BTreeMap::<(String, String, String, String), [i128; 3]>::new();
     if has_document_accounts {
         document_columns = Some((
             column(&headers, "annex")?,
@@ -730,12 +731,22 @@ pub(crate) fn escribir_saldos_documento_verificados(
                 format!("journal row {line}: invalid debit/credit side {side_code}")
             })?;
             let signed = match accounting_side {
-                LadoAsiento::Debe => [mn_amount, us_amount],
+                LadoAsiento::Debe => [mn_amount, us_amount, 0],
                 LadoAsiento::Haber => [
                     mn_amount.checked_neg().ok_or("document balance overflow")?,
                     us_amount.checked_neg().ok_or("document balance overflow")?,
+                    0,
                 ],
             };
+            let mut signed = signed;
+            if let Some(te_amount) = amounts.te_amount_if_present(&row, line)? {
+                signed[2] = match accounting_side {
+                    LadoAsiento::Debe => te_amount,
+                    LadoAsiento::Haber => {
+                        te_amount.checked_neg().ok_or("document balance overflow")?
+                    }
+                };
+            }
             let key = (
                 account_code.to_owned(),
                 row.get(annex).unwrap_or_default().trim().to_owned(),
@@ -756,7 +767,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
 
     let month_code = month.code();
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record([
+    let mut output_headers = vec![
         "month",
         "account",
         "annex",
@@ -764,19 +775,27 @@ pub(crate) fn escribir_saldos_documento_verificados(
         "document_number",
         "mn_balance",
         "us_balance",
-        "parity_status",
-    ])?;
+    ];
+    if has_te_amount {
+        output_headers.push("te_balance");
+    }
+    output_headers.push("parity_status");
+    writer.write_record(output_headers)?;
     for ((account, annex, document_type, document_number), balance) in totals {
-        writer.write_record([
-            month_code.as_str(),
-            account.as_str(),
-            annex.as_str(),
-            document_type.as_str(),
-            document_number.as_str(),
-            money(balance[0]).as_str(),
-            money(balance[1]).as_str(),
-            "partial",
-        ])?;
+        let mut output = vec![
+            month_code.clone(),
+            account,
+            annex,
+            document_type,
+            document_number,
+            money(balance[0]),
+            money(balance[1]),
+        ];
+        if has_te_amount {
+            output.push(money(balance[2]));
+        }
+        output.push("partial".to_owned());
+        writer.write_record(output)?;
     }
     writer.flush()?;
     Ok(())
@@ -825,6 +844,9 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         us_opening: i128,
         us_prior: i128,
         us_current: i128,
+        te_opening: i128,
+        te_prior: i128,
+        te_current: i128,
     }
 
     let mut reader = csv::Reader::from_path(journal)?;
@@ -834,12 +856,18 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
     let subjournal = column(&headers, "subjournal")?;
     let side = column(&headers, "side")?;
     let amounts = JournalAmounts::from_headers(&headers)?;
+    let has_te_amount = amounts.has_te_amount();
     let annex = headers.iter().position(|header| header == "annex");
     let deleted = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<(String, String, String), Balances>::new();
 
     for (index, result) in reader.records().enumerate() {
         let row = result?;
+        if row.len() != headers.len() {
+            return Err(
+                format!("journal row {} has the wrong number of columns", index + 2).into(),
+            );
+        }
         if vouchers::journal_row_is_deleted(&row, deleted, index + 2)? {
             continue;
         }
@@ -878,6 +906,10 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
             LadoAsiento::Debe => Ok(amount),
             LadoAsiento::Haber => amount.checked_neg().ok_or("account balance overflow"),
         };
+        let te_amount = amounts
+            .te_amount_if_present(&row, index + 2)?
+            .map(sign)
+            .transpose()?;
         let mn_amount = sign(mn_amount)?;
         let us_amount = sign(us_amount)?;
         let key = (
@@ -898,6 +930,12 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
             .us_current
             .checked_add(us_amount)
             .ok_or("account balance overflow")?;
+        if let Some(te_amount) = te_amount {
+            balance.te_current = balance
+                .te_current
+                .checked_add(te_amount)
+                .ok_or("account balance overflow")?;
+        }
         if is_opening {
             balance.mn_opening = balance
                 .mn_opening
@@ -907,6 +945,12 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
                 .us_opening
                 .checked_add(us_amount)
                 .ok_or("account balance overflow")?;
+            if let Some(te_amount) = te_amount {
+                balance.te_opening = balance
+                    .te_opening
+                    .checked_add(te_amount)
+                    .ok_or("account balance overflow")?;
+            }
         }
         if row_month < month || is_opening {
             balance.mn_prior = balance
@@ -917,12 +961,18 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
                 .us_prior
                 .checked_add(us_amount)
                 .ok_or("account balance overflow")?;
+            if let Some(te_amount) = te_amount {
+                balance.te_prior = balance
+                    .te_prior
+                    .checked_add(te_amount)
+                    .ok_or("account balance overflow")?;
+            }
         }
     }
 
     let mut writer = csv::Writer::from_writer(out);
     let month_code = month.code();
-    writer.write_record([
+    let mut output_headers = vec![
         "month",
         "account",
         "annex_type",
@@ -934,28 +984,40 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         "us_opening_balance",
         "us_prior_balance",
         "us_balance",
-        "parity_status",
-    ])?;
+    ];
+    if has_te_amount {
+        output_headers.extend(["te_opening_balance", "te_prior_balance", "te_balance"]);
+    }
+    output_headers.push("parity_status");
+    writer.write_record(output_headers)?;
     for ((account, annex_type, annex), balance) in totals {
         let balance_level = account_settings
             .get(&account)
             .ok_or_else(|| format!("balance account {account} is missing from the chart"))?
             .balance_level
             .code();
-        writer.write_record([
-            month_code.as_str(),
-            account.as_str(),
-            annex_type.as_str(),
-            balance_level,
-            annex.as_str(),
-            money(balance.mn_opening).as_str(),
-            money(balance.mn_prior).as_str(),
-            money(balance.mn_current).as_str(),
-            money(balance.us_opening).as_str(),
-            money(balance.us_prior).as_str(),
-            money(balance.us_current).as_str(),
-            "partial",
-        ])?;
+        let mut output = vec![
+            month_code.clone(),
+            account,
+            annex_type,
+            balance_level.to_owned(),
+            annex,
+            money(balance.mn_opening),
+            money(balance.mn_prior),
+            money(balance.mn_current),
+            money(balance.us_opening),
+            money(balance.us_prior),
+            money(balance.us_current),
+        ];
+        if has_te_amount {
+            output.extend([
+                money(balance.te_opening),
+                money(balance.te_prior),
+                money(balance.te_current),
+            ]);
+        }
+        output.push("partial".to_owned());
+        writer.write_record(output)?;
     }
     writer.flush()?;
     Ok(())
