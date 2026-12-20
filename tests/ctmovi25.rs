@@ -774,6 +774,79 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     assert!(String::from_utf8_lossy(&earlier_pending.stderr).contains("pending voucher 98/110001"));
     assert!(earlier_pending.stdout.is_empty());
 
+    let terminal_journal = dir.join("prior-journal-terminal.csv");
+    let terminal_states = dir.join("prior-states-terminal.csv");
+    let terminal_periods = dir.join("prior-periods-terminal.csv");
+    fs::write(
+        &terminal_journal,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,source_ref,te_amount\n",
+            "2024-12-31,99,120001,MN,101,D,100.00,cash-mn,1.00\n",
+            "2024-12-31,99,120001,MN,201,H,100.00,equity-mn,1.00\n",
+            "2024-12-31,99,120001,MN,301,D,10.00,revenue-debit,\n",
+            "2024-12-31,99,120001,MN,301,H,10.00,revenue-credit,\n",
+            "2024-12-31,99,120001,US,101,H,5.00,cash-us,\n",
+            "2024-12-31,99,120001,US,201,D,5.00,equity-us,\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &terminal_states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-12-31,99,120001,P,\n",
+    )
+    .unwrap();
+    fs::write(&terminal_periods, "month,status\n").unwrap();
+    let terminal_finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&terminal_periods)
+        .arg(&terminal_states)
+        .arg(&terminal_journal)
+        .arg(&prior_accounts)
+        .args(["99", "120001"])
+        .output()
+        .unwrap();
+    assert!(
+        terminal_finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&terminal_finalized.stderr)
+    );
+    fs::write(&terminal_states, terminal_finalized.stdout).unwrap();
+    let terminal_consolidated = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "definitivo"])
+        .arg(&terminal_periods)
+        .arg(&terminal_states)
+        .arg(&terminal_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg("2024-12")
+        .output()
+        .unwrap();
+    assert!(
+        terminal_consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&terminal_consolidated.stderr)
+    );
+    fs::write(&terminal_periods, terminal_consolidated.stdout).unwrap();
+    let unsupported_terminal_balance = run_opening_generation(
+        &terminal_periods,
+        &terminal_states,
+        &terminal_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "AMBAS",
+    );
+    assert!(!unsupported_terminal_balance.status.success());
+    assert!(
+        String::from_utf8_lossy(&unsupported_terminal_balance.stderr)
+            .contains("opening entry cannot carry net te_amount 1.00 for balance account 101")
+    );
+    assert!(unsupported_terminal_balance.stdout.is_empty());
+
     fs::remove_dir_all(dir).unwrap();
 }
 
