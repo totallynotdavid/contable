@@ -12,7 +12,7 @@ use std::{
     path::Path,
 };
 
-const REPORT_COLUMNS: usize = 37;
+const REPORT_COLUMNS: usize = 39;
 
 #[derive(Default)]
 struct Comprobante {
@@ -61,6 +61,83 @@ pub fn emitir(
     voucher_start: &str,
     voucher_end: &str,
     spacing: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut relation = Vec::new();
+    super::relacion::por_subdiario(
+        states,
+        journal,
+        subjournal,
+        voucher_start,
+        voucher_end,
+        &mut relation,
+    )?;
+    emitir_seleccionados(
+        states,
+        journal,
+        subjournals,
+        subjournal,
+        voucher_start,
+        voucher_end,
+        spacing,
+        "",
+        "",
+        &relation,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn emitir_por_rango_meses(
+    states: &Path,
+    journal: &Path,
+    subjournals: Option<&Path>,
+    month_start: &str,
+    month_end: &str,
+    subjournal: &str,
+    voucher_start: &str,
+    voucher_end: &str,
+    spacing: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut relation = Vec::new();
+    super::relacion::por_rango_meses(
+        states,
+        journal,
+        month_start,
+        month_end,
+        subjournal,
+        voucher_start,
+        voucher_end,
+        &mut relation,
+    )?;
+    emitir_seleccionados(
+        states,
+        journal,
+        subjournals,
+        subjournal,
+        voucher_start,
+        voucher_end,
+        spacing,
+        month_start,
+        month_end,
+        &relation,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emitir_seleccionados(
+    states: &Path,
+    journal: &Path,
+    subjournals: Option<&Path>,
+    subjournal: &str,
+    voucher_start: &str,
+    voucher_end: &str,
+    spacing: &str,
+    month_start: &str,
+    month_end: &str,
+    relation: &[u8],
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if subjournal.is_empty() || voucher_start.is_empty() || voucher_end.is_empty() {
@@ -84,15 +161,6 @@ pub fn emitir(
         .transpose()?
         .unwrap_or_default();
 
-    let mut relation = Vec::new();
-    super::relacion::por_subdiario(
-        states,
-        journal,
-        subjournal,
-        voucher_start,
-        voucher_end,
-        &mut relation,
-    )?;
     let mut selected = seleccionados(&relation)?;
     cargar_metadata(states, &mut selected)?;
 
@@ -226,6 +294,8 @@ pub fn emitir(
         "line_rate_date",
         "line_rate_selection",
         "line_exchange_rate",
+        "month_start",
+        "month_end",
     ])?;
     let mut criteria = blank_record();
     criteria[0] = "criteria".to_owned();
@@ -235,6 +305,8 @@ pub fn emitir(
     criteria[4] = voucher_start.to_owned();
     criteria[5] = voucher_end.to_owned();
     criteria[6] = spacing.to_owned();
+    criteria[37] = month_start.to_owned();
+    criteria[38] = month_end.to_owned();
     writer.write_record(criteria)?;
 
     for (key, voucher) in selected {

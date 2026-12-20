@@ -46,8 +46,40 @@ pub fn por_mes(
         states,
         journal,
         Some(month),
+        Some(month),
         None,
         selection,
+        voucher_start,
+        voucher_end,
+        out,
+    )
+}
+
+pub fn por_rango_meses(
+    states: &Path,
+    journal: &Path,
+    month_start: &str,
+    month_end: &str,
+    subjournal: &str,
+    voucher_start: &str,
+    voucher_end: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validar_mes(month_start)?;
+    validar_mes(month_end)?;
+    if month_start > month_end {
+        return Err("initial month must be on or before final month".into());
+    }
+    if subjournal.is_empty() {
+        return Err("subjournal is required".into());
+    }
+    emitir(
+        states,
+        journal,
+        Some(month_start),
+        Some(month_end),
+        Some(subjournal),
+        Seleccion::Todos,
         voucher_start,
         voucher_end,
         out,
@@ -68,6 +100,7 @@ pub fn por_subdiario(
     emitir(
         states,
         journal,
+        None,
         None,
         Some(subjournal),
         Seleccion::Todos,
@@ -156,7 +189,8 @@ pub(crate) fn validar_hasta(
 fn emitir(
     states: &Path,
     journal: &Path,
-    month: Option<&str>,
+    month_start: Option<&str>,
+    month_end: Option<&str>,
     selected_subjournal: Option<&str>,
     selection: Seleccion,
     voucher_start: &str,
@@ -205,8 +239,13 @@ fn emitir(
     let mut selected: BTreeMap<_, _> = statuses
         .iter()
         .filter(|((subjournal, voucher), status)| {
-            in_scope(&status.date, subjournal, month, selected_subjournal)
-                && voucher.as_str() >= voucher_start
+            in_scope(
+                &status.date,
+                subjournal,
+                month_start,
+                month_end,
+                selected_subjournal,
+            ) && voucher.as_str() >= voucher_start
                 && voucher.as_str() <= voucher_end
                 && (!matches!(selection, Seleccion::Pendientes)
                     || status.status == EstadoComprobanteTipo::Pendiente)
@@ -244,8 +283,13 @@ fn emitir(
             if status.date != row[date] {
                 return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
             }
-        } else if in_scope(&row[date], &key.0, month, selected_subjournal)
-            && key.1.as_str() >= voucher_start
+        } else if in_scope(
+            &row[date],
+            &key.0,
+            month_start,
+            month_end,
+            selected_subjournal,
+        ) && key.1.as_str() >= voucher_start
             && key.1.as_str() <= voucher_end
         {
             return Err(format!("missing status for voucher {}/{}", key.0, key.1).into());
@@ -354,10 +398,12 @@ fn emitir(
 fn in_scope(
     date: &str,
     subjournal: &str,
-    month: Option<&str>,
+    month_start: Option<&str>,
+    month_end: Option<&str>,
     selected_subjournal: Option<&str>,
 ) -> bool {
-    month.is_none_or(|month| date.starts_with(&format!("{month}-")))
+    month_start.is_none_or(|month| date.get(..7).is_some_and(|value| value >= month))
+        && month_end.is_none_or(|month| date.get(..7).is_some_and(|value| value <= month))
         && selected_subjournal.is_none_or(|selected| subjournal == selected)
 }
 

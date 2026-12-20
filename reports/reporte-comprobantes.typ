@@ -45,6 +45,8 @@
 #let line-rate-date-index = index("line_rate_date")
 #let line-rate-selection-index = index("line_rate_selection")
 #let line-exchange-rate-index = index("line_exchange_rate")
+#let month-start-index = index("month_start")
+#let month-end-index = index("month_end")
 #let records = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   row
@@ -168,6 +170,9 @@
 #set text(size: 6pt)
 #align(center)[#text(size: 13pt, weight: "bold")[Reporte de comprobantes]]
 #align(center)[Subdiario: #subjournal #if subjournal-name != "" { "· " + subjournal-name } · Comprobantes: #voucher-start a #voucher-end · Espaciado: #spacing]
+#if criteria.at(month-start-index) != "" {
+  align(center)[Meses: #criteria.at(month-start-index) a #criteria.at(month-end-index)]
+}
 #v(5pt)
 #if vouchers.len() == 0 {
   align(center)[No hay comprobantes para el subdiario y rango indicados.]

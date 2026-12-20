@@ -5436,6 +5436,7 @@ const CTCUAFP1_USAGE: &str = "contable ctcuafp1 inicializar | listar RECORDS.csv
 const CTMOVI04_USAGE: &str = "contable ctmovi04 STATES JOURNAL mes YYYY-MM todos|pendientes|descuadrados VOUCHER_START VOUCHER_END | contable ctmovi04 STATES JOURNAL subdiario SUBJOURNAL VOUCHER_START VOUCHER_END";
 const CTMOVI06_USAGE: &str =
     "contable ctmovi06 STATES JOURNAL SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
+const CTVARI04_USAGE: &str = "contable ctvari04 STATES JOURNAL YYYY-MM_START YYYY-MM_END SUBJOURNAL VOUCHER_START VOUCHER_END 1|2 [SUBJOURNALS|-]";
 const COMPROBANTES_ELIMINAR_USAGE: &str = "contable comprobantes eliminar PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
 const CTMOVI05_USAGE: &str =
     "contable ctmovi05 PERIODS STATES JOURNAL SUBJOURNAL VOUCHER JOURNAL_OUT STATES_OUT";
@@ -6051,6 +6052,15 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctbala18::route(&mut args);
     contabilidad::ctdocu11::route(&mut args);
     contabilidad::cttri08::route(&mut args);
+    if args.get(1).is_some_and(|command| command == "ctvari04") {
+        return match contabilidad::ctvari04::run(&args) {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("contable: {error}");
+                2
+            }
+        };
+    }
     if args.len() == 8
         && args[1] == "conciliacion"
         && args[2] == "estados"
@@ -9958,6 +9968,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTMOVI14_USAGE}");
         eprintln!("       {CTMOVI04_USAGE}");
         eprintln!("       {CTMOVI06_USAGE}");
+        eprintln!("       {CTVARI04_USAGE}");
         eprintln!("       {}", ctmovi60::USAGE);
         eprintln!("       {}", ctmovi60c::USAGE);
         eprintln!("       {COMPROBANTES_ELIMINAR_USAGE}");

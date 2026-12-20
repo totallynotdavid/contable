@@ -9210,6 +9210,23 @@ parity with CONCAR remain unverified.
 The recovered SQL menu names this workflow `CTMOVI06`; `ctmovi06` exposes the
 same report under that legacy module name.
 
+Emit the monthly voucher-detail report from the `CTVARI04` module:
+
+```sh
+contable ctvari04 states.csv journal.csv 2025-01 2025-03 01 000001 999999 1 \
+  subjournals.csv > monthly-voucher-report.csv
+typst compile --root . --input data=../monthly-voucher-report.csv \
+  reports/reporte-comprobantes.typ monthly-voucher-report.pdf
+```
+
+The command filters by an inclusive `YYYY-MM` range, subjournal, and voucher
+range. It applies month bounds to the journal's voucher `date` field. Use
+spacing `1` or `2`. The CSV includes voucher metadata, detail fields, and
+separate MN/US totals. It reads stored source-currency and rate data when
+available and checks finalized hashes before output. The legacy form shows a
+month range but does not identify its date basis. Exact query, amount, and
+printed-layout parity remain unverified.
+
 ## Run monthly consolidation
 
 The legacy `ctcons01` command exposes `previo`, `definitivo`, and `ejecutar`.
