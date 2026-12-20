@@ -209,6 +209,11 @@ records the net amounts from those rows in `mn_opening_balance` and
 `us_opening_balance`, corresponding to `AAMNSALI` and `AAUSSALI`.
 Its `balance_level` column comes from the account chart and corresponds to
 CTANAR `AAVNIVEL`.
+The consolidation bundle also contains `document-balances.csv` for level-3
+accounts, keyed by account, annex, document type, and document number. Its
+current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`; the CSV contract
+and its date-basis limits are documented under
+[monthly consolidation](workflows.md#run-monthly-consolidation).
 Finalized-voucher balance checks use the shared journal amount reader to total
 each currency from either `currency,amount` or `mn_amount,us_amount` columns.
 The same rule applies to period discovery, opening and closing balances,
@@ -1764,9 +1769,11 @@ commands to `asientos_apertura.rs`; its accounting rules stay in
 [contabilidad/ctmovi25.rs](../src/contabilidad/ctmovi25.rs). The CLI adapter also
 retains `ctmovi25 reconstruir-saldos` as a native balance-snapshot rebuild
 command. The rebuild validates consolidated history through a cutoff and writes
-one balance snapshot per recorded month from the journal. The root
-`balances.csv` contains the cutoff snapshot. The legacy CBA0213, CCT0213,
-CCA0213, and CCM0213 accumulator-file behavior remains unported.
+account and document balance snapshots for each recorded month from the
+journal. Root `balances.csv` and `document-balances.csv` contain the cutoff
+snapshots. CTMOVI25's opening generator still reads the prior journal directly.
+The legacy CBA0213, CCT0213, CCA0213, and CCM0213 accumulator-file behavior
+remains unported.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
 rows. `asientos_apertura` uses the enum for opening-entry grouping. Table 55
