@@ -17,6 +17,31 @@ struct Fixture {
 
 impl Fixture {
     fn new(dfeccom2_dates: Option<[&str; 2]>) -> Self {
+        let journal = match dfeccom2_dates {
+            Some([future, past]) => format!(
+                concat!(
+                    "date,dfeccom2,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
+                    "2024-01-31,{future},00,000001,MN,101,D,100.00,,FA,FUTURE,2024-01-31,2024-01-15 00:00:00.000,2024-02-15 00:00:00.000\n",
+                    "2024-01-31,{future},00,000001,MN,201,H,100.00,,,,,,\n",
+                    "2024-01-31,{past},00,000002,MN,101,D,50.00,,FA,PAST,2024-01-31,15/12/2023,\n",
+                    "2024-01-31,{past},00,000002,MN,201,H,50.00,,,,,,\n",
+                ),
+                future = future,
+                past = past,
+            ),
+            None => concat!(
+                "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
+                "2024-01-31,00,000001,MN,101,D,100.00,,FA,FUTURE,2024-01-31,2024-01-15 00:00:00.000,2024-02-15 00:00:00.000\n",
+                "2024-01-31,00,000001,MN,201,H,100.00,,,,,,\n",
+                "2024-01-31,00,000002,MN,101,D,50.00,,FA,PAST,2024-01-31,15/12/2023,\n",
+                "2024-01-31,00,000002,MN,201,H,50.00,,,,,,\n",
+            )
+            .to_owned(),
+        };
+        Self::with_journal(journal)
+    }
+
+    fn with_journal(journal: String) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "contable-document-balances-{}-{}",
             std::process::id(),
@@ -45,27 +70,6 @@ impl Fixture {
             ),
         )
         .unwrap();
-        let journal = match dfeccom2_dates {
-            Some([future, past]) => format!(
-                concat!(
-                    "date,dfeccom2,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
-                    "2024-01-31,{future},00,000001,MN,101,D,100.00,,FA,FUTURE,2024-01-31\n",
-                    "2024-01-31,{future},00,000001,MN,201,H,100.00,,,,\n",
-                    "2024-01-31,{past},00,000002,MN,101,D,50.00,,FA,PAST,2024-01-31\n",
-                    "2024-01-31,{past},00,000002,MN,201,H,50.00,,,,\n",
-                ),
-                future = future,
-                past = past,
-            ),
-            None => concat!(
-                "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
-                "2024-01-31,00,000001,MN,101,D,100.00,,FA,FUTURE,2024-01-31\n",
-                "2024-01-31,00,000001,MN,201,H,100.00,,,,\n",
-                "2024-01-31,00,000002,MN,101,D,50.00,,FA,PAST,2024-01-31\n",
-                "2024-01-31,00,000002,MN,201,H,50.00,,,,\n",
-            )
-            .to_owned(),
-        };
         fs::write(&fixture.journal, journal).unwrap();
         fs::write(
             &fixture.accounts,
@@ -169,4 +173,53 @@ fn document_balances_fall_back_to_journal_date_when_dfeccom2_is_blank() {
     let balances = fixture.rebuild_document_balances();
     assert!(balances.contains("FUTURE"), "{balances}");
     assert!(balances.contains("PAST"), "{balances}");
+}
+
+#[test]
+fn document_balances_emit_document_and_due_dates_with_due_date_fallback() {
+    let fixture = Fixture::new(None);
+    let balances = fixture.rebuild_document_balances();
+    let mut reader = csv::Reader::from_reader(balances.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let rows = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+    let row = rows
+        .iter()
+        .find(|row| row.get(field("document_number")) == Some("PAST"))
+        .unwrap();
+    assert_eq!(row.get(field("document_date")), Some("2023-12-15"));
+    assert_eq!(row.get(field("first_commit_date")), Some("2024-01-31"));
+    assert_eq!(row.get(field("last_commit_date")), Some("2024-01-31"));
+    assert_eq!(row.get(field("due_date")), Some("2023-12-15"));
+    let row = rows
+        .iter()
+        .find(|row| row.get(field("document_number")) == Some("FUTURE"))
+        .unwrap();
+    assert_eq!(row.get(field("document_date")), Some("2024-01-15"));
+    assert_eq!(row.get(field("due_date")), Some("2024-02-15"));
+}
+
+#[test]
+fn document_balances_emit_first_and_last_included_commit_dates() {
+    let fixture = Fixture::with_journal(concat!(
+        "date,dfeccom2,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
+        "2024-01-31,2024-01-15,00,000001,MN,101,D,40.00,,FA,SHARED,2024-01-31,2024-01-10 00:00:00.000,\n",
+        "2024-01-31,2024-01-15,00,000001,MN,201,H,40.00,,,,,,\n",
+        "2024-01-31,2024-01-31,00,000002,MN,101,D,60.00,,FA,SHARED,2024-01-31,2024-01-11 00:00:00.000,2024-02-15\n",
+        "2024-01-31,2024-01-31,00,000002,MN,201,H,60.00,,,,,,\n",
+    ).to_owned());
+    let balances = fixture.rebuild_document_balances();
+    let mut reader = csv::Reader::from_reader(balances.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let row = reader
+        .records()
+        .map(Result::unwrap)
+        .find(|row| row.get(field("document_number")) == Some("SHARED"))
+        .unwrap();
+    assert_eq!(row.get(field("document_date")), Some("2024-01-10"));
+    assert_eq!(row.get(field("first_commit_date")), Some("2024-01-15"));
+    assert_eq!(row.get(field("last_commit_date")), Some("2024-01-31"));
+    assert_eq!(row.get(field("due_date")), Some("2024-01-10"));
+    assert_eq!(row.get(field("mn_balance")), Some("100.00"));
 }
