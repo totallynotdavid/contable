@@ -27,6 +27,7 @@ struct SaldosApertura {
 
 struct SaldoApertura {
     currencies: [i128; 2],
+    te_amount: i128,
     details: Vec<Option<String>>,
 }
 
@@ -902,6 +903,7 @@ fn calcular_saldos_de_apertura_mapeado(
                     | "amount"
                     | "mn_amount"
                     | "us_amount"
+                    | "te_amount"
             ))
             .then_some((name.to_owned(), index))
         })
@@ -964,6 +966,13 @@ fn calcular_saldos_de_apertura_mapeado(
                 us_amount.checked_neg().ok_or("opening balance overflow")?,
             ],
         };
+        let te_amount = amounts
+            .te_amount_if_present(&row, line)?
+            .unwrap_or_default();
+        let signed_te_amount = match side {
+            LadoAsiento::Debe => te_amount,
+            LadoAsiento::Haber => te_amount.checked_neg().ok_or("opening balance overflow")?,
+        };
         let key: Vec<_> = group_fields
             .iter()
             .map(|index| {
@@ -976,6 +985,7 @@ fn calcular_saldos_de_apertura_mapeado(
             .collect();
         let balance = balances.entry(key).or_insert_with(|| SaldoApertura {
             currencies: [0; 2],
+            te_amount: 0,
             details: detail_fields
                 .iter()
                 .map(|(_, index)| {
@@ -1004,6 +1014,21 @@ fn calcular_saldos_de_apertura_mapeado(
             totals[currency_index] = totals[currency_index]
                 .checked_add(signed[currency_index])
                 .ok_or("opening balance overflow")?;
+        }
+        balance.te_amount = balance
+            .te_amount
+            .checked_add(signed_te_amount)
+            .ok_or("opening balance overflow")?;
+    }
+
+    for (key, balance) in &balances {
+        if balance.te_amount != 0 {
+            let account = key.first().ok_or("opening balance account is missing")?;
+            return Err(format!(
+                "opening entry cannot carry net te_amount {} for balance account {account}; terminal currency identity is unavailable",
+                money(balance.te_amount)
+            )
+            .into());
         }
     }
 
