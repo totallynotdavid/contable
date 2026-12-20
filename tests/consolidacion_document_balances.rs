@@ -23,9 +23,9 @@ impl Fixture {
             Some([future, past]) => format!(
                 concat!(
                     "date,dfeccom2,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
-                    "2024-01-31,{future},00,000001,MN,101,D,100.00,,FA,FUTURE,2024-01-31,2024-01-15 00:00:00.000,2024-02-15 00:00:00.000\n",
+                    "2024-01-31,{future},00,000001,MN,101,D,100.00,H001,FA,FUTURE,2024-01-31,2024-01-15 00:00:00.000,2024-02-15 00:00:00.000\n",
                     "2024-01-31,{future},00,000001,MN,201,H,100.00,,,,,,\n",
-                    "2024-01-31,{past},00,000002,MN,101,D,50.00,,FA,PAST,2024-01-31,15/12/2023,\n",
+                    "2024-01-31,{past},00,000002,MN,101,D,50.00,H001,FA,PAST,2024-01-31,15/12/2023,\n",
                     "2024-01-31,{past},00,000002,MN,201,H,50.00,,,,,,\n",
                 ),
                 future = future,
@@ -33,9 +33,9 @@ impl Fixture {
             ),
             None => concat!(
                 "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
-                "2024-01-31,00,000001,MN,101,D,100.00,,FA,FUTURE,2024-01-31,2024-01-15 00:00:00.000,2024-02-15 00:00:00.000\n",
+                "2024-01-31,00,000001,MN,101,D,100.00,H001,FA,FUTURE,2024-01-31,2024-01-15 00:00:00.000,2024-02-15 00:00:00.000\n",
                 "2024-01-31,00,000001,MN,201,H,100.00,,,,,,\n",
-                "2024-01-31,00,000002,MN,101,D,50.00,,FA,PAST,2024-01-31,15/12/2023,\n",
+                "2024-01-31,00,000002,MN,101,D,50.00,H001,FA,PAST,2024-01-31,15/12/2023,\n",
                 "2024-01-31,00,000002,MN,201,H,50.00,,,,,,\n",
             )
             .to_owned(),
@@ -53,7 +53,7 @@ impl Fixture {
             vouchers,
             concat!(
                 "code,name,type,balance_level,annex_type\n",
-                "101,Receivables,A,3,\n",
+                "101,Receivables,A,3,H\n",
                 "201,Offset,P,,\n",
             ),
         )
@@ -134,8 +134,16 @@ impl Fixture {
     }
 
     fn run_rebuild_snapshots(&self) -> std::process::Output {
+        self.run_rebuild_snapshots_with_general_tables(None)
+    }
+
+    fn run_rebuild_snapshots_with_general_tables(
+        &self,
+        general_tables: Option<&PathBuf>,
+    ) -> std::process::Output {
         let output_directory = self.directory.join("rebuild");
-        Command::new(env!("CARGO_BIN_EXE_contable"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+        command
             .args(["ctmovi25", "reconstruir-saldos"])
             .arg(&self.periods)
             .arg(&self.states)
@@ -146,9 +154,11 @@ impl Fixture {
             .arg(&output_directory)
             .arg("-")
             .arg(&self.annexes)
-            .arg(&self.document_types)
-            .output()
-            .unwrap()
+            .arg(&self.document_types);
+        if let Some(general_tables) = general_tables {
+            command.arg("--general-tables").arg(general_tables);
+        }
+        command.output().unwrap()
     }
 
     fn finalize(&self, subjournal: &str, voucher: &str) {
@@ -175,6 +185,54 @@ impl Fixture {
     }
 }
 
+fn apet_fixture() -> Fixture {
+    Fixture::with_journal_and_vouchers_and_accounts(
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
+            "2024-01-31,00,000001,MN,101,D,10.00,H001,FA,A,2024-01-31\n",
+            "2024-01-31,00,000001,MN,201,H,10.00,,,,\n",
+            "2024-01-31,00,000002,MN,102,D,20.00,H001,FA,P,2024-01-31\n",
+            "2024-01-31,00,000002,MN,201,H,20.00,,,,\n",
+            "2024-01-31,00,000003,MN,103,D,30.00,H001,FA,G,2024-01-31\n",
+            "2024-01-31,00,000003,MN,201,H,30.00,,,,\n",
+            "2024-01-31,00,000004,MN,104,D,40.00,H001,FA,V,2024-01-31\n",
+            "2024-01-31,00,000004,MN,201,H,40.00,,,,\n",
+            "2024-01-31,00,000005,MN,105,D,50.00,H001,,,\n",
+            "2024-01-31,00,000005,MN,201,H,50.00,,,,\n",
+        )
+        .to_owned(),
+        &[
+            ("00", "000001"),
+            ("00", "000002"),
+            ("00", "000003"),
+            ("00", "000004"),
+            ("00", "000005"),
+        ],
+        concat!(
+            "code,name,type,balance_level,annex_type\n",
+            "101,Receivables,A,3,H\n",
+            "102,Payables,P,3,H\n",
+            "103,Expenses,G,3,H\n",
+            "104,Revenue,V,3,H\n",
+            "105,Cost center,G,2,H\n",
+            "201,Offset,P,1,\n",
+        ),
+    )
+}
+
+fn snapshot_account_codes(snapshot: &str) -> Vec<String> {
+    let mut reader = csv::Reader::from_reader(snapshot.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let account = headers
+        .iter()
+        .position(|header| header == "account")
+        .unwrap();
+    reader
+        .records()
+        .map(|row| row.unwrap().get(account).unwrap().to_owned())
+        .collect()
+}
+
 impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.directory);
@@ -188,6 +246,115 @@ fn document_balances_cut_off_on_dfeccom2_when_available() {
     assert!(balances.contains("PAST"), "{balances}");
     assert!(!balances.contains("FUTURE"), "{balances}");
     assert!(balances.contains(",50.00,0.00,"), "{balances}");
+}
+
+#[test]
+fn table_93_apet_selects_only_asset_and_liability_snapshot_rows() {
+    let fixture = apet_fixture();
+    let general_tables = fixture.directory.join("general-tables.csv");
+    fs::write(
+        &general_tables,
+        "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,93,APET,S\n",
+    )
+    .unwrap();
+    let output = fixture.run_rebuild_snapshots_with_general_tables(Some(&general_tables));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output_directory = fixture.directory.join("rebuild");
+    let accounts =
+        snapshot_account_codes(&fs::read_to_string(output_directory.join("balances.csv")).unwrap());
+    let documents = snapshot_account_codes(
+        &fs::read_to_string(output_directory.join("document-balances.csv")).unwrap(),
+    );
+    assert_eq!(accounts, ["101", "102"]);
+    assert_eq!(documents, ["101", "102"]);
+}
+
+#[test]
+fn table_93_apet_defaults_to_n_when_no_general_table_is_supplied() {
+    let fixture = apet_fixture();
+    let output = fixture.run_rebuild_snapshots();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let output_directory = fixture.directory.join("rebuild");
+    let accounts =
+        snapshot_account_codes(&fs::read_to_string(output_directory.join("balances.csv")).unwrap());
+    let documents = snapshot_account_codes(
+        &fs::read_to_string(output_directory.join("document-balances.csv")).unwrap(),
+    );
+    assert_eq!(accounts, ["101", "102", "103", "104", "105"]);
+    assert_eq!(documents, ["101", "102", "103", "104"]);
+}
+
+#[test]
+fn consolidation_accepts_general_tables_without_transfers() {
+    let fixture = apet_fixture();
+    let general_tables = fixture.directory.join("general-tables.csv");
+    fs::write(
+        &general_tables,
+        "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,93,APET,S\n",
+    )
+    .unwrap();
+    fs::write(&fixture.periods, "month,status\n").unwrap();
+
+    let preview = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "previo"])
+        .arg(&fixture.periods)
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .arg(&fixture.accounts)
+        .arg(&fixture.rates)
+        .arg("2024-01")
+        .arg("-")
+        .arg(&fixture.annexes)
+        .arg(&fixture.document_types)
+        .output()
+        .unwrap();
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    fs::write(&fixture.periods, preview.stdout).unwrap();
+
+    let output_directory = fixture.directory.join("consolidated");
+    let output = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "ejecutar", "previo"])
+        .arg(&fixture.periods)
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .arg(&fixture.accounts)
+        .arg(&fixture.rates)
+        .arg("2024-01")
+        .arg(&output_directory)
+        .arg("-")
+        .arg(&fixture.annexes)
+        .arg(&fixture.document_types)
+        .arg("--general-tables")
+        .arg(&general_tables)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        snapshot_account_codes(&fs::read_to_string(output_directory.join("balances.csv")).unwrap()),
+        ["101", "102"]
+    );
+    assert_eq!(
+        snapshot_account_codes(
+            &fs::read_to_string(output_directory.join("document-balances.csv")).unwrap()
+        ),
+        ["101", "102"]
+    );
 }
 
 #[test]
@@ -234,9 +401,9 @@ fn document_balances_emit_document_and_due_dates_with_due_date_fallback() {
 fn document_balances_emit_first_and_last_included_commit_dates() {
     let fixture = Fixture::with_journal(concat!(
         "date,dfeccom2,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
-        "2024-01-31,2024-01-15,00,000001,MN,101,D,40.00,,FA,SHARED,2024-01-31,2024-01-10 00:00:00.000,\n",
+        "2024-01-31,2024-01-15,00,000001,MN,101,D,40.00,H001,FA,SHARED,2024-01-31,2024-01-10 00:00:00.000,\n",
         "2024-01-31,2024-01-15,00,000001,MN,201,H,40.00,,,,,,\n",
-        "2024-01-31,2024-01-31,00,000002,MN,101,D,60.00,,FA,SHARED,2024-01-31,2024-01-11 00:00:00.000,2024-02-15\n",
+        "2024-01-31,2024-01-31,00,000002,MN,101,D,60.00,H001,FA,SHARED,2024-01-31,2024-01-11 00:00:00.000,2024-02-15\n",
         "2024-01-31,2024-01-31,00,000002,MN,201,H,60.00,,,,,,\n",
     ).to_owned());
     let balances = fixture.rebuild_document_balances();
@@ -298,13 +465,13 @@ fn document_balances_separate_prior_and_monthly_debit_credit_by_currency() {
     let fixture = Fixture::with_journal_and_vouchers(
         concat!(
             "date,dfeccom2,subjournal,voucher,mn_amount,us_amount,te_amount,account,side,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
-            "2024-01-31,2023-12-31,10,000001,100.00,10.00,1.00,101,D,,FA,SHARED,2023-12-31,2023-12-31,2024-01-31\n",
+            "2024-01-31,2023-12-31,10,000001,100.00,10.00,1.00,101,D,H001,FA,SHARED,2023-12-31,2023-12-31,2024-01-31\n",
             "2024-01-31,2023-12-31,10,000001,100.00,10.00,1.00,201,H,,,,,,\n",
-            "2024-01-31,2024-01-02,00,000002,20.00,2.00,0.20,101,H,,FA,SHARED,2023-12-31,2024-01-02,2024-01-31\n",
+            "2024-01-31,2024-01-02,00,000002,20.00,2.00,0.20,101,H,H001,FA,SHARED,2023-12-31,2024-01-02,2024-01-31\n",
             "2024-01-31,2024-01-02,00,000002,20.00,2.00,0.20,201,D,,,,,,\n",
-            "2024-01-31,2024-01-15,10,000003,30.00,3.00,0.30,101,D,,FA,SHARED,2023-12-31,2024-01-15,2024-01-31\n",
+            "2024-01-31,2024-01-15,10,000003,30.00,3.00,0.30,101,D,H001,FA,SHARED,2023-12-31,2024-01-15,2024-01-31\n",
             "2024-01-31,2024-01-15,10,000003,30.00,3.00,0.30,201,H,,,,,,\n",
-            "2024-01-31,2024-01-20,10,000004,5.00,0.50,0.05,101,H,,FA,SHARED,2023-12-31,2024-01-20,2024-01-31\n",
+            "2024-01-31,2024-01-20,10,000004,5.00,0.50,0.05,101,H,H001,FA,SHARED,2023-12-31,2024-01-20,2024-01-31\n",
             "2024-01-31,2024-01-20,10,000004,5.00,0.50,0.05,201,D,,,,,,\n",
         )
         .to_owned(),
@@ -345,10 +512,10 @@ fn document_balances_separate_prior_and_monthly_debit_credit_by_currency() {
 fn account_and_document_snapshots_preserve_terminal_currency_identity() {
     let fixture = Fixture::with_journal(concat!(
         "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date,_deleted\n",
-        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,101,D,,FA,INV-1,2024-01-31,false\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,101,D,H001,FA,INV-1,2024-01-31,false\n",
         "2024-01-31,00,000001,100.00,10.00,1.00,UZ,201,H,,,,,false\n",
-        "2024-01-31,00,000001,20.00,2.00,0.20,,101,D,,FA,REMOVED,2024-01-31,true\n",
-        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,101,D,,FA,INV-2,2024-01-31,false\n",
+        "2024-01-31,00,000001,20.00,2.00,0.20,,101,D,H001,FA,REMOVED,2024-01-31,true\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,101,D,H001,FA,INV-2,2024-01-31,false\n",
         "2024-01-31,00,000002,50.00,5.00,0.50,UZ,201,H,,,,,false\n",
     )
     .to_owned());
@@ -374,9 +541,9 @@ fn account_and_document_snapshots_preserve_terminal_currency_identity() {
 fn terminal_amount_requires_a_currency_when_nonzero() {
     let fixture = Fixture::with_journal(concat!(
         "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
-        "2024-01-31,00,000001,100.00,10.00,1.00,,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,,101,D,H001,FA,INV-1,2024-01-31\n",
         "2024-01-31,00,000001,100.00,10.00,1.00,,201,H,,,,\n",
-        "2024-01-31,00,000002,50.00,5.00,0.50,,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,,101,D,H001,FA,INV-2,2024-01-31\n",
         "2024-01-31,00,000002,50.00,5.00,0.50,,201,H,,,,\n",
     )
     .to_owned());
@@ -395,9 +562,9 @@ fn terminal_amount_requires_a_currency_when_nonzero() {
 fn terminal_currency_requires_a_terminal_amount_column() {
     let fixture = Fixture::with_journal(concat!(
         "date,subjournal,voucher,mn_amount,us_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
-        "2024-01-31,00,000001,100.00,10.00,UZ,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,UZ,101,D,H001,FA,INV-1,2024-01-31\n",
         "2024-01-31,00,000001,100.00,10.00,UZ,201,H,,,,\n",
-        "2024-01-31,00,000002,50.00,5.00,UZ,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,UZ,101,D,H001,FA,INV-2,2024-01-31\n",
         "2024-01-31,00,000002,50.00,5.00,UZ,201,H,,,,\n",
     )
     .to_owned());
@@ -414,9 +581,9 @@ fn terminal_currency_requires_a_terminal_amount_column() {
 fn terminal_amount_rejects_conflicting_currency_codes() {
     let fixture = Fixture::with_journal(concat!(
         "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
-        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,101,D,H001,FA,INV-1,2024-01-31\n",
         "2024-01-31,00,000001,100.00,10.00,1.00,EUR,201,H,,,,\n",
-        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,101,D,H001,FA,INV-2,2024-01-31\n",
         "2024-01-31,00,000002,50.00,5.00,0.50,UZ,201,H,,,,\n",
     )
     .to_owned());
@@ -430,9 +597,9 @@ fn terminal_amount_rejects_conflicting_currency_codes() {
 fn terminal_amount_rejects_mn_and_us_as_terminal_currency() {
     let fixture = Fixture::with_journal(concat!(
         "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
-        "2024-01-31,00,000001,100.00,10.00,1.00,MN,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,MN,101,D,H001,FA,INV-1,2024-01-31\n",
         "2024-01-31,00,000001,100.00,10.00,1.00,MN,201,H,,,,\n",
-        "2024-01-31,00,000002,50.00,5.00,0.50,MN,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,MN,101,D,H001,FA,INV-2,2024-01-31\n",
         "2024-01-31,00,000002,50.00,5.00,0.50,MN,201,H,,,,\n",
     )
     .to_owned());

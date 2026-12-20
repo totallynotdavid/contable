@@ -216,7 +216,9 @@ CTANAR `AAVNIVEL`. A nonblank journal `dfeccom2` controls the account snapshot's
 cutoff and period buckets, matching the recovered `CreaCTDOCU` handler; absent
 or blank values fall back to voucher `date`. Opening balance generation uses
 the same effective journal date before it compares journal groups with these
-snapshots.
+snapshots. Both writers apply the recovered CTDOCU chart selection and receive
+Table 93 `APET` from the consolidation and rebuild commands. The filter and
+command details are in the [snapshot workflow](workflows.md#rebuild-monthly-balance-snapshots).
 The consolidation bundle also contains `document-balances.csv` for level-3
 accounts, keyed by account, annex, document type, and document number. Its
 current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`. A nonblank

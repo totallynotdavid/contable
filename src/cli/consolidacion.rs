@@ -1,7 +1,7 @@
 use crate::contabilidad;
 use std::{error::Error, ffi::OsString, io, path::Path};
 
-pub(super) const USAGE: &str = "contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]";
+pub(super) const USAGE: &str = "contable consolidacion ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv] [--general-tables GENERAL_TABLES.csv]";
 
 pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> {
     if args.get(1).is_none_or(|value| value != "consolidacion") {
@@ -11,7 +11,8 @@ pub(super) fn ejecutar(args: &[OsString]) -> Option<Result<(), Box<dyn Error>>> 
     match args.get(2).and_then(|value| value.to_str()) {
         Some("ejecutar")
             if (11..=14).contains(&args.len())
-                || (args.len() == 16 && args[14] == "--transfers")
+                || (args.len() == 16
+                    && (args[14] == "--transfers" || args[14] == "--general-tables"))
                 || (args.len() == 18
                     && args[14] == "--transfers"
                     && args[16] == "--general-tables") =>
@@ -76,55 +77,31 @@ fn ejecutar_lote(args: &[OsString]) -> Result<(), Box<dyn Error>> {
     let centers = super::optional_path(args, 11);
     let annexes = super::optional_path(args, 12);
     let document_types = super::optional_path(args, 13);
-    if args.len() == 18 {
-        let distribution_enabled =
-            contabilidad::parametros_generales::habilitado(Path::new(&args[17]), "PUDISCOS")?;
-        contabilidad::consolidacion::ejecutar_con_transferencias_distribucion(
-            periods,
-            states,
-            journal,
-            accounts,
-            rates,
-            month,
-            kind,
-            output,
-            centers,
-            annexes,
-            document_types,
-            Some(Path::new(&args[15])),
-            distribution_enabled,
-            io::stdout().lock(),
-        )
-    } else if args.len() == 16 {
-        contabilidad::consolidacion::ejecutar_con_transferencias(
-            periods,
-            states,
-            journal,
-            accounts,
-            rates,
-            month,
-            kind,
-            output,
-            centers,
-            annexes,
-            document_types,
-            Some(Path::new(&args[15])),
-            io::stdout().lock(),
-        )
-    } else {
-        contabilidad::consolidacion::ejecutar(
-            periods,
-            states,
-            journal,
-            accounts,
-            rates,
-            month,
-            kind,
-            output,
-            centers,
-            annexes,
-            document_types,
-            io::stdout().lock(),
-        )
-    }
+    let (transfers, general_tables) = match args.len() {
+        16 if args[14] == "--transfers" => (Some(Path::new(&args[15])), None),
+        16 if args[14] == "--general-tables" => (None, Some(Path::new(&args[15]))),
+        18 => (Some(Path::new(&args[15])), Some(Path::new(&args[17]))),
+        _ => (None, None),
+    };
+    let distribution_enabled = match (transfers, general_tables) {
+        (Some(_), Some(path)) => contabilidad::parametros_generales::habilitado(path, "PUDISCOS")?,
+        _ => false,
+    };
+    contabilidad::consolidacion::ejecutar_con_tablas_generales(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        kind,
+        output,
+        centers,
+        annexes,
+        document_types,
+        transfers,
+        distribution_enabled,
+        general_tables,
+        io::stdout().lock(),
+    )
 }

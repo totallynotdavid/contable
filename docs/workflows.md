@@ -9333,6 +9333,9 @@ contable consolidacion ejecutar definitivo periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 run-2024-03-transfers centers.csv \
   annexes.csv document-types.csv --transfers transfers.csv \
   --general-tables CTG-updated.csv > consolidation-transfers.csv
+contable consolidacion ejecutar previo periods.csv states.csv journal.csv \
+  accounts.csv rates.csv 2024-03 run-2024-03-apet - annexes.csv \
+  document-types.csv --general-tables CTG-updated.csv > consolidation-apet.csv
 ```
 
 Append `centers.csv` when the journal contains cost-center codes, then the
@@ -9373,7 +9376,12 @@ This matches the recovered SQL accumulator's `AAMNSALI`/`AAUSSALI` opening
 fields and prior-balance treatment. It accepts journals with
 `currency,amount` rows or bimonetary
 `mn_amount,us_amount` rows. The account chart supplies each row's annex type
-and balance level. The `balance_level` column maps to CTANAR `AAVNIVEL`.
+and balance level. The `balance_level` column maps to CTANAR `AAVNIVEL`. The
+snapshot includes only chart levels 2 and 3 with a nonempty `annex_type`. When
+Table 93 `APET` is `S`, it includes only account types `A` and `P`. The setting
+defaults to `N` when the file or active setting is absent. Pass
+`--general-tables CTG.csv` to `consolidacion ejecutar` or
+`ctmovi25 reconstruir-saldos` to supply the setting.
 Contable validates consolidated voucher history through the selected month
 before writing the snapshot. Accounts and annexes with no journal details are
 omitted. Opening balances must be present in the journal. Other CTANAR
@@ -9399,8 +9407,8 @@ Without `te_amount`, the account snapshot keeps its existing two-currency
 columns. The standard voucher CSV template does not create `te_amount`;
 mapping `DTEIMPOR` through that import path remains open.
 
-`document-balances.csv` groups finalized journal details for accounts with
-balance level 3 by `account`, `annex`, `document_type`, and `document_number`.
+`document-balances.csv` groups finalized journal details for selected level-3
+accounts by `account`, `annex`, `document_type`, and `document_number`.
 It stores cumulative MN and US debit-minus-credit balances through the selected
 month, including active `00` subjournal rows. A nonblank `dfeccom2` controls the
 cutoff and maps to recovered `DFECCOM2`; absent or blank values use `date` as a
@@ -12159,6 +12167,10 @@ changing its inputs:
 contable ctmovi25 reconstruir-saldos \
   periods.csv states.csv journal.csv accounts.csv rates.csv 2025-12 \
   rebuilt-balances - annexes.csv document-types.csv > rebuild.csv
+contable ctmovi25 reconstruir-saldos \
+  periods.csv states.csv journal.csv accounts.csv rates.csv 2025-12 \
+  rebuilt-balances - annexes.csv document-types.csv \
+  --general-tables CTG.csv > rebuild-apet.csv
 ```
 
 The cutoff month must have a recorded consolidation. The command verifies
