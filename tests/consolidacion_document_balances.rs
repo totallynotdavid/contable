@@ -13,6 +13,8 @@ struct Fixture {
     accounts: PathBuf,
     rates: PathBuf,
     document_types: PathBuf,
+    annexes: PathBuf,
+    areas: PathBuf,
 }
 
 impl Fixture {
@@ -46,6 +48,22 @@ impl Fixture {
     }
 
     fn with_journal_and_vouchers(journal: String, vouchers: &[(&str, &str)]) -> Self {
+        Self::with_journal_and_vouchers_and_accounts(
+            journal,
+            vouchers,
+            concat!(
+                "code,name,type,balance_level,annex_type\n",
+                "101,Receivables,A,3,\n",
+                "201,Offset,P,,\n",
+            ),
+        )
+    }
+
+    fn with_journal_and_vouchers_and_accounts(
+        journal: String,
+        vouchers: &[(&str, &str)],
+        accounts: &str,
+    ) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "contable-document-balances-{}-{}",
             std::process::id(),
@@ -62,6 +80,8 @@ impl Fixture {
             accounts: directory.join("accounts.csv"),
             rates: directory.join("rates.csv"),
             document_types: directory.join("document-types.csv"),
+            annexes: directory.join("annexes.csv"),
+            areas: directory.join("areas.csv"),
             directory,
         };
         fs::write(&fixture.periods, "month,status\n").unwrap();
@@ -71,15 +91,7 @@ impl Fixture {
         }
         fs::write(&fixture.states, states).unwrap();
         fs::write(&fixture.journal, journal).unwrap();
-        fs::write(
-            &fixture.accounts,
-            concat!(
-                "code,name,type,balance_level,annex_type\n",
-                "101,Receivables,A,3,\n",
-                "201,Offset,P,,\n",
-            ),
-        )
-        .unwrap();
+        fs::write(&fixture.accounts, accounts).unwrap();
         fs::write(
             &fixture.rates,
             "date,currency,buy,sell\n2024-01-01,US,3.70,3.80\n",
@@ -90,6 +102,12 @@ impl Fixture {
             "table,code,name,side\n06,FA,Invoice,\n",
         )
         .unwrap();
+        fs::write(
+            &fixture.annexes,
+            "type,code,name,reference,ruc,currency,status\nH,H001,Worker,,20123456789,MN,V\n",
+        )
+        .unwrap();
+        fs::write(&fixture.areas, "code,name\n001,Office\n002,Warehouse\n").unwrap();
         for (subjournal, voucher) in vouchers {
             fixture.finalize(subjournal, voucher);
         }
@@ -108,7 +126,8 @@ impl Fixture {
             .arg(&self.rates)
             .arg("2024-01")
             .arg(&output_directory)
-            .args(["-", "-"])
+            .arg("-")
+            .arg(&self.annexes)
             .arg(&self.document_types)
             .output()
             .unwrap();
@@ -127,8 +146,12 @@ impl Fixture {
             .arg(&self.states)
             .arg(&self.journal)
             .arg(&self.accounts)
-            .args([subjournal, voucher, "-", "-"])
+            .arg(subjournal)
+            .arg(voucher)
+            .arg("-")
+            .arg(&self.annexes)
             .arg(self.document_types.to_str().unwrap())
+            .arg(&self.areas)
             .output()
             .unwrap();
         assert!(
@@ -218,6 +241,44 @@ fn document_balances_emit_first_and_last_included_commit_dates() {
     assert_eq!(row.get(field("last_commit_date")), Some("2024-01-31"));
     assert_eq!(row.get(field("due_date")), Some("2024-01-10"));
     assert_eq!(row.get(field("mn_balance")), Some("100.00"));
+}
+
+#[test]
+fn document_balances_emit_recovered_metadata_from_first_document_row() {
+    let fixture = Fixture::with_journal_and_vouchers_and_accounts(
+        concat!(
+            "date,dfeccom2,subjournal,voucher,currency,mn_amount,us_amount,account,side,annex,document_type,document_number,area,memo,legacy_dcodmon,legacy_dfecdoc2,legacy_dfecven2,document_date\n",
+            "2024-01-31,2024-01-15,10,000001,MN,100.00,10.00,101,D,H001,FA,SHARED,001,First glosa,MN,2024-01-10,2024-02-10,2024-01-10\n",
+            "2024-01-31,2024-01-15,10,000001,MN,100.00,10.00,201,H,,,,,,,,,\n",
+            "2024-01-31,2024-01-31,10,000002,MN,30.00,3.00,101,D,H001,FA,SHARED,002,Later glosa,US,2024-01-11,2024-02-11,2024-01-11\n",
+            "2024-01-31,2024-01-31,10,000002,MN,30.00,3.00,201,H,,,,,,,,,\n",
+        )
+        .to_owned(),
+        &[("10", "000001"), ("10", "000002")],
+        concat!(
+            "code,name,type,balance_level,annex_type,requires_area\n",
+            "101,Receivables,A,3,H,S\n",
+            "201,Offset,P,,,\n",
+        ),
+    );
+    let balances = fixture.rebuild_document_balances();
+    let mut reader = csv::Reader::from_reader(balances.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let row = reader
+        .records()
+        .map(Result::unwrap)
+        .find(|row| row.get(field("document_number")) == Some("SHARED"))
+        .unwrap();
+
+    assert_eq!(row.get(field("first_glosa")), Some("First glosa"));
+    assert_eq!(row.get(field("first_detail_currency")), Some("MN"));
+    assert_eq!(row.get(field("first_area")), Some("001"));
+    assert_eq!(row.get(field("account_annex_type")), Some("H"));
+    assert_eq!(row.get(field("first_subjournal")), Some("10"));
+    assert_eq!(row.get(field("first_voucher")), Some("000001"));
+    assert_eq!(row.get(field("first_us_amount")), Some("10.00"));
+    assert_eq!(row.get(field("first_mn_amount")), Some("100.00"));
 }
 
 #[test]
