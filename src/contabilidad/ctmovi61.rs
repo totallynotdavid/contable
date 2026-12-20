@@ -5,18 +5,19 @@ use super::{
     },
     plan_de_cuentas, tablas_generales,
 };
-use crate::contabilidad::importes::cents;
+use crate::contabilidad::importes::{cents, money};
 use csv::{ReaderBuilder, StringRecord, Trim, Writer};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
     fs,
     io::Write,
+    ops::Deref,
     path::Path,
 };
 use time::{Date, format_description::parse_borrowed};
 
-const HEADERS: [&str; 35] = [
+const EXTENDED_HEADERS: [&str; 35] = [
     "SubDiario",
     "Comprobante",
     "Fecha de comprobante",
@@ -54,11 +55,50 @@ const HEADERS: [&str; 35] = [
     "Anexo Cuenta de costo o gasto",
 ];
 
+const RECOVERED_HEADERS: [&str; 36] = [
+    "SubDiario",
+    "Comprobante",
+    "Fecha de comprobante",
+    "Fecha de documento",
+    "Fecha de vencimiento o fecha de pago",
+    "Tipo de Documento",
+    "Número de Documento",
+    "Tipo de documento de identidad",
+    "Número de documento de identidad",
+    "Apellidos y Nombres, denominación o razón social del proveedor",
+    "Moneda",
+    "Base imponible",
+    "IGV",
+    "ICBPER",
+    "Valor de las adquisiciones no gravadas",
+    "ISC",
+    "Otros tributos y cargos",
+    "Importe total",
+    "Número de constancia de depósito de detracción",
+    "Fecha de emisión de constancia de depósito de detracción",
+    "Importe detracción",
+    "Código detracción",
+    "Tipo de Conversión",
+    "Tipo de cambio",
+    "Referencia del comprobante de pago que se modifica Fecha",
+    "Referencia del comprobante de pago que se modifica Tipo",
+    "Referencia del comprobante de pago que se modifica Serie",
+    "Referencia del comprobante de pago que se modifica Numero",
+    "Número de cuenta contable por pagar",
+    "Número de cuenta contable de costo o gasto",
+    "Centro de costo",
+    "Número de cuenta contable Inafecta",
+    "Centro de costo Inafecta",
+    "Anexo de referencia",
+    "Tasa IGV",
+    "Sin Derecho a Crédito Fiscal",
+];
+
 const MAX_VOUCHERS: usize = 20_000;
 
 pub fn plantilla(out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut writer = Writer::from_writer(out);
-    writer.write_record(HEADERS)?;
+    writer.write_record(RECOVERED_HEADERS)?;
     writer.flush()?;
     Ok(())
 }
@@ -170,6 +210,23 @@ struct PreparedPurchases {
     added_general_tables: Vec<(&'static str, &'static str)>,
 }
 
+struct PurchaseRow {
+    fields: StringRecord,
+    inaffected_account: String,
+    inaffected_center: String,
+    no_credit_value: String,
+    no_credit_fiscal: bool,
+    recovered_layout: bool,
+}
+
+impl Deref for PurchaseRow {
+    type Target = StringRecord;
+
+    fn deref(&self) -> &Self::Target {
+        &self.fields
+    }
+}
+
 struct PurchaseGeneralTables {
     csv: Vec<u8>,
     added: Vec<(&'static str, &'static str)>,
@@ -232,18 +289,15 @@ fn preparar_entrada(
     })
 }
 
-fn read_purchases(path: &Path) -> Result<Vec<StringRecord>, Box<dyn Error>> {
+fn read_purchases(path: &Path) -> Result<Vec<PurchaseRow>, Box<dyn Error>> {
     let mut reader = ReaderBuilder::new()
         .trim(Trim::All)
         .flexible(false)
         .from_path(path)?;
     let headers = reader.headers()?.clone();
-    if headers.len() != HEADERS.len()
-        || headers
-            .iter()
-            .zip(HEADERS)
-            .any(|(actual, expected)| actual != expected)
-    {
+    let recovered_layout = headers.iter().eq(RECOVERED_HEADERS);
+    let extended_layout = headers.iter().eq(EXTENDED_HEADERS);
+    if !recovered_layout && !extended_layout {
         return Err("CTMOVI61 CSV header must match `contable ctmovi61 plantilla`".into());
     }
     let rows = reader
@@ -256,14 +310,98 @@ fn read_purchases(path: &Path) -> Result<Vec<StringRecord>, Box<dyn Error>> {
     if rows.len() > MAX_VOUCHERS {
         return Err("CTMOVI61 accepts at most 20000 purchase vouchers per block".into());
     }
-    Ok(rows)
+    rows.iter()
+        .map(|row| {
+            if recovered_layout {
+                normalize_recovered_row(row)
+            } else {
+                Ok(PurchaseRow {
+                    fields: row.clone(),
+                    inaffected_account: String::new(),
+                    inaffected_center: String::new(),
+                    no_credit_value: String::new(),
+                    no_credit_fiscal: false,
+                    recovered_layout: false,
+                })
+            }
+        })
+        .collect()
 }
 
-fn validate_purchases(rows: &[StringRecord]) -> Vec<Vec<String>> {
+fn normalize_recovered_row(row: &StringRecord) -> Result<PurchaseRow, Box<dyn Error>> {
+    const CURRENT_TO_RECOVERED: [Option<usize>; 35] = [
+        Some(0),
+        Some(1),
+        Some(2),
+        Some(3),
+        Some(4),
+        Some(5),
+        Some(6),
+        Some(7),
+        Some(8),
+        Some(9),
+        Some(10),
+        Some(11),
+        Some(12),
+        Some(13),
+        Some(14),
+        Some(15),
+        None,
+        Some(16),
+        Some(17),
+        Some(18),
+        Some(19),
+        Some(20),
+        Some(21),
+        Some(22),
+        Some(23),
+        Some(24),
+        Some(25),
+        Some(26),
+        Some(27),
+        Some(28),
+        Some(29),
+        Some(30),
+        Some(33),
+        Some(34),
+        None,
+    ];
+    let mut fields = StringRecord::new();
+    for source_index in CURRENT_TO_RECOVERED {
+        fields.push_field(
+            source_index
+                .map(|index| row.get(index).unwrap_or_default())
+                .unwrap_or_default(),
+        );
+    }
+    let no_credit_value = row.get(35).unwrap_or_default().trim().to_owned();
+    Ok(PurchaseRow {
+        fields,
+        inaffected_account: row.get(31).unwrap_or_default().trim().to_owned(),
+        inaffected_center: row.get(32).unwrap_or_default().trim().to_owned(),
+        no_credit_fiscal: no_credit_value.eq_ignore_ascii_case("S"),
+        no_credit_value,
+        recovered_layout: true,
+    })
+}
+
+fn validate_purchases(rows: &[PurchaseRow]) -> Vec<Vec<String>> {
     let mut seen = HashSet::new();
     rows.iter()
         .map(|row| {
             let mut errors = validate_row(row);
+            if row.recovered_layout && amount(row, 14).is_ok_and(|amount| amount > 0) {
+                if row.inaffected_account.len() > 12 {
+                    errors.push("inaffected account must be at most 12 characters".to_owned());
+                }
+                if row.inaffected_center.len() > 6 {
+                    errors.push("inaffected cost center must be at most 6 characters".to_owned());
+                }
+                if !row.no_credit_value.is_empty() && !row.no_credit_value.eq_ignore_ascii_case("S")
+                {
+                    errors.push("Sin Derecho a Crédito Fiscal must be blank or S".to_owned());
+                }
+            }
             let key = (cell(row, 0).to_owned(), cell(row, 1).to_owned());
             if !key.0.is_empty() && !key.1.is_empty() && !seen.insert(key) {
                 errors.push("duplicate subjournal and voucher".to_owned());
@@ -709,22 +847,31 @@ impl PurchaseConfig {
 
     fn validate_purchase(
         &self,
-        row: &StringRecord,
+        purchase: &PurchaseRow,
         source_row: usize,
         tables: &TableCatalog,
         accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     ) -> Result<(), Box<dyn Error>> {
+        let row = &purchase.fields;
         let subjournal = cell(row, 0);
         if !tables.contains("02", subjournal) {
             return Err(
                 format!("row {source_row}: unknown Table 02 subjournal {subjournal}").into(),
             );
         }
-        if !tables.entries("53").any(|entry| {
-            entry.code.starts_with("SUB") && field_chars(&entry.description, 0, 4) == subjournal
-        }) {
+        let subjournal_mapping = tables
+            .entries("53")
+            .find(|entry| {
+                entry.code.starts_with("SUB") && field_chars(&entry.description, 0, 4) == subjournal
+            })
+            .ok_or_else(|| {
+                format!(
+                    "row {source_row}: subjournal {subjournal} has no Table 53 purchase mapping"
+                )
+            })?;
+        if purchase.no_credit_fiscal && field_chars(&subjournal_mapping.description, 59, 1) != "4" {
             return Err(format!(
-                "row {source_row}: subjournal {subjournal} has no Table 53 purchase mapping"
+                "row {source_row}: Sin Derecho a Crédito Fiscal requires Table 53 subjournal character 60 to be 4"
             )
             .into());
         }
@@ -800,7 +947,14 @@ impl PurchaseConfig {
         require_posting_account(accounts, payable, source_row, "payable")?;
 
         let base = amount(row, 11)?;
-        if base > 0 {
+        let igv = amount(row, 12)?;
+        let expense_amount = if purchase.no_credit_fiscal {
+            base.checked_add(igv)
+                .ok_or_else(|| format!("row {source_row}: purchase amounts overflow"))?
+        } else {
+            base
+        };
+        if expense_amount > 0 {
             let expense = if cell(row, 30).is_empty() {
                 self.cost_account.as_deref().unwrap_or_default()
             } else {
@@ -826,15 +980,27 @@ impl PurchaseConfig {
             )
             .into());
         }
+        if amount(row, 14)? > 0
+            && !purchase.inaffected_center.is_empty()
+            && !tables.contains("05", &purchase.inaffected_center)
+        {
+            return Err(format!(
+                "row {source_row}: unknown Table 05 inaffected cost center {}",
+                purchase.inaffected_center
+            )
+            .into());
+        }
 
         for (index, account, role) in [
             (12, self.igv_account.as_deref(), "IGV"),
             (13, self.icbper_account.as_deref(), "ICBPER"),
-            (14, self.unaffected_account.as_deref(), "inaffected"),
             (15, self.isc_account.as_deref(), "ISC"),
             (16, self.retention_account.as_deref(), "retention"),
             (17, self.other_tax_account.as_deref(), "other tax"),
         ] {
+            if index == 12 && purchase.no_credit_fiscal {
+                continue;
+            }
             if amount(row, index)? > 0 {
                 let account = account
                     .filter(|account| !account.is_empty())
@@ -843,6 +1009,26 @@ impl PurchaseConfig {
                     })?;
                 require_posting_account(accounts, account, source_row, role)?;
             }
+        }
+        if amount(row, 14)? > 0 {
+            let unaffected = if purchase.recovered_layout {
+                if purchase.inaffected_account.is_empty() {
+                    return Err(format!(
+                        "row {source_row}: Valor de las adquisiciones no gravadas requires Número de cuenta contable Inafecta"
+                    )
+                    .into());
+                }
+                purchase.inaffected_account.as_str()
+            } else {
+                self.unaffected_account.as_deref().unwrap_or_default()
+            };
+            if unaffected.is_empty() {
+                return Err(format!(
+                    "row {source_row}: Table 53 has no account configured for inaffected purchases"
+                )
+                .into());
+            }
+            require_posting_account(accounts, unaffected, source_row, "inaffected")?;
         }
         if amount(row, 21)? > 0 {
             let account = self.detraction_account.as_deref().unwrap_or_default();
@@ -983,7 +1169,7 @@ fn side_opposite(side: &str) -> &'static str {
 
 fn write_voucher_rows(
     writer: &mut Writer<Vec<u8>>,
-    purchase: &StringRecord,
+    purchase: &PurchaseRow,
     source_row: usize,
     config: &PurchaseConfig,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
@@ -1028,6 +1214,11 @@ fn write_voucher_rows(
     let vendor_annex = cell(purchase, 8);
     let reference_annex = cell(purchase, 32);
     let center = cell(purchase, 31);
+    let inaffected_center = if purchase.inaffected_center.is_empty() {
+        center
+    } else {
+        &purchase.inaffected_center
+    };
     let name = truncate_chars(cell(purchase, 9), 40);
     let context = VoucherContext {
         subjournal: cell(purchase, 0),
@@ -1045,6 +1236,7 @@ fn write_voucher_rows(
         vendor_annex,
         reference_annex,
         center,
+        inaffected_center,
         payable_annex_type,
         payable_ref_type,
         detraction_code: cell(purchase, 22),
@@ -1063,7 +1255,7 @@ fn write_voucher_rows(
     };
 
     let mut lines = Vec::new();
-    if amount(purchase, 12)? > 0 {
+    if amount(purchase, 12)? > 0 && !purchase.no_credit_fiscal {
         lines.push(posting_line(
             config.igv_account.as_deref().unwrap_or_default(),
             contra_side,
@@ -1091,13 +1283,46 @@ fn write_voucher_rows(
             LineKind::Payable,
         ));
     }
+    let base_amount = amount(purchase, 11)?;
+    let igv_amount = amount(purchase, 12)?;
+    let expense_total = if purchase.no_credit_fiscal {
+        base_amount
+            .checked_add(igv_amount)
+            .ok_or_else(|| format!("row {source_row}: purchase amounts overflow"))?
+    } else {
+        base_amount
+    };
+    let calculated_expense_amount = purchase.no_credit_fiscal.then(|| money(expense_total));
+    let expense_amount = calculated_expense_amount
+        .as_deref()
+        .unwrap_or_else(|| cell(purchase, 11));
+    if expense_total > 0 {
+        let expense_account = if cell(purchase, 30).is_empty() {
+            config.cost_account.as_deref().unwrap_or_default()
+        } else {
+            cell(purchase, 30)
+        };
+        lines.push(posting_line(
+            expense_account,
+            contra_side,
+            expense_amount,
+            LineKind::Cost,
+        ));
+    }
+    if amount(purchase, 14)? > 0 {
+        let inaffected_account = if purchase.recovered_layout {
+            purchase.inaffected_account.as_str()
+        } else {
+            config.unaffected_account.as_deref().unwrap_or_default()
+        };
+        lines.push(posting_line(
+            inaffected_account,
+            contra_side,
+            cell(purchase, 14),
+            LineKind::Unaffected,
+        ));
+    }
     for (index, account, role) in [
-        (11, cell(purchase, 30), "cost"),
-        (
-            14,
-            config.unaffected_account.as_deref().unwrap_or_default(),
-            "inaffected",
-        ),
         (15, config.isc_account.as_deref().unwrap_or_default(), "ISC"),
         (
             13,
@@ -1118,14 +1343,7 @@ fn write_voucher_rows(
         if amount(purchase, index)? == 0 {
             continue;
         }
-        let account = if role == "cost" && account.is_empty() {
-            config.cost_account.as_deref().unwrap_or_default()
-        } else {
-            account
-        };
-        let kind = if role == "cost" {
-            LineKind::Cost
-        } else if role == "retention" {
+        let kind = if role == "retention" {
             LineKind::Retention
         } else {
             LineKind::Related
@@ -1169,6 +1387,7 @@ struct VoucherContext<'a> {
     vendor_annex: &'a str,
     reference_annex: &'a str,
     center: &'a str,
+    inaffected_center: &'a str,
     payable_annex_type: &'a str,
     payable_ref_type: &'a str,
     detraction_code: &'a str,
@@ -1190,6 +1409,7 @@ struct PostingLine<'a> {
 enum LineKind {
     Payable,
     Cost,
+    Unaffected,
     Igv,
     Related,
     Retention,
@@ -1239,6 +1459,15 @@ fn write_detail_line(
                 return Err(format!("row {source_row}: {} account {} uses annex type {}, which the purchase row cannot supply", line_role(line.kind), line.account, settings.annex_type).into());
             }
         }
+        LineKind::Unaffected => {
+            if settings.annex_type.is_empty() {
+                ""
+            } else if settings.annex_type == context.payable_annex_type {
+                context.vendor_annex
+            } else {
+                return Err(format!("inaffected account {} uses annex type {}, which the purchase row cannot supply", line.account, settings.annex_type).into());
+            }
+        }
     };
     let reference_annex = if settings.reference_annex_type.is_empty() {
         ""
@@ -1247,15 +1476,20 @@ fn write_detail_line(
     } else {
         return Err(format!("row {source_row}: account {} uses reference-annex type {}, which the purchase row cannot supply", line.account, settings.reference_annex_type).into());
     };
+    let source_center = if line.kind == LineKind::Unaffected {
+        context.inaffected_center
+    } else {
+        context.center
+    };
     let cost_center = if settings.requires_cost_center {
-        if context.center.is_empty() {
+        if source_center.is_empty() {
             return Err(format!(
                 "row {source_row}: account {} requires a cost center",
                 line.account
             )
             .into());
         }
-        context.center
+        source_center
     } else {
         ""
     };
@@ -1365,6 +1599,7 @@ fn line_role(kind: LineKind) -> &'static str {
     match kind {
         LineKind::Payable => "payable",
         LineKind::Cost => "cost",
+        LineKind::Unaffected => "inaffected",
         LineKind::Igv => "IGV",
         LineKind::Related => "tax",
         LineKind::Retention => "retention",
