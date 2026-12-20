@@ -9383,11 +9383,16 @@ If the journal also has an optional `te_amount` column, the account snapshot
 adds `te_opening_balance`, `te_prior_balance`, and `te_balance`, accumulated
 with the same side and month rules. The recovered SQL routine reads this third
 amount from `DTEIMPOR` and writes the corresponding CTANAR fields. The
-`PUTERM` currency code is not carried by this input, so these amounts remain
-labelled `TE`; exact currency selection and report presentation parity remain
-unverified. Without `te_amount`, the account snapshot keeps its existing
-two-currency columns. The standard voucher CSV template does not create
-`te_amount`; mapping `DTEIMPOR` through that import path remains open.
+normalized journal may include `te_currency` to carry the configured `PUTERM`
+code. When that column is present, every active nonzero `te_amount` needs a
+code, all nonblank codes must match, and the code must differ from `MN` and
+`US`. Deleted rows do not supply or conflict with the code. The snapshot writes
+`te_currency` beside the TE balances and leaves it blank when the journal does
+not carry the code. The code is not checked against Table 03, and the CTMOVI40
+importer does not populate this setting.
+Without `te_amount`, the account snapshot keeps its existing two-currency
+columns. The standard voucher CSV template does not create `te_amount`;
+mapping `DTEIMPOR` through that import path remains open.
 
 `document-balances.csv` groups finalized journal details for accounts with
 balance level 3 by `account`, `annex`, `document_type`, and `document_number`.
@@ -9414,8 +9419,8 @@ CTANAC stores only the resulting balance and current-period movements. When
 fields for TE, corresponding to `A1TEDEBE`/`A1TEHABER`, plus `te_balance` for
 `A1TESALDO`. The recovered SQL result order, calculation timing, and populated
 legacy comparison remain unverified, so every row is marked partial. The
-report does not carry the configured currency code, and the SQL handler's
-remaining TE selection and layout behavior are unverified.
+snapshot carries `te_currency` when the normalized journal supplies it. The
+SQL handler's remaining TE selection and layout behavior are unverified.
 When `te_amount` exists, the output also includes `legacy_te_initial_amount`
 as `0.00`. Recovered `fCTANACTE` defines `A1TEIMPO1` with a zero default, and
 `CreaCTDOCUTE` omits it from its insert; this field does not copy `DTEIMPOR`

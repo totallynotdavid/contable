@@ -252,11 +252,15 @@ When the normalized journal contains `te_amount`, both snapshots also retain
 the recovered third-amount balance from `DTEIMPOR`. `balances.csv` adds
 `te_opening_balance`, `te_prior_balance`, and `te_balance`, corresponding to
 CTANAR `AATESALI`, `AATESALAN`, and `AATESALDO`; `document-balances.csv` adds
-`te_prior_balance`, `te_debit`, `te_credit`, and `te_balance`. The movement
-fields correspond to CTANAC `A1TEDEBE`/`A1TEHABER`; `te_balance` corresponds to
-`A1TESALDO`. The configured `PUTERM` currency code is not carried by the
-journal input, so the value remains labelled `TE` and its legacy presentation
-parity is partial.
+`te_prior_balance`, `te_debit`, `te_credit`, and `te_balance`. Both snapshots
+also emit `te_currency`. A normalized journal may carry the configured
+`PUTERM` code in that column. When the column is present, active nonzero TE
+amounts need a code, all nonblank codes must match, and the code must differ
+from `MN` and `US`. Deleted rows do not supply or conflict with the code. The
+code is not checked against Table 03. The snapshots leave the output code blank
+when the journal has no identity. The movement fields
+correspond to CTANAC `A1TEDEBE`/`A1TEHABER`; `te_balance` corresponds to
+`A1TESALDO`. The CTMOVI40 importer does not populate `PUTERM`.
 Finalized-voucher balance checks use the shared journal amount reader to total
 each currency from either `currency,amount` or `mn_amount,us_amount` columns.
 The same rule applies to period discovery, opening and closing balances,
