@@ -1,5 +1,5 @@
 use crate::{
-    contabilidad::{centros_costo, comprobantes, plan_de_cuentas},
+    contabilidad::{centros_costo, comprobantes, importes::money, plan_de_cuentas},
     vouchers::column,
 };
 use std::{
@@ -408,6 +408,7 @@ pub(crate) fn posting_rows(
     let center = column(headers, "cost_center")?;
     let sequence = column(headers, "sequence")?;
     let origin = column(headers, comprobantes::AUTOMATIC_ORIGIN_COLUMN)?;
+    let te_amount_column = headers.iter().position(|header| header == "te_amount");
     let mut by_center = HashMap::<&str, Vec<&Transferencia>>::new();
     for transfer in &transfers {
         by_center
@@ -452,6 +453,12 @@ pub(crate) fn posting_rows(
         let (source_mn, source_us) = amounts
             .both(source, row_index + 2)
             .map_err(|error| format!("journal row {}: {error}", row_index + 2))?;
+        let source_te = match te_amount_column {
+            Some(column) if !source[column].is_empty() => {
+                amounts.te_amount_if_present(source, row_index + 2)?
+            }
+            _ => None,
+        };
         let scaled_sides = match source[side].as_ref() {
             "D" => ("D", "H"),
             "H" => ("H", "D"),
@@ -463,6 +470,9 @@ pub(crate) fn posting_rows(
         for configuration in configurations {
             let transfer_mn = scale_transfer_amount(source_mn, configuration.factor)?;
             let transfer_us = scale_transfer_amount(source_us, configuration.factor)?;
+            let transfer_te = source_te
+                .map(|amount| scale_transfer_amount(amount, configuration.factor))
+                .transpose()?;
             let sequence_value = next
                 .entry(key.clone())
                 .or_insert(comprobantes::AUTOMATIC_SEQUENCE_START);
@@ -489,6 +499,9 @@ pub(crate) fn posting_rows(
             debit_fields[account] = configuration.debit_account.clone();
             debit_fields[side] = scaled_sides.0.to_owned();
             amounts.write_both(&mut debit_fields, (transfer_mn, transfer_us))?;
+            if let (Some(column), Some(amount)) = (te_amount_column, transfer_te) {
+                debit_fields[column] = money(amount);
+            }
             if distribution_enabled && !configuration.legacy_tt_cosdis.trim().is_empty() {
                 debit_fields[center] = configuration.legacy_tt_cosdis.clone();
             }
@@ -498,6 +511,9 @@ pub(crate) fn posting_rows(
             credit_fields[account] = configuration.credit_account.clone();
             credit_fields[side] = scaled_sides.1.to_owned();
             amounts.write_both(&mut credit_fields, (transfer_mn, transfer_us))?;
+            if let (Some(column), Some(amount)) = (te_amount_column, transfer_te) {
+                credit_fields[column] = money(amount);
+            }
             if distribution_enabled && !configuration.legacy_tt_cosdis.trim().is_empty() {
                 credit_fields[center] = configuration.legacy_tt_cosdis.clone();
             }
