@@ -22,7 +22,7 @@ const DETAIL_FIELDS: [&str; 41] = [
     "DFECREF", "DBIMREF", "DIGVREF", "DTIPDOR", "DNUMDOR", "DFECDO2", "DMAQREF",
 ];
 
-const OPTIONAL_DETAIL_FIELDS: [&str; 2] = ["DTEIMPOR", "DFECCOM2"];
+const OPTIONAL_DETAIL_FIELDS: [&str; 4] = ["DTEIMPOR", "DFECCOM2", "DFECDOC2", "DFECVEN2"];
 
 const PRESERVED_DETAIL_FIELDS: [&str; 15] = [
     "DCODARC", "DTIPCAM", "DMONCOM", "DCOLCOM", "DBASCOM", "DINACOM", "DIGVCOM", "DTPCONV",
@@ -236,10 +236,14 @@ fn preparar(
         &OPTIONAL_DETAIL_FIELDS,
         "detail",
     )?;
-    let detail_metadata_headers = if detail_columns.contains_key("DTEIMPOR") {
-        &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE[..]
-    } else {
-        &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS[..]
+    let has_terminal_amount = detail_columns.contains_key("DTEIMPOR");
+    let has_secondary_dates =
+        detail_columns.contains_key("DFECDOC2") || detail_columns.contains_key("DFECVEN2");
+    let detail_metadata_headers = match (has_terminal_amount, has_secondary_dates) {
+        (true, true) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES[..],
+        (false, true) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES[..],
+        (true, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE[..],
+        (false, false) => &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS[..],
     };
 
     let mut selected_headers = Vec::with_capacity(source_headers.len());
@@ -575,10 +579,34 @@ fn write_import_row(
     for (index, name) in PRESERVED_DETAIL_FIELDS.iter().enumerate() {
         output[detail_metadata_start + index + 1] = field_value(row, columns, name)?.to_owned();
     }
-    if let Some(te_amount) = te_amount {
-        output[detail_metadata_start + 16] = te_amount;
+    if let Some(index) = detail_metadata_headers
+        .iter()
+        .position(|header| *header == "te_amount")
+    {
+        output[detail_metadata_start + index] = te_amount.unwrap_or_default();
     }
-    *output.last_mut().ok_or("CTMOVI40 output row is empty")? = document_commit_date;
+    if let Some(index) = detail_metadata_headers
+        .iter()
+        .position(|header| *header == "dfeccom2")
+    {
+        output[detail_metadata_start + index] = document_commit_date;
+    }
+    for (metadata_header, source_header) in [
+        ("legacy_dfecdoc2", "DFECDOC2"),
+        ("legacy_dfecven2", "DFECVEN2"),
+    ] {
+        if let Some(index) = detail_metadata_headers
+            .iter()
+            .position(|header| *header == metadata_header)
+        {
+            output[detail_metadata_start + index] = columns
+                .get(source_header)
+                .and_then(|column| row.get(*column))
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
+        }
+    }
     writer.write_record(output)?;
     Ok(())
 }
