@@ -704,6 +704,7 @@ fn escribir_saldos_cuenta_verificados(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
+    let subjournal = column(&headers, "subjournal")?;
     let side = column(&headers, "side")?;
     let amounts = JournalAmounts::from_headers(&headers)?;
     let annex = headers.iter().position(|header| header == "annex");
@@ -724,6 +725,10 @@ fn escribir_saldos_cuenta_verificados(
             continue;
         }
         let account_code = row.get(account).ok_or("journal account is missing")?;
+        let is_opening = row
+            .get(subjournal)
+            .ok_or("journal subjournal is missing")?
+            .starts_with("00");
         if account_code.is_empty() {
             return Err(format!("journal row {}: account is required", index + 2).into());
         }
@@ -766,7 +771,7 @@ fn escribir_saldos_cuenta_verificados(
             .us_current
             .checked_add(us_amount)
             .ok_or("account balance overflow")?;
-        if row_month < month {
+        if row_month < month || is_opening {
             balance.mn_prior = balance
                 .mn_prior
                 .checked_add(mn_amount)
