@@ -7953,6 +7953,21 @@ contable ctmovi37 transferir-csv subdiario states.csv journal.csv \
   2024 01 000100 000150 journal-transfer.csv states-transfer.csv
 ```
 
+The legacy CTMENUW module CTMOVI33 exposes the same month and subjournal
+selections under its original command name. Manual §12.13.3 describes exporting
+the selected vouchers as separate header and detail DBF files. This command
+writes the portable journal and state CSV pair instead:
+
+```sh
+contable ctmovi33 transferir mes states.csv journal.csv 2024-05 \
+  journal-transfer.csv states-transfer.csv
+contable ctmovi33 transferir subdiario states.csv journal.csv \
+  2024 01 000100 000150 journal-transfer.csv states-transfer.csv
+```
+
+The CSV output preserves the source schemas and order. Exact DBF field layout,
+file naming, and legacy selection parity remain open.
+
 To select and load vouchers in one command, provide the destination dataset and
 new output paths:
 
