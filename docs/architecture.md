@@ -2928,7 +2928,8 @@ Its account format map excludes deleted chart rows.
 [ctdocu_saldos.rs](../src/contabilidad/ctdocu_saldos.rs) reads either the native
 `balances.csv` snapshot from consolidation or exported `CTANAR` rows. It joins
 each row to account and annex identities. The native snapshot carries its
-month; CTANAR exports do not.
+month; CTANAR exports do not. When a row has `balance_level` or `AAVNIVEL`, the
+reader checks it against the current account chart.
 [ctdocu01.rs](../src/contabilidad/ctdocu01.rs) validates finalized vouchers
 through an inclusive voucher-date cutoff, then emits a CSV snapshot grouped by
 account, annex, and document. It preserves MN and US debit and credit amounts

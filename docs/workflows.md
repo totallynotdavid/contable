@@ -10569,8 +10569,10 @@ stored current balances. It returns rows for accounts whose chart balance
 level is `3`, including rows whose net balance is zero, then emits a bimonetary
 total for the selected annex. Native `balances.csv` comes from consolidation
 and contains its month; exported CTANAR remains accepted and has no month
-field. A native snapshot includes account/annex groups with journal details,
-even if their net balance is zero; groups with no journal detail are omitted.
+field. When a snapshot row has `balance_level` or `AAVNIVEL`, its value must
+match the current account chart. A native snapshot includes account/annex groups
+with journal details, even if their net balance is zero; groups with no journal
+detail are omitted.
 The command does not recalculate balances or apply a separate date cutoff.
 These commands emit headless CSV; legacy screen layout and comparison with a
 populated CONCAR snapshot remain unverified.
