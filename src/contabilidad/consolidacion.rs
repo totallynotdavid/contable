@@ -1059,6 +1059,7 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
+    let balance_date_column = headers.iter().position(|header| header == "dfeccom2");
     let account = column(&headers, "account")?;
     let subjournal = column(&headers, "subjournal")?;
     let side = column(&headers, "side")?;
@@ -1082,7 +1083,15 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         if !comprobantes::valid_date(row_date) {
             return Err(format!("journal row {}: invalid date", index + 2).into());
         }
-        let row_month = accounting_month_from_date(row_date)?;
+        let balance_date = balance_date_column
+            .and_then(|column| row.get(column))
+            .map(str::trim)
+            .filter(|date| !date.is_empty())
+            .unwrap_or(row_date);
+        if !comprobantes::valid_date(balance_date) {
+            return Err(format!("journal row {}: invalid DFECCOM2 date", index + 2).into());
+        }
+        let row_month = accounting_month_from_date(balance_date)?;
         if row_month > month {
             continue;
         }

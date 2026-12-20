@@ -208,7 +208,9 @@ the recovered SQL accumulator's prior-balance treatment. The snapshot also
 records the net amounts from those rows in `mn_opening_balance` and
 `us_opening_balance`, corresponding to `AAMNSALI` and `AAUSSALI`.
 Its `balance_level` column comes from the account chart and corresponds to
-CTANAR `AAVNIVEL`.
+CTANAR `AAVNIVEL`. A nonblank journal `dfeccom2` controls the account snapshot's
+cutoff and period buckets, matching the recovered `CreaCTDOCU` handler; absent
+or blank values fall back to voucher `date`.
 The consolidation bundle also contains `document-balances.csv` for level-3
 accounts, keyed by account, annex, document type, and document number. Its
 current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`. A nonblank

@@ -9345,6 +9345,10 @@ before writing the snapshot. Accounts and annexes with no journal details are
 omitted. Opening balances must be present in the journal. Other CTANAR
 accumulator semantics and populated legacy balance parity remain unverified.
 
+A nonblank journal `dfeccom2` controls the account snapshot cutoff and period
+buckets, matching recovered `CreaCTDOCU`. Missing or blank values fall back to
+voucher `date` for older inputs.
+
 If the journal also has an optional `te_amount` column, the account snapshot
 adds `te_opening_balance`, `te_prior_balance`, and `te_balance`, accumulated
 with the same side and month rules. The recovered SQL routine reads this third
