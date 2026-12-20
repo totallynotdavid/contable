@@ -7783,10 +7783,11 @@ contable ctmovi40 plantilla year-map 2016 > year-map.csv
 The year-map template maps the exercise's two-digit suffix to that four-digit
 year. Add mappings for other years when the source contains dates from them.
 Populate the CC and CD templates from the corresponding SQL interface tables,
-then preview, validate, or import them. The CD template includes `DTEIMPOR`.
-The importer also accepts older 41-column CD exports without it. When present,
-`DTEIMPOR` carries into the journal's `te_amount` field for consolidation
-snapshots.
+then preview, validate, or import them. The CD template includes optional
+`DTEIMPOR` and `DFECCOM2` fields; exports may contain either, both, or neither.
+The importer accepts older 41-column CD exports without either field. When
+present, `DTEIMPOR` carries into journal `te_amount`, and `DFECCOM2` is
+normalized into journal `dfeccom2` for document-balance cutoff selection.
 
 ```sh
 contable ctmovi40 previsualizar 2016 CC000116.csv CD000116.csv year-map.csv \
@@ -7823,13 +7824,14 @@ them before finalization. Use `validar` for the shared voucher checks. The
 legacy screen and exact print layout remain unverified.
 
 The CC export columns are `CSUBDIA,CCOMPRO,CFECCOM,CCODMON,CSITUA,CTIPCAM,
-CGLOSA,CTOTAL,CTIPO,CFLAG,CFECCAM,CORIG,CFORM,CTIPCOM,CEXTOR`. The CD export
-columns are `DSUBDIA,DCOMPRO,DSECUE,DFECCOM,DCUENTA,DCODANE,DCENCOS,DCODMON,
+CGLOSA,CTOTAL,CTIPO,CFLAG,CFECCAM,CORIG,CFORM,CTIPCOM,CEXTOR`. The required CD
+export columns are `DSUBDIA,DCOMPRO,DSECUE,DFECCOM,DCUENTA,DCODANE,DCENCOS,DCODMON,
 DDH,DIMPORT,DTIPDOC,DNUMDOC,DFECDOC,DFECVEN,DAREA,DFLAG,DXGLOSA,DUSIMPOR,
 DMNIMPOR,DCODARC,DCODANE2,DTIPCAM,DMONCOM,DCOLCOM,DBASCOM,DINACOM,DIGVCOM,
 DTPCONV,DFLGCOM,DANECOM,DTIPACO,DMEDPAG,DTIDREF,DNDOREF,DFECREF,DBIMREF,
-DIGVREF,DTIPDOR,DNUMDOR,DFECDO2,DMAQREF`. Column order may vary; the exact
-column sets are required. The importer joins the voucher key, sorts `DSECUE`,
+DIGVREF,DTIPDOR,DNUMDOR,DFECDO2,DMAQREF`. `DTEIMPOR` and `DFECCOM2` are
+optional. Column order may vary; the importer requires the listed columns and
+accepts either optional field independently. It joins the voucher key, sorts `DSECUE`,
 requires contiguous detail sequences, and checks that detail dates and
 conversion flags agree with the header. SQL character dates use `DDMMYY`;
 `year-map.csv` must have `year_suffix,year` rows so a century is never guessed.
@@ -9350,12 +9352,15 @@ two-currency columns. The standard voucher CSV template does not create
 `document-balances.csv` groups finalized journal details for accounts with
 balance level 3 by `account`, `annex`, `document_type`, and `document_number`.
 It stores cumulative MN and US debit-minus-credit balances through the selected
-month, including active `00` subjournal rows. This key and the
+month, including active `00` subjournal rows. A nonblank `dfeccom2` controls the
+cutoff and maps to recovered `DFECCOM2`; absent or blank values use `date` as a
+documented fallback. This key and the
 `mn_balance`/`us_balance` values map to CTANAC's `A1CUENTA`, `A1CODANE`,
 `A1TIPDOC`, `A1NUMDOC`, `A1MNSALDO`, and `A1USSALDO`. The recovered SQL
-accumulator uses a document commit-date cutoff; the native snapshot currently
-uses journal date. Its metadata fields, calculation timing, and populated
-legacy comparison remain unverified, so every row is marked partial.
+accumulator uses a document commit-date cutoff. The native snapshot uses
+`dfeccom2` when supplied and falls back to `date` for older inputs. Its other
+metadata fields, calculation timing, and populated legacy comparison remain
+unverified, so every row is marked partial.
 When `te_amount` is present, it also emits `te_balance` from the same
 debit-minus-credit grouping, corresponding to CTANAC `A1TESALDO`. The report
 does not carry the configured currency code, and the SQL handler's remaining

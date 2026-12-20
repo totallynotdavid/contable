@@ -211,8 +211,11 @@ Its `balance_level` column comes from the account chart and corresponds to
 CTANAR `AAVNIVEL`.
 The consolidation bundle also contains `document-balances.csv` for level-3
 accounts, keyed by account, annex, document type, and document number. Its
-current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`; the CSV contract
-and its date-basis limits are documented under
+current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`. A nonblank
+journal `dfeccom2` supplies the recovered CTANAC cutoff date; absent or blank
+values fall back to `date`. CTMOVI40 normalizes source `DFECCOM2` into that
+field. Other CTANAC metadata and populated legacy comparison remain open.
+The CSV contract is documented under
 [monthly consolidation](workflows.md#run-monthly-consolidation).
 When the normalized journal contains `te_amount`, both snapshots also retain
 the recovered third-amount balance from `DTEIMPOR`. `balances.csv` adds

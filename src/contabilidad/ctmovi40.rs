@@ -22,7 +22,7 @@ const DETAIL_FIELDS: [&str; 41] = [
     "DFECREF", "DBIMREF", "DIGVREF", "DTIPDOR", "DNUMDOR", "DFECDO2", "DMAQREF",
 ];
 
-const OPTIONAL_DETAIL_FIELDS: [&str; 1] = ["DTEIMPOR"];
+const OPTIONAL_DETAIL_FIELDS: [&str; 2] = ["DTEIMPOR", "DFECCOM2"];
 
 const PRESERVED_DETAIL_FIELDS: [&str; 15] = [
     "DCODARC", "DTIPCAM", "DMONCOM", "DCOLCOM", "DBASCOM", "DINACOM", "DIGVCOM", "DTPCONV",
@@ -513,6 +513,16 @@ fn write_import_row(
         "DFECDO2",
         true,
     )?;
+    let document_commit_date = match columns.get("DFECCOM2") {
+        Some(index) => legacy_date(
+            row.get(*index).unwrap_or_default().trim(),
+            year_map,
+            line,
+            "DFECCOM2",
+            true,
+        )?,
+        None => String::new(),
+    };
 
     let mut output = vec![
         String::new();
@@ -568,6 +578,7 @@ fn write_import_row(
     if let Some(te_amount) = te_amount {
         output[detail_metadata_start + 16] = te_amount;
     }
+    *output.last_mut().ok_or("CTMOVI40 output row is empty")? = document_commit_date;
     writer.write_record(output)?;
     Ok(())
 }
