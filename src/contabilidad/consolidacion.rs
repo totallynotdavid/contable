@@ -1,6 +1,7 @@
 use crate::{
     contabilidad::importes::money,
     contabilidad::{
+        balance_dimensions::BalanceLevel,
         comprobantes::{self, EstadoComprobanteTipo, JournalAmounts},
         lado_asiento::LadoAsiento,
         periodos::{self, EstadoPeriodo, MesContable},
@@ -557,6 +558,7 @@ pub fn ejecutar_con_transferencias_distribucion(
         let states_path = staging.join("states.csv");
         let periods_path = staging.join("periods.csv");
         let balances_path = staging.join("balances.csv");
+        let document_balances_path = staging.join("document-balances.csv");
         write_new_file(&journal_path, &journal_output)?;
         write_new_file(&states_path, &states_output)?;
         verificar_con_referencias_mes(
@@ -603,6 +605,15 @@ pub fn ejecutar_con_transferencias_distribucion(
             &mut balances,
         )?;
         write_new_file(&balances_path, &balances)?;
+
+        let mut document_balances = Vec::new();
+        escribir_saldos_documento_verificados(
+            &journal_path,
+            accounts,
+            month_value,
+            &mut document_balances,
+        )?;
+        write_new_file(&document_balances_path, &document_balances)?;
 
         if fs::read(periods)? != original_periods
             || transfers.map(fs::read).transpose()? != transfer_data
@@ -654,6 +665,120 @@ pub fn ejecutar_con_transferencias_distribucion(
         Ok(())
     })?;
     out.write_all(&summary_data)?;
+    Ok(())
+}
+
+fn escribir_saldos_documento_verificados(
+    journal: &Path,
+    accounts: &Path,
+    month: MesContable,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
+    let has_document_accounts = account_settings
+        .values()
+        .any(|settings| settings.balance_level == BalanceLevel::Document);
+    let mut reader = csv::Reader::from_path(journal)?;
+    let headers = reader.headers()?.clone();
+    let date = column(&headers, "date")?;
+    let account = column(&headers, "account")?;
+    let mut document_columns = None;
+    let mut totals = BTreeMap::<(String, String, String, String), [i128; 2]>::new();
+    if has_document_accounts {
+        document_columns = Some((
+            column(&headers, "annex")?,
+            column(&headers, "document_type")?,
+            column(&headers, "document_number")?,
+            column(&headers, "side")?,
+            JournalAmounts::from_headers(&headers)?,
+            headers.iter().position(|header| header == "_deleted"),
+        ));
+    }
+
+    if let Some((annex, document_type, document_number, side, amounts, deleted)) = document_columns
+    {
+        for (index, result) in reader.records().enumerate() {
+            let row = result?;
+            let line = index + 2;
+            if row.len() != headers.len() {
+                return Err(format!("journal row {line} has the wrong number of columns").into());
+            }
+            if vouchers::journal_row_is_deleted(&row, deleted, line)? {
+                continue;
+            }
+            let row_date = row.get(date).ok_or("journal date is missing")?;
+            if !comprobantes::valid_date(row_date) {
+                return Err(format!("journal row {line}: invalid date").into());
+            }
+            if accounting_month_from_date(row_date)? > month {
+                continue;
+            }
+            let account_code = row.get(account).ok_or("journal account is missing")?;
+            let settings = account_settings
+                .get(account_code)
+                .ok_or_else(|| format!("journal row {line}: unknown account {account_code}"))?;
+            if settings.balance_level != BalanceLevel::Document {
+                continue;
+            }
+            let (mn_amount, us_amount) = amounts
+                .both(&row, line)
+                .map_err(|error| format!("journal row {line}: {error}"))?;
+            let side_code = row
+                .get(side)
+                .ok_or("journal debit/credit side is missing")?;
+            let accounting_side = LadoAsiento::from_detail_code(side_code).ok_or_else(|| {
+                format!("journal row {line}: invalid debit/credit side {side_code}")
+            })?;
+            let signed = match accounting_side {
+                LadoAsiento::Debe => [mn_amount, us_amount],
+                LadoAsiento::Haber => [
+                    mn_amount.checked_neg().ok_or("document balance overflow")?,
+                    us_amount.checked_neg().ok_or("document balance overflow")?,
+                ],
+            };
+            let key = (
+                account_code.to_owned(),
+                row.get(annex).unwrap_or_default().trim().to_owned(),
+                row.get(document_type).unwrap_or_default().trim().to_owned(),
+                row.get(document_number)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned(),
+            );
+            let balance = totals.entry(key).or_default();
+            for (total, amount) in balance.iter_mut().zip(signed) {
+                *total = total
+                    .checked_add(amount)
+                    .ok_or("document balance overflow")?;
+            }
+        }
+    }
+
+    let month_code = month.code();
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record([
+        "month",
+        "account",
+        "annex",
+        "document_type",
+        "document_number",
+        "mn_balance",
+        "us_balance",
+        "parity_status",
+    ])?;
+    for ((account, annex, document_type, document_number), balance) in totals {
+        writer.write_record([
+            month_code.as_str(),
+            account.as_str(),
+            annex.as_str(),
+            document_type.as_str(),
+            document_number.as_str(),
+            money(balance[0]).as_str(),
+            money(balance[1]).as_str(),
+            "partial",
+        ])?;
+    }
+    writer.flush()?;
     Ok(())
 }
 
@@ -903,13 +1028,25 @@ pub fn reconstruir_saldos(
         for month in &months {
             let month_code = month.code();
             let file_name = format!("balances-{month_code}.csv");
+            let document_file_name = format!("document-balances-{month_code}.csv");
             let mut balances = Vec::new();
             escribir_saldos_cuenta_verificados(journal, accounts, *month, &mut balances)?;
             write_new_file(&staging.join(&file_name), &balances)?;
             manifest.write_record([month_code.as_str(), file_name.as_str(), "partial"])?;
+            let mut document_balances = Vec::new();
+            escribir_saldos_documento_verificados(
+                journal,
+                accounts,
+                *month,
+                &mut document_balances,
+            )?;
+            write_new_file(&staging.join(&document_file_name), &document_balances)?;
+            manifest.write_record([month_code.as_str(), document_file_name.as_str(), "partial"])?;
             if *month == cutoff {
                 write_new_file(&staging.join("balances.csv"), &balances)?;
                 manifest.write_record([month_code.as_str(), "balances.csv", "partial"])?;
+                write_new_file(&staging.join("document-balances.csv"), &document_balances)?;
+                manifest.write_record([month_code.as_str(), "document-balances.csv", "partial"])?;
             }
         }
         manifest_data = manifest.into_inner()?;

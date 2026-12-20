@@ -9271,14 +9271,15 @@ contable consolidacion ejecutar definitivo periods.csv states.csv journal.csv \
 Append `centers.csv` when the journal contains cost-center codes, then the
 annex and document type catalogs. Use `-` for a missing cost-center catalog.
 The output directory must not exist. It contains `journal.csv`, `states.csv`,
-`periods.csv`, and `balances.csv`; the command leaves the input files
-unchanged. The summary CSV on standard output has a `parity_status` field set
-to `partial`, the number of generated fixed-destination and cost-center
-transfer detail rows, and the output paths. Continue with the new journal,
-states, and periods files as the current accounting data. The balance snapshot
-is a derived artifact. CTCOBR80, CTDOCU09, CTDOCU10, CTDOCU19, and CTANAC04
-accept it directly; other workflows that depend on legacy accumulator tables
-still require their exported CSV input.
+`periods.csv`, `balances.csv`, and `document-balances.csv`; the command leaves
+the input files unchanged. The summary CSV on standard output has a
+`parity_status` field set to `partial`, the number of generated
+fixed-destination and cost-center transfer detail rows, and the output paths.
+Continue with the new journal, states, and periods files as the current
+accounting data. The balance snapshots are derived artifacts. CTCOBR80,
+CTDOCU09, CTDOCU10, CTDOCU19, and CTANAC04 accept `balances.csv` directly;
+other workflows that depend on legacy accumulator tables still require their
+exported CSV input.
 Before publishing the output directory, the command compares the period file,
 the optional transfer table, and all other input files with the contents
 captured for the run. It fails and removes the staged output if any input
@@ -9310,6 +9311,16 @@ Contable validates consolidated voucher history through the selected month
 before writing the snapshot. Accounts and annexes with no journal details are
 omitted. Opening balances must be present in the journal. Other CTANAR
 accumulator semantics and populated legacy balance parity remain unverified.
+
+`document-balances.csv` groups finalized journal details for accounts with
+balance level 3 by `account`, `annex`, `document_type`, and `document_number`.
+It stores cumulative MN and US debit-minus-credit balances through the selected
+month, including active `00` subjournal rows. This key and the
+`mn_balance`/`us_balance` values map to CTANAC's `A1CUENTA`, `A1CODANE`,
+`A1TIPDOC`, `A1NUMDOC`, `A1MNSALDO`, and `A1USSALDO`. The recovered SQL
+accumulator uses a document commit-date cutoff; the native snapshot currently
+uses journal date. Its metadata fields, calculation timing, and populated
+legacy comparison remain unverified, so every row is marked partial.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
@@ -12034,10 +12045,11 @@ contable ctmovi25 reconstruir-saldos \
 
 The cutoff month must have a recorded consolidation. The command verifies
 consolidated history and finalized voucher hashes through that month, then
-writes `balances-YYYY-MM.csv` for each recorded month and `balances.csv` for
-the cutoff into a new output directory. `rebuild.csv` lists the snapshots and
-their parity status. Before publishing, the command compares the period file
-and each dataset input with the values captured at the start. A changed input
+writes `balances-YYYY-MM.csv` and `document-balances-YYYY-MM.csv` for each
+recorded month, plus `balances.csv` and `document-balances.csv` for the cutoff,
+into a new output directory. `rebuild.csv` lists the snapshots and their
+parity status. Before publishing, the command compares the period file and
+each dataset input with the values captured at the start. A changed input
 aborts the rebuild and removes staging. The command does not modify its input
 files.
 
