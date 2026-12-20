@@ -12333,8 +12333,17 @@ annex, and level 3 by account, annex, document type, and document number
 key). The prior-balance cutoff uses nonblank journal `dfeccom2`, with voucher
 `date` as the fallback. Required cost-center, area, due-date, document-reference,
 and payment method fields remain separate posting dimensions so registration
-can validate them. Separate currency templates resolve optional detail fields
-from rows in their own currency. A combined template retains a detail value
+can validate them. For document-level groups, the opening generator in
+[asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) takes
+`legacy_dfecven2` from the matching document-balance snapshot. The snapshot
+in [consolidacion.rs](../src/contabilidad/consolidacion.rs) maps source
+`DFECVEN2` to `A1FECVEN` and falls back to `DFECDOC2`. It exposes that value
+as normalized `due_date`; the opening generator writes it back to the separate
+`legacy_dfecven2` field and leaves primary `due_date` independent. The snapshot
+currently uses the first matching CSV row because SQL result ordering is
+unavailable. Due-date ordering and populated legacy parity remain unverified.
+Separate currency templates resolve optional detail fields from rows in their
+own currency. A combined template retains a detail value
 only when it agrees across the rows in its group. MN and US balances are checked
 independently. If one account has opposite debit/credit balances across the
 two currencies, the template writes separate lines so each line has one side.

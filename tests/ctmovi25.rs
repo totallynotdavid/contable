@@ -1107,6 +1107,157 @@ fn opening_uses_dfeccom2_for_prior_balance_cutoff_and_falls_back_to_voucher_date
 }
 
 #[test]
+fn document_opening_uses_snapshot_due_date_fallback() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-apertura-due-date-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let prior_periods = dir.join("prior-periods.csv");
+    let prior_states = dir.join("prior-states.csv");
+    let prior_journal = dir.join("prior-journal.csv");
+    let prior_accounts = dir.join("prior-accounts.csv");
+    let prior_rates = dir.join("prior-rates.csv");
+    let current_periods = dir.join("current-periods.csv");
+    let current_accounts = dir.join("current-accounts.csv");
+    let prior_annexes = dir.join("prior-annexes.csv");
+    let prior_document_types = dir.join("prior-document-types.csv");
+    let closing_rules = dir.join("closing.csv");
+
+    fs::write(&prior_periods, "month,status\n").unwrap();
+    fs::write(
+        &prior_states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-12-31,99,120001,P,\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_journal,
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,due_date,legacy_dfecdoc2,legacy_dfecven2\n",
+            "2024-12-31,99,120001,MN,101,D,60.00,H001,FA,INV-1,2024-12-01,,2024-12-01,\n",
+            "2024-12-31,99,120001,MN,101,D,40.00,H001,FA,INV-1,2024-12-01,2024-12-15,2024-12-01,2024-12-15\n",
+            "2024-12-31,99,120001,MN,201,H,100.00,,,,,,,\n",
+        ),
+    )
+    .unwrap();
+    let accounts = concat!(
+        "code,name,type,balance_level,annex_type\n",
+        "101,Receivable,A,3,H\n",
+        "201,Offset,P,,\n",
+    );
+    fs::write(&prior_accounts, accounts).unwrap();
+    fs::write(&current_accounts, accounts).unwrap();
+    fs::write(
+        &prior_rates,
+        "date,currency,buy,sell\n2024-12-01,US,3.70,3.80\n",
+    )
+    .unwrap();
+    fs::write(&current_periods, "month,status\n").unwrap();
+    fs::write(
+        &closing_rules,
+        "sequence,rule,description,voucher,operation,account,target_account\n017,01,Clear balance,017,S,1X,\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_annexes,
+        "type,code,name,reference,ruc,currency,status\nH,H001,Customer,,20100000001,MN,V\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_document_types,
+        "table,code,name,side\n06,FA,Invoice,\n",
+    )
+    .unwrap();
+
+    let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .args(["99", "120001"])
+        .arg("-")
+        .arg(&prior_annexes)
+        .arg(&prior_document_types)
+        .output()
+        .unwrap();
+    assert!(
+        finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized.stderr)
+    );
+    fs::write(&prior_states, finalized.stdout).unwrap();
+
+    let consolidated = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "definitivo"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .args(["2024-12", "-"])
+        .arg(&prior_annexes)
+        .arg(&prior_document_types)
+        .output()
+        .unwrap();
+    assert!(
+        consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&consolidated.stderr)
+    );
+    fs::write(&prior_periods, consolidated.stdout).unwrap();
+
+    let generated = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi25", "generar"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_accounts)
+        .arg(&closing_rules)
+        .args(["2025-01-15", "MN", "-", "--references"])
+        .arg(&prior_annexes)
+        .arg(&prior_document_types)
+        .output()
+        .unwrap();
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(generated.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let account = headers
+        .iter()
+        .position(|header| header == "account")
+        .unwrap();
+    let side = headers.iter().position(|header| header == "side").unwrap();
+    let due_date = headers
+        .iter()
+        .position(|header| header == "due_date")
+        .unwrap();
+    let legacy_due_date = headers
+        .iter()
+        .position(|header| header == "legacy_dfecven2")
+        .unwrap();
+    let opening_line = reader
+        .records()
+        .map(Result::unwrap)
+        .find(|row| row.get(account) == Some("101") && row.get(side) == Some("D"))
+        .unwrap();
+    assert_eq!(opening_line.get(due_date), Some(""));
+    assert_eq!(opening_line.get(legacy_due_date), Some("2024-12-01"));
+
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn rejects_opening_when_the_prior_year_has_no_journal_entries() {
     let dir = std::env::temp_dir().join(format!(
         "contable-apertura-empty-prior-{}-{}",

@@ -31,6 +31,12 @@ struct SaldoApertura {
     details: Vec<Option<String>>,
 }
 
+#[derive(Default)]
+struct SaldoSnapshotApertura {
+    amounts: [i128; 2],
+    legacy_dfecven2: Option<String>,
+}
+
 pub fn validar(
     prior_periods: &Path,
     prior_states: &Path,
@@ -1060,9 +1066,9 @@ fn calcular_saldos_de_apertura_mapeado(
             format!("opening balance snapshot is missing for account {account_code}")
         })?;
         let selected = match currency {
-            "MN" => [snapshot[0], 0],
-            "US" => [0, snapshot[1]],
-            _ => *snapshot,
+            "MN" => [snapshot.amounts[0], 0],
+            "US" => [0, snapshot.amounts[1]],
+            _ => snapshot.amounts,
         };
         if balance.currencies != selected {
             return Err(format!(
@@ -1071,6 +1077,16 @@ fn calcular_saldos_de_apertura_mapeado(
             .into());
         }
         balance.currencies = selected;
+        if settings.balance_level == BalanceLevel::Document {
+            if let (Some(legacy_dfecven2), Some(position)) = (
+                snapshot.legacy_dfecven2.as_ref(),
+                detail_fields
+                    .iter()
+                    .position(|(name, _)| name == "legacy_dfecven2"),
+            ) {
+                balance.details[position] = Some(legacy_dfecven2.clone());
+            }
+        }
     }
     totals = balances
         .values()
@@ -1097,7 +1113,7 @@ fn cargar_saldos_snapshot_apertura(
     current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     mappings: &HashMap<String, String>,
     prior_month: periodos::MesContable,
-) -> Result<BTreeMap<Vec<String>, [i128; 2]>, Box<dyn Error>> {
+) -> Result<BTreeMap<Vec<String>, SaldoSnapshotApertura>, Box<dyn Error>> {
     let mut account_snapshot = Vec::new();
     consolidacion::escribir_saldos_cuenta_verificados(
         prior_journal,
@@ -1142,7 +1158,7 @@ fn agregar_saldos_snapshot_apertura(
     prior_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     mappings: &HashMap<String, String>,
-    totals: &mut BTreeMap<Vec<String>, [i128; 2]>,
+    totals: &mut BTreeMap<Vec<String>, SaldoSnapshotApertura>,
 ) -> Result<(), Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
@@ -1154,6 +1170,9 @@ fn agregar_saldos_snapshot_apertura(
         .transpose()?;
     let document_number = document_snapshot
         .then(|| column(&headers, "document_number"))
+        .transpose()?;
+    let document_due_date = document_snapshot
+        .then(|| column(&headers, "due_date"))
         .transpose()?;
     let balance_level = (!document_snapshot)
         .then(|| column(&headers, "balance_level"))
@@ -1244,8 +1263,18 @@ fn agregar_saldos_snapshot_apertura(
             cents(row.get(us_balance).ok_or("US balance is missing")?)?,
         ];
         let balance = totals.entry(key).or_default();
-        for (total, value) in balance.iter_mut().zip(amount) {
+        for (total, value) in balance.amounts.iter_mut().zip(amount) {
             *total = total.checked_add(value).ok_or("opening balance overflow")?;
+        }
+        if balance.legacy_dfecven2.is_none() {
+            if let Some(column) = document_due_date {
+                balance.legacy_dfecven2 = Some(
+                    row.get(column)
+                        .ok_or("balance snapshot due date is missing")?
+                        .trim()
+                        .to_owned(),
+                );
+            }
         }
     }
     Ok(())

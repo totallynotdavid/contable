@@ -2,8 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     root: PathBuf,
@@ -16,8 +19,9 @@ struct Fixture {
 
 impl Fixture {
     fn new(journal: &str) -> Self {
+        let fixture_id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
-            "contable-ctutil60-{}-{}",
+            "contable-ctutil60-{}-{}-{fixture_id}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
