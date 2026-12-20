@@ -1397,14 +1397,19 @@ schema and row mutations; changes require an open month, a pending voucher, and
 an existing journal detail. [ctmovi60c.rs](../src/contabilidad/ctmovi60c.rs)
 exposes the recovered read-only reference view through the same CTDOCF reader.
 [ctmovi61.rs](../src/contabilidad/ctmovi61.rs) exports and validates the
-35 recovered mass-purchase columns. It maps Table 53 and Table 59 settings to
+recovered 36-column mass-purchase sheet and reads the previous 35-column
+Contable template for compatibility. It maps Table 53 and Table 59 settings to
 payable, tax, detracción, cost, and expense lines, then sends those lines
-through the shared CSV voucher importer. The importer validates periods and
-catalogs, writes new journal and state files, and finalizes the generated
-vouchers. Its optional CTDOCF sidecar stores modified-document references for
-purchase types 07 and 08 in the same output batch. Registration can emit the
-recovered COM01/COM02/COM03 defaults into a new general-table CSV and their
-legacy audit fields into a separate CSV sidecar.
+through the shared CSV voucher importer. For the recovered inaffected fields,
+it validates the selected account and cost center. The no-credit flag requires
+Table 53 subjournal description character 60 to be `4`; the generated expense
+line includes IGV and omits the separate IGV line. The importer validates
+periods and catalogs, writes new journal and state files, and finalizes the
+generated vouchers. Its optional CTDOCF sidecar stores modified-document
+references for purchase types 07 and 08 in the same output batch. Registration
+can emit the recovered COM01/COM02/COM03 defaults into a new general-table CSV
+and their legacy audit fields into a separate CSV sidecar. Exact posting and
+populated legacy output parity remain partial.
 [ctmovi62.rs](../src/contabilidad/ctmovi62.rs) exports and validates the 31
 recovered mass-sales columns, then maps Table 56 account settings and chart
 requirements into receivable, revenue, and tax detail rows. Its registration
