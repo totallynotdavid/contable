@@ -674,6 +674,18 @@ pub(crate) fn escribir_saldos_documento_verificados(
     month: MesContable,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    #[derive(Default)]
+    struct DocumentBalance {
+        amounts: [i128; 3],
+        document_date_raw: String,
+        first_commit_date: String,
+        last_commit_date: String,
+        due_date_raw: String,
+        first_row: usize,
+        metadata_set: bool,
+        included: bool,
+    }
+
     let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
     let has_document_accounts = account_settings
         .values()
@@ -682,10 +694,16 @@ pub(crate) fn escribir_saldos_documento_verificados(
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let document_commit_date = headers.iter().position(|header| header == "dfeccom2");
+    let document_date = headers
+        .iter()
+        .position(|header| header == "legacy_dfecdoc2");
+    let document_due_date = headers
+        .iter()
+        .position(|header| header == "legacy_dfecven2");
     let account = column(&headers, "account")?;
     let has_te_amount = headers.iter().any(|header| header == "te_amount");
     let mut document_columns = None;
-    let mut totals = BTreeMap::<(String, String, String, String), [i128; 3]>::new();
+    let mut totals = BTreeMap::<(String, String, String, String), DocumentBalance>::new();
     if has_document_accounts {
         document_columns = Some((
             column(&headers, "annex")?,
@@ -720,16 +738,47 @@ pub(crate) fn escribir_saldos_documento_verificados(
             if !comprobantes::valid_date(balance_date) {
                 return Err(format!("journal row {line}: invalid DFECCOM2 date").into());
             }
-            if accounting_month_from_date(balance_date)? > month {
-                continue;
-            }
+            let outside_month = accounting_month_from_date(balance_date)? > month;
             let account_code = row.get(account).ok_or("journal account is missing")?;
-            let settings = account_settings
-                .get(account_code)
-                .ok_or_else(|| format!("journal row {line}: unknown account {account_code}"))?;
+            let Some(settings) = account_settings.get(account_code) else {
+                if outside_month {
+                    continue;
+                }
+                return Err(format!("journal row {line}: unknown account {account_code}").into());
+            };
             if settings.balance_level != BalanceLevel::Document {
                 continue;
             }
+            let key = (
+                account_code.to_owned(),
+                row.get(annex).unwrap_or_default().trim().to_owned(),
+                row.get(document_type).unwrap_or_default().trim().to_owned(),
+                row.get(document_number)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned(),
+            );
+            let balance = totals.entry(key).or_default();
+            if !balance.metadata_set {
+                balance.document_date_raw = document_date
+                    .and_then(|column| row.get(column))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned();
+                balance.first_commit_date = balance_date.to_owned();
+                balance.due_date_raw = document_due_date
+                    .and_then(|column| row.get(column))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned();
+                balance.first_row = line;
+                balance.metadata_set = true;
+            }
+            if outside_month {
+                continue;
+            }
+            balance.included = true;
+            balance.last_commit_date = balance_date.to_owned();
             let (mn_amount, us_amount) = amounts
                 .both(&row, line)
                 .map_err(|error| format!("journal row {line}: {error}"))?;
@@ -756,17 +805,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
                     }
                 };
             }
-            let key = (
-                account_code.to_owned(),
-                row.get(annex).unwrap_or_default().trim().to_owned(),
-                row.get(document_type).unwrap_or_default().trim().to_owned(),
-                row.get(document_number)
-                    .unwrap_or_default()
-                    .trim()
-                    .to_owned(),
-            );
-            let balance = totals.entry(key).or_default();
-            for (total, amount) in balance.iter_mut().zip(signed) {
+            for (total, amount) in balance.amounts.iter_mut().zip(signed) {
                 *total = total
                     .checked_add(amount)
                     .ok_or("document balance overflow")?;
@@ -782,6 +821,10 @@ pub(crate) fn escribir_saldos_documento_verificados(
         "annex",
         "document_type",
         "document_number",
+        "document_date",
+        "first_commit_date",
+        "last_commit_date",
+        "due_date",
         "mn_balance",
         "us_balance",
     ];
@@ -791,23 +834,60 @@ pub(crate) fn escribir_saldos_documento_verificados(
     output_headers.push("parity_status");
     writer.write_record(output_headers)?;
     for ((account, annex, document_type, document_number), balance) in totals {
+        if !balance.included {
+            continue;
+        }
+        let normalized_document_date = normalize_optional_legacy_date(
+            Some(&balance.document_date_raw),
+            "DFECDOC2",
+            balance.first_row,
+        )?;
+        let normalized_due_date = normalize_optional_legacy_date(
+            Some(&balance.due_date_raw),
+            "DFECVEN2",
+            balance.first_row,
+        )?
+        .or(normalized_document_date.clone())
+        .unwrap_or_default();
         let mut output = vec![
             month_code.clone(),
             account,
             annex,
             document_type,
             document_number,
-            money(balance[0]),
-            money(balance[1]),
+            normalized_document_date.unwrap_or_default(),
+            balance.first_commit_date,
+            balance.last_commit_date,
+            normalized_due_date,
+            money(balance.amounts[0]),
+            money(balance.amounts[1]),
         ];
         if has_te_amount {
-            output.push(money(balance[2]));
+            output.push(money(balance.amounts[2]));
         }
         output.push("partial".to_owned());
         writer.write_record(output)?;
     }
     writer.flush()?;
     Ok(())
+}
+
+fn normalize_optional_legacy_date(
+    value: Option<&str>,
+    field: &str,
+    row: usize,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    let date_value = value.get(..10).unwrap_or(value);
+    let iso = time::format_description::parse_borrowed::<3>("[year]-[month]-[day]")?;
+    let dmy = time::format_description::parse_borrowed::<3>("[day]/[month]/[year]")?;
+    let parsed = time::Date::parse(date_value, &iso)
+        .or_else(|_| time::Date::parse(date_value, &dmy))
+        .map_err(|_| format!("journal row {row}: invalid {field} date"))?;
+    let output = time::format_description::parse_borrowed::<3>("[year]-[month]-[day]")?;
+    Ok(Some(parsed.format(&output)?))
 }
 
 #[allow(clippy::too_many_arguments)]
